@@ -435,6 +435,18 @@ AI_WORKFLOW_LOG.md was separately requested by the user and is initialized by WF
 - **Evidence boundary:** This merge preserves the executed checks and measured source evidence in WF-021. It adds no new model, gameplay, historical TEAM, coach-benefit or JetBrains evidence. Historical WF-022 retains the earlier pending-approval state.
 - **Next work:** Implement and verify observed source-state reconstruction under an explicit virtual file-order policy, retaining unresolved historical availability and perspective. The owner authorized this development; design acceptance is not implementation evidence.
 
+### WF-024 — First conservative GRID state reducer and isolated tests (PR #3)
+
+- **Date / task:** 2026-11-30, owner requested development to proceed after PR #2 merge. Scope: E10/E05 observed source state, not live/TEAM replay.
+- **Inputs:** Private `main` at `8e0811e8199ae71dd73b202d86e6add05dd83428`, verified source-audit findings, GRID reader/staging interface, Data Architecture/Live Core and previous acceptance restrictions.
+- **Tools actually used:** ChatGPT, connected private GitHub inspection/writes, isolated local Python 3.13.5 and pytest 9.0.2; no JetBrains session is asserted.
+- **AI implementation:** Created `reconstruct.py`, `test_grid_reconstruct.py` and `GRID_RECONSTRUCTION.md`. Uses explicit local feed segments, full/partial state updates keyed by typed IDs, observed purchase reversal ledger, phase hints, virtual file-order disclosure, source lineage, atomic envelope rejection, bounded errors and explicit non-admission of historical availability/TEAM/official outcomes.
+- **Verification actually run:** `PYTHONPATH=backend pytest -q tests/adapters/test_grid_reconstruct.py` with an isolated local copy of the previous StagedEnvelope contract: **22 tests passed**. Also ran Python syntax compilation. The initial 11-case run had four failures (immutable fixture JSON encoding, duplicate diagnostic hashing, rejection code, and test limit setup), which were corrected; a later phase-consistency change required adjusting its fictional test input. The final isolated run had 22 passes.
+- **Not run:** The full pinned Python 3.12.14 environment and test runner, PostgreSQL/browser suites, wheel packaging, checked real GRID feed replay, source semantic validation and coach study. Network/package access for the pinned zstandard package was unavailable in the isolated execution runtime. Earlier completed 133 tests are not claimed to have been rerun.
+- **Human decision:** Owner requested continuation and authorized development; PR review/merge remain separate. No claim of owner or coach acceptance of this new code.
+- **Evidence boundary:** No licensed source rows/archives or private diagnostics are committed; no historical TEAM availability, official draft legality, trained model, measured time saving or win-rate benefit is asserted.
+- **Next task:** Run complete pinned checks and a private, manifest-verified real-source reconstruction; examine reducer mapping discrepancies and correct them before source-backed app integration. Review PR #3 before any merge.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.

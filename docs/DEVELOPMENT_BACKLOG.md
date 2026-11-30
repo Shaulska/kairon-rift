@@ -10,6 +10,8 @@ E01, E02 and E03 have working artifacts. E04–E09 have an integrated, verified 
 
 Remaining E04–E09 work includes official ruleset and role-feasibility coverage, arbitrary event ingestion and late corrections, branch forks, asynchronous work, richer plan comparison, additional user/permission states, and real coaching scenarios. E10 now has a completed bounded source milestone: verified external acquisition, full metadata inventory, three complete structural profiles and a strict staging adapter. [GRID_ADAPTER](GRID_ADAPTER.md) and the [audit report](audits/GRID_LOL_AUDIT_2026_11_30.md) define the exact scope. This does not close every semantic admission check in DATA_AUDIT. E11 research and E12 JetBrains evidence remain NOT_RUN / NOT_RECORDED.
 
+PR #3 in progress: the first conservative file-order state reducer, fictional cases and operating guide are prepared but not merged; 22 isolated tests passed, while pinned full checks and real-source semantic validation remain pending. [GRID_RECONSTRUCTION](GRID_RECONSTRUCTION.md) captures the current implementation and exclusions.
+
 The next bounded task is the E10/E05 source-specific reconstruction contract and implementation: feed/session identity, game phases, full/partial state updates, explicit reversal references and honest retrospective availability. A selected draft also requires E04 verification of tournament rules and the patch-specific legal champion universe. Keep final-state metadata outside early contexts and add targeted prefix, restart, rollback and disclosure checks before source-backed application integration.
 
 ## Task definitions and full acceptance scope

@@ -8,6 +8,8 @@
 
 Rift Oracle is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
 
+**PR #3 development checkpoint:** A conservative GRID file-order state reducer and 22 fictional tests are proposed on `feat/grid-state-reconstruction`; they have not been applied to licensed real files or connected to the app. See [GRID_RECONSTRUCTION](docs/GRID_RECONSTRUCTION.md). This is isolated, unadmitted implementation evidence, not production, TEAM replay or complete project verification.
+
 **Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. The first real GRID source milestone adds external sample acquisition, a strict staging reader and a measured structural audit. The application still runs the fictional workflow; source-backed gameplay integration, trained models, official tournament legality and measured coaching benefit remain open.
 
 ## Start here
