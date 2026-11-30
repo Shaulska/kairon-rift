@@ -4,6 +4,8 @@
 
 **Repository:** [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle) · **Development visibility:** private, verified 2026-11-30.
 
+**Implementation checkpoint:** [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) is open. Check out [`feat/connected-synthetic-workflow`](https://github.com/Shaulska/rift-oracle/tree/feat/connected-synthetic-workflow) to run this milestone. Merging it into main awaits explicit owner authorization following the automatic approval review described in WF-018.
+
 Rift Oracle is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
 
 **Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. This milestone demonstrates the connected mechanism with fictional data. It does not establish an imported competition dataset, trained models, official tournament legality, or measured coaching benefit.
