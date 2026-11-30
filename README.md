@@ -1,0 +1,146 @@
+# Rift Oracle
+
+**Competitive Strategy Intelligence** · English development baseline v0.4 · 2026-11-30
+
+**Repository:** [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle) · **Development visibility:** private, verified 2026-11-30.
+
+Rift Oracle is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
+
+**Current status:** development preparation. This repository contains product and engineering specifications, agent navigation, workflow guidance, and documentation checks. A runnable application, imported competition dataset, trained models, and measured coaching benefit are not yet established.
+
+## Start here
+
+- **Agents:** read [AGENTS.md](AGENTS.md) and [PROJECT_STATE.md](docs/PROJECT_STATE.md), then follow one task-specific route.
+- **Project owner:** use [JETBRAINS_WORKFLOW.md](docs/JETBRAINS_WORKFLOW.md) for setup and the first verified IDE task.
+- **Developers:** read [CONTRIBUTING.md](CONTRIBUTING.md), [ENGINEERING_DECISIONS.md](docs/ENGINEERING_DECISIONS.md), and the relevant item in [DEVELOPMENT_BACKLOG.md](docs/DEVELOPMENT_BACKLOG.md).
+- **Product review:** start with [PRODUCT_VISION.md](docs/PRODUCT_VISION.md) and [PRODUCT_SPECIFICATION.md](docs/PRODUCT_SPECIFICATION.md).
+
+```bash
+python3 scripts/check_docs.py
+git diff --check
+```
+
+These commands validate documentation. Application installation, start, and test commands will be added with actual implementation.
+
+## 1. Owner-approved product direction
+
+| Decision | Meaning |
+|---|---|
+| Preserve the broad product vision | The competition demonstration is a proof of selected working capabilities, not the ceiling of the architecture |
+| Components form one dynamic system | New evidence and map outcomes update shared context, the plan, and subsequent advice |
+| Timing is central | Preparation, resources, items, macro actions, and countermeasures have conditions and deadlines |
+| Prepare for a specific opponent | Form, style, draft ranges, habits, and observed execution inform context |
+| Cover the complete coaching cycle | Preparation, draft, map analysis, and review feed the next iteration |
+| Coaches retain final authority | Oracle proposes and explains; it does not control players or the game client |
+| Optimize decisions toward victory | Compare admissible paths to map and series victory; coach activation establishes strategic intent |
+
+The owner has approved the readiness recommendations and an English-only repository. Detailed design choices remain subject to implementation evidence. Acceptance of a design is not technical or empirical validation.
+
+## 2. Documentation map
+
+| Document | Question answered |
+|---|---|
+| [PRODUCT_VISION](docs/PRODUCT_VISION.md) | Who is the product for, and why does the connected adaptive cycle matter? |
+| [DECISION_METHODOLOGY](docs/DECISION_METHODOLOGY.md) | How does a victory objective become comparable options and a timely decision? |
+| [STRATEGIC_FOUNDATION](docs/STRATEGIC_FOUNDATION.md) | How do scenario ranges, timing, the series objective, and uncertainty interact? |
+| [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) | What does a coach do, and how should P01–P10 behave? |
+| [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) | How do components maintain shared context and feedback? |
+| [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | How are data, provenance, availability, permissions, and versions represented? |
+| [DATA_AUDIT](docs/DATA_AUDIT.md) | How will actual source coverage be measured, and what remains unexamined? |
+| [FEARLESS_RULES](docs/FEARLESS_RULES.md) | How are draft legality, champion availability, and series transitions formalized? |
+| [MATHEMATICAL_CORE](docs/MATHEMATICAL_CORE.md) | How are modules M01–M09 defined and evaluated? |
+| [RESEARCH_PROTOCOL](docs/RESEARCH_PROTOCOL.md) | How are H01–H06 evaluated and models admitted for a specific use? |
+| [LIVE_CORE](docs/LIVE_CORE.md) | How do state, clocks, replay, corrections, and between-map changes work? |
+| [STRATEGIC_AGENT](docs/STRATEGIC_AGENT.md) | How do admissible observations and estimates become an explainable option? |
+| [API_CONTRACTS](docs/API_CONTRACTS.md) | Which fields, versions, lifecycles, and routes connect the system? |
+| [COMPETITIVE_INTEGRITY](docs/COMPETITIVE_INTEGRITY.md) | Which modes and confirmed permissions govern data and advice? |
+| [HACKATHON_SCOPE](docs/HACKATHON_SCOPE.md) | How will the competition version demonstrate readiness and fit? |
+| [IMPLEMENTATION_ROADMAP](docs/IMPLEMENTATION_ROADMAP.md) | Which dependencies and evidence determine implementation order? |
+| [JETBRAINS_WORKFLOW](docs/JETBRAINS_WORKFLOW.md) | How should the owner set up JetBrains and perform real agent-assisted development? |
+| [ENGINEERING_DECISIONS](docs/ENGINEERING_DECISIONS.md) | Which startup choices and contract clarifications are accepted? |
+| [DEVELOPMENT_BACKLOG](docs/DEVELOPMENT_BACKLOG.md) | What are the next bounded tasks and their acceptance evidence? |
+| [AI_WORKFLOW_LOG](AI_WORKFLOW_LOG.md) | What was actually done with AI, reviewed by a human, and verified? |
+
+All maintained repository content is in English. The agent map narrows routine reading; this index supports complete product or technical review.
+
+## 3. Reading paths
+
+**Product:** Product Vision, Decision Methodology, Strategic Foundation, then relevant Product Specification journeys.
+
+**System integration:** System Architecture, API Contracts, then Strategic Agent. Live Core and Mathematical Core define their portions of the same cycle.
+
+**Data and evidence:** Data Architecture, Data Audit, Fearless Rules, Research Protocol, and Competitive Integrity.
+
+**Implementation and demonstration:** Project State, Engineering Decisions, Development Backlog, Implementation Roadmap, Hackathon Scope, and relevant workflow-log entries.
+
+Separate files describe different levels of one system. They do not represent disconnected products.
+
+## 4. Core design commitments
+
+### Decision methodology
+
+Every feature or model starts with a coaching question, map/series objective, admissibility conditions, and an evaluation of its incremental value. Event prediction and the effect of taking an action are separate questions. Recursive feature schemas, availability chronology, identity uncertainty, and coverage over all eligible decision opportunities support reproducible analysis.
+
+### Continuous series context
+
+DecisionContext captures map state, historical cutoff, series memory, plan version, opponent beliefs, perspective, rules, and model versions. Workspace and branch identity are stable; replay sessions and execution generations are distinct. Previous maps enter only after their evidence becomes available. Future maps are excluded.
+
+### Three decision horizons
+
+Series plan, map plan, and action window are connected. A state change can close a window, produce a new proposal, and inform the next map's plan.
+
+### Adaptation and authority
+
+Observations, estimates, and conditions update automatically. A material change of intent creates a proposed revision that the coach activates. Local context or posterior updates do not imply global model retraining. Recommendation, coach response, observed execution, and outcome remain separate.
+
+### Timing and actionable output
+
+An option includes its objective, prerequisites, preparation time, opening and closing conditions, expiry, next check, and fallback. A probability alone does not satisfy this action contract. Plan-derived and deterministic options have explicit provenance; model-derived ranking requires its own validation.
+
+### The role of kills
+
+Total kills, team kills, kill difference, resources, objectives, and victory are distinct quantities. Features and auxiliary prediction targets must demonstrate additional value for the coaching task. The objective is better-supported decisions toward map and series victory.
+
+### Reproducibility and access
+
+AS_KNOWN_THEN and corrected reconstruction differ explicitly. Late corrections, checkpoints, seek races, visibility inheritance, content hashes, and instance identity have separate contracts. Results retain their original calculation context. Data rights and untested capabilities keep honest status labels.
+
+## 5. Specifications and verified results
+
+| Area | Available now | Not established by these documents |
+|---|---|---|
+| Product | Connected workflow and roles | Validated market demand |
+| Architecture | Contracts and acceptance scenarios | A working integrated implementation |
+| Data | Audit procedure, schemas, provenance design | Actual completeness of match exports |
+| Mathematics | Targets, baselines, evaluation procedures | Trained-model quality or causal advice effects |
+| Live/replay | State, clocks, corrections, versions | An authorized connected feed or measured latency |
+| User experience | Tablet workflow and criteria | Results from professional coach studies |
+| Competition | Fit matrix and demonstration route | A completed submission or judges' decision |
+| AI workflow | Recorded completed preparation | JetBrains use that has not yet occurred |
+
+Documentation checks validate links, English text, fences, and structured examples. Product, integration, model, and user tests remain NOT_RUN until executed.
+
+## 6. Change rules
+
+- Product Vision owns the broad mission. Hackathon Scope owns the evidence needed for the shown capabilities.
+- API Contracts owns shared field names and interface semantics. Reconcile domain changes with it.
+- Preserve P01–P10, M01–M09, H01–H06, LC01–LC12, and other acceptance IDs for traceability.
+- Do not promote a hypothesis to a result without the appropriate report and evaluation.
+- Every empirical claim needs its source, version, sample/method, and limitations.
+- Completed work belongs in the workflow log; planned work stays in the backlog/roadmap.
+- Do not fill model thresholds, tournament rules, or data permissions with arbitrary values to avoid empty fields.
+- Check the current version before replacing content affected by concurrent edits or an updated external source.
+
+## 7. First implementation target
+
+Build one synthetic two-map workflow: create a series, commit a legal draft, activate a coach plan, replay changing conditions, show an abstention and an invalidated option, confirm the map result, review it, update context and the pool, propose the next plan, obtain coach activation, and start the next draft.
+
+Audit actual data in parallel. Promote models through the research protocol when their evidence supports it. Facts, rules, timing, and plan management should remain useful when a particular forecast is unavailable.
+
+## 8. Competition and release status
+
+Target: Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL), with a separate AI workflow story. The development repository is intended to remain private until the owner approves publication. Official submission requires a public repository with an open-source license and the other deliverables listed in Hackathon Scope. A project-wide license has not yet been selected.
+
+Official references: [competition](https://cloud9.devpost.com/), [rules](https://cloud9.devpost.com/rules), [submission specifics](https://cloud9.devpost.com/details/submission-specifics), [GRID starter](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter). External requirements were checked on 2026-11-30 and must be checked again before submission.
+
+Third-party skill attribution is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). It does not license restricted datasets or establish a project-wide license.
