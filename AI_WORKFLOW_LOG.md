@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-11-30  
-**Log version:** 0.10  
+**Log version:** 0.11  
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -44,10 +44,10 @@ The recorded work covers competition research, documentation discovery and autho
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
 | Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current entry points distinguish synthetic application, source tooling and the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | Updated to v0.10 | First implementation, executed checks, private publication/merge, real-source audit, concrete review corrections and remaining evidence gaps recorded |
+| AI workflow journal | Updated to v0.11 | First implementation, executed checks, private publication/merges, real-source audit, concrete review corrections and remaining evidence gaps recorded |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
-| GRID source-tooling publication | Published in private PR #2 | Exact 132-file tree verified; default-branch merge awaits separate owner authorization |
+| GRID source-tooling publication | Merged into private main after explicit owner authorization | PR #2 is merged; its resulting tree exactly matches the verified 132-file source milestone |
 | Rift Oracle code and application verification | Synthetic slice plus source tooling implemented and checked | Current Python suite: 133 tests and 32 subtests. Earlier generated-contract/client/browser evidence remains scoped to the synthetic app; no full-product or model-quality claim |
 | GRID acquisition / staging / field audit | Bounded milestone completed | Pinned 13-file sample; complete LoL metadata and three complete event feeds. Source-backed gameplay and model admission remain open |
 | Model training, calibration or measured improvement | Not performed | H01–H06 remain proposed research hypotheses |
@@ -425,6 +425,16 @@ AI_WORKFLOW_LOG.md was separately requested by the user and is initialized by WF
 - **Approval boundary:** PR #2 remains open for the owner's merge decision. No merge was attempted or rejected for this PR, and no alternative ref update was used to bypass the earlier automatic-review requirement. The repository remains private.
 - **Evidence boundary:** Publication preserves reviewed code, fictional tests, source references and non-reconstructive summaries. It does not publish licensed source files, admit gameplay/model use or establish JetBrains activity.
 
+### WF-023 — Owner-authorized source milestone merge
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv.
+- **Human authorization:** The owner explicitly authorized merging PR #2 and instructed development to continue with source-state reconstruction. This resolved the pending owner decision in WF-022. Public repository visibility was not requested.
+- **Preflight:** Re-read PR #2, main and repository metadata. The PR was open and cleanly mergeable at head `c267004ff45679a9b1123ba44712b1be64203ef8`; main was `43049c56911ebc467bf31cfe3e5278ee22e21864`. The repository remained private and the local checkout was clean.
+- **Action and output:** Merged [PR #2](https://github.com/Shaulska/rift-oracle/pull/2) using its expected head SHA and the merge method, producing commit [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/rift-oracle/commit/dfe6681cc46de63606464157546cadd8af4d4a3c).
+- **Verification actually performed:** Readback confirmed main at the returned commit and a closed, merged PR. The merge tree `e26493f03839ea09dc93aee4ffad2587bdc60117` exactly matched the previously verified 132-file tree. The signed remote commit object was reproduced locally and the clean checkout synchronized. The README and compact handoff now direct source-tooling use to main.
+- **Evidence boundary:** This merge preserves the executed checks and measured source evidence in WF-021. It adds no new model, gameplay, historical TEAM, coach-benefit or JetBrains evidence. Historical WF-022 retains the earlier pending-approval state.
+- **Next work:** Implement and verify observed source-state reconstruction under an explicit virtual file-order policy, retaining unresolved historical availability and perspective. The owner authorized this development; design acceptance is not implementation evidence.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -490,3 +500,4 @@ The three-minute main product demo and the separate workflow story are different
 | 0.8 | 2026-11-30 | Recorded the first connected synthetic implementation, parallel agent ownership, concrete review corrections, real PostgreSQL/browser/clean-install checks, private branch publication, the pending merge authorization, and remaining data/model/JetBrains evidence gaps |
 | 0.9 | 2026-11-30 | Recorded explicit owner authorization, the verified merge of PR #1 into private main, exact source-tree preservation, and current-status documentation reconciliation |
 | 0.10 | 2026-11-30 | Recorded pinned GRID acquisition, source-use boundaries, bounded staging/audit tools, independent review corrections, measured metadata and three-feed coverage, repeated byte-identical reports, and remaining gameplay/model/JetBrains gates |
+| 0.11 | 2026-11-30 | Recorded explicit owner authorization, verified PR #2 merge into private main, exact tree preservation and continued source-reconstruction work |

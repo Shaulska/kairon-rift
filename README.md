@@ -4,7 +4,7 @@
 
 **Repository:** [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle) · **Development visibility:** private, verified 2026-11-30.
 
-**Implementation checkpoint:** the connected synthetic workflow is in [`main`](https://github.com/Shaulska/rift-oracle/tree/main) through the owner-authorized [PR #1](https://github.com/Shaulska/rift-oracle/pull/1). The new GRID acquisition/staging/audit work is available on [`feat/grid-source-audit`](https://github.com/Shaulska/rift-oracle/tree/feat/grid-source-audit) in [PR #2](https://github.com/Shaulska/rift-oracle/pull/2), ready for owner-authorized merge. Use that feature branch for the source commands described below. WF-019 and WF-022 record the corresponding merge and publication checkpoints.
+**Implementation checkpoint:** the connected synthetic workflow and GRID acquisition/staging/audit tools are available on [`main`](https://github.com/Shaulska/rift-oracle/tree/main). The owner authorized both [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) and [PR #2](https://github.com/Shaulska/rift-oracle/pull/2) merges. The second merge produced [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/rift-oracle/commit/dfe6681cc46de63606464157546cadd8af4d4a3c); its tree exactly matches the verified source milestone. WF-019 and WF-023 record the completed merge checkpoints.
 
 Rift Oracle is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
 
