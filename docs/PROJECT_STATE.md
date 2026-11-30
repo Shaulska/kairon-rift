@@ -17,7 +17,7 @@ Development preparation. The repository contains the English product and technic
 
 ## Repository access checkpoint
 
-Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle), created and verified private on 2026-11-30. The development branch is main. The English baseline is being published through the connected GitHub tools; completed publication verification belongs in the workflow log.
+Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle), created and verified private on 2026-11-30. The development branch is main. All 34 baseline files were published and their remote blob hashes matched the prepared bytes. See WF-016 in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) for the verified baseline commit and evidence boundaries.
 
 ## Implementation evidence
 
