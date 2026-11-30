@@ -17,7 +17,7 @@ The first connected synthetic coaching workflow is implemented. A React/TypeScri
 
 ## Repository access checkpoint
 
-Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle). The implementation is published on [`feat/connected-synthetic-workflow`](https://github.com/Shaulska/rift-oracle/tree/feat/connected-synthetic-workflow), with [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) open. All 116 files in the published implementation tree matched the prepared source tree. Main remains at the documentation baseline because automatic approval review rejected merging without explicit owner authorization. WF-017 records implementation/checks; WF-018 records publication and the pending merge in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md).
+Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle). The implementation is available on [`main`](https://github.com/Shaulska/rift-oracle/tree/main). [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) was merged after the owner's explicit authorization, producing commit [e8b9e187e86fe7b8db42ef8496c6b568cf386d82](https://github.com/Shaulska/rift-oracle/commit/e8b9e187e86fe7b8db42ef8496c6b568cf386d82). The merged tree exactly matched the verified 116-file implementation tree. WF-017 records implementation/checks, WF-018 preserves the earlier publication and approval checkpoint, and WF-019 records the completed merge in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md).
 
 ## Implementation evidence
 

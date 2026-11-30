@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-11-30  
-**Log version:** 0.8  
+**Log version:** 0.9  
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -44,9 +44,9 @@ The recorded work covers competition research, documentation discovery and autho
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
 | Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current v0.5 documents distinguish implemented behavior from the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | Updated to v0.8 | First implementation, review findings, runtime/browser checks, and remaining evidence gaps recorded |
+| AI workflow journal | Updated to v0.9 | First implementation, executed checks, private publication, owner-authorized merge into main, and remaining evidence gaps recorded |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
-| English repository and first implementation | Published and verified on a private feature branch | All 116 implementation-tree files matched the prepared source; PR #1 is open and merging into main awaits explicit owner authorization |
+| English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
 | Rift Oracle code and application verification | First synthetic slice implemented and checked | 29 Python tests, 32 subtests, generated contracts, client build and an eight-group browser scenario; no full-product or model-quality claim |
 | GRID data import / field audit | Not performed | README review is not a dataset audit |
 | Model training, calibration or measured improvement | Not performed | H01–H06 remain proposed research hypotheses |
@@ -376,6 +376,17 @@ AI_WORKFLOW_LOG.md was separately requested by the user and is initialized by WF
 - **Remaining owner decision:** Explicit authorization is required by this automatic review to merge PR #1 into main. Publication of the repository to the public remains a separate future decision.
 - **Evidence boundary:** Git publication and byte/hash verification preserve the checked artifacts. They do not add data-audit, model-quality, coach-benefit or JetBrains-use evidence.
 
+### WF-019 — Owner-authorized merge into main
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv.
+- **Human authorization:** The owner explicitly approved the request to merge PR #1 into main. This resolved the automatic approval review recorded in WF-018. Public repository visibility was not requested or authorized.
+- **Preflight:** Re-read the current PR, main ref and repository metadata. PR #1 was open and mergeable; its head was `c09b179dd2710a2b504703908383565e4ca9d202`, its base was `cd5604360849e9d6a5fee783670ebe2703fb588e`, and the repository remained private. The local working tree was clean.
+- **Action and output:** Merged [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) with its expected head SHA, preserving commit history. GitHub returned merge commit [e8b9e187e86fe7b8db42ef8496c6b568cf386d82](https://github.com/Shaulska/rift-oracle/commit/e8b9e187e86fe7b8db42ef8496c6b568cf386d82). No force update or approval workaround was used.
+- **Verification actually performed:** Readback confirmed that the PR was closed and merged and that main pointed to the returned merge commit. Its tree `2e0e0d3689adb25b08ffeb31b7fd9ec1cf79a7ea` exactly matched the previously verified implementation/documentation tree. The exact signed Git merge object was reproduced locally and the clean checkout moved to main.
+- **Documentation reconciliation:** Updated the current README checkpoint, compact project state and status table to direct development to main. Preserved WF-018 as the historical record of the earlier blocked merge. An independent read-only agent checked for other current pending-merge instructions and found none. Documentation and whitespace checks passed: 33 Markdown files, 377 relative links and six JSON examples, with zero errors.
+- **Evidence boundary:** This was a merge and status-documentation update. Existing application, PostgreSQL and browser results remain the evidence for the unchanged implementation; those suites were not rerun merely to repeat an unchanged-tree check. Real-source auditing, model validation, coach studies, measured savings and actual JetBrains use remain unperformed.
+- **Next bounded task:** Audit the first permissioned real source and define the source-adapter contract described in E10.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -439,3 +450,4 @@ The three-minute main product demo and the separate workflow story are different
 | 0.6 | 2026-11-30 | Recorded approval of readiness work, current JetBrains guidance, installed Caveman skill, bounded-context navigation, and English repository preparation; retained explicit boundaries for unperformed implementation and measurements |
 | 0.7 | 2026-11-30 | Recorded private GitHub creation, the permitted empty-repository initialization path, exact remote blob verification and the published English baseline |
 | 0.8 | 2026-11-30 | Recorded the first connected synthetic implementation, parallel agent ownership, concrete review corrections, real PostgreSQL/browser/clean-install checks, private branch publication, the pending merge authorization, and remaining data/model/JetBrains evidence gaps |
+| 0.9 | 2026-11-30 | Recorded explicit owner authorization, the verified merge of PR #1 into private main, exact source-tree preservation, and current-status documentation reconciliation |

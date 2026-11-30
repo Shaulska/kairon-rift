@@ -4,7 +4,7 @@
 
 **Repository:** [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle) · **Development visibility:** private, verified 2026-11-30.
 
-**Implementation checkpoint:** [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) is open. Check out [`feat/connected-synthetic-workflow`](https://github.com/Shaulska/rift-oracle/tree/feat/connected-synthetic-workflow) to run this milestone. Merging it into main awaits explicit owner authorization following the automatic approval review described in WF-018.
+**Implementation checkpoint:** [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) was merged into [`main`](https://github.com/Shaulska/rift-oracle/tree/main) after explicit owner authorization. Use main to run this milestone. Merge commit: [e8b9e187e86fe7b8db42ef8496c6b568cf386d82](https://github.com/Shaulska/rift-oracle/commit/e8b9e187e86fe7b8db42ef8496c6b568cf386d82). WF-019 records the completed merge and verification.
 
 Rift Oracle is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
 
