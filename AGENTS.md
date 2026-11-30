@@ -24,6 +24,7 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 | Client implementation | [frontend README](frontend/README.md), [App.tsx](frontend/src/App.tsx) | [API client](frontend/src/api.ts), [styles](frontend/src/styles.css), [browser check](scripts/check_browser.mjs) |
 | Product intent and scope | [PRODUCT_VISION](docs/PRODUCT_VISION.md) | [STRATEGIC_FOUNDATION](docs/STRATEGIC_FOUNDATION.md), [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) |
 | Interfaces, identity, writes, jobs | [API_CONTRACTS](docs/API_CONTRACTS.md) | [ENGINEERING_DECISIONS](docs/ENGINEERING_DECISIONS.md), [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) |
+| GRID acquisition, staging and audit | [GRID_ADAPTER](docs/GRID_ADAPTER.md), [current audit](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) | [source manifest](data_sources/grid_starter_sample_v1.json), [adapter code](backend/rift_oracle/adapters/grid/), [adapter tests](tests/adapters/), [source admission](docs/GRID_SOURCE_ADMISSION.md) |
 | Ingest, availability, data rights | [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | [DATA_AUDIT](docs/DATA_AUDIT.md), [COMPETITIVE_INTEGRITY](docs/COMPETITIVE_INTEGRITY.md) |
 | Draft legality and series pools | [FEARLESS_RULES](docs/FEARLESS_RULES.md) | API contracts and the relevant product journey |
 | State, replay, freshness, timing | [LIVE_CORE](docs/LIVE_CORE.md) | API contracts, data architecture, system architecture |
@@ -62,6 +63,7 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 - Review a diff before claiming completion. Run the smallest check that resolves the actual risk.
 - Keep the project private during development. A later public release is a separate owner-controlled action.
 - Do not commit credentials, organizer codes, raw restricted datasets, personal IDE state, or private prompts.
+- Keep GRID source files and full structural reports outside the repository. Full reports can contain provider-defined keys; use reviewed aggregate projections for agent context or publication. The staging reader does not admit historical receipt time, TEAM visibility, canonical gameplay, or training inputs.
 - Use Caveman for concise conversation when available. Its own rules preserve code and persisted documents; do not compress away technical requirements.
 - The vendored skill is [.agents/skills/caveman/SKILL.md](.agents/skills/caveman/SKILL.md). Load it only when relevant. Proxy, model routing, and runtime compression are not part of this repository setup.
 
@@ -80,9 +82,12 @@ For targeted changes:
 ```bash
 uv run python -m pytest tests/contracts -q
 uv run python -m pytest tests/backend -q
+uv run python -m pytest tests/adapters -q
 npm run build --prefix frontend
 python3 scripts/check_docs.py
 git diff --check
 ```
 
 Browser checking is `node scripts/check_browser.mjs` after installing the Playwright Chromium runtime; see the verification report. The backend tests run against real temporary PostgreSQL instances. Do not mistake synthetic integration checks for a real-data audit or model validation.
+
+`uv run python scripts/fetch_grid_sample.py` verifies or acquires the pinned sample in an external sibling directory. Follow GRID_ADAPTER for rights, resource limits and the separate audit command; never add source payloads to Git.

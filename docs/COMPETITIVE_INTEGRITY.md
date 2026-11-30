@@ -110,7 +110,7 @@ Any future integration transmitting information to other people/devices needs it
 | ID | Verification target | Current status | Required evidence |
 |---|---|---|---|
 | CI01 | Public competition terms | REVIEWED_PUBLIC_TEXT | Current recheck before submission |
-| CI02 | Starter-dataset license | REVIEWED_PUBLIC_TEXT | Applicability to selected data, period and demonstration |
+| CI02 | Starter-dataset license | REVIEWED_PUBLIC_TEXT; first audit scope recorded | [GRID_SOURCE_ADMISSION](GRID_SOURCE_ADMISSION.md) links pinned terms, participant basis, current period and external-data handling; later uses require their own check |
 | CI03 | Riot product registration/audit | NOT_VERIFIED | Status record and approved scenario |
 | CI04 | Actual live source | NOT_VERIFIED | Access, delay, permitted fields/purposes |
 | CI05 | Specific league/tournament | NOT_VERIFIED | Current primary rules and applicable permissions |

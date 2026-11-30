@@ -1,0 +1,873 @@
+{
+  "admission": {
+    "canonical_gameplay": "NOT_ADMITTED",
+    "historical_features": "NOT_ADMITTED",
+    "model_training": "NOT_ADMITTED",
+    "team_visibility": "UNVERIFIED"
+  },
+  "audit_run_id": "GRID-LOL-2026-11-30-01",
+  "audit_version": "grid-structural-audit-1.0",
+  "date_convention": "Europe/Kyiv",
+  "full_private_report_content_hash": "sha256:225a8cba73f3da5d4fbad665d1d8f36409a7f15800b011d7b15b46942833245d",
+  "full_private_report_file_sha256": "sha256:ff05a709d351e179a26fe56047a76179340a69dcbfe556578bafafe452f4cd12",
+  "metadata": {
+    "cloud9_retrospective_candidate_cohort": {
+      "definition": "Case-insensitive token prefix ^Cloud9(?:\\s|$) in the source team name or any trimmed semicolon-separated literal/decoded JSON alias, title=lol only; join candidate GRID team_id to game team1_id/team2_id. Whitespace-separated sponsor suffixes are included; Cloud90 and Cloud9ish are excluded. This is not a historical identity crosswalk.",
+      "finished": {
+        "true": 142
+      },
+      "game_number_counts": {
+        "1": 53,
+        "2": 45,
+        "3": 28,
+        "4": 10,
+        "5": 6
+      },
+      "game_rows_n": 142,
+      "historical_identity_status": "Metadata identity only; no point-in-time crosswalk or lineup admission.",
+      "matched_team_records_n": 1,
+      "missing_patch_n": 0,
+      "missing_started_at_n": 0,
+      "missing_winner_team_id_n": 0,
+      "nonempty_patch_versions_n": 23,
+      "series_with_invalid_session_rows_n": 0,
+      "session_valid": {
+        "true": 142
+      },
+      "unique_game_ids_n": 142,
+      "unique_series_ids_n": 53,
+      "unique_series_session_game_keys_n": 142
+    },
+    "games": {
+      "finished": {
+        "false": 2,
+        "true": 1739
+      },
+      "game_number_counts": {
+        "1": 746,
+        "2": 570,
+        "3": 316,
+        "4": 79,
+        "5": 30
+      },
+      "game_rows_n": 1741,
+      "missing_patch_n": 2,
+      "missing_started_at_n": 2,
+      "missing_winner_team_id_n": 2,
+      "nonempty_patch_versions_n": 28,
+      "series_with_invalid_session_rows_n": 18,
+      "session_valid": {
+        "false": 44,
+        "true": 1697
+      },
+      "unique_game_ids_n": 1741,
+      "unique_series_ids_n": 745,
+      "unique_series_session_game_keys_n": 1741
+    },
+    "roster_incidents": {
+      "active_roster_rows_per_known_game": {
+        "10": 1736,
+        "11": 5
+      },
+      "duplicate_roster_identity_rows_n": 0,
+      "game_rows_denominator_n": 1741,
+      "game_rows_with_unindexed_series_n": 0,
+      "games_with_more_than_ten_active_rows_n": 5,
+      "games_without_roster_rows_n": 0,
+      "interpretation": "Source-labeled participation rows are counted without dropping extras; more than ten active rows require identity/lineup review.",
+      "participation_status_counts": {
+        "active": 17415,
+        "inactive": 12
+      },
+      "roster_identity_key": [
+        "series_id",
+        "session",
+        "game_id",
+        "player_id"
+      ],
+      "roster_rows_n": 17427,
+      "roster_rows_per_known_game": {
+        "10": 1724,
+        "11": 17
+      },
+      "roster_rows_with_unknown_game_key_n": 0,
+      "unique_series_session_game_keys_n": 1741
+    },
+    "series_index": {
+      "duplicate_series_id_rows_n": 0,
+      "rows_n": 745,
+      "unique_series_ids_n": 745
+    },
+    "tables": {
+      "lol/series.csv": {
+        "all_title_rows_n": 745,
+        "excluded_other_title_rows_n": 0,
+        "lol_rows_n": 745
+      },
+      "meta/characters.csv": {
+        "all_title_rows_n": 184,
+        "excluded_other_title_rows_n": 29,
+        "lol_rows_n": 155
+      },
+      "meta/games.csv": {
+        "all_title_rows_n": 3822,
+        "excluded_other_title_rows_n": 2081,
+        "lol_rows_n": 1741
+      },
+      "meta/players.csv": {
+        "all_title_rows_n": 1102,
+        "excluded_other_title_rows_n": 820,
+        "lol_rows_n": 282
+      },
+      "meta/rosters.csv": {
+        "all_title_rows_n": 38305,
+        "excluded_other_title_rows_n": 20878,
+        "lol_rows_n": 17427
+      },
+      "meta/teams.csv": {
+        "all_title_rows_n": 205,
+        "excluded_other_title_rows_n": 160,
+        "lol_rows_n": 45
+      },
+      "meta/tournaments.csv": {
+        "all_title_rows_n": 108,
+        "excluded_other_title_rows_n": 63,
+        "lol_rows_n": 45
+      }
+    }
+  },
+  "projection_policy": "Explicitly reviewed structural counts and provenance references. No source rows, event payloads, roster records or arbitrary recursive paths. Counts are scoped observations, not model evidence.",
+  "schema_version": "1.0",
+  "selected_files": [
+    {
+      "denominators": {
+        "envelopes_n": 2413,
+        "event_array_elements_n": 2700,
+        "event_objects_n": 2700,
+        "events_without_series_state_object_n": 2,
+        "feed_end_events_n": 1,
+        "feed_start_events_n": 1,
+        "game_state_objects_n": 2755,
+        "player_state_objects_n": 27550,
+        "reverted_event_id_field_present_n": 19,
+        "reverted_event_id_nonnull_n": 19,
+        "series_state_objects_n": 2698
+      },
+      "envelope_id_integrity": {
+        "scope": "Declared ID occurrences within this file; collisions are observations, not a proven provider identity rule.",
+        "unique_ids_n": 2413,
+        "valid_id_occurrences_n": 2413
+      },
+      "envelope_time_syntax": {
+        "fractional_second_digits": {
+          "3": 2413
+        },
+        "null_n": 0,
+        "offset_categories": {
+          "UTC": 2413
+        },
+        "present_n": 2413,
+        "unparsed_or_unsupported_n": 0,
+        "valid_rfc3339_n": 2413
+      },
+      "event_id_integrity": {
+        "scope": "Declared ID occurrences within this file; collisions are observations, not a proven provider identity rule.",
+        "unique_ids_n": 2700,
+        "valid_id_occurrences_n": 2700
+      },
+      "game_clock": {
+        "current_seconds_present_n": 2755,
+        "fractional_values_n": 0,
+        "maximum": 2477,
+        "minimum": -8,
+        "negative_values_n": 37,
+        "numeric_values_n": 2755,
+        "zero_values_n": 69
+      },
+      "includes_full_state": {
+        "counts": {
+          "false": 2643,
+          "true": 57
+        },
+        "denominator_event_objects_n": 2700,
+        "partial_omission_policy": "Inventory observations only; an absent partial field is not a deletion."
+      },
+      "map_inventory": {
+        "finished_keys_with_one_observed_winner_n": 3,
+        "game_finished_field_observations": {
+          "absent": 2643,
+          "false": 50,
+          "true": 62
+        },
+        "interpretation": "Observed game IDs may include unstarted placeholders or invalid feed fragments. They are not independent valid-match counts.",
+        "last_observed_finished_counts": {
+          "true": 3
+        },
+        "last_observed_started_counts": {
+          "true": 3
+        },
+        "observed_segment_game_keys_n": 3,
+        "unique_observed_game_ids_n": 3
+      },
+      "observed_feed_segments": {
+        "segmentation_basis": "Explicit grid-started-feed events; ordinals are audit-local, not verified provider session IDs.",
+        "segments": [
+          {
+            "end_observed": true,
+            "envelope_occurrences_n": 2413,
+            "event_objects_n": 2700,
+            "last_series_finished": "true",
+            "last_series_valid": "true",
+            "ordinal": 1,
+            "start_observed": true
+          }
+        ]
+      },
+      "profiled_envelopes_n": 2413,
+      "read_status": "COMPLETE_SELECTED_FILE",
+      "reader": {
+        "completed": true,
+        "compressed_bytes": 561603,
+        "compressed_sha256": "sha256:daf1a30ee1978888cdc37517a1e8e7c56a5721ad459b4a6c8f4ac510ffcd128a",
+        "envelopes_yielded": 2413,
+        "expanded_bytes": 20848365,
+        "expanded_sha256": "sha256:c374fa7928072e5fb4d40679fb4426f7d5c84aa4a71a40ea7d49ab439491d564",
+        "lines_seen": 2413,
+        "stop_reason": "COMPLETE"
+      },
+      "recognized_time_visibility_key_counts": {
+        "availability": 0,
+        "ingest": 0,
+        "receipt": 0,
+        "visibility": 0
+      },
+      "reversals": {
+        "interpretation": "Only explicit revertedEventId references to prior events inside the observed feed segment are checked. No rollback is executed or guessed.",
+        "reference_resolution": {
+          "prior_target_found_in_observed_segment_n": 19
+        },
+        "reference_target_type_pairs": {
+          "player-!purchased-item -> player-purchased-item": 19
+        },
+        "type_counts": {
+          "player-!purchased-item": 19
+        }
+      },
+      "selected_event_type_counts": {
+        "player-!purchased-item": 19,
+        "player-completed-destroyTower": 28,
+        "player-completed-slayDragon": 0,
+        "player-destroyed-tower": 28,
+        "player-purchased-item": 777,
+        "series-paused-game": 0,
+        "series-resumed-game": 0,
+        "team-banned-character": 30,
+        "team-picked-character": 30
+      },
+      "selected_player_field_coverage": {
+        "creepScore": {
+          "absent_n": 27550,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 0,
+          "types": {}
+        },
+        "currentHealth": {
+          "absent_n": 26287,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 1263,
+          "types": {
+            "integer": 1263
+          }
+        },
+        "experiencePoints": {
+          "absent_n": 26430,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 1120,
+          "types": {
+            "integer": 1120
+          }
+        },
+        "inventory": {
+          "absent_n": 25289,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 2261,
+          "types": {
+            "object": 2261
+          }
+        },
+        "level": {
+          "absent_n": 27550,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 0,
+          "types": {}
+        },
+        "money": {
+          "absent_n": 0,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 27550,
+          "types": {
+            "integer": 27550
+          }
+        },
+        "position": {
+          "absent_n": 600,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 26950,
+          "types": {
+            "object": 26950
+          }
+        },
+        "roles": {
+          "absent_n": 27550,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 0,
+          "types": {}
+        },
+        "unitKills": {
+          "absent_n": 26430,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 1120,
+          "types": {
+            "array": 1120
+          }
+        },
+        "visionScore": {
+          "absent_n": 26430,
+          "eligible_parent_objects_n": 27550,
+          "null_n": 0,
+          "present_n": 1120,
+          "types": {
+            "number": 1120
+          }
+        }
+      },
+      "selected_series_id": "2754338",
+      "sequence": {
+        "gaps_n": 366,
+        "integer_values_n": 2413,
+        "scope": "Consecutive envelope sequenceNumber integers in file order; gaps/resets are observations, not inferred missing events.",
+        "skipped_integer_values_n": 502
+      },
+      "source_path": "lol/events_2754338_grid.jsonl.zst"
+    },
+    {
+      "denominators": {
+        "envelopes_n": 1585,
+        "event_array_elements_n": 1754,
+        "event_objects_n": 1754,
+        "events_without_series_state_object_n": 4,
+        "feed_end_events_n": 2,
+        "feed_start_events_n": 2,
+        "game_state_objects_n": 1762,
+        "player_state_objects_n": 17620,
+        "reverted_event_id_field_present_n": 15,
+        "reverted_event_id_nonnull_n": 15,
+        "series_state_objects_n": 1750
+      },
+      "envelope_id_integrity": {
+        "scope": "Declared ID occurrences within this file; collisions are observations, not a proven provider identity rule.",
+        "unique_ids_n": 1585,
+        "valid_id_occurrences_n": 1585
+      },
+      "envelope_time_syntax": {
+        "fractional_second_digits": {
+          "3": 1585
+        },
+        "null_n": 0,
+        "offset_categories": {
+          "UTC": 1585
+        },
+        "present_n": 1585,
+        "unparsed_or_unsupported_n": 0,
+        "valid_rfc3339_n": 1585
+      },
+      "event_id_integrity": {
+        "scope": "Declared ID occurrences within this file; collisions are observations, not a proven provider identity rule.",
+        "unique_ids_n": 1754,
+        "valid_id_occurrences_n": 1754
+      },
+      "game_clock": {
+        "current_seconds_present_n": 1762,
+        "fractional_values_n": 0,
+        "maximum": 1715,
+        "minimum": -5,
+        "negative_values_n": 24,
+        "numeric_values_n": 1762,
+        "zero_values_n": 53
+      },
+      "includes_full_state": {
+        "counts": {
+          "false": 1713,
+          "true": 41
+        },
+        "denominator_event_objects_n": 1754,
+        "partial_omission_policy": "Inventory observations only; an absent partial field is not a deletion."
+      },
+      "map_inventory": {
+        "finished_keys_with_one_observed_winner_n": 2,
+        "game_finished_field_observations": {
+          "absent": 1713,
+          "false": 32,
+          "true": 17
+        },
+        "interpretation": "Observed game IDs may include unstarted placeholders or invalid feed fragments. They are not independent valid-match counts.",
+        "last_observed_finished_counts": {
+          "false": 1,
+          "true": 2
+        },
+        "last_observed_started_counts": {
+          "false": 1,
+          "true": 2
+        },
+        "observed_segment_game_keys_n": 3,
+        "unique_observed_game_ids_n": 3
+      },
+      "observed_feed_segments": {
+        "segmentation_basis": "Explicit grid-started-feed events; ordinals are audit-local, not verified provider session IDs.",
+        "segments": [
+          {
+            "end_observed": true,
+            "envelope_occurrences_n": 1579,
+            "event_objects_n": 1748,
+            "last_series_finished": "true",
+            "last_series_valid": "true",
+            "ordinal": 1,
+            "start_observed": true
+          },
+          {
+            "end_observed": true,
+            "envelope_occurrences_n": 6,
+            "event_objects_n": 6,
+            "last_series_finished": "true",
+            "last_series_valid": "false",
+            "ordinal": 2,
+            "start_observed": true
+          }
+        ]
+      },
+      "profiled_envelopes_n": 1585,
+      "read_status": "COMPLETE_SELECTED_FILE",
+      "reader": {
+        "completed": true,
+        "compressed_bytes": 360861,
+        "compressed_sha256": "sha256:5a64e76b28951150841ca800f4f4e908e45d3c27d704354a4ea1c78cb1542193",
+        "envelopes_yielded": 1585,
+        "expanded_bytes": 12085196,
+        "expanded_sha256": "sha256:ae34bd0976a0a92d99ec91f5c29c86341cca4e1d36e294511d9e293f25a52914",
+        "lines_seen": 1585,
+        "stop_reason": "COMPLETE"
+      },
+      "recognized_time_visibility_key_counts": {
+        "availability": 0,
+        "ingest": 0,
+        "receipt": 0,
+        "visibility": 0
+      },
+      "reversals": {
+        "interpretation": "Only explicit revertedEventId references to prior events inside the observed feed segment are checked. No rollback is executed or guessed.",
+        "reference_resolution": {
+          "prior_target_found_in_observed_segment_n": 15
+        },
+        "reference_target_type_pairs": {
+          "player-!purchased-item -> player-purchased-item": 15
+        },
+        "type_counts": {
+          "player-!purchased-item": 15
+        }
+      },
+      "selected_event_type_counts": {
+        "player-!purchased-item": 15,
+        "player-completed-destroyTower": 20,
+        "player-completed-slayDragon": 6,
+        "player-destroyed-tower": 20,
+        "player-purchased-item": 479,
+        "series-paused-game": 1,
+        "series-resumed-game": 1,
+        "team-banned-character": 21,
+        "team-picked-character": 20
+      },
+      "selected_player_field_coverage": {
+        "creepScore": {
+          "absent_n": 17620,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 0,
+          "present_n": 0,
+          "types": {}
+        },
+        "currentHealth": {
+          "absent_n": 17066,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 0,
+          "present_n": 554,
+          "types": {
+            "integer": 554
+          }
+        },
+        "experiencePoints": {
+          "absent_n": 17130,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 0,
+          "present_n": 490,
+          "types": {
+            "integer": 490
+          }
+        },
+        "inventory": {
+          "absent_n": 16458,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 0,
+          "present_n": 1162,
+          "types": {
+            "object": 1162
+          }
+        },
+        "level": {
+          "absent_n": 17620,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 0,
+          "present_n": 0,
+          "types": {}
+        },
+        "money": {
+          "absent_n": 0,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 0,
+          "present_n": 17620,
+          "types": {
+            "integer": 17620
+          }
+        },
+        "position": {
+          "absent_n": 420,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 10,
+          "present_n": 17200,
+          "types": {
+            "null": 10,
+            "object": 17190
+          }
+        },
+        "roles": {
+          "absent_n": 17130,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 0,
+          "present_n": 490,
+          "types": {
+            "array": 490
+          }
+        },
+        "unitKills": {
+          "absent_n": 17130,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 0,
+          "present_n": 490,
+          "types": {
+            "array": 490
+          }
+        },
+        "visionScore": {
+          "absent_n": 17130,
+          "eligible_parent_objects_n": 17620,
+          "null_n": 0,
+          "present_n": 490,
+          "types": {
+            "number": 490
+          }
+        }
+      },
+      "selected_series_id": "2885343",
+      "sequence": {
+        "decreases_n": 1,
+        "gaps_n": 263,
+        "integer_values_n": 1585,
+        "scope": "Consecutive envelope sequenceNumber integers in file order; gaps/resets are observations, not inferred missing events.",
+        "skipped_integer_values_n": 361
+      },
+      "source_path": "lol/events_2885343_grid.jsonl.zst"
+    },
+    {
+      "denominators": {
+        "envelopes_n": 4300,
+        "event_array_elements_n": 4789,
+        "event_objects_n": 4789,
+        "events_without_series_state_object_n": 2,
+        "feed_end_events_n": 1,
+        "feed_start_events_n": 1,
+        "game_state_objects_n": 4969,
+        "player_state_objects_n": 49690,
+        "reverted_event_id_field_present_n": 33,
+        "reverted_event_id_nonnull_n": 33,
+        "series_state_objects_n": 4787
+      },
+      "envelope_id_integrity": {
+        "scope": "Declared ID occurrences within this file; collisions are observations, not a proven provider identity rule.",
+        "unique_ids_n": 4300,
+        "valid_id_occurrences_n": 4300
+      },
+      "envelope_time_syntax": {
+        "fractional_second_digits": {
+          "3": 4300
+        },
+        "null_n": 0,
+        "offset_categories": {
+          "UTC": 4300
+        },
+        "present_n": 4300,
+        "unparsed_or_unsupported_n": 0,
+        "valid_rfc3339_n": 4300
+      },
+      "event_id_integrity": {
+        "scope": "Declared ID occurrences within this file; collisions are observations, not a proven provider identity rule.",
+        "unique_ids_n": 4789,
+        "valid_id_occurrences_n": 4789
+      },
+      "game_clock": {
+        "current_seconds_present_n": 4969,
+        "fractional_values_n": 0,
+        "maximum": 2069,
+        "minimum": -4,
+        "negative_values_n": 60,
+        "numeric_values_n": 4969,
+        "zero_values_n": 125
+      },
+      "includes_full_state": {
+        "counts": {
+          "false": 4697,
+          "true": 92
+        },
+        "denominator_event_objects_n": 4789,
+        "partial_omission_policy": "Inventory observations only; an absent partial field is not a deletion."
+      },
+      "map_inventory": {
+        "finished_keys_with_one_observed_winner_n": 5,
+        "game_finished_field_observations": {
+          "absent": 4697,
+          "false": 83,
+          "true": 189
+        },
+        "interpretation": "Observed game IDs may include unstarted placeholders or invalid feed fragments. They are not independent valid-match counts.",
+        "last_observed_finished_counts": {
+          "true": 5
+        },
+        "last_observed_started_counts": {
+          "true": 5
+        },
+        "observed_segment_game_keys_n": 5,
+        "unique_observed_game_ids_n": 5
+      },
+      "observed_feed_segments": {
+        "segmentation_basis": "Explicit grid-started-feed events; ordinals are audit-local, not verified provider session IDs.",
+        "segments": [
+          {
+            "end_observed": true,
+            "envelope_occurrences_n": 4300,
+            "event_objects_n": 4789,
+            "last_series_finished": "true",
+            "last_series_valid": "true",
+            "ordinal": 1,
+            "start_observed": true
+          }
+        ]
+      },
+      "profiled_envelopes_n": 4300,
+      "read_status": "COMPLETE_SELECTED_FILE",
+      "reader": {
+        "completed": true,
+        "compressed_bytes": 995915,
+        "compressed_sha256": "sha256:f8788f5c161d3177ace58be4cd228b2e43bee03b1a38060a7cb476efc0aecaa3",
+        "envelopes_yielded": 4300,
+        "expanded_bytes": 44655652,
+        "expanded_sha256": "sha256:0c1486d6fdb62736609a77fe27a7abd4c857754fbcd8e7fb7db46af53e38c2f0",
+        "lines_seen": 4300,
+        "stop_reason": "COMPLETE"
+      },
+      "recognized_time_visibility_key_counts": {
+        "availability": 0,
+        "ingest": 0,
+        "receipt": 0,
+        "visibility": 0
+      },
+      "reversals": {
+        "interpretation": "Only explicit revertedEventId references to prior events inside the observed feed segment are checked. No rollback is executed or guessed.",
+        "reference_resolution": {
+          "prior_target_found_in_observed_segment_n": 33
+        },
+        "reference_target_type_pairs": {
+          "player-!purchased-item -> player-purchased-item": 33
+        },
+        "type_counts": {
+          "player-!purchased-item": 33
+        }
+      },
+      "selected_event_type_counts": {
+        "player-!purchased-item": 33,
+        "player-completed-destroyTower": 55,
+        "player-completed-slayDragon": 24,
+        "player-destroyed-tower": 55,
+        "player-purchased-item": 1323,
+        "series-paused-game": 4,
+        "series-resumed-game": 4,
+        "team-banned-character": 50,
+        "team-picked-character": 50
+      },
+      "selected_player_field_coverage": {
+        "creepScore": {
+          "absent_n": 49690,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 0,
+          "types": {}
+        },
+        "currentHealth": {
+          "absent_n": 46774,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 2916,
+          "types": {
+            "integer": 2916
+          }
+        },
+        "experiencePoints": {
+          "absent_n": 46970,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 2720,
+          "types": {
+            "integer": 2720
+          }
+        },
+        "inventory": {
+          "absent_n": 45173,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 4517,
+          "types": {
+            "object": 4517
+          }
+        },
+        "level": {
+          "absent_n": 49690,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 0,
+          "types": {}
+        },
+        "money": {
+          "absent_n": 0,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 49690,
+          "types": {
+            "integer": 49690
+          }
+        },
+        "position": {
+          "absent_n": 1000,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 48690,
+          "types": {
+            "object": 48690
+          }
+        },
+        "roles": {
+          "absent_n": 46970,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 2720,
+          "types": {
+            "array": 2720
+          }
+        },
+        "unitKills": {
+          "absent_n": 46970,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 2720,
+          "types": {
+            "array": 2720
+          }
+        },
+        "visionScore": {
+          "absent_n": 46970,
+          "eligible_parent_objects_n": 49690,
+          "null_n": 0,
+          "present_n": 2720,
+          "types": {
+            "number": 2720
+          }
+        }
+      },
+      "selected_series_id": "2953533",
+      "sequence": {
+        "gaps_n": 700,
+        "integer_values_n": 4300,
+        "scope": "Consecutive envelope sequenceNumber integers in file order; gaps/resets are observations, not inferred missing events.",
+        "skipped_integer_values_n": 1011
+      },
+      "source_path": "lol/events_2953533_grid.jsonl.zst"
+    }
+  ],
+  "selection": {
+    "checked_selected_files_n": 3,
+    "metadata_series_inventory_n": 745,
+    "method": "Caller-selected purposive files, not a representative or random sample",
+    "series_ids": [
+      "2754338",
+      "2885343",
+      "2953533"
+    ]
+  },
+  "session_date": "2026-11-30",
+  "source": {
+    "acquired_bytes_n": 7560009,
+    "acquired_files_n": 13,
+    "acquisition_manifest_path": "data_sources/grid_starter_sample_v1.json",
+    "acquisition_manifest_sha256": "sha256:79fd9d0c062c530ac6561f1fbed12991b8c0c888ba0e436bea5a2e089802eb8b",
+    "commit": "af2355877299e99b27e247951415e6fb5a40fc82",
+    "repository": "cloud9esports/stl-hackathon-2026-grid-starter"
+  },
+  "status": "COMPLETE_SELECTED_SCOPE",
+  "totals": {
+    "compressed_bytes_read": 1918379,
+    "expanded_bytes_read": 77589213,
+    "profiled_envelopes_n": 8298,
+    "profiled_event_objects_n": 9243
+  },
+  "verification": {
+    "adapter_tests_passed_n": 104,
+    "browser_rerun_this_milestone": false,
+    "cached_acquisition_reused_n": 13,
+    "check_all": "PASS",
+    "coach_study": "NOT_RUN",
+    "complete_real_runs_n": 2,
+    "documentation_and_whitespace": "PASS",
+    "fresh_acquisition_downloaded_n": 13,
+    "frontend_types_and_build": "PASS",
+    "generated_json_schemas_n": 10,
+    "generated_typescript": "PASS",
+    "jetbrains_session": "NOT_RECORDED",
+    "model_training": "NOT_RUN",
+    "parsed_files_bound_to_manifest_n": 10,
+    "python_subtests_passed_n": 32,
+    "python_test_warning": "One upstream Starlette/httpx deprecation warning",
+    "python_tests_passed_n": 133,
+    "python_version": "3.12.14",
+    "repeat_reports_byte_identical": true,
+    "source_file_integrity_matches_n": 13,
+    "staged_artifact_scope_review": "PASS; no raw source records, metadata CSVs or row-level extracts",
+    "time_or_token_savings": "NOT_MEASURED",
+    "wheel_build": "PASS",
+    "wheel_contains_grid_modules": true,
+    "zstandard_version": "0.25.0"
+  }
+}

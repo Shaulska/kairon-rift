@@ -37,6 +37,9 @@ coverage/
 .coverage
 
 # Raw or restricted local data and execution outputs
+stl-hackathon-2026-grid-starter/
+*.zst
+*.jsonl
 data/raw/
 data/private/
 data/local/

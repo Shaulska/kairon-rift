@@ -1,6 +1,6 @@
 # Rift Oracle
 
-**Competitive Strategy Intelligence** · Application 0.1.0 · English development baseline v0.5 · 2026-11-30
+**Competitive Strategy Intelligence** · Application 0.1.0 · English development baseline v0.6 · 2026-11-30
 
 **Repository:** [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle) · **Development visibility:** private, verified 2026-11-30.
 
@@ -8,7 +8,7 @@
 
 Rift Oracle is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
 
-**Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. This milestone demonstrates the connected mechanism with fictional data. It does not establish an imported competition dataset, trained models, official tournament legality, or measured coaching benefit.
+**Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. The first real GRID source milestone adds external sample acquisition, a strict staging reader and a measured structural audit. The application still runs the fictional workflow; source-backed gameplay integration, trained models, official tournament legality and measured coaching benefit remain open.
 
 ## Start here
 
@@ -78,6 +78,9 @@ The owner has approved the readiness recommendations and an English-only reposit
 | [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) | How do components maintain shared context and feedback? |
 | [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | How are data, provenance, availability, permissions, and versions represented? |
 | [DATA_AUDIT](docs/DATA_AUDIT.md) | How will actual source coverage be measured, and what remains unexamined? |
+| [GRID_SOURCE_ADMISSION](docs/GRID_SOURCE_ADMISSION.md) | Which pinned source terms and handling boundaries govern the first audit? |
+| [GRID_ADAPTER](docs/GRID_ADAPTER.md) | How do acquisition, bounded staging and reproducible audit commands work? |
+| [GRID LoL audit](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) | What was measured in the metadata and three complete selected feeds? |
 | [FEARLESS_RULES](docs/FEARLESS_RULES.md) | How are draft legality, champion availability, and series transitions formalized? |
 | [MATHEMATICAL_CORE](docs/MATHEMATICAL_CORE.md) | How are modules M01–M09 defined and evaluated? |
 | [RESEARCH_PROTOCOL](docs/RESEARCH_PROTOCOL.md) | How are H01–H06 evaluated and models admitted for a specific use? |
@@ -103,7 +106,7 @@ All maintained repository content is in English. The agent map narrows routine r
 
 **System integration:** System Architecture, API Contracts, then Strategic Agent. Live Core and Mathematical Core define their portions of the same cycle.
 
-**Data and evidence:** Data Architecture, Data Audit, Fearless Rules, Research Protocol, and Competitive Integrity.
+**Data and evidence:** GRID Adapter and the current GRID audit for implemented source work; Data Architecture, Data Audit, Fearless Rules, Research Protocol, and Competitive Integrity for the broader contracts.
 
 **Implementation and demonstration:** Project State, Engineering Decisions, Development Backlog, Implementation Roadmap, Hackathon Scope, and relevant workflow-log entries.
 
@@ -145,14 +148,14 @@ AS_KNOWN_THEN and corrected reconstruction differ explicitly. Late corrections, 
 |---|---|---|
 | Product | Connected workflow and roles | Validated market demand |
 | Architecture | Shared executable contracts and a connected local implementation | Full coverage of the long-term architecture |
-| Data | Audit procedure, schemas, provenance design | Actual completeness of match exports |
+| Data | Pinned external acquisition, bounded staging, complete metadata inventory and three-file structural audit | Population-wide feed coverage, canonical gameplay reconstruction or historical TEAM availability |
 | Mathematics | Targets, baselines, evaluation procedures | Trained-model quality or causal advice effects |
 | Live/replay | Synthetic checkpoint replay, disclosure boundaries, generation-aware advice and retained audit records | Arbitrary source corrections, branch forks, an authorized connected feed, or measured latency |
 | User experience | Working draft/plan/replay/review client and browser checks | Results from professional coach studies |
 | Competition | Fit matrix and demonstration route | A completed submission or judges' decision |
 | AI workflow | Recorded preparation, implementation, independent review, and executed checks | JetBrains use that has not yet occurred |
 
-Documentation checks validate links, English text, fences, and structured examples. Executed contract, integration, and browser checks are recorded separately in the verification report. Data audits, model experiments, and coach studies remain NOT_RUN.
+Documentation checks validate links, English text, fences, and structured examples. Executed contract, integration, and browser checks are recorded separately in the first-slice verification report. The bounded real-source audit has its own report and checked denominators. Model experiments and coach studies remain NOT_RUN.
 
 ## 6. Change rules
 
@@ -171,7 +174,9 @@ The first slice connects a 20-action draft, proposed and coach-activated plans, 
 
 Win forecasts remain unavailable with an explicit reason: no model is validated for this context. The fixture uses fictional teams and champions, and its rules are not a claim about a particular tournament. Supported endpoints and omissions are listed in [FIRST_SLICE_API](docs/FIRST_SLICE_API.md).
 
-Next, audit a permissioned real source, establish its actual event/availability/perspective coverage, and implement the adapter against those findings. Extend corrections, branch scenarios, and official ruleset coverage before claiming those capabilities. Promote models through the research protocol when their evidence supports it. Facts, rules, timing, and plan management remain useful while a particular forecast is unavailable.
+The first GRID milestone inventories 745 LoL series and 1,741 metadata game rows, and completely profiles three purposively selected feeds containing 8,298 envelopes and 9,243 nested events. The Cloud9 metadata cohort contains 53 series and 142 game rows. These are scoped structural measurements, not a representative research sample. See the [audit report](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) for source hashes, denominators, invalid fragments and limitations.
+
+Next, implement the source-specific feed/session and game-phase mapping, reconcile partial states and explicit reversals, and verify draft chronology for a selected retrospective scenario. Historical receipt time and TEAM visibility remain unverified. Confirm the event's ruleset and patch-specific legal champion universe before tournament-specific draft claims. Promote models through the research protocol only after suitable inputs and evaluation exist.
 
 ## 8. Competition and release status
 

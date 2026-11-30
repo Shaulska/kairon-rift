@@ -1,6 +1,6 @@
 # Engineering Decisions
 
-**Rift Oracle** · v0.5 · 2026-11-30
+**Rift Oracle** · v0.6 · 2026-11-30
 
 These decisions resolve the owner-approved readiness recommendations. The first synthetic implementation follows them where noted below; broader capabilities retain their design status. Executed checks are recorded in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Acceptance of a design alone does not establish code, tests, or performance.
 
@@ -97,6 +97,20 @@ The store uses transactional JSONB workspace snapshots with retained immutable c
 The fixture has a retained checksum and explicit disclosure checkpoints. The semantic snapshot hash covers the admitted event prefix, normalized provenance/visibility/availability, permitted state and semantic versions. It excludes workspace/series/map instance IDs and unrevealed future events. Full context hashes retain instance identity. Rewind increments the execution generation, filters the current recommendation projection, and preserves old evidence in the audit store. Review counts describe the current generation; an earlier rehearsal response cannot become a current-pass action or execution.
 
 **Boundaries:** one local actor, one branch per workspace, fixed synthetic event vocabulary and custom ruleset. Arbitrary source corrections, forks, official tournament rules, shared deployment, async jobs, and model validation are not established by this decision.
+
+## ADR-010 — Pinned external source acquisition and immutable staging
+
+**Status:** implemented for the first bounded GRID source audit; canonical gameplay admission remains open.
+
+Keep the licensed source outside the project. A committed [sample manifest](../data_sources/grid_starter_sample_v1.json) identifies the official repository, immutable commit, exact paths, byte sizes, Git blob SHA-1 values and SHA-256 values. Acquisition constructs only pinned official HTTPS URLs, verifies content before atomic placement, preserves the license, rejects conflicting local files and records verification outside Git. The repository contains original code, independently fictional test inputs, source references and reviewed non-reconstructive summaries. [GRID_SOURCE_ADMISSION](GRID_SOURCE_ADMISSION.md) owns the current use and period boundary.
+
+Use `zstandard==0.25.0` for bounded decompression. Validate complete frames as well as decoding: a stream reader alone can accept a truncated frame prefix. Enforce compressed, expanded, per-record and window limits; reject duplicate JSON keys, invalid UTF-8 and non-finite numbers. Retain immutable staged records with source path, source commit label, line ordinal, raw-record hash and current import timestamp. Import time is not historical receipt time. Acquisition establishes the bytes-to-pin binding; a reader called independently records a supplied pin without authenticating it.
+
+The staging envelope preserves source types and missingness. It does not force feed-level or negative-clock events into the existing synthetic `CanonicalEvent`, which requires a map and nonnegative game time. Full and partial states, feed resets and explicit reversals must be reconciled under a later source-specific mapping. Preserve the current application contract until that mapping has evidence; no synthetic time, map, visibility or availability is invented to make a record fit.
+
+The structural profiler counts eligible object occurrences and emits complete-versus-prefix status separately from gameplay admission. Its full diagnostic report stays external: provider-defined keys are not automatically safe to publish. Review an explicit aggregate projection for documentation and agent context. Reports use atomic replacement to avoid damaging a source inode through an external hardlink. Final-state metadata supports retrospective discovery, not point-in-time lineup or feature knowledge.
+
+**Evidence:** [GRID_ADAPTER](GRID_ADAPTER.md), the [scoped real-source audit](audits/GRID_LOL_AUDIT_2026_11_30.md), adapter tests, and the recorded acquisition/hash/reproducibility checks. None establishes a connected live feed, historical TEAM perspective, model quality or coaching benefit.
 
 ## Change process
 
