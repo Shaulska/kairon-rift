@@ -47,6 +47,7 @@ The recorded work covers competition research, documentation discovery and autho
 | AI workflow journal | Updated to v0.10 | First implementation, executed checks, private publication/merge, real-source audit, concrete review corrections and remaining evidence gaps recorded |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
+| GRID source-tooling publication | Published in private PR #2 | Exact 132-file tree verified; default-branch merge awaits separate owner authorization |
 | Rift Oracle code and application verification | Synthetic slice plus source tooling implemented and checked | Current Python suite: 133 tests and 32 subtests. Earlier generated-contract/client/browser evidence remains scoped to the synthetic app; no full-product or model-quality claim |
 | GRID acquisition / staging / field audit | Bounded milestone completed | Pinned 13-file sample; complete LoL metadata and three complete event feeds. Source-backed gameplay and model admission remain open |
 | Model training, calibration or measured improvement | Not performed | H01–H06 remain proposed research hypotheses |
@@ -412,6 +413,17 @@ AI_WORKFLOW_LOG.md was separately requested by the user and is initialized by WF
 - **Correction to progress reporting:** An intermediate chat message transcribed the summed envelope count as 7,898. The correct sum is 4,300 + 1,585 + 2,413 = 8,298. The correction was communicated; final measured artifacts use 8,298. Event and byte totals were unaffected.
 - **Human review status:** The owner authorized the work. Implementation review and checks were performed by AI agents; no claim is made that the owner or a professional coach has reviewed or accepted every change.
 - **Boundaries and next work:** This is a staging and structural evidence milestone. Next come source-specific identity, game phases, partial-state reduction, explicit rollback, honest retrospective disclosure and tournament/patch rules. No trained model, source-backed live advice, causal benefit, coach study, JetBrains session or measured savings is established.
+
+### WF-022 — Source-audit branch published and verified
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv.
+- **Human authorization:** The owner authorized continued development and private repository publication. The earlier explicit merge authorization applied to PR #1; this entry does not treat it as blanket approval for future default-branch changes or public release.
+- **Tools actually used:** Connected GitHub repository tools and local Git tree/commit-object verification.
+- **Published output:** Commit [2fca41c0e95846e80cb8e2cba283e8be98c062d6](https://github.com/Shaulska/rift-oracle/commit/2fca41c0e95846e80cb8e2cba283e8be98c062d6) on [feat/grid-source-audit](https://github.com/Shaulska/rift-oracle/tree/feat/grid-source-audit), with [PR #2](https://github.com/Shaulska/rift-oracle/pull/2). The source milestone changes 28 files; the full tree contains 132 files. The earlier main checkpoint is `43049c56911ebc467bf31cfe3e5278ee22e21864`.
+- **Verification actually performed:** Created remote tree `30673fe44c61bef7b28496ca414677994671a972` exactly matched the staged local tree. Recursive readback contained all 132 files without truncation. The commit parent, PR head/base and private repository visibility matched the intended values; GitHub subsequently reported `mergeable: true` and a clean merge state. The exact unsigned remote commit object was reproduced locally, leaving a clean feature checkout before this documentation follow-up.
+- **Documentation follow-up:** Updated the README and compact handoff to point to the source feature branch and PR, and recorded the completed publication here. Implementation checks remain those in WF-021; status-only edits do not create new source or model evidence.
+- **Approval boundary:** PR #2 remains open for the owner's merge decision. No merge was attempted or rejected for this PR, and no alternative ref update was used to bypass the earlier automatic-review requirement. The repository remains private.
+- **Evidence boundary:** Publication preserves reviewed code, fictional tests, source references and non-reconstructive summaries. It does not publish licensed source files, admit gameplay/model use or establish JetBrains activity.
 
 ## 6. Remaining implementation and evidence work — not completed
 

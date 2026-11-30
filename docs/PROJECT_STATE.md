@@ -19,7 +19,9 @@ The first GRID source milestone now provides pinned external acquisition, bounde
 
 ## Repository access checkpoint
 
-Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle). The implementation is available on [`main`](https://github.com/Shaulska/rift-oracle/tree/main). [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) was merged after the owner's explicit authorization, producing commit [e8b9e187e86fe7b8db42ef8496c6b568cf386d82](https://github.com/Shaulska/rift-oracle/commit/e8b9e187e86fe7b8db42ef8496c6b568cf386d82). The merged tree exactly matched the verified 116-file implementation tree. WF-017 records implementation/checks, WF-018 preserves the earlier publication and approval checkpoint, and WF-019 records the completed merge in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md).
+Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle). The first synthetic implementation is in [`main`](https://github.com/Shaulska/rift-oracle/tree/main) after the owner-authorized merge of [PR #1](https://github.com/Shaulska/rift-oracle/pull/1). WF-017–WF-019 preserve its implementation, publication and merge evidence.
+
+The new source tooling is published on [`feat/grid-source-audit`](https://github.com/Shaulska/rift-oracle/tree/feat/grid-source-audit) in [PR #2](https://github.com/Shaulska/rift-oracle/pull/2). Publication commit [2fca41c0e95846e80cb8e2cba283e8be98c062d6](https://github.com/Shaulska/rift-oracle/commit/2fca41c0e95846e80cb8e2cba283e8be98c062d6) contains the verified 132-file tree and changes 28 files from the prior main checkpoint. Readback confirmed private visibility, matching head/base and a clean mergeable PR. The requested default-branch approval remains a separate owner decision under the earlier automatic-review boundary. WF-020–WF-022 in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) record source work and publication.
 
 ## Implementation evidence
 
