@@ -1,0 +1,49 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+
+# Personal IDE and agent session state
+.idea/workspace.xml
+.idea/shelf/
+.idea/httpRequests/
+.idea/dataSources.local.xml
+.idea/dataSources/
+.air/
+.junie/*
+!.junie/guidelines.md
+.claude/*
+!.claude/settings.example.json
+
+# Python / JavaScript generated state
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+dist/
+build/
+coverage/
+.coverage
+
+# Raw or restricted local data and execution outputs
+data/raw/
+data/private/
+data/local/
+artifacts/private/
+logs/
+*.log
+*.sqlite
+*.sqlite3
+*.duckdb
+*.parquet
+*.zip
+
+# Platform files
+.DS_Store
+Thumbs.db

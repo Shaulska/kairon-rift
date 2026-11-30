@@ -1,0 +1,397 @@
+# AI Workflow Log — Rift Oracle
+
+**Project:** Rift Oracle — Competitive Strategy Intelligence  
+**Competition:** Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL)  
+**Additional award:** Best AI-Powered Workflow Story  
+**Started:** 2026-11-30  
+**Last updated:** 2026-11-30  
+**Log version:** 0.6  
+**Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
+**Status:** Active working evidence log. This is not yet a final bonus-prize case study.
+
+## 1. Purpose and evidence boundary
+
+This log records the work actually performed with AI assistance: the task, inputs, AI contribution, human direction, output, verification, limitations and measurable effect where available. It is the source material for a later concise AI workflow story.
+
+The existing project specifications were supplied by the project owner. Their original v0.1 versions were reviewed and retained as the baseline; subsequent work extended them into v0.2 and the current v0.3 specifications. AI did not author their supplied original versions. Their authorship and earlier development history have not been independently established.
+
+The project specifications describe intended behavior. Reading a specification does not establish that an application, model, integration or performance result exists.
+
+The recorded work currently covers competition research, documentation discovery, full-text review, cross-document analysis, v0.2 and v0.3 specification authoring, methodological review, document verification, saving the specification package and maintenance of this log. No Rift Oracle implementation, trained coaching model, GRID import, coach study or JetBrains work session has been validated in this conversation.
+
+## 2. Recording rules
+
+- Add an entry after each meaningful completed work unit. Planned work belongs in the separate backlog.
+- Use stable entry IDs. Correct an earlier entry through a dated amendment that explains the correction.
+- Record a concise task or prompt summary and the relevant inputs; do not record private internal reasoning.
+- Name only tools actually used. Record a product/version or model identifier only when it is observed.
+- Distinguish a user instruction from the user's acceptance of an AI proposal. Do not treat silence as acceptance.
+- Link to the resulting document, diff, commit, test report or experiment when it exists.
+- Separate verification of a document from verification of implementation or model quality.
+- Record failed attempts, rejected suggestions, corrections and negative findings when relevant.
+- Keep estimates separate from measured results. Do not invent hours saved, quality improvements, model accuracy or win-rate gains.
+- Do not include credentials, restricted match data, private scrim content or unpublished personal information.
+- Preserve uncertainty, provenance, temporal cutoffs and the distinction between observed evidence, model estimates and causal evidence.
+- Before preparing a public submission, replace internal-only evidence references with deliberately published artifacts and review their contents.
+
+## 3. Current verified status
+
+| Area | Status as of 2026-11-30 | Evidence boundary |
+|---|---|---|
+| Contest and category review | Completed | Official overview, submission specifics, rules, schedule and GRID starter README reviewed in this conversation |
+| Project folder discovery | Completed | Existing Google Drive folder titled Rift Oracle located |
+| Initial project document review | Completed | All six Markdown files listed in Section 4 read in full |
+| Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
+| Existing specification edits | English development baseline prepared | Earlier Drive specifications retained as planning history; current repository contracts include the accepted v0.4 clarifications |
+| New documentation | English baseline and startup guides prepared | JetBrains Workflow, agent navigation, engineering decisions and a bounded backlog supplement the full specifications; application behavior remains unimplemented |
+| AI workflow journal | Updated to v0.6 | Readiness approval, JetBrains setup guidance, skill installation, and English repository preparation recorded |
+| Development-readiness review | Completed and owner-approved | Design clarifications incorporated; executable schemas, fixtures and runtime checks remain open |
+| English repository preparation | Prepared and checked locally; private remote created | https://github.com/Shaulska/rift-oracle was created and verified private; publication verification will be recorded after upload |
+| Rift Oracle code and application verification | Not performed | Methodology and contract review do not establish an implemented coaching platform |
+| GRID data import / field audit | Not performed | README review is not a dataset audit |
+| Model training, calibration or measured improvement | Not performed | H01–H06 remain proposed research hypotheses |
+| JetBrains IDE / Air / Junie evidence | Not yet recorded | No observed product use, screenshots, configuration or session records supplied |
+| Time saved or coach benefit | Not measured | No baseline, timing study or user test collected |
+
+## 4. Input evidence register
+
+### Official competition references
+
+- **C01 — Competition overview:** https://cloud9.devpost.com/
+- **C02 — Submission specifics:** https://cloud9.devpost.com/details/submission-specifics
+- **C03 — Official rules:** https://cloud9.devpost.com/rules
+- **C04 — Schedule:** https://cloud9.devpost.com/details/dates
+- **C05 — Official GRID starter repository and README:** https://github.com/cloud9esports/stl-hackathon-2026-grid-starter
+
+These pages were reviewed on 2026-11-30. Requirements may change; recheck relevant requirements before submission.
+
+### Project documents
+
+All six reviewed documents were in the existing Rift Oracle Google Drive folder and were marked v0.1, dated 2026-11-30.
+
+| Evidence ID | Document | Main content reviewed |
+|---|---|---|
+| D01 | PRODUCT_VISION.md | Mission, users, pre-match/live/post-match cycle, human control, value criteria, project horizons |
+| D02 | STRATEGIC_FOUNDATION.md | Strategic ranges, series objective, conditional actions, timing windows, opponent context, H01–H06 |
+| D03 | PRODUCT_SPECIFICATION.md | Coach workflow, P01–P10, interface, proposed API, non-functional goals |
+| D04 | DATA_ARCHITECTURE.md | Source status, audit plan, provenance, point-in-time data, storage layers and proposed stack |
+| D05 | MATHEMATICAL_CORE.md | M01–M09, baselines, draft and series modeling, result contract, validation and abstention |
+| D06 | LIVE_CORE.md | Event processing, state, clocks, replay, visibility, freshness, model integration and LC01–LC12 |
+
+The six documents are the evidence for intended architecture, not proof of implementation.
+
+### Additional references checked during v0.2 authoring
+
+- **C06 — GRID starter data license:** https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md
+- **C07 — Riot, How to Play:** https://www.leagueoflegends.com/en-us/how-to-play/
+- **C08 — Riot Developer General Policies:** https://developer.riotgames.com/policies/general
+- **C09 — Riot League of Legends developer documentation and game-integrity policy:** https://developer.riotgames.com/docs/lol
+- **C10 — Games of Legends, supplied by the owner as a comparison:** https://gol.gg/esports/home/
+
+Checked on 2026-11-30. C10 establishes the visible statistics/analyst offering; it does not substantiate a market-share claim or establish that all competing products lack predictive features. Policy and license interpretation is documented in [COMPETITIVE_INTEGRITY.md](docs/COMPETITIVE_INTEGRITY.md); no general authorization for a live deployment is inferred.
+
+### v0.2 output register
+
+The six D01–D06 files now have expanded v0.2 specifications. Ten new documents complete the current design package: [README.md](README.md), [SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md), [STRATEGIC_AGENT.md](docs/STRATEGIC_AGENT.md), [API_CONTRACTS.md](docs/API_CONTRACTS.md), [DATA_AUDIT.md](docs/DATA_AUDIT.md), [FEARLESS_RULES.md](docs/FEARLESS_RULES.md), [RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md), [COMPETITIVE_INTEGRITY.md](docs/COMPETITIVE_INTEGRITY.md), [HACKATHON_SCOPE.md](docs/HACKATHON_SCOPE.md) and [IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md).
+
+The v0.2 package comprised sixteen design/index documents plus the log. The current v0.3 package adds [DECISION_METHODOLOGY.md](docs/DECISION_METHODOLOGY.md) and comprises seventeen design/index documents plus this v0.4 log. Historical WF entries retain the evidence boundary of their work unit; current wording follows the project owner's documentation scope.
+
+## 5. Completed workflow entries
+
+### WF-001 — Competition requirements research
+
+- **Date:** 2026-11-30
+- **Human direction:** The project owner supplied the LoL category description and requested an initial study of the competition.
+- **Inputs:** Supplied brief; C01–C05.
+- **Tools actually used:** ChatGPT; web retrieval of official pages; an independent AI-assisted review of the supplied brief.
+- **AI contribution:** Compared the supplied excerpt with the full category page and global requirements; distinguished mandatory deliverables from optional blueprints and stretch capabilities; identified the need to demonstrate a concrete Cloud9 draft-preparation capability.
+- **Output:** A Russian-language briefing in the conversation covering the category, GRID optionality, JetBrains requirement, judging criteria, submission materials and deadline.
+- **Verification:** Claims about the competition were checked against its official pages. The starter repository documentation was read; match archives were not parsed.
+- **Findings retained:** A useful draft capability is central; use of at least one JetBrains tool is required; GRID and a live draft win-probability model are optional; illustrative Sejuani percentages are not empirical project results.
+- **Human decision:** The subsequent user instruction identified the existing project documentation as the next source to study. No technical stack or implementation scope was approved in this step.
+- **Limitations:** No dataset coverage verification, implementation or predictive validation.
+- **Measured effect:** Not measured.
+
+### WF-002 — Project folder discovery and complete document reading
+
+- **Date:** 2026-11-30
+- **Human direction:** Locate the Rift Oracle folder on Google Drive, study what exists first, establish development context, and prepare to extend the documentation. The user also requested AI_WORKFLOW_LOG.md.
+- **Inputs:** Existing Rift Oracle folder; D01–D06.
+- **Tools actually used:** ChatGPT; Google Drive connector; local text-processing tools for a temporary review copy and link inventory.
+- **AI contribution:** Located the folder, inspected file types and contents, read all six Markdown documents and mapped their responsibilities.
+- **Output:** A complete document inventory and a shared understanding of the four components: Data Core, Live Core, Mathematical Core and Strategic Agent.
+- **Verification:** Reviewed full document text, not only titles or search snippets. Matched internal Markdown references against the six-file inventory.
+- **Findings retained:** The project is a coach-controlled strategic decision-support platform; the contest workflow prioritizes preparation, draft/Fearless planning and bounded replay; implementation and research results are explicitly unconfirmed.
+- **Human decision:** Reading and review were explicitly authorized. No claim is made that the user accepted every resulting recommendation.
+- **Limitations:** The review establishes what is documented, not what is implemented. No access to an unseen codebase or earlier work history is implied.
+- **Measured effect:** Not measured.
+
+### WF-003 — Cross-document architecture and methodology review
+
+- **Date:** 2026-11-30
+- **Human direction:** Build sufficient understanding to continue and improve the documentation.
+- **Inputs:** D01–D06 and the verified contest context from WF-001.
+- **Tools actually used:** ChatGPT; independent AI-assisted reviews of mathematical methodology, live/replay contracts, and product scope; local reference checks.
+- **AI contribution:** Compared the component responsibilities, research gates, scope statements, result contracts and replay rules; reconciled the reviewers' findings.
+- **Output:** The review findings below and a proposed order for documentation development.
+- **Verification:** Findings were checked against named document sections and the actual folder inventory. Proposed additional documents were distinguished from existing broken references.
+- **Human decision:** Recommendations are pending project-owner review. They are not silently promoted into approved requirements.
+- **Limitations:** This is a specification audit. No application behavior, statistical result or actual latency was tested.
+- **Measured effect:** Not measured.
+
+**Missing documents already referenced by the specifications:**
+
+| Missing document | Existing references |
+|---|---|
+| HACKATHON_SCOPE.md | PRODUCT_VISION.md; PRODUCT_SPECIFICATION.md |
+| RESEARCH_PROTOCOL.md | STRATEGIC_FOUNDATION.md; MATHEMATICAL_CORE.md |
+| STRATEGIC_AGENT.md | PRODUCT_SPECIFICATION.md; LIVE_CORE.md |
+| COMPETITIVE_INTEGRITY.md | MATHEMATICAL_CORE.md; LIVE_CORE.md |
+
+AI_WORKFLOW_LOG.md was separately requested by the user and is initialized by WF-004.
+
+**Substantive findings for the next documentation stage:**
+
+1. **Scope:** P01–P10 all have MVP acceptance language, while model and replay documents contain conditional P0/P1/P2 capabilities. Create one explicit release scope and capability/gate/fallback matrix.
+2. **Data:** A real field and coverage audit is still required. The documentation must not promise warding, position, item or level analysis before confirming the relevant data.
+3. **Fearless:** Define a versioned ruleset and legal transitions for the chosen competition format; distinguish pick history from ban history and preserve role uncertainty.
+4. **Mathematics:** Clarify eligible-opportunity denominators in M02, the unit of action/transition in M05, and the shared uncertainty vocabulary. The current text correctly treats these as research work.
+5. **Async contracts:** Align InferenceRequest and ModelResult correlation metadata, including state/generation, plan, visibility and policy context.
+6. **Replay:** Specify availability-aware checkpoints and corrections; distinguish event time from when an observation or correction became available.
+7. **Visibility and identity:** Bind visibility to a team or observer perspective; define the content included in deterministic state hashes separately from session identity.
+8. **Recommendations:** Specify recommendation IDs, transitions, expiry, replacement/revocation, human actions and deterministic explanations without an LLM.
+
+**Principles to preserve:**
+
+- Coach control and a series-level strategic objective.
+- No look-ahead; unknown values remain unknown.
+- Separate observed facts, model estimates and causal claims.
+- Validation and abstention gates before predictive claims.
+- Useful fallbacks when a model is unvalidated or data is insufficient.
+- Replay clearly distinguished from a real authorized live feed.
+- No unmeasured performance or benefit claims.
+
+### WF-004 — Workflow log initialization
+
+- **Date:** 2026-11-30
+- **Human direction:** Create AI_WORKFLOW_LOG.md for the additional award and document the work process.
+- **Inputs:** Visible conversation history, WF-001–WF-003 and the six-document review.
+- **Tools actually used:** ChatGPT; Markdown authoring; file handling and Google Drive delivery.
+- **AI contribution:** Created this English-language journal with a provenance boundary, completed entries, evidence register, pending work, JetBrains evidence gaps and a reusable entry template.
+- **Output:** AI_WORKFLOW_LOG.md, version 0.1.
+- **Verification:** Checked that entries describe performed actions; separated proposed work and unavailable evidence; checked the existing-document inventory and missing-reference list.
+- **Human decision:** Journal creation was explicitly requested. The user has not yet reviewed the wording of this initial version.
+- **Limitations:** This file is source material for a future case study, not proof of JetBrains use or bonus-prize readiness.
+- **Measured effect:** Not measured.
+
+### WF-005 — Broad product concept and contest eligibility assessment
+
+- **Date:** 2026-11-30
+- **Human direction:** Before continuing the specifications, assess the concept's suitability for the contest and whether its deliberately broader scope could cause rejection.
+- **Owner clarification:** The wider product vision is intentional. Do not treat the contest brief as an automatic upper limit on Rift Oracle's architecture or functionality.
+- **Inputs:** D01–D06; current C01–C03; the user's clarification.
+- **Tools actually used:** ChatGPT; fresh retrieval and search of official competition pages; an independent AI-assisted product-fit review.
+- **AI contribution:** Distinguished category eligibility from judging quality; mapped the planned capabilities to the LoL coaching problem; evaluated how the additional capabilities could strengthen or obscure the demonstrated coach workflow.
+- **Output:** A reasoned contest-fit assessment and a proposed requirement-to-evidence mapping for the future submission.
+- **Verification:** Rechecked the permission for an original coaching/analytics innovation, the draft-preparation requirement, the initial theme-fit screening and the judging criteria.
+- **Assessment:** The published wording supports a broader coaching platform; extra functionality is not identified as a standalone exclusion. The relevant draft-preparation capability must still be demonstrated. This is an interpretation of published requirements, not an organizer ruling.
+- **Human decision:** The owner explicitly confirmed the broad vision. Specific presentation recommendations and implementation choices remain proposals.
+- **Limitations:** No guarantee of admission or prize outcome; no code or model validation performed. No organizer was contacted.
+- **Measured effect:** Not measured.
+- **Follow-up:** Preserve the full concept in subsequent documentation; describe the contest demonstration and its evidence explicitly without redefining the whole product as a minimal hackathon tool.
+
+### WF-006 — Owner-approved adaptive product vision
+
+- **Date:** 2026-11-30
+- **Human direction:** The owner accepted the preceding recommendations and authorized continuing the documentation. They supplied earlier concept sketches and clarified that mathematical knowledge, current-map observations, previous maps, opponent tendencies, timing, plans and coaching decisions form one continuously adapting mechanism.
+- **Inputs:** D01–D06; the owner's new explanation and concept sketches; earlier contest-fit assessment; C07 and C10.
+- **Tools actually used:** ChatGPT; web retrieval; Google Drive reads.
+- **AI contribution:** Translated the broad concept into three linked decision horizons—series, map and action window—and distinguished automatic factual/forecast updates from a coach's activation of changed strategic intent. Defined how historical and series-local evidence should affect the next recommendation.
+- **Human acceptance, rejection or correction:** The broad product scope and human final authority are explicit owner decisions. Detailed schemas, model families, operating policies and implementation thresholds remain proposed engineering specifications.
+- **Methodological clarifications:** Total kills, team kills, kill difference, resources and victory are different targets. Correlation does not establish that forcing an additional kill improves the result. The product tracks available evidence and uncertainty rather than claiming complete knowledge of every aspect of a game.
+- **Output:** The adaptive-loop principles incorporated throughout the v0.2 package.
+- **Verification:** Compared the concept across product, mathematical, live and agent roles. Checked the supplied comparison site without adopting the unverified claim that most coaches use it.
+- **Limitations:** This work unit did not inspect application code, import match data or validate a model. The adaptive-loop specification remains a design rather than evidence of implementation or performance.
+- **Measured effect:** Not measured.
+
+### WF-007 — v0.2 authoring and independent cross-document review
+
+- **Date:** 2026-11-30
+- **Human direction:** Continue and deepen the documentation while preserving the full integrated product vision and documenting the AI-assisted workflow.
+- **Inputs and versions:** Six supplied v0.1 specifications, log v0.2, the owner's current clarification and the checked primary references.
+- **Tools actually used:** ChatGPT with coordinated AI review/authoring subtasks; local Markdown authoring; Python for document inspection; connected Google Drive reads; web retrieval of the cited primary references.
+- **AI contribution:** Extended all six original specifications and wrote ten missing documents. Defined the common DecisionContext, series memory, typed model outputs, timing contracts, recommendation and plan lifecycles, replay semantics, Fearless rule parameters, data audit, research protocol and implementation dependencies.
+- **Material design clarifications:** Adaptation of context/posterior beliefs is distinct from global retraining. Conditional model predictions are distinct from causal effects. Selection rates with different eligible choice sets are not treated as a single categorical distribution. Draft-step and map-step transitions are separate. A forecast from an obsolete map, plan, generation or perspective cannot be published into the current context.
+- **Independent review actually performed:** Product/API review; mathematical/agent/API review; live/data/API alignment. Existing IDs P01–P10, M01–M09, H01–H06 and LC01–LC12 were retained for traceability.
+- **Correction found and made:** The API's draft idempotency wording placed the request-body hash inside the lookup scope while also requiring a conflict for the same key with a different body. The revised contract identifies records by actor, operation, workspace and idempotency key; it stores the canonical body hash separately and rejects mismatched reuse with 409 IDEMPOTENCY_CONFLICT.
+- **Output:** Six updated and ten new design/index documents; this log's v0.3 update. [README.md](README.md) provides the full inventory and reading order.
+- **Verification boundary:** Cross-document review checks specified behavior and consistency. Proposed fixtures, acceptance cases and research experiments are not marked as executed.
+- **Human review status:** The direction is accepted; the owner has not yet reviewed the final wording of the newly authored v0.2 files.
+- **Limitations:** No application, trained model, GRID field coverage, latency figure, coach benefit, tournament ruleset or deployment permission was validated by writing these specifications.
+- **Measured effect:** Artifact counts and the corrected contract inconsistency are observable outputs. Time savings, accuracy improvements and impact on match outcomes were not measured.
+
+### WF-008 — Documentation checks and saving the v0.2 package
+
+- **Date:** 2026-11-30
+- **Human direction:** Complete the approved documentation work in the existing Rift Oracle folder and keep the workflow record current.
+- **Inputs:** The sixteen v0.2 specification/index files, this updated log, the retained v0.1 baseline and existing Drive file identities.
+- **Tools actually used:** Python for inventory/link/fence/JSON checks; Google Drive metadata, file replacement, upload and full-text readback; local comparison of saved and retrieved contents.
+- **Verification actually performed:** All seventeen Markdown files were included in the document check. All relative Markdown file links resolved, code fences were balanced and all five JSON examples parsed. P01–P10, M01–M09, H01–H06 and LC01–LC12 remained present. Independent semantic reviews and the material correction are recorded in WF-007.
+- **Concurrent-edit check:** Metadata for the six original files and the existing log matched the fresh review baseline before replacement; no intervening owner edit was detected at that check.
+- **Saved output:** Six existing specifications updated in place, preserving their Drive IDs; ten new design/index documents created in the same folder. The README provides both portable relative links and direct Drive links. This log is updated in place separately.
+- **Readback evidence:** The sixteen saved specification/index files were fetched again and compared byte-for-byte with their local sources; all matched. The log's own save and readback occur after this entry is finalized.
+- **Minor process failure and recovery:** A local publication-manifest checkpoint initially used an invalid patch form and was rejected. The patch was corrected; successful Drive writes were retained and not repeated.
+- **Human review status:** The files are ready for the owner's review. Saving them does not assert acceptance of every newly proposed technical detail.
+- **Limitations:** This is document validation and delivery. No proposed application acceptance test, dataset audit, model experiment or performance benchmark was executed.
+- **Measured effect:** Seventeen Markdown documents in the current package, comprising six expanded originals, ten new documents and the log; five syntactically valid JSON examples. Time savings and downstream implementation or coaching effects remain unmeasured.
+
+### WF-009 — Coaching objective and documentation scope clarified
+
+- **Date:** 2026-11-30
+- **Human direction:** Continue development with Rift Oracle's own objective: identify and compare feasible paths toward map and series victory. Keep the documentation and workflow story focused on this product.
+- **Inputs:** The owner's clarification and current v0.2 project specifications.
+- **AI contribution:** Removed unrelated product-history references from current specifications and the log; rewrote feature/target sections around Rift Oracle's independent coaching questions. Preserved the distinction between kills, resources, map outcomes and series outcomes.
+- **Output:** Revised project vision, strategy, research, data, integrity, roadmap and scope wording. Historical statements of unperformed experiments remain unperformed.
+- **Verification:** Reviewed all project Markdown files for editorial scope; retained model, hypothesis and acceptance IDs. No false claim of original authorship, completed model validation or measured coaching benefit was introduced.
+- **Human acceptance:** The objective and editorial boundary are explicit owner instructions. Newly proposed technical details remain available for review.
+- **Measured effect:** Document changes are observable; time savings and outcome improvements are not measured.
+
+### WF-010 — Decision methodology and stricter evidence contracts
+
+- **Date:** 2026-11-30
+- **Human direction:** Develop methodology, tools and decisions around the full coaching problem and use useful mathematical and engineering principles where appropriate.
+- **Tools actually used:** ChatGPT with independent AI review subtasks; read-only GitHub inspection; local Python analysis and controlled synthetic checks; Markdown editing. These activities did not implement or validate a Rift Oracle coaching model.
+- **AI contribution:** Wrote Decision Methodology and refined the separation between state estimation, event prediction, option comparison and causal effect. Defined feature families through a coaching question, target, horizon, availability, missingness and model-use gate.
+- **Design improvements:** Added recursive feature schemas; event/availability chronology; UTC-normalized cutoff comparisons; provider-scoped identity; structured role-aware roster fingerprints; selective handling of missing data; coherent joint scenarios; clearly defined support; paired comparisons and full coverage reporting; preregistered decision opportunities including abstentions and missed windows.
+- **Independent review:** Numerical/research, data/event and product/API perspectives were examined separately. Candidate patterns were assessed against the new targets; no fitted parameters, inherited performance figures or production modules were introduced as validated Rift Oracle components.
+- **Verification boundary:** Local exploratory checks informed contract requirements. Their results are not recorded as Rift Oracle application tests, calibration results or recommendation-effectiveness evidence. New DM, AC, AG, PA, AU and LC acceptance cases remain NOT_RUN until their corresponding implementation exists.
+- **Output:** [DECISION_METHODOLOGY.md](docs/DECISION_METHODOLOGY.md), refined model/research/data/live/agent/API contracts and linked product/implementation specifications.
+- **Limitations:** No coaching dataset audit, trained victory model, live feed deployment, coach study or measured causal effect was performed.
+- **Measured effect:** Added concrete definitions and proposed checks; model quality, time saved and team benefit remain unmeasured.
+
+### WF-011 — v0.3 documentation verification and delivery
+
+- **Date:** 2026-11-30
+- **Human direction:** Complete the current documentation iteration and keep the workflow evidence aligned with the project's objective and editorial scope.
+- **Inputs:** Eighteen current Markdown documents: seventeen specifications/index files and this log.
+- **Verification actually performed:** All relative file links resolved; all five JSON examples parsed; code fences and preserved acceptance/model/hypothesis identifiers were checked. The current editorial-scope scan found no excluded references. Independent product/API review found no material contract contradiction.
+- **Concurrent-edit check:** Current metadata for all seventeen previously saved Drive files matched the starting versions before replacement.
+- **Saved output:** Sixteen existing specification/index files replaced in place, one new Decision Methodology document added, and this log updated separately. Existing Drive IDs are preserved and README navigation includes the new document.
+- **Readback evidence:** All seventeen specification/index files were retrieved after saving and matched their prepared bytes exactly. This log's own readback follows its final write.
+- **Archive scope:** The current downloadable package contains the current documents and documentation-check evidence. Historical draft copies are excluded from this distribution so superseded editorial wording is not reintroduced through attachments.
+- **Limitations:** These are documentation and delivery checks. Application tests, source-data audit, model calibration and coach-benefit validation remain NOT_RUN for Rift Oracle.
+- **Measured effect:** Eighteen current documents and five valid structured examples; no measured development-time savings or team-outcome improvement.
+
+### WF-012 — Development readiness review
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv; no elapsed-time measurement was recorded.
+- **Human direction:** Assess whether the current documentation needs additions or corrections before full development begins, preserving the integrated product vision.
+- **Inputs and versions:** All eighteen current project Markdown documents were retrieved again from the project Drive folder. Specifications were v0.3 and the workflow log was v0.4 at the start of the review.
+- **Tools actually used:** Connected file retrieval and metadata checks, local text analysis, three independent AI reviews covering product readiness, data/methodology and engineering, and local documentation validation. No JetBrains session was observed in this work unit.
+- **AI contribution:** Distinguished work that can begin now from decisions required before a particular integration. Identified unresolved branch/context ownership, inference scheduling under continuous ingest, draft mutation/job interfaces and admission of plan-derived options without a trained model. Specified the need for executable schemas, a two-map fixture, a real source manifest and task-level acceptance evidence.
+- **Human acceptance, rejection or correction:** The owner requested the readiness assessment. Newly listed implementation choices remain OPEN; this entry does not claim that the owner selected a stack, dataset or contract policy.
+- **Output:** Added Section 9 and corrected a stale package-version reference in [IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md), revision v0.3.1. Updated this log to v0.5. No new conceptual document was required.
+- **Verification actually performed:** Reviewed the fresh source texts and reconciled independent findings. Checked local document links, structured JSON examples, code fences and editorial scope for the updated package. The saved-file readbacks and package manifest are recorded in the accompanying documentation-check evidence after publication; they do not represent application tests.
+- **Limitations / unresolved work:** Source-data audit, runnable schemas, the integration fixture, code implementation, application tests, model validation and coach-benefit measurements remain unperformed in this work unit. The scheduling concern is a design risk, not an observed runtime failure.
+- **Measured effect:** Eight startup decision records and four explicit contract ambiguities documented. No development-time savings, model-quality gain or competitive benefit measured.
+- **Planned follow-up:** Close the applicable startup decisions during W01 and subsequent dependent work, implement the first connected two-map workflow, and retain actual test and JetBrains evidence as development proceeds.
+
+
+### WF-013 — Approved readiness work and JetBrains workflow design
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv; elapsed time was not measured.
+- **Human direction:** The owner approved the readiness recommendations, supplied an organizer onboarding email, requested a separate JetBrains guide, and specified an English-only private repository.
+- **Inputs:** The current eighteen-document baseline, the quoted organizer email, and current official competition and JetBrains documentation. The email states delivery of free codes within five business days after registration; the owner reported that the codes had not arrived.
+- **AI contribution:** Rechecked the qualifying JetBrains-tool requirement and the public/open-source submission gate. Prepared a practical PyCharm and Air workflow with one initial coding agent, separate IDE and AI entitlements, task scoping, review, and evidence capture. Reconciled four contract ambiguities through stable branch identity, admitted calculation contexts, state-changing draft/job APIs, and explicit action provenance.
+- **Human decision versus implementation choice:** The owner accepted the readiness direction and delegated the tooling recommendation. Detailed starting choices are recorded in ENGINEERING_DECISIONS; no unobserved owner-device activation or runtime validation is implied.
+- **Output:** [JETBRAINS_WORKFLOW](docs/JETBRAINS_WORKFLOW.md), [ENGINEERING_DECISIONS](docs/ENGINEERING_DECISIONS.md), [DEVELOPMENT_BACKLOG](docs/DEVELOPMENT_BACKLOG.md), and the revised affected specifications.
+- **Verification:** Primary official pages were reviewed. Independent product, engineering, and methodology work preserved the original requirements and acceptance identifiers while preparing English versions. Source references and retrieval date are recorded in the guide.
+- **Limitations:** Organizer-code entitlement, the owner's OS/setup, actual JetBrains use, application implementation, and real data coverage remain unverified. No registration date was invented and no code-delivery deadline was calculated.
+- **Measured effect:** A documented setup path and explicit design decisions. No time, token, model-quality, or coach-benefit gain measured.
+
+### WF-014 — Caveman skill installation and bounded context navigation
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv.
+- **Human direction:** Install the named Caveman skill to reduce unnecessary token use and add an AGENTS.md project map so agents avoid rereading the full documentation package.
+- **Inputs:** The upstream Caveman skill at revision 41d4d9afb04a62a4ced3285326998b44895493b1, its license notices, and the current Rift Oracle document structure.
+- **AI contribution:** Inspected the actual skill scope and installed the concise-response skill through the personal-skill workflow. Added an unchanged project copy with source/license notices, a short AGENTS routing table, a compact PROJECT_STATE handoff, and an adapter for Claude that references the shared rules.
+- **Output:** [AGENTS](AGENTS.md), [PROJECT_STATE](docs/PROJECT_STATE.md), [CLAUDE](CLAUDE.md), the [project skill](.agents/skills/caveman/SKILL.md), and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
+- **Verification actually performed:** The personal skill passed its format validator and the saved active skill path was verified after installation reconciliation. A first metadata-refresh attempt failed; a subsequent read succeeded and verified the active installation. The project skill copy retains its upstream content.
+- **Scope and limits:** This installs the skill, not the upstream proxy, compression runtime, desktop app, automatic model routing, or other skills. The skill explicitly preserves persisted artifacts. Installation here does not prove discovery on the owner's computer; the JetBrains guide includes that local check.
+- **Measured effect:** Installation and navigation artifacts verified. Project token use, cost savings, and effects on quality have not been measured; upstream benchmark claims are not presented as Rift Oracle results.
+
+
+### WF-015 — English repository baseline prepared and checked
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv.
+- **Human direction:** Prepare the project for development, add an agent file map and rules, and create a private GitHub repository maintained in English for eventual competition review.
+- **AI contribution:** Produced full English versions of the sixteen existing specification files, rebuilt the English repository index, retained the English workflow history, and added the JetBrains guide, state handoff, engineering decisions, bounded backlog, contribution rules, and concise agent entry points. Added a dependency-free documentation checker and ordinary local file exclusions.
+- **Independent review:** Product/navigation review corrected the persisted draft and plan tasks to depend on the runtime/store scaffold. The recommendation decision now uses the exact candidate action_basis field name. Engineering and methodology reviews reconciled context identity and model-free admission.
+- **Verification actually performed:** All original requirement, work-package, and acceptance identifiers were retained in the sixteen translated specifications. The repository documentation command passed link, English/Cyrillic, fence and JSON-example checks. The editorial-scope scan found no excluded references. These checks do not validate an application, model, data audit, or local JetBrains installation.
+- **Output:** The English repository working tree, including [README](README.md), [AGENTS](AGENTS.md), [PROJECT_STATE](docs/PROJECT_STATE.md), and the complete docs directory. The initial Git branch is main.
+- **Remote status at this checkpoint:** GitHub repository creation has not occurred. The connected GitHub tools support repository-content operations but do not expose repository creation; the browser opened the normal GitHub sign-in screen. Remote creation and upload await authorized sign-in.
+- **Evidence boundary:** A local prepared repository is not a verified remote private repository. The final remote URL, visibility, commit and readback must be recorded after those actions succeed. Application implementation remains NOT_IMPLEMENTED; dataset and model checks remain NOT_RUN.
+- **Measured effect:** English preparation and documentation validation completed. Token savings, development-time savings and competitive benefit remain unmeasured.
+
+
+## 6. Remaining implementation and evidence work — not completed
+
+The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
+
+1. Implement the first schema/runtime tasks in the prepared repository and complete the owner-device JetBrains setup; record actual behavior and tool use.
+2. Obtain the intended data under applicable permissions, run DATA_AUDIT, record coverage and select a verified series and Fearless ruleset.
+3. Implement the canonical event reducer, session replay, shared DecisionContext and the plan/recommendation workflow against the documented contracts.
+4. Exercise the specified deterministic, integrity and integration checks with actual code; retain failing cases and fixes.
+5. Run preregistered research from RESEARCH_PROTOCOL; compare baselines, calibration, coverage and series adaptation without invented uplift or hidden future data.
+6. Evaluate the tablet workflow with coaches when access is available; measure clarity, decision timing and usability through a stated method.
+7. Gather actual JetBrains and AI workflow evidence, prepare the end-to-end product demo and publish the deliberately reviewed final case study when authorized.
+8. Continue this log after meaningful completed work, preserving negative findings and distinguishing proposals from results.
+
+## 7. JetBrains evidence and bonus-story readiness
+
+The official competition pages identify JetBrains IDEs, JetBrains Air and Junie in the AI workflow award context. The final story should show the actual development workflow and the relevant tools' contribution.
+
+Current evidence covers ChatGPT-assisted research, specification authoring and independent document review. It does not yet establish JetBrains use.
+
+| Evidence to collect when it exists | Current status |
+|---|---|
+| Actual JetBrains product and version used | Not recorded |
+| Specific task performed in that product | Not recorded |
+| Relevant AI/agent interaction and reviewed change | Not recorded |
+| Commit/diff, implementation artifact or resolved issue | Not recorded |
+| Tests or experiments verifying the change | Not recorded |
+| Human acceptance, rejection or correction | Not recorded for future implementation |
+| Sanitized screenshots or short workflow recording | Not collected |
+| Measured effect with a stated method | Not measured |
+| Public final case-study or video URL | Not created |
+
+The retained v0.1 baseline, expanded v0.2 specifications and the documented idempotency correction provide concrete examples of AI-assisted specification work and independent review. Claims that this saved development time, improved a trained model or benefited coaches still require measurements. JetBrains-specific contribution remains unrecorded until actual use is evidenced.
+
+The three-minute main product demo and the separate workflow story are different deliverables. This log is an input to the latter, not a replacement for either final presentation.
+
+## 8. Entry template
+
+### WF-NNN — Specific completed work unit
+
+- **Date and time basis:**
+- **Human direction / task summary:**
+- **Inputs and versions:**
+- **Tools actually used:**
+- **AI contribution:**
+- **Human acceptance, rejection or correction:**
+- **Output / artifact / commit / diff:**
+- **Verification actually performed and result:**
+- **Limitations / failure / unresolved issue:**
+- **Measured effect and measurement method, or not measured:**
+- **Follow-up that remains planned:**
+
+## 9. Amendment history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-11-30 | Initialized from the visible contest review and six-document audit; no earlier development history invented |
+| 0.2 | 2026-11-30 | Added contest-fit review and the owner's explicit decision to preserve the wider product concept |
+| 0.3 | 2026-11-30 | Added owner-approved adaptive architecture, v0.2 authoring, cross-document review, document checks and Drive delivery; recorded the corrected idempotency contract and updated completed versus pending work |
+| 0.4 | 2026-11-30 | Applied the owner's current editorial scope, clarified the victory-oriented methodology and added stricter evidence/feature/research contracts; preserved the distinction between specifications and implementation; verified and delivered the current package |
+| 0.5 | 2026-11-30 | Reviewed all eighteen current documents for development readiness; added the targeted startup decision register to the existing roadmap, preserved OPEN implementation choices and distinguished documentation evidence from unperformed application/data/model checks |
+| 0.6 | 2026-11-30 | Recorded approval of readiness work, current JetBrains guidance, installed Caveman skill, bounded-context navigation, and English repository preparation; retained explicit boundaries for unperformed implementation and measurements |

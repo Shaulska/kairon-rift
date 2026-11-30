@@ -1,0 +1,44 @@
+# Initial Development Backlog
+
+**Baseline:** v0.4 · 2026-11-30 · **Status:** planned implementation tasks, not completed features.
+
+The owner approved the readiness recommendations. This backlog translates them into bounded tasks. Assign owners and dates from actual team capacity. W01–W14 in [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md) remain the broader dependency plan.
+
+| ID | Work and dependencies | Concrete output | Acceptance evidence |
+|---|---|---|---|
+| E01 | Shared contracts; start here | Schema source, generator decision, valid/invalid examples for core DTOs, aligned Python/TypeScript consumers | Required identity and missing-value semantics validate; incompatible examples fail for the intended reason; schemas regenerate reproducibly |
+| E02 | Runtime scaffold; after E01 decisions | Backend, client, configuration, pinned dependencies, local actor, transactional store, start/check commands | A clean checkout starts the scaffold; state survives the documented restart; no secret is required in source control |
+| E03 | Deterministic two-map fixture; E01 | Synthetic source manifest, explicit custom ruleset, event/availability times, fixed IDs and expected checkpoints | Fixture and expected outputs distinguish facts from unknowns; no real team or patch claim is inferred |
+| E04 | Draft rule engine; E01/E02/E03 | Legal pools, action order, transactional commit, branch and lock behavior | Supported [Fearless acceptance cases](FEARLESS_RULES.md) plus concurrency and idempotency checks; old-map bans carry forward only if the ruleset says so |
+| E05 | Event reducer and replay; E01/E03 | Canonical order/corrections, as-of queries, checkpoints, session/generation handling | Relevant [Live Core checks](LIVE_CORE.md): prefix invariance, late correction, seek/reset, cross-branch isolation, replay with unknown availability |
+| E06 | Plans and decision ledger; E01/E02/E05 | Plan revisions, diff, active-plan ownership, coach response and execution records | Proposed revision stays inactive until coach action; acceptance never fills execution automatically; conflicts preserve both users' intent |
+| E07 | Timing and initial action templates; E05/E06 | Typed prerequisites, opening/expiry, preparation time, fallback, explicit provenance | UNKNOWN suppresses unsupported advice; changed condition closes or revokes the correct card; no fabricated probability |
+| E08 | Coach interface; E01, integrate E04–E07 | Series/draft/replay/plan views and tablet states | Selected J01–J06 journey uses real contract results; loading, unknown, stale, conflict, and permission failure remain distinct |
+| E09 | Complete the two-map loop; E04–E08 | Confirmed outcome, review snapshot, updated context/pool, proposed next plan, next draft | A scripted run verifies expected checkpoints, an abstention, a withdrawn recommendation, and human activation before the next plan takes effect |
+| E10 | Audit first real source; can start alongside E01 | Permissioned snapshot, manifest/checksums, field mapping, coverage denominators, explicit perspective/availability | [DATA_AUDIT](DATA_AUDIT.md) contains actual measurements and unavailable fields; no source name alone is treated as an audit |
+| E11 | First baseline experiment; after E10 and point-in-time features | Prespecified target/horizon, split, baseline, evaluation and coverage report | [RESEARCH_PROTOCOL](RESEARCH_PROTOCOL.md) evidence supports acceptance or rejection; no recommendation promotion follows merely from training completion |
+| E12 | First JetBrains evidence unit; after owner setup | Real task, tool/build/agent context, reviewed diff, check output, human decision | [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) links actual evidence; no invented time/token saving or claim based only on a configuration file |
+
+## Task handoff template
+
+Use this shape for an issue or agent assignment. Fill it in English.
+
+```text
+Task ID and outcome:
+Owned paths:
+Relevant contracts and versions:
+Inputs and dependencies:
+Expected behavior and failure cases:
+Acceptance IDs or fixture checkpoints:
+Commands to execute (only if implemented):
+Evidence to retain:
+Explicit exclusions:
+```
+
+Read the relevant acceptance catalog before implementing its behavior. Where the first fixture adds a new case, assign a stable fixture/test ID during E03; do not invent a successful test record now.
+
+## Definition of done
+
+A task is complete when its artifact exists, its relevant check has run successfully or a documented rejection is the intended outcome, the diff has been reviewed, and the state/log reflect the evidence. A stub response, a specification, or a screenshot alone does not establish the behavior of an integrated component.
+
+Research and real-source work continue in parallel with the connected workflow. Precise model promotion thresholds are set before their corresponding evaluation after the necessary pilot/audit information is available.
