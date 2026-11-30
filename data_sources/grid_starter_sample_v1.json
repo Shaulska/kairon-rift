@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0",
+  "repository": "cloud9esports/stl-hackathon-2026-grid-starter",
+  "source_commit": "af2355877299e99b27e247951415e6fb5a40fc82",
+  "selection": {
+    "kind": "PURPOSIVE_SCHEMA_AUDIT",
+    "series_ids": [
+      "2953533",
+      "2885343",
+      "2754338"
+    ],
+    "rationale": [
+      "Cloud9 five-map coverage in 2026",
+      "Publisher-reported feed restart and invalid fragment",
+      "Earliest inventory series for 2025 schema comparison"
+    ],
+    "population_representative": false
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 4792,
+      "git_blob_sha": "1d605c47b290b80d349b3e12d5c500d3d426c72b",
+      "sha256": "2fb4282f88fac73c524e485e11bbd8893c3e5da9d9169f8fece4e85be0ea7b33"
+    },
+    {
+      "path": "LICENSE.md",
+      "bytes": 7444,
+      "git_blob_sha": "034c3a19e1e2f0c9120d908a9c41cd30d6a81be8",
+      "sha256": "68a59ec82cc007f66c7b8e4022387204736d35d54c9088d913d1333d6e8ebed7"
+    },
+    {
+      "path": "README.md",
+      "bytes": 27836,
+      "git_blob_sha": "487e9cdfe0b793e47c29b4fee38f11ceeb46ed17",
+      "sha256": "dac85ec0c7111f87a1eb1f4ead6ed11fce990896b15ca71368d6bd8924d93f1f"
+    },
+    {
+      "path": "lol/series.csv",
+      "bytes": 90700,
+      "git_blob_sha": "5fd9bca59a5e7cb25551c94dd6b3336e60b39b43",
+      "sha256": "e0e5a7059bb01116d1b2868a912102e6faec9b2df06935e3ab7530f58a5dbbff"
+    },
+    {
+      "path": "meta/characters.csv",
+      "bytes": 8549,
+      "git_blob_sha": "30832dbc03088df9c5ee4d7cf6a8a51131aa1787",
+      "sha256": "8ddbca8df401cf99253eaccd41bad324ad6de8c99d7ed4511288ceb66bde9935"
+    },
+    {
+      "path": "meta/games.csv",
+      "bytes": 630555,
+      "git_blob_sha": "b4161bb5b31ef47bce33b02bb1603a06e0ae7f2b",
+      "sha256": "702560c1c11be98f1dd89ab5baef50a0bd2a70330ff01fbdd2987cddcdb4fd27"
+    },
+    {
+      "path": "meta/players.csv",
+      "bytes": 97705,
+      "git_blob_sha": "0b7ed13b226703fc48de64b2bb80d4250671e388",
+      "sha256": "3dc456c9d23e82d1a6781ea42f3cd8a66f821da438476a8f3b5f7f2a7c8b15f3"
+    },
+    {
+      "path": "meta/rosters.csv",
+      "bytes": 4727805,
+      "git_blob_sha": "333e62a7062a334c1078977878a3b1bf62caad59",
+      "sha256": "7b4bce4bffc0a638f7850765e613d646b2b938695aa99be30734f18a0c6db97d"
+    },
+    {
+      "path": "meta/teams.csv",
+      "bytes": 29630,
+      "git_blob_sha": "c35189c23da184ce76e9f0a2e488879e51987b90",
+      "sha256": "a94d19984210cdda764d093fe8c6beb4778aa511a08913b33d9fd3a41dcdd6b5"
+    },
+    {
+      "path": "meta/tournaments.csv",
+      "bytes": 16614,
+      "git_blob_sha": "178e652bc0162d8adbb5cecc31198cc5720d15f5",
+      "sha256": "af8fca7c875f038e6ce7d308ff19a28bf564cf9aabb849d5087017768854c4fa"
+    },
+    {
+      "path": "lol/events_2953533_grid.jsonl.zst",
+      "bytes": 995915,
+      "git_blob_sha": "1d377d9da9cd4ab105a5a68e2cfe6d289bbb08b6",
+      "sha256": "f8788f5c161d3177ace58be4cd228b2e43bee03b1a38060a7cb476efc0aecaa3"
+    },
+    {
+      "path": "lol/events_2885343_grid.jsonl.zst",
+      "bytes": 360861,
+      "git_blob_sha": "d0b29699d7e1c6df1f82d7dda6f482684fc1e78b",
+      "sha256": "5a64e76b28951150841ca800f4f4e908e45d3c27d704354a4ea1c78cb1542193"
+    },
+    {
+      "path": "lol/events_2754338_grid.jsonl.zst",
+      "bytes": 561603,
+      "git_blob_sha": "3087a2c412d61c6d2f66cc9f0ff54948099b408f",
+      "sha256": "daf1a30ee1978888cdc37517a1e8e7c56a5721ad459b4a6c8f4ac510ffcd128a"
+    }
+  ]
+}

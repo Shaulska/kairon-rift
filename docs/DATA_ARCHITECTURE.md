@@ -1,8 +1,8 @@
 # Data Architecture & Governance
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
-**Status:** design specification. No import, dataset profiling, model training, or load measurements were performed in this phase. Naming a source identifies a candidate or available documentation; an audit determines whether its data can support a specific capability.
+**Status:** broader design specification with a bounded implementation checkpoint. The synthetic application and the first GRID acquisition/staging audit exist. The [measured GRID report](audits/GRID_LOL_AUDIT_2026_11_30.md) covers full metadata and three complete selected feeds; canonical source reconstruction, model training and production load measurements remain open. Naming a source does not admit every capability described here.
 
 Related documents: [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [API_CONTRACTS.md](API_CONTRACTS.md), [DATA_AUDIT.md](DATA_AUDIT.md), [LIVE_CORE.md](LIVE_CORE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md), [COMPETITIVE_INTEGRITY.md](COMPETITIVE_INTEGRITY.md).
 
@@ -18,10 +18,10 @@ Core rule: **facts, model expectations, system proposals, coach decisions, and e
 
 | Source | Known status on the document date | Next verification | Use |
 |---|---|---|---|
-| GRID Hackathon Dataset | Official dataset published; actual Rift Oracle import is NOT_RUN | Accepted terms, license snapshot, inventory, and field coverage | The entrant's contest project during the permitted period, including judging; details in COMPETITIVE_INTEGRITY |
+| GRID Hackathon Dataset | Pinned external sample acquired and structurally audited; see GRID_ADAPTER and the measured report | Source-specific identity, chronology, reconstruction, visibility and scenario admission | The entrant's contest project during the permitted period, including judging; pinned terms and handling in GRID_SOURCE_ADMISSION |
 | GRID Riot Open Access | Potential separate channel; working access unconfirmed | Account-specific agreement/terms and storage, training, and demonstration rights | Separate policy; contest-archive rights do not transfer automatically |
 | Riot patch metadata, Oracle's Elixir, Leaguepedia, GPTilt, CitoAPI, and others | Candidates; suitability and terms unverified | Use terms, stable IDs, completeness, rate limits, as-of availability | Only after admitting the relevant source |
-| Independent project synthetic fixtures | Planned; verified executable fixtures not yet created | Provenance, explicit SYNTHETIC label, and consistency verification | Contract tests and demonstrations of mechanics/errors; not historical results |
+| Independent project synthetic fixtures | Two-map fixture and independent adapter test inputs implemented and checked | Expand only for newly implemented behavior; retain explicit SYNTHETIC provenance | Contract tests and demonstrations of mechanics/errors; not historical results |
 | Authorized scrim/live telemetry | Full-product capability, not a confirmed integration | Collection/processing rights, consent, and competition-environment rules | Only explicitly admitted modes and perspectives |
 
 Primary verification references: [contest dataset license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) and [GRID Riot Open Access](https://grid.gg/riot-open-access/). Record conclusions about effective rights in [COMPETITIVE_INTEGRITY.md](COMPETITIVE_INTEGRITY.md); this document does not replace checking the accepted license.
@@ -32,7 +32,7 @@ A dependent artifact retains lineage from every source and their combined-use co
 
 ## 3. Data Audit — Development Entry Gate
 
-The detailed protocol and unfilled registers are in [DATA_AUDIT.md](DATA_AUDIT.md). The audit must establish which promises actual data can support:
+The detailed protocol and current scoped register are in [DATA_AUDIT.md](DATA_AUDIT.md). [GRID_ADAPTER](GRID_ADAPTER.md) owns implemented acquisition/staging behavior. The broader audit must establish which promises actual data can support:
 
 - Which series/maps are available by league, patch, time, team, and roster; which include Cloud9 and selected opponents.
 - Whether pick/ban order, draft locks, player roles at selection time, and confirmed series rules are available.

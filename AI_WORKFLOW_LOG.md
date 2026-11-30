@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-11-30  
-**Log version:** 0.9  
+**Log version:** 0.10  
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -17,7 +17,7 @@ The existing project specifications were supplied by the project owner. Their or
 
 The project specifications describe intended behavior. Reading a specification does not establish that an application, model, integration or performance result exists.
 
-The recorded work covers competition research, documentation discovery and authoring, methodological review, private repository preparation, the first connected synthetic implementation, independent code review, and executed contract, PostgreSQL integration, and browser checks. No trained coaching model, GRID import, coach study, or JetBrains work session has been validated in this conversation. Historical entries retain their original evidence boundaries.
+The recorded work covers competition research, documentation discovery and authoring, methodological review, private repository preparation, the first connected synthetic implementation, independent code review, executed contract/PostgreSQL/browser checks, and the first pinned GRID acquisition, staging and structural audit. No trained coaching model, real-source coaching integration, coach study or JetBrains work session has been validated in this conversation. Historical entries retain their original evidence boundaries.
 
 ## 2. Recording rules
 
@@ -42,13 +42,14 @@ The recorded work covers competition research, documentation discovery and autho
 | Project folder discovery | Completed | Existing Google Drive folder titled Rift Oracle located |
 | Initial project document review | Completed | All six Markdown files listed in Section 4 read in full |
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
-| Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current v0.5 documents distinguish implemented behavior from the full design |
+| Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current entry points distinguish synthetic application, source tooling and the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | Updated to v0.9 | First implementation, executed checks, private publication, owner-authorized merge into main, and remaining evidence gaps recorded |
+| AI workflow journal | Updated to v0.10 | First implementation, executed checks, private publication/merge, real-source audit, concrete review corrections and remaining evidence gaps recorded |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
-| Rift Oracle code and application verification | First synthetic slice implemented and checked | 29 Python tests, 32 subtests, generated contracts, client build and an eight-group browser scenario; no full-product or model-quality claim |
-| GRID data import / field audit | Not performed | README review is not a dataset audit |
+| GRID source-tooling publication | Published in private PR #2 | Exact 132-file tree verified; default-branch merge awaits separate owner authorization |
+| Rift Oracle code and application verification | Synthetic slice plus source tooling implemented and checked | Current Python suite: 133 tests and 32 subtests. Earlier generated-contract/client/browser evidence remains scoped to the synthetic app; no full-product or model-quality claim |
+| GRID acquisition / staging / field audit | Bounded milestone completed | Pinned 13-file sample; complete LoL metadata and three complete event feeds. Source-backed gameplay and model admission remain open |
 | Model training, calibration or measured improvement | Not performed | H01–H06 remain proposed research hypotheses |
 | JetBrains IDE / Air / Junie evidence | Not yet recorded | No observed product use, screenshots, configuration or session records supplied |
 | Time saved or coach benefit | Not measured | No baseline, timing study or user test collected |
@@ -387,12 +388,49 @@ AI_WORKFLOW_LOG.md was separately requested by the user and is initialized by WF
 - **Evidence boundary:** This was a merge and status-documentation update. Existing application, PostgreSQL and browser results remain the evidence for the unchanged implementation; those suites were not rerun merely to repeat an unchanged-tree check. Real-source auditing, model validation, coach studies, measured savings and actual JetBrains use remain unperformed.
 - **Next bounded task:** Audit the first permissioned real source and define the source-adapter contract described in E10.
 
+### WF-020 — Pinned GRID source acquired and use boundaries recorded
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv. Source acquisition records retain actual per-file timestamps externally; elapsed work time and token cost were not measured.
+- **Human direction:** After the first implementation merge, the owner instructed work to proceed on the proposed real-source audit and adapter task. The owner had reported registered-participant status and organizer onboarding correspondence. No public data redistribution, public repository release or raw-record submission to an AI service was requested.
+- **Inputs:** Official GRID starter repository at `af2355877299e99b27e247951415e6fb5a40fc82`, its license/README/source guidance, current official competition period, the E10 backlog and audit protocol. Primary-source use boundaries are retained in [GRID_SOURCE_ADMISSION](docs/GRID_SOURCE_ADMISSION.md).
+- **Tools actually used:** Connected GitHub read tools, official web-source checks, terminal/Python HTTPS acquisition, hashing and local deterministic CSV/stream inspection. No JetBrains use is claimed.
+- **AI contribution:** One delegated agent reviewed source admission while the primary agent inventoried the pinned repository and selected a bounded sample. Selection targeted a Cloud9 five-map series, a known feed restart/invalid fragment and an earlier-year schema comparison. The complete metadata files were inspected locally; only necessary structural and aggregate findings entered agent context.
+- **Output:** The committed [13-file manifest](data_sources/grid_starter_sample_v1.json), exact external source copies and acquisition record, source-admission document, and external-data ignore rules. Manifest files total 7,560,009 bytes. The original sample acquisition checked pinned Git blob identity, SHA-256 and size for every file; a later implemented CLI independently repeated verification.
+- **Use boundary:** Raw archives, CSVs, decompressed streams, source-document copies and full diagnostic reports remain outside the project and outside Library. Registered participation is owner-reported, not independently established eligibility. AI account training/retention settings remain NOT_VERIFIED; the workflow did not submit raw match or roster records to an LLM.
+- **Interpretation:** Source access and local structural processing do not establish broader commercial or post-period rights, valid gameplay reconstruction, coach knowledge or model readiness. Final-state metadata was identified as retrospective evidence and excluded from early feature contexts.
+- **Measured effect:** A reproducible source scope and content identities now exist. Time saved, token savings, coaching benefit and model improvement are NOT_MEASURED.
+
+### WF-021 — Bounded GRID staging and audit implemented, reviewed and measured
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv.
+- **Inputs:** The pinned sample, E10 acceptance scope, executable synthetic contracts and the data/replay admission requirements. The existing coaching API requires map-bound nonnegative game time and was not broadened to force incompatible source events into it.
+- **AI division of work:** One agent owned immutable staging, bounded Zstandard/JSON parsing and acquisition; another owned metadata/stream profiling, CLI behavior and the technical guide; an independent agent reviewed use boundaries and audit defects. The primary agent integrated package/dependency changes, ran the actual source acquisition/audits, checked the source binding and aggregate calculations, reviewed output scope, and reconciled documentation. This division is recorded as workflow evidence without an invented cost saving.
+- **Implemented artifacts:** [GRID_ADAPTER](docs/GRID_ADAPTER.md), acquisition/staging/audit modules, two CLIs, pinned `zstandard==0.25.0`, independently fictional tests, the [dated measured report](docs/audits/GRID_LOL_AUDIT_2026_11_30.md), its reviewed aggregate JSON, and updated agent/state/backlog/architecture records. No new real-data HTTP route, PostgreSQL import or gameplay reducer is claimed.
+- **Concrete reader findings:** The pinned decompressor's streaming reader can accept a truncated frame prefix, so the adapter validates complete frame boundaries as well as decoding. The implementation checks the library's actual window-limit units, uses bounded compressed spooling, rejects malformed/duplicate-key/non-finite JSON, preserves immutable payloads and distinguishes EOF completion from a stopped consumer. Current import time is never relabeled as historical receipt time.
+- **Independent review corrections:** Team matching now uses a token boundary and handles non-first semicolon aliases as well as supported literal/JSON aliases. JSON string booleans remain separate from actual flags, while CSV literal normalization is explicit. A private report can contain identifiers in provider-defined keys, so the overly broad sanitization guarantee was removed and only a reviewed aggregate projection is published. Atomic report replacement prevents an external hardlink from truncating a source inode. Focused fictional regressions verify the behavioral corrections.
+- **Measured source findings:** All supplied LoL metadata covers 745 series and 1,741 game rows; the retrospective Cloud9 discovery cohort contains 53 series and 142 rows. Three complete selected feeds contain 8,298 envelopes, 9,243 events and 77,589,213 expanded bytes. They expose partial states, 67 explicit purchase reversals with prior same-segment targets, a restart/invalid fragment, negative clock values, schema differences and objective-counting hazards. Historical receipt and TEAM visibility remain unverified. Per-field denominators and limitations are in the dated report.
+- **Verification actually performed:** A fresh acquisition via the implemented CLI downloaded and verified all 13 files; cache verification reused the same 13 only after checking them. Exact parsed-byte hashes/sizes for all seven CSVs and three feeds matched the manifest. Two finalized real-file audits produced byte-identical reports with content hash `sha256:225a8cba73f3da5d4fbad665d1d8f36409a7f15800b011d7b15b46942833245d`. The Python suite passed **133 tests and 32 subtests**, including **104 adapter tests**, with one upstream Starlette/httpx deprecation warning. The complete `scripts/check_all.py` gate passed schema/TypeScript drift, Python tests, client types/build, documentation and working/staged whitespace checks. A built wheel contains all GRID modules. Staged-file and English/scope review found no source payloads, metadata CSVs or row-level extracts among the 28 changed artifacts. The browser scenario was not repeated because this milestone changes no UI or HTTP behavior.
+- **Correction to progress reporting:** An intermediate chat message transcribed the summed envelope count as 7,898. The correct sum is 4,300 + 1,585 + 2,413 = 8,298. The correction was communicated; final measured artifacts use 8,298. Event and byte totals were unaffected.
+- **Human review status:** The owner authorized the work. Implementation review and checks were performed by AI agents; no claim is made that the owner or a professional coach has reviewed or accepted every change.
+- **Boundaries and next work:** This is a staging and structural evidence milestone. Next come source-specific identity, game phases, partial-state reduction, explicit rollback, honest retrospective disclosure and tournament/patch rules. No trained model, source-backed live advice, causal benefit, coach study, JetBrains session or measured savings is established.
+
+### WF-022 — Source-audit branch published and verified
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv.
+- **Human authorization:** The owner authorized continued development and private repository publication. The earlier explicit merge authorization applied to PR #1; this entry does not treat it as blanket approval for future default-branch changes or public release.
+- **Tools actually used:** Connected GitHub repository tools and local Git tree/commit-object verification.
+- **Published output:** Commit [2fca41c0e95846e80cb8e2cba283e8be98c062d6](https://github.com/Shaulska/rift-oracle/commit/2fca41c0e95846e80cb8e2cba283e8be98c062d6) on [feat/grid-source-audit](https://github.com/Shaulska/rift-oracle/tree/feat/grid-source-audit), with [PR #2](https://github.com/Shaulska/rift-oracle/pull/2). The source milestone changes 28 files; the full tree contains 132 files. The earlier main checkpoint is `43049c56911ebc467bf31cfe3e5278ee22e21864`.
+- **Verification actually performed:** Created remote tree `30673fe44c61bef7b28496ca414677994671a972` exactly matched the staged local tree. Recursive readback contained all 132 files without truncation. The commit parent, PR head/base and private repository visibility matched the intended values; GitHub subsequently reported `mergeable: true` and a clean merge state. The exact unsigned remote commit object was reproduced locally, leaving a clean feature checkout before this documentation follow-up.
+- **Documentation follow-up:** Updated the README and compact handoff to point to the source feature branch and PR, and recorded the completed publication here. Implementation checks remain those in WF-021; status-only edits do not create new source or model evidence.
+- **Approval boundary:** PR #2 remains open for the owner's merge decision. No merge was attempted or rejected for this PR, and no alternative ref update was used to bypass the earlier automatic-review requirement. The repository remains private.
+- **Evidence boundary:** Publication preserves reviewed code, fictional tests, source references and non-reconstructive summaries. It does not publish licensed source files, admit gameplay/model use or establish JetBrains activity.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
 
 1. Complete the owner-device JetBrains setup and record an actual bounded development/review task; preserve the distinction from the implementation already completed in WF-017.
-2. Obtain the intended data under applicable permissions, run DATA_AUDIT, record coverage and select a verified series and Fearless ruleset.
+2. Extend the bounded GRID audit to the chosen coaching scenario: confirm source-specific identity, temporal/visibility policy, transformations, joint prerequisites and an applicable Fearless ruleset. The first acquisition and structural inventory are complete; semantic admission is not.
 3. Extend the implemented synthetic reducer/replay/plan loop to audited source events, corrections, branch scenarios and the remaining shared contracts.
 4. Extend deterministic, integrity and integration coverage for each newly implemented capability; retain failing cases and fixes without treating the first slice as the complete acceptance catalog.
 5. Run preregistered research from RESEARCH_PROTOCOL; compare baselines, calibration, coverage and series adaptation without invented uplift or hidden future data.
@@ -404,7 +442,7 @@ The documentation work proposed in v0.2 of this log has been carried out and ref
 
 The official competition pages identify JetBrains IDEs, JetBrains Air and Junie in the AI workflow award context. The final story should show the actual development workflow and the relevant tools' contribution.
 
-Current evidence covers ChatGPT-assisted research, specification authoring, parallel implementation, independent code review, and executed integration/browser checks. It does not yet establish JetBrains use. The table below concerns evidence attributable to an actual JetBrains session; implementation evidence outside that product is recorded in WF-017.
+Current evidence covers ChatGPT-assisted research, specification authoring, parallel implementation, independent code review, executed integration/browser checks, and real-source acquisition/staging/audit. It does not yet establish JetBrains use. The table below concerns evidence attributable to an actual JetBrains session; implementation evidence outside that product is recorded in WF-017 and WF-020–WF-021.
 
 | Evidence to collect when it exists | Current status |
 |---|---|
@@ -451,3 +489,4 @@ The three-minute main product demo and the separate workflow story are different
 | 0.7 | 2026-11-30 | Recorded private GitHub creation, the permitted empty-repository initialization path, exact remote blob verification and the published English baseline |
 | 0.8 | 2026-11-30 | Recorded the first connected synthetic implementation, parallel agent ownership, concrete review corrections, real PostgreSQL/browser/clean-install checks, private branch publication, the pending merge authorization, and remaining data/model/JetBrains evidence gaps |
 | 0.9 | 2026-11-30 | Recorded explicit owner authorization, the verified merge of PR #1 into private main, exact source-tree preservation, and current-status documentation reconciliation |
+| 0.10 | 2026-11-30 | Recorded pinned GRID acquisition, source-use boundaries, bounded staging/audit tools, independent review corrections, measured metadata and three-feed coverage, repeated byte-identical reports, and remaining gameplay/model/JetBrains gates |

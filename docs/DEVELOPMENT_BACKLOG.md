@@ -1,6 +1,6 @@
 # Initial Development Backlog
 
-**Baseline:** v0.5 · 2026-11-30 · **Status:** first synthetic slice implemented; remaining scope tracked below.
+**Baseline:** v0.6 · 2026-11-30 · **Status:** first synthetic slice and bounded source audit implemented; remaining scope tracked below.
 
 The owner approved the readiness recommendations. This backlog translates them into bounded tasks. Assign owners and dates from actual team capacity. W01–W14 in [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md) remain the broader dependency plan.
 
@@ -8,7 +8,9 @@ The owner approved the readiness recommendations. This backlog translates them i
 
 E01, E02 and E03 have working artifacts. E04–E09 have an integrated, verified subset: custom two-map draft legality, atomic commands, explicit plan activation, point-in-time replay, generation-aware advice, timing prerequisites, review, and next-map carryover. This does not close each task's full acceptance catalog. [FIRST_SLICE_API](FIRST_SLICE_API.md) defines the implemented boundary; [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) records executed checks.
 
-Remaining E04–E09 work includes official ruleset and role-feasibility coverage, arbitrary event ingestion and late corrections, branch forks, asynchronous work, richer plan comparison, additional user/permission states, and real coaching scenarios. E10 data audit, E11 research and E12 JetBrains evidence remain NOT_RUN / NOT_RECORDED. The next bounded task is E10 and its adapter contract.
+Remaining E04–E09 work includes official ruleset and role-feasibility coverage, arbitrary event ingestion and late corrections, branch forks, asynchronous work, richer plan comparison, additional user/permission states, and real coaching scenarios. E10 now has a completed bounded source milestone: verified external acquisition, full metadata inventory, three complete structural profiles and a strict staging adapter. [GRID_ADAPTER](GRID_ADAPTER.md) and the [audit report](audits/GRID_LOL_AUDIT_2026_11_30.md) define the exact scope. This does not close every semantic admission check in DATA_AUDIT. E11 research and E12 JetBrains evidence remain NOT_RUN / NOT_RECORDED.
+
+The next bounded task is the E10/E05 source-specific reconstruction contract and implementation: feed/session identity, game phases, full/partial state updates, explicit reversal references and honest retrospective availability. A selected draft also requires E04 verification of tournament rules and the patch-specific legal champion universe. Keep final-state metadata outside early contexts and add targeted prefix, restart, rollback and disclosure checks before source-backed application integration.
 
 ## Task definitions and full acceptance scope
 

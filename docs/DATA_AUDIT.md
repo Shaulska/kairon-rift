@@ -1,10 +1,10 @@
 # Data Audit — Protocol, Coverage & Readiness Register
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
 
-**Audit status: NOT_RUN.** This document defines the protocol and result-recording forms. No match files were downloaded or profiled in this phase, no listed fields were empirically verified, no models were trained, and no confirmed historical demonstration series was selected.
+**Current status: first bounded structural audit completed.** Run GRID-LOL-2026-11-30-01 inventories all supplied LoL metadata and completely profiles three selected feeds at a pinned source commit. Actual measurements and limits are in the [dated report](audits/GRID_LOL_AUDIT_2026_11_30.md). The remaining semantic, reconstruction, perspective and model-admission checks retain their own status; completion of this run does not close the full protocol.
 
-Reviewing a published source's description and terms is not an examination of observations inside its archive. All numerators, denominators, volumes, delays, and readiness decisions below remain unfilled until the relevant step is performed.
+Reviewing a published source's description is distinct from examining archive observations. The current run has both a [source-use record](GRID_SOURCE_ADMISSION.md) and empirical measurements. It does not establish a production model, historical TEAM information set, or final demonstration ruleset.
 
 Related documents: [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [LIVE_CORE.md](LIVE_CORE.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md), [COMPETITIVE_INTEGRITY.md](COMPETITIVE_INTEGRITY.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md), [API_CONTRACTS.md](API_CONTRACTS.md).
 
@@ -42,19 +42,19 @@ Usage readiness is separate: NOT_ASSESSED, READY_FOR_DESCRIPTIVE, READY_FOR_RESE
 
 | Field | Current value |
 |---|---|
-| audit_run_id | Unassigned |
-| audit_status | NOT_RUN |
-| started_at / completed_at | Unset |
-| operator / reviewer | Unassigned |
-| source scope | Candidate: GRID Hackathon Dataset; no specific snapshot admitted for processing |
-| source/license verification | See COMPETITIVE_INTEGRITY; not yet linked to an audit run |
-| dataset_version | Not created |
-| tool/code version | Unassigned |
-| compressed/uncompressed bytes | Not measured |
-| series/maps/events examined | Not measured |
-| selected demo series | Not selected |
-| empirical blockers | Not established; this does not claim their absence |
-| readiness decision | NOT_ASSESSED |
+| audit_run_id | GRID-LOL-2026-11-30-01 |
+| audit_status | COMPLETE_SELECTED_SCOPE for structural reading; semantic/gameplay admission remains open |
+| started_at / completed_at | 2026-11-30 session date, Europe/Kyiv; exact activity times not retained as audit evidence |
+| operator / reviewer | Primary coding agent; independent reader/audit/source-boundary review by delegated agents |
+| source scope | Full LoL metadata; selected complete feeds 2953533, 2885343 and 2754338 |
+| source/license verification | Pinned terms and registered-participant basis in GRID_SOURCE_ADMISSION; raw files remain external |
+| dataset_version | Official source commit af2355877299e99b27e247951415e6fb5a40fc82; 13-file acquisition manifest |
+| tool/code version | grid-structural-audit-1.0; source modules and executed checks linked in GRID_ADAPTER and the dated report |
+| compressed/uncompressed bytes | Selected feeds: 1,918,379 / 77,589,213 bytes; source-document and metadata bytes excluded from these two totals |
+| series/maps/events examined | Metadata: 745 series / 1,741 game rows. Selected feeds: 8,298 envelopes / 9,243 events; eleven observed game IDs include one invalid unfinished fragment |
+| selected demo series | 2953533 is a Cloud9 five-map structural candidate; final scenario/rules admission remains open |
+| empirical blockers | Unknown historical receipt and TEAM visibility; partial states, reversals, restart fragment, roster anomalies and semantic objective duplication require mapping |
+| readiness decision | READY_FOR_DESCRIPTIVE for scoped source inventory; product, historical feature and model admission remain blocked or unassessed as detailed below |
 
 After execution, each result contains a run ID, source, checked scope, time, tool/version, query/check definition, measurement, conclusion, and reviewer. Changing a result creates a reasoned revision; the earlier record is not replaced.
 
@@ -164,27 +164,26 @@ If coverage is insufficient, label the historical component descriptive and use 
 
 Independently reread lineage and disputed mappings; decide readiness per capability. The result includes limitations, excluded records/reasons, permitted projections, and the next check. Signing the protocol does not replace model validation.
 
-## 5. Field-Coverage Matrix — Unfilled
+## 5. Current Structural Coverage and Remaining Admission
 
-During execution, measure numerator, denominator, unit, checked scope, and temporal/visibility conditions for each row. The denominator is defined by eligible units, not automatically by every file.
+These measurements apply only to the scope in Section 3. Player-field denominators count occurrences in full and partial game-player objects, not unique people, game seconds or coaching opportunities. The dated report gives per-file n/N and null/type details.
 
-| Field / group | Unit and possible denominator | Purpose | Numerator / denominator | Status |
-|---|---|---|---|---|
-| series/map identity and outcome | Eligible series/maps | Score, review, labels | Not measured | NOT_RUN |
-| game_no / format / ruleset | Maps of confirmed series | Fearless and series plan | Not measured | NOT_RUN |
-| patch_id and applicability | Maps/time intervals | Meta, objective rules, domain checks | Not measured | NOT_RUN |
-| roster and role as-of | Player-map records | Champion pools and execution context | Not measured | NOT_RUN |
-| Pick/ban order | Draft phases/actions | Tendencies and validator | Not measured | NOT_RUN |
-| Draft lock/swap/correction | Drafts/actions | Partial draft and reconstruction | Not measured | NOT_RUN |
-| Gold/XP/CS/level | Eligible player snapshots | Economy and timing | Not measured | NOT_RUN |
-| Inventory and changes | Eligible player intervals | Item prerequisites | Not measured | NOT_RUN |
-| Objectives and their times | Eligible objective opportunities | Macro patterns and event labels | Not measured | NOT_RUN |
-| Position samples | Player-time intervals | Observed movement | Not measured | NOT_RUN |
-| Ward/vision events | Team-time intervals | Map-control context | Not measured | NOT_RUN |
-| Visibility mask/perspective | Observations/fields | Admissible knowledge | Not measured | NOT_RUN |
-| Receipt/availability times | Events/revisions | AS_KNOWN_THEN and latency | Not measured | NOT_RUN |
-| Corrections/source sessions | Series/stream sessions | Idempotency and checkpoints | Not measured | NOT_RUN |
-| Joint prerequisites | Task-eligible windows | Justified action proposal | Not measured | NOT_RUN |
+| Field / group | Measured scope and result | Remaining admission |
+|---|---|---|
+| Series/map identity and outcome | 745 indexed series; 1,741 metadata game keys; selected feeds include ten finished game keys with one last-observed winner and one invalid unstarted fragment | Outcome chronology, corrections and source-specific canonical identity |
+| Game number / format / ruleset | Metadata game-number distribution measured; tournament rules not verified | Official Fearless rules and admissible prior-map history |
+| Patch | Nonempty in 1,739 / 1,741 metadata game rows; 28 versions | Patch identity, applicability and complete legal champion universe |
+| Roster and role as-of | 17,427 roster rows; five game keys have eleven active rows. Roles present in 3,210 / 67,310 player-object occurrences in the two 2026 samples, absent at this path in the 2025 sample | Historical availability, active lineup and confirmed versus hypothesized roles |
+| Pick/ban events | 100 pick and 101 ban event objects in the three feeds | Ordered legal drafts, acting team/side, invalid-fragment exclusion and appropriate denominators |
+| Draft lock/swap/correction | No semantic reconstruction run | NOT_RUN for capability admission |
+| Economy / XP / CS / level | money 94,860 / 94,860; experiencePoints and unitKills each 4,330 / 94,860 player-object occurrences | Gold semantics, absolute level, CS definition and valid temporal reconstruction |
+| Inventory | 7,940 / 94,860 player-object occurrences; 67 explicit purchase reversals resolve to prior purchases in the observed segment | Partial-state merge, rollback, sales/use and consistent inventory reconstruction |
+| Objectives | Relevant event families observed; overlapping semantic families identified | Distinct-objective identity, event times, cadence and labels |
+| Position | 92,840 / 94,860 player-object occurrences; ten present values are null | Coordinate meaning, sampling gaps, visibility and admissible trajectories |
+| Ward/vision | visionScore 4,330 / 94,860 player-object occurrences | Ward locations and TEAM vision cannot be inferred from this scalar |
+| Visibility / receipt / availability | No configured recognized keys found in selected scope | UNVERIFIED; a bounded name search is not a universal absence proof |
+| Corrections / sessions | Four explicit feed segments; one sequence decrease; all 67 reversal references resolve inside their segment | Canonical ordering, deduplication, rollback and historical disclosure |
+| Joint prerequisites | No task-window coverage computed | NOT_RUN; marginal field counts do not establish usable action windows |
 
 Report proportions with absolute n/N and the eligible-scope definition. For sampled inspection, separately report checked_sample_n and total_inventory_n; sample coverage does not substitute for population coverage.
 
@@ -194,7 +193,11 @@ Report proportions with absolute n/N and the eligible-scope definition. For samp
 
 | Incident ID | Category | Affected scope | Evidence / reproduction | Decision | Status |
 |---|---|---|---|---|---|
-| Unassigned | Checks not yet performed | Not established | No empirical record | Not made | NOT_RUN |
+| GRID-01 | Restart / invalid fragment | Series 2885343 | Two observed segments; second has six envelopes and final invalid flag | Separate segment identity; exclude from valid history only under explicit admission | Observed; reconstruction pending |
+| GRID-02 | Partial state / purchase rollback | Three selected feeds | 190 full-state events out of 9,243; 67 explicit reversal links | Preserve omission and reference identity; do not infer empty inventory | Observed; reducer pending |
+| GRID-03 | Lineup ambiguity | Full LoL metadata | Five game keys have eleven source-labeled active participants | Retain and investigate; do not arbitrarily trim | Observed; identity review pending |
+| GRID-04 | Unknown knowledge boundary | Three selected feeds | No recognized receipt or visibility key | Keep historical receipt and TEAM perspective unverified | Product admission blocked |
+| GRID-05 | Negative clock / duplicate objective families | Three selected feeds | 121 negative clock observations; coexisting tower/dragon families | Define phase mapping and semantic event reconciliation | Observed; transformations pending |
 
 Categories: missing field, feed gap, duplicate, identity conflict, source session reset, schema drift, invalidated attempt, correction ambiguity, visibility unknown, timestamp ambiguity, incomplete outcome. Retain exclusion reasons in the dataset manifest rather than hiding them in an unlogged filter.
 
@@ -202,26 +205,27 @@ Categories: missing field, feed gap, duplicate, identity conflict, source sessio
 
 | Check | Required record | Current status |
 |---|---|---|
-| Game clock | Unit, pause/reset semantics | NOT_RUN |
-| Source clock | Timezone, precision, synchronization | NOT_RUN |
-| Receipt history | Actual preserved receipt times or their absence | NOT_RUN |
-| Correction disclosure | When the change became available | NOT_RUN |
-| Replay basis | Virtual disclosure method and limitations | NOT_RUN |
-| TEAM perspective | Specific team and field allowlist | NOT_RUN |
-| OBSERVER perspective | Admissible fields and prohibited uses | NOT_RUN |
+| Game clock | Unit, pause/reset semantics | Integer currentSeconds in 9,486 / 9,486 game-state objects; negative values retained; semantic conversion pending |
+| Source clock | Timezone, precision, synchronization | occurredAt parses as UTC with three fractional digits in 8,298 / 8,298 envelopes; synchronization unverified |
+| Receipt history | Actual preserved receipt times or their absence | No recognized key found; historical receipt remains UNVERIFIED |
+| Correction disclosure | When the change became available | Explicit reference events observed; historical delivery/disclosure not established |
+| Replay basis | Virtual disclosure method and limitations | NOT_ADMITTED; future retrospective replay needs an explicit virtual policy |
+| TEAM perspective | Specific team and field allowlist | UNVERIFIED |
+| OBSERVER perspective | Admissible fields and prohibited uses | Source field presence measured; capability-specific projection not admitted |
 | Derived visibility | Restriction inheritance through feature lineage | NOT_RUN |
 | Knowledge-aware checkpoint | Compatible cursor and correction/availability frontier | NOT_RUN |
 
-## 7. Capability Readiness — Unfilled
+## 7. Capability Readiness
 
 | Capability | Minimum evidence for a readiness decision | Current result |
 |---|---|---|
-| Opponent pick/ban tendencies | Draft order/context, teams, cutoff, admissible denominators | NOT_ASSESSED |
-| Fearless legal pool | Confirmed ruleset and history of admissibly used picks | NOT_ASSESSED |
-| Draft candidate comparison | Legal-action support, champion/roster/patch features, testable baselines | NOT_ASSESSED |
-| Inter-game adaptation | Confirmed previous maps and series_context transition | NOT_ASSESSED |
-| Descriptive macro pattern | Observed events/context and verified time/visibility | NOT_ASSESSED |
-| Timing condition tracking | Joint prerequisite coverage and clock mode | NOT_ASSESSED |
+| Source inventory and structural discovery | Pinned files, complete checked scope, explicit denominators | READY_FOR_DESCRIPTIVE for this run |
+| Opponent pick/ban tendencies | Draft order/context, teams, cutoff, admissible denominators | BLOCKED pending source reconstruction and draft admission |
+| Fearless legal pool | Confirmed ruleset and history of admissibly used picks | BLOCKED pending ruleset and legal champion universe |
+| Draft candidate comparison | Legal-action support, champion/roster/patch features, testable baselines | BLOCKED pending legal/context mapping |
+| Inter-game adaptation | Confirmed previous maps and series_context transition | BLOCKED for real-source use pending outcome/disclosure mapping |
+| Descriptive macro pattern | Observed events/context and verified time/visibility | BLOCKED for product use pending temporal/semantic reconstruction |
+| Timing condition tracking | Joint prerequisite coverage and clock mode | BLOCKED pending joint prerequisites and knowledge policy |
 | Event probability | Admissible features, label/censoring contract, sufficient research sample | NOT_ASSESSED |
 | Map/series win estimate | Independent splits, team/context baseline, suitable labels | NOT_ASSESSED |
 | Historical decision review | Original published predictions or honestly labeled retrospective replay | NOT_ASSESSED |
@@ -232,7 +236,7 @@ There is no global “dataset ready” status. One capability may be READY_FOR_D
 
 ## 8. Reproducibility Checks
 
-These checks are planned, not executed tests:
+These checks govern full data/replay behavior. The current structural reader tests do not close canonical reducer, feature or perspective cases. AU12 may be closed only for the stated inventory/report scope when the repeated real runs match; the dated report and summary own that evidence.
 
 | ID | Synthetic/permitted input | Expected result | Execution |
 |---|---|---|---|
@@ -247,7 +251,7 @@ These checks are planned, not executed tests:
 | AU09 | Transition to next map | Only completed admissible series history | NOT_RUN |
 | AU10 | Role known only after lock/start | Early draft preserves unknown/flex state | NOT_RUN |
 | AU11 | Policy/model/plan version changes | New context; old result not treated as current | NOT_RUN |
-| AU12 | Repeat run with one manifest | Reproducible inventory/coverage/check results | NOT_RUN |
+| AU12 | Repeat run with one manifest | Reproducible inventory/coverage/check results | PASS for GRID-LOL-2026-11-30-01 structural scope: two complete runs produced byte-identical reports; no canonical-state claim |
 
 ## 9. Final Report Format
 
@@ -266,13 +270,13 @@ Re-audit is required for a new source/snapshot, schema, policy, ruleset, materia
 
 ## 10. Current Findings and Open Decisions
 
-**No empirical findings yet.** The verification plan is known; suitability of specific telemetry is not. No source snapshot, demonstration series, quality thresholds, train/test split, or production model admission has been selected.
+The first source snapshot, acquisition manifest, metadata inventory and three-file structural profile now exist. The dated report records measured field presence, restart/reversal cases, negative clocks, roster incidents and source-use limits. A Cloud9 five-map file is a candidate for the next retrospective reconstruction.
 
-The next exit from NOT_RUN is an admitted source and reproducible inventory. Then verify identity, time, draft/rules, and key events for the selected coaching scenario. This enables detailed implementation on confirmed capabilities while preserving the broad product vision.
+Next, define and verify provider/feed/game identity, full/partial state reduction, explicit reversals, phase-aware clocks and outcome disclosure. Confirm rules and legal champions for the selected draft. Historical receipt and TEAM visibility remain unverified; no research split, trained model, numeric forecast or final demonstration admission has been established.
 
 ## 11. Additional Semantic and Temporal Contracts
 
-This section extends AUD04–AUD13 without changing audit status: **NOT_RUN**. Checks concern future Rift Oracle implementation. A described scenario is not evidence of execution.
+This section extends AUD04–AUD13. Its semantic and temporal scenarios remain **NOT_RUN** unless separately recorded. The completed structural inventory does not establish these future implementation behaviors. A described scenario is not evidence of execution.
 
 ### 11.1. Recursive Schema and Target Relation
 
@@ -335,3 +339,7 @@ New document: AUD01–AUD15 protocol, execution/coverage/readiness statuses, unf
 ### v0.3 Changes
 
 Added recursive semantic feature-family audit, chronology/UTC/precision checks, provider-scoped identity, membership/role fingerprints, resync continuity, and selective dependency coverage. AU13–AU25 remain NOT_RUN; original AUD01–AUD15 and AU01–AU12 retained.
+
+### v0.4 Changes
+
+Recorded the first pinned GRID acquisition and bounded structural run, populated actual metadata/field/incident/time measurements, linked the executable tooling and report, and separated completed descriptive work from pending canonical, visibility, feature and research admission. Historical v0.2/v0.3 status notes remain their original authoring record.
