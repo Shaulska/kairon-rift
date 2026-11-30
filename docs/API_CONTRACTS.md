@@ -1,14 +1,14 @@
 # API Contracts — Shared Context and Component Boundaries
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
-Status: API v1 design contract; routes and executable JSON schemas are not implemented. The v0.4 branch, scheduling, mutation and action-provenance decisions are accepted design choices, not passing tests. This document is the authority for consistent field names, correlation and lifecycles used by [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [LIVE_CORE.md](LIVE_CORE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md) and [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md).
+Status: API v1 design contract with an implemented synthetic subset. [FIRST_SLICE_API](FIRST_SLICE_API.md) is the exact current route/behavior inventory; [CONTRACT_TOOLCHAIN](CONTRACT_TOOLCHAIN.md) identifies the executable schema sources. Unlisted design capabilities, including branch forks and asynchronous inference, remain unimplemented. This document owns consistent field names, correlation and lifecycles used by [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [LIVE_CORE.md](LIVE_CORE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md) and [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md).
 
 ## 1. General Rules
 
 Use UTF-8 JSON, an explicit schema_version, string identifiers, UTC time in RFC 3339, and nonnegative integer milliseconds for game_ms and cursor_game_ms. Versions are opaque stable identifiers or monotonically increasing integers within a particular object; a client must not infer quality from a version number.
 
-An unknown value is null with an explicit reason. Typed observation fields carry missing_reason on the field object; scalar context examples use a companion context_missing_reasons map keyed by context field. Not applicable and not observed are distinct. Zero is a measured value. Executable schemas must fix the permitted representation for each object rather than silently interchange these forms. A client cannot grant itself permissions, perspective or a mode by changing JSON: the server resolves them from the authorized session.
+An unknown value is null with an explicit reason. Typed observation fields carry missing_reason on the field object. DecisionContext contains its own context_missing_reasons map keyed by nullable context field; it is not a sibling of context in the request. Not applicable and not observed are distinct. Zero is a measured value. The executable schemas fix the permitted representation for each object and reject inconsistent null/reason combinations. A client cannot grant itself permissions, perspective or a mode by changing JSON: the server resolves them from the authorized session.
 
 The synthetic examples below demonstrate structure. Their IDs and hashes are not real artifacts, and null estimates are not model outputs.
 
@@ -93,12 +93,12 @@ A published result retains its original state/version/as_of and is never relabel
     "model_bundle_version": "unvalidated",
     "dataset_version": "synthetic-fixture-v1",
     "policy_id": "synthetic-policy",
-    "policy_version": 1
-  },
-  "context_missing_reasons": {
-    "patch_id": "NOT_ESTABLISHED",
-    "replay_session_id": "NOT_APPLICABLE",
-    "cursor_game_ms": "NOT_APPLICABLE"
+    "policy_version": 1,
+    "context_missing_reasons": {
+      "patch_id": "NOT_ESTABLISHED",
+      "replay_session_id": "NOT_APPLICABLE",
+      "cursor_game_ms": "NOT_APPLICABLE"
+    }
   },
   "idempotency_key": "synthetic-key-1"
 }
@@ -283,7 +283,7 @@ Additions to the set are versioned. The UI shows a localized explanation and doe
 | AC23 | No validated model, but an active-plan option meets known prerequisites | Provenanced PLAN_DERIVED option may be shown without an invented superiority estimate |
 | AC24 | A client's unregistered option claims DETERMINISTIC_RULE | Reject unsupported provenance; the enum does not create admission |
 
-These are specifications for future contract tests. Checking JSON example syntax during documentation preparation does not mean the API is implemented.
+This catalog defines the full acceptance scope. Only the concrete contract and first-slice scenarios recorded in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) have been executed. A passing schema or synthetic workflow check does not establish unimplemented jobs, source corrections, authorization modes, or model admission.
 
 ## 13. Feature Schemas and Trusted Admission
 

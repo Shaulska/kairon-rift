@@ -1,0 +1,2302 @@
+{
+  "$defs": {
+    "ActivationRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "activated_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Activated At",
+          "type": "string"
+        },
+        "actor_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor_id",
+        "activated_at",
+        "context_hash"
+      ],
+      "title": "ActivationRecord",
+      "type": "object"
+    },
+    "CandidateAction": {
+      "additionalProperties": false,
+      "properties": {
+        "action_basis": {
+          "enum": [
+            "PLAN_DERIVED",
+            "DETERMINISTIC_RULE",
+            "MODEL_DERIVED"
+          ],
+          "title": "Action Basis",
+          "type": "string"
+        },
+        "action_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "admission": {
+          "enum": [
+            "ADMITTED",
+            "WITHHELD"
+          ],
+          "title": "Admission",
+          "type": "string"
+        },
+        "admission_reason_codes": {
+          "items": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Admission Reason Codes",
+          "type": "array"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "model_result_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Model Result Ids",
+          "type": "array"
+        },
+        "prerequisites": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "rule_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rule Id"
+        }
+      },
+      "required": [
+        "action_id",
+        "label",
+        "description",
+        "action_basis",
+        "prerequisites",
+        "evidence_ids",
+        "model_result_ids",
+        "rule_id",
+        "admission",
+        "admission_reason_codes"
+      ],
+      "title": "CandidateAction",
+      "type": "object"
+    },
+    "CanonicalEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "actor_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor Id"
+        },
+        "allowed_purposes": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Allowed Purposes",
+          "type": "array"
+        },
+        "availability_basis": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Availability Basis",
+          "type": "string"
+        },
+        "available_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Available At"
+        },
+        "coords": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Coordinates"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correction_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Correction Id"
+        },
+        "event_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "event_revision": {
+          "minimum": 1,
+          "title": "Event Revision",
+          "type": "integer"
+        },
+        "event_type": {
+          "enum": [
+            "CONDITION_OBSERVED",
+            "ITEM_PURCHASED",
+            "MAP_STARTED",
+            "MAP_ENDED"
+          ],
+          "title": "Event Type",
+          "type": "string"
+        },
+        "game_ms": {
+          "minimum": 0,
+          "title": "Game Ms",
+          "type": "integer"
+        },
+        "ingest_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ingest At"
+        },
+        "license_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "License Id",
+          "type": "string"
+        },
+        "lineage": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Lineage",
+          "type": "array"
+        },
+        "map_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Map Id",
+          "type": "string"
+        },
+        "missing_reasons": {
+          "additionalProperties": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Missing Reasons",
+          "type": "object"
+        },
+        "occurred_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Occurred At"
+        },
+        "payload": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionObservedPayload"
+            },
+            {
+              "$ref": "#/$defs/ItemPurchasedPayload"
+            },
+            {
+              "$ref": "#/$defs/MapStartedPayload"
+            },
+            {
+              "$ref": "#/$defs/MapEndedPayload"
+            }
+          ],
+          "title": "Payload"
+        },
+        "received_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Received At"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "series_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Series Id",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_seq": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Seq"
+        },
+        "source_session_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Session Id"
+        },
+        "target_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Id"
+        },
+        "visibility_mask": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Visibility Mask",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "event_revision",
+        "source_id",
+        "source_session_id",
+        "source_seq",
+        "correction_id",
+        "license_id",
+        "allowed_purposes",
+        "series_id",
+        "map_id",
+        "game_ms",
+        "occurred_at",
+        "received_at",
+        "available_at",
+        "ingest_at",
+        "availability_basis",
+        "event_type",
+        "actor_id",
+        "target_id",
+        "coords",
+        "visibility_mask",
+        "payload",
+        "lineage",
+        "missing_reasons"
+      ],
+      "title": "CanonicalEvent",
+      "type": "object"
+    },
+    "CategoricalEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "CATEGORICAL_DISTRIBUTION",
+          "title": "Kind",
+          "type": "string"
+        },
+        "truncated_mass": {
+          "ge": 0,
+          "le": 1,
+          "title": "Truncated Mass",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/CategoryProbability"
+          },
+          "minItems": 1,
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "values",
+        "truncated_mass"
+      ],
+      "title": "CategoricalEstimate",
+      "type": "object"
+    },
+    "CategoryProbability": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "probability": {
+          "ge": 0,
+          "le": 1,
+          "title": "Probability",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "probability"
+      ],
+      "title": "CategoryProbability",
+      "type": "object"
+    },
+    "Condition": {
+      "additionalProperties": false,
+      "properties": {
+        "condition_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Condition Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "expected": {
+          "title": "Expected",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "condition_id",
+        "expected",
+        "description"
+      ],
+      "title": "Condition",
+      "type": "object"
+    },
+    "ConditionObservedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "condition_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Condition Id",
+          "type": "string"
+        },
+        "missing_reason": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z][A-Z0-9_]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Missing Reason"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "condition_id",
+        "value",
+        "missing_reason"
+      ],
+      "title": "ConditionObservedPayload",
+      "type": "object"
+    },
+    "ContextReference": {
+      "additionalProperties": false,
+      "properties": {
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "immutable_context_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Immutable Context Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "immutable_context_id",
+        "context_hash"
+      ],
+      "title": "ContextReference",
+      "type": "object"
+    },
+    "Coordinates": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Coordinates",
+      "type": "object"
+    },
+    "DecisionContext": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "As Of",
+          "type": "string"
+        },
+        "availability_basis": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Availability Basis",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "context_missing_reasons": {
+          "additionalProperties": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Context Missing Reasons",
+          "type": "object"
+        },
+        "cursor_game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cursor Game Ms"
+        },
+        "dataset_version": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dataset Version"
+        },
+        "feature_set_version": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Feature Set Version"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "generation_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Generation Id",
+          "type": "string"
+        },
+        "history_cutoff": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "History Cutoff",
+          "type": "string"
+        },
+        "map_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Map Id"
+        },
+        "mode": {
+          "enum": [
+            "PRE_MATCH",
+            "DRAFT_SIMULATION",
+            "REPLAY",
+            "SCRIM",
+            "DELAYED_ANALYSIS",
+            "AUTHORIZED_LIVE",
+            "BETWEEN_GAMES",
+            "POST_MATCH"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "model_bundle_version": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model Bundle Version"
+        },
+        "opponent_belief_version": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Opponent Belief Version"
+        },
+        "patch_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Patch Id"
+        },
+        "perspective": {
+          "$ref": "#/$defs/Perspective"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Id"
+        },
+        "plan_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Version"
+        },
+        "policy_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Policy Id",
+          "type": "string"
+        },
+        "policy_version": {
+          "minimum": 1,
+          "title": "Policy Version",
+          "type": "integer"
+        },
+        "replay_session_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Replay Session Id"
+        },
+        "ruleset_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Ruleset Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "series_context_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Series Context Id",
+          "type": "string"
+        },
+        "series_context_version": {
+          "minimum": 1,
+          "title": "Series Context Version",
+          "type": "integer"
+        },
+        "series_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Series Id",
+          "type": "string"
+        },
+        "snapshot_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Snapshot Hash",
+          "type": "string"
+        },
+        "state_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "State Id",
+          "type": "string"
+        },
+        "state_version": {
+          "minimum": 0,
+          "title": "State Version",
+          "type": "integer"
+        },
+        "visibility_scope": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Visibility Scope",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "branch_id",
+        "replay_session_id",
+        "series_id",
+        "series_context_id",
+        "series_context_version",
+        "map_id",
+        "game_no",
+        "mode",
+        "ruleset_id",
+        "patch_id",
+        "state_id",
+        "state_version",
+        "generation_id",
+        "snapshot_hash",
+        "as_of",
+        "cursor_game_ms",
+        "history_cutoff",
+        "availability_basis",
+        "perspective",
+        "visibility_scope",
+        "plan_id",
+        "plan_version",
+        "opponent_belief_version",
+        "feature_set_version",
+        "model_bundle_version",
+        "dataset_version",
+        "policy_id",
+        "policy_version",
+        "context_missing_reasons"
+      ],
+      "title": "DecisionContext",
+      "type": "object"
+    },
+    "DescriptiveEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "DESCRIPTIVE_VALUE",
+          "title": "Kind",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "value",
+        "unit"
+      ],
+      "title": "DescriptiveEstimate",
+      "type": "object"
+    },
+    "DraftStep": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "PICK",
+            "BAN"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "kind"
+      ],
+      "title": "DraftStep",
+      "type": "object"
+    },
+    "ItemPurchasedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Item Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_id"
+      ],
+      "title": "ItemPurchasedPayload",
+      "type": "object"
+    },
+    "MapEndedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "winner_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Winner Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "winner_team_id"
+      ],
+      "title": "MapEndedPayload",
+      "type": "object"
+    },
+    "MapStartedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "start_kind": {
+          "enum": [
+            "SYNTHETIC",
+            "OBSERVED"
+          ],
+          "title": "Start Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start_kind"
+      ],
+      "title": "MapStartedPayload",
+      "type": "object"
+    },
+    "ModelResult": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "context_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "estimate": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "CATEGORICAL_DISTRIBUTION": "#/$defs/CategoricalEstimate",
+                  "DESCRIPTIVE_VALUE": "#/$defs/DescriptiveEstimate",
+                  "PROBABILITY": "#/$defs/ProbabilityEstimate",
+                  "TIME_QUANTILE": "#/$defs/TimeQuantileEstimate"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ProbabilityEstimate"
+                },
+                {
+                  "$ref": "#/$defs/CategoricalEstimate"
+                },
+                {
+                  "$ref": "#/$defs/TimeQuantileEstimate"
+                },
+                {
+                  "$ref": "#/$defs/DescriptiveEstimate"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimate"
+        },
+        "estimate_kind": {
+          "enum": [
+            "PROBABILITY",
+            "CATEGORICAL_DISTRIBUTION",
+            "TIME_QUANTILE",
+            "DESCRIPTIVE_VALUE"
+          ],
+          "title": "Estimate Kind",
+          "type": "string"
+        },
+        "evidence_class": {
+          "anyOf": [
+            {
+              "enum": [
+                "OBSERVED",
+                "MODEL_ESTIMATE",
+                "CAUSAL_EVIDENCE"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence Class"
+        },
+        "evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "model_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "model_version": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Model Version",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "request_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "result_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Result Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "OK",
+            "DESCRIPTIVE_ONLY",
+            "NO_RECOMMENDATION"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "support": {
+          "$ref": "#/$defs/Support"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "target": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Target",
+          "type": "string"
+        },
+        "target_definition_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Target Definition Id",
+          "type": "string"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uncertainty"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validity": {
+          "$ref": "#/$defs/Validity"
+        }
+      },
+      "required": [
+        "schema_version",
+        "result_id",
+        "request_id",
+        "synthetic",
+        "model_id",
+        "model_version",
+        "status",
+        "target",
+        "target_definition_id",
+        "estimate_kind",
+        "estimate",
+        "uncertainty",
+        "support",
+        "evidence_ids",
+        "evidence_class",
+        "assumptions",
+        "reason_codes",
+        "validity"
+      ],
+      "title": "ModelResult",
+      "type": "object"
+    },
+    "NextCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "clock_basis": {
+          "enum": [
+            "GAME",
+            "WALL",
+            "CONTEXT"
+          ],
+          "title": "Clock Basis",
+          "type": "string"
+        },
+        "condition": {
+          "minLength": 1,
+          "title": "Condition",
+          "type": "string"
+        },
+        "game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Game Ms"
+        }
+      },
+      "required": [
+        "clock_basis",
+        "game_ms",
+        "condition"
+      ],
+      "title": "NextCheck",
+      "type": "object"
+    },
+    "Perspective": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "TEAM",
+            "OBSERVER"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Team Id"
+        }
+      },
+      "required": [
+        "kind",
+        "team_id"
+      ],
+      "title": "Perspective",
+      "type": "object"
+    },
+    "PlanRevision": {
+      "additionalProperties": false,
+      "properties": {
+        "activation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActivationRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assumptions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "author_kind": {
+          "enum": [
+            "HUMAN",
+            "AGENT",
+            "SYSTEM"
+          ],
+          "title": "Author Kind",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "change_reason": {
+          "minLength": 1,
+          "title": "Change Reason",
+          "type": "string"
+        },
+        "constraints": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Constraints",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "lifecycle": {
+          "enum": [
+            "PROPOSED",
+            "ACTIVE",
+            "SUPERSEDED",
+            "ARCHIVED"
+          ],
+          "title": "Lifecycle",
+          "type": "string"
+        },
+        "map_objectives": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Map Objectives",
+          "type": "array"
+        },
+        "originating_context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "parent_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent Version"
+        },
+        "plan_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "plan_version": {
+          "minimum": 1,
+          "title": "Plan Version",
+          "type": "integer"
+        },
+        "scenario_options": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Scenario Options",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "series_intent": {
+          "minLength": 1,
+          "title": "Series Intent",
+          "type": "string"
+        },
+        "timing_window_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Timing Window Ids",
+          "type": "array"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "branch_id",
+        "plan_id",
+        "plan_version",
+        "parent_version",
+        "lifecycle",
+        "author_kind",
+        "originating_context_ref",
+        "series_intent",
+        "map_objectives",
+        "constraints",
+        "assumptions",
+        "scenario_options",
+        "timing_window_ids",
+        "evidence_ids",
+        "change_reason",
+        "activation"
+      ],
+      "title": "PlanRevision",
+      "type": "object"
+    },
+    "ProbabilityEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "PROBABILITY",
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "ge": 0,
+          "le": 1,
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "ProbabilityEstimate",
+      "type": "object"
+    },
+    "Recommendation": {
+      "additionalProperties": false,
+      "properties": {
+        "alternatives": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Alternatives",
+          "type": "array"
+        },
+        "candidate_actions": {
+          "items": {
+            "$ref": "#/$defs/CandidateAction"
+          },
+          "title": "Candidate Actions",
+          "type": "array"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "context_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "goal": {
+          "minLength": 1,
+          "title": "Goal",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "OBSERVATION",
+            "CHECK",
+            "ACTION_OPTION",
+            "PLAN_REVISION"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "lifecycle": {
+          "enum": [
+            "PROPOSED",
+            "ACTIVE",
+            "SUPERSEDED",
+            "EXPIRED",
+            "REVOKED"
+          ],
+          "title": "Lifecycle",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "model_result_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Model Result Ids",
+          "type": "array"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Id"
+        },
+        "plan_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Version"
+        },
+        "prerequisites": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "recommendation_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Recommendation Id",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "supersedes_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Supersedes Id"
+        },
+        "timing_window_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Timing Window Ids",
+          "type": "array"
+        },
+        "uncertainty_summary": {
+          "minLength": 1,
+          "title": "Uncertainty Summary",
+          "type": "string"
+        },
+        "validity": {
+          "$ref": "#/$defs/Validity"
+        },
+        "withdrawal_reason": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Withdrawal Reason"
+        }
+      },
+      "required": [
+        "schema_version",
+        "recommendation_id",
+        "revision",
+        "plan_id",
+        "plan_version",
+        "kind",
+        "goal",
+        "candidate_actions",
+        "prerequisites",
+        "timing_window_ids",
+        "evidence_ids",
+        "model_result_ids",
+        "uncertainty_summary",
+        "alternatives",
+        "limitations",
+        "lifecycle",
+        "validity",
+        "supersedes_id",
+        "withdrawal_reason"
+      ],
+      "title": "Recommendation",
+      "type": "object"
+    },
+    "RuleSource": {
+      "additionalProperties": false,
+      "properties": {
+        "content_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "reference": {
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "retrieved_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Retrieved At",
+          "type": "string"
+        },
+        "sections": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Sections",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reference",
+        "retrieved_at",
+        "content_hash",
+        "sections"
+      ],
+      "title": "RuleSource",
+      "type": "object"
+    },
+    "Ruleset": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_universe": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Champion Universe",
+          "type": "array"
+        },
+        "current_map_unique": {
+          "title": "Current Map Unique",
+          "type": "boolean"
+        },
+        "disabled_champions": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Disabled Champions",
+          "type": "array"
+        },
+        "draft_order": {
+          "items": {
+            "$ref": "#/$defs/DraftStep"
+          },
+          "minItems": 1,
+          "title": "Draft Order",
+          "type": "array"
+        },
+        "effective_scope": {
+          "minLength": 1,
+          "title": "Effective Scope",
+          "type": "string"
+        },
+        "engine_schema_version": {
+          "const": "1.0",
+          "title": "Engine Schema Version",
+          "type": "string"
+        },
+        "history_ban_scope": {
+          "enum": [
+            "NONE",
+            "OWN_TEAM",
+            "BOTH_TEAMS"
+          ],
+          "title": "History Ban Scope",
+          "type": "string"
+        },
+        "history_eligibility": {
+          "const": "CONFIRMED_COMPLETED",
+          "title": "History Eligibility",
+          "type": "string"
+        },
+        "history_pick_scope": {
+          "enum": [
+            "NONE",
+            "OWN_TEAM",
+            "BOTH_TEAMS"
+          ],
+          "title": "History Pick Scope",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "max_games": {
+          "minimum": 1,
+          "title": "Max Games",
+          "type": "integer"
+        },
+        "provenance": {
+          "enum": [
+            "OFFICIAL_SOURCE",
+            "CUSTOM_SIMULATION",
+            "SYNTHETIC_FIXTURE"
+          ],
+          "title": "Provenance",
+          "type": "string"
+        },
+        "ruleset_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Ruleset Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "semantic_version": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Semantic Version",
+          "type": "string"
+        },
+        "source_references": {
+          "items": {
+            "$ref": "#/$defs/RuleSource"
+          },
+          "title": "Source References",
+          "type": "array"
+        },
+        "validation_status": {
+          "enum": [
+            "NOT_RUN",
+            "PASS",
+            "FAIL"
+          ],
+          "title": "Validation Status",
+          "type": "string"
+        },
+        "verification_status": {
+          "enum": [
+            "UNVERIFIED",
+            "VERIFIED"
+          ],
+          "title": "Verification Status",
+          "type": "string"
+        },
+        "wins_required": {
+          "minimum": 1,
+          "title": "Wins Required",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "ruleset_id",
+        "label",
+        "semantic_version",
+        "provenance",
+        "verification_status",
+        "source_references",
+        "effective_scope",
+        "engine_schema_version",
+        "validation_status",
+        "wins_required",
+        "max_games",
+        "champion_universe",
+        "disabled_champions",
+        "draft_order",
+        "current_map_unique",
+        "history_pick_scope",
+        "history_ban_scope",
+        "history_eligibility"
+      ],
+      "title": "Ruleset",
+      "type": "object"
+    },
+    "Support": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Coverage"
+        },
+        "cutoff": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cutoff"
+        },
+        "effective_n": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effective N"
+        },
+        "missing_reasons": {
+          "additionalProperties": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Missing Reasons",
+          "type": "object"
+        },
+        "n": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "N"
+        },
+        "support_groups": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Support Groups",
+          "type": "array"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "n",
+        "effective_n",
+        "cutoff",
+        "coverage",
+        "support_groups",
+        "missing_reasons"
+      ],
+      "title": "Support",
+      "type": "object"
+    },
+    "TimeQuantileEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "TIME_QUANTILE",
+          "title": "Kind",
+          "type": "string"
+        },
+        "quantile": {
+          "ge": 0,
+          "le": 1,
+          "title": "Quantile",
+          "type": "number"
+        },
+        "reference_event": {
+          "minLength": 1,
+          "title": "Reference Event",
+          "type": "string"
+        },
+        "unit": {
+          "const": "ms",
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "minimum": 0,
+          "title": "Value",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "quantile",
+        "value",
+        "unit",
+        "reference_event"
+      ],
+      "title": "TimeQuantileEstimate",
+      "type": "object"
+    },
+    "TimingWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "clock_basis": {
+          "enum": [
+            "GAME",
+            "WALL",
+            "CONTEXT"
+          ],
+          "title": "Clock Basis",
+          "type": "string"
+        },
+        "closing_conditions": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "title": "Closing Conditions",
+          "type": "array"
+        },
+        "earliest_game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Earliest Game Ms"
+        },
+        "evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "expiry_condition": {
+          "minLength": 1,
+          "title": "Expiry Condition",
+          "type": "string"
+        },
+        "fallback": {
+          "minLength": 1,
+          "title": "Fallback",
+          "type": "string"
+        },
+        "goal": {
+          "minLength": 1,
+          "title": "Goal",
+          "type": "string"
+        },
+        "latest_game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latest Game Ms"
+        },
+        "missing_reasons": {
+          "additionalProperties": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Missing Reasons",
+          "type": "object"
+        },
+        "next_check": {
+          "$ref": "#/$defs/NextCheck"
+        },
+        "opening_conditions": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "title": "Opening Conditions",
+          "type": "array"
+        },
+        "origin_context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "plan_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "plan_version": {
+          "minimum": 1,
+          "title": "Plan Version",
+          "type": "integer"
+        },
+        "preparation_lead_time": {
+          "minimum": 0,
+          "title": "Preparation Lead Time",
+          "type": "integer"
+        },
+        "prerequisites": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "NOT_STARTED",
+            "OPEN",
+            "CLOSED",
+            "INVALIDATED",
+            "UNKNOWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "window_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Window Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "window_id",
+        "plan_id",
+        "plan_version",
+        "origin_context_ref",
+        "clock_basis",
+        "goal",
+        "opening_conditions",
+        "closing_conditions",
+        "prerequisites",
+        "preparation_lead_time",
+        "earliest_game_ms",
+        "latest_game_ms",
+        "expiry_condition",
+        "next_check",
+        "fallback",
+        "evidence_ids",
+        "status",
+        "missing_reasons"
+      ],
+      "title": "TimingWindow",
+      "type": "object"
+    },
+    "Uncertainty": {
+      "additionalProperties": false,
+      "properties": {
+        "interval_type": {
+          "enum": [
+            "PARAMETER",
+            "PREDICTION",
+            "CALIBRATION"
+          ],
+          "title": "Interval Type",
+          "type": "string"
+        },
+        "level": {
+          "ge": 0,
+          "le": 1,
+          "title": "Level",
+          "type": "number"
+        },
+        "limitations": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "lower": {
+          "title": "Lower",
+          "type": "number"
+        },
+        "method": {
+          "minLength": 1,
+          "title": "Method",
+          "type": "string"
+        },
+        "upper": {
+          "title": "Upper",
+          "type": "number"
+        }
+      },
+      "required": [
+        "interval_type",
+        "method",
+        "level",
+        "lower",
+        "upper",
+        "limitations"
+      ],
+      "title": "Uncertainty",
+      "type": "object"
+    },
+    "Validity": {
+      "additionalProperties": false,
+      "properties": {
+        "clock_basis": {
+          "enum": [
+            "GAME",
+            "WALL",
+            "CONTEXT"
+          ],
+          "title": "Clock Basis",
+          "type": "string"
+        },
+        "condition": {
+          "minLength": 1,
+          "title": "Condition",
+          "type": "string"
+        },
+        "model_use_gate": {
+          "minLength": 1,
+          "title": "Model Use Gate",
+          "type": "string"
+        },
+        "state_dependency_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "State Dependency Ids",
+          "type": "array"
+        },
+        "valid_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Valid Until"
+        }
+      },
+      "required": [
+        "clock_basis",
+        "valid_until",
+        "condition",
+        "state_dependency_ids",
+        "model_use_gate"
+      ],
+      "title": "Validity",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/DecisionContext"
+    },
+    {
+      "$ref": "#/$defs/ContextReference"
+    },
+    {
+      "$ref": "#/$defs/CanonicalEvent"
+    },
+    {
+      "$ref": "#/$defs/Ruleset"
+    },
+    {
+      "$ref": "#/$defs/PlanRevision"
+    },
+    {
+      "$ref": "#/$defs/TimingWindow"
+    },
+    {
+      "$ref": "#/$defs/Recommendation"
+    },
+    {
+      "$ref": "#/$defs/ModelResult"
+    }
+  ],
+  "title": "RiftOracleCoreContract"
+}

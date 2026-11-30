@@ -1,6 +1,6 @@
 # Mathematical Core
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
 Status: design specification. No described model is considered trained, validated, or suitable for recommendations until it passes the relevant research stage. Numerical admission thresholds, prior strength, search depth, and budgets are research/engineering decisions recorded before the final test. This documentation phase produced no datasets, model results, or benchmarks.
 
@@ -497,4 +497,4 @@ Datasets, components, and derivatives require confirmed rights; this mathematica
 
 ### v0.4 Clarifications
 
-The English repository specification explicitly separates workspace/branch identity, replay session, and generation epoch; aligns model consumption with frozen calculation snapshots and typed invalidation; and distinguishes plan/rule-derived options from model-derived ranking. These are accepted design decisions, not implemented or experimentally validated behavior.
+The English repository specification explicitly separates workspace/branch identity, replay session, and generation epoch; aligns model consumption with frozen calculation snapshots and typed invalidation; and distinguishes plan/rule-derived options from model-derived ranking. The first synthetic slice implements a bounded context and plan-admission subset recorded in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Full model consumption, asynchronous invalidation and experimental validation remain planned.

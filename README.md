@@ -1,12 +1,14 @@
 # Rift Oracle
 
-**Competitive Strategy Intelligence** · English development baseline v0.4 · 2026-11-30
+**Competitive Strategy Intelligence** · Application 0.1.0 · English development baseline v0.5 · 2026-11-30
 
 **Repository:** [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle) · **Development visibility:** private, verified 2026-11-30.
 
+**Implementation checkpoint:** [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) is open. Check out [`feat/connected-synthetic-workflow`](https://github.com/Shaulska/rift-oracle/tree/feat/connected-synthetic-workflow) to run this milestone. Merging it into main awaits explicit owner authorization following the automatic approval review described in WF-018.
+
 Rift Oracle is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
 
-**Current status:** development preparation. This repository contains product and engineering specifications, agent navigation, workflow guidance, and documentation checks. A runnable application, imported competition dataset, trained models, and measured coaching benefit are not yet established.
+**Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. This milestone demonstrates the connected mechanism with fictional data. It does not establish an imported competition dataset, trained models, official tournament legality, or measured coaching benefit.
 
 ## Start here
 
@@ -15,12 +17,41 @@ Rift Oracle is an adaptive League of Legends coaching decision-support platform.
 - **Developers:** read [CONTRIBUTING.md](CONTRIBUTING.md), [ENGINEERING_DECISIONS.md](docs/ENGINEERING_DECISIONS.md), and the relevant item in [DEVELOPMENT_BACKLOG.md](docs/DEVELOPMENT_BACKLOG.md).
 - **Product review:** start with [PRODUCT_VISION.md](docs/PRODUCT_VISION.md) and [PRODUCT_SPECIFICATION.md](docs/PRODUCT_SPECIFICATION.md).
 
+## Run locally
+
+Use Python **3.12.14**, Node.js **24.22.3**, npm and uv. Runtime pins and exact dependency locks are committed. From the repository root:
+
 ```bash
-python3 scripts/check_docs.py
-git diff --check
+uv sync --frozen
+npm ci --prefix contracts --ignore-scripts
+npm ci --prefix frontend
+uv run python scripts/check_all.py
+uv run python scripts/dev.py
 ```
 
-These commands validate documentation. Application installation, start, and test commands will be added with actual implementation.
+Open **http://127.0.0.1:8000**. Choose **Create synthetic series**, fill or enter the legal fixture draft, lock it, and explicitly activate the proposed plan. Use the replay checkpoints to inspect changing conditions, record a coach response, confirm the disclosed result, and prepare map 2. The second draft uses the reduced champion pool. [Frontend walkthrough](frontend/README.md)
+
+The default runner starts a real PostgreSQL 16.2 process from the development dependency and retains local workspace data in the ignored `.local/postgres` directory. It needs no Docker service. The full installation and check path above is verified in the Linux development environment with the bundled database. Credentials and local state stay outside version control. The server binds to loopback and provides one local actor; it is not a shared deployment.
+
+For a platform without the bundled database wheel, use an independently managed PostgreSQL instance for the application. Set `RIFT_DATABASE_URL` in the shell, then use this runtime-only path:
+
+```bash
+uv sync --frozen --no-dev
+npm ci --prefix frontend
+npm run build --prefix frontend
+uv run --no-dev python scripts/dev.py
+```
+
+`.env.example` is a template and is not loaded automatically. The contract/backend/browser verification commands still require the bundled development database; setting an external URI does not redirect those isolated tests or establish cross-platform verification.
+
+The check command validates generated contracts, contract fixtures, PostgreSQL integration behavior, client types/build, documentation, and whitespace. Browser verification is separate:
+
+```bash
+npm exec --prefix frontend -- playwright install chromium
+node scripts/check_browser.mjs
+```
+
+The browser script starts its own isolated local database and server. See [FIRST_SLICE_VERIFICATION](docs/FIRST_SLICE_VERIFICATION.md) for the observed environment, results, and supported browser override. See [CONTRACT_TOOLCHAIN](docs/CONTRACT_TOOLCHAIN.md) before changing shared schemas.
 
 ## 1. Owner-approved product direction
 
@@ -53,6 +84,9 @@ The owner has approved the readiness recommendations and an English-only reposit
 | [LIVE_CORE](docs/LIVE_CORE.md) | How do state, clocks, replay, corrections, and between-map changes work? |
 | [STRATEGIC_AGENT](docs/STRATEGIC_AGENT.md) | How do admissible observations and estimates become an explainable option? |
 | [API_CONTRACTS](docs/API_CONTRACTS.md) | Which fields, versions, lifecycles, and routes connect the system? |
+| [FIRST_SLICE_API](docs/FIRST_SLICE_API.md) | Which endpoints and synthetic behaviors are implemented now? |
+| [CONTRACT_TOOLCHAIN](docs/CONTRACT_TOOLCHAIN.md) | How do Python contracts generate JSON Schema and TypeScript? |
+| [FIRST_SLICE_VERIFICATION](docs/FIRST_SLICE_VERIFICATION.md) | What was executed, what passed, and what remains outside this milestone? |
 | [COMPETITIVE_INTEGRITY](docs/COMPETITIVE_INTEGRITY.md) | Which modes and confirmed permissions govern data and advice? |
 | [HACKATHON_SCOPE](docs/HACKATHON_SCOPE.md) | How will the competition version demonstrate readiness and fit? |
 | [IMPLEMENTATION_ROADMAP](docs/IMPLEMENTATION_ROADMAP.md) | Which dependencies and evidence determine implementation order? |
@@ -110,15 +144,15 @@ AS_KNOWN_THEN and corrected reconstruction differ explicitly. Late corrections, 
 | Area | Available now | Not established by these documents |
 |---|---|---|
 | Product | Connected workflow and roles | Validated market demand |
-| Architecture | Contracts and acceptance scenarios | A working integrated implementation |
+| Architecture | Shared executable contracts and a connected local implementation | Full coverage of the long-term architecture |
 | Data | Audit procedure, schemas, provenance design | Actual completeness of match exports |
 | Mathematics | Targets, baselines, evaluation procedures | Trained-model quality or causal advice effects |
-| Live/replay | State, clocks, corrections, versions | An authorized connected feed or measured latency |
-| User experience | Tablet workflow and criteria | Results from professional coach studies |
+| Live/replay | Synthetic checkpoint replay, disclosure boundaries, generation-aware advice and retained audit records | Arbitrary source corrections, branch forks, an authorized connected feed, or measured latency |
+| User experience | Working draft/plan/replay/review client and browser checks | Results from professional coach studies |
 | Competition | Fit matrix and demonstration route | A completed submission or judges' decision |
-| AI workflow | Recorded completed preparation | JetBrains use that has not yet occurred |
+| AI workflow | Recorded preparation, implementation, independent review, and executed checks | JetBrains use that has not yet occurred |
 
-Documentation checks validate links, English text, fences, and structured examples. Product, integration, model, and user tests remain NOT_RUN until executed.
+Documentation checks validate links, English text, fences, and structured examples. Executed contract, integration, and browser checks are recorded separately in the verification report. Data audits, model experiments, and coach studies remain NOT_RUN.
 
 ## 6. Change rules
 
@@ -131,11 +165,13 @@ Documentation checks validate links, English text, fences, and structured exampl
 - Do not fill model thresholds, tournament rules, or data permissions with arbitrary values to avoid empty fields.
 - Check the current version before replacing content affected by concurrent edits or an updated external source.
 
-## 7. First implementation target
+## 7. Implemented milestone and next work
 
-Build one synthetic two-map workflow: create a series, commit a legal draft, activate a coach plan, replay changing conditions, show an abstention and an invalidated option, confirm the map result, review it, update context and the pool, propose the next plan, obtain coach activation, and start the next draft.
+The first slice connects a 20-action draft, proposed and coach-activated plans, replay with unknown prerequisites, a plan-derived timing option, revocation after a condition changes, delayed result disclosure, review, and a second draft with prior picks excluded under an explicit custom synthetic ruleset. The second map can complete the synthetic series. A rewind starts a new execution generation while preserving the branch and historical audit trail. Coach acceptance never becomes observed execution automatically.
 
-Audit actual data in parallel. Promote models through the research protocol when their evidence supports it. Facts, rules, timing, and plan management should remain useful when a particular forecast is unavailable.
+Win forecasts remain unavailable with an explicit reason: no model is validated for this context. The fixture uses fictional teams and champions, and its rules are not a claim about a particular tournament. Supported endpoints and omissions are listed in [FIRST_SLICE_API](docs/FIRST_SLICE_API.md).
+
+Next, audit a permissioned real source, establish its actual event/availability/perspective coverage, and implement the adapter against those findings. Extend corrections, branch scenarios, and official ruleset coverage before claiming those capabilities. Promote models through the research protocol when their evidence supports it. Facts, rules, timing, and plan management remain useful while a particular forecast is unavailable.
 
 ## 8. Competition and release status
 

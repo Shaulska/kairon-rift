@@ -1,0 +1,37 @@
+# Coach workspace
+
+The React client operates on the backend's persisted synthetic workspace. Draft actions, plan activation, replay commands, coach responses, and map transitions are server commands. The client does not generate its own match state or model estimates.
+
+## Development
+
+Use the repository's documented Python/database startup first. The default API address is `http://127.0.0.1:8000`.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. Vite proxies `/v1` and `/health` to the local API. Both services bind to loopback by default. This single-user development profile is not a shared or public deployment.
+
+```bash
+npm run typecheck
+npm run build
+```
+
+The production assets are written to `dist/` for the backend to serve. Dependency versions are pinned in `package.json` and `package-lock.json`; the implementation was built with Node.js 24.22.3 and npm 11.19.1. Node.js 22.12 or later is the configured minimum.
+
+## Shared contracts
+
+`src/types.ts` imports the generated `WorkspaceSnapshot` type from `contracts/generated/http.ts`. Edit the Python schema source and run the repository's contract generators when the transport changes. Do not maintain a separate handwritten DTO definition in this client.
+
+## Connected rehearsal
+
+1. Create a synthetic series.
+2. Commit individual pick/ban choices, or explicitly fill the remaining fixture draft with the first legal choices. This shortcut demonstrates rule mechanics; it does not recommend a composition.
+3. Lock the draft, inspect the proposed plan, and activate it.
+4. Advance replay checkpoints. Unknown prerequisites are shown as unknown. An information check can be acknowledged; an admitted action option can be accepted, deferred, or rejected.
+5. Observe the option's withdrawal when conditions change. A coach response remains separate from execution evidence.
+6. Confirm the disclosed map result and inspect the review.
+7. Prepare the next map with its updated Fearless pool, complete the draft, and explicitly activate the proposed next plan.
+
+Only the workspace identifier is kept in browser local storage. Reloading reads the confirmed server snapshot. A connection failure labels the saved view and pauses coaching actions until refresh succeeds. Conflicts require a refresh and review; the client does not silently overwrite a newer state.

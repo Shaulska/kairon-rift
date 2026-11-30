@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "context_hash": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Context Hash",
+      "type": "string"
+    },
+    "immutable_context_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Immutable Context Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "immutable_context_id",
+    "context_hash"
+  ],
+  "title": "ContextReference",
+  "type": "object"
+}

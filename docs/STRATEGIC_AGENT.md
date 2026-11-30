@@ -1,8 +1,8 @@
 # Oracle Strategic Agent — Interpretation, Advice and Plan Adaptation
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
-Status: proposed specification. The agent, models and recommendations are not implemented or validated. This document defines the connection between both cores and the coach workspace. The v0.4 admission and context clarifications are accepted design decisions, not executed tests.
+Status: full strategic-agent specification with a bounded deterministic first slice. The implemented synthetic workflow admits plan-derived options from known prerequisites, records coach responses and revokes advice when conditions change. Model-supported ranking, a general language-model agent and measured recommendation benefit remain unimplemented or unvalidated. [FIRST_SLICE_API](FIRST_SLICE_API.md) and [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) define the actual coverage. This document retains the full connection between both cores and the coach workspace.
 
 Basis: [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [LIVE_CORE.md](LIVE_CORE.md), [API_CONTRACTS.md](API_CONTRACTS.md), [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md).
 

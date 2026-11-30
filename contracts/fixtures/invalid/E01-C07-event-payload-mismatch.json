@@ -1,0 +1,40 @@
+{
+  "actor_id": null,
+  "allowed_purposes": [
+    "replay_demo"
+  ],
+  "availability_basis": "synthetic_fixture",
+  "available_at": "2026-11-30T12:10:01Z",
+  "coords": null,
+  "correction_id": null,
+  "event_id": "fixture-event-1",
+  "event_revision": 1,
+  "event_type": "MAP_ENDED",
+  "game_ms": 600000,
+  "ingest_at": "2026-11-30T12:10:01Z",
+  "license_id": "synthetic-owned-v1",
+  "lineage": [
+    "synthetic-fixture-v1"
+  ],
+  "map_id": "fixture-map-1",
+  "missing_reasons": {
+    "actor_id": "NOT_APPLICABLE",
+    "coords": "NOT_PROVIDED",
+    "correction_id": "NOT_APPLICABLE",
+    "target_id": "NOT_APPLICABLE"
+  },
+  "occurred_at": "2026-11-30T12:10:00Z",
+  "payload": {
+    "condition_id": "river-vision",
+    "missing_reason": null,
+    "value": true
+  },
+  "received_at": "2026-11-30T12:10:01Z",
+  "schema_version": "1.0",
+  "series_id": "fixture-series",
+  "source_id": "synthetic-fixture",
+  "source_seq": 1,
+  "source_session_id": "fixture-stream",
+  "target_id": null,
+  "visibility_mask": "synthetic-team-visible"
+}

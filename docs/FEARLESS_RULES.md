@@ -1,8 +1,8 @@
 # Fearless Rules — Versioned Draft & Series Engine
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
-**Status:** proposed specification. The rules engine, fixtures and tests are not implemented. The demonstration series has not been selected; its particular tournament ruleset remains **UNVERIFIED** until the primary source, effective date and exceptions are checked. The v0.4 branch and command clarifications are accepted design decisions, not implementation evidence.
+**Status:** full rules specification with an implemented custom synthetic subset. The first slice checks its explicit draft order, transactional actions and prior-pick carryover; see [FIRST_SLICE_API](FIRST_SLICE_API.md) and [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). The real demonstration series has not been selected, and its tournament ruleset remains **UNVERIFIED** until the primary source, effective date and exceptions are checked. Branch forks, role feasibility and the remaining acceptance cases are not implied by the synthetic rules engine.
 
 This document describes a parameterized mechanism. “Fearless” and BO3/BO5 are not complete regulations. No synthetic profile below is presented as a universal or currently applicable professional League of Legends rule.
 

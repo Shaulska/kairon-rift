@@ -1,0 +1,163 @@
+"""Loopback-only FastAPI application for the synthetic connected workflow."""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+import json
+import os
+from urllib.parse import urlparse
+from uuid import uuid4
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+import psycopg
+
+from .domain import DomainError, require_resource
+from .fixture import FIXTURE, disclosed_events
+from .http_models import (
+    ActivatePlanRequest, CoachResponseRequest, CreateWorkspaceRequest, DraftActionRequest,
+    DraftLockRequest, FixtureMetadata, ReplayCommandRequest, WorkspaceCommand, WorkspaceSnapshot,
+)
+from .store import Store
+
+
+def error_response(code: str, message: str, status: int, recovery_hint: str = "Refresh the workspace and retry the intended action.") -> JSONResponse:
+    return JSONResponse(status_code=status, content={"error": {"code": code, "message": message,
+        "request_id": "request-" + uuid4().hex, "context_ref": None, "recovery_hint": recovery_hint,
+        "retryable": status in (409, 503)}})
+
+
+def create_app(database_url: str | None = None) -> FastAPI:
+    url = database_url or os.environ.get("RIFT_DATABASE_URL")
+    if not url:
+        raise RuntimeError("RIFT_DATABASE_URL is required. Start the documented local PostgreSQL workflow.")
+    store = Store(url)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        store.initialize()
+        yield
+
+    app = FastAPI(title="Rift Oracle — synthetic local workflow", version="0.1.0", lifespan=lifespan)
+    app.state.store = store
+
+    @app.middleware("http")
+    async def local_and_json_guard(request: Request, call_next):
+        # The fixed local actor must never become a shared-network authorization scheme.
+        peer = request.client.host if request.client else None
+        host = urlparse("http://" + request.headers.get("host", "")).hostname
+        if peer not in ("127.0.0.1", "::1", "testclient") or host not in ("127.0.0.1", "localhost", "::1", "testserver"):
+            return error_response("POLICY_DENIED", "This development API accepts loopback requests only.", 403)
+        origin = request.headers.get("origin")
+        if origin and urlparse(origin).hostname not in ("127.0.0.1", "localhost", "::1"):
+            return error_response("POLICY_DENIED", "This development API does not accept cross-site commands.", 403)
+        if request.method in ("POST", "PUT", "PATCH"):
+            if request.headers.get("content-type", "").split(";", 1)[0].strip() != "application/json":
+                return error_response("INVALID_SCHEMA", "A JSON request body is required.", 422)
+            raw = await request.body()
+            if len(raw) > 131072:
+                return error_response("INVALID_SCHEMA", "The local command exceeds the supported size.", 422)
+            def unique_pairs(pairs):
+                value = {}
+                for key, item in pairs:
+                    if key in value:
+                        raise ValueError("Duplicate JSON keys are not allowed.")
+                    value[key] = item
+                return value
+            def reject_constant(value):
+                raise ValueError("Non-finite JSON numbers are not allowed.")
+            try:
+                json.loads(raw, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
+            except (ValueError, UnicodeDecodeError):
+                return error_response("INVALID_SCHEMA", "Malformed JSON, duplicate keys, or non-finite numbers are not accepted.", 422)
+        return await call_next(request)
+
+    @app.exception_handler(DomainError)
+    async def handle_domain(request: Request, exc: DomainError):
+        return error_response(exc.code, exc.message, exc.status, exc.recovery_hint)
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation(request: Request, exc: RequestValidationError):
+        return error_response("INVALID_SCHEMA", "The request does not match the versioned command schema.", 422, "Use the current command schema and preserve explicit versions and context references.")
+
+    @app.exception_handler(psycopg.Error)
+    async def handle_database(request: Request, exc: psycopg.Error):
+        return error_response("SOURCE_UNAVAILABLE", "The transactional store is unavailable; the command was not confirmed.", 503, "Restore the local database and retry with the same idempotency key.")
+
+    @app.get("/health")
+    def health():
+        with store.connect() as connection:
+            connection.execute("SELECT 1")
+        return {"status": "ok", "profile": "local-synthetic", "database": "postgresql"}
+
+    @app.get("/v1/demo/fixture", response_model=FixtureMetadata)
+    def fixture_metadata():
+        return {"schema_version": "1.0", "fixture_id": FIXTURE["fixture_id"], "synthetic": True,
+            "label": FIXTURE["label"], "description": FIXTURE["description"],
+            "teams": [{**team, "score": 0} for team in FIXTURE["teams"]], "champions": FIXTURE["champions"],
+            "draft_steps": len(FIXTURE["ruleset"]["draft_order"])}
+
+    @app.post("/v1/workspaces", response_model=WorkspaceSnapshot, status_code=201)
+    def create_workspace(body: CreateWorkspaceRequest):
+        return store.create_workspace(body.model_dump(mode="json"))
+
+    @app.get("/v1/workspaces/{workspace_id}/snapshot", response_model=WorkspaceSnapshot)
+    def read_snapshot(workspace_id: str):
+        return store.read_snapshot(workspace_id)
+
+    @app.get("/v1/workspaces/{workspace_id}/context")
+    def read_context(workspace_id: str):
+        current = store.read_snapshot(workspace_id)
+        return {"context": current["context"], "context_ref": current["context_ref"]}
+
+    @app.get("/v1/workspaces/{workspace_id}/contexts/{context_id}")
+    def read_historical_context(workspace_id: str, context_id: str):
+        return store.read_context(workspace_id, context_id)
+
+    @app.post("/v1/drafts/validate")
+    def validate_draft(body: DraftActionRequest):
+        return store.validate_draft_action(body.model_dump(mode="json"))
+
+    @app.post("/v1/drafts/{draft_id}/actions", response_model=WorkspaceSnapshot)
+    def draft_action(draft_id: str, body: DraftActionRequest):
+        return store.mutate("draft.action", draft_id, body.model_dump(mode="json"))
+
+    @app.post("/v1/drafts/{draft_id}/lock", response_model=WorkspaceSnapshot)
+    def lock_draft(draft_id: str, body: DraftLockRequest):
+        return store.mutate("draft.lock", draft_id, body.model_dump(mode="json"))
+
+    @app.post("/v1/plans/{plan_id}/activate", response_model=WorkspaceSnapshot)
+    def activate_plan(plan_id: str, body: ActivatePlanRequest):
+        return store.mutate("plan.activate", plan_id, body.model_dump(mode="json"))
+
+    @app.post("/v1/replay/sessions/{session_id}/commands", response_model=WorkspaceSnapshot)
+    def replay_command(session_id: str, body: ReplayCommandRequest):
+        return store.mutate("replay.command", session_id, body.model_dump(mode="json"))
+
+    @app.get("/v1/replay/sessions/{session_id}/state", response_model=WorkspaceSnapshot)
+    def replay_state(session_id: str, workspace_id: str):
+        current = store.read_snapshot(workspace_id)
+        require_resource(current["replay"]["session_id"] if current["replay"] else None, session_id)
+        return current
+
+    @app.get("/v1/replay/sessions/{session_id}/events")
+    def replay_events(session_id: str, workspace_id: str):
+        state = store.read_state(workspace_id)
+        require_resource(state["replay_session_id"], session_id)
+        return {"view_kind": "AS_KNOWN_THEN", "events": [item["canonical"] for item in disclosed_events(state)]}
+
+    @app.post("/v1/recommendations/{recommendation_id}/responses", response_model=WorkspaceSnapshot)
+    def coach_response(recommendation_id: str, body: CoachResponseRequest):
+        return store.mutate("recommendation.response", recommendation_id, body.model_dump(mode="json"))
+
+    @app.post("/v1/maps/{map_id}/review", response_model=WorkspaceSnapshot)
+    def review_map(map_id: str, body: WorkspaceCommand):
+        return store.mutate("map.review", map_id, body.model_dump(mode="json"))
+
+    @app.post("/v1/workspaces/{workspace_id}/next-map", response_model=WorkspaceSnapshot)
+    def next_map(workspace_id: str, body: WorkspaceCommand):
+        if workspace_id != body.workspace_id:
+            raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
+        return store.mutate("workspace.next-map", workspace_id, body.model_dump(mode="json"))
+
+    return app

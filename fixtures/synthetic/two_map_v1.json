@@ -1,0 +1,508 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "connected-two-map-v1",
+  "synthetic": true,
+  "label": "Aurora vs Ember — synthetic rehearsal",
+  "description": "A fictional best-of-three rehearsal with two supplied maps. Every team, champion label, event and outcome is invented for deterministic integration checks.",
+  "base_time": "2026-11-30T12:00:00Z",
+  "teams": [
+    {
+      "team_id": "team-aurora",
+      "name": "Aurora"
+    },
+    {
+      "team_id": "team-ember",
+      "name": "Ember"
+    }
+  ],
+  "champions": [
+    {
+      "champion_id": "C01",
+      "name": "Champion 01"
+    },
+    {
+      "champion_id": "C02",
+      "name": "Champion 02"
+    },
+    {
+      "champion_id": "C03",
+      "name": "Champion 03"
+    },
+    {
+      "champion_id": "C04",
+      "name": "Champion 04"
+    },
+    {
+      "champion_id": "C05",
+      "name": "Champion 05"
+    },
+    {
+      "champion_id": "C06",
+      "name": "Champion 06"
+    },
+    {
+      "champion_id": "C07",
+      "name": "Champion 07"
+    },
+    {
+      "champion_id": "C08",
+      "name": "Champion 08"
+    },
+    {
+      "champion_id": "C09",
+      "name": "Champion 09"
+    },
+    {
+      "champion_id": "C10",
+      "name": "Champion 10"
+    },
+    {
+      "champion_id": "C11",
+      "name": "Champion 11"
+    },
+    {
+      "champion_id": "C12",
+      "name": "Champion 12"
+    },
+    {
+      "champion_id": "C13",
+      "name": "Champion 13"
+    },
+    {
+      "champion_id": "C14",
+      "name": "Champion 14"
+    },
+    {
+      "champion_id": "C15",
+      "name": "Champion 15"
+    },
+    {
+      "champion_id": "C16",
+      "name": "Champion 16"
+    },
+    {
+      "champion_id": "C17",
+      "name": "Champion 17"
+    },
+    {
+      "champion_id": "C18",
+      "name": "Champion 18"
+    },
+    {
+      "champion_id": "C19",
+      "name": "Champion 19"
+    },
+    {
+      "champion_id": "C20",
+      "name": "Champion 20"
+    },
+    {
+      "champion_id": "C21",
+      "name": "Champion 21"
+    },
+    {
+      "champion_id": "C22",
+      "name": "Champion 22"
+    },
+    {
+      "champion_id": "C23",
+      "name": "Champion 23"
+    },
+    {
+      "champion_id": "C24",
+      "name": "Champion 24"
+    },
+    {
+      "champion_id": "C25",
+      "name": "Champion 25"
+    },
+    {
+      "champion_id": "C26",
+      "name": "Champion 26"
+    },
+    {
+      "champion_id": "C27",
+      "name": "Champion 27"
+    },
+    {
+      "champion_id": "C28",
+      "name": "Champion 28"
+    },
+    {
+      "champion_id": "C29",
+      "name": "Champion 29"
+    },
+    {
+      "champion_id": "C30",
+      "name": "Champion 30"
+    },
+    {
+      "champion_id": "C31",
+      "name": "Champion 31"
+    },
+    {
+      "champion_id": "C32",
+      "name": "Champion 32"
+    },
+    {
+      "champion_id": "C33",
+      "name": "Champion 33"
+    },
+    {
+      "champion_id": "C34",
+      "name": "Champion 34"
+    },
+    {
+      "champion_id": "C35",
+      "name": "Champion 35"
+    },
+    {
+      "champion_id": "C36",
+      "name": "Champion 36"
+    },
+    {
+      "champion_id": "C37",
+      "name": "Champion 37"
+    },
+    {
+      "champion_id": "C38",
+      "name": "Champion 38"
+    },
+    {
+      "champion_id": "C39",
+      "name": "Champion 39"
+    },
+    {
+      "champion_id": "C40",
+      "name": "Champion 40"
+    },
+    {
+      "champion_id": "C41",
+      "name": "Champion 41"
+    },
+    {
+      "champion_id": "C42",
+      "name": "Champion 42"
+    },
+    {
+      "champion_id": "C43",
+      "name": "Champion 43"
+    },
+    {
+      "champion_id": "C44",
+      "name": "Champion 44"
+    },
+    {
+      "champion_id": "C45",
+      "name": "Champion 45"
+    },
+    {
+      "champion_id": "C46",
+      "name": "Champion 46"
+    },
+    {
+      "champion_id": "C47",
+      "name": "Champion 47"
+    },
+    {
+      "champion_id": "C48",
+      "name": "Champion 48"
+    }
+  ],
+  "ruleset": {
+    "ruleset_id": "synthetic-global-two-map-v1",
+    "label": "Custom global Fearless · synthetic",
+    "wins_required": 2,
+    "max_games": 3,
+    "draft_order": [
+      {
+        "kind": "BAN",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "BAN",
+        "team_id": "team-ember"
+      },
+      {
+        "kind": "BAN",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "BAN",
+        "team_id": "team-ember"
+      },
+      {
+        "kind": "BAN",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "BAN",
+        "team_id": "team-ember"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-ember"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-ember"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-ember"
+      },
+      {
+        "kind": "BAN",
+        "team_id": "team-ember"
+      },
+      {
+        "kind": "BAN",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "BAN",
+        "team_id": "team-ember"
+      },
+      {
+        "kind": "BAN",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-ember"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-aurora"
+      },
+      {
+        "kind": "PICK",
+        "team_id": "team-ember"
+      }
+    ],
+    "history_pick_scope": "BOTH_TEAMS",
+    "history_ban_scope": "NONE"
+  },
+  "checkpoints": [
+    {
+      "game_ms": 0,
+      "label": "Opening state"
+    },
+    {
+      "game_ms": 480000,
+      "label": "Observation checkpoint"
+    },
+    {
+      "game_ms": 540000,
+      "label": "Preparation checkpoint"
+    },
+    {
+      "game_ms": 600000,
+      "label": "Objective checkpoint"
+    },
+    {
+      "game_ms": 660000,
+      "label": "Condition checkpoint"
+    },
+    {
+      "game_ms": 720000,
+      "label": "Reassessment checkpoint"
+    },
+    {
+      "game_ms": 1200000,
+      "label": "Completion boundary"
+    },
+    {
+      "game_ms": 1201000,
+      "label": "Disclosure checkpoint"
+    }
+  ],
+  "maps": [
+    {
+      "game_no": 1,
+      "events": [
+        {
+          "event_id": "m1-start",
+          "game_ms": 0,
+          "available_game_ms": 0,
+          "event_type": "MAP_STARTED",
+          "payload": {
+            "start_kind": "SYNTHETIC"
+          },
+          "label": "Synthetic map started."
+        },
+        {
+          "event_id": "m1-mid",
+          "game_ms": 539000,
+          "available_game_ms": 540000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "mid-priority",
+            "value": true,
+            "missing_reason": null
+          },
+          "label": "Mid priority is available."
+        },
+        {
+          "event_id": "m1-vision",
+          "game_ms": 539500,
+          "available_game_ms": 540000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "river-vision",
+            "value": true,
+            "missing_reason": null
+          },
+          "label": "River vision is available."
+        },
+        {
+          "event_id": "m1-objective",
+          "game_ms": 600000,
+          "available_game_ms": 600000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "objective-spawned",
+            "value": true,
+            "missing_reason": null
+          },
+          "label": "The synthetic objective has spawned."
+        },
+        {
+          "event_id": "m1-vision-lost",
+          "game_ms": 659000,
+          "available_game_ms": 660000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "river-vision",
+            "value": false,
+            "missing_reason": null
+          },
+          "label": "River vision is lost; the prior option is no longer supported."
+        },
+        {
+          "event_id": "m1-mid-lost",
+          "game_ms": 719000,
+          "available_game_ms": 720000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "mid-priority",
+            "value": false,
+            "missing_reason": null
+          },
+          "label": "Mid priority is no longer available."
+        },
+        {
+          "event_id": "m1-end",
+          "game_ms": 1200000,
+          "available_game_ms": 1201000,
+          "event_type": "MAP_ENDED",
+          "payload": {
+            "winner_team_id": "team-aurora"
+          },
+          "label": "The map result is now disclosed."
+        }
+      ]
+    },
+    {
+      "game_no": 2,
+      "events": [
+        {
+          "event_id": "m2-start",
+          "game_ms": 0,
+          "available_game_ms": 0,
+          "event_type": "MAP_STARTED",
+          "payload": {
+            "start_kind": "SYNTHETIC"
+          },
+          "label": "Synthetic map started."
+        },
+        {
+          "event_id": "m2-mid",
+          "game_ms": 539000,
+          "available_game_ms": 540000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "mid-priority",
+            "value": true,
+            "missing_reason": null
+          },
+          "label": "Mid priority is available."
+        },
+        {
+          "event_id": "m2-vision",
+          "game_ms": 539500,
+          "available_game_ms": 540000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "river-vision",
+            "value": true,
+            "missing_reason": null
+          },
+          "label": "River vision is available."
+        },
+        {
+          "event_id": "m2-objective",
+          "game_ms": 600000,
+          "available_game_ms": 600000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "objective-spawned",
+            "value": true,
+            "missing_reason": null
+          },
+          "label": "The synthetic objective has spawned."
+        },
+        {
+          "event_id": "m2-vision-lost",
+          "game_ms": 659000,
+          "available_game_ms": 660000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "river-vision",
+            "value": false,
+            "missing_reason": null
+          },
+          "label": "River vision is lost; the prior option is no longer supported."
+        },
+        {
+          "event_id": "m2-mid-lost",
+          "game_ms": 719000,
+          "available_game_ms": 720000,
+          "event_type": "CONDITION_OBSERVED",
+          "payload": {
+            "condition_id": "mid-priority",
+            "value": false,
+            "missing_reason": null
+          },
+          "label": "Mid priority is no longer available."
+        },
+        {
+          "event_id": "m2-end",
+          "game_ms": 1200000,
+          "available_game_ms": 1201000,
+          "event_type": "MAP_ENDED",
+          "payload": {
+            "winner_team_id": "team-aurora"
+          },
+          "label": "The map result is now disclosed."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,220 @@
+{
+  "$defs": {
+    "ActivationRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "activated_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Activated At",
+          "type": "string"
+        },
+        "actor_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "actor_id",
+        "activated_at",
+        "context_hash"
+      ],
+      "title": "ActivationRecord",
+      "type": "object"
+    },
+    "ContextReference": {
+      "additionalProperties": false,
+      "properties": {
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "immutable_context_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Immutable Context Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "immutable_context_id",
+        "context_hash"
+      ],
+      "title": "ContextReference",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "activation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ActivationRecord"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "assumptions": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "author_kind": {
+      "enum": [
+        "HUMAN",
+        "AGENT",
+        "SYSTEM"
+      ],
+      "title": "Author Kind",
+      "type": "string"
+    },
+    "branch_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Branch Id",
+      "type": "string"
+    },
+    "change_reason": {
+      "minLength": 1,
+      "title": "Change Reason",
+      "type": "string"
+    },
+    "constraints": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Constraints",
+      "type": "array"
+    },
+    "evidence_ids": {
+      "items": {
+        "maxLength": 160,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "type": "string"
+      },
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "lifecycle": {
+      "enum": [
+        "PROPOSED",
+        "ACTIVE",
+        "SUPERSEDED",
+        "ARCHIVED"
+      ],
+      "title": "Lifecycle",
+      "type": "string"
+    },
+    "map_objectives": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Map Objectives",
+      "type": "array"
+    },
+    "originating_context_ref": {
+      "$ref": "#/$defs/ContextReference"
+    },
+    "parent_version": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parent Version"
+    },
+    "plan_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "plan_version": {
+      "minimum": 1,
+      "title": "Plan Version",
+      "type": "integer"
+    },
+    "scenario_options": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Scenario Options",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "series_intent": {
+      "minLength": 1,
+      "title": "Series Intent",
+      "type": "string"
+    },
+    "timing_window_ids": {
+      "items": {
+        "maxLength": 160,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "type": "string"
+      },
+      "title": "Timing Window Ids",
+      "type": "array"
+    },
+    "workspace_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Workspace Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "workspace_id",
+    "branch_id",
+    "plan_id",
+    "plan_version",
+    "parent_version",
+    "lifecycle",
+    "author_kind",
+    "originating_context_ref",
+    "series_intent",
+    "map_objectives",
+    "constraints",
+    "assumptions",
+    "scenario_options",
+    "timing_window_ids",
+    "evidence_ids",
+    "change_reason",
+    "activation"
+  ],
+  "title": "PlanRevision",
+  "type": "object"
+}

@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-11-30  
-**Log version:** 0.7  
+**Log version:** 0.8  
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -17,7 +17,7 @@ The existing project specifications were supplied by the project owner. Their or
 
 The project specifications describe intended behavior. Reading a specification does not establish that an application, model, integration or performance result exists.
 
-The recorded work currently covers competition research, documentation discovery, full-text review, cross-document analysis, v0.2 and v0.3 specification authoring, methodological review, document verification, saving the specification package and maintenance of this log. No Rift Oracle implementation, trained coaching model, GRID import, coach study or JetBrains work session has been validated in this conversation.
+The recorded work covers competition research, documentation discovery and authoring, methodological review, private repository preparation, the first connected synthetic implementation, independent code review, and executed contract, PostgreSQL integration, and browser checks. No trained coaching model, GRID import, coach study, or JetBrains work session has been validated in this conversation. Historical entries retain their original evidence boundaries.
 
 ## 2. Recording rules
 
@@ -42,12 +42,12 @@ The recorded work currently covers competition research, documentation discovery
 | Project folder discovery | Completed | Existing Google Drive folder titled Rift Oracle located |
 | Initial project document review | Completed | All six Markdown files listed in Section 4 read in full |
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
-| Existing specification edits | English development baseline prepared | Earlier Drive specifications retained as planning history; current repository contracts include the accepted v0.4 clarifications |
-| New documentation | English baseline and startup guides prepared | JetBrains Workflow, agent navigation, engineering decisions and a bounded backlog supplement the full specifications; application behavior remains unimplemented |
-| AI workflow journal | Updated to v0.7 | Readiness approval, JetBrains guidance, skill installation, English baseline and private GitHub publication recorded |
-| Development-readiness review | Completed and owner-approved | Design clarifications incorporated; executable schemas, fixtures and runtime checks remain open |
-| English repository preparation | Published and verified | https://github.com/Shaulska/rift-oracle is private; all 34 baseline file blobs matched the prepared local bytes |
-| Rift Oracle code and application verification | Not performed | Methodology and contract review do not establish an implemented coaching platform |
+| Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current v0.5 documents distinguish implemented behavior from the full design |
+| New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
+| AI workflow journal | Updated to v0.8 | First implementation, review findings, runtime/browser checks, and remaining evidence gaps recorded |
+| Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
+| English repository and first implementation | Published and verified on a private feature branch | All 116 implementation-tree files matched the prepared source; PR #1 is open and merging into main awaits explicit owner authorization |
+| Rift Oracle code and application verification | First synthetic slice implemented and checked | 29 Python tests, 32 subtests, generated contracts, client build and an eight-group browser scenario; no full-product or model-quality claim |
 | GRID data import / field audit | Not performed | README review is not a dataset audit |
 | Model training, calibration or measured improvement | Not performed | H01–H06 remain proposed research hypotheses |
 | JetBrains IDE / Air / Junie evidence | Not yet recorded | No observed product use, screenshots, configuration or session records supplied |
@@ -347,14 +347,43 @@ AI_WORKFLOW_LOG.md was separately requested by the user and is initialized by WF
 - **Next work:** Complete the owner's JetBrains setup when entitlement is available, then implement E01 executable contracts and the connected two-map workflow in dependency order.
 
 
+### WF-017 — Connected synthetic workflow implemented and verified
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv; elapsed work time and token cost were not measured.
+- **Human direction:** After accepting the preparation recommendations and deciding not to wait for organizer codes, the owner explicitly instructed development to begin. The owner preserved the connected product vision, victory-oriented objective, English repository, and coach authority. This authorization does not claim that the owner has reviewed every resulting line or used the application.
+- **Inputs:** The private documentation baseline at `cd5604360849e9d6a5fee783670ebe2703fb588e`, accepted ADRs, the agent map, and relevant API/draft/live/strategy specifications. Existing preparation files were preserved; implementation used a separate checkout matching the verified remote baseline.
+- **Tools actually used:** ChatGPT coding-agent execution, terminal/file tools, Python/uv, Node/npm, PostgreSQL, Pydantic/JSON Schema generation, React/TypeScript/Vite, pytest, and Playwright with Chromium. No JetBrains IDE, Air or Junie session is claimed for this work unit.
+- **AI contribution and division of work:** One bounded agent owned shared contracts and fixtures; another owned backend/domain/storage and integration tests; another owned the client. The primary agent owned runtime integration, browser checks, documentation and publication preparation. Independent reviews examined contract consistency, temporal leakage, review provenance, version identity and runner isolation. Agents shared typed interfaces and concrete findings instead of each rereading the complete specification set.
+- **Implemented behavior:** A real PostgreSQL-backed workflow connects the 20-action draft, proposed plan, explicit coach activation, point-in-time replay, condition-gated plan advice, revocation, result disclosure, review, reduced next-map pool, revised plan and second-map completion. Eight canonical core types generate JSON Schema and TypeScript. The model forecast remains unavailable with an explicit reason.
+- **Corrections from review:** Future advice is removed from the current view after rewind; old-generation coach responses do not become current-pass review metrics; direct seeks to completion do not invent earlier advice; revised proposals receive new immutable versions; admitted event provenance/availability enters the semantic hash; duplicated narrow-screen navigation labels were removed. Each behavioral finding has a targeted regression or browser assertion.
+- **Environment findings:** Unix socket creation failed, so the helper uses real PostgreSQL over loopback TCP. The normal Playwright browser download returned HTTP 403; browser verification used the official npm-distributed Chromium runtime. The runner and test clients execute in the same process environment. These are recorded environment adaptations, not product capability or performance claims.
+- **Verification actually performed:** `uv run python scripts/check_all.py` passed generated-schema/TypeScript checks, **29 Python tests and 32 subtests**, the client type check and production build, documentation checks, and whitespace checks. The Playwright scenario completed both maps, reload/recovery, rewind isolation, and 1024px/390px overflow checks with no browser script errors. PostgreSQL restart persistence and concurrent-command behavior were checked against the real server. Exact versions, findings and boundaries are retained in [FIRST_SLICE_VERIFICATION](docs/FIRST_SLICE_VERIFICATION.md).
+- **Reproducibility review:** A fresh source copy installed its own locked Python/Node dependencies and passed the complete check runner and browser scenario. The staged-whitespace gate caught and prompted removal of one trailing blank line. Independent runner review found that a fixed port could reach a pre-existing server and that cleanup could be skipped; the corrected harness selects an unused port, waits for its owned process to bind, uses bounded nested cleanup, and replaces stale success reports. An occupied-port negative check made zero requests to the existing service and recorded the expected failure. The external-database runtime instructions now distinguish application startup from bundled-database verification.
+- **Output:** Application code, shared schemas, synthetic fixture/manifest, test suites, runtime/check scripts, [FIRST_SLICE_API](docs/FIRST_SLICE_API.md), [CONTRACT_TOOLCHAIN](docs/CONTRACT_TOOLCHAIN.md), updated entry points and this log. Remote publication is recorded separately after verification.
+- **Human review status:** The owner authorized implementation. Code review and automated verification in this entry were performed by AI agents; no coach study or subsequent owner acceptance of the running interface is asserted.
+- **Limits and measurement:** Data are fictional, rules are explicitly custom, and no forecast, win-rate lift, causal benefit, training result, real GRID field coverage, JetBrains use, or token/time saving is claimed. Full correction/fork/job/shared-identity behavior remains outside this milestone.
+- **Next work:** Audit the first permissioned real source and define its adapter contract; extend remaining event/rules coverage from observed needs; capture an actual JetBrains task when the owner's setup is available.
+
+### WF-018 — Private implementation branch published; merge awaiting authorization
+
+- **Date and time basis:** 2026-11-30, session date in Europe/Kyiv.
+- **Human authorization:** The owner authorized development and private repository publication. No public release or visibility change was requested.
+- **Tools actually used:** Connected GitHub repository tools and local Git object/hash verification. No messages were sent to third parties.
+- **Published output:** Implementation commit [d70e2fe78d5a10930ff7545f3291bcfb61417bd2](https://github.com/Shaulska/rift-oracle/commit/d70e2fe78d5a10930ff7545f3291bcfb61417bd2) on [feat/connected-synthetic-workflow](https://github.com/Shaulska/rift-oracle/tree/feat/connected-synthetic-workflow), with [PR #1](https://github.com/Shaulska/rift-oracle/pull/1). The commit changes 97 files from the documentation baseline; the complete published tree contains 116 files.
+- **Readback verification:** Remote tree `e89ae245d3ede09f44326f653fc9bf0940f62349` exactly matched the locally staged Git tree. Recursive remote listing was not truncated. The PR head/base matched the expected commits and GitHub reported a clean mergeable state. Repository metadata confirmed private visibility. The local feature-branch commit was reconciled to the exact remote Git object.
+- **Automatic approval decision:** A merge request for PR #1 was rejected by automatic approval review. Its stated reason was that development/private publication authorization did not explicitly authorize a consequential change to the default main branch, and leaving the verified PR open was a lower-risk alternative. The merge was not retried through another mechanism. Main remains at `cd5604360849e9d6a5fee783670ebe2703fb588e`; the implementation remains available in the private branch and PR.
+- **Completed unaffected work:** Updated the README and compact project state to point to the runnable branch and record the pending merge. This entry and those status notes are a documentation follow-up to the verified implementation commit.
+- **Remaining owner decision:** Explicit authorization is required by this automatic review to merge PR #1 into main. Publication of the repository to the public remains a separate future decision.
+- **Evidence boundary:** Git publication and byte/hash verification preserve the checked artifacts. They do not add data-audit, model-quality, coach-benefit or JetBrains-use evidence.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
 
-1. Implement the first schema/runtime tasks in the prepared repository and complete the owner-device JetBrains setup; record actual behavior and tool use.
+1. Complete the owner-device JetBrains setup and record an actual bounded development/review task; preserve the distinction from the implementation already completed in WF-017.
 2. Obtain the intended data under applicable permissions, run DATA_AUDIT, record coverage and select a verified series and Fearless ruleset.
-3. Implement the canonical event reducer, session replay, shared DecisionContext and the plan/recommendation workflow against the documented contracts.
-4. Exercise the specified deterministic, integrity and integration checks with actual code; retain failing cases and fixes.
+3. Extend the implemented synthetic reducer/replay/plan loop to audited source events, corrections, branch scenarios and the remaining shared contracts.
+4. Extend deterministic, integrity and integration coverage for each newly implemented capability; retain failing cases and fixes without treating the first slice as the complete acceptance catalog.
 5. Run preregistered research from RESEARCH_PROTOCOL; compare baselines, calibration, coverage and series adaptation without invented uplift or hidden future data.
 6. Evaluate the tablet workflow with coaches when access is available; measure clarity, decision timing and usability through a stated method.
 7. Gather actual JetBrains and AI workflow evidence, prepare the end-to-end product demo and publish the deliberately reviewed final case study when authorized.
@@ -364,7 +393,7 @@ The documentation work proposed in v0.2 of this log has been carried out and ref
 
 The official competition pages identify JetBrains IDEs, JetBrains Air and Junie in the AI workflow award context. The final story should show the actual development workflow and the relevant tools' contribution.
 
-Current evidence covers ChatGPT-assisted research, specification authoring and independent document review. It does not yet establish JetBrains use.
+Current evidence covers ChatGPT-assisted research, specification authoring, parallel implementation, independent code review, and executed integration/browser checks. It does not yet establish JetBrains use. The table below concerns evidence attributable to an actual JetBrains session; implementation evidence outside that product is recorded in WF-017.
 
 | Evidence to collect when it exists | Current status |
 |---|---|
@@ -409,3 +438,4 @@ The three-minute main product demo and the separate workflow story are different
 | 0.5 | 2026-11-30 | Reviewed all eighteen current documents for development readiness; added the targeted startup decision register to the existing roadmap, preserved OPEN implementation choices and distinguished documentation evidence from unperformed application/data/model checks |
 | 0.6 | 2026-11-30 | Recorded approval of readiness work, current JetBrains guidance, installed Caveman skill, bounded-context navigation, and English repository preparation; retained explicit boundaries for unperformed implementation and measurements |
 | 0.7 | 2026-11-30 | Recorded private GitHub creation, the permitted empty-repository initialization path, exact remote blob verification and the published English baseline |
+| 0.8 | 2026-11-30 | Recorded the first connected synthetic implementation, parallel agent ownership, concrete review corrections, real PostgreSQL/browser/clean-install checks, private branch publication, the pending merge authorization, and remaining data/model/JetBrains evidence gaps |

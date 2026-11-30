@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0",
+  "source_id": "connected-two-map-v1",
+  "source_kind": "SYNTHETIC_FIXTURE",
+  "file": "two_map_v1.json",
+  "sha256": "97ad0374e8bee053a94b218b5b0afeb8942a57ddf871acc78dd0538504f34087",
+  "perspective": "TEAM",
+  "team_id": "team-aurora",
+  "availability_basis": "synthetic_disclosure_clock",
+  "clock_units": "milliseconds",
+  "rights_note": "Generated fictional fixture for this project's development and tests. No external match data or tournament profile.",
+  "expected_checkpoints": [
+    {
+      "game_ms": 0,
+      "mid_priority": null,
+      "river_vision": null,
+      "outcome_available": false,
+      "timing_status": "UNKNOWN"
+    },
+    {
+      "game_ms": 539999,
+      "mid_priority": null,
+      "river_vision": null,
+      "outcome_available": false,
+      "timing_status": "UNKNOWN"
+    },
+    {
+      "game_ms": 540000,
+      "mid_priority": true,
+      "river_vision": true,
+      "outcome_available": false,
+      "timing_status": "OPEN"
+    },
+    {
+      "game_ms": 660000,
+      "mid_priority": true,
+      "river_vision": false,
+      "outcome_available": false,
+      "timing_status": "INVALIDATED"
+    },
+    {
+      "game_ms": 1200000,
+      "mid_priority": false,
+      "river_vision": false,
+      "outcome_available": false,
+      "timing_status": "INVALIDATED"
+    },
+    {
+      "game_ms": 1201000,
+      "mid_priority": false,
+      "river_vision": false,
+      "outcome_available": true,
+      "timing_status": "INVALIDATED"
+    }
+  ],
+  "expected_confirmed_pick_carryover_count": 10,
+  "expected_next_map_legal_pool_count": 38,
+  "expected_terminal_score": {
+    "team-aurora": 2,
+    "team-ember": 0
+  }
+}

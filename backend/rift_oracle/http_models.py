@@ -1,0 +1,247 @@
+"""Typed HTTP projections and commands; domain records use canonical contracts."""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import Field, model_validator
+
+from rift_contracts.models import (
+    Contract, ContextReference, DecisionContext, Identifier, ModelResult,
+    MissingReason, NonNegativeInt, PlanRevision, PositiveInt, Recommendation, Timestamp, TimingWindow,
+)
+
+
+class CreateWorkspaceRequest(Contract):
+    schema_version: Literal["1.0"]
+    idempotency_key: Identifier
+
+
+class WorkspaceCommand(Contract):
+    schema_version: Literal["1.0"]
+    workspace_id: Identifier
+    context_ref: ContextReference
+    expected_state_version: NonNegativeInt
+    idempotency_key: Identifier
+
+
+class DraftActionInput(Contract):
+    kind: Literal["PICK", "BAN"]
+    acting_team_id: Identifier
+    champion_id: Identifier
+
+
+class DraftActionRequest(WorkspaceCommand):
+    expected_draft_version: NonNegativeInt
+    action: DraftActionInput
+
+
+class DraftLockRequest(WorkspaceCommand):
+    expected_draft_version: NonNegativeInt
+
+
+class ActivatePlanRequest(WorkspaceCommand):
+    expected_plan_version: PositiveInt
+    selected_revision: PositiveInt
+    originating_context_hash: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+
+
+class ReplayCommandRequest(WorkspaceCommand):
+    command: Literal["step", "seek", "reset"]
+    cursor_game_ms: NonNegativeInt | None = None
+
+    @model_validator(mode="after")
+    def validate_cursor(self):
+        if (self.command == "seek") != (self.cursor_game_ms is not None):
+            raise ValueError("Only seek requires cursor_game_ms; step/reset omit it")
+        return self
+
+
+class CoachResponseRequest(WorkspaceCommand):
+    response: Literal["ACKNOWLEDGED", "ACCEPTED", "DEFERRED", "REJECTED"]
+
+
+class TeamView(Contract):
+    team_id: Identifier
+    name: str
+    score: NonNegativeInt
+
+
+class CompletedMapView(Contract):
+    map_id: Identifier
+    game_no: PositiveInt
+    winner_team_id: Identifier
+    picks: dict[str, list[str]]
+    bans: list[str]
+    confirmed_at: Timestamp
+
+
+class SeriesView(Contract):
+    series_id: Identifier
+    label: str
+    game_no: PositiveInt
+    wins_required: PositiveInt
+    teams: list[TeamView]
+    completed_maps: list[CompletedMapView]
+
+
+class RulesetView(Contract):
+    ruleset_id: Identifier
+    label: str
+    provenance: Literal["SYNTHETIC_FIXTURE"]
+    history_pick_restriction: Literal["BOTH_TEAMS"]
+    history_ban_restriction: Literal["NONE"]
+
+
+class DraftActionView(DraftActionInput):
+    action_id: Identifier
+
+
+class DraftNextAction(Contract):
+    kind: Literal["PICK", "BAN"]
+    acting_team_id: Identifier
+
+
+class ChampionView(Contract):
+    champion_id: Identifier
+    name: str
+    available: bool
+    reasons: list[str]
+
+
+class DraftView(Contract):
+    draft_id: Identifier
+    draft_version: NonNegativeInt
+    locked: bool
+    complete: bool
+    actions: list[DraftActionView]
+    next_action: DraftNextAction | None
+    pool: list[ChampionView]
+    picks: dict[str, list[str]]
+    bans: list[str]
+
+
+class PlanView(PlanRevision):
+    title: str
+
+
+class ObservedBoolean(Contract):
+    value: bool | None
+    missing_reason: MissingReason | None
+
+    @model_validator(mode="after")
+    def missing_reason_matches(self):
+        if (self.value is None) != (self.missing_reason is not None):
+            raise ValueError("Unknown facts require a reason; known facts have none")
+        return self
+
+
+class ReplayFacts(Contract):
+    mid_priority: ObservedBoolean
+    river_vision: ObservedBoolean
+    objective_spawned: ObservedBoolean
+
+
+class ReplayCheckpoint(Contract):
+    game_ms: NonNegativeInt
+    label: str
+
+
+class RevealedEventView(Contract):
+    event_id: Identifier
+    game_ms: NonNegativeInt
+    available_game_ms: NonNegativeInt
+    label: str
+
+
+class ReplayView(Contract):
+    session_id: Identifier
+    cursor_game_ms: NonNegativeInt
+    max_game_ms: NonNegativeInt
+    checkpoints: list[ReplayCheckpoint]
+    revealed_events: list[RevealedEventView]
+    facts: ReplayFacts
+    outcome_available: bool
+
+
+class RecommendationView(Contract):
+    recommendation_id: Identifier
+    revision: PositiveInt
+    kind: Literal["OBSERVATION", "CHECK", "ACTION_OPTION", "PLAN_REVISION"]
+    goal: str
+    lifecycle: Literal["PROPOSED", "ACTIVE", "SUPERSEDED", "EXPIRED", "REVOKED"]
+    action_basis: Literal["PLAN_DERIVED", "DETERMINISTIC_RULE", "MODEL_DERIVED"] | None
+    action_text: str
+    reason_codes: list[str]
+    withdrawal_reason: str | None
+    coach_response: Literal["PENDING", "ACKNOWLEDGED", "ACCEPTED", "DEFERRED", "REJECTED"]
+    execution_status: Literal["UNKNOWN"]
+    context_ref: ContextReference
+    earliest_game_ms: NonNegativeInt | None
+    latest_game_ms: NonNegativeInt | None
+    record: Recommendation
+
+    @model_validator(mode="after")
+    def canonical_projection_matches(self):
+        for name in ("recommendation_id", "revision", "kind", "goal", "lifecycle", "withdrawal_reason", "context_ref"):
+            if getattr(self, name) != getattr(self.record, name):
+                raise ValueError(f"Projection {name} contradicts the canonical recommendation")
+        expected_basis = self.record.candidate_actions[0].action_basis if self.record.candidate_actions else None
+        if self.action_basis != expected_basis:
+            raise ValueError("Projection action_basis contradicts the canonical recommendation")
+        return self
+
+
+class ModelResultView(ModelResult):
+    message: str
+
+
+class ReviewView(Contract):
+    map_id: Identifier
+    game_no: PositiveInt
+    winner_team_id: Identifier
+    summary: str
+    accepted_options: NonNegativeInt
+    observed_executions: NonNegativeInt | None
+    lessons: list[str]
+
+
+class WorkspaceSnapshot(Contract):
+    schema_version: Literal["1.0"]
+    workspace_id: Identifier
+    synthetic: Literal[True]
+    stage: Literal["DRAFT", "PLAN", "REPLAY", "REVIEW", "COMPLETE"]
+    context: DecisionContext
+    context_ref: ContextReference
+    series: SeriesView
+    ruleset: RulesetView
+    draft: DraftView
+    plan: PlanView | None
+    replay: ReplayView | None
+    recommendations: list[RecommendationView]
+    timing_window: TimingWindow | None
+    model_result: ModelResultView
+    review: ReviewView | None
+    notice: str
+
+
+class FixtureChampion(Contract):
+    champion_id: Identifier
+    name: str
+
+
+class FixtureMetadata(Contract):
+    schema_version: Literal["1.0"]
+    fixture_id: Identifier
+    synthetic: Literal[True]
+    label: str
+    description: str
+    teams: list[TeamView]
+    champions: list[FixtureChampion]
+    draft_steps: PositiveInt
+
+
+HTTP_CONTRACTS = {model.__name__: model for model in (
+    CreateWorkspaceRequest, WorkspaceCommand, DraftActionRequest, DraftLockRequest,
+    ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
+    WorkspaceSnapshot, FixtureMetadata,
+)}

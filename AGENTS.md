@@ -10,13 +10,18 @@ Rift Oracle is an integrated League of Legends coaching decision-support system.
 4. Load additional contracts only when the change touches their behavior. A requested full audit still requires full coverage.
 5. End with changed files, checks actually run, limitations, and the next concrete task. Update state only when it changed.
 
-Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections. Bound tool output. Do not dump the documentation directory into context. Paths below exist; application directories are not yet implemented.
+Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections. Bound tool output. Do not dump the documentation directory into context. Read the implementation coverage record before assuming that the full design is implemented.
 
 ## File map and reading routes
 
 | Task | Read first | Expand when needed |
 |---|---|---|
 | Current progress and next task | [PROJECT_STATE](docs/PROJECT_STATE.md), [DEVELOPMENT_BACKLOG](docs/DEVELOPMENT_BACKLOG.md) | [IMPLEMENTATION_ROADMAP](docs/IMPLEMENTATION_ROADMAP.md) |
+| Implemented HTTP behavior | [FIRST_SLICE_API](docs/FIRST_SLICE_API.md), [backend/rift_oracle/app.py](backend/rift_oracle/app.py) | [http_models.py](backend/rift_oracle/http_models.py), [API_CONTRACTS](docs/API_CONTRACTS.md) |
+| Shared types and generation | [CONTRACT_TOOLCHAIN](docs/CONTRACT_TOOLCHAIN.md), [models.py](contracts/python/rift_contracts/models.py) | [generator](scripts/generate_contracts.py), [contract tests](tests/contracts/test_contracts.py) |
+| Domain transitions and persistence | [domain.py](backend/rift_oracle/domain.py), [store.py](backend/rift_oracle/store.py) | [backend tests](tests/backend/test_connected_workflow.py), relevant domain specification |
+| Fixture, runtime and verification | [fixture README](fixtures/synthetic/README.md), [FIRST_SLICE_VERIFICATION](docs/FIRST_SLICE_VERIFICATION.md) | [dev runner](scripts/dev.py), [database helper](scripts/local_postgres.py), [checks](scripts/check_all.py) |
+| Client implementation | [frontend README](frontend/README.md), [App.tsx](frontend/src/App.tsx) | [API client](frontend/src/api.ts), [styles](frontend/src/styles.css), [browser check](scripts/check_browser.mjs) |
 | Product intent and scope | [PRODUCT_VISION](docs/PRODUCT_VISION.md) | [STRATEGIC_FOUNDATION](docs/STRATEGIC_FOUNDATION.md), [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) |
 | Interfaces, identity, writes, jobs | [API_CONTRACTS](docs/API_CONTRACTS.md) | [ENGINEERING_DECISIONS](docs/ENGINEERING_DECISIONS.md), [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) |
 | Ingest, availability, data rights | [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | [DATA_AUDIT](docs/DATA_AUDIT.md), [COMPETITIVE_INTEGRITY](docs/COMPETITIVE_INTEGRITY.md) |
@@ -35,7 +40,7 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 - All repository content, identifiers, comments, commits, issues, and pull requests use English. User conversation may use the user's language.
 - Repository specifications and accepted engineering decisions are the development baseline. Earlier planning copies are reference material.
 - API_CONTRACTS owns shared interface semantics; domain documents own their domain behavior. A disagreement must be reconciled, not silently interpreted.
-- Future executable schemas will own field/type validation once introduced. Keep their explanations and generated consumers aligned in the same change.
+- Pydantic models in `contracts/python/rift_contracts/models.py` own core field/type validation; `backend/rift_oracle/http_models.py` owns the implemented transport types. Regenerate JSON Schema and TypeScript consumers in the same change. Never hand-edit generated files.
 - Update this map when adding, moving, or deleting a maintained entry point. Keep it short; put detailed rules in the owning document.
 
 ## Non-negotiable product and evidence rules
@@ -63,8 +68,21 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 ## Commands available now
 
 ```bash
+uv sync --frozen
+npm ci --prefix contracts --ignore-scripts
+npm ci --prefix frontend
+uv run python scripts/check_all.py
+uv run python scripts/dev.py
+```
+
+For targeted changes:
+
+```bash
+uv run python -m pytest tests/contracts -q
+uv run python -m pytest tests/backend -q
+npm run build --prefix frontend
 python3 scripts/check_docs.py
 git diff --check
 ```
 
-These validate repository documentation. No application start, model-training, or product-test command exists yet. Add real commands when their implementations land.
+Browser checking is `node scripts/check_browser.mjs` after installing the Playwright Chromium runtime; see the verification report. The backend tests run against real temporary PostgreSQL instances. Do not mistake synthetic integration checks for a real-data audit or model validation.

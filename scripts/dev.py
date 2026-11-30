@@ -1,0 +1,56 @@
+"""Run the synthetic coaching application on loopback with persistent PostgreSQL."""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import ExitStack
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts.local_postgres import LocalPostgres
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--data-dir", type=Path, default=ROOT / ".local/postgres")
+    parser.add_argument("--build", action="store_true", help="Build the installed frontend dependencies before starting.")
+    parser.add_argument("--api-only", action="store_true", help="Run only the API, for use with the Vite development server.")
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    if args.build:
+        npm = shutil.which("npm")
+        if npm is None:
+            parser.error("Node.js/npm are required to build the web client.")
+        subprocess.run([npm, "run", "build", "--prefix", str(ROOT / "frontend")], cwd=ROOT, check=True)
+
+    distribution = ROOT / "frontend/dist"
+    if not args.api_only and not (distribution / "index.html").is_file():
+        parser.error("Build the client first: npm ci --prefix frontend, then npm run build --prefix frontend.")
+
+    import uvicorn
+    from fastapi.staticfiles import StaticFiles
+    from rift_oracle.app import create_app
+
+    with ExitStack() as stack:
+        database_url = os.environ.get("RIFT_DATABASE_URL")
+        if not database_url:
+            database = stack.enter_context(LocalPostgres(args.data_dir))
+            database_url = database.get_uri()
+        app = create_app(database_url)
+        if not args.api_only:
+            app.mount("/", StaticFiles(directory=distribution, html=True), name="coach-client")
+        print(f"Rift Oracle synthetic workspace: http://127.0.0.1:{args.port}", flush=True)
+        print("Local single-user mode. PostgreSQL data persists when the server stops.", flush=True)
+        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
+
+
+if __name__ == "__main__":
+    main()

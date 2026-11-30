@@ -1,0 +1,227 @@
+{
+  "$defs": {
+    "DraftStep": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "PICK",
+            "BAN"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "kind"
+      ],
+      "title": "DraftStep",
+      "type": "object"
+    },
+    "RuleSource": {
+      "additionalProperties": false,
+      "properties": {
+        "content_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "reference": {
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "retrieved_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Retrieved At",
+          "type": "string"
+        },
+        "sections": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Sections",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reference",
+        "retrieved_at",
+        "content_hash",
+        "sections"
+      ],
+      "title": "RuleSource",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "champion_universe": {
+      "items": {
+        "maxLength": 160,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Champion Universe",
+      "type": "array"
+    },
+    "current_map_unique": {
+      "title": "Current Map Unique",
+      "type": "boolean"
+    },
+    "disabled_champions": {
+      "items": {
+        "maxLength": 160,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "type": "string"
+      },
+      "title": "Disabled Champions",
+      "type": "array"
+    },
+    "draft_order": {
+      "items": {
+        "$ref": "#/$defs/DraftStep"
+      },
+      "minItems": 1,
+      "title": "Draft Order",
+      "type": "array"
+    },
+    "effective_scope": {
+      "minLength": 1,
+      "title": "Effective Scope",
+      "type": "string"
+    },
+    "engine_schema_version": {
+      "const": "1.0",
+      "title": "Engine Schema Version",
+      "type": "string"
+    },
+    "history_ban_scope": {
+      "enum": [
+        "NONE",
+        "OWN_TEAM",
+        "BOTH_TEAMS"
+      ],
+      "title": "History Ban Scope",
+      "type": "string"
+    },
+    "history_eligibility": {
+      "const": "CONFIRMED_COMPLETED",
+      "title": "History Eligibility",
+      "type": "string"
+    },
+    "history_pick_scope": {
+      "enum": [
+        "NONE",
+        "OWN_TEAM",
+        "BOTH_TEAMS"
+      ],
+      "title": "History Pick Scope",
+      "type": "string"
+    },
+    "label": {
+      "minLength": 1,
+      "title": "Label",
+      "type": "string"
+    },
+    "max_games": {
+      "minimum": 1,
+      "title": "Max Games",
+      "type": "integer"
+    },
+    "provenance": {
+      "enum": [
+        "OFFICIAL_SOURCE",
+        "CUSTOM_SIMULATION",
+        "SYNTHETIC_FIXTURE"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "ruleset_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Ruleset Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "semantic_version": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Semantic Version",
+      "type": "string"
+    },
+    "source_references": {
+      "items": {
+        "$ref": "#/$defs/RuleSource"
+      },
+      "title": "Source References",
+      "type": "array"
+    },
+    "validation_status": {
+      "enum": [
+        "NOT_RUN",
+        "PASS",
+        "FAIL"
+      ],
+      "title": "Validation Status",
+      "type": "string"
+    },
+    "verification_status": {
+      "enum": [
+        "UNVERIFIED",
+        "VERIFIED"
+      ],
+      "title": "Verification Status",
+      "type": "string"
+    },
+    "wins_required": {
+      "minimum": 1,
+      "title": "Wins Required",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "ruleset_id",
+    "label",
+    "semantic_version",
+    "provenance",
+    "verification_status",
+    "source_references",
+    "effective_scope",
+    "engine_schema_version",
+    "validation_status",
+    "wins_required",
+    "max_games",
+    "champion_universe",
+    "disabled_champions",
+    "draft_order",
+    "current_map_unique",
+    "history_pick_scope",
+    "history_ban_scope",
+    "history_eligibility"
+  ],
+  "title": "Ruleset",
+  "type": "object"
+}

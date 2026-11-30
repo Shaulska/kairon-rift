@@ -8,13 +8,44 @@ Use English for every repository artifact and GitHub discussion. Read [AGENTS.md
 2. Create a focused branch. Use a separate worktree when parallel edits could overlap.
 3. Read the owning specification and relevant shared contracts.
 4. Implement a reviewable change. Preserve unrelated work and avoid generated-file edits when a source generator owns them.
-5. Run the smallest meaningful verification. Documentation currently supports `python3 scripts/check_docs.py` and `git diff --check`.
+5. Run the affected contract, backend, or frontend check while editing. Before handing off an integrated change, run `uv run python scripts/check_all.py` and inspect every reported result.
 6. Review the diff. Explain the problem, changed behavior, evidence, and remaining limits in the commit or pull request.
 7. Update the affected specification, project state, and AI workflow evidence when their facts changed.
 
-Application, model, and integration commands will be added with their implementations. Do not report documentation checks as product tests.
+The repository contains a runnable synthetic two-map workflow. Its tests establish the implemented behavior on fictional inputs; they do not establish model quality, source coverage, official tournament legality, or actual JetBrains use.
+
+## Install, check, and run
+
+Use **Python 3.12.14** and **Node.js 24.22.3**, recorded in `.python-version` and `.nvmrc`. Run these commands from the repository root:
+
+```bash
+uv sync --frozen
+npm ci --prefix contracts --ignore-scripts
+npm ci --prefix frontend
+uv run python scripts/check_all.py
+uv run python scripts/dev.py
+```
+
+The check script validates generated JSON schemas and TypeScript, runs the contract and real PostgreSQL workflow tests, builds the production client, checks documentation, and checks whitespace. The development runner then serves that client and the API at `http://127.0.0.1:8000`.
+
+Without `RIFT_DATABASE_URL`, the runner uses the local PostgreSQL helper and preserves its data under `.local/postgres`. The validated bundled development server is PostgreSQL 16.2. If the helper has no binary for the host platform, supply a suitable PostgreSQL connection through `RIFT_DATABASE_URL`. Keep the connection value and local data outside version control. The fixed local actor and loopback server are for single-user development.
+
+For a focused change, use the relevant command:
+
+| Area | Check |
+|---|---|
+| Canonical contract validation | `uv run python -m pytest tests/contracts -q` |
+| Backend transitions and persistence | `uv run python -m pytest tests/backend -q` |
+| Generated JSON schemas | `uv run python scripts/generate_contracts.py --check` |
+| Generated TypeScript | `npm run check --prefix contracts` |
+| Client types and production build | `npm run build --prefix frontend` |
+| Documentation | `uv run python scripts/check_docs.py` |
+
+When canonical models change, follow [CONTRACT_TOOLCHAIN.md](docs/CONTRACT_TOOLCHAIN.md) to regenerate consumers; do not edit generated files by hand. [FIRST_SLICE_API.md](docs/FIRST_SLICE_API.md) describes supported commands and the synthetic fixture boundary. Record the exact environment and check results for each handoff; this procedure alone is not a clean-checkout verification record.
 
 ## Git and publication
+
+The complete development check path uses the bundled PostgreSQL helper and is verified on Linux. For other platforms, see the runtime-only external PostgreSQL route in [README](README.md); an external URI does not redirect the isolated integration/browser tests.
 
 - Keep the repository private during development.
 - Use concise English commit subjects that identify the change.

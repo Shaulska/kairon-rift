@@ -1,0 +1,68 @@
+{
+  "alternatives": [
+    "Defer the contest."
+  ],
+  "candidate_actions": [
+    {
+      "action_basis": "MODEL_DERIVED",
+      "action_id": "prepare-vision",
+      "admission": "ADMITTED",
+      "admission_reason_codes": [],
+      "description": "Check the approach described in the active coach plan.",
+      "evidence_ids": [
+        "fixture-event-1"
+      ],
+      "label": "Prepare vision",
+      "model_result_ids": [],
+      "prerequisites": [
+        {
+          "condition_id": "river-vision",
+          "description": "River vision is confirmed in the permitted perspective.",
+          "expected": true
+        }
+      ],
+      "rule_id": null
+    }
+  ],
+  "context_ref": {
+    "context_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "immutable_context_id": "fixture-context-1"
+  },
+  "evidence_ids": [
+    "fixture-event-1"
+  ],
+  "goal": "Prepare the accepted objective setup.",
+  "kind": "ACTION_OPTION",
+  "lifecycle": "ACTIVE",
+  "limitations": [
+    "Plan-derived option; no measured win-rate effect."
+  ],
+  "model_result_ids": [],
+  "plan_id": "fixture-plan",
+  "plan_version": 1,
+  "prerequisites": [
+    {
+      "condition_id": "river-vision",
+      "description": "River vision is confirmed in the permitted perspective.",
+      "expected": true
+    }
+  ],
+  "recommendation_id": "fixture-recommendation",
+  "revision": 1,
+  "schema_version": "1.0",
+  "supersedes_id": null,
+  "timing_window_ids": [
+    "fixture-window"
+  ],
+  "uncertainty_summary": "No validated outcome model is available.",
+  "validity": {
+    "clock_basis": "CONTEXT",
+    "condition": "Recheck required conditions against the current context.",
+    "model_use_gate": "NOT_ADMITTED",
+    "state_dependency_ids": [
+      "river-vision"
+    ],
+    "valid_until": null
+  },
+  "withdrawal_reason": null
+}
