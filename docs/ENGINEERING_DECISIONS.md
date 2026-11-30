@@ -1,8 +1,8 @@
 # Engineering Decisions
 
-**Rift Oracle** · v0.4 · 2026-11-30
+**Rift Oracle** · v0.5 · 2026-11-30
 
-These decisions resolve the owner-approved readiness recommendations. They define the initial implementation direction. Acceptance of a design does not mean that its code, tests, or performance exist.
+These decisions resolve the owner-approved readiness recommendations. The first synthetic implementation follows them where noted below; broader capabilities retain their design status. Executed checks are recorded in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Acceptance of a design alone does not establish code, tests, or performance.
 
 ## ADR-001 — Repository baseline and context loading
 
@@ -16,15 +16,15 @@ The repository stays private during preparation. The competition's public-source
 
 ## ADR-002 — Initial implementation profile
 
-**Status:** accepted starting profile; dependencies and runtime are not installed by this decision.
+**Status:** implemented for the local first slice; analytical storage and asynchronous work remain planned.
 
-Use a modular Python backend with FastAPI and a React/TypeScript web client. Use PostgreSQL for authoritative transactional workspace, draft, plan, and job metadata. Use Parquet and DuckDB for local analytical datasets. Keep logical domains separate within a shared backend deployment initially. Pin concrete supported versions and package managers with the first runtime change, after checking the available environment.
+Use a modular Python backend with FastAPI and a React/TypeScript web client. PostgreSQL stores authoritative transactional workspace, draft, plan, and decision metadata. Parquet/DuckDB analytical datasets and asynchronous job metadata remain planned. Keep logical domains separate within one backend deployment initially. The implemented runtime pins Python 3.12.14 and Node.js 24.22.3; exact dependencies are in pyproject.toml, uv.lock and the package manifests/locks.
 
 Start with an explicit local single-user actor and a loopback-only development configuration. A network-exposed or shared deployment requires real identity, authorization, tenant/workspace isolation, and secret configuration. Persist accepted plan and draft transitions atomically. Process-local caches cannot be the sole source of committed state. Define job recovery behavior before adding asynchronous inference.
 
-Maintain a versioned, machine-readable shared schema source in the implementation. Choose and record its exact generator/toolchain in E01 before creating Python and TypeScript consumers; do not maintain independent handwritten contracts that can drift.
+Maintain a versioned, machine-readable shared schema source. ADR-008 records the implemented generator/toolchain; do not maintain independent handwritten contracts that can drift.
 
-**Consequences:** one operational starting point supports transactions and a tablet web client. The architecture does not require microservices or a cloud provider to prove the first workflow. Runtime versions and performance remain unverified.
+**Consequences:** one operational starting point supports transactions and a tablet web client. The first workflow needs neither microservices nor a cloud provider. Runtime behavior has been checked in the recorded development environment; production performance has not been measured.
 
 ## ADR-003 — Stable branches and execution epochs
 
@@ -34,7 +34,7 @@ DecisionContext includes workspace_id, stable branch_id, and nullable replay_ses
 
 Active-plan ownership is per workspace and branch. Writes and asynchronous work retain the appropriate branch and context identity. Cache reuse and concurrency rules must explicitly account for those boundaries. Keep logical content fingerprints distinct from execution identity; identical canonical content can have the same content hash in different sessions without making their permissions or jobs interchangeable.
 
-**Required evidence:** cross-branch isolation, seek/reset rejection of old responses, independent active plans, and deterministic hash vectors. These checks are planned, not passed.
+**Required evidence:** the first slice checks stable branch identity across rewind, changed execution generations, immutable historical contexts, deterministic semantic hashes, and workspace isolation. Branch forks and independent active plans across branches remain unimplemented; their checks remain planned.
 
 ## ADR-004 — Observed state and admitted calculations
 
@@ -75,6 +75,28 @@ They do not establish strategic optimality, causal benefit, or a numeric win-rat
 Follow [JETBRAINS_WORKFLOW](JETBRAINS_WORKFLOW.md). Use PyCharm as the proposed primary Python workspace, checking entitlement to its required web features after the organizer codes arrive. Use Air and a supported coding agent for bounded tasks and review when available. Tool installation, authentication, and actual IDE work must be recorded separately.
 
 Caveman is used as a concise-response skill. Its rules explicitly preserve code and persisted artifacts. Repository text remains complete, grammatical English. The skill-only setup does not imply proxy compression, model routing, or a measured reduction in project cost. Keep upstream license notices and source revision in [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md).
+
+## ADR-008 — Executable contract authority
+
+**Status:** implemented and checked.
+
+Core Pydantic models in `contracts/python/rift_contracts/models.py` own field/type validation. `backend/rift_oracle/http_models.py` reuses those types and defines transport DTOs for the implemented API. Python emits JSON Schema through `scripts/generate_contracts.py`; pinned `json-schema-to-typescript` 16.0.0 produces the shared TypeScript definitions. Both generation stages have drift checks. The frontend imports generated transport types rather than maintaining a second handwritten API shape.
+
+`context_missing_reasons` belongs inside DecisionContext so a retained context carries its own null semantics. This resolves the earlier prose example that put the reasons beside context in a request. Recursive extra-field rejection, strict integer handling, finite probabilities, UTC timestamps, and consistent null/reason pairs are enforced. Schema validity does not establish source permission, trusted admission, model quality, or official rule correctness.
+
+**Compatibility:** the repository had no released runtime clients before this milestone. The corrected example and generated consumers land together; no external migration is claimed. [CONTRACT_TOOLCHAIN](CONTRACT_TOOLCHAIN.md) owns generator commands and fixtures.
+
+## ADR-009 — Local persistence and reproducible synthetic execution
+
+**Status:** implemented and checked in the Linux development environment.
+
+Use real PostgreSQL for the first slice, including tests. The default helper uses the PostgreSQL 16.2 binaries bundled in `pgserver` 0.1.4, creates an isolated loopback TCP instance with generated SCRAM credentials, and retains development data under the ignored `.local` directory. An explicit `RIFT_DATABASE_URL` can select an independently managed database. Unix sockets are disabled because the observed execution environment rejects them. No in-memory or SQLite substitute represents committed workflow state.
+
+The store uses transactional JSONB workspace snapshots with retained immutable contexts, plan revisions, and append-only command/decision records. An idempotency lock precedes the workspace row lock. A repeated command returns its original committed response; reusing its key with different content fails. An expected-version conflict cannot partially commit a draft action or activation. This compact storage profile proves atomic behavior; a broader query model and database migrations remain later work.
+
+The fixture has a retained checksum and explicit disclosure checkpoints. The semantic snapshot hash covers the admitted event prefix, normalized provenance/visibility/availability, permitted state and semantic versions. It excludes workspace/series/map instance IDs and unrevealed future events. Full context hashes retain instance identity. Rewind increments the execution generation, filters the current recommendation projection, and preserves old evidence in the audit store. Review counts describe the current generation; an earlier rehearsal response cannot become a current-pass action or execution.
+
+**Boundaries:** one local actor, one branch per workspace, fixed synthetic event vocabulary and custom ruleset. Arbitrary source corrections, forks, official tournament rules, shared deployment, async jobs, and model validation are not established by this decision.
 
 ## Change process
 

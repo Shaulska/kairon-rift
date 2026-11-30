@@ -1,8 +1,8 @@
 # Live Core — Event-Driven Game State & Replay
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
-**Status:** proposed technical specification. Source import, field availability, latency, models and performance have not been checked on actual Rift Oracle data. This document defines intended behavior; it does not claim an operating live feed or permission for official-match use. The v0.4 context and scheduling clarifications are accepted design choices, not implementation evidence.
+**Status:** full technical specification with a checked synthetic replay subset. The current implementation covers disclosure checkpoints, immutable contexts, replay generations, timing conditions and two-map carryover; see [FIRST_SLICE_API](FIRST_SLICE_API.md) and [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Arbitrary source import/corrections, branch forks, live latency, models and production performance remain unverified. This document does not claim an operating live feed or permission for official-match use.
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [STRATEGIC_FOUNDATION.md](STRATEGIC_FOUNDATION.md), [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [DATA_AUDIT.md](DATA_AUDIT.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [API_CONTRACTS.md](API_CONTRACTS.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [COMPETITIVE_INTEGRITY.md](COMPETITIVE_INTEGRITY.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md).
 
@@ -400,7 +400,7 @@ Proposed operations create replay sessions, issue session commands and retrieve 
 
 POST recommendations/evaluate uses an admitted context, plan reference and idempotency key under the API contract. The server checks state independently of the UI. A version conflict returns 409; prohibited access returns 403; invalid draft/cursor returns 422; unavailable resource/source returns the applicable 404/503 with reason_code and a safe recovery_hint.
 
-Draft writes use POST /v1/drafts/{id}/actions and POST /v1/drafts/{id}/lock, with expected draft/state versions, branch ownership, idempotency and transactional checks. POST /v1/workspaces/{id}/branches forks a permitted immutable prefix. A copied plan remains a proposal until activated in the new branch. Job status and cancellation follow §9.3. These routes are designed, not implemented.
+Draft writes use POST /v1/drafts/{id}/actions and POST /v1/drafts/{id}/lock, with expected draft/state versions, branch ownership, idempotency and transactional checks. POST /v1/workspaces/{id}/branches forks a permitted immutable prefix. A copied plan remains a proposal until activated in the new branch. Job status and cancellation follow §9.3. Draft action/lock commands are implemented for the synthetic slice. Branch-fork and asynchronous-job routes remain design contracts.
 
 Strategy Monitor shows mode, perspective, game clock, material-data age, map/score and active plan_version. Cards show action, timing window, prerequisites, evidence and alternatives. OBSERVED, ESTIMATED, REPLAY, DELAYED and SYNTHETIC are distinguishable through text and icons. The future graph segment is not filled in. A result's original as_of remains visible when observed state has advanced.
 

@@ -1,10 +1,10 @@
 # JetBrains Development Workflow
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.1 · 2026-11-30
+**Rift Oracle — Competitive Strategy Intelligence** · v0.2 · 2026-11-30
 
 **Purpose:** a practical setup and daily workflow for the project owner, who is new to JetBrains. Repository documents, code, tests, issues and commits use English. This guide separates verified vendor/competition facts from project recommendations and completed work.
 
-**Current evidence boundary:** the owner supplied an organizer email stating that free JetBrains codes arrive within five business days of hackathon registration; the codes have not yet arrived. Their actual product coverage, duration and AI allowance are unknown. This guide does not establish an installed IDE, an activated license, an authenticated local agent or a completed JetBrains development session. Those actions must be recorded when actually performed.
+**Current evidence boundary:** the owner supplied an organizer email stating that free JetBrains codes arrive within five business days of hackathon registration; receipt and the owner's activated entitlements have not been verified. The repository now contains a runnable synthetic two-map workflow and executable checks. Its implementation does not establish an installed owner-side IDE, an activated license, an authenticated local agent or a completed JetBrains development session. Record those actions when actually performed.
 
 Related: [AGENTS.md](../AGENTS.md), [PROJECT_STATE.md](PROJECT_STATE.md), [ENGINEERING_DECISIONS.md](ENGINEERING_DECISIONS.md), [DEVELOPMENT_BACKLOG.md](DEVELOPMENT_BACKLOG.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md), [AI_WORKFLOW_LOG.md](../AI_WORKFLOW_LOG.md).
 
@@ -12,7 +12,7 @@ Related: [AGENTS.md](../AGENTS.md), [PROJECT_STATE.md](PROJECT_STATE.md), [ENGIN
 
 **Use PyCharm as the main workspace, Air inside the IDE to coordinate coding agents, and one primary agent initially.** Codex is the proposed primary agent if the owner's existing account provides suitable access. Junie can provide an additional implementation or review session after its available entitlement is confirmed.
 
-This is a project recommendation for the planned Python backend/research work and React/TypeScript interface. One main workspace makes it easier to inspect code, run checks, debug failures and review AI changes. PyCharm supports Python work and JavaScript/TypeScript tooling; some frontend runtime/debugger features require Pro. Check the actual entitlement before relying on those features. [PyCharm TypeScript documentation](https://www.jetbrains.com/help/pycharm/running-and-debugging-typescript.html)
+This is a project recommendation for the Python backend, future research work and React/TypeScript interface. One main workspace makes it easier to inspect code, run checks, debug failures and review AI changes. PyCharm supports Python work and JavaScript/TypeScript tooling; some frontend runtime/debugger features require Pro. Check the actual entitlement before relying on those features. [PyCharm TypeScript documentation](https://www.jetbrains.com/help/pycharm/running-and-debugging-typescript.html)
 
 | Tool | Plain-language role | Rift Oracle use |
 |---|---|---|
@@ -41,7 +41,7 @@ There are separate access layers:
 
 | Layer | What it controls | What remains unknown now |
 |---|---|---|
-| JetBrains Account / IDE entitlement | Access to licensed IDE features | Which products and duration the organizer codes cover |
+| JetBrains Account / IDE entitlement | Access to licensed IDE features | Products and expiry dates shown in the owner's activated entitlement |
 | Agent authorization | Whether Codex, Junie or another agent can run | Which existing account/plan the owner chooses |
 | Model usage allowance | Provider limits, credits or API billing | Available limits and any organizer-provided AI allowance |
 | GitHub account | Access to the private project repository | Local IDE authentication until performed |
@@ -65,7 +65,7 @@ For this project, choose a compatible stable IDE release. Record its exact versi
 
 Follow the redemption path supplied with the organizer code. In PyCharm, license management is available through **Help → Manage Subscriptions** or the welcome-screen license controls. Sign in to the relevant JetBrains Account and refresh its license list if required. Activation-code entry is also supported, but a promotional redemption code and an offline activation code are not necessarily the same artifact; use the instructions supplied with the code. [Register PyCharm](https://www.jetbrains.com/help/pycharm/register.html)
 
-Record the result as `ACTIVATED` only after the IDE shows the entitlement. Pending codes do not prevent work on repository organization, specifications and independent synthetic examples.
+Record the result as `ACTIVATED` only after the IDE shows the entitlement. Implementation can proceed while codes are pending. Use the available free or trial IDE access and an actually authorized agent route; verify the received entitlement when the organizer email arrives.
 
 ### Step 3 — Open the private repository
 
@@ -77,7 +77,7 @@ First inspect:
 2. `AGENTS.md` for the file map and working rules.
 3. `docs/PROJECT_STATE.md` for completed work, current decisions and the next task.
 
-The checkout initially contains preparation artifacts. Do not expect a working backend/frontend until their implementation tasks are completed.
+The checkout contains shared executable contracts, a FastAPI backend, a React/TypeScript client, a PostgreSQL store and the connected synthetic rehearsal. [FIRST_SLICE_API.md](FIRST_SLICE_API.md) identifies the implemented behavior and limits. Real source adapters, trained models and shared deployment authentication remain separate work.
 
 ### Step 4 — Enable Air for the installed IDE version
 
@@ -99,13 +99,29 @@ The project skill copy is [Caveman](../.agents/skills/caveman/SKILL.md). Air doc
 
 Use the skill only within its actual scope: concise agent conversation. Keep persistent documents, code, identifiers, comments and commits clear and complete under project rules. This setup uses no Caveman proxy or model-routing service and makes no measured token-savings claim.
 
-### Step 7 — Configure runtimes when implementation creates them
+### Step 7 — Configure and run the implemented workflow
 
-After the backend/frontend bootstrap tasks are completed, select the project Python interpreter and Node runtime from the versions recorded in repository manifests. Install locked dependencies using the repository's documented commands. Add reusable run/debug configurations for the backend, frontend and relevant tests when those commands exist.
+Use **Python 3.12.14** and **Node.js 24.22.3**, as recorded in `.python-version` and `.nvmrc`. In the repository-root terminal, install the locked dependencies and run the checks:
 
-Do not invent a working `npm test`, Docker service or API launch command while the repository is still in preparation. The runnable commands belong in README/CONTRIBUTING and must be verified from a clean checkout. PyCharm's frontend debugger/runtime plugins may require Pro; if unavailable, retain the normal repository terminal commands and record the actual limitation. [PyCharm TypeScript tooling](https://www.jetbrains.com/help/pycharm/running-and-debugging-typescript.html)
+```bash
+uv sync --frozen
+npm ci --prefix contracts --ignore-scripts
+npm ci --prefix frontend
+uv run python scripts/check_all.py
+uv run python scripts/dev.py
+```
+
+Select the repository's `.venv` interpreter in PyCharm and the pinned Node runtime for the client. The check script validates schemas and generated consumers, runs contract and PostgreSQL workflow tests, builds the production client, and checks documentation and whitespace. The development runner serves the built client and API at `http://127.0.0.1:8000`.
+
+The runner starts real local PostgreSQL when `RIFT_DATABASE_URL` is absent; the validated bundled development server is PostgreSQL 16.2. Its data persists under `.local/postgres` across restarts. If the bundled helper is unavailable on the owner's platform, configure a suitable PostgreSQL connection through `RIFT_DATABASE_URL` instead. This first slice runs with a fixed local coach actor and loopback access.
+
+A useful PyCharm run configuration executes `scripts/dev.py` with the repository root as its working directory and `.venv` as its interpreter. A second configuration can execute `scripts/check_all.py`. Record successful local configuration and execution only after observing them on the owner's machine. Clean-checkout evidence belongs in the workflow log; the existence of these commands alone does not establish it.
+
+PyCharm's frontend debugger/runtime plugins may require Pro; if unavailable, use the repository terminal commands and record the actual limitation. [PyCharm TypeScript tooling](https://www.jetbrains.com/help/pycharm/running-and-debugging-typescript.html)
 
 ## 5. A normal development task
+
+The full development check sequence currently uses the bundled PostgreSQL helper and has been verified on Linux. For a platform without that wheel, the root README provides a runtime-only external PostgreSQL path. The owner's operating system and local verification status must be recorded when observed.
 
 The sequence below is a Rift Oracle working agreement, not a vendor requirement.
 
@@ -120,17 +136,22 @@ The sequence below is a Rift Oracle working agreement, not a vendor requirement.
 
 Air provides a code-review surface for inspecting changes and sending line notes back to an agent. Review before committing and repeat only for unresolved findings. Generated commit messages can be guided by project conventions, but must describe the actual change. [Review and commit changes](https://www.jetbrains.com/help/air/air-in-ides-review-changes.html)
 
-### Example first implementation prompt
+### Example next source-adapter and audit prompt
 
 ```text
-Read AGENTS.md, docs/PROJECT_STATE.md and the contract route for this task.
-Implement the selected first-slice DecisionContext schema and its fixtures.
-Preserve unknown values, explicit branch ownership and immutable versions.
-Use the accepted decisions in docs/ENGINEERING_DECISIONS.md.
-Change only the agreed schema, fixture and validation paths.
-Run the relevant validation and report its exact result.
+Read AGENTS.md, docs/PROJECT_STATE.md and the data/audit reading route.
+Select one named, authorized source snapshot and one event family to inspect.
+Retain its source version, permitted uses and checksum before mapping fields.
+Report observed IDs, units, perspective, occurrence and availability semantics.
+Implement only the confirmed mapping into the canonical event contract,
+with rejection or quarantine for missing prerequisites and unknown event types.
+If no authorized sample is available, complete the source-access inventory
+and intake validation harness; leave provider mapping and coverage unverified.
+Change only the agreed adapter, fixture, test and audit-report paths.
+Run the relevant checks and report their exact results and denominators.
 Update the current state and AI workflow evidence with completed facts.
-Do not claim an application or model-quality result from schema validation.
+Preserve the existing synthetic scenario and do not infer live feed access,
+real-data completeness or model quality from an adapter test.
 ```
 
 The exact backlog item and paths must be filled from the repository at task time. This prompt is a template, not evidence that the task has run.
@@ -198,7 +219,9 @@ Private repository visibility does not by itself authorize sending restricted da
 
 | Situation | Next action |
 |---|---|
-| Organizer codes have not arrived | Continue repository preparation; check elapsed business days from registration and organizer support if overdue |
+| Organizer codes have not arrived | Continue implementation with available IDE/agent access; check elapsed business days from registration and organizer support if overdue |
+| Local PostgreSQL helper cannot start on this platform | Check the actual startup error and configure `RIFT_DATABASE_URL` for a suitable PostgreSQL server; preserve existing data |
+| The runner reports a missing client build | Run `uv run python scripts/check_all.py` or `npm run build --prefix frontend`, then start `scripts/dev.py` again |
 | Air is not visible | Check installed IDE version, plugin compatibility and whether Air is enabled |
 | Agent asks for payment or credentials | Inspect the selected authorization source and actual entitlement; do not assume the IDE code includes AI allowance |
 | Caveman is not listed | Check AI → Skills and the project skill directory; attach the exact skill or follow that agent's supported import flow |

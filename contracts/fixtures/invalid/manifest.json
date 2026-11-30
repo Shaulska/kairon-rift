@@ -1,0 +1,110 @@
+[
+  {
+    "contract": "DecisionContext",
+    "expected_error": "state_version",
+    "file": "E01-C01-bool-version.json",
+    "id": "E01-C01-bool-version"
+  },
+  {
+    "contract": "DecisionContext",
+    "expected_error": "missing reasons",
+    "file": "E01-C02-missing-reason.json",
+    "id": "E01-C02-missing-reason"
+  },
+  {
+    "contract": "DecisionContext",
+    "expected_error": "OBSERVER",
+    "file": "E01-C03-observer-team.json",
+    "id": "E01-C03-observer-team"
+  },
+  {
+    "contract": "DecisionContext",
+    "expected_error": "history_cutoff",
+    "file": "E01-C04-future-cutoff.json",
+    "id": "E01-C04-future-cutoff"
+  },
+  {
+    "contract": "DecisionContext",
+    "expected_error": "cursor_game_ms",
+    "file": "E01-C05-negative-cursor.json",
+    "id": "E01-C05-negative-cursor"
+  },
+  {
+    "contract": "CanonicalEvent",
+    "expected_error": "extra_forbidden",
+    "file": "E01-C06-nested-extra.json",
+    "id": "E01-C06-nested-extra"
+  },
+  {
+    "contract": "CanonicalEvent",
+    "expected_error": "payload do not match",
+    "file": "E01-C07-event-payload-mismatch.json",
+    "id": "E01-C07-event-payload-mismatch"
+  },
+  {
+    "contract": "CanonicalEvent",
+    "expected_error": "availability cannot precede",
+    "file": "E01-C08-availability-before-event.json",
+    "id": "E01-C08-availability-before-event"
+  },
+  {
+    "contract": "Ruleset",
+    "expected_error": "official source",
+    "file": "E01-C09-fake-official-rules.json",
+    "id": "E01-C09-fake-official-rules"
+  },
+  {
+    "contract": "PlanRevision",
+    "expected_error": "proposed plan",
+    "file": "E01-C10-proposed-activation.json",
+    "id": "E01-C10-proposed-activation"
+  },
+  {
+    "contract": "TimingWindow",
+    "expected_error": "earliest_game_ms",
+    "file": "E01-C11-reversed-window.json",
+    "id": "E01-C11-reversed-window"
+  },
+  {
+    "contract": "Recommendation",
+    "expected_error": "exactly one",
+    "file": "E01-C12-two-contexts.json",
+    "id": "E01-C12-two-contexts"
+  },
+  {
+    "contract": "Recommendation",
+    "expected_error": "model_result_ids",
+    "file": "E01-C13-unbacked-model-action.json",
+    "id": "E01-C13-unbacked-model-action"
+  },
+  {
+    "contract": "ModelResult",
+    "expected_error": "abstention requires",
+    "file": "E01-C14-probability-in-abstention.json",
+    "id": "E01-C14-probability-in-abstention"
+  },
+  {
+    "contract": "ModelResult",
+    "expected_error": "less_than_equal",
+    "file": "E01-C15-probability-out-of-range.json",
+    "id": "E01-C15-probability-out-of-range"
+  },
+  {
+    "contract": "ModelResult",
+    "expected_error": "finite JSON number",
+    "file": "E01-C16-boolean-probability.json",
+    "id": "E01-C16-boolean-probability"
+  },
+  {
+    "contract": "DecisionContext",
+    "expected_error": "as_of",
+    "file": "E01-C17-unqualified-time.json",
+    "id": "E01-C17-unqualified-time"
+  },
+  {
+    "contract": "Ruleset",
+    "expected_error": "unique identities",
+    "file": "E01-C18-duplicate-champion.json",
+    "id": "E01-C18-duplicate-champion"
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "name": "@rift-oracle/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node generate-types.mjs",
+    "check": "node generate-types.mjs --check"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "16.0.0"
+  }
+}

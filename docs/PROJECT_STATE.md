@@ -1,42 +1,48 @@
 # Project State
 
-**Updated:** 2026-11-30 · **Baseline:** v0.4 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-11-30 · **Application:** 0.1.0 · **Documentation baseline:** v0.5 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
 
-Development preparation. The repository contains the English product and technical specifications, agent navigation, a JetBrains workflow, accepted design clarifications, and a first implementation backlog. It does not yet contain a runnable coaching application.
+The first connected synthetic coaching workflow is implemented. A React/TypeScript client and FastAPI backend use real PostgreSQL to preserve draft transitions, immutable contexts, plan versions, replay generations, coach responses, review, and the next map. This is a local single-user rehearsal with fictional data; it does not establish production readiness or model quality.
 
 ## Accepted direction
 
 - One adaptive series workflow connects preparation, draft, map context, timing, coach decisions, review, and the next map.
 - The coach activates plans; advice does not constitute execution.
-- Start with an integrated synthetic two-map scenario. Audit a real source in parallel.
+- Preserve the broad product vision while implementing bounded, verified capabilities.
 - English is the repository language. Keep the repository private until the owner authorizes its submission release.
 - Use a modular backend and one web client. Preserve logical domain boundaries without requiring separate deployed services.
-- Read [ENGINEERING_DECISIONS](ENGINEERING_DECISIONS.md) for stable branch identity, admitted calculation snapshots, draft mutations, and recommendation provenance.
+- Core types are executable Pydantic schemas. Generated JSON Schema and TypeScript must stay aligned. Read [ENGINEERING_DECISIONS](ENGINEERING_DECISIONS.md) for the accepted implementation choices.
 
 ## Repository access checkpoint
 
-Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle), created and verified private on 2026-11-30. The development branch is main. All 34 baseline files were published and their remote blob hashes matched the prepared bytes. See WF-016 in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) for the verified baseline commit and evidence boundaries.
+Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle). WF-016 records the verified documentation baseline; WF-017 records the first implementation and its checks. Development for this milestone uses `feat/connected-synthetic-workflow`; publication and review evidence belong in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md).
 
 ## Implementation evidence
 
 | Area | Current status |
 |---|---|
-| Product and architecture specifications | Available; English baseline prepared |
-| Documentation check command | Available: `python3 scripts/check_docs.py` |
-| Application runtime and executable DTOs | NOT_IMPLEMENTED |
-| Two-map executable fixture and acceptance run | NOT_IMPLEMENTED |
+| E01 shared contracts | Implemented; valid/invalid fixtures, recursive validation, deterministic JSON Schema and TypeScript generation |
+| E02 local runtime | Implemented; pinned dependencies, loopback actor, PostgreSQL transactions, restart persistence, start/check commands |
+| E03 two-map fixture | Implemented; source checksum, explicit custom ruleset, fictional participants, separate event and availability times |
+| E04–E09 connected loop | Implemented for the bounded first slice; full acceptance catalogs remain partly open |
+| Contract and backend checks | Executed against real PostgreSQL; exact results in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) |
+| Client and browser behavior | Implemented; exact build and scenario results in the verification report |
 | Real GRID snapshot and field audit | NOT_RUN |
-| Models and coach-benefit evaluation | NOT_RUN |
+| Models and coach-benefit evaluation | NOT_RUN; win forecast explicitly unavailable |
 | JetBrains IDE/Air/agent development evidence | NOT_RECORDED; organizer codes pending according to the owner |
-| Token savings | NOT_MEASURED |
+| Token or time savings | NOT_MEASURED |
+
+## Coverage boundaries
+
+The current API supports a fixed synthetic source, two maps, one branch per workspace, checkpoint replay, and a custom global prior-pick restriction. It does not support arbitrary source ingestion, late corrections, branch forks, asynchronous inference, official event rulesets, role feasibility, shared authentication, or authorized live feeds. [FIRST_SLICE_API](FIRST_SLICE_API.md) lists implemented endpoints and omissions.
 
 ## Next bounded task
 
-**E01 — Executable contracts:** implement the shared schema source and valid/invalid fixtures for DecisionContext, CanonicalEvent, Ruleset, PlanRevision, TimingWindow, Recommendation, and ModelResult. Follow [API_CONTRACTS](API_CONTRACTS.md) and the accepted decisions. Do not mark this complete from prose or generated empty types.
+**E10 — First real-source audit and adapter contract:** obtain a permissioned source snapshot, retain its manifest/checksum, measure actual field coverage and missingness, and establish event time, availability time, perspective, identity, and permitted processing. Follow [DATA_AUDIT](DATA_AUDIT.md). Do not infer coverage from the starter README or silently map an absent field to zero.
 
-Then establish the runtime scaffold and deterministic synthetic fixture. See [DEVELOPMENT_BACKLOG](DEVELOPMENT_BACKLOG.md) for dependencies and acceptance evidence. Real-source access can proceed independently.
+Use the findings to specify and implement the first source adapter. Extend reducer/correction and ruleset coverage against actual needs before training or claiming model-supported advice. Remaining E04–E09 cases stay visible in [DEVELOPMENT_BACKLOG](DEVELOPMENT_BACKLOG.md).
 
 ## Unresolved external inputs
 

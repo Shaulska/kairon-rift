@@ -1,0 +1,42 @@
+{
+  "clock_basis": "GAME",
+  "closing_conditions": [],
+  "earliest_game_ms": 700000,
+  "evidence_ids": [
+    "fixture-event-1"
+  ],
+  "expiry_condition": "The objective window has passed or a required condition is false.",
+  "fallback": "Defer the contest and reassess the next window.",
+  "goal": "Prepare the accepted objective setup.",
+  "latest_game_ms": 630000,
+  "missing_reasons": {},
+  "next_check": {
+    "clock_basis": "GAME",
+    "condition": "Recheck river vision.",
+    "game_ms": 610000
+  },
+  "opening_conditions": [
+    {
+      "condition_id": "river-vision",
+      "description": "River vision is confirmed in the permitted perspective.",
+      "expected": true
+    }
+  ],
+  "origin_context_ref": {
+    "context_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "immutable_context_id": "fixture-context-1"
+  },
+  "plan_id": "fixture-plan",
+  "plan_version": 1,
+  "preparation_lead_time": 30000,
+  "prerequisites": [
+    {
+      "condition_id": "river-vision",
+      "description": "River vision is confirmed in the permitted perspective.",
+      "expected": true
+    }
+  ],
+  "schema_version": "1.0",
+  "status": "OPEN",
+  "window_id": "fixture-window"
+}

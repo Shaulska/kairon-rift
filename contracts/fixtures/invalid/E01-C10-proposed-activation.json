@@ -1,0 +1,37 @@
+{
+  "activation": {
+    "activated_at": "2026-11-30T12:00:00Z",
+    "actor_id": "local-coach",
+    "context_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "assumptions": [
+    "This is a synthetic scenario."
+  ],
+  "author_kind": "HUMAN",
+  "branch_id": "main",
+  "change_reason": "Initial synthetic coach plan.",
+  "constraints": [
+    "Proceed only when the required conditions are known."
+  ],
+  "evidence_ids": [],
+  "lifecycle": "PROPOSED",
+  "map_objectives": [
+    "Prepare river vision before the synthetic objective window."
+  ],
+  "originating_context_ref": {
+    "context_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "immutable_context_id": "fixture-context-1"
+  },
+  "parent_version": null,
+  "plan_id": "fixture-plan",
+  "plan_version": 1,
+  "scenario_options": [
+    "Prepare vision or defer the contest."
+  ],
+  "schema_version": "1.0",
+  "series_intent": "Preserve an explicit series plan through changing map conditions.",
+  "timing_window_ids": [
+    "fixture-window"
+  ],
+  "workspace_id": "fixture-workspace"
+}

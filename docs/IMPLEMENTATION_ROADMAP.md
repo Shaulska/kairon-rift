@@ -1,8 +1,8 @@
 # Implementation Roadmap
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
-**Status:** proposed implementation and validation plan, with accepted starting decisions and prepared repository documentation/configuration. No work package is declared complete merely because this specification exists. Executable schemas, application behavior, data access, team capacity, budget, runtime environment and measured results are not verified. Calendar commitments and effort estimates are intentionally omitted until those inputs are known.
+**Status:** broader implementation and validation plan. The first connected synthetic slice now has executable schemas, a local PostgreSQL runtime, a client and recorded checks; [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) defines that evidence. Full work-package completion, real-source access, models, coach benefit, team capacity and budget remain separate questions. Calendar commitments and effort estimates are omitted until their inputs are known.
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [API_CONTRACTS.md](API_CONTRACTS.md), [DATA_AUDIT.md](DATA_AUDIT.md), [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md), [ENGINEERING_DECISIONS.md](ENGINEERING_DECISIONS.md), [DEVELOPMENT_BACKLOG.md](DEVELOPMENT_BACKLOG.md).
 
@@ -20,12 +20,12 @@ Packages describe engineering readiness order, not a final feature ceiling. Inde
 |---|---|---|
 | Product objective | Broad adaptive product; timing is primary; the coach decides | Priorities of concrete user studies |
 | Specifications | English v0.4 baseline and accepted readiness decisions | Applicability of contracts during implementation and newly discovered inconsistencies |
-| Application | Documentation/configuration foundation prepared; no verified runnable application | Actual code behavior, clean-start procedure and reproducible checks |
+| Application | Connected synthetic draft/plan/replay/review workflow and recorded checks | Remaining full-product capabilities and audited real-source integration |
 | Data | Candidate sources and audit protocol defined | Actual access, rights, schemas, coverage and volume |
 | Features and research objectives | Strategic objectives separated from intermediate measures | Exact definitions, input availability and incremental value for coaching decisions |
 | Research | Hypotheses and procedures remain proposed | Executed experiments, results and limitations |
 | JetBrains workflow | Starting workflow selected in [JETBRAINS_WORKFLOW.md](JETBRAINS_WORKFLOW.md) | Actual installation/entitlement, real tasks and evidence of product use |
-| Deployment and cost | Starting profile accepted in ADR-002; runtime not provisioned | Environment, memory, storage, cost and source constraints |
+| Deployment and cost | Local loopback runtime implemented; pinned dependencies and real PostgreSQL | Shared deployment, production capacity/cost and source constraints |
 
 Refine sequencing using actually available Rift Oracle components, verified data coverage and test results. Every feature block and target needs its own definition, point-in-time contract and coaching-usefulness criterion. A specification does not establish implemented behavior or model quality.
 
@@ -60,7 +60,7 @@ W12 need not finish completely before checking W11: system integration can be te
 
 **Boundary.** Scaffold and schemas do not prove analytical usefulness. Downstream modules cannot be marked ready merely because their interfaces return fixtures.
 
-**Current progress.** The English baseline, agent navigation, accepted ADRs and initial backlog prepare W01. The runtime scaffold, executable schemas, application checks and real JetBrains evidence are still open. Repository metadata/configuration is not completion of this package.
+**Current progress.** The English baseline, agent navigation, shared executable schemas, pinned local runtime and first integration/browser checks are implemented. Real JetBrains usage evidence remains open, so this package is not claimed complete against its entire readiness definition. See the verification report and current backlog for bounded coverage.
 
 ### W02. Data Audit and Demonstration Basis
 

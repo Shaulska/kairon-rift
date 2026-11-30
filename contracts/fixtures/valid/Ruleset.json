@@ -1,0 +1,101 @@
+{
+  "champion_universe": [
+    "synthetic-champion-01",
+    "synthetic-champion-02",
+    "synthetic-champion-03",
+    "synthetic-champion-04",
+    "synthetic-champion-05",
+    "synthetic-champion-06",
+    "synthetic-champion-07",
+    "synthetic-champion-08",
+    "synthetic-champion-09",
+    "synthetic-champion-10",
+    "synthetic-champion-11",
+    "synthetic-champion-12",
+    "synthetic-champion-13",
+    "synthetic-champion-14",
+    "synthetic-champion-15",
+    "synthetic-champion-16",
+    "synthetic-champion-17",
+    "synthetic-champion-18",
+    "synthetic-champion-19",
+    "synthetic-champion-20",
+    "synthetic-champion-21",
+    "synthetic-champion-22",
+    "synthetic-champion-23",
+    "synthetic-champion-24",
+    "synthetic-champion-25",
+    "synthetic-champion-26",
+    "synthetic-champion-27",
+    "synthetic-champion-28",
+    "synthetic-champion-29",
+    "synthetic-champion-30"
+  ],
+  "current_map_unique": true,
+  "disabled_champions": [],
+  "draft_order": [
+    {
+      "kind": "BAN",
+      "team_id": "synthetic-team-a"
+    },
+    {
+      "kind": "BAN",
+      "team_id": "synthetic-team-b"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-a"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-b"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-a"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-b"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-a"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-b"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-a"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-b"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-a"
+    },
+    {
+      "kind": "PICK",
+      "team_id": "synthetic-team-b"
+    }
+  ],
+  "effective_scope": "Self-defined schema fixture; no tournament claim.",
+  "engine_schema_version": "1.0",
+  "history_ban_scope": "NONE",
+  "history_eligibility": "CONFIRMED_COMPLETED",
+  "history_pick_scope": "BOTH_TEAMS",
+  "label": "Synthetic global history fixture",
+  "max_games": 3,
+  "provenance": "SYNTHETIC_FIXTURE",
+  "ruleset_id": "fixture-rules-v1",
+  "schema_version": "1.0",
+  "semantic_version": "1.0.0",
+  "source_references": [],
+  "validation_status": "NOT_RUN",
+  "verification_status": "UNVERIFIED",
+  "wins_required": 2
+}

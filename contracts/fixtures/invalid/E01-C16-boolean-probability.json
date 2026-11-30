@@ -1,0 +1,51 @@
+{
+  "assumptions": [],
+  "context_ref": {
+    "context_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "immutable_context_id": "fixture-context-1"
+  },
+  "estimate": {
+    "kind": "PROBABILITY",
+    "value": true
+  },
+  "estimate_kind": "PROBABILITY",
+  "evidence_class": null,
+  "evidence_ids": [],
+  "model_id": "M04",
+  "model_version": "unvalidated",
+  "reason_codes": [
+    "MODEL_NOT_VALIDATED",
+    "MISSING_FIELDS"
+  ],
+  "request_id": "fixture-request",
+  "result_id": "fixture-result",
+  "schema_version": "1.0",
+  "status": "NO_RECOMMENDATION",
+  "support": {
+    "coverage": null,
+    "cutoff": null,
+    "effective_n": null,
+    "missing_reasons": {
+      "coverage": "NOT_MEASURED",
+      "cutoff": "NOT_ESTABLISHED",
+      "effective_n": "NOT_MEASURED",
+      "n": "NOT_MEASURED"
+    },
+    "n": null,
+    "support_groups": [],
+    "unit": "series"
+  },
+  "synthetic": true,
+  "target": "map_win",
+  "target_definition_id": "map-win-proposed-v1",
+  "uncertainty": null,
+  "validity": {
+    "clock_basis": "CONTEXT",
+    "condition": "Recheck required conditions against the current context.",
+    "model_use_gate": "NOT_ADMITTED",
+    "state_dependency_ids": [
+      "river-vision"
+    ],
+    "valid_until": null
+  }
+}

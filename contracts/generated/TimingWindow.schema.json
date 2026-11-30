@@ -1,0 +1,253 @@
+{
+  "$defs": {
+    "Condition": {
+      "additionalProperties": false,
+      "properties": {
+        "condition_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Condition Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "expected": {
+          "title": "Expected",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "condition_id",
+        "expected",
+        "description"
+      ],
+      "title": "Condition",
+      "type": "object"
+    },
+    "ContextReference": {
+      "additionalProperties": false,
+      "properties": {
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "immutable_context_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Immutable Context Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "immutable_context_id",
+        "context_hash"
+      ],
+      "title": "ContextReference",
+      "type": "object"
+    },
+    "NextCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "clock_basis": {
+          "enum": [
+            "GAME",
+            "WALL",
+            "CONTEXT"
+          ],
+          "title": "Clock Basis",
+          "type": "string"
+        },
+        "condition": {
+          "minLength": 1,
+          "title": "Condition",
+          "type": "string"
+        },
+        "game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Game Ms"
+        }
+      },
+      "required": [
+        "clock_basis",
+        "game_ms",
+        "condition"
+      ],
+      "title": "NextCheck",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "clock_basis": {
+      "enum": [
+        "GAME",
+        "WALL",
+        "CONTEXT"
+      ],
+      "title": "Clock Basis",
+      "type": "string"
+    },
+    "closing_conditions": {
+      "items": {
+        "$ref": "#/$defs/Condition"
+      },
+      "title": "Closing Conditions",
+      "type": "array"
+    },
+    "earliest_game_ms": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Earliest Game Ms"
+    },
+    "evidence_ids": {
+      "items": {
+        "maxLength": 160,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "type": "string"
+      },
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "expiry_condition": {
+      "minLength": 1,
+      "title": "Expiry Condition",
+      "type": "string"
+    },
+    "fallback": {
+      "minLength": 1,
+      "title": "Fallback",
+      "type": "string"
+    },
+    "goal": {
+      "minLength": 1,
+      "title": "Goal",
+      "type": "string"
+    },
+    "latest_game_ms": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Latest Game Ms"
+    },
+    "missing_reasons": {
+      "additionalProperties": {
+        "pattern": "^[A-Z][A-Z0-9_]*$",
+        "type": "string"
+      },
+      "title": "Missing Reasons",
+      "type": "object"
+    },
+    "next_check": {
+      "$ref": "#/$defs/NextCheck"
+    },
+    "opening_conditions": {
+      "items": {
+        "$ref": "#/$defs/Condition"
+      },
+      "title": "Opening Conditions",
+      "type": "array"
+    },
+    "origin_context_ref": {
+      "$ref": "#/$defs/ContextReference"
+    },
+    "plan_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "plan_version": {
+      "minimum": 1,
+      "title": "Plan Version",
+      "type": "integer"
+    },
+    "preparation_lead_time": {
+      "minimum": 0,
+      "title": "Preparation Lead Time",
+      "type": "integer"
+    },
+    "prerequisites": {
+      "items": {
+        "$ref": "#/$defs/Condition"
+      },
+      "title": "Prerequisites",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "NOT_STARTED",
+        "OPEN",
+        "CLOSED",
+        "INVALIDATED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "window_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Window Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "window_id",
+    "plan_id",
+    "plan_version",
+    "origin_context_ref",
+    "clock_basis",
+    "goal",
+    "opening_conditions",
+    "closing_conditions",
+    "prerequisites",
+    "preparation_lead_time",
+    "earliest_game_ms",
+    "latest_game_ms",
+    "expiry_condition",
+    "next_check",
+    "fallback",
+    "evidence_ids",
+    "status",
+    "missing_reasons"
+  ],
+  "title": "TimingWindow",
+  "type": "object"
+}
