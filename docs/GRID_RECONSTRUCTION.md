@@ -35,3 +35,23 @@ Isolated execution: **22 fictional pytest tests passed** under Python 3.13.5 and
 Before linking to the coaching app: validate the semantic mapping against a hash-verified external GRID file; establish participant/game/feed identity, full-vs-partial array meaning, reversal semantics, and phase chronology; test prefix and restart behavior on reviewed private real data; verify tournament rules/patch, historical availability and TEAM perspective; keep final-state metadata out of earlier decision contexts. Preserve the controls in [GRID_ADAPTER](GRID_ADAPTER.md), [GRID_SOURCE_ADMISSION](GRID_SOURCE_ADMISSION.md), [DATA_AUDIT](DATA_AUDIT.md), [LIVE_CORE](LIVE_CORE.md), and the [first measured audit](audits/GRID_LOL_AUDIT_2026_11_30.md).
 
 **Acceptance boundary:** No AU or LC real-source admission checklist is declared fully passed by these fictional tests. The coaching application still uses its independent synthetic workflow.
+
+## Manifest-bound private replay verification (WF-025)
+
+The official [Cloud9 starter](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter) supplies proprietary GRID files separately from Rift Oracle. The repository's pinned selection is in `data_sources/grid_starter_sample_v1.json`. The new `scripts/check_grid_reconstruction.py` is a reproducible, non-exporting verification gate:
+
+```bash
+uv sync --frozen
+uv run python scripts/fetch_grid_sample.py
+uv run python scripts/check_grid_reconstruction.py --series-id 2953533
+uv run python scripts/check_grid_reconstruction.py --series-id 2885343
+uv run python scripts/check_grid_reconstruction.py --series-id 2754338
+# Or acquire and check all three selected source files:
+uv run python scripts/check_grid_reconstruction.py --acquire
+```
+
+The command checks the pinned repository, commit, selection, external source folder, license bytes, exact file sizes and SHA-256 digests *before* parsing. It independently compares the reader's compressed-stream SHA-256 against the manifest again after reading; a source swap between preflight and parse is rejected. By default it reads only already-acquired files and performs no network calls. `--acquire` reuses the existing guarded, official-only acquisition routine; acquisition downloads the complete 13-file selected manifest, never into this repository.
+
+The command prints a small aggregate JSON record (segment counts, booleans, phase and reversal counters, source lineage digests, code-only warnings). It deliberately does not print raw source event IDs, names, coordinates, inventories, rosters, complete series state or original records. The emitted summary still requires license/rights review before publication. The command does not link to the application or imply that an observed winner was historically visible to a coach.
+
+**Evidence, 2026-11-30:** 9 additional independently fictional manifest/CLI tests passed, with the earlier 22 reducer tests: **31 / 31 isolated tests passed** under Python 3.13.5. Three official pinned feed Git blob SHAs and base64-decoded binary lengths were independently compared with the committed manifest through the connected GitHub source; all matched. This is repository-level binary provenance only, **not** a decompression, SHA-256 byte verification, reconstruction, full pinned project run or GRID semantic admission on those real feeds. The current execution environment cannot download source binaries into the private runner; the above commands remain **NOT_RUN on real files** in this environment.

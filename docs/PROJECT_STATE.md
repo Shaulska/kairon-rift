@@ -43,6 +43,8 @@ The source tooling is now also in main through the owner-authorized merge of [PR
 
 The current API supports a fixed synthetic source, two maps, one branch per workspace, checkpoint replay, and a custom global prior-pick restriction. It does not support arbitrary source ingestion, late corrections, branch forks, asynchronous inference, official event rulesets, role feasibility, shared authentication, or authorized live feeds. [FIRST_SLICE_API](FIRST_SLICE_API.md) lists implemented endpoints and omissions.
 
+**WF-025 incremental gate:** the draft PR also includes a pinned-manifest offline reconstruction check (`scripts/check_grid_reconstruction.py`), an independent SHA-256 verification, private-source-path enforcement and 9 extra fictional tests. A total of 31 isolated tests passed. The three official selected feed blob SHAs and binary sizes matched the pinned upstream references via GitHub. Real archive decompression/reconstruction and the pinned full environment were not run because binary source transfer into the local runner was unavailable.
+
 ## Active PR #3 checkpoint (unmerged)
 
 A first **observed-state** GRID file-order reducer, fictional tests and a guide are proposed on `feat/grid-state-reconstruction` against the verified PR #2 main tree. Local isolated Python 3.13/pytest execution passed 22 new fictional tests, using a locally recreated immutable-envelope interface. The pinned full project runner, real GRID replay, PostgreSQL/browser checks and production integration have **not** been run for this increment. The reducer is not admitted as historical TEAM gameplay, canonical events or training features. Its keyed merge and reversal semantics still need real source validation. See [GRID_RECONSTRUCTION](GRID_RECONSTRUCTION.md).

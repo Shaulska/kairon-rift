@@ -435,6 +435,17 @@ AI_WORKFLOW_LOG.md was separately requested by the user and is initialized by WF
 - **Evidence boundary:** This merge preserves the executed checks and measured source evidence in WF-021. It adds no new model, gameplay, historical TEAM, coach-benefit or JetBrains evidence. Historical WF-022 retains the earlier pending-approval state.
 - **Next work:** Implement and verify observed source-state reconstruction under an explicit virtual file-order policy, retaining unresolved historical availability and perspective. The owner authorized this development; design acceptance is not implementation evidence.
 
+### WF-025 — Manifest-bound offline GRID reconstruction gate (PR #3)
+
+- **Date:** 2026-11-30. The owner provided the official public [Cloud9 GRID starter](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter) and asked the project to proceed.
+- **Source rights review:** Read exact pinned official `LICENSE.md` and upstream `AGENTS.md`/`README.md`. The data remain proprietary; files must stay outside the project Git history even when the working repository is private. No licensed source bytes or event records were committed.
+- **Live source evidence:** Through the connected GitHub source, confirmed the official repository, pinned 40-character revision, all three selected binary Git blob SHA identities and base64-derived original byte lengths against the existing manifest. This proves the referenced Git objects/lengths, not a local SHA-256, parse or semantic reconstruction.
+- **Implementation:** Added `scripts/check_grid_reconstruction.py` and `tests/adapters/test_grid_reconstruction_gate.py`. The offline-by-default gate verifies expected repository/commit, selected series and license, disjoint external file location, no symlinks, exact SHA-256 + size, and compares the reader's independent compressed SHA-256 after parsing to reject changes between checks. Output is limited to aggregate counters, statuses and fingerprints with no original source payloads.
+- **Executed checks:** `PYTHONPATH=backend:. python -m pytest -q tests/adapters/test_grid_reconstruct.py tests/adapters/test_grid_reconstruction_gate.py` using a local isolated copy of existing `StagedEnvelope`: **31 tests passed** (22 reducer + 9 new gate). Python compile check passed.
+- **Not run:** Actual 2025/2026 `.zst` local replay, the pinned full environment, `scripts/check_all.py`, browser, PostgreSQL, wheel, real coach or JetBrains testing. The local executor had no network access to fetch the source binaries and did not have the pinned zstandard dependency; no false real-data check is claimed. Local verification CLI usage is documented in [GRID_RECONSTRUCTION](docs/GRID_RECONSTRUCTION.md).
+- **Human decision:** Continued development of existing PR #3 only. Remains a draft, with no merge or repository visibility change.
+- **Next:** Run the documented gate on an authorized machine with external source bytes; investigate and fix any real-source deviations before app integration. Keep provider IDs, records, raw errors and confidential extracts out of shared logs and commits.
+
 ### WF-024 — First conservative GRID state reducer and isolated tests (PR #3)
 
 - **Date / task:** 2026-11-30, owner requested development to proceed after PR #2 merge. Scope: E10/E05 observed source state, not live/TEAM replay.
