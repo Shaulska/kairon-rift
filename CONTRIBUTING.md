@@ -45,7 +45,7 @@ When canonical models change, follow [CONTRACT_TOOLCHAIN.md](docs/CONTRACT_TOOLC
 
 ## Git and publication
 
-The complete development check path uses the bundled PostgreSQL helper and is verified on Linux. For other platforms, see the runtime-only external PostgreSQL route in [README](README.md); an external URI does not redirect the isolated integration/browser tests.
+The complete development checks passed with the bundled PostgreSQL helper on Linux and on macOS 26.2 arm64. The integration and browser checks start their own temporary database. For application development on hosts without a compatible wheel, use the external PostgreSQL route in the [README](README.md).
 
 - Keep the repository private during development.
 - Use concise English commit subjects that identify the change.

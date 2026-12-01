@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP_PARTS = {".git", ".venv", "node_modules", "__pycache__"}
+SKIP_PARTS = {".git", ".local", ".venv", "node_modules", "__pycache__"}
 LINK = re.compile(r"\[[^\]]*\]\(([^\s)]+)(?:\s+\"[^\"]*\")?\)")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 CYRILLIC = re.compile(r"[\u0400-\u052f]")

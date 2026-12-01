@@ -7,11 +7,7 @@
 credentials*.json
 
 # Personal IDE and agent session state
-.idea/workspace.xml
-.idea/shelf/
-.idea/httpRequests/
-.idea/dataSources.local.xml
-.idea/dataSources/
+.idea/
 .air/
 .junie/*
 !.junie/guidelines.md

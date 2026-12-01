@@ -8,7 +8,7 @@
 
 Rift Oracle is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
 
-**PR #3 development checkpoint:** A conservative GRID file-order state reducer and 22 fictional tests are proposed on `feat/grid-state-reconstruction`; they have not been applied to licensed real files or connected to the app. See [GRID_RECONSTRUCTION](docs/GRID_RECONSTRUCTION.md). This is isolated, unadmitted implementation evidence, not production, TEAM replay or complete project verification.
+**PR #3 local review.** The file-order reducer replayed all three pinned GRID archives on macOS. Four feed segments retained separate state and purchase histories, including the invalid restart fragment. The coaching app still uses fictional data. [Reconstruction evidence and limits](docs/GRID_RECONSTRUCTION.md)
 
 **Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. The first real GRID source milestone adds external sample acquisition, a strict staging reader and a measured structural audit. The application still runs the fictional workflow; source-backed gameplay integration, trained models, official tournament legality and measured coaching benefit remain open.
 
@@ -33,7 +33,7 @@ uv run python scripts/dev.py
 
 Open **http://127.0.0.1:8000**. Choose **Create synthetic series**, fill or enter the legal fixture draft, lock it, and explicitly activate the proposed plan. Use the replay checkpoints to inspect changing conditions, record a coach response, confirm the disclosed result, and prepare map 2. The second draft uses the reduced champion pool. [Frontend walkthrough](frontend/README.md)
 
-The default runner starts a real PostgreSQL 16.2 process from the development dependency and retains local workspace data in the ignored `.local/postgres` directory. It needs no Docker service. The full installation and check path above is verified in the Linux development environment with the bundled database. Credentials and local state stay outside version control. The server binds to loopback and provides one local actor; it is not a shared deployment.
+The default runner starts a real PostgreSQL 16.2 process from the development dependency and retains local workspace data in the ignored `.local/postgres` directory. It needs no Docker service. The full installation and check path above is verified on Linux and on macOS 26.2 arm64 with the bundled database. Credentials and local state stay outside version control. The server binds to loopback and provides one local actor; it is not a shared deployment.
 
 For a platform without the bundled database wheel, use an independently managed PostgreSQL instance for the application. Set `RIFT_DATABASE_URL` in the shell, then use this runtime-only path:
 
@@ -155,7 +155,7 @@ AS_KNOWN_THEN and corrected reconstruction differ explicitly. Late corrections, 
 | Live/replay | Synthetic checkpoint replay, disclosure boundaries, generation-aware advice and retained audit records | Arbitrary source corrections, branch forks, an authorized connected feed, or measured latency |
 | User experience | Working draft/plan/replay/review client and browser checks | Results from professional coach studies |
 | Competition | Fit matrix and demonstration route | A completed submission or judges' decision |
-| AI workflow | Recorded preparation, implementation, independent review, and executed checks | JetBrains use that has not yet occurred |
+| AI workflow | Recorded implementation, independent review, and a local PyCharm Air / Codex verification session | Measured developer time savings or coach benefit |
 
 Documentation checks validate links, English text, fences, and structured examples. Executed contract, integration, and browser checks are recorded separately in the first-slice verification report. The bounded real-source audit has its own report and checked denominators. Model experiments and coach studies remain NOT_RUN.
 
@@ -178,7 +178,7 @@ Win forecasts remain unavailable with an explicit reason: no model is validated 
 
 The first GRID milestone inventories 745 LoL series and 1,741 metadata game rows, and completely profiles three purposively selected feeds containing 8,298 envelopes and 9,243 nested events. The Cloud9 metadata cohort contains 53 series and 142 game rows. These are scoped structural measurements, not a representative research sample. See the [audit report](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) for source hashes, denominators, invalid fragments and limitations.
 
-Next, implement the source-specific feed/session and game-phase mapping, reconcile partial states and explicit reversals, and verify draft chronology for a selected retrospective scenario. Historical receipt time and TEAM visibility remain unverified. Confirm the event's ruleset and patch-specific legal champion universe before tournament-specific draft claims. Promote models through the research protocol only after suitable inputs and evaluation exist.
+Next, review PR #3 and verify the participant, draft-phase and disclosure mappings for one retrospective scenario. Historical receipt time and TEAM visibility remain unverified. Tournament-specific draft claims require the applicable ruleset and patch-specific legal champion universe.
 
 ## 8. Competition and release status
 

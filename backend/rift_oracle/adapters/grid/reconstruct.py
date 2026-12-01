@@ -5,9 +5,9 @@ historical TEAM-visible view. No metadata/final outcomes are joined here.
 """
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
+from collections import ChainMap
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -38,12 +38,15 @@ class ReconstructionLimits:
                 raise ValueError(f"{field} must be a positive integer")
 
 
-def _identity(value: Any) -> tuple[str, str | int]:
+EventID = tuple[str, str | int]
+
+
+def _identity(value: Any, code: str = "ENTITY_ID_REQUIRED") -> EventID:
     if type(value) is str and value:
         return ("string", value)
     if type(value) is int:
         return ("integer", value)
-    raise ReconstructionError("ENTITY_ID_REQUIRED")
+    raise ReconstructionError(code)
 
 
 def _digest(value: Any) -> str:
@@ -65,123 +68,106 @@ def _copy(value: Any) -> Any:
     return value
 
 
-def _validate_entities(value: Any, *, depth: int, limits: ReconstructionLimits) -> None:
-    if depth > limits.max_entity_depth:
-        raise ReconstructionError("STATE_DEPTH_LIMIT")
-    if isinstance(value, dict):
-        for key, child in value.items():
-            if key in ("games", "teams", "players") and isinstance(child, list):
-                seen: set[tuple[str, str | int]] = set()
-                for item in child:
-                    if not isinstance(item, dict):
-                        raise ReconstructionError("UNKEYED_STATE_ENTITY")
-                    try:
-                        entity_id = _identity(item.get("id"))
-                    except ReconstructionError:
-                        raise ReconstructionError("UNKEYED_STATE_ENTITY") from None
-                    if entity_id in seen:
-                        raise ReconstructionError("DUPLICATE_STATE_ENTITY")
-                    seen.add(entity_id)
-            _validate_entities(child, depth=depth + 1, limits=limits)
-    elif isinstance(value, list):
-        for item in value:
-            _validate_entities(item, depth=depth + 1, limits=limits)
-
-
-def _merge_keyed(old: Any, patch: list, limits: ReconstructionLimits, depth: int) -> list:
-    if old is None:
-        old = []
-    if not isinstance(old, list):
-        raise ReconstructionError("STATE_ENTITY_SHAPE_CONFLICT")
-    existing = {_identity(item.get("id")): index for index, item in enumerate(old)
-                if isinstance(item, dict)}
-    if len(existing) != len(old):
-        raise ReconstructionError("UNKEYED_STATE_ENTITY")
-    result = _copy(old)
-    incoming: set[tuple[str, str | int]] = set()
-    for item in patch:
+def _observe_entities(previous: list, incoming: list, full: bool, warnings: set[str],
+                      depth: int, limits: ReconstructionLimits) -> list:
+    # Previous state is validated and owned by this reducer. Index only siblings
+    # of this touched collection. Full observations consult it solely for ID diagnostics.
+    positions = {_identity(item["id"]): index for index, item in enumerate(previous)}
+    spellings = {str(key[1]): key[0] for key in positions}
+    seen = set()
+    result = [] if full else previous.copy()
+    for item in incoming:
         if not isinstance(item, dict):
             raise ReconstructionError("UNKEYED_STATE_ENTITY")
-        try:
-            key = _identity(item.get("id"))
-        except ReconstructionError:
-            raise ReconstructionError("UNKEYED_STATE_ENTITY") from None
-        if key in incoming:
+        key = _identity(item.get("id"), "UNKEYED_STATE_ENTITY")
+        if key in seen:
             raise ReconstructionError("DUPLICATE_STATE_ENTITY")
-        incoming.add(key)
-        if key in existing:
-            result[existing[key]] = _merge_mapping(result[existing[key]], item, limits, depth + 1)
+        seen.add(key)
+        representation = spellings.setdefault(str(key[1]), key[0])
+        if representation != key[0]:
+            warnings.add("STATE_ENTITY_ID_REPRESENTATION_CHANGED")
+        index = positions.get(key)
+        old_item = previous[index] if index is not None else None
+        observation = _observe(old_item, item, full, warnings, depth + 1, limits)
+        if full or index is None:
+            result.append(observation)
         else:
-            result.append(_copy(item))
+            result[index] = observation
     return result
 
 
-def _merge_mapping(old: Any, patch: dict, limits: ReconstructionLimits, depth: int = 0) -> dict:
+def _observe(previous: Any, incoming: Any, full: bool, warnings: set[str],
+             depth: int, limits: ReconstructionLimits, field: str | None = None) -> Any:
+    """Validate all supplied subtrees and copy only touched container paths."""
     if depth > limits.max_entity_depth:
         raise ReconstructionError("STATE_DEPTH_LIMIT")
-    if not isinstance(old, dict):
-        raise ReconstructionError("STATE_OBJECT_SHAPE_CONFLICT")
-    result = _copy(old)
-    for key, value in patch.items():
-        previous = result.get(key)
-        if key in ("games", "teams", "players") and isinstance(value, list):
-            result[key] = _merge_keyed(previous, value, limits, depth + 1)
-        elif isinstance(value, dict) and isinstance(previous, dict):
-            result[key] = _merge_mapping(previous, value, limits, depth + 1)
-        else:
-            result[key] = _copy(value)
-    return result
+    if field in ("games", "teams", "players") and incoming is not None:
+        if not isinstance(incoming, list):
+            raise ReconstructionError("STATE_ENTITY_SHAPE_CONFLICT")
+        siblings = previous if isinstance(previous, list) else []
+        return _observe_entities(siblings, incoming, full, warnings, depth, limits)
+    if isinstance(incoming, dict):
+        old = previous if isinstance(previous, dict) else {}
+        result = {} if full else old.copy()
+        for key, child in incoming.items():
+            result[key] = _observe(old.get(key), child, full, warnings, depth + 1, limits, key)
+        return result
+    if isinstance(incoming, list):
+        # A nonentity array replaces the prior observation, including nested objects.
+        return [_observe(None, child, True, warnings, depth + 1, limits) for child in incoming]
+    return incoming
+
+
+def _check_state_size(state: dict, limits: ReconstructionLimits) -> None:
+    # Keep the original spaced UTF-8 encoding and reject transient oversize states,
+    # including a state replaced or closed later in the same atomic envelope.
+    size = len(json.dumps(state, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+    if size > limits.max_state_bytes:
+        raise ReconstructionError("STATE_SIZE_LIMIT")
 
 
 def _new_segment(ordinal: int) -> dict:
-    return {"ordinal": ordinal, "state": {}, "event_ids": {}, "purchases": {},
+    return {"ordinal": ordinal, "state": {}, "purchases": {}, "duplicate_envelopes": 0,
+            "first_full_state_event_ordinal": None,
             "event_count": 0, "accepted_events": 0, "duplicate_events": 0,
             "feed_ended": False, "last_sequence": None, "last_source_line": 0,
             "draft_events_n": 0, "warnings": set(),
             "event_chain": "sha256:" + "0" * 64}
 
 
-def _event(segment: dict | None, event: dict, limits: ReconstructionLimits, ordinal: int) -> dict:
-    kind = event.get("type")
-    if type(kind) is not str or not kind:
-        raise ReconstructionError("EVENT_TYPE_REQUIRED")
-    if kind == "grid-started-feed":
-        segment = _new_segment(ordinal)
-    if segment is None:
-        raise ReconstructionError("FEED_START_REQUIRED")
+def _apply_new_event(segment: dict, event: dict, event_id: EventID,
+                     fingerprint: str, limits: ReconstructionLimits, series_id: str) -> None:
+    kind = event["type"]
     if segment["feed_ended"]:
         raise ReconstructionError("EVENT_AFTER_FEED_END")
-    event_id = _identity(event.get("id"))
-    fingerprint = _digest(event)
-    prior = segment["event_ids"].get(event_id)
-    if prior is not None:
-        if prior != fingerprint:
-            raise ReconstructionError("EVENT_ID_CONFLICT")
-        segment["duplicate_events"] += 1
-        return segment
     if segment["event_count"] >= limits.max_events_per_segment:
         raise ReconstructionError("EVENT_LIMIT")
-    segment["event_ids"][event_id] = fingerprint
     segment["event_count"] += 1
     segment["accepted_events"] += 1
     segment["event_chain"] = _digest([segment["event_chain"], event_id, fingerprint])
 
+    full = event.get("includesFullState", False)
+    if type(full) is not bool:
+        raise ReconstructionError("INVALID_FULL_STATE_FLAG")
     if "seriesState" in event:
         state = event["seriesState"]
         if not isinstance(state, dict):
             raise ReconstructionError("INVALID_SERIES_STATE")
-        full = event.get("includesFullState", False)
-        if type(full) is not bool:
-            raise ReconstructionError("INVALID_FULL_STATE_FLAG")
+        if "id" in state and state["id"] != series_id:
+            raise ReconstructionError("SERIES_ID_MISMATCH")
         if "includesFullState" not in event:
             segment["warnings"].add("FULL_STATE_FLAG_ABSENT")
         if full:
-            _validate_entities(state, depth=0, limits=limits)
-            segment["state"] = _copy(state)
-        else:
-            segment["state"] = _merge_mapping(segment["state"], state, limits)
-    elif event.get("includesFullState") is True:
+            if "id" not in state:
+                segment["warnings"].add("FULL_STATE_SERIES_ID_ABSENT")
+            if segment["first_full_state_event_ordinal"] is None:
+                segment["first_full_state_event_ordinal"] = segment["accepted_events"]
+        segment["state"] = _observe(segment["state"], state, full, segment["warnings"], 0, limits)
+        _check_state_size(segment["state"], limits)
+    elif full and kind not in ("grid-started-feed", "grid-ended-feed"):
         raise ReconstructionError("FULL_STATE_WITHOUT_PAYLOAD")
+    elif kind == "grid-started-feed":
+        _check_state_size(segment["state"], limits)
 
     if kind in ("team-picked-character", "team-banned-character"):
         segment["draft_events_n"] += 1  # Observed, not tied to an admitted game/ruleset.
@@ -191,20 +177,18 @@ def _event(segment: dict | None, event: dict, limits: ReconstructionLimits, ordi
             "reversal_event_id": None,
         }
     elif kind == "player-!purchased-item":
-        target = _identity(event.get("revertedEventId"))
+        target = _identity(event.get("revertedEventId"), "INVALID_PURCHASE_REVERSAL_TARGET")
         purchase = segment["purchases"].get(target)
         if purchase is None:
             raise ReconstructionError("PURCHASE_TARGET_NOT_IN_SEGMENT")
         if purchase["reversed"]:
             raise ReconstructionError("PURCHASE_ALREADY_REVERSED")
-        purchase["reversed"] = True
-        purchase["reversal_event_id"] = event.get("id")
+        segment["purchases"][target] = {**purchase, "reversed": True, "reversal_event_id": event["id"]}
     elif "-!" in kind:
         segment["warnings"].add("UNSUPPORTED_REVERSAL_SEMANTICS")
 
     if kind == "grid-ended-feed":
         segment["feed_ended"] = True
-    return segment
 
 
 def _game_phases(series_state: dict) -> list[dict]:
@@ -251,10 +235,10 @@ class GridStateReducer:
         self.limits = limits or ReconstructionLimits()
         self._segments: list[dict] = []
         self._active: dict | None = None
-        self._envelope_ids: dict[tuple[str, str | int], str] = {}
+        self._envelope_ids: dict[EventID, str] = {}
+        self._event_ids: dict[EventID, tuple[int, str]] = {}
         self._last_line = 0
-        self._count = 0
-        self._duplicate_envelopes = 0
+        self._physical_envelopes = 0
         self.source_complete = False
 
     def apply(self, staged: StagedEnvelope) -> None:
@@ -264,6 +248,8 @@ class GridStateReducer:
             raise ReconstructionError("SOURCE_IDENTITY_MISMATCH")
         if type(staged.line_number) is not int or staged.line_number <= self._last_line:
             raise ReconstructionError("OUT_OF_ORDER_SOURCE_LINE")
+        if self._physical_envelopes >= self.limits.max_envelopes:
+            raise ReconstructionError("ENVELOPE_LIMIT")
         record = staged.to_dict()
         if record.get("seriesId") != self.series_id:
             raise ReconstructionError("SERIES_ID_MISMATCH")
@@ -276,27 +262,60 @@ class GridStateReducer:
             if previous != staged.raw_sha256:
                 raise ReconstructionError("ENVELOPE_ID_CONFLICT")
             # Duplicate transport delivery does not alter observed gameplay.
-            self._duplicate_envelopes += 1
+            assert self._active is not None
+            if self._active["feed_ended"] and any(e["type"] == "grid-started-feed" for e in events):
+                raise ReconstructionError("AMBIGUOUS_FEED_START")
+            self._active["duplicate_envelopes"] += 1
+            self._physical_envelopes += 1
             self._last_line = staged.line_number
             return
-        if self._count >= self.limits.max_envelopes:
-            raise ReconstructionError("ENVELOPE_LIMIT")
         if not events and self._active is None:
             raise ReconstructionError("FEED_START_REQUIRED")
-        working = copy.deepcopy(self._active)
+        # Stage only additions to file-wide identity history. The active segment
+        # shares immutable state subtrees and reads through to committed purchases.
+        staged_ids: dict[EventID, tuple[int, str]] = {}
+        working = self._active
+        original = None
+        if working is not None:
+            original = {**working, "warnings": working["warnings"].copy(),
+                        "purchases": ChainMap({}, working["purchases"])}
+            working = original
         closed: list[dict] = []
         for incoming in events:
             if not isinstance(incoming, dict):
                 raise ReconstructionError("INVALID_EVENT_OBJECT")
-            if incoming.get("type") == "grid-started-feed" and working is not None:
-                if not working["feed_ended"]:
+            kind = incoming.get("type")
+            if type(kind) is not str or not kind:
+                raise ReconstructionError("EVENT_TYPE_REQUIRED")
+            starts_feed = kind == "grid-started-feed"
+            event_id = _identity(incoming.get("id"))
+            fingerprint = _digest(incoming)
+            prior = staged_ids.get(event_id) or self._event_ids.get(event_id)
+            if prior is not None:
+                ordinal, prior_fingerprint = prior
+                if prior_fingerprint != fingerprint:
+                    raise ReconstructionError("EVENT_ID_CONFLICT")
+                if working is None or ordinal != working["ordinal"]:
+                    raise ReconstructionError("PRIOR_SEGMENT_EVENT")
+                if starts_feed and working["feed_ended"]:
+                    raise ReconstructionError("AMBIGUOUS_FEED_START")
+                working["duplicate_events"] += 1
+                working["last_source_line"] = staged.line_number
+                continue
+            if starts_feed:
+                interrupted = working is not None and not working["feed_ended"]
+                if working is not None:
+                    closed.append(working)
+                ordinal = len(self._segments) + len(closed) + 1
+                if ordinal > self.limits.max_segments:
+                    raise ReconstructionError("SEGMENT_LIMIT")
+                working = _new_segment(ordinal)
+                if interrupted:
                     working["warnings"].add("FEED_RESTART_BEFORE_END")
-                closed.append(working)
-                working = None
-            ordinal = len(self._segments) + len(closed) + 1
-            if ordinal > self.limits.max_segments:
-                raise ReconstructionError("SEGMENT_LIMIT")
-            working = _event(working, incoming, self.limits, ordinal)
+            if working is None:
+                raise ReconstructionError("FEED_START_REQUIRED")
+            _apply_new_event(working, incoming, event_id, fingerprint, self.limits, self.series_id)
+            staged_ids[event_id] = (working["ordinal"], fingerprint)
             sequence = record.get("sequenceNumber")
             if type(sequence) is int:
                 old_sequence = working["last_sequence"]
@@ -306,17 +325,17 @@ class GridStateReducer:
             else:
                 working["warnings"].add("SEQUENCE_NUMBER_UNVERIFIED")
             working["last_source_line"] = staged.line_number
-        if working is not None:
-            try:
-                size = len(json.dumps(working["state"], allow_nan=False, ensure_ascii=False).encode())
-            except (ValueError, TypeError, RecursionError):
-                raise ReconstructionError("INVALID_SOURCE_JSON_VALUE") from None
-            if size > self.limits.max_state_bytes:
-                raise ReconstructionError("STATE_SIZE_LIMIT")
+        # All source validation succeeded. Commit the delta even if a later
+        # event in this same envelope moved the original segment into closed.
+        if original is not None:
+            changes, ledger = original["purchases"].maps
+            ledger.update(changes)
+            original["purchases"] = ledger
+        self._event_ids.update(staged_ids)
         self._active = working
         self._segments.extend(closed)
         self._envelope_ids[envelope_id] = staged.raw_sha256
-        self._count += 1
+        self._physical_envelopes += 1
         self._last_line = staged.line_number
 
     def snapshot(self, ordinal: int | None = None) -> dict:
@@ -336,10 +355,12 @@ class GridStateReducer:
                 "observed_state": state, "game_phases": _game_phases(state),
                 "purchase_ledger": purchases,
                 "feed_ended": segment["feed_ended"],
+                "has_observed_full_state": segment["first_full_state_event_ordinal"] is not None,
+                "first_full_state_event_ordinal": segment["first_full_state_event_ordinal"],
                 "event_objects_n": segment["event_count"] + segment["duplicate_events"],
                 "accepted_events_n": segment["accepted_events"],
                 "duplicate_events_n": segment["duplicate_events"],
-                "duplicate_envelopes_n": self._duplicate_envelopes,
+                "duplicate_envelopes_n": segment["duplicate_envelopes"],
                 "draft_events_n": segment["draft_events_n"],
                 "warnings": sorted(segment["warnings"]),
                 "event_chain": segment["event_chain"],

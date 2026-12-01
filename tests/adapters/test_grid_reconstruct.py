@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -33,7 +34,7 @@ def initial(*, money=100, inventory=None, clock=-8):
     player = {"id": "fictional-player", "money": money}
     if inventory is not None:
         player["inventory"] = inventory
-    return {"valid": True, "finished": False, "games": [
+    return {"id": SERIES, "valid": True, "finished": False, "games": [
         {"id": "fictional-map", "started": False, "finished": False,
          "clock": {"currentSeconds": clock},
          "teams": [{"id": "fictional-team", "players": [player]}]}]}
@@ -82,6 +83,29 @@ def test_full_state_replaces_previous_state_and_preserves_input_immutability():
     assert "inventory" not in observed_player(r.snapshot())
     assert observed_player(earlier)["inventory"] == ["fictional-old"]
     assert first.data["events"][0]["seriesState"]["games"][0]["teams"][0]["players"][0]["inventory"] == ("fictional-old",)
+
+
+def test_feed_boundaries_flagged_full_without_state_preserve_only_their_segment():
+    reducer = GridStateReducer(SERIES, COMMIT, PATH)
+    reducer.apply(staged(1, [event("open", "grid-started-feed", full=True)]))
+    assert reducer.snapshot()["observed_state"] == {}
+    reducer.apply(staged(2, [event("observation", full=True, seriesState=initial())]))
+    reducer.apply(staged(3, [event("close", "grid-ended-feed", full=True)]))
+    closed = reducer.snapshot()
+    assert closed["observed_state"] == initial()
+    assert closed["feed_ended"] and closed["accepted_events_n"] == 3
+    reducer.apply(staged(4, [event("restart", "grid-started-feed", full=True)]))
+    assert reducer.snapshot()["segment_ordinal"] == 2
+    assert reducer.snapshot()["observed_state"] == {}
+    assert reducer.snapshot(1)["semantic_hash"] == closed["semantic_hash"]
+
+
+def test_full_gameplay_update_still_requires_a_state_payload():
+    reducer = boot()
+    before = reducer.snapshot()
+    assert_reject("FULL_STATE_WITHOUT_PAYLOAD", lambda: reducer.apply(
+        staged(2, [event("bad-observation", full=True)])))
+    assert reducer.snapshot() == before
 
 
 def test_purchase_reversal_updates_evidence_ledger_not_inferred_inventory():
@@ -249,10 +273,12 @@ def test_sequence_decrease_only_warns_and_does_not_invent_missing_events():
 
 def test_restarted_segment_without_end_is_flagged_without_merging_states():
     r = boot()
+    before = r.snapshot()
     r.apply(staged(2, [event("new-segment", "grid-started-feed", full=True,
                              seriesState={"valid": False, "games": [{"id": "fictional-next"}]})]))
     assert len(r.segments()) == 2
-    assert r.snapshot(1)["warnings"] == ["FEED_RESTART_BEFORE_END"]
+    assert r.snapshot(1) == before
+    assert r.snapshot(2)["warnings"] == ["FEED_RESTART_BEFORE_END", "FULL_STATE_SERIES_ID_ABSENT"]
     assert r.snapshot(1)["last_processed_line"] == 1
     assert r.snapshot(2)["observed_state"]["games"][0]["id"] == "fictional-next"
     assert r.snapshot(1)["observed_state"]["games"][0]["id"] == "fictional-map"
@@ -306,6 +332,34 @@ def test_rejects_duplicate_keyed_entities_full_and_partial():
                                                 {"id": "fictional-map"}]})])))
 
 
+def test_new_partial_game_validates_nested_entity_ids_before_committing():
+    reducer = boot()
+    before = reducer.snapshot()
+    new_game = {"id": "another-map", "teams": [{"id": "side"}, {"id": "side"}]}
+    assert_reject("DUPLICATE_STATE_ENTITY", lambda: reducer.apply(
+        staged(2, [event("patch", seriesState={"games": [new_game]})])))
+    assert reducer.snapshot() == before
+
+
+@pytest.mark.parametrize("full", [True, False])
+def test_state_with_conflicting_series_identity_is_rejected(full):
+    reducer = boot()
+    before = reducer.snapshot()
+    assert_reject("SERIES_ID_MISMATCH", lambda: reducer.apply(staged(2, [
+        event("wrong-series", full=full, seriesState={"id": "different-series"})])))
+    assert reducer.snapshot() == before
+
+
+def test_typed_game_ids_survive_partial_updates_in_a_different_order():
+    reducer = boot()
+    reducer.apply(staged(2, [event("two-maps", full=True, seriesState={
+        "games": [{"id": 7, "started": True}, {"id": "7", "started": False}]})]))
+    reducer.apply(staged(3, [event("patch", seriesState={
+        "games": [{"id": "7", "started": True}, {"id": 7, "finished": True}]})]))
+    assert reducer.snapshot()["observed_state"]["games"] == [
+        {"id": 7, "started": True, "finished": True}, {"id": "7", "started": True}]
+
+
 def test_explicit_null_and_nested_array_update_not_confused_with_omissions():
     r = boot()
     r.apply(staged(2, [event("null-array", seriesState={"games": [{
@@ -338,3 +392,236 @@ def test_conflicting_game_phase_is_explicit_not_laundered_into_finished_label():
     r.apply(staged(2, [event("contradiction", seriesState={"games": [
         {"id": "fictional-map", "finished": True, "started": False} ]})]))
     assert r.snapshot()["game_phases"][0]["phase"] == "PHASE_CONFLICT"
+
+
+def test_delayed_boundary_duplicates_preserve_state_and_sequence():
+    reducer = GridStateReducer(SERIES, COMMIT, PATH)
+    opened = event("open", "grid-started-feed")
+    closed = event("close", "grid-ended-feed")
+    reducer.apply(staged(1, [opened]))
+    reducer.apply(staged(2, [event("update", full=True, seriesState=initial())]))
+    before = reducer.snapshot()["semantic_hash"]
+    reducer.apply(staged(3, [opened], sequenceNumber=1))
+    assert len(reducer.segments()) == 1
+    assert reducer.snapshot()["semantic_hash"] == before
+    reducer.apply(staged(4, [closed]))
+    before = reducer.snapshot()["semantic_hash"]
+    reducer.apply(staged(5, [closed]))
+    assert reducer.snapshot()["semantic_hash"] == before
+    assert reducer.snapshot()["duplicate_events_n"] == 2
+    assert_reject("AMBIGUOUS_FEED_START", lambda: reducer.apply(staged(6, [opened], sequenceNumber=1)))
+    assert reducer.snapshot()["semantic_hash"] == before
+
+
+def test_oversized_state_cannot_be_archived_by_a_restart_in_the_same_envelope():
+    reducer = GridStateReducer(SERIES, COMMIT, PATH, ReconstructionLimits(max_state_bytes=120))
+    assert_reject("STATE_SIZE_LIMIT", lambda: reducer.apply(staged(1, [
+        event("opening", "grid-started-feed", full=True, seriesState=initial()),
+        event("restart", "grid-started-feed")])))
+    assert_reject("NO_FEED_SEGMENT", reducer.snapshot)
+
+
+def test_state_budget_also_applies_to_stateless_opening_marker():
+    reducer = GridStateReducer(SERIES, COMMIT, PATH, ReconstructionLimits(max_state_bytes=1))
+    assert_reject("STATE_SIZE_LIMIT", lambda: reducer.apply(staged(1, [
+        event("opening", "grid-started-feed", full=True)])))
+    assert_reject("NO_FEED_SEGMENT", reducer.snapshot)
+
+
+@pytest.mark.parametrize("full", [True, False])
+def test_malformed_keyed_collection_cannot_replace_observed_games(full):
+    reducer = boot()
+    before = reducer.snapshot()
+    assert_reject("STATE_ENTITY_SHAPE_CONFLICT", lambda: reducer.apply(staged(2, [
+        event("bad-shape", full=full, seriesState={"games": {"id": "wrong-shape"}})])))
+    assert reducer.snapshot() == before
+
+
+def test_stateless_feed_marker_still_requires_a_boolean_when_flag_is_present():
+    reducer = boot()
+    before = reducer.snapshot()
+    assert_reject("INVALID_FULL_STATE_FLAG", lambda: reducer.apply(staged(2, [
+        event("bad-flag", "grid-ended-feed", full="true")])))
+    assert reducer.snapshot() == before
+
+
+@pytest.mark.parametrize("late", ["gameplay", "end", "start"])
+def test_prior_session_redelivery_in_new_transport_rejects_whole_envelope(late):
+    reducer = GridStateReducer(SERIES, COMMIT, PATH)
+    previous = {"start": event("opening", "grid-started-feed"),
+                "gameplay": event("old-update", seriesState={"balance": 80}),
+                "end": event("end", "grid-ended-feed")}
+    reducer.apply(staged(1, list(previous.values()), sequenceNumber=52))
+    closed = reducer.snapshot()
+    reducer.apply(staged(2, [event("restart", "grid-started-feed")], sequenceNumber=1))
+    before = reducer.segments()
+    assert_reject("PRIOR_SEGMENT_EVENT", lambda: reducer.apply(staged(3, [
+        event("buy", "player-purchased-item"), previous[late]])))
+    assert reducer.segments() == before
+    reducer.apply(staged(3, [event("buy", "player-purchased-item"),
+                             event("use", seriesState={"balance": 10})], sequenceNumber=1))
+    assert reducer.snapshot(1) == closed
+    assert reducer.snapshot()["observed_state"] == {"balance": 10}
+    assert not reducer.snapshot()["feed_ended"]
+    assert reducer.snapshot()["warnings"] == []
+
+
+def test_conflicting_start_ids_and_reused_envelopes_across_restart():
+    reducer = boot()
+    update = staged(2, [event("used")])
+    reducer.apply(update)
+    before = reducer.snapshot()
+    for reused in ("used", "start"):
+        assert_reject("EVENT_ID_CONFLICT", lambda: reducer.apply(staged(3, [
+            event(reused, "grid-started-feed", extra=4)])))
+    assert reducer.snapshot() == before
+    reducer.apply(staged(3, [event("end", "grid-ended-feed"),
+                             event("new", "grid-started-feed")], sequenceNumber=0))
+    active = reducer.snapshot()
+    closed = reducer.snapshot(1)
+    redelivery = StagedEnvelope(COMMIT, PATH, 4, update.raw_sha256, update.imported_at, update.data)
+    reducer.apply(redelivery)
+    assert reducer.snapshot()["semantic_hash"] == active["semantic_hash"]
+    assert reducer.snapshot()["duplicate_envelopes_n"] == 1
+    assert reducer.snapshot(1) == closed
+    assert_reject("ENVELOPE_ID_CONFLICT", lambda: reducer.apply(
+        staged(5, [event("another")], eid="envelope-2")))
+    assert_reject("EVENT_ID_CONFLICT", lambda: reducer.apply(
+        staged(5, [event("used", seriesState={"changed": True})])))
+
+
+def test_restart_rollback_discards_staged_full_state_ids_and_purchase_updates():
+    reducer = boot()
+    reducer.apply(staged(2, [event("buy", "player-purchased-item")]))
+    before = reducer.segments()
+    changes = [event("undo", "player-!purchased-item", revertedEventId="buy"),
+               event("start2", "grid-started-feed", full=True, seriesState={"id": SERIES}),
+               event("next", "player-purchased-item")]
+    assert_reject("PURCHASE_TARGET_NOT_IN_SEGMENT", lambda: reducer.apply(staged(3, changes + [
+        event("no", "player-!purchased-item", revertedEventId="buy")])))
+    assert reducer.segments() == before
+    reducer.apply(staged(3, changes))
+    assert reducer.snapshot(1)["purchase_ledger"][0]["reversed"] is True
+    assert reducer.snapshot()["purchase_ledger"] == [
+        {"purchase_event_id": "next", "reversed": False, "reversal_event_id": None}]
+
+
+def test_full_observation_requires_state_and_resets_on_restart():
+    reducer = GridStateReducer(SERIES, COMMIT, PATH)
+    reducer.apply(staged(1, [event("start", "grid-started-feed", full=True),
+                             event("partial", seriesState={"score": 0})]))
+    assert reducer.snapshot()["has_observed_full_state"] is False
+    assert reducer.snapshot()["first_full_state_event_ordinal"] is None
+    reducer.apply(staged(2, [event("end", "grid-ended-feed", full=True)]))
+    assert reducer.snapshot()["has_observed_full_state"] is False
+    reducer.apply(staged(3, [event("restart", "grid-started-feed"),
+                             event("baseline", full=True, seriesState={}),
+                             event("later", full=True, seriesState={"id": SERIES})]))
+    snapshot = reducer.snapshot()
+    assert snapshot["has_observed_full_state"] is True
+    assert snapshot["first_full_state_event_ordinal"] == 2
+    assert "FULL_STATE_SERIES_ID_ABSENT" in snapshot["warnings"]
+    assert reducer.snapshot(1)["has_observed_full_state"] is False
+    reducer.apply(staged(4, [event("restart2", "grid-started-feed")]))
+    assert reducer.snapshot()["has_observed_full_state"] is False
+    assert reducer.snapshot()["first_full_state_event_ordinal"] is None
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_representation_change_warns_and_preserves_typed_identity(full):
+    reducer = GridStateReducer(SERIES, COMMIT, PATH)
+    reducer.apply(staged(1, [event("open", "grid-started-feed", full=True,
+                                   seriesState={"id": SERIES, "teams": [{"id": "7", "score": 3}]})]))
+    reducer.apply(staged(2, [event("next", full=full, seriesState={
+        "id": SERIES, "teams": [{"id": 7, "won": False}]})]))
+    snapshot = reducer.snapshot()
+    assert "STATE_ENTITY_ID_REPRESENTATION_CHANGED" in snapshot["warnings"]
+    new = {"id": 7, "won": False}
+    assert snapshot["observed_state"]["teams"] == ([new] if full else [{"id": "7", "score": 3}, new])
+
+
+@pytest.mark.parametrize("target", [{}, {"revertedEventId": None}, {"revertedEventId": True},
+                                    {"revertedEventId": ""}, {"revertedEventId": []}])
+def test_reversal_target_requires_a_well_formed_typed_id(target):
+    reducer = boot()
+    before = reducer.snapshot()
+    assert_reject("INVALID_PURCHASE_REVERSAL_TARGET", lambda: reducer.apply(
+        staged(2, [event("bad", "player-!purchased-item", **target)])))
+    assert reducer.snapshot() == before
+
+
+def test_non_purchase_target_rejects_atomically():
+    reducer = boot()
+    before = reducer.snapshot()
+    assert_reject("PURCHASE_TARGET_NOT_IN_SEGMENT", lambda: reducer.apply(staged(2, [
+        event("bad", "player-!purchased-item", revertedEventId="start")])))
+    assert reducer.snapshot() == before
+
+
+def test_envelope_limit_and_state_depth_limit_are_atomic():
+    reducer = GridStateReducer(SERIES, COMMIT, PATH, ReconstructionLimits(max_envelopes=2, max_entity_depth=2))
+    reducer.apply(staged(1, [event("open", "grid-started-feed")]))
+    before = reducer.snapshot()
+    assert_reject("STATE_DEPTH_LIMIT", lambda: reducer.apply(staged(2, [
+        event("p1", "player-purchased-item"), event("nested", seriesState={"a": {"b": [3]}})])))
+    assert reducer.snapshot() == before
+    reducer.apply(staged(2, [event("nested", seriesState={"a": {"b": 0}})]))
+    before = reducer.snapshot()
+    assert_reject("ENVELOPE_LIMIT", lambda: reducer.apply(staged(3, [event("p1")])))
+    assert reducer.snapshot() == before
+
+
+@pytest.mark.parametrize("next_delivery", ["duplicate", "new_purchase"])
+def test_physical_envelope_limit_counts_repeated_deliveries_atomically(next_delivery):
+    reducer = GridStateReducer(SERIES, COMMIT, PATH, ReconstructionLimits(max_envelopes=3))
+    first = staged(1, [event("open", "grid-started-feed"), event("buy", "player-purchased-item")])
+    reducer.apply(first)
+    original = reducer.snapshot()
+    for line in (2, 3):
+        reducer.apply(replace(first, line_number=line))
+    at_limit = reducer.snapshot()
+    assert at_limit == {**original, "duplicate_envelopes_n": 2}
+    envelope_ids = reducer._envelope_ids.copy()
+    event_ids = reducer._event_ids.copy()
+    incoming = (replace(first, line_number=4) if next_delivery == "duplicate"
+                else staged(4, [event("another", "player-purchased-item")]))
+    assert_reject("ENVELOPE_LIMIT", lambda: reducer.apply(incoming))
+    assert reducer.snapshot() == at_limit
+    assert reducer._envelope_ids == envelope_ids and reducer._event_ids == event_ids
+    # A retry at the same line still faces the exhausted physical budget.
+    assert_reject("ENVELOPE_LIMIT", lambda: reducer.apply(incoming))
+
+
+def test_identical_opening_envelope_after_an_explicit_end_is_ambiguous():
+    reducer = GridStateReducer(SERIES, COMMIT, PATH)
+    first = staged(1, [event("open", "grid-started-feed")])
+    reducer.apply(first)
+    reducer.apply(staged(2, [event("end", "grid-ended-feed")]))
+    before = reducer.segments()
+    repeated = StagedEnvelope(COMMIT, PATH, 3, first.raw_sha256, first.imported_at, first.data)
+    assert_reject("AMBIGUOUS_FEED_START", lambda: reducer.apply(repeated))
+    assert reducer.segments() == before
+    reducer.apply(staged(3, [event("new", "grid-started-feed")], sequenceNumber=1))
+    assert reducer.snapshot()["segment_ordinal"] == 2
+
+
+def test_same_envelope_prior_segment_event_cannot_escape_rollback():
+    reducer = boot()
+    before = reducer.segments()
+    delta = event("delta", seriesState={"count": 1})
+    opening = event("new", "grid-started-feed")
+    assert_reject("PRIOR_SEGMENT_EVENT", lambda: reducer.apply(staged(2, [delta, opening, delta])))
+    assert reducer.segments() == before
+    reducer.apply(staged(2, [delta, opening]))
+    assert reducer.snapshot(1)["observed_state"]["count"] == 1
+    assert reducer.snapshot()["observed_state"] == {}
+
+
+def test_oversize_state_replaced_before_commit_still_rejects():
+    limits = ReconstructionLimits(max_state_bytes=32)
+    reducer = GridStateReducer(SERIES, COMMIT, PATH, limits)
+    assert_reject("STATE_SIZE_LIMIT", lambda: reducer.apply(staged(1, [
+        event("start", "grid-started-feed"),
+        event("large", seriesState={"key": "x" * 32}),
+        event("small", full=True, seriesState={})])))
+    assert_reject("NO_FEED_SEGMENT", reducer.snapshot)

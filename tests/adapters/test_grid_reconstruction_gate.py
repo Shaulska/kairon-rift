@@ -115,10 +115,13 @@ def test_aggregate_never_contains_raw_game_player_or_item_ids():
                 'game_phases': [{'phase': 'IN_GAME_OBSERVED', 'game_id': 'secret-game'}],
                 'purchase_ledger': [{'purchase_event_id': 'secret-purchase', 'reversed': True}],
                 'segment_ordinal': 1, 'last_processed_line': 2, 'feed_ended': True,
-                'accepted_events_n': 4, 'duplicate_events_n': 0, 'draft_events_n': 1,
+                'has_observed_full_state': True, 'first_full_state_event_ordinal': 1,
+                'duplicate_envelopes_n': 0, 'accepted_events_n': 4, 'duplicate_events_n': 0, 'draft_events_n': 1,
                 'warnings': [], 'semantic_hash': 'sha256:' + '0' * 64,
             }]
     report = gate.aggregate_reconstruction(Reducer())
+    assert report['segments'][0]['has_observed_full_state'] is True
+    assert report['segments'][0]['first_full_state_event_ordinal'] == 1
     assert report['segments'][0]['reversed_purchases_n'] == 1
     assert report['segments'][0]['last_valid_source_flag'] == 'TRUE'
     text = json.dumps(report)

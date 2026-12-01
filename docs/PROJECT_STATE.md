@@ -1,6 +1,6 @@
 # Project State
 
-**Updated:** 2026-11-30 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-01 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
 
@@ -36,28 +36,26 @@ The source tooling is now also in main through the owner-authorized merge of [PR
 | E10 real GRID snapshot and field audit | Bounded milestone complete: pinned 13-file sample, full LoL metadata inventory, three complete feed profiles; gameplay admission remains open |
 | GRID acquisition and staging | Implemented; size and dual-hash verification, bounded strict parsing, explicit incomplete reports and synthetic failure tests |
 | Models and coach-benefit evaluation | NOT_RUN; win forecast explicitly unavailable |
-| JetBrains IDE/Air/agent development evidence | NOT_RECORDED; organizer codes pending according to the owner |
+| JetBrains IDE/Air/agent development evidence | WF-026 records local Codex work through Air in PyCharm 2026.3.0.2 on macOS arm64. Human review is pending. |
 | Token or time savings | NOT_MEASURED |
 
 ## Coverage boundaries
 
 The current API supports a fixed synthetic source, two maps, one branch per workspace, checkpoint replay, and a custom global prior-pick restriction. It does not support arbitrary source ingestion, late corrections, branch forks, asynchronous inference, official event rulesets, role feasibility, shared authentication, or authorized live feeds. [FIRST_SLICE_API](FIRST_SLICE_API.md) lists implemented endpoints and omissions.
 
-**WF-025 incremental gate:** the draft PR also includes a pinned-manifest offline reconstruction check (`scripts/check_grid_reconstruction.py`), an independent SHA-256 verification, private-source-path enforcement and 9 extra fictional tests. A total of 31 isolated tests passed. The three official selected feed blob SHAs and binary sizes matched the pinned upstream references via GitHub. Real archive decompression/reconstruction and the pinned full environment were not run because binary source transfer into the local runner was unavailable.
+## PR #3 acceptance checkpoint (WF-037)
 
-## Active PR #3 checkpoint (unmerged)
-
-A first **observed-state** GRID file-order reducer, fictional tests and a guide are proposed on `feat/grid-state-reconstruction` against the verified PR #2 main tree. Local isolated Python 3.13/pytest execution passed 22 new fictional tests, using a locally recreated immutable-envelope interface. The pinned full project runner, real GRID replay, PostgreSQL/browser checks and production integration have **not** been run for this increment. The reducer is not admitted as historical TEAM gameplay, canonical events or training features. Its keyed merge and reversal semantics still need real source validation. See [GRID_RECONSTRUCTION](GRID_RECONSTRUCTION.md).
+The manifest-bound gate reconstructed all 8,298 envelopes from the three selected archives. The reducer preserved four independent segments and linked 67 reversals to observed purchases. The second segment of the restart case remained invalid. WF-030 records remediation of Junie’s ten findings, all 8,298 prefix comparisons and the paired scaling measurements. Junie’s WF-032 re-review closed F1–F10. The WF-034 candidate checks the first full-state ordinal independently, documents partial inventory object merging and counts duplicate deliveries against the physical envelope budget. The owner accepted this candidate and authorized private publication and merge in WF-037. The additional Junie check is NOT_RUN under WF-036. Application integration, historical TEAM disclosure and training admission remain open. [Reconstruction evidence](GRID_RECONSTRUCTION.md)
 
 ## Next bounded task
 
-**E10/E05 — Source-backed retrospective reconstruction:** define provider/feed-session/game identity and explicit draft/pregame/in-game phases, then reconstruct a selected feed with full/partial state and purchase-reversal semantics. Preserve unknown historical receipt and visibility. Keep final-state metadata outside earlier decision contexts. Add prefix, restart, rollback and outcome-disclosure checks before connecting the resulting state to the coaching application.
+**E10/E05.** Verify the authorized PR #3 merge, then select one retrospective scenario. Verify participant identity, inventory updates and deletion evidence, draft transitions and outcome disclosure at the intended coaching cutoff before proposing a source-backed application adapter.
 
 **E04 dependency:** verify the selected tournament/date ruleset and patch-specific legal champion universe. The 155 characters observed in source metadata do not define every legal champion. Remaining E04–E09 cases stay visible in [DEVELOPMENT_BACKLOG](DEVELOPMENT_BACKLOG.md). Training remains gated by point-in-time feature and research admission.
 
 ## Unresolved external inputs
 
-- Organizer license codes and the owner's actual JetBrains entitlement/OS configuration.
+- Owner entitlement status remains unverified. WF-026 records the observed local IDE and OS.
 - Historical receipt/availability and TEAM visibility are unverified; virtual retrospective replay needs its own explicit policy.
 - The Cloud9 five-map feed is a structural candidate, not an admitted final demonstration; rules, identity, outcomes and reconstruction still need scenario-specific checks.
 - Official event ruleset verification for any claim of tournament-specific legality.
