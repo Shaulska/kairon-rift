@@ -24,6 +24,7 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 | Client implementation | [frontend README](frontend/README.md), [App.tsx](frontend/src/App.tsx) | [API client](frontend/src/api.ts), [styles](frontend/src/styles.css), [browser check](scripts/check_browser.mjs) |
 | Product intent and scope | [PRODUCT_VISION](docs/PRODUCT_VISION.md) | [STRATEGIC_FOUNDATION](docs/STRATEGIC_FOUNDATION.md), [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) |
 | Interfaces, identity, writes, jobs | [API_CONTRACTS](docs/API_CONTRACTS.md) | [ENGINEERING_DECISIONS](docs/ENGINEERING_DECISIONS.md), [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) |
+| GRID source-state reconstruction | [GRID_RECONSTRUCTION](docs/GRID_RECONSTRUCTION.md), [reducer](backend/rift_oracle/adapters/grid/reconstruct.py), [fictional tests](tests/adapters/test_grid_reconstruct.py) | [prefix checker](scripts/check_grid_prefixes.py), [scaling harness](scripts/benchmark_grid_reconstruction.py), [GRID_ADAPTER](docs/GRID_ADAPTER.md), [DATA_AUDIT](docs/DATA_AUDIT.md), [LIVE_CORE](docs/LIVE_CORE.md) |
 | GRID acquisition, staging and audit | [GRID_ADAPTER](docs/GRID_ADAPTER.md), [current audit](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) | [source manifest](data_sources/grid_starter_sample_v1.json), [adapter code](backend/rift_oracle/adapters/grid/), [adapter tests](tests/adapters/), [source admission](docs/GRID_SOURCE_ADMISSION.md) |
 | Ingest, availability, data rights | [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | [DATA_AUDIT](docs/DATA_AUDIT.md), [COMPETITIVE_INTEGRITY](docs/COMPETITIVE_INTEGRITY.md) |
 | Draft legality and series pools | [FEARLESS_RULES](docs/FEARLESS_RULES.md) | API contracts and the relevant product journey |
@@ -67,6 +68,13 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 - Use Caveman for concise conversation when available. Its own rules preserve code and persisted documents; do not compress away technical requirements.
 - The vendored skill is [.agents/skills/caveman/SKILL.md](.agents/skills/caveman/SKILL.md). Load it only when relevant. Proxy, model routing, and runtime compression are not part of this repository setup.
 
+## Agent allocation and Junie credit conservation (owner decision, 2026-12-01)
+
+- ChatGPT owns planning, architecture and evidence review. Codex is the default implementation agent for features, routine bug fixes, small refinements and regression checks.
+- Reserve Junie and JetBrains AI credits for independent audits of completed major development milestones and the integrated prototype, including final competition-readiness review. Do not automatically launch Junie for each PR, minor fix, documentation edit or follow-up polish. Any exception requires explicit owner approval; do not invoke a separate CLI session to bypass this allocation.
+- For minor closing changes, use targeted regressions, diff review and proportionate verification instead. Do not waive safety, source-rights or material correctness checks. Escalate material newly discovered risks to the owner; distinguish independent review from implementation-agent verification.
+- PR #3: WF-032 is the completed milestone audit. WF-034 has Codex verification of N1-N3; the separate closing Junie check is not requested under the owner's WF-036 allocation decision. Record it as NOT_RUN, not PASS. Reconcile this policy and WF-035/WF-036 into the local checkout without changing historical evidence. Owner code acceptance, commit, push and merge remain separate decisions.
+
 ## Commands available now
 
 ```bash
@@ -91,3 +99,10 @@ git diff --check
 Browser checking is `node scripts/check_browser.mjs` after installing the Playwright Chromium runtime; see the verification report. The backend tests run against real temporary PostgreSQL instances. Do not mistake synthetic integration checks for a real-data audit or model validation.
 
 `uv run python scripts/fetch_grid_sample.py` verifies or acquires the pinned sample in an external sibling directory. Follow GRID_ADAPTER for rights, resource limits and the separate audit command; never add source payloads to Git.
+
+## Mandatory AI workflow log and Google Drive handoff
+
+- **Every AI development agent must maintain `AI_WORKFLOW_LOG.md` continuously.** Read its latest relevant entries at task start. This is the authoritative working evidence journal for the Best AI-Powered Workflow Story award. Update it at each meaningful task/checkpoint (including failures, fixes, review and owner decisions), before declaring completion or handing off. Preserve prior entries; add unique WF IDs and record actual agent/tool, task, input revision, output, checks, limitations, human decision and next step. Mark unmeasured effects `NOT_MEASURED`; distinguish reported from reproduced results.
+- Preserve durable AI-created and AI-modified project artifacts, code, tests and documentation in the owner-designated Google Drive mirror, `Rift Oracle/PycharmProjects/rift-oracle/`, or the appropriate `PycharmProjects/` subfolder for non-repository deliverables. Preserve relative paths and record the branch, revision and uncommitted diff. Compare the existing mirror before writing and verify the resulting files. Keep the working journal and root convenience copy in agreement. Git remains authoritative. Never overwrite a newer or dirty worktree, commit, push or merge without appropriate owner approval. If Drive access is unavailable, supply the permitted files/manifest for handoff, record `DRIVE_SYNC_PENDING`, and do not claim a completed upload.
+- Do not sync raw GRID feeds, restricted source derivatives, full private diagnostics, secrets, credentials, license codes, personal IDE state, `.git`, `.local`, `.venv`, dependencies, caches, or runtime databases. Keep licensed data outside the repository and cloud-sync folders. These exclusions override the general artifact-backup rule.
+- Detailed standing owner policy: [AI_WORKFLOW_AND_DRIVE_POLICY.md on Google Drive](https://docs.google.com/document/d/17oTDdTMgFZ-eoZqp082qQZVGTaABvEKT/edit). Durable artifact destination: [PycharmProjects](https://drive.google.com/drive/folders/1w7IsgeX2ECiZdjhJ7QYKanIZL-dw8vDg).

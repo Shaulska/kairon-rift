@@ -4,13 +4,13 @@
 
 **Purpose:** a practical setup and daily workflow for the project owner, who is new to JetBrains. Repository documents, code, tests, issues and commits use English. This guide separates verified vendor/competition facts from project recommendations and completed work.
 
-**Current evidence boundary:** the owner supplied an organizer email stating that free JetBrains codes arrive within five business days of hackathon registration; receipt and the owner's activated entitlements have not been verified. The repository now contains a runnable synthetic two-map workflow and executable checks. Its implementation does not establish an installed owner-side IDE, an activated license, an authenticated local agent or a completed JetBrains development session. Record those actions when actually performed.
+**Current local evidence.** The owner directed Codex through Air in PyCharm for the PR #3 reconstruction and verification session. The installed PyCharm product metadata identifies 2026.3.0.2, build 263.7307.351. The work used macOS 26.2 arm64. Entitlement status remains unverified. [WF-026](../AI_WORKFLOW_LOG.md#wf-026--local-grid-reconstruction-and-verification-in-pycharm-air)
 
 Related: [AGENTS.md](../AGENTS.md), [PROJECT_STATE.md](PROJECT_STATE.md), [ENGINEERING_DECISIONS.md](ENGINEERING_DECISIONS.md), [DEVELOPMENT_BACKLOG.md](DEVELOPMENT_BACKLOG.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md), [AI_WORKFLOW_LOG.md](../AI_WORKFLOW_LOG.md).
 
 ## 1. Recommended starting setup
 
-**Use PyCharm as the main workspace, Air inside the IDE to coordinate coding agents, and one primary agent initially.** Codex is the proposed primary agent if the owner's existing account provides suitable access. Junie can provide an additional implementation or review session after its available entitlement is confirmed.
+**Use PyCharm as the main workspace, Air inside the IDE to coordinate coding agents, and one primary agent initially.** Codex is the proposed primary agent if the owner's existing account provides suitable access. The owner reserves Junie for independent major milestone and integrated prototype audits (WF-036).
 
 This is a project recommendation for the Python backend, future research work and React/TypeScript interface. One main workspace makes it easier to inspect code, run checks, debug failures and review AI changes. PyCharm supports Python work and JavaScript/TypeScript tooling; some frontend runtime/debugger features require Pro. Check the actual entitlement before relying on those features. [PyCharm TypeScript documentation](https://www.jetbrains.com/help/pycharm/running-and-debugging-typescript.html)
 
@@ -20,7 +20,7 @@ This is a project recommendation for the Python backend, future research work an
 | PyCharm | Editor, project navigation, run/debug and change review | Main project workspace |
 | Air in IDEs | Workspace for agent sessions inside the IDE | Give focused tasks, inspect progress, review proposed changes |
 | Codex | Coding agent | Proposed primary implementation agent, subject to available authorization |
-| Junie | JetBrains coding agent | Optional second agent or reviewer |
+| Junie | JetBrains coding agent | Independent milestone and integrated prototype auditor |
 | AI Assistant | Separate IDE assistance plugin | Optional; not required by this workflow |
 | WebStorm | Dedicated JavaScript/TypeScript IDE | Optional later if frontend work benefits from a separate environment |
 | DataGrip | Database-oriented IDE | Optional later; not a prerequisite for the first integrated scenario |
@@ -89,7 +89,7 @@ Open **Agent Sessions** or use the main toolbar's **New Session** action. Choose
 
 For Codex, choose an available ChatGPT sign-in method if the owner's account is eligible. Otherwise choose a supported, deliberately selected authorization source. Complete sign-in in the provider flow; do not paste credentials into a task. Verify the session's account/provider selection before the first substantial run. Authentication choices differ by agent and can change with versions. [Air authorization](https://www.jetbrains.com/help/air/air-in-ides-authorization.html)
 
-Do not activate several subscriptions merely to obtain more agent choices. Start with one working route and evaluate its actual quality and usage. Add Junie or another agent when a concrete task benefits from it and access is available.
+Do not activate several subscriptions merely to obtain more agent choices. Start with one working route and evaluate its actual quality and usage. Use the WF-036 allocation in AGENTS.md when scheduling independent audits.
 
 ### Step 6 — Verify project instructions and Caveman discovery
 
@@ -234,22 +234,15 @@ Private repository visibility does not by itself authorize sending restricted da
 
 ## 11. Setup completion record
 
-These entries start as unverified and must be updated only with observed evidence:
-
-| Item | Status at guide creation |
+| Item | Observed status |
 |---|---|
-| Owner operating system and machine requirements checked | NOT_VERIFIED |
-| JetBrains code received and entitlement inspected | PENDING_OWNER_RECEIPT |
-| PyCharm installed/version recorded | NOT_VERIFIED |
-| Private repository cloned on owner's machine | NOT_VERIFIED |
-| Air enabled in owner's IDE | NOT_VERIFIED |
-| Primary agent authorized | NOT_VERIFIED |
-| AGENTS.md and project Caveman discovered locally | NOT_VERIFIED |
-| First code change reviewed and verified in JetBrains | NOT_RUN |
-| Actual JetBrains evidence entered in the log | NOT_RECORDED |
-| Token/time savings measured | NOT_MEASURED |
-
-This guide and repository setup can be completed before those owner-device steps. Update the journal as each real step is performed rather than rewriting the preparation stage as completed IDE use.
+| Local OS and IDE | macOS 26.2 arm64, PyCharm 2026.3.0.2 |
+| Organizer code and entitlement | Unverified |
+| Workspace and agent | Codex through Air in the local PR #3 checkout |
+| Project instructions | AGENTS.md and project Caveman read during the session |
+| First local work unit | Reducer fixes, fictional regressions, real-feed replay and project checks in WF-026 |
+| Human review | Pending |
+| Token/time savings | Unmeasured |
 
 ## 12. Official references and refresh policy
 

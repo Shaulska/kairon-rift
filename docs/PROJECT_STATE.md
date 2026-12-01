@@ -1,6 +1,6 @@
 # Project State
 
-**Updated:** 2026-11-30 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-01 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
 
@@ -36,22 +36,26 @@ The source tooling is now also in main through the owner-authorized merge of [PR
 | E10 real GRID snapshot and field audit | Bounded milestone complete: pinned 13-file sample, full LoL metadata inventory, three complete feed profiles; gameplay admission remains open |
 | GRID acquisition and staging | Implemented; size and dual-hash verification, bounded strict parsing, explicit incomplete reports and synthetic failure tests |
 | Models and coach-benefit evaluation | NOT_RUN; win forecast explicitly unavailable |
-| JetBrains IDE/Air/agent development evidence | NOT_RECORDED; organizer codes pending according to the owner |
+| JetBrains IDE/Air/agent development evidence | WF-026 records local Codex work through Air in PyCharm 2026.3.0.2 on macOS arm64. Human review is pending. |
 | Token or time savings | NOT_MEASURED |
 
 ## Coverage boundaries
 
 The current API supports a fixed synthetic source, two maps, one branch per workspace, checkpoint replay, and a custom global prior-pick restriction. It does not support arbitrary source ingestion, late corrections, branch forks, asynchronous inference, official event rulesets, role feasibility, shared authentication, or authorized live feeds. [FIRST_SLICE_API](FIRST_SLICE_API.md) lists implemented endpoints and omissions.
 
+## PR #3 acceptance checkpoint (WF-037)
+
+The manifest-bound gate reconstructed all 8,298 envelopes from the three selected archives. The reducer preserved four independent segments and linked 67 reversals to observed purchases. The second segment of the restart case remained invalid. WF-030 records remediation of Junie’s ten findings, all 8,298 prefix comparisons and the paired scaling measurements. Junie’s WF-032 re-review closed F1–F10. The WF-034 candidate checks the first full-state ordinal independently, documents partial inventory object merging and counts duplicate deliveries against the physical envelope budget. The owner accepted this candidate and authorized private publication and merge in WF-037. The additional Junie check is NOT_RUN under WF-036. Application integration, historical TEAM disclosure and training admission remain open. [Reconstruction evidence](GRID_RECONSTRUCTION.md)
+
 ## Next bounded task
 
-**E10/E05 — Source-backed retrospective reconstruction:** define provider/feed-session/game identity and explicit draft/pregame/in-game phases, then reconstruct a selected feed with full/partial state and purchase-reversal semantics. Preserve unknown historical receipt and visibility. Keep final-state metadata outside earlier decision contexts. Add prefix, restart, rollback and outcome-disclosure checks before connecting the resulting state to the coaching application.
+**E10/E05.** Verify the authorized PR #3 merge, then select one retrospective scenario. Verify participant identity, inventory updates and deletion evidence, draft transitions and outcome disclosure at the intended coaching cutoff before proposing a source-backed application adapter.
 
 **E04 dependency:** verify the selected tournament/date ruleset and patch-specific legal champion universe. The 155 characters observed in source metadata do not define every legal champion. Remaining E04–E09 cases stay visible in [DEVELOPMENT_BACKLOG](DEVELOPMENT_BACKLOG.md). Training remains gated by point-in-time feature and research admission.
 
 ## Unresolved external inputs
 
-- Organizer license codes and the owner's actual JetBrains entitlement/OS configuration.
+- Owner entitlement status remains unverified. WF-026 records the observed local IDE and OS.
 - Historical receipt/availability and TEAM visibility are unverified; virtual retrospective replay needs its own explicit policy.
 - The Cloud9 five-map feed is a structural candidate, not an admitted final demonstration; rules, identity, outcomes and reconstruction still need scenario-specific checks.
 - Official event ruleset verification for any claim of tournament-specific legality.
