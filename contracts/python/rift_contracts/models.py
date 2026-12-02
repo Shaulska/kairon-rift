@@ -1,4 +1,4 @@
-"""Canonical wire contracts for the first Rift Oracle implementation.
+"""Canonical wire contracts for the first Kairon Rift implementation.
 
 These types validate structure and local invariants. They do not grant access,
 prove source authenticity, or replace the server's model-admission registry.

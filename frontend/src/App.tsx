@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { readStorage, writeStorage } from "./storage";
 import { api, ApiError } from "./api";
-import { Icon, OracleMark } from "./Icons";
+import { Icon } from "./Icons";
+import { Brand, ThemeToggle, LegalNotice } from "./Design";
+import { DraftSlot } from "./Champion";
 import type { IconName } from "./Icons";
 import type { WorkspaceSnapshot } from "./types";
+import { DraftWorkspace } from "./DraftWorkspace";
 
 type View = "draft" | "strategy" | "replay" | "review";
 type Notice = {
@@ -146,13 +150,15 @@ export default function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastVerified, setLastVerified] = useState<string | null>(null);
   const [contextOpen, setContextOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const requestSequence = useRef(0);
+  const commandInFlight = useRef(false);
   const stateRef = useRef<WorkspaceSnapshot | null>(null);
 
   const accept = useCallback((snapshot: WorkspaceSnapshot) => {
     stateRef.current = snapshot;
     setState(snapshot);
-    localStorage.setItem(STORAGE_KEY, snapshot.workspace_id);
+    writeStorage("localStorage", STORAGE_KEY, snapshot.workspace_id);
     setLastVerified(
       new Date().toLocaleTimeString([], {
         hour: "2-digit",
@@ -190,7 +196,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = readStorage("localStorage", STORAGE_KEY);
     if (!saved) return;
     const sequence = ++requestSequence.current;
     setBusy("Restoring workspace");
@@ -231,7 +237,7 @@ export default function App() {
 
   async function refresh() {
     const id =
-      stateRef.current?.workspace_id ?? localStorage.getItem(STORAGE_KEY);
+      stateRef.current?.workspace_id ?? readStorage("localStorage", STORAGE_KEY);
     if (!id) return;
     const sequence = ++requestSequence.current;
     setBusy("Refreshing workspace");
@@ -255,7 +261,8 @@ export default function App() {
     nextView?: View,
   ) {
     const current = stateRef.current;
-    if (!current || busy || notice?.stale) return;
+    if (!current || busy || commandInFlight.current || notice?.stale) return;
+    commandInFlight.current = true;
     const sequence = ++requestSequence.current;
     setBusy(label);
     setNotice(null);
@@ -268,13 +275,15 @@ export default function App() {
     } catch (error) {
       if (sequence === requestSequence.current) report(error);
     } finally {
+      commandInFlight.current = false;
       if (sequence === requestSequence.current) setBusy(null);
     }
   }
 
   async function completeDraft() {
     let current = stateRef.current;
-    if (!current || busy || notice?.stale) return;
+    if (!current || busy || commandInFlight.current || notice?.stale) return;
+    commandInFlight.current = true;
     const sequence = ++requestSequence.current;
     setBusy("Completing legal fixture draft");
     setNotice(null);
@@ -308,6 +317,7 @@ export default function App() {
     } catch (error) {
       if (sequence === requestSequence.current) report(error);
     } finally {
+      commandInFlight.current = false;
       if (sequence === requestSequence.current) setBusy(null);
     }
   }
@@ -329,29 +339,29 @@ export default function App() {
           href="#main-content"
           className="brand"
           onClick={() => setView("draft")}
-          aria-label="Rift Oracle draft workspace"
+          aria-label="Kairon Rift draft workspace"
         >
-          <OracleMark />
-          <span>
-            RIFT <strong>ORACLE</strong>
-            <small>COMPETITIVE INTELLIGENCE</small>
-          </span>
+          <Brand />
         </a>
-        <div className="sidebar-section-label">COACH WORKSPACE</div>
-        <nav aria-label="Workspace sections">
-          {navigation.map((item) => (
+        <button className="menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-sections" onClick={() => setMenuOpen(!menuOpen)}>
+          <Icon name="grid" size={16} /> Workspace
+        </button>
+        <div className="sidebar-section-label">Coach workspace</div>
+        <nav id="workspace-sections" className={menuOpen ? "is-open" : ""} aria-label="Workspace sections">
+          {state && navigation.map((item) => (
             <button
               key={item.id}
               className={`nav-item ${view === item.id ? "is-active" : ""}`}
               aria-current={view === item.id ? "page" : undefined}
               aria-label={item.label}
-              onClick={() => setView(item.id)}
+              onClick={() => { setView(item.id); setMenuOpen(false); }}
             >
               <Icon name={item.icon} size={19} />
               <span>{item.label}</span>
               {view === item.id && <span className="nav-indicator" />}
             </button>
           ))}
+          <a className="nav-item" href="?workspace=retrospective"><Icon name="eye" size={19} /><span>Source-backed review</span></a>
         </nav>
         <div className="sidebar-series">
           <span className="sidebar-section-label">YOUR SERIES</span>
@@ -374,14 +384,6 @@ export default function App() {
             />
             Local development
           </div>
-          <p>Coach decisions stay in your hands.</p>
-          <div className="coach-profile">
-            <span className="avatar">LC</span>
-            <span>
-              Local coach<small>Single-user workspace</small>
-            </span>
-            <Icon name="shield" size={16} />
-          </div>
         </div>
       </aside>
 
@@ -392,6 +394,7 @@ export default function App() {
             <span>{state ? "Synthetic series" : "Getting started"}</span>
           </div>
           <div className="topbar-tools">
+            <ThemeToggle />
             <Badge tone="warning" dot>
               Synthetic fixture
             </Badge>
@@ -400,7 +403,7 @@ export default function App() {
               className="icon-button"
               onClick={refresh}
               disabled={
-                Boolean(busy) || (!state && !localStorage.getItem(STORAGE_KEY))
+                Boolean(busy) || (!state && !readStorage("localStorage", STORAGE_KEY))
               }
               aria-label="Refresh workspace"
               title="Refresh confirmed server state"
@@ -416,26 +419,22 @@ export default function App() {
         <main id="main-content" className="main-content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow">ONE SERIES. ONE CONNECTED PLAN.</div>
               <h1>
                 {state
                   ? navigation.find((item) => item.id === view)?.label
-                  : "See the whole series."}
+                  : "Series preparation"}
               </h1>
-              <p>
-                {state
-                  ? navigation.find((item) => item.id === view)?.caption
-                  : "Prepare with intent. Adapt to the map. Learn before the next draft."}
-              </p>
+
             </div>
             {state && (
               <button
                 className={`context-button ${contextOpen ? "is-open" : ""}`}
                 onClick={() => setContextOpen(!contextOpen)}
+                aria-controls="workspace-evidence"
                 aria-expanded={contextOpen}
               >
                 <Icon name="info" size={16} />
-                Context <Icon name="chevron" size={14} />
+                Evidence <Icon name="chevron" size={14} />
               </button>
             )}
           </div>
@@ -504,7 +503,7 @@ export default function App() {
                 </div>
                 <div className="series-meta">
                   <span>
-                    MAP <strong>{state.series.game_no}</strong>
+                    Map <strong>{state.series.game_no}</strong>
                   </span>
                   <span className="meta-divider" />
                   <span>{words(state.context.mode)}</span>
@@ -518,89 +517,84 @@ export default function App() {
                 </div>
               </section>
 
-              {contextOpen && (
-                <section className="context-panel panel">
-                  <div className="panel-heading">
-                    <h2>Reproducible context</h2>
-                    <Badge tone="muted">
-                      {state.context.perspective.kind === "TEAM"
-                        ? "Team perspective"
-                        : "Observer perspective"}
-                    </Badge>
+              <section id="workspace-evidence" className="context-panel panel" hidden={!contextOpen}>
+                <div className="panel-heading">
+                  <h2>Reproducible context</h2>
+                  <Badge tone="muted">
+                    {state.context.perspective.kind === "TEAM"
+                      ? "Team perspective"
+                      : "Observer perspective"}
+                  </Badge>
+                </div>
+                <dl className="context-grid">
+                  <div>
+                    <dt>Available as of</dt>
+                    <dd>{state.context.as_of}</dd>
                   </div>
-                  <dl className="context-grid">
-                    <div>
-                      <dt>Available as of</dt>
-                      <dd>{state.context.as_of}</dd>
-                    </div>
-                    <div>
-                      <dt>Ruleset</dt>
-                      <dd>{state.ruleset.label}</dd>
-                    </div>
-                    <div>
-                      <dt>Patch</dt>
-                      <dd>
-                        {state.context.patch_id ??
-                          "Not established · synthetic fixture"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Plan</dt>
-                      <dd>
-                        {state.context.plan_id
-                          ? `Version ${state.context.plan_version}`
-                          : "No active plan"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Branch</dt>
-                      <dd>{state.context.branch_id}</dd>
-                    </div>
-                    <div>
-                      <dt>Execution generation</dt>
-                      <dd>{state.context.generation_id}</dd>
-                    </div>
-                    <div>
-                      <dt>Snapshot</dt>
-                      <dd>{state.context.snapshot_hash}</dd>
-                    </div>
-                    <div>
-                      <dt>Visibility</dt>
-                      <dd>{state.context.visibility_scope}</dd>
-                    </div>
-                  </dl>
-                  <p className="microcopy">{state.notice}</p>
-                </section>
-              )}
-
-              <div className="workflow-track" aria-label="Workflow progress">
-                {navigation.map((item, index) => {
-                  const active = stageView(state.stage) === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => setView(item.id)}
-                      className={`${view === item.id ? "is-selected" : ""} ${active ? "is-current" : ""}`}
-                    >
-                      <span>{String(index + 1).padStart(2, "0")}</span>
-                      {item.id === "draft"
-                        ? "Draft"
-                        : item.id === "strategy"
-                          ? "Plan"
-                          : item.id === "replay"
-                            ? "Adapt"
-                            : "Review"}
-                      {active && <span className="track-current">Current</span>}
-                    </button>
-                  );
-                })}
-              </div>
+                  <div>
+                    <dt>Model status</dt>
+                    <dd>{state.model_result.message}</dd>
+                  </div>
+                  <div>
+                    <dt>Ruleset</dt>
+                    <dd>{state.ruleset.label}</dd>
+                  </div>
+                  <div>
+                    <dt>Patch</dt>
+                    <dd>
+                      {state.context.patch_id ??
+                        "Not established · synthetic fixture"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Plan</dt>
+                    <dd>
+                      {state.context.plan_id
+                        ? `Version ${state.context.plan_version}`
+                        : "No active plan"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>History cutoff</dt>
+                    <dd>{state.context.history_cutoff}</dd>
+                  </div>
+                  <div>
+                    <dt>Availability basis</dt>
+                    <dd>{words(state.context.availability_basis)}</dd>
+                  </div>
+                  <div>
+                    <dt>State revision</dt>
+                    <dd>{state.context.state_version}</dd>
+                  </div>
+                  <div>
+                    <dt>Branch</dt>
+                    <dd>{state.context.branch_id}</dd>
+                  </div>
+                  <div>
+                    <dt>Execution generation</dt>
+                    <dd>{state.context.generation_id}</dd>
+                  </div>
+                  <div>
+                    <dt>Snapshot</dt>
+                    <dd>{state.context.snapshot_hash}</dd>
+                  </div>
+                  <div>
+                    <dt>Visibility</dt>
+                    <dd>{state.context.visibility_scope}</dd>
+                  </div>
+                </dl>
+                <p className="microcopy">{state.notice}</p>
+              </section>
 
               <div className="workspace-layout">
                 <div className="workspace-primary">
                   {view === "draft" && (
-                    <DraftPanel
+                    <DraftWorkspace
+                      key={state.draft.draft_id}
                       state={state}
+                      stale={Boolean(notice?.stale)}
+                      onStale={report}
+                      busy={busy}
                       disabled={disabled}
                       nameFor={nameFor}
                       championFor={championFor}
@@ -689,11 +683,11 @@ export default function App() {
                         )
                       }
                       onPlan={() => setView("strategy")}
-                      onResponse={(id, response) =>
+                      onResponse={(recommendation, response) =>
                         void command(
                           "Saving coach response",
-                          `/v1/recommendations/${encodeURIComponent(id)}/responses`,
-                          { response },
+                          `/v1/recommendations/${encodeURIComponent(recommendation.recommendation_id)}/responses`,
+                          { response, expected_response_id: recommendation.latest_response_id ?? null },
                         )
                       }
                     />
@@ -718,42 +712,7 @@ export default function App() {
                   )}
                 </div>
 
-                <aside
-                  className="workspace-secondary"
-                  aria-label="Connected strategy context"
-                >
-                  <PlanSummary
-                    state={state}
-                    onOpen={() => setView("strategy")}
-                  />
-                  <section className="panel forecast-panel">
-                    <div className="section-kicker">
-                      <Icon name="spark" size={15} />
-                      MODEL STATUS
-                    </div>
-                    <h3>Win forecast unavailable</h3>
-                    <div className="forecast-empty">
-                      —<span>No validated estimate</span>
-                    </div>
-                    <p>{state.model_result.message}</p>
-                    <div className="subtle-divider" />
-                    <div className="small-info">
-                      <Icon name="info" size={15} />
-                      <span>
-                        Draft legality and coach-approved plans remain
-                        available.
-                      </span>
-                    </div>
-                  </section>
-                  <section className="scope-note">
-                    <Icon name="shield" size={17} />
-                    <p>
-                      This rehearsal uses fictional teams, champions and events.
-                      Advice is grounded in the active plan; no measured
-                      win-rate benefit is claimed.
-                    </p>
-                  </section>
-                </aside>
+
               </div>
               <footer className="workspace-footer">
                 <span>
@@ -764,14 +723,12 @@ export default function App() {
                     ? "Saved view · refresh required"
                     : `Server state verified${lastVerified ? ` at ${lastVerified}` : ""}`}
                 </span>
-                <span>
-                  RIFT ORACLE{" "}
-                  <span className="footer-version">DEVELOPMENT 0.1</span>
-                </span>
+
               </footer>
             </>
           )}
         </main>
+        <LegalNotice />
       </div>
     </div>
   );
@@ -782,373 +739,20 @@ function Welcome({ busy, onCreate }: { busy: boolean; onCreate: () => void }) {
     <>
       <section className="welcome-panel panel">
         <div className="welcome-copy">
-          <Badge tone="positive">Connected workflow · first slice</Badge>
-          <h2>
-            Every decision starts
-            <br />
-            with the same picture.
-          </h2>
-          <p>
-            Work through a fictional two-map series. Build a legal draft,
-            activate your plan, respond to changing conditions, and bring the
-            lessons into the next map.
-          </p>
-          <Button onClick={onCreate} disabled={busy} icon="arrow">
-            Create synthetic series
-          </Button>
-          <span className="welcome-footnote">
-            Local, persisted workspace · no account or API key required
-          </span>
+          <div className="section-kicker">SYNTHETIC REHEARSAL</div>
+          <h2>Aurora vs Ember</h2>
+          <p>Draft two fictional maps, activate a plan and review the decisions you made at each replay checkpoint.</p>
+          <Button onClick={onCreate} disabled={busy} icon="arrow">Create synthetic series</Button>
         </div>
-        <div className="welcome-visual" aria-hidden="true">
-          <div className="orbit orbit-outer" />
-          <div className="orbit orbit-inner" />
-          <div className="oracle-center">
-            <OracleMark size={64} />
-          </div>
-          <div className="orbit-label label-top">
-            <Icon name="draft" />
-            Draft
-          </div>
-          <div className="orbit-label label-right">
-            <Icon name="plan" />
-            Intent
-          </div>
-          <div className="orbit-label label-bottom">
-            <Icon name="replay" />
-            Context
-          </div>
-          <div className="orbit-label label-left">
-            <Icon name="review" />
-            Learning
-          </div>
+        <div className="prepare-maps" aria-label="Rehearsal maps">
+          <div><span>Map 1</span><strong>Opening draft</strong><small>48 fictional champions</small></div>
+          <div><span>Map 2</span><strong>Carryover draft</strong><small>Prior picks excluded under fixture rules</small></div>
         </div>
       </section>
-      <div className="welcome-features">
-        {[
-          {
-            icon: "draft" as const,
-            title: "A legal draft",
-            text: "Pick and ban in order. See exactly why a champion becomes unavailable.",
-          },
-          {
-            icon: "clock" as const,
-            title: "Advice with a window",
-            text: "Known conditions open an option. Changed conditions withdraw it.",
-          },
-          {
-            icon: "branch" as const,
-            title: "A connected next map",
-            text: "Confirmed picks and review findings shape the next draft and proposed plan.",
-          },
-        ].map((feature, index) => (
-          <section className="welcome-feature" key={feature.title}>
-            <span className="feature-index">0{index + 1}</span>
-            <Icon name={feature.icon} size={23} />
-            <h3>{feature.title}</h3>
-            <p>{feature.text}</p>
-          </section>
-        ))}
-      </div>
-      <p className="welcome-scope">
-        <Icon name="info" size={16} />
-        Synthetic development fixture. Real esports data and validated
-        prediction models are not connected.
-      </p>
-    </>
-  );
-}
-
-function DraftPanel({
-  state,
-  disabled,
-  nameFor,
-  championFor,
-  onPick,
-  onFill,
-  onLock,
-  onContinue,
-}: {
-  state: WorkspaceSnapshot;
-  disabled: boolean;
-  nameFor: (id: string) => string;
-  championFor: (id: string) => string;
-  onPick: (id: string) => void;
-  onFill: () => void;
-  onLock: () => void;
-  onContinue: () => void;
-}) {
-  const [filter, setFilter] = useState("");
-  const [showUnavailable, setShowUnavailable] = useState(true);
-  const [selected, setSelected] = useState<string | null>(null);
-  const next = state.draft.next_action;
-  const pool = state.draft.pool.filter(
-    (champion) =>
-      (showUnavailable || champion.available) &&
-      `${champion.name} ${champion.champion_id}`
-        .toLowerCase()
-        .includes(filter.toLowerCase()),
-  );
-  const selection = state.draft.pool.find(
-    (champion) => champion.champion_id === selected && champion.available,
-  );
-  return (
-    <>
-      <section className="panel draft-panel">
-        <div className="panel-heading">
-          <div>
-            <div className="section-kicker">COMPOSITION</div>
-            <h2>
-              {state.draft.locked
-                ? "Draft locked"
-                : state.draft.complete
-                  ? "Ready for your plan"
-                  : "Build the next advantage"}
-            </h2>
-          </div>
-          <Badge tone={state.draft.locked ? "positive" : "neutral"}>
-            {state.draft.locked ? (
-              <>
-                <Icon name="lock" size={12} />
-                Locked
-              </>
-            ) : (
-              `${state.draft.actions.length} / 20 actions`
-            )}
-          </Badge>
-        </div>
-        <div className="draft-progress">
-          <span
-            style={{ width: `${(state.draft.actions.length / 20) * 100}%` }}
-          />
-        </div>
-        <div className="team-drafts">
-          {state.series.teams.map((team, index) => (
-            <div
-              className={`team-draft team-draft-${index === 0 ? "a" : "b"}`}
-              key={team.team_id}
-            >
-              <div className="team-draft-heading">
-                <span className={`team-crest crest-${index === 0 ? "a" : "b"}`}>
-                  {team.name.slice(0, 1)}
-                </span>
-                <div>
-                  <h3>{team.name}</h3>
-                  <span>{index === 0 ? "Your team" : "Opponent"}</span>
-                </div>
-                {next?.acting_team_id === team.team_id && (
-                  <Badge tone="positive">On the clock</Badge>
-                )}
-              </div>
-              <div className="pick-slots">
-                {Array.from({ length: 5 }, (_, slot) => {
-                  const id = state.draft.picks[team.team_id]?.[slot];
-                  return (
-                    <div
-                      className={`pick-slot ${id ? "is-filled" : ""}`}
-                      key={slot}
-                    >
-                      {id ? (
-                        <>
-                          <div className="champion-emblem">{id.slice(1)}</div>
-                          <span>{championFor(id)}</span>
-                          <small>{id}</small>
-                        </>
-                      ) : (
-                        <>
-                          <span className="empty-pick">
-                            {String(slot + 1).padStart(2, "0")}
-                          </span>
-                          <span>Open pick</span>
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="ban-row">
-                <span>BANS</span>
-                <div>
-                  {state.draft.actions
-                    .filter(
-                      (action) =>
-                        action.kind === "BAN" &&
-                        action.acting_team_id === team.team_id,
-                    )
-                    .map((action) => (
-                      <span
-                        className="ban-token"
-                        key={action.action_id}
-                        title={championFor(action.champion_id)}
-                      >
-                        {action.champion_id}
-                        <span>×</span>
-                      </span>
-                    ))}
-                  {!state.draft.actions.some(
-                    (action) =>
-                      action.kind === "BAN" &&
-                      action.acting_team_id === team.team_id,
-                  ) && <span className="muted">None yet</span>}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="draft-action-bar">
-          <div>
-            <Icon name={state.draft.locked ? "check" : "clock"} size={18} />
-            <span>
-              {state.draft.locked ? (
-                "The composition is committed."
-              ) : state.draft.complete ? (
-                "All picks and bans are valid. Lock to create the plan."
-              ) : (
-                <>
-                  <strong>
-                    {next ? nameFor(next.acting_team_id) : "Waiting"}
-                  </strong>{" "}
-                  ·{" "}
-                  {next
-                    ? `${words(next.kind)} a champion`
-                    : "No action available"}
-                </>
-              )}
-            </span>
-          </div>
-          {state.draft.locked ? (
-            <Button onClick={onContinue} variant="secondary" icon="arrow">
-              Continue
-            </Button>
-          ) : state.draft.complete ? (
-            <Button onClick={onLock} disabled={disabled} icon="lock">
-              Lock draft
-            </Button>
-          ) : (
-            <Button
-              onClick={onFill}
-              disabled={disabled}
-              variant="secondary"
-              icon="arrow"
-            >
-              Fill legal fixture draft
-            </Button>
-          )}
-        </div>
-      </section>
-
-      <section className="panel pool-panel">
-        <div className="panel-heading">
-          <div>
-            <div className="section-kicker">FEARLESS AVAILABILITY</div>
-            <h2>
-              Champion pool{" "}
-              <span className="heading-count">
-                {
-                  state.draft.pool.filter((champion) => champion.available)
-                    .length
-                }
-              </span>
-            </h2>
-          </div>
-          <label className="search-box">
-            <span className="sr-only">Filter champions</span>
-            <Icon name="grid" size={16} />
-            <input
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder="Find a champion…"
-            />
-          </label>
-        </div>
-        <div className="pool-toolbar">
-          <p>Fictional catalog · previous confirmed picks carry forward</p>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={showUnavailable}
-              onChange={(event) => setShowUnavailable(event.target.checked)}
-            />
-            Show unavailable
-          </label>
-        </div>
-        <div className="champion-grid">
-          {pool.map((champion) => (
-            <button
-              key={champion.champion_id}
-              className={`champion-tile ${selected === champion.champion_id && champion.available ? "is-selected" : ""} ${!champion.available ? "is-unavailable" : ""}`}
-              disabled={
-                disabled ||
-                state.draft.locked ||
-                state.draft.complete ||
-                !champion.available
-              }
-              onClick={() => setSelected(champion.champion_id)}
-              title={
-                champion.available
-                  ? `Select ${champion.name}`
-                  : champion.reasons.map(words).join(" · ")
-              }
-              aria-pressed={
-                selected === champion.champion_id && champion.available
-              }
-            >
-              <span className="champion-tile-art">
-                <span>{champion.champion_id.slice(1)}</span>
-                {!champion.available && <Icon name="lock" size={14} />}
-                {selected === champion.champion_id && champion.available && (
-                  <span className="selected-check">
-                    <Icon name="check" size={12} />
-                  </span>
-                )}
-              </span>
-              <strong>{champion.name}</strong>
-              <small>
-                {champion.available
-                  ? champion.champion_id
-                  : champion.reasons.map(words).join(" · ")}
-              </small>
-            </button>
-          ))}
-        </div>
-        {pool.length === 0 && (
-          <p className="empty-search">No champions match this filter.</p>
-        )}
-        {!state.draft.locked && !state.draft.complete && (
-          <div className="selection-bar">
-            <span>
-              {selection ? (
-                <>
-                  <strong>{selection.name}</strong> selected
-                </>
-              ) : (
-                "Select an available champion to make the next move."
-              )}
-            </span>
-            <Button
-              onClick={() => {
-                if (selection) {
-                  onPick(selection.champion_id);
-                  setSelected(null);
-                }
-              }}
-              disabled={disabled || !selection || !next}
-              icon="check"
-            >
-              Confirm {next?.kind.toLowerCase() ?? "action"}
-            </Button>
-          </div>
-        )}
-        <div className="pool-legend">
-          <span>
-            <i className="legend-square" />
-            Available
-          </span>
-          <span>
-            <i className="legend-square legend-used" />
-            Restricted by draft or series history
-          </span>
-        </div>
+      <section className="panel prepare-observer">
+        <Icon name="eye" size={24} />
+        <div><h2>Local retrospective</h2><p>Inspect an admitted map at its recorded cutoff. Available with the source-enabled server.</p></div>
+        <a className="button button-secondary" href="?workspace=retrospective">Open observer <Icon name="arrow" size={16} /></a>
       </section>
     </>
   );
@@ -1212,7 +816,8 @@ function StrategyPanel({
         </ol>
       </div>
       <div className="strategy-section">
-        <h3>Why this plan</h3>
+        <h3>{plan.parent_version === null ? "Proposed opening" : "Plan revision"}</h3>
+        <p className="revision-line">{plan.parent_version === null ? "Initial version" : `Previous v${plan.parent_version} → ${plan.lifecycle.toLowerCase()} v${plan.plan_version}`}</p>
         <div className="reason-block">
           <Icon name="branch" size={20} />
           <p>{plan.change_reason}</p>
@@ -1233,7 +838,7 @@ function StrategyPanel({
             <strong>
               {active
                 ? "This plan is active for the current map."
-                : "The final decision is yours."}
+                : "Proposed plan awaits activation."}
             </strong>
             <span>
               {active
@@ -1279,7 +884,7 @@ function ReplayPanel({
   onSeek: (cursor: number) => void;
   onReview: () => void;
   onPlan: () => void;
-  onResponse: (id: string, response: string) => void;
+  onResponse: (recommendation: WorkspaceSnapshot["recommendations"][number], response: string) => void;
 }) {
   const replay = state.replay;
   if (!replay)
@@ -1309,7 +914,7 @@ function ReplayPanel({
         <div className="panel-heading">
           <div>
             <div className="section-kicker">AS KNOWN THEN</div>
-            <h2>The map is changing.</h2>
+            <h2>Replay timeline</h2>
           </div>
           <Badge tone={active ? "positive" : "muted"} dot>
             {active ? "Controlled replay" : "Review snapshot"}
@@ -1520,7 +1125,7 @@ function ReplayPanel({
                   <>
                     <Button
                       onClick={() =>
-                        onResponse(recommendation.recommendation_id, "ACCEPTED")
+                        onResponse(recommendation, "ACCEPTED")
                       }
                       disabled={disabled || !active}
                       icon="check"
@@ -1529,7 +1134,7 @@ function ReplayPanel({
                     </Button>
                     <Button
                       onClick={() =>
-                        onResponse(recommendation.recommendation_id, "DEFERRED")
+                        onResponse(recommendation, "DEFERRED")
                       }
                       disabled={disabled || !active}
                       variant="secondary"
@@ -1538,7 +1143,7 @@ function ReplayPanel({
                     </Button>
                     <Button
                       onClick={() =>
-                        onResponse(recommendation.recommendation_id, "REJECTED")
+                        onResponse(recommendation, "REJECTED")
                       }
                       disabled={disabled || !active}
                       variant="ghost"
@@ -1550,7 +1155,7 @@ function ReplayPanel({
                   <Button
                     onClick={() =>
                       onResponse(
-                        recommendation.recommendation_id,
+                        recommendation,
                         "ACKNOWLEDGED",
                       )
                     }
@@ -1570,6 +1175,9 @@ function ReplayPanel({
             </p>
           </article>
         ))}
+        {prior.at(-1)?.withdrawal_reason && (
+          <p className="withdrawal"><strong>{words(prior.at(-1)?.lifecycle)}</strong> · {prior.at(-1)?.action_text} — {words(prior.at(-1)?.withdrawal_reason)}</p>
+        )}
         {prior.length > 0 && (
           <details className="past-options">
             <summary>
@@ -1611,7 +1219,7 @@ function ReplayPanel({
           </div>
           <div>
             <div className="section-kicker">MAP COMPLETION DISCLOSED</div>
-            <h3>Ready to close the loop.</h3>
+            <h3>Map result available</h3>
             <p>
               Confirm the fixture result to update the series score and review
               this map's decisions.
@@ -1694,7 +1302,7 @@ function ReviewPanel({
             <div className="section-kicker">
               MAP {review.game_no} · CONFIRMED REVIEW
             </div>
-            <h2>Carry the lesson forward.</h2>
+            <h2>Map review</h2>
           </div>
           <Badge tone="positive" dot>
             {state.stage === "COMPLETE" ? "Series complete" : "Map complete"}
@@ -1759,10 +1367,7 @@ function ReviewPanel({
           </div>
           <div className="history-champions">
             {picks.map((id) => (
-              <span key={id}>
-                <Icon name="lock" size={12} />
-                {championFor(id)}
-              </span>
+              <DraftSlot key={id} name={championFor(id)} label="Confirmed pick" fallbackLabel="Fictional champion" compact />
             ))}
           </div>
         </div>
@@ -1796,51 +1401,5 @@ function ReviewPanel({
         </div>
       </section>
     </>
-  );
-}
-
-function PlanSummary({
-  state,
-  onOpen,
-}: {
-  state: WorkspaceSnapshot;
-  onOpen: () => void;
-}) {
-  const plan = state.plan;
-  return (
-    <section className="panel plan-summary">
-      <div className="section-kicker">
-        <Icon name="plan" size={15} />
-        STRATEGIC INTENT
-      </div>
-      <div className="plan-summary-title">
-        <h3>
-          {plan ? `Map ${state.series.game_no} plan` : "Your plan, connected"}
-        </h3>
-        {plan && (
-          <Badge tone={plan.lifecycle === "ACTIVE" ? "positive" : "warning"}>
-            {plan.lifecycle === "ACTIVE" ? "Active" : "Proposed"}
-          </Badge>
-        )}
-      </div>
-      <p>
-        {plan?.series_intent ??
-          "Complete the draft to create a proposed plan with objectives and conditions."}
-      </p>
-      {plan && (
-        <div className="summary-objectives">
-          {plan.map_objectives.slice(0, 2).map((objective, index) => (
-            <div key={index}>
-              <span>{index + 1}</span>
-              <p>{objective}</p>
-            </div>
-          ))}
-        </div>
-      )}
-      <button className="text-button" onClick={onOpen}>
-        {plan ? "Open strategy plan" : "How activation works"}
-        <Icon name="arrow" size={15} />
-      </button>
-    </section>
   );
 }

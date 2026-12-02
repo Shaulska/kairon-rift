@@ -57,6 +57,7 @@ class ReplayCommandRequest(WorkspaceCommand):
 
 
 class CoachResponseRequest(WorkspaceCommand):
+    expected_response_id: Identifier | None = None
     response: Literal["ACKNOWLEDGED", "ACCEPTED", "DEFERRED", "REJECTED"]
 
 
@@ -173,6 +174,7 @@ class RecommendationView(Contract):
     action_text: str
     reason_codes: list[str]
     withdrawal_reason: str | None
+    latest_response_id: Identifier | None = None
     coach_response: Literal["PENDING", "ACKNOWLEDGED", "ACCEPTED", "DEFERRED", "REJECTED"]
     execution_status: Literal["UNKNOWN"]
     context_ref: ContextReference
@@ -240,8 +242,82 @@ class FixtureMetadata(Contract):
     draft_steps: PositiveInt
 
 
+class CatalogChampion(Contract):
+    id: str
+    key: str = Field(pattern=r"^[1-9][0-9]{0,9}$")
+    name: str
+    image_url: str
+
+
+class CatalogView(Contract):
+    scope: Literal["current", "historical"]
+    status: Literal["ready", "stale", "unavailable", "unknown_patch"]
+    version: str | None
+    locale: str
+    checked_at: Timestamp | None
+    champions: list[CatalogChampion]
+
+
+class ObservedDraftAction(Contract):
+    sequence: PositiveInt
+    kind: Literal["pick", "ban"]
+    team: str
+    side: Literal["blue", "red"]
+    champion: str
+
+
+class ObservedTeam(Contract):
+    name: str | None
+    side: Literal["blue", "red"] | None
+    observed_money: int | None
+
+
+class RetrospectiveFrame(Contract):
+    map_number: PositiveInt
+    checkpoint: Literal["Opening draft", "Completed draft", "In game", "Map review"]
+    file_line: PositiveInt
+    clock_seconds: int | None
+    phase: Literal["PREGAME", "IN_GAME", "FINISHED", "UNKNOWN"]
+    teams: list[ObservedTeam]
+    draft: list[ObservedDraftAction]
+    previous_map_draft: list[ObservedDraftAction]
+    winner: str | None
+
+
+class RetrospectiveView(Contract):
+    schema_version: Literal["1.0"]
+    session_id: Identifier
+    generation: NonNegativeInt
+    version: NonNegativeInt
+    cursor: NonNegativeInt
+    checkpoint_count: PositiveInt
+    source_revision: str
+    source_file_sha256: str
+    context_hash: str
+    availability: Literal["VIRTUAL_FILE_ORDER"]
+    perspective: Literal["RETROSPECTIVE_OBSERVER"]
+    team_visibility: Literal["UNVERIFIED"]
+    official_pool: Literal["ABSTAIN_RULES_AND_UNIVERSE_UNVERIFIED"]
+    frame: RetrospectiveFrame
+
+
+class RetrospectiveSeek(Contract):
+    schema_version: Literal["1.0"]
+    expected_version: NonNegativeInt
+    context_hash: str
+    idempotency_key: Identifier
+    command: Literal["seek", "reset"]
+    cursor: NonNegativeInt
+
+    @model_validator(mode="after")
+    def reset_at_start(self):
+        if self.command == "reset" and self.cursor != 0:
+            raise ValueError("Reset starts at the first checkpoint")
+        return self
+
+
 HTTP_CONTRACTS = {model.__name__: model for model in (
     CreateWorkspaceRequest, WorkspaceCommand, DraftActionRequest, DraftLockRequest,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
-    WorkspaceSnapshot, FixtureMetadata,
+    WorkspaceSnapshot, FixtureMetadata, CatalogView, RetrospectiveView, RetrospectiveSeek,
 )}

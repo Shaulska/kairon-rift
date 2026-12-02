@@ -1,6 +1,6 @@
 # Decision Methodology — From Observation to Coaching Decisions
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
 
 **Status: PROPOSED / UNVALIDATED.** This methodology is designed for an independent coaching platform. This document does not establish implementation, training, causal recommendation effectiveness, or acceptance results.
 

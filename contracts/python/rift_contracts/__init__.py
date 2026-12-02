@@ -1,4 +1,4 @@
-"""Versioned Rift Oracle shared contracts."""
+"""Versioned Kairon Rift shared contracts."""
 from .models import (
     CORE_CONTRACTS, CanonicalEvent, ContextReference, DecisionContext,
     ModelResult, PlanRevision, Recommendation, Ruleset, TimingWindow,

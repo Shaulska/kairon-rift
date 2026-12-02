@@ -1,4 +1,6 @@
-# Rift Oracle
+# Kairon Rift
+
+> Working product name since 2026-12-01 (formerly Rift Oracle). See [brand transition](docs/BRAND_TRANSITION.md). Technical identifiers and historical evidence are unchanged.
 
 **Competitive Strategy Intelligence** · Application 0.1.0 · English development baseline v0.6 · 2026-11-30
 
@@ -6,11 +8,15 @@
 
 **Implementation checkpoint:** the connected synthetic workflow and GRID acquisition/staging/audit tools are available on [`main`](https://github.com/Shaulska/rift-oracle/tree/main). The owner authorized both [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) and [PR #2](https://github.com/Shaulska/rift-oracle/pull/2) merges. The second merge produced [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/rift-oracle/commit/dfe6681cc46de63606464157546cadd8af4d4a3c); its tree exactly matches the verified source milestone. WF-019 and WF-023 record the completed merge checkpoints.
 
-Rift Oracle is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
+Kairon Rift is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
 
-**PR #3 local review.** The file-order reducer replayed all three pinned GRID archives on macOS. Four feed segments retained separate state and purchase histories, including the invalid restart fragment. The coaching app still uses fictional data. [Reconstruction evidence and limits](docs/GRID_RECONSTRUCTION.md)
+**PR #3 merged.** The file-order reducer replayed all three pinned GRID archives on macOS. Four feed segments retained separate state and purchase histories, including the invalid restart fragment. WF-038 verified the accepted reconstruction tree on private main. [Reconstruction evidence and limits](docs/GRID_RECONSTRUCTION.md)
 
-**Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. The first real GRID source milestone adds external sample acquisition, a strict staging reader and a measured structural audit. The application still runs the fictional workflow; source-backed gameplay integration, trained models, official tournament legality and measured coaching benefit remain open.
+**Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. The first real GRID source milestone adds external sample acquisition, a strict staging reader and a measured structural audit. Run the optional local observer with `uv run python scripts/dev.py --build --source-coaching`. Choose **Source-backed review** to compare the first two admitted Cloud9 drafts and inspect replay and review cutoffs. Official legality, trained models and coach benefit remain open. [Scenario guide](docs/SOURCE_BACKED_COACHING.md)
+
+The uncommitted WF-048 candidate includes the Visual First draft, read-only preparation catalog and source-backed observer. Owner visual review and the combined independent audit remain pending. The advisory detector remains `NOT_RUN`. [Candidate and verification](docs/VISUAL_FIRST_CANDIDATE.md) · [Visual QA v0.2](docs/VISUAL_QA.md)
+
+WF-052 reconciled WF-049–WF-051 into the local checkout and established the Stateless Agent Workflow. GitHub main holds the accepted PR #3 revision. The private receipt identifies the uncommitted checkpoint and records verification for each Drive destination. [Agent entry point](AGENTS.md) · [Workflow and Drive policy](docs/AI_WORKFLOW_AND_DRIVE_POLICY.md) · [WF-052 receipt](https://drive.google.com/file/d/1B3FrLLlATfi4HzB1nHxRb8jvTBOBRn6X/view)
 
 ## Start here
 
@@ -178,7 +184,7 @@ Win forecasts remain unavailable with an explicit reason: no model is validated 
 
 The first GRID milestone inventories 745 LoL series and 1,741 metadata game rows, and completely profiles three purposively selected feeds containing 8,298 envelopes and 9,243 nested events. The Cloud9 metadata cohort contains 53 series and 142 game rows. These are scoped structural measurements, not a representative research sample. See the [audit report](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) for source hashes, denominators, invalid fragments and limitations.
 
-Next, review PR #3 and verify the participant, draft-phase and disclosure mappings for one retrospective scenario. Historical receipt time and TEAM visibility remain unverified. Tournament-specific draft claims require the applicable ruleset and patch-specific legal champion universe.
+Next, review the local two-map observer candidate and verify its coach journey. Historical receipt time and TEAM visibility remain unverified. Tournament-specific draft claims require the applicable ruleset and patch-specific legal champion universe.
 
 ## 8. Competition and release status
 

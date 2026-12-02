@@ -1,6 +1,6 @@
 # Research Protocol
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
 
 Status: proposed protocol. Experiments, contest-dataset import, training, benchmarks, user studies, and time-savings measurements were not performed in this phase. Empty parameters below denote future decisions, not zero results.
 
@@ -246,7 +246,7 @@ A counterfactual strategy without observed support remains a conditional scenari
 
 ## 12. H06 — Benefit to Coaching Work
 
-**Hypothesis:** Rift Oracle reduces preparation time or improves task completion with comparable input data. This is workflow research; it does not measure game win-rate improvement.
+**Hypothesis:** Kairon Rift reduces preparation time or improves task completion with comparable input data. This is workflow research; it does not measure game win-rate improvement.
 
 Standardized task examples:
 
@@ -272,7 +272,7 @@ A quickly completed incorrect task is not time saved. Record timeouts/incomplete
 
 ## 13. Feature and Research-Target Design
 
-Rift Oracle investigates features and auxiliary targets in relation to concrete coaching decisions. Every candidate records purpose, definition, units, horizon, input provenance, rights, availability time, and limitations. Intermediate-target accuracy is evaluated separately from usefulness in choosing a path to victory. A model/method becomes validated only through an actually executed study.
+Kairon Rift investigates features and auxiliary targets in relation to concrete coaching decisions. Every candidate records purpose, definition, units, horizon, input provenance, rights, availability time, and limitations. Intermediate-target accuracy is evaluated separately from usefulness in choosing a path to victory. A model/method becomes validated only through an actually executed study.
 
 Recommended research sequence:
 

@@ -1,16 +1,16 @@
-# Rift Oracle — agent entry point
+# Kairon Rift — agent entry point
 
-Rift Oracle is an integrated League of Legends coaching decision-support system. Optimize for map and series victory. Draft, opponent scouting, timing, live/replay context, review, and the next plan share one versioned state. The coach retains final authority.
+**Current working product name:** Kairon Rift (formerly Rift Oracle). Read [BRAND_TRANSITION](docs/BRAND_TRANSITION.md) before editing naming or visual assets. Preserve technical identifiers, historical evidence and existing private checkout and Drive paths.
 
-## Start with the smallest useful context
+Kairon Rift is an integrated League of Legends coaching decision-support system. Optimize for map and series victory. Draft, opponent scouting, timing, live/replay context, review, and the next plan share one versioned state. The coach retains final authority.
 
-1. Read this file and [PROJECT_STATE](docs/PROJECT_STATE.md).
-2. Run `git status --short` and inspect the relevant recent diff. Preserve unrelated work.
-3. Pick one route below. Read relevant headings before expanding to full documents.
-4. Load additional contracts only when the change touches their behavior. A requested full audit still requires full coverage.
-5. End with changed files, checks actually run, limitations, and the next concrete task. Update state only when it changed.
+## Stateless Agent Workflow
 
-Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections. Bound tool output. Do not dump the documentation directory into context. Read the implementation coverage record before assuming that the full design is implemented.
+Start every session from its standalone task brief, this file and [PROJECT_STATE](docs/PROJECT_STATE.md). Check the actual branch, HEAD, staged and unstaged diffs, and relevant untracked files. Preserve existing work. Prior chats and agent memory confer no context or authority.
+
+Write briefs with the objective, exact source paths or private URLs, required versions or hashes, scope, acceptance criteria and authorization boundaries. Use the map below to load relevant sections and WF entries. Compare manifests, hashes and historical entries mechanically. Load an entire journal, documentation collection or evidence archive into context only when the assigned task requires full coverage.
+
+Close with changed paths, checks run, limitations and the next concrete task. Update project state when facts change. Follow the [workflow policy](docs/AI_WORKFLOW_AND_DRIVE_POLICY.md#11-stateless-agent-workflow) for handoff and recovery.
 
 ## File map and reading routes
 
@@ -22,8 +22,11 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 | Domain transitions and persistence | [domain.py](backend/rift_oracle/domain.py), [store.py](backend/rift_oracle/store.py) | [backend tests](tests/backend/test_connected_workflow.py), relevant domain specification |
 | Fixture, runtime and verification | [fixture README](fixtures/synthetic/README.md), [FIRST_SLICE_VERIFICATION](docs/FIRST_SLICE_VERIFICATION.md) | [dev runner](scripts/dev.py), [database helper](scripts/local_postgres.py), [checks](scripts/check_all.py) |
 | Client implementation | [frontend README](frontend/README.md), [App.tsx](frontend/src/App.tsx) | [API client](frontend/src/api.ts), [styles](frontend/src/styles.css), [browser check](scripts/check_browser.mjs) |
+| UI quality | [Visual QA](docs/VISUAL_QA.md), active design references | [Visual First candidate](docs/VISUAL_FIRST_CANDIDATE.md), existing browser checks |
+| Coach-facing identity, catalog and verification | [Brand transition](docs/BRAND_TRANSITION.md), [Visual First candidate](docs/VISUAL_FIRST_CANDIDATE.md) | [Refresh command](scripts/refresh_riot_catalog.py), [draft UI](frontend/src/DraftWorkspace.tsx), [offline catalog](backend/rift_oracle/adapters/riot_catalog.py) |
 | Product intent and scope | [PRODUCT_VISION](docs/PRODUCT_VISION.md) | [STRATEGIC_FOUNDATION](docs/STRATEGIC_FOUNDATION.md), [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) |
 | Interfaces, identity, writes, jobs | [API_CONTRACTS](docs/API_CONTRACTS.md) | [ENGINEERING_DECISIONS](docs/ENGINEERING_DECISIONS.md), [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) |
+| Local source-backed coach review | [SOURCE_BACKED_COACHING](docs/SOURCE_BACKED_COACHING.md), [scenario gate](scripts/check_grid_coaching.py) | [prefix projection](backend/rift_oracle/adapters/grid/coaching.py), [observer sessions](backend/rift_oracle/retrospective.py), [coach view](frontend/src/Retrospective.tsx) |
 | GRID source-state reconstruction | [GRID_RECONSTRUCTION](docs/GRID_RECONSTRUCTION.md), [reducer](backend/rift_oracle/adapters/grid/reconstruct.py), [fictional tests](tests/adapters/test_grid_reconstruct.py) | [prefix checker](scripts/check_grid_prefixes.py), [scaling harness](scripts/benchmark_grid_reconstruction.py), [GRID_ADAPTER](docs/GRID_ADAPTER.md), [DATA_AUDIT](docs/DATA_AUDIT.md), [LIVE_CORE](docs/LIVE_CORE.md) |
 | GRID acquisition, staging and audit | [GRID_ADAPTER](docs/GRID_ADAPTER.md), [current audit](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) | [source manifest](data_sources/grid_starter_sample_v1.json), [adapter code](backend/rift_oracle/adapters/grid/), [adapter tests](tests/adapters/), [source admission](docs/GRID_SOURCE_ADMISSION.md) |
 | Ingest, availability, data rights | [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | [DATA_AUDIT](docs/DATA_AUDIT.md), [COMPETITIVE_INTEGRITY](docs/COMPETITIVE_INTEGRITY.md) |
@@ -36,6 +39,7 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 | Contest submission | [HACKATHON_SCOPE](docs/HACKATHON_SCOPE.md) | Competitive Integrity, JetBrains Workflow |
 | Record completed AI-assisted work | Latest relevant entry in [AI_WORKFLOW_LOG](AI_WORKFLOW_LOG.md) | Referenced evidence only; do not reread the whole journal by default |
 | Documentation checks | [scripts/check_docs.py](scripts/check_docs.py) | [CONTRIBUTING](CONTRIBUTING.md) |
+| Documentation and artifact synchronization | [AI workflow and Drive policy](docs/AI_WORKFLOW_AND_DRIVE_POLICY.md) | Latest relevant WF entry and handoff manifest |
 
 ## Source of truth and language
 
@@ -55,7 +59,7 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 - Numeric probabilities require the specified validation and support. Plan-derived options must not imply measured optimality or win-rate lift.
 - Keep observation, inference, simulation, synthetic data, and verified implementation visibly distinct.
 - Record only checks actually executed. Do not fabricate data coverage, model quality, JetBrains use, tokens saved, or coach benefit.
-- Work within the requested Rift Oracle scope. Include only relevant, authorized project materials and third-party notices.
+- Work within the requested Kairon Rift scope. Include only relevant, authorized project materials and third-party notices.
 
 ## Efficient collaboration
 
@@ -68,12 +72,50 @@ Use `rg --files` to locate files and `rg -n '^##|symbol' path` to find sections.
 - Use Caveman for concise conversation when available. Its own rules preserve code and persisted documents; do not compress away technical requirements.
 - The vendored skill is [.agents/skills/caveman/SKILL.md](.agents/skills/caveman/SKILL.md). Load it only when relevant. Proxy, model routing, and runtime compression are not part of this repository setup.
 
+## Engineering Ownership
+
+- Take ownership of the requested outcome, not merely
+  the first implementation. Persist until the acceptance
+  criteria are satisfied or a genuine blocker is reached.
+- Make reasonable, reversible decisions within the
+  authorized scope. Avoid unnecessary clarification.
+- Inspect the result, fix material defects, and verify
+  the affected behavior before declaring completion.
+- Prefer correctness, simplicity, and maintainability
+  over superficial completeness or unnecessary complexity.
+- Never trade evidence integrity or authorization
+  boundaries for the appearance of success.
+
+## Engineering Minimalism
+
+- Implement the smallest complete, correct and maintainable change that satisfies accepted requirements. Do not optimize for line count or token count at the expense of correctness, readability or lifecycle cost.
+- Before adding code, inspect the relevant implementations, callers, contracts and tests. Prefer, in order, existing project code and conventions, standard-library or native platform capabilities, already installed dependencies, then new code. Add dependencies, abstractions, wrappers, configuration or speculative features only for a demonstrated need or accepted architectural requirement.
+- Fix the root cause once at the appropriate boundary. Trace affected callers, downstream consumers, generated artifacts and fixtures; preserve unrelated behavior. Prefer removing unnecessary code to adding compensating complexity.
+- Test non-trivial logic and bug fixes with meaningful regression coverage. Choose verification by actual risk, domain invariants, workload and acceptance criteria, not an arbitrary test count. Run the applicable project gates and report checks that were not run.
+- In reviews and audits, prioritize correctness, security and data integrity, realistic workload, test adequacy, performance and then simplicity. Trace connected paths beyond the diff; substantiate findings with concrete evidence, impact and the smallest sound fix. Do not cap or omit material findings or reduce required audit coverage.
+- Record deliberate simplifications with their limits, residual risk and explicit revisit triggers in the existing backlog or engineering decision record; link material decisions in the workflow log. Do not silently defer accepted requirements or introduce a parallel debt ledger.
+- Accepted specifications, architecture, source rights, provenance, temporal integrity, competitive integrity, reproducibility, coach authority, accessibility and mandatory verification take precedence over minimalism. Retain Caveman for communication; preserve the existing agent allocation and milestone-only independent review policy.
+
+## Mandatory design system, Riot static assets and audit style (owner directive, 2026-12-01)
+
+- Every coach-facing UI and presentation task must use the owner-designated [design system folder (legacy Drive name)](https://drive.google.com/drive/folders/10UjAVtIzxInoBjBDL1PeDNyJEBe-QvGJ). Current baseline (WF-043): [Tactical Clarity v0.4 archive](https://drive.google.com/file/d/10Qchet0OSAKyJvXlH1VaevtDA4MLQL2e/view), SHA-256 `83ada92b6b7fd8b3cd46f154b1a7208d2dc537987405487270bfc6d4e939cf87`, plus [Visual First v0.1 product UI](https://drive.google.com/file/d/17z0D8RWF7C_25N0wRzH30QEU9iRuQslJ/view), SHA-256 `c3db66d6e4eefc5b56a2f29838c7e1bc45638421647efc2aa91cdbf1e96a088c`. Both are required; read `VISUAL_FIRST.md` and `DRAFT_WORKSPACE.html` for relevant product screens. Read the relevant `DESIGN.md` section, `tokens.json`, `tokens.css` and `UI_KIT.html` before modifying UI; for presentation/video use `PRESENTATION_AND_VIDEO.md`. Keep a versioned local reference and traceable token/component implementation; use a later owner-approved revision when supplied. If the reference is unavailable, report the blocker rather than inventing a replacement style.
+- Use the v0.4 Oracle Flow Rounded Edition mark (stable master filename, new geometry) and retain the supplied historical outlined lockups in the versioned design source. Use the approved symbol beside live KAIRON RIFT text until the owner supplies the new outlined wordmark. Preserve Oracle Cyan `#00AEEF`, white/light default and dark companion; Poppins Bold 700 primary headings, Inter body, Space Grotesk analytical headings/metrics and IBM Plex Mono clocks. Reuse tokens and shared components, preserve the 4 px spacing grid, responsive layouts, semantic states, accessible interaction and the documented high-contrast title option. The base kit retains a known cyan functional heading contrast exception. Visual First proposes #006A92 functional headings on light surfaces; implement as a documented reviewable candidate, keep brand tokens unchanged, obtain owner review and do not claim WCAG AA. The rounded traced vector also awaits final visual confirmation. No arbitrary redesign or trademark/asset/font-license claim. Design is the visual source of truth; executable API contracts, temporal integrity, coach authority and source rights still govern behavior. The HTML kit is a synthetic reference, not implementation evidence.
+- Visual First: show the game, explain the decision, reveal the evidence. Prioritize game context/turn, labeled portrait rails and searchable pool, visible constraints, candidate preview and server-validated confirmation, then on-demand evidence. Preserve text, keyboard controls, provenance and unknown states. Reference prototypes are fictional; do not import mock legality, role assumptions, local state logic or unsupported features into real modes. See WF-043 implementation handoff.
+- Use official Riot Games [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) for champion catalog and official art. Build reusable champion cards and draft slots; keep labels, side, action order, status, unknowns and reasons. Resolve by stable Riot ID/key and catalog filenames, not guessed names. Refresh the current static catalog using the official versions endpoint; pin the verified version and locale for each snapshot, use the known historical patch for historical analysis, and keep cosmetic fallback separate from rules/model evidence. Use bounded, versioned local caching and graceful offline/missing-image behavior; avoid sending GRID-derived selections or private match context to third parties. Never use the latest catalog as proof of historical availability or event-specific legality. Verify Riot policies, visible required legal notice, and registration/asset/font rights before release. No API keys needed for public Data Dragon static downloads; do not solicit or store credentials for this task.
+- Every independent audit brief must explicitly request the installed Caveman skill (use `/caveman` where supported or load `.agents/skills/caveman/SKILL.md` / the installed skill instructions). Do not assume default activation. Record actual activation or unavailable/fallback status; keep audit output concise but retain all material findings, severity, exact evidence, reproduction, commands, limitations and readiness verdict. Persist normal complete code and English evidence documents. This does not change WF-036: use Junie only for major milestone/prototype audits, not routine fixes.
+
+## Visual Quality Assurance (WF-045)
+
+- For UI work, read the [Visual QA procedure](docs/VISUAL_QA.md) alongside the active Tactical Clarity and Visual First specifications. Review the coach's actual task, truthful state, platform fit, accessibility, product specificity, token fidelity and evidence access. Preserve meaningful analytical density, official art and brand identity.
+- Verify changed screens with existing Playwright/browser checks and comparable permitted screenshots at supported sizes and themes; check keyboard, zoom, contrast, recovery and uncertainty. Record evidence and unverified dimensions; critical defects block readiness regardless of a score. Never invent a score, measured benefit or conformance claim.
+- The pinned Unslop Anything v3.4.0 pilot is advisory. WF-048 did not execute or incorporate the prepared `scripts/check_visual_qa.py` wrapper. Review the WF-045 handoff and WF-047 execution-boundary findings before any local preparation or execution; proceed only with a verified frontend-only, bounded, isolated scan. Otherwise record NOT_RUN and use the manual rubric. No global installation, automatic redesign, new dependency or CI gate. Triage findings against actual code and screens; preserve mandatory checks and narrow justified exceptions.
+
 ## Agent allocation and Junie credit conservation (owner decision, 2026-12-01)
 
 - ChatGPT owns planning, architecture and evidence review. Codex is the default implementation agent for features, routine bug fixes, small refinements and regression checks.
 - Reserve Junie and JetBrains AI credits for independent audits of completed major development milestones and the integrated prototype, including final competition-readiness review. Do not automatically launch Junie for each PR, minor fix, documentation edit or follow-up polish. Any exception requires explicit owner approval; do not invoke a separate CLI session to bypass this allocation.
 - For minor closing changes, use targeted regressions, diff review and proportionate verification instead. Do not waive safety, source-rights or material correctness checks. Escalate material newly discovered risks to the owner; distinguish independent review from implementation-agent verification.
-- PR #3: WF-032 is the completed milestone audit. WF-034 has Codex verification of N1-N3; the separate closing Junie check is not requested under the owner's WF-036 allocation decision. Record it as NOT_RUN, not PASS. Reconcile this policy and WF-035/WF-036 into the local checkout without changing historical evidence. Owner code acceptance, commit, push and merge remain separate decisions.
+- PR #3 is merged; WF-032 is its independent review and the extra N1-N3 review remains NOT_RUN under WF-036. The WF-048 combined milestone awaits owner visual review and one independent audit. Use the WF-052 documentation checkpoint when preparing the audit brief. Code acceptance and publication remain separate owner decisions.
 
 ## Commands available now
 
@@ -102,7 +144,7 @@ Browser checking is `node scripts/check_browser.mjs` after installing the Playwr
 
 ## Mandatory AI workflow log and Google Drive handoff
 
-- **Every AI development agent must maintain `AI_WORKFLOW_LOG.md` continuously.** Read its latest relevant entries at task start. This is the authoritative working evidence journal for the Best AI-Powered Workflow Story award. Update it at each meaningful task/checkpoint (including failures, fixes, review and owner decisions), before declaring completion or handing off. Preserve prior entries; add unique WF IDs and record actual agent/tool, task, input revision, output, checks, limitations, human decision and next step. Mark unmeasured effects `NOT_MEASURED`; distinguish reported from reproduced results.
-- Preserve durable AI-created and AI-modified project artifacts, code, tests and documentation in the owner-designated Google Drive mirror, `Rift Oracle/PycharmProjects/rift-oracle/`, or the appropriate `PycharmProjects/` subfolder for non-repository deliverables. Preserve relative paths and record the branch, revision and uncommitted diff. Compare the existing mirror before writing and verify the resulting files. Keep the working journal and root convenience copy in agreement. Git remains authoritative. Never overwrite a newer or dirty worktree, commit, push or merge without appropriate owner approval. If Drive access is unavailable, supply the permitted files/manifest for handoff, record `DRIVE_SYNC_PENDING`, and do not claim a completed upload.
+- Maintain `AI_WORKFLOW_LOG.md` at each meaningful checkpoint. Preserve earlier entries and assign a unique WF ID. Record the actor, input revision, result, executed checks, limitations, owner decision and next step. Mark unmeasured effects `NOT_MEASURED`.
+- ChatGPT prepares one versioned handoff and reviews the receipt. Codex reconciles the actual checkout and writes the private Drive checkpoint. GitHub holds owner-authorized published revisions. Check versions before writing, preserve stable IDs and verify each destination by SHA-256 readback. Keep an itemized receipt and resume outstanding items. See the [single-writer procedure](docs/AI_WORKFLOW_AND_DRIVE_POLICY.md#10-single-writer-documentation-and-artifact-synchronization-wf-051-owner-approved-2026-12-02).
+
 - Do not sync raw GRID feeds, restricted source derivatives, full private diagnostics, secrets, credentials, license codes, personal IDE state, `.git`, `.local`, `.venv`, dependencies, caches, or runtime databases. Keep licensed data outside the repository and cloud-sync folders. These exclusions override the general artifact-backup rule.
-- Detailed standing owner policy: [AI_WORKFLOW_AND_DRIVE_POLICY.md on Google Drive](https://docs.google.com/document/d/17oTDdTMgFZ-eoZqp082qQZVGTaABvEKT/edit). Durable artifact destination: [PycharmProjects](https://drive.google.com/drive/folders/1w7IsgeX2ECiZdjhJ7QYKanIZL-dw8vDg).

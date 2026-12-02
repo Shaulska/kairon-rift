@@ -9,7 +9,10 @@ export type RiftOracleHttpContract =
   | ReplayCommandRequest
   | CoachResponseRequest
   | WorkspaceSnapshot
-  | FixtureMetadata;
+  | FixtureMetadata
+  | CatalogView
+  | RetrospectiveView
+  | RetrospectiveSeek;
 export type IdempotencyKey = string;
 export type SchemaVersion = '1.0';
 export type ContextHash = string;
@@ -44,6 +47,7 @@ export type ExpectedStateVersion4 = number;
 export type IdempotencyKey5 = string;
 export type SchemaVersion5 = '1.0';
 export type WorkspaceId4 = string;
+export type ExpectedResponseId = string | null;
 export type ExpectedStateVersion5 = number;
 export type IdempotencyKey6 = string;
 export type Response = 'ACKNOWLEDGED' | 'ACCEPTED' | 'DEFERRED' | 'REJECTED';
@@ -187,6 +191,7 @@ export type ExecutionStatus = 'UNKNOWN';
 export type Goal = string;
 export type Kind8 = 'OBSERVATION' | 'CHECK' | 'ACTION_OPTION' | 'PLAN_REVISION';
 export type LatestGameMs = number | null;
+export type LatestResponseId = string | null;
 export type Lifecycle1 = 'PROPOSED' | 'ACTIVE' | 'SUPERSEDED' | 'EXPIRED' | 'REVOKED';
 export type ReasonCodes1 = string[];
 export type RecommendationId = string;
@@ -297,6 +302,52 @@ export type Label6 = string;
 export type SchemaVersion13 = '1.0';
 export type Synthetic2 = true;
 export type Teams1 = TeamView[];
+export type Id = string;
+export type ImageUrl = string;
+export type Key = string;
+export type Name3 = string;
+export type Champions1 = CatalogChampion[];
+export type CheckedAt = string | null;
+export type Locale = string;
+export type Scope = 'current' | 'historical';
+export type Status2 = 'ready' | 'stale' | 'unavailable' | 'unknown_patch';
+export type Version = string | null;
+export type Availability = 'VIRTUAL_FILE_ORDER';
+export type CheckpointCount = number;
+export type ContextHash2 = string;
+export type Cursor = number;
+export type Checkpoint = 'Opening draft' | 'Completed draft' | 'In game' | 'Map review';
+export type ClockSeconds = number | null;
+export type Champion = string;
+export type Kind10 = 'pick' | 'ban';
+export type Sequence = number;
+export type Side = 'blue' | 'red';
+export type Team = string;
+export type Draft = ObservedDraftAction[];
+export type FileLine = number;
+export type MapNumber = number;
+export type Phase = 'PREGAME' | 'IN_GAME' | 'FINISHED' | 'UNKNOWN';
+export type PreviousMapDraft = ObservedDraftAction[];
+export type Name4 = string | null;
+export type ObservedMoney = number | null;
+export type Side1 = ('blue' | 'red') | null;
+export type Teams2 = ObservedTeam[];
+export type Winner = string | null;
+export type Generation = number;
+export type OfficialPool = 'ABSTAIN_RULES_AND_UNIVERSE_UNVERIFIED';
+export type Perspective1 = 'RETROSPECTIVE_OBSERVER';
+export type SchemaVersion14 = '1.0';
+export type SessionId1 = string;
+export type SourceFileSha256 = string;
+export type SourceRevision = string;
+export type TeamVisibility = 'UNVERIFIED';
+export type Version1 = number;
+export type Command1 = 'seek' | 'reset';
+export type ContextHash3 = string;
+export type Cursor1 = number;
+export type ExpectedVersion = number;
+export type IdempotencyKey7 = string;
+export type SchemaVersion15 = '1.0';
 
 export interface CreateWorkspaceRequest {
   idempotency_key: IdempotencyKey;
@@ -356,6 +407,7 @@ export interface ReplayCommandRequest {
 }
 export interface CoachResponseRequest {
   context_ref: ContextReference;
+  expected_response_id?: ExpectedResponseId;
   expected_state_version: ExpectedStateVersion5;
   idempotency_key: IdempotencyKey6;
   response: Response;
@@ -561,6 +613,7 @@ export interface RecommendationView {
   goal: Goal;
   kind: Kind8;
   latest_game_ms: LatestGameMs;
+  latest_response_id?: LatestResponseId;
   lifecycle: Lifecycle1;
   reason_codes: ReasonCodes1;
   recommendation_id: RecommendationId;
@@ -718,4 +771,65 @@ export interface FixtureMetadata {
 export interface FixtureChampion {
   champion_id: ChampionId3;
   name: Name2;
+}
+export interface CatalogView {
+  champions: Champions1;
+  checked_at: CheckedAt;
+  locale: Locale;
+  scope: Scope;
+  status: Status2;
+  version: Version;
+}
+export interface CatalogChampion {
+  id: Id;
+  image_url: ImageUrl;
+  key: Key;
+  name: Name3;
+}
+export interface RetrospectiveView {
+  availability: Availability;
+  checkpoint_count: CheckpointCount;
+  context_hash: ContextHash2;
+  cursor: Cursor;
+  frame: RetrospectiveFrame;
+  generation: Generation;
+  official_pool: OfficialPool;
+  perspective: Perspective1;
+  schema_version: SchemaVersion14;
+  session_id: SessionId1;
+  source_file_sha256: SourceFileSha256;
+  source_revision: SourceRevision;
+  team_visibility: TeamVisibility;
+  version: Version1;
+}
+export interface RetrospectiveFrame {
+  checkpoint: Checkpoint;
+  clock_seconds: ClockSeconds;
+  draft: Draft;
+  file_line: FileLine;
+  map_number: MapNumber;
+  phase: Phase;
+  previous_map_draft: PreviousMapDraft;
+  teams: Teams2;
+  winner: Winner;
+}
+export interface ObservedDraftAction {
+  champion: Champion;
+  kind: Kind10;
+  sequence: Sequence;
+  side: Side;
+  team: Team;
+}
+export interface ObservedTeam {
+  name: Name4;
+  observed_money: ObservedMoney;
+  side: Side1;
+}
+export interface RetrospectiveSeek {
+  command: Command1;
+  context_hash: ContextHash3;
+  cursor: Cursor1;
+  expected_version: ExpectedVersion;
+  idempotency_key: IdempotencyKey7;
+  schema_version: SchemaVersion15;
 }

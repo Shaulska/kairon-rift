@@ -1,0 +1,83 @@
+"""Local retrospective sessions persist cursor receipts only. Frames stay in memory."""
+from uuid import uuid4
+
+from fastapi import APIRouter
+
+from .adapters.grid.coaching import CoachingScenario
+from .domain import DomainError, digest
+from .http_models import CreateWorkspaceRequest, RetrospectiveSeek, RetrospectiveView
+from .store import Store
+
+
+def observer_routes(store: Store, scenario: CoachingScenario | None, unavailable_reason: str):
+    router = APIRouter(prefix="/v1/retrospective/sessions")
+    admission = digest([scenario.revision, scenario.file_sha256, [f.model_dump() for f in scenario.frames]]) if scenario else None
+
+    def available():
+        if scenario is None:
+            raise DomainError("SCENARIO_UNAVAILABLE", unavailable_reason, 503,
+                              "Open the local retrospective using the documented startup command.")
+
+    def view(session, version, generation, cursor):
+        frame = scenario.frames[cursor]
+        return RetrospectiveView(schema_version="1.0", session_id=session, version=version, generation=generation,
+            cursor=cursor, checkpoint_count=len(scenario.frames), source_revision=scenario.revision,
+            source_file_sha256=scenario.file_sha256, perspective="RETROSPECTIVE_OBSERVER", team_visibility="UNVERIFIED",
+            availability="VIRTUAL_FILE_ORDER", official_pool="ABSTAIN_RULES_AND_UNIVERSE_UNVERIFIED",
+            context_hash=digest([scenario.revision, scenario.file_sha256, session, version, generation, frame.model_dump()]),
+            frame=frame)
+
+    def session_row(db, session, *, lock=False):
+        query = "SELECT admission FROM rift_observer_sessions WHERE id=%s"
+        row = db.execute(query + (" FOR UPDATE" if lock else ""), (session,)).fetchone()
+        if not row:
+            raise DomainError("NOT_FOUND", "Observer session does not exist.", 404)
+        if row[0] != admission:
+            raise DomainError("SOURCE_CHANGED", "This session belongs to a different scenario revision.", 409,
+                              "Start a new retrospective session.")
+
+    def latest(db, session):
+        row = db.execute("SELECT version,generation,cursor FROM rift_observer_commands WHERE session_id=%s "
+                         "ORDER BY version DESC LIMIT 1", (session,)).fetchone()
+        return view(session, *(row or (0, 0, 0)))
+
+    @router.post("", response_model=RetrospectiveView, status_code=201)
+    def start(body: CreateWorkspaceRequest):
+        available()
+        with store.connect() as db:
+            row = db.execute("INSERT INTO rift_observer_sessions (id,admission,creation_key) VALUES (%s,%s,%s) "
+                             "ON CONFLICT (admission,creation_key) DO UPDATE SET creation_key=EXCLUDED.creation_key "
+                             "RETURNING id", (uuid4().hex, admission, body.idempotency_key)).fetchone()
+            return view(row[0], 0, 0, 0)
+
+    @router.get("/{session}", response_model=RetrospectiveView)
+    def read(session: str):
+        available()
+        with store.connect() as db:
+            session_row(db, session)
+            return latest(db, session)
+
+    @router.post("/{session}", response_model=RetrospectiveView)
+    def seek(session: str, body: RetrospectiveSeek):
+        available()
+        with store.connect() as db:
+            session_row(db, session, lock=True)
+            prior = db.execute("SELECT version,generation,cursor,request_hash FROM rift_observer_commands "
+                               "WHERE session_id=%s AND command_key=%s", (session, body.idempotency_key)).fetchone()
+            fingerprint = digest(body.model_dump())
+            if prior:
+                if prior[3] != fingerprint:
+                    raise DomainError("IDEMPOTENCY_CONFLICT", "This key already identifies another command.", 409)
+                return view(session, *prior[:3])
+            current = latest(db, session)
+            if body.expected_version != current.version or body.context_hash != current.context_hash:
+                raise DomainError("STALE_CONTEXT", "The observer cursor changed. Refresh this session.", 409)
+            if body.cursor >= len(scenario.frames):
+                raise DomainError("INVALID_CUTOFF", "Choose a checkpoint within this scenario.")
+            version = current.version + 1
+            generation = current.generation + int(body.cursor < current.cursor or body.command == "reset")
+            db.execute("INSERT INTO rift_observer_commands "
+                       "(session_id,version,generation,cursor,command_key,request_hash) VALUES (%s,%s,%s,%s,%s,%s)",
+                       (session, version, generation, body.cursor, body.idempotency_key, fingerprint))
+            return view(session, version, generation, body.cursor)
+    return router

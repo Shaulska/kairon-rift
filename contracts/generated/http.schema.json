@@ -191,6 +191,104 @@
       "title": "CandidateAction",
       "type": "object"
     },
+    "CatalogChampion": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "image_url": {
+          "title": "Image Url",
+          "type": "string"
+        },
+        "key": {
+          "pattern": "^[1-9][0-9]{0,9}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "name",
+        "image_url"
+      ],
+      "title": "CatalogChampion",
+      "type": "object"
+    },
+    "CatalogView": {
+      "additionalProperties": false,
+      "properties": {
+        "champions": {
+          "items": {
+            "$ref": "#/$defs/CatalogChampion"
+          },
+          "title": "Champions",
+          "type": "array"
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checked At"
+        },
+        "locale": {
+          "title": "Locale",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "current",
+            "historical"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "stale",
+            "unavailable",
+            "unknown_patch"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        }
+      },
+      "required": [
+        "scope",
+        "status",
+        "version",
+        "locale",
+        "checked_at",
+        "champions"
+      ],
+      "title": "CatalogView",
+      "type": "object"
+    },
     "CategoricalEstimate": {
       "additionalProperties": false,
       "properties": {
@@ -284,6 +382,21 @@
       "properties": {
         "context_ref": {
           "$ref": "#/$defs/ContextReference"
+        },
+        "expected_response_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Response Id"
         },
         "expected_state_version": {
           "minimum": 0,
@@ -1450,6 +1563,98 @@
       "title": "ObservedBoolean",
       "type": "object"
     },
+    "ObservedDraftAction": {
+      "additionalProperties": false,
+      "properties": {
+        "champion": {
+          "title": "Champion",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "pick",
+            "ban"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "side": {
+          "enum": [
+            "blue",
+            "red"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "team": {
+          "title": "Team",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sequence",
+        "kind",
+        "team",
+        "side",
+        "champion"
+      ],
+      "title": "ObservedDraftAction",
+      "type": "object"
+    },
+    "ObservedTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "observed_money": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed Money"
+        },
+        "side": {
+          "anyOf": [
+            {
+              "enum": [
+                "blue",
+                "red"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Side"
+        }
+      },
+      "required": [
+        "name",
+        "side",
+        "observed_money"
+      ],
+      "title": "ObservedTeam",
+      "type": "object"
+    },
     "Perspective": {
       "additionalProperties": false,
       "properties": {
@@ -1967,6 +2172,21 @@
           ],
           "title": "Latest Game Ms"
         },
+        "latest_response_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Response Id"
+        },
         "lifecycle": {
           "enum": [
             "PROPOSED",
@@ -2189,6 +2409,236 @@
         "outcome_available"
       ],
       "title": "ReplayView",
+      "type": "object"
+    },
+    "RetrospectiveFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "checkpoint": {
+          "enum": [
+            "Opening draft",
+            "Completed draft",
+            "In game",
+            "Map review"
+          ],
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "clock_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Clock Seconds"
+        },
+        "draft": {
+          "items": {
+            "$ref": "#/$defs/ObservedDraftAction"
+          },
+          "title": "Draft",
+          "type": "array"
+        },
+        "file_line": {
+          "minimum": 1,
+          "title": "File Line",
+          "type": "integer"
+        },
+        "map_number": {
+          "minimum": 1,
+          "title": "Map Number",
+          "type": "integer"
+        },
+        "phase": {
+          "enum": [
+            "PREGAME",
+            "IN_GAME",
+            "FINISHED",
+            "UNKNOWN"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "previous_map_draft": {
+          "items": {
+            "$ref": "#/$defs/ObservedDraftAction"
+          },
+          "title": "Previous Map Draft",
+          "type": "array"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/ObservedTeam"
+          },
+          "title": "Teams",
+          "type": "array"
+        },
+        "winner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Winner"
+        }
+      },
+      "required": [
+        "map_number",
+        "checkpoint",
+        "file_line",
+        "clock_seconds",
+        "phase",
+        "teams",
+        "draft",
+        "previous_map_draft",
+        "winner"
+      ],
+      "title": "RetrospectiveFrame",
+      "type": "object"
+    },
+    "RetrospectiveSeek": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "enum": [
+            "seek",
+            "reset"
+          ],
+          "title": "Command",
+          "type": "string"
+        },
+        "context_hash": {
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 0,
+          "title": "Cursor",
+          "type": "integer"
+        },
+        "expected_version": {
+          "minimum": 0,
+          "title": "Expected Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "expected_version",
+        "context_hash",
+        "idempotency_key",
+        "command",
+        "cursor"
+      ],
+      "title": "RetrospectiveSeek",
+      "type": "object"
+    },
+    "RetrospectiveView": {
+      "additionalProperties": false,
+      "properties": {
+        "availability": {
+          "const": "VIRTUAL_FILE_ORDER",
+          "title": "Availability",
+          "type": "string"
+        },
+        "checkpoint_count": {
+          "minimum": 1,
+          "title": "Checkpoint Count",
+          "type": "integer"
+        },
+        "context_hash": {
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 0,
+          "title": "Cursor",
+          "type": "integer"
+        },
+        "frame": {
+          "$ref": "#/$defs/RetrospectiveFrame"
+        },
+        "generation": {
+          "minimum": 0,
+          "title": "Generation",
+          "type": "integer"
+        },
+        "official_pool": {
+          "const": "ABSTAIN_RULES_AND_UNIVERSE_UNVERIFIED",
+          "title": "Official Pool",
+          "type": "string"
+        },
+        "perspective": {
+          "const": "RETROSPECTIVE_OBSERVER",
+          "title": "Perspective",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "session_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "source_file_sha256": {
+          "title": "Source File Sha256",
+          "type": "string"
+        },
+        "source_revision": {
+          "title": "Source Revision",
+          "type": "string"
+        },
+        "team_visibility": {
+          "const": "UNVERIFIED",
+          "title": "Team Visibility",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 0,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "session_id",
+        "generation",
+        "version",
+        "cursor",
+        "checkpoint_count",
+        "source_revision",
+        "source_file_sha256",
+        "context_hash",
+        "availability",
+        "perspective",
+        "team_visibility",
+        "official_pool",
+        "frame"
+      ],
+      "title": "RetrospectiveView",
       "type": "object"
     },
     "RevealedEventView": {
@@ -2993,6 +3443,15 @@
     },
     {
       "$ref": "#/$defs/FixtureMetadata"
+    },
+    {
+      "$ref": "#/$defs/CatalogView"
+    },
+    {
+      "$ref": "#/$defs/RetrospectiveView"
+    },
+    {
+      "$ref": "#/$defs/RetrospectiveSeek"
     }
   ],
   "title": "RiftOracleHttpContract"

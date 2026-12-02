@@ -10,13 +10,17 @@ E01, E02 and E03 have working artifacts. E04–E09 have an integrated, verified 
 
 Remaining E04–E09 work includes official ruleset and role-feasibility coverage, arbitrary event ingestion and late corrections, branch forks, asynchronous work, richer plan comparison, additional user/permission states, and real coaching scenarios. E10 now has a completed bounded source milestone: verified external acquisition, full metadata inventory, three complete structural profiles and a strict staging adapter. [GRID_ADAPTER](GRID_ADAPTER.md) and the [audit report](audits/GRID_LOL_AUDIT_2026_11_30.md) define the exact scope. This does not close every semantic admission check in DATA_AUDIT. E11 research remains open. WF-026 records the first local E12 Air/Codex session. Human review is pending.
 
-PR #3 reached local review after replaying three pinned feeds, including the restart fragment and 67 same-segment purchase reversals. The coaching workflow still consumes synthetic data. [Reconstruction evidence](GRID_RECONSTRUCTION.md)
+Private PR #3 merged at `b38e56f` after the WF-032 audit, WF-034 closure and WF-037 owner acceptance. WF-038 verified the merged tree. The extra Junie check is NOT_RUN under WF-036. [Reconstruction evidence](GRID_RECONSTRUCTION.md)
 
-Junie's WF-032 re-review found the WF-030 corrections ready for owner review. WF-034 addresses the three Low findings. WF-037 records owner acceptance and authorization for private publication. The additional Junie check is NOT_RUN under WF-036. After verifying the merge, check participant identity, draft chronology, disclosure cutoffs and inventory updates for one retrospective coaching scenario. E04 still requires the applicable tournament rules and patch-specific legal champion universe.
+### E04/E05/E10 local observer slice
 
-### E05/E10 follow-up — snapshot cost before larger-scale integration
+The local candidate admits descriptive draft, replay, review and observed next-map comparison for two consecutive maps. The official pool remains blocked on dated tournament rules, patch roster and exceptions. Review the eight coach cutoffs and the separation from the custom synthetic rehearsal before any publication of the coaching branch. [Coverage and verification](SOURCE_BACKED_COACHING.md)
 
-Profile one bounded retrospective replay with growing state and purchase history at the intended snapshot cadence. Junie’s single fictional WF-032 run with a snapshot after every envelope took 10.8679 seconds for 4,000 purchases. Separate apply, state-size validation and snapshot time, and measure peak memory and retained snapshot bytes across input sizes and cadences. Before larger-scale integration, agree on explicit limits for snapshot frequency, latency and memory, then check the chosen workload against them. Any snapshot architecture change belongs to that milestone.
+WF-053 measured one local catalog edition (`16.23.1/en_US`), 173 portraits, 4,866,217 PNG bytes and a 5,058,560-byte SQLite file. Refresh bounds an edition to 512 champions and 256 KiB per portrait. Each distinct build and locale retains its own edition without eviction. Before adding scheduled refreshes or a second supported locale, measure retained bytes across builds and define a retention budget that preserves pinned historical reads.
+
+The observer retains eight frames in memory for the admitted scenario. PostgreSQL retains one session row per new admission/creation key and one command row per successful new seek/reset key, including repeated visits to one cutoff. Exact retries reuse the stored row. Before supporting shared or long-running sessions, measure command rows, storage and restore latency over the expected session lifetime and define a retention policy that preserves receipt replay.
+
+WF-039 measures the selected four-frame cadence per map, including reducer apply, state-size validation, snapshots, peak traced memory and retained projection bytes. Larger workloads still need explicit budgets and measurements. Junie's WF-032 fictional snapshot-after-every-envelope test took 10.8679 seconds for 4,000 purchases. That workload has a different state shape and cadence.
 
 ## Task definitions and full acceptance scope
 
@@ -37,18 +41,18 @@ Profile one bounded retrospective replay with growing state and purchase history
 
 ## Task handoff template
 
-Use this shape for an issue or agent assignment. Fill it in English.
+Write the assignment as standalone English text. Follow the [Stateless Agent Workflow](AI_WORKFLOW_AND_DRIVE_POLICY.md#11-stateless-agent-workflow).
 
 ```text
 Task ID and outcome:
 Owned paths:
 Relevant contracts and versions:
-Inputs and dependencies:
+Exact source paths or private URLs, dependencies and required revisions or hashes:
 Expected behavior and failure cases:
 Acceptance IDs or fixture checkpoints:
 Commands to execute (only if implemented):
 Evidence to retain:
-Explicit exclusions:
+Authorization boundaries, approvals required and explicit exclusions:
 ```
 
 Read the relevant acceptance catalog before implementing its behavior. Keep fixture IDs and test names stable, and add a case when a new behavior is introduced. Record successful checks only after execution.

@@ -1,12 +1,12 @@
 # Hackathon Scope & Demonstration Readiness
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
 
 **Status:** competition-readiness design specification. Application and research are unverified; the criteria below are not a completion report. Scope defines alignment, demonstration route and evidence. [PRODUCT_VISION.md](PRODUCT_VISION.md) and [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md) retain the full concept.
 
 ## 1. Purpose and document boundary
 
-Rift Oracle is a broad adaptive strategy system. Its competition demonstration must make its value to a Cloud9 coach verifiable: how history and draft form series intent, how observations change action conditions, and how a completed map refines the next plan. Replay, timing, review and Research Lab support this cycle and remain part of the product.
+Kairon Rift is a broad adaptive strategy system. Its competition demonstration must make its value to a Cloud9 coach verifiable: how history and draft form series intent, how observations change action conditions, and how a completed map refines the next plan. Replay, timing, review and Research Lab support this cycle and remain part of the product.
 
 Published conditions permit an entrant's own professional coaching/analytics innovation. We interpret that as permitting a broad product with explicit category alignment; this is our reading of the text, not an organizer ruling. Demonstration planning selects evidence order and the readiness level of each claim. It does not impose an architectural ceiling or prohibit further functions.
 
@@ -29,11 +29,11 @@ These are official primary sources. Check remaining eligibility and rights condi
 
 **Development setup clarification, 2026-11-30.** The owner requested a private repository during development and English-only repository content. Public visibility and an appropriate open-source license are submission release gates, not claims about the current repository. At least one qualifying JetBrains tool is required; using every tool or a specific IDE is not required. The selected practical workflow is described in [JETBRAINS_WORKFLOW.md](JETBRAINS_WORKFLOW.md).
 
-## 3. Rift Oracle alignment matrix
+## 3. Kairon Rift alignment matrix
 
 This table is our design interpretation and evidence plan, not additional organizer requirements.
 
-| Connection | What Rift Oracle demonstrates | Evidence to obtain | Current state |
+| Connection | What Kairon Rift demonstrates | Evidence to obtain | Current state |
 |---|---|---|---|
 | C02 → P01/P02 | Opponent preparation considering the team's own capabilities | Selected workspace, reproducible tendency, filters and evidence | Specification |
 | C02 → P03/P04 | Concrete draft decision and series consequences | Working pick/ban, legality check, branch comparison, next-map pool | Specification |
@@ -123,7 +123,7 @@ Editing may fit the duration, but must not conceal manual data substitution or s
 
 ## 9. Submission materials plan
 
-| Rift Oracle material | Content | Readiness evidence |
+| Kairon Rift material | Content | Readiness evidence |
 |---|---|---|
 | Repository/release | Source, license for original code, authorized assets, instructions, dependencies | Startup verified from the published state |
 | Demo/build | Coherent demonstration workspace and judge-accessible role | Link opens; scenario runs without developer secrets |
@@ -132,7 +132,7 @@ Editing may fit the duration, but must not conceal manual data substitution or s
 | Main video | Section 8 route with English explanation/translation | Duration/access/release consistency checked |
 | AI workflow story | Selected supported journal episodes | Separate direct URL and actual tooling artifacts |
 
-For existing Rift Oracle code, establish the initial state and substantial C01 changes. This documentation phase did not audit an existing application. Competition development is evidenced by concrete working-application changes and their verification.
+For existing Kairon Rift code, establish the initial state and substantial C01 changes. This documentation phase did not audit an existing application. Competition development is evidenced by concrete working-application changes and their verification.
 
 ## 10. Submission and quality risks
 

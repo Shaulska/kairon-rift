@@ -1,5 +1,7 @@
 /** Exercise the connected coaching workflow against a real local API and database. */
 import assert from 'node:assert/strict';
+import { runDraftChecks } from './check_draft_ui.mjs';
+import { checkVisualWorkspace } from './check_visual_workspace.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
@@ -11,10 +13,12 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const requireFrontend = createRequire(path.join(root, 'frontend/package.json'));
-const artifacts = path.join(root, '.test-artifacts');
+const artifacts = path.join(root, '.test-artifacts', process.argv.includes('--wf043-evidence')
+  ? (process.argv.includes('--source-coaching') ? 'visual-first-source' : 'visual-first-default') : '');
 await mkdir(artifacts, { recursive: true });
 const reportPath = path.join(artifacts, 'browser-check.json');
 const checks = [];
+const sourceCoaching = process.argv.includes("--source-coaching");
 // Replace an earlier PASS before any setup operation that might fail.
 await writeFile(reportPath, JSON.stringify({ status: 'RUNNING', checks }, null, 2) + '\n');
 const python = process.env.RIFT_PYTHON ?? path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -101,7 +105,7 @@ async function stopServer() {
 }
 
 async function ready() {
-  const deadline = Date.now() + 20000;
+  const deadline = Date.now() + (sourceCoaching ? 90000 : 20000);
   while (Date.now() < deadline) {
     if (serverError) throw serverError;
     if (!serverIsRunning()) throw new Error(`Owned application exited before startup. See .test-artifacts/browser-server.log (exit ${server.exitCode}, signal ${server.signalCode}).`);
@@ -131,7 +135,7 @@ try {
   base = `http://127.0.0.1:${port}`;
   databaseDirectory = await mkdtemp(path.join(artifacts, 'browser-postgres-'));
   log = createWriteStream(path.join(artifacts, 'browser-server.log'));
-  server = spawn(python, ['scripts/dev.py', '--port', String(port), '--data-dir', databaseDirectory], {
+  server = spawn(python, ['scripts/dev.py', '--port', String(port), '--data-dir', databaseDirectory, ...(sourceCoaching ? ['--source-coaching'] : [])], {
     cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, RIFT_DATABASE_URL: '' },
   });
   serverClosedPromise = new Promise(resolve => server.once('close', () => { serverClosed = true; resolve(); }));
@@ -151,9 +155,9 @@ try {
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
-  async function capture(filename) {
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: path.join(artifacts, filename), fullPage: true });
+  async function capture(filename, fullPage = true, fromTop = true) {
+    if (fromTop) await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(artifacts, filename), fullPage });
   }
   const scriptErrors = [];
   page.on('pageerror', error => scriptErrors.push(error.message));
@@ -169,11 +173,34 @@ try {
     assert.equal(response.status, 200);
     return response.json();
   }
+  const denied = await browser.newContext();
+  try {
+    await denied.addInitScript(() => {
+      for (const name of ['localStorage', 'sessionStorage']) {
+        Object.defineProperty(window, name, { get() { throw new DOMException('Storage disabled', 'SecurityError'); } });
+      }
+    });
+    const tab = await denied.newPage();
+    await tab.goto(base);
+    await tab.getByRole('button', { name: 'Create synthetic series' }).click();
+    await tab.getByRole('group', { name: 'Draft champions' }).getByRole('button').first().click();
+    await tab.getByRole('button', { name: 'Confirm ban', exact: true }).click();
+    const rail = tab.getByRole('region', { name: 'Blue rail' });
+    await expect(rail).toContainText('Champion 01');
+    await tab.getByRole('button', { name: 'Refresh workspace' }).click();
+    await expect(rail).toContainText('Champion 01');
+    await expect(tab.getByRole('alert')).toHaveCount(0);
+    checks.push('Storage denied: created, confirmed and refreshed the in-memory workspace');
+  } finally {
+    await denied.close();
+  }
   const first = await snapshot();
   assert.equal(first.draft.draft_version, 0);
   assert.equal(first.model_result.estimate, null);
   checks.push('Workspace creation and explicit unavailable forecast');
-  await capture('draft-desktop.png');
+  const draftChecks = { page, expect, assert, snapshot, capture, checks, base };
+  await runDraftChecks(draftChecks);
+  await checkVisualWorkspace({ ...draftChecks, verifyCached: process.argv.includes('--verify-cached-catalog') });
 
   await page.getByRole('button', { name: 'Fill legal fixture draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
@@ -190,7 +217,9 @@ try {
 
   await page.getByRole('button', { name: 'Seek to 09:00', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Accept option', exact: true })).toBeVisible();
+  const responseCommand = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname.endsWith('/responses'));
   await page.getByRole('button', { name: 'Accept option', exact: true }).click();
+  assert.equal((await responseCommand).postDataJSON().expected_response_id, null);
   await expect(page.getByRole('button', { name: 'Accept option', exact: true })).toHaveCount(0);
   let state = await snapshot();
   const option = state.recommendations.find(item => item.kind === 'ACTION_OPTION' && item.lifecycle === 'ACTIVE');
@@ -279,6 +308,145 @@ try {
   }
   assert.deepEqual(scriptErrors, []);
   checks.push('Tablet/mobile widths have no document overflow and no browser script errors');
+  // Observe local UI structure only. No screenshots, traces or source strings in reports.
+  let observerStep = "open session";
+  try {
+    // Install before navigation. Block external requests even if a regression adds one.
+    let externalRequests = 0;
+    let catalogRequests = 0;
+    let unexpectedWrites = 0;
+    await context.route('**/*', async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== base) {
+        externalRequests++;
+        await route.abort();
+        return;
+      }
+      if (url.pathname.startsWith('/v1/catalog/')) catalogRequests++;
+      if (request.method() !== 'GET' && request.method() !== 'HEAD') {
+        const createsSession = url.pathname === '/v1/retrospective/sessions';
+        const movesCursor = /^\/v1\/retrospective\/sessions\/[a-z0-9]+$/.test(url.pathname)
+          && ['seek', 'reset'].includes(request.postDataJSON()?.command);
+        if (request.method() !== 'POST' || (!createsSession && !movesCursor)) {
+          unexpectedWrites++;
+          await route.abort();
+          return;
+        }
+      }
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('link', { name: 'Source-backed review' }).click();
+    await page.getByRole('button', { name: 'Open local retrospective' }).click();
+    if (sourceCoaching) {
+      const cutoff = page.getByLabel('Replay cutoff', { exact: true });
+      const observer = page.locator('.review-observer');
+      const actions = observer.locator('[data-draft-action]');
+      const result = observer.locator('.observer-result');
+      const comparison = observer.getByRole('table', { name: 'Draft comparison by observed action order' });
+      const generation = () => observer.locator('[data-generation]').getAttribute('data-generation').then(Number);
+      const assertHistoricalFallback = async () => {
+        assert.equal(await observer.locator('[data-draft-action] img, tbody img').count(), 0);
+        assert.equal(await observer.locator('[data-draft-action] button, tbody button').count(), 0);
+        assert.equal(await actions.getByRole('img', { name: /historical portrait unavailable/i }).count(), await actions.count());
+        assert.equal(await observer.getByRole('button', { name: /confirm (?:pick|ban)|lock draft|activate plan/i }).count(), 0);
+        await expect(observer.getByText('Read-only observer', { exact: true })).toBeVisible();
+      };
+      observerStep = "opening disclosure";
+      await expect(actions).toHaveCount(1);
+      await expect(result).toHaveCount(0);
+      await assertHistoricalFallback();
+      observerStep = "completed draft";
+      await cutoff.selectOption('1');
+      await expect(actions).toHaveCount(20);
+      for (const side of ['blue', 'red']) {
+        await expect(observer.locator(`[data-team-side="${side}"]`).getByText(`${side} side`, { exact: false })).toHaveCount(1);
+        for (const kind of ['pick', 'ban']) {
+          const group = observer.locator(`[data-draft-action][data-side="${side}"][data-kind="${kind}"]`);
+          await expect(group).toHaveCount(5);
+          assert.equal(await group.evaluateAll((elements, expectedKind) =>
+            elements.every(element => element.textContent.toLowerCase().includes(expectedKind)), kind), true);
+        }
+      }
+      observerStep = "map review";
+      await cutoff.selectOption('3');
+      await expect(result).toHaveCount(1);
+      const initialGeneration = await generation();
+      observerStep = "rewind";
+      await cutoff.selectOption('2');
+      await expect(result).toHaveCount(0);
+      assert.equal(await generation(), initialGeneration + 1);
+      observerStep = "opening comparison";
+      await cutoff.selectOption('4');
+      await expect(actions).toHaveCount(1);
+      await expect(result).toHaveCount(0);
+      await expect(comparison.locator('tbody tr')).toHaveCount(20);
+      await expect(comparison.getByRole('cell', { name: 'Not yet observed', exact: true })).toHaveCount(19);
+      await assertHistoricalFallback();
+      // Compare inside the browser and return only a boolean to the test process.
+      const priorCells = comparison.locator('tbody tr td:first-of-type');
+      await priorCells.evaluateAll(cells => {
+        window.__priorComparison = cells.map(cell => cell.textContent);
+      });
+      observerStep = "comparison after seek";
+      await cutoff.selectOption('7');
+      await expect(result).toHaveCount(1);
+      await expect(actions).toHaveCount(20);
+      assert.equal(await priorCells.evaluateAll(cells => {
+        const same = cells.length === window.__priorComparison.length
+          && cells.every((cell, i) => cell.textContent === window.__priorComparison[i]);
+        delete window.__priorComparison;
+        return same;
+      }), true);
+      await expect(observer.getByRole('button', { name: 'Next checkpoint' })).toBeDisabled();
+      observerStep = "responsive review";
+      for (const width of [1440, 1280, 1024, 768, 390, 360]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+      }
+      observerStep = "reset";
+      await observer.getByRole('button', { name: 'Reset replay' }).click();
+      await expect(cutoff).toHaveValue('0');
+      await expect(actions).toHaveCount(1);
+      await expect(result).toHaveCount(0);
+      await expect(comparison).toHaveCount(0);
+      assert.equal(await generation(), initialGeneration + 2);
+      observerStep = "restore";
+      await page.reload();
+      await expect(cutoff).toHaveValue('0');
+      await expect(actions).toHaveCount(1);
+      assert.equal(await generation(), initialGeneration + 2);
+      observerStep = "cutoff and admission recovery";
+      const commandPath = '**/v1/retrospective/sessions/*';
+      for (const [code, message, recovery] of [
+        ['STALE_CONTEXT', 'The replay cutoff changed.', 'Refresh session'],
+        ['SOURCE_CHANGED', 'The admitted scenario changed.', 'Start new observer session'],
+      ]) {
+        await page.route(commandPath, route => route.fulfill({ status: 409, json: { error: { code } } }), { times: 1 });
+        await observer.getByRole('button', { name: 'Next checkpoint' }).click();
+        const alert = page.getByRole('alert');
+        await expect(alert).toContainText(message);
+        await expect(cutoff).toBeDisabled();
+        await alert.getByRole('button', { name: recovery, exact: true }).click();
+        await expect(alert).toHaveCount(0);
+        await expect(cutoff).toBeEnabled();
+        await expect(cutoff).toHaveValue('0');
+      }
+      checks.push('Distinct cutoff refresh and changed-admission recovery, both return to a confirmed observer session');
+      checks.push('Read-only local observer shows observed picks, bans and prior turns; historical placeholders, rewind, reset and restore preserve disclosure');
+    } else {
+      await page.getByRole('alert').waitFor();
+      checks.push('Disabled retrospective gives a local admission notice');
+    }
+    observerStep = "request boundary";
+    assert.equal(externalRequests, 0);
+    assert.equal(catalogRequests, 0);
+    assert.equal(unexpectedWrites, 0);
+    assert.equal(scriptErrors.length, 0);
+  } catch {
+    throw new Error(`Local retrospective browser regression failed at ${observerStep}; match contents withheld.`);
+  }
   if (!serverIsRunning()) throw new Error('The owned API server stopped during the browser workflow.');
   report = { status: 'PASS', browser: browser.version(), checks, workspace_id: workspaceId };
 } catch (error) {

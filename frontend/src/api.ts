@@ -12,10 +12,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request(
+async function requestData(
   path: string,
   body?: Record<string, unknown>,
-): Promise<WorkspaceSnapshot> {
+  signal?: AbortSignal,
+) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 20000);
   try {
@@ -23,7 +24,9 @@ async function request(
       method: body ? "POST" : "GET",
       headers: { "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
+      signal: signal
+        ? AbortSignal.any([signal, controller.signal])
+        : controller.signal,
       cache: "no-store",
     });
     const data = await response.json().catch(() => null);
@@ -36,19 +39,7 @@ async function request(
         data?.error?.recovery_hint ?? null,
       );
     }
-    if (
-      !data ||
-      data.synthetic !== true ||
-      typeof data.workspace_id !== "string" ||
-      !data.context_ref
-    ) {
-      throw new ApiError(
-        "The server returned an incompatible workspace. Refresh after checking the backend version.",
-        "INVALID_RESPONSE",
-        0,
-      );
-    }
-    return data as WorkspaceSnapshot;
+    return data;
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new ApiError(
@@ -59,6 +50,40 @@ async function request(
   } finally {
     window.clearTimeout(timeout);
   }
+}
+
+async function request(
+  path: string,
+  body?: Record<string, unknown>,
+): Promise<WorkspaceSnapshot> {
+  const data = await requestData(path, body);
+  if (
+    !data ||
+    data.synthetic !== true ||
+    typeof data.workspace_id !== "string" ||
+    !data.context_ref
+  ) {
+    throw new ApiError(
+      "The server returned an incompatible workspace. Refresh after checking the backend version.",
+      "INVALID_RESPONSE",
+      0,
+    );
+  }
+  return data as WorkspaceSnapshot;
+}
+
+function commandBody(
+  state: WorkspaceSnapshot,
+  fields: Record<string, unknown>,
+) {
+  return {
+    schema_version: "1.0",
+    workspace_id: state.workspace_id,
+    context_ref: state.context_ref,
+    expected_state_version: state.context.state_version,
+    idempotency_key: crypto.randomUUID(),
+    ...fields,
+  };
 }
 
 export const api = {
@@ -73,13 +98,22 @@ export const api = {
     state: WorkspaceSnapshot,
     path: string,
     fields: Record<string, unknown> = {},
-  ) =>
-    request(path, {
-      schema_version: "1.0",
-      workspace_id: state.workspace_id,
-      context_ref: state.context_ref,
-      expected_state_version: state.context.state_version,
-      idempotency_key: crypto.randomUUID(),
-      ...fields,
-    }),
+  ) => request(path, commandBody(state, fields)),
+  validateDraft: async (
+    state: WorkspaceSnapshot,
+    championId: string,
+    signal: AbortSignal,
+  ) => {
+    const payload = commandBody(state, {
+      expected_draft_version: state.draft.draft_version,
+      action: { ...state.draft.next_action, champion_id: championId },
+    });
+    const data = await requestData("/v1/drafts/validate", payload, signal);
+    if (data?.valid !== true)
+      throw new ApiError(
+        "The server could not verify this candidate.",
+        "INVALID_VALIDATION",
+        502,
+      );
+  },
 };

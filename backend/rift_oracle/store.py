@@ -19,6 +19,16 @@ class Store:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS rift_observer_sessions (
+                    id TEXT PRIMARY KEY, admission TEXT NOT NULL, creation_key TEXT NOT NULL,
+                    UNIQUE (admission, creation_key)
+                );
+                CREATE TABLE IF NOT EXISTS rift_observer_commands (
+                    session_id TEXT NOT NULL REFERENCES rift_observer_sessions(id),
+                    version INTEGER NOT NULL, generation INTEGER NOT NULL, cursor INTEGER NOT NULL,
+                    command_key TEXT NOT NULL, request_hash TEXT NOT NULL,
+                    PRIMARY KEY (session_id, version), UNIQUE (session_id, command_key)
+                );
                 CREATE TABLE IF NOT EXISTS rift_workspaces (
                     workspace_id TEXT PRIMARY KEY,
                     state JSONB NOT NULL

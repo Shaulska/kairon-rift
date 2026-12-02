@@ -1,0 +1,83 @@
+"""Fictional API acceptance for prefix disclosure and durable cursor transitions."""
+from fastapi.testclient import TestClient
+
+from rift_oracle.app import create_app
+from rift_oracle.adapters.grid.coaching import CoachingScenario
+from rift_oracle.http_models import RetrospectiveFrame
+
+
+def fictional_scenario():
+    frames = tuple(RetrospectiveFrame(map_number=1, checkpoint=name, file_line=i+1, clock_seconds=None,
+        phase="UNKNOWN", teams=[], draft=[], previous_map_draft=[], winner="Fictional winner" if name == "Map review" else None)
+        for i, name in enumerate(("Opening draft", "In game", "Map review")))
+    return CoachingScenario("fictional-revision", "a"*64, frames)
+
+
+def test_private_observer_cursor(postgres):
+    scenario = fictional_scenario()
+    with TestClient(create_app(postgres.get_uri(), scenario=scenario)) as api:
+        path = "/v1/retrospective/sessions"
+        create = {"schema_version":"1.0","idempotency_key":"fictional-observer"}
+        first = api.post(path, json=create).json()
+        assert first["availability"] == "VIRTUAL_FILE_ORDER" and first["team_visibility"] == "UNVERIFIED"
+        assert first["official_pool"].startswith("ABSTAIN") and "plan" not in first
+        assert "Fictional winner" not in str(first) and "IN_GAME" not in str(first)
+        assert api.post(path, json=create).json() == first
+        route = path + "/" + first["session_id"]
+        def cmd(view, cursor, key, kind="seek"):
+            return {"schema_version":"1.0", "expected_version":view["version"], "context_hash":view["context_hash"],
+                    "idempotency_key":key, "cursor":cursor, "command":kind}
+        assert api.post(route, json=cmd(first, 3, "outside")).status_code == 422
+        assert api.post(route, json={**cmd(first,1,"bad"), "perspective":"TEAM"}).status_code == 422
+        seek = cmd(first,2,"later")
+        end = api.post(route, json=seek).json()
+        assert end["frame"]["winner"] == "Fictional winner" and end["generation"] == first["generation"]
+        assert api.post(route, json=cmd(first,1,"stale")).status_code == 409
+        reset = api.post(route, json=cmd(end,0,"rewind","reset")).json()
+        assert reset["generation"] == first["generation"]+1 and reset["session_id"] == first["session_id"]
+        assert reset["frame"] == first["frame"] and reset["context_hash"] != first["context_hash"]
+        assert api.get(route).json() == reset and api.post(route,json=seek).json() == end
+        assert api.post(route, json=cmd(reset,1,"later")).status_code == 409
+        assert 'no-store' in api.get(route).headers['Cache-Control']
+    with TestClient(create_app(postgres.get_uri(), scenario=scenario)) as api:
+        assert api.get(route).json() == reset
+    with TestClient(create_app(postgres.get_uri())) as api:
+        assert api.get(route).status_code == 503
+
+
+def assert_private(response, status, code=None):
+    assert response.status_code == status
+    assert response.headers.get("cache-control") == "no-store"
+    if code:
+        assert response.json()["error"]["code"] == code
+
+
+def test_observer_scope_admission_and_errors(postgres):
+    from dataclasses import replace
+
+    scenario = fictional_scenario()
+    path = "/v1/retrospective/sessions"
+    with TestClient(create_app(postgres.get_uri(), scenario=scenario)) as api:
+        def open_session(key):
+            response = api.post(path, json={"schema_version": "1.0", "idempotency_key": key})
+            assert_private(response, 201)
+            return response.json()
+
+        first, other = open_session("scope-one"), open_session("scope-two")
+        route = path + "/" + first["session_id"]
+        command = {"schema_version": "1.0", "idempotency_key": "move", "command": "seek", "cursor": 1,
+                   "expected_version": first["version"], "context_hash": first["context_hash"]}
+        assert_private(api.get(route, headers={"Host": "example.invalid"}), 403, "POLICY_DENIED")
+        assert_private(api.post(route, content="text"), 422, "INVALID_SCHEMA")
+        assert_private(api.get(path + "/absent"), 404, "NOT_FOUND")
+        assert_private(api.post(path + "/" + other["session_id"], json=command), 409, "STALE_CONTEXT")
+        assert_private(api.post(route, json={**command, "command": "reset"}), 422, "INVALID_SCHEMA")
+        assert_private(api.post(route, json=command), 200)
+        assert_private(api.post(route, json={**command, "command": "reset", "cursor": 0}), 409, "IDEMPOTENCY_CONFLICT")
+        assert api.get(route).json()["version"] == 1
+        assert api.get(path + "/" + other["session_id"]).json() == other
+    with TestClient(create_app(postgres.get_uri(), scenario=replace(scenario, revision="different"))) as api:
+        assert_private(api.get(route), 409, "SOURCE_CHANGED")
+        assert_private(api.post(route, json=command), 409, "SOURCE_CHANGED")
+    with TestClient(create_app(postgres.get_uri())) as api:
+        assert_private(api.get(route), 503, "SCENARIO_UNAVAILABLE")

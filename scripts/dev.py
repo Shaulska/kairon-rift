@@ -22,6 +22,7 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=ROOT / ".local/postgres")
     parser.add_argument("--build", action="store_true", help="Build the installed frontend dependencies before starting.")
     parser.add_argument("--api-only", action="store_true", help="Run only the API, for use with the Vite development server.")
+    parser.add_argument("--source-coaching", action="store_true", help="Authenticate the local GRID sample and enable retrospective coaching.")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
@@ -41,13 +42,25 @@ def main() -> None:
 
     with ExitStack() as stack:
         database_url = os.environ.get("RIFT_DATABASE_URL")
+        scenario = None
+        reason = "Start with --source-coaching to load the verified local scenario."
+        if args.source_coaching:
+            if database_url:
+                parser.error("--source-coaching requires the managed local database")
+            from scripts.check_grid_coaching import AdmissionError, build_scenario
+            try:
+                scenario = build_scenario()
+            except Exception as exc:
+                code = str(exc) if isinstance(exc, AdmissionError) else getattr(exc, "code", "SOURCE_UNAVAILABLE")
+                reason = f"Local scenario admission failed ({code})."
+                print(reason, flush=True)
         if not database_url:
             database = stack.enter_context(LocalPostgres(args.data_dir))
             database_url = database.get_uri()
-        app = create_app(database_url)
+        app = create_app(database_url, scenario=scenario, unavailable_reason=reason)
         if not args.api_only:
             app.mount("/", StaticFiles(directory=distribution, html=True), name="coach-client")
-        print(f"Rift Oracle synthetic workspace: http://127.0.0.1:{args.port}", flush=True)
+        print(f"Kairon Rift synthetic workspace: http://127.0.0.1:{args.port}", flush=True)
         print("Local single-user mode. PostgreSQL data persists when the server stops.", flush=True)
         uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
 

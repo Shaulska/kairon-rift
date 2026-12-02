@@ -247,6 +247,11 @@ def model_abstention(state: dict) -> dict:
     return {**result, "message": "Win probability is unavailable. No model has passed validation for this context."}
 
 
+def latest_response_ids(state: dict) -> dict[str, str]:
+    # Append order is the decision history, including in previously stored workspaces.
+    return {row["recommendation_id"]: row["response_id"] for row in state["coach_responses"]}
+
+
 def snapshot(state: dict) -> dict:
     context = current_context(state)
     actions = state["draft"]["actions"]
@@ -257,6 +262,7 @@ def snapshot(state: dict) -> dict:
         replay = {"session_id": state["replay_session_id"], "cursor_game_ms": state["cursor_game_ms"], "max_game_ms": MAX_GAME_MS,
             "checkpoints": CHECKPOINTS, "revealed_events": [{"event_id": e["canonical"]["event_id"], "game_ms": e["canonical"]["game_ms"], "available_game_ms": e["available_game_ms"], "label": e["label"]} for e in disclosed_events(state)],
             "facts": facts_at(state), "outcome_available": disclosed_outcome(state) is not None}
+    response_ids = latest_response_ids(state)
     recommendations = []
     for item in state["recommendations"]:
         if (item["map_id"] != state["map_id"] or item["generation_id"] != state["generation_id"]
@@ -267,6 +273,7 @@ def snapshot(state: dict) -> dict:
             "kind": record["kind"], "goal": record["goal"], "lifecycle": record["lifecycle"],
             "action_basis": record["candidate_actions"][0]["action_basis"] if record["candidate_actions"] else None,
             "action_text": item["action_text"], "reason_codes": item["reason_codes"], "withdrawal_reason": record["withdrawal_reason"],
+            "latest_response_id": response_ids.get(record["recommendation_id"]),
             "coach_response": item["coach_response"], "execution_status": "UNKNOWN", "context_ref": record["context_ref"],
             "earliest_game_ms": item["earliest_game_ms"], "latest_game_ms": item["latest_game_ms"], "record": record})
     value = {"schema_version": "1.0", "workspace_id": state["workspace_id"], "synthetic": True, "stage": state["stage"],
@@ -374,6 +381,8 @@ def coach_response(state: dict, target: str, body: dict) -> None:
         raise DomainError("STALE_CONTEXT", "This recommendation is no longer current.", 409)
     if body["response"] == "ACCEPTED" and record["kind"] != "ACTION_OPTION":
         raise DomainError("ILLEGAL_ACTION", "An information check is not an executable action option.")
+    if latest_response_ids(state).get(target) != body.get("expected_response_id"):
+        raise DomainError("VERSION_CONFLICT", "The coach response changed. Refresh and review the current decision.", 409)
     item["coach_response"] = body["response"]
     state["coach_responses"].append({"response_id": "response-" + uuid4().hex, "recommendation_id": target,
         "revision": record["revision"], "response": body["response"], "actor_id": ACTOR_ID,

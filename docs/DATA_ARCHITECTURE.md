@@ -1,6 +1,6 @@
 # Data Architecture & Governance
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
 **Status:** broader design specification with a bounded implementation checkpoint. The synthetic application and the first GRID acquisition/staging audit exist. The [measured GRID report](audits/GRID_LOL_AUDIT_2026_11_30.md) covers full metadata and three complete selected feeds; canonical source reconstruction, model training and production load measurements remain open. Naming a source does not admit every capability described here.
 
@@ -171,7 +171,7 @@ Unknown schema changes must not enter Canonical silently. The adapter must suppo
 
 Operational metrics include accepted/rejected events, duplicate/conflict counts, gaps, source sessions, required-field availability, watermark lag, feature freshness, materialization errors, context admission, and policy-denied requests. Metric values must not contain raw payloads, credentials, or private scrim identifiers. Investigation uses a protected reference to an admissible record.
 
-Isolate credentials, storage volumes, and namespaces by Rift Oracle environment, source, and access mode. Supply secrets through a secret manager/environment; documentation and the AI log contain no keys, tokens, or raw private data. Backups require source permission, encryption, and restoration checks. Retention/deletion events invalidate dependent caches and materializations.
+Isolate credentials, storage volumes, and namespaces by Kairon Rift environment, source, and access mode. Supply secrets through a secret manager/environment; documentation and the AI log contain no keys, tokens, or raw private data. Backups require source permission, encryption, and restoration checks. Retention/deletion events invalidate dependent caches and materializations.
 
 ## 11. Serving, Export, and Reproducibility
 
@@ -277,7 +277,7 @@ Expanded shared series-context lifetime, entity schema, and separation of facts/
 
 ### v0.3 Changes
 
-Refined recursive feature-family schemas, semantic target-leakage control, final-outcome/availability chronology, UTC cutoff normalization, provider-scoped identity, alias ambiguity, structured membership/role hashes, and separate dependency admission during gaps. These are independent design requirements; implementation and verification in Rift Oracle remain unperformed.
+Refined recursive feature-family schemas, semantic target-leakage control, final-outcome/availability chronology, UTC cutoff normalization, provider-scoped identity, alias ambiguity, structured membership/role hashes, and separate dependency admission during gaps. These are independent design requirements; implementation and verification in Kairon Rift remain unperformed.
 
 ### v0.4 Clarifications
 

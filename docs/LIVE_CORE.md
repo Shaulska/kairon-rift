@@ -1,6 +1,6 @@
 # Live Core — Event-Driven Game State & Replay
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
 **Status:** full technical specification with a checked synthetic replay subset. The current implementation covers disclosure checkpoints, immutable contexts, replay generations, timing conditions and two-map carryover; see [FIRST_SLICE_API](FIRST_SLICE_API.md) and [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Arbitrary source import/corrections, branch forks, live latency, models and production performance remain unverified. This document does not claim an operating live feed or permission for official-match use.
 
@@ -498,7 +498,7 @@ Map participants and role assignments are versioned separately. A role change wi
 
 ### 15.5. Additional Acceptance Scenarios
 
-All scenarios below are **proposed Rift Oracle checks, NOT_RUN**.
+All scenarios below are **proposed Kairon Rift checks, NOT_RUN**.
 
 | ID | Input / change | Expected behavior | Execution |
 |---|---|---|---|

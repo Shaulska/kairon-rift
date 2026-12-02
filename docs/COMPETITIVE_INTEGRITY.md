@@ -1,6 +1,6 @@
 # Competitive Integrity — Modes, Access and Permitted Use
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
 
 Status: proposed usage rules and verification register. Public terms below were read on 2026-11-30; individual permissions, product registration and a particular league's rules are unverified. This document does not declare live use approved.
 
@@ -8,7 +8,7 @@ Related documents: [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [DATA_AUDIT.md]
 
 ## 1. Purpose
 
-Rift Oracle's full concept includes dynamic coaching assistance. Each real use requires established sources, information, users, mode and delivery method. Telemetry access, permission to analyze it and permission to use an output during competition are separate conditions.
+Kairon Rift's full concept includes dynamic coaching assistance. Each real use requires established sources, information, users, mode and delivery method. Telemetry access, permission to analyze it and permission to use an output during competition are separate conditions.
 
 The coach's final decision is a product principle. It does not itself authorize every live scenario. AUTHORIZED_LIVE is a name for an already verified context, not a permission grant.
 
@@ -28,7 +28,7 @@ This is a brief summary; the original license controls. Data copies and derivati
 
 ### 2.3. League of Legends policies
 
-[League of Legends Developer API Policy and Game Policy](https://developer.riotgames.com/docs/lol) restrict session-specific information unknown to the player, dictating choices, hidden information and alternatives to official ranked ratings. Rift Oracle needs an evaluation of its actual coach/replay/live use case; private training or coach consent is not an automatic exemption from Riot rules.
+[League of Legends Developer API Policy and Game Policy](https://developer.riotgames.com/docs/lol) restrict session-specific information unknown to the player, dictating choices, hidden information and alternatives to official ranked ratings. Kairon Rift needs an evaluation of its actual coach/replay/live use case; private training or coach consent is not an automatic exemption from Riot rules.
 
 The internal professional-team strength estimate in M01 is not positioned as official player MMR or a new ranked ladder. This is a design purpose boundary; permission to publish/use a specific product requires separate verification.
 
@@ -87,7 +87,7 @@ An application repository's open-source license does not make an included third-
 
 ## 7. Component and research-target provenance
 
-Each Rift Oracle component records purpose, code/input provenance, licenses, feature definitions and evaluation method. Sources, trained weights and databases are admitted to a particular use after rights/restriction checks. A component description does not establish implementation, authorship or test results.
+Each Kairon Rift component records purpose, code/input provenance, licenses, feature definitions and evaluation method. Sources, trained weights and databases are admitted to a particular use after rights/restriction checks. A component description does not establish implementation, authorship or test results.
 
 A research target must correspond to the coaching question. Predictive quality for an intermediate metric does not prove effectiveness of a map/series decision. Strong claims require completed evaluation for the stated target and conditions. Public quality evidence excludes keys and private data.
 

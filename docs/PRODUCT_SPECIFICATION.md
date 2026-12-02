@@ -1,6 +1,6 @@
 # Product Specification
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
 
 **Status:** product design specification. No criterion below is marked completed; the application, data, models and user effect were not evaluated during this documentation stage. P01–P10 identifiers are retained from v0.1. The former MVP acceptance column is replaced by product criteria and related readiness scenarios: all ten modules belong to the broad concept, while implementation status is tracked separately.
 

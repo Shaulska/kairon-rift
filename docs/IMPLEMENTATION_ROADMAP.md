@@ -1,6 +1,6 @@
 # Implementation Roadmap
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
 **Status:** broader implementation and validation plan. The first connected synthetic slice now has executable schemas, a local PostgreSQL runtime, a client and recorded checks; [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) defines that evidence. Full work-package completion, real-source access, models, coach benefit, team capacity and budget remain separate questions. Calendar commitments and effort estimates are omitted until their inputs are known.
 
@@ -27,7 +27,7 @@ Packages describe engineering readiness order, not a final feature ceiling. Inde
 | JetBrains workflow | Starting workflow selected in [JETBRAINS_WORKFLOW.md](JETBRAINS_WORKFLOW.md) | Actual installation/entitlement, real tasks and evidence of product use |
 | Deployment and cost | Local loopback runtime implemented; pinned dependencies and real PostgreSQL | Shared deployment, production capacity/cost and source constraints |
 
-Refine sequencing using actually available Rift Oracle components, verified data coverage and test results. Every feature block and target needs its own definition, point-in-time contract and coaching-usefulness criterion. A specification does not establish implemented behavior or model quality.
+Refine sequencing using actually available Kairon Rift components, verified data coverage and test results. Every feature block and target needs its own definition, point-in-time contract and coaching-usefulness criterion. A specification does not establish implemented behavior or model quality.
 
 ## 3. Dependency Map
 

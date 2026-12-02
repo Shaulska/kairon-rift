@@ -1,6 +1,6 @@
 # System Architecture — One Adaptive Decision Loop
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
 
 Status: proposed architecture. The mechanisms described here are not yet confirmed by implementation or testing. This document records the owner's clarification of 2026-11-30: every part of Oracle participates in one continuous process of preparation, observation, adaptation and series review. The v0.4 clarifications are accepted design decisions, not completed engineering work.
 

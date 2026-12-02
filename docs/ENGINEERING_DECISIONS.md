@@ -1,6 +1,6 @@
 # Engineering Decisions
 
-**Rift Oracle** · v0.6 · 2026-11-30
+**Kairon Rift** · v0.6 · 2026-11-30
 
 These decisions resolve the owner-approved readiness recommendations. The first synthetic implementation follows them where noted below; broader capabilities retain their design status. Executed checks are recorded in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Acceptance of a design alone does not establish code, tests, or performance.
 

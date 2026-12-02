@@ -1,0 +1,410 @@
+.dw {
+  display: grid;
+  min-width: 0;
+  gap: var(--ro-space-12);
+}
+.dw * {
+  box-sizing: border-box;
+}
+.dw-panel {
+  min-width: 0;
+  padding: var(--ro-space-16);
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-panel);
+  background: var(--ro-surface);
+  color: var(--ro-text);
+}
+.dw h2 {
+  margin: 0;
+  color: var(--ro-section-title-high-contrast);
+  font: 700 21px/1.25 var(--ro-font-heading);
+}
+.dw h3 {
+  margin: 0;
+  color: var(--ro-text);
+  font: 600 17px/1.35 var(--ro-font-analysis);
+}
+.dw p {
+  color: var(--ro-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.dw .dw-eyebrow {
+  margin: 0 0 4px;
+  color: var(--ro-text-muted);
+  font: 600 11px/1.5 var(--ro-font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.dw-panel-heading,
+.dw-rail-head,
+.dw-pager,
+.dw-catalog-status {
+  display: flex;
+  align-items: center;
+  gap: var(--ro-space-8);
+  flex-wrap: wrap;
+}
+.dw-panel-heading {
+  justify-content: space-between;
+  margin-bottom: var(--ro-space-12);
+}
+.dw-panel-heading p {
+  margin-block: 4px 0;
+}
+.dw-revision,
+.dw-page-no {
+  color: var(--ro-text-muted);
+  font: 500 12px/1.4 var(--ro-font-mono);
+}
+.dw-rails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ro-space-12);
+}
+.dw-rail {
+  padding: 8px 12px;
+  border: 1px solid var(--ro-border);
+  border-top: 3px solid var(--ro-color-team-blue);
+  border-radius: var(--ro-radius-control);
+}
+.dw-rail[data-color="Red"] {
+  border-top-color: var(--ro-color-team-red);
+}
+.dw-rail-label,
+.dw-turn-label {
+  font: 600 11px/1.5 var(--ro-font-body);
+  color: var(--ro-text-muted);
+}
+.dw-turn-label {
+  padding: 2px 6px;
+  border-radius: var(--ro-radius-badge);
+  margin-left: auto;
+  color: var(--ro-selection-text);
+  background: var(--ro-selected);
+}
+.dw-picks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-block: 8px;
+}
+.dw-picks .champ-slot {
+  padding: 4px;
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-badge);
+}
+.dw-picks .champ-slot > :first-child {
+  width: 100%;
+  height: clamp(28px, 3.5vw, 52px);
+  aspect-ratio: auto;
+}
+.dw-bans {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ro-border);
+}
+.dw-bans > strong {
+  font: 600 11px/1.5 var(--ro-font-body);
+  text-transform: uppercase;
+}
+.dw-bans > small {
+  font-size: 11px;
+  color: var(--ro-text-muted);
+}
+.dw-bans .champ-slot-compact {
+  padding: 2px 4px;
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-badge);
+}
+.dw .dw-board-foot {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--ro-text-muted);
+}
+.dw-modes {
+  display: flex;
+  width: fit-content;
+  gap: 4px;
+  border-bottom: 1px solid var(--ro-border);
+}
+.dw-modes button,
+.dw-filters button,
+.dw-control,
+.dw-primary,
+.dw-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--ro-target);
+  padding: 6px 12px;
+  border: 1px solid var(--ro-control);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-surface);
+  color: var(--ro-text);
+  font: 600 13px/1.35 var(--ro-font-body);
+}
+.dw-modes button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+.dw-modes button[aria-pressed="true"] {
+  color: var(--ro-interactive);
+  border-bottom-color: var(--ro-interactive);
+}
+.dw-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(232px, 26%);
+  align-items: start;
+  gap: var(--ro-space-12);
+}
+.dw-tools {
+  display: flex;
+  align-items: stretch;
+  gap: var(--ro-space-8);
+  flex-wrap: wrap;
+  margin-bottom: var(--ro-space-12);
+}
+.dw-search {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: var(--ro-target);
+  padding: 8px 12px;
+  border: 1px solid var(--ro-control);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-surface);
+  color: var(--ro-text);
+  font: 400 14px/1.4 var(--ro-font-body);
+}
+.dw-search::placeholder {
+  color: var(--ro-text-muted);
+  opacity: 1;
+}
+.dw-filters {
+  display: flex;
+  gap: 4px;
+}
+.dw-filters button {
+  padding-inline: 8px;
+  color: var(--ro-text-secondary);
+  background: var(--ro-background);
+  border-color: transparent;
+}
+.dw-filters button[aria-pressed="true"] {
+  color: var(--ro-selection-text);
+  background: var(--ro-selected);
+  border-color: var(--ro-interactive);
+}
+.dw-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+.dw-empty {
+  padding: 24px 8px;
+  text-align: center;
+}
+.dw-pager {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ro-border);
+}
+.dw-pager > span:first-child {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--ro-text-muted);
+}
+.dw button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.dw-inspector {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 12px;
+}
+.dw-candidate {
+  display: flex;
+  align-items: center;
+  gap: var(--ro-space-12);
+}
+.dw-candidate > .champ-portrait {
+  width: 56px;
+  flex: none;
+}
+.dw-candidate strong,
+.dw-candidate small {
+  display: block;
+}
+.dw-candidate strong {
+  font: 600 16px/1.4 var(--ro-font-analysis);
+}
+.dw-candidate small {
+  margin-top: 4px;
+  color: var(--ro-text-muted);
+  font-size: 12px;
+}
+.dw-message {
+  padding: 12px;
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-background);
+  color: var(--ro-text-secondary);
+  font: 400 13px/1.5 var(--ro-font-body);
+}
+.dw-message[data-blocked="true"] {
+  border-inline-start: 3px solid var(--ro-control);
+  font-weight: 600;
+}
+.dw-primary {
+  background: var(--ro-interactive);
+  color: var(--ro-on-interactive);
+  border-color: var(--ro-interactive);
+}
+.dw-primary:hover:enabled {
+  background: var(--ro-interactive-hover);
+}
+.dw-link {
+  min-height: var(--ro-desktop-control-min);
+  padding: 4px;
+  border: 0;
+  color: var(--ro-interactive);
+  text-decoration: underline;
+}
+.dw-control:hover:enabled {
+  border-color: var(--ro-interactive);
+  color: var(--ro-interactive);
+}
+.dw-details {
+  border-top: 1px solid var(--ro-border);
+}
+.dw-details summary {
+  padding: 12px 0;
+  min-height: var(--ro-target);
+  color: var(--ro-interactive);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dw-details p {
+  margin: 0 0 8px;
+}
+.dw-details dl {
+  margin: 0;
+  font-size: 12px;
+}
+.dw-details dt {
+  color: var(--ro-text-muted);
+}
+.dw-details dd {
+  margin: 0 0 8px;
+  font-family: var(--ro-font-mono);
+  overflow-wrap: anywhere;
+}
+.dw-catalog .dw-catalog-status {
+  margin-block: 12px;
+}
+.dw-catalog .dw-search {
+  width: min(100%, 340px);
+  margin-block: 8px 12px;
+}
+.dw-catalog-grid > div {
+  min-width: 0;
+}
+.dw-catalog .dw-details code {
+  overflow-wrap: anywhere;
+}
+.dw :where(h2, button, summary, input):focus-visible {
+  outline: 2px solid var(--ro-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 1279px) {
+  .dw-grid {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+}
+@media (max-width: 780px) {
+  .dw-work {
+    display: flex;
+    flex-direction: column;
+  }
+  .dw-work > * {
+    width: 100%;
+  }
+  .dw-inspector {
+    position: static;
+    order: -1;
+    gap: 8px;
+  }
+  .dw-rails {
+    gap: 8px;
+  }
+  .dw-rail {
+    padding: 8px;
+  }
+  .dw-link {
+    min-height: var(--ro-target);
+  }
+}
+@media (max-width: 600px) {
+  .dw-panel {
+    padding: 12px;
+  }
+  .dw-rails {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dw-rail-label {
+    font-size: 11px;
+  }
+  .dw-picks .champ-slot {
+    padding: 2px;
+  }
+  .dw-picks .champ-slot-copy strong {
+    font-size: 11px;
+  }
+  .dw-grid {
+    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+    gap: 4px;
+  }
+  .dw-tools {
+    flex-direction: column;
+  }
+  .dw-search {
+    flex: auto;
+  }
+  .dw-filters button {
+    flex: 1;
+  }
+  .dw-pager {
+    gap: 4px;
+  }
+  .dw-pager .dw-control {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 440px) {
+  .dw-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .dw-picks:has(.champ-slot:not(.champ-slot-open)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .dw :where(h2, button, summary, input):focus-visible {
+    outline-color: Highlight;
+  }
+  .dw-modes button[aria-pressed="true"],
+  .dw-filters button[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}
