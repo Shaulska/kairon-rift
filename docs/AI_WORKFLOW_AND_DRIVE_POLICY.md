@@ -1,6 +1,6 @@
 # Kairon Rift — mandatory AI workflow and artifact preservation policy
 
-**Current working product name (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [brand transition](https://github.com/Shaulska/rift-oracle/blob/5d05459d6b37331c2dd3c7e835a8168ed6fb55b6/docs/BRAND_TRANSITION.md). Existing physical Drive paths and technical identifiers below remain valid; do not rename them during the active candidate. Historical evidence retains its original name.
+**Current working product name (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [brand transition](https://github.com/Shaulska/kairon-rift/blob/5d05459d6b37331c2dd3c7e835a8168ed6fb55b6/docs/BRAND_TRANSITION.md). Existing physical Drive paths and technical identifiers below remain valid; do not rename them during the active candidate. Historical evidence retains its original name.
 
 **Owner directive, 2026-11-30.** This rule applies to all current and future AI development agents, including ChatGPT, Codex, Junie, Claude and agents working through JetBrains Air. It supports the separate Best AI-Powered Workflow Story award. It complements, rather than supersedes, repository security, source licensing and human review requirements.
 

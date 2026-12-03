@@ -2,7 +2,13 @@
 
 **Owner decision:** 2026-12-01. The project formerly named Rift Oracle now uses the working product name **Kairon Rift**. Display wordmark text: KAIRON RIFT. Descriptor: Competitive Strategy Intelligence. Mission: Predict. Plan. Adapt. Learn. The owner reported an identically named competition entry; the duplicate and availability or trademark clearance of the new name were not independently verified.
 
+## GitHub repository
+
+On 2026-12-03 the owner renamed the existing private repository to [Shaulska/kairon-rift](https://github.com/Shaulska/kairon-rift). Use this address for GitHub links and the Mac checkout's `origin`. The checkout directory is still `rift-oracle`. Use the existing package, database and Drive names in commands and paths.
+
 ## Scope
+
+The following decisions applied to the original product rename on 2026-12-01.
 
 - This is a name change, not a new product, architecture, legal entity, source license, or competition submission. Preserve product requirements, coach authority, data rights, historical evidence and existing test results with their original scope.
 - Use Kairon Rift in current product-facing prose, documentation, future tasks and competition material. Refer to Rift Oracle only for historical provenance, unchanged technical identifiers and old asset/path references.

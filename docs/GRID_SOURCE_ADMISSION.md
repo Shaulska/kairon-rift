@@ -1,6 +1,6 @@
 # GRID Source Admission
 
-**Project:** Rift Oracle · **Recorded:** 2026-11-30, Europe/Kyiv · **Scope:** source-use boundaries for the first real-data audit.
+**Project:** Kairon Rift (recorded as Rift Oracle on 2026-11-30, Europe/Kyiv) · **Scope:** source-use boundaries for the first real-data audit.
 
 This is an admission record, not an empirical coverage report. Parsing, chronology, identity, field completeness and capability readiness are assessed separately under [DATA_AUDIT](DATA_AUDIT.md).
 
@@ -12,7 +12,7 @@ This is an admission record, not an empirical coverage report. Parsing, chronolo
 | Pinned commit | `af2355877299e99b27e247951415e6fb5a40fc82` |
 | Participant status | OWNER_REPORTED: the owner stated that they registered and received organizer onboarding correspondence |
 | Independent eligibility check | NOT_VERIFIED; this document does not establish the owner's eligibility beyond that statement |
-| Current working scope | Deterministic local acquisition, audit and adapter development solely for Rift Oracle's hackathon entry |
+| Current working scope | Deterministic local acquisition, audit and adapter development solely for Kairon Rift's hackathon entry |
 | Raw-data redistribution | Excluded from this workflow |
 | AI account training/retention settings | NOT_VERIFIED; an account or plan label is not evidence of the active settings |
 | Empirical dataset coverage | Reported separately; publisher descriptions below are not measured audit results |
@@ -34,7 +34,7 @@ Future commercial operation or continued use of this dataset, its restricted der
 
 The source [README](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/af2355877299e99b27e247951415e6fb5a40fc82/README.md#keep-the-data-out-of-your-project-repo) explicitly applies the no-data-commit rule to private repositories. It permits project code, charts, screenshots and aggregate results while keeping data-containing extracts restricted.
 
-Rift Oracle applies these boundaries:
+Kairon Rift applies the following handling rules.
 
 1. Keep downloaded feeds, source documentation copies and metadata outside the project repository and outside Library. Refer to the external source directory through a configured path such as `STL_DATA_DIR`.
 2. Keep decompressed streams, row-level extracts, normalized records, caches and databases outside version control. A private repository is not a data-sharing exception.
@@ -70,7 +70,7 @@ The pinned [README data caveats](https://github.com/cloud9esports/stl-hackathon-
 - Coverage can have gaps, and a feed can lack a final series-win event. Outcome admission must inspect validity and completeness.
 - Source timestamps are described as UTC. `occurredAt` alone does not establish historical receipt time, available-at time or measured delivery latency.
 
-Audit code must confirm each relevant property and retain its checked scope. No publisher caveat, example or inventory total is promoted here to a verified Rift Oracle data result.
+Audit code must confirm each relevant property and retain its checked scope. No publisher caveat, example or inventory total is promoted here to a verified Kairon Rift data result.
 
 ## 6. GRID Open Access credentials
 
