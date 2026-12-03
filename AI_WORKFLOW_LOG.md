@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-03
-**Log version:** 0.46 (WF-064 owner acceptance of the local series rehearsal)
+**Log version:** 0.47 (WF-065 private publication of the accepted series rehearsal)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -44,11 +44,11 @@ The recorded work covers competition research, documentation discovery and autho
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
 | Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current entry points distinguish synthetic application, source tooling and the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | WF-061 through WF-064 recorded locally | The owner paused Drive synchronization after link-reader access was identified. The final receipt is local. |
+| AI workflow journal | WF-061 through WF-065 record replay, series acceptance and private publication | The WF-061 Drive receipt records 19 verified destinations and 11 outstanding. The owner paused synchronization. |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
 | GRID source-tooling publication | Merged into private main after explicit owner authorization | PR #2 is merged; its resulting tree exactly matches the verified 132-file source milestone |
-| Kairon Rift code and application verification | Owner-accepted WF-053 published in private draft PR #6 | At WF-055 intake Codex verified tree equality, the project gate, both browser modes and eight historical prefixes on the Mac. |
+| Kairon Rift code and application verification | Owner-accepted replay and BO3/BO5 rehearsal published in private PR #6 | WF-065 repeats the project gate, both browser modes and eight historical prefixes on the accepted application. |
 | GRID acquisition / staging / field audit | Bounded milestone completed | Pinned 13-file sample; complete LoL metadata and three complete event feeds. WF-039 admits only a bounded descriptive observer; canonical gameplay and model admission remain open |
 | Model training, calibration or measured improvement | Not performed | H01–H06 remain proposed research hypotheses |
 | JetBrains IDE / Air / agent evidence | First local session recorded | WF-026 records Codex through Air in PyCharm. WF-028 preserves Junie’s independent review and WF-030 records the corrected diff. WF-032 records Junie’s independent re-review. WF-037 records owner acceptance; WF-038 records the completed private PR #3 merge. WF-048 is an uncommitted combined milestone candidate. |
@@ -812,11 +812,19 @@ On 2026-12-03 (Europe/Kyiv), after the WF-063 scouting readback, the owner accep
 
 Codex recorded the decision on `feat/source-backed-coaching` at `b38e56faf18d193a0f2696c3493c4bf90180dcad`. SHA-256 readback matched both receipts and the scouting screenshot. Of the 34 paths in the WF-062 receipt, only this journal had changed at intake, for WF-063. The next engineering task in the roadmap is First Selection (PA35 and FR22–FR24). Independent milestone review and H06 evaluation remain open. Drive writes remain paused, and Git publication requires separate owner authorization. Coach benefit and workflow savings are `NOT_MEASURED`.
 
+### WF-065 — Private publication of the accepted series rehearsal
+
+On 2026-12-03 the owner authorized commit, push and merge for the WF-064 acceptance. Codex verified that the private repository's default branch was `main` at `b38e56faf18d193a0f2696c3493c4bf90180dcad` and that PR #6 still pointed to `dd777b611742955a873852ea649039fa762aeb96`. The WF-061 and WF-062 inventories accounted for all 197 files. Only this journal and project state had later edits recording scouting readback and acceptance. Before committing, Codex compared each staged file and working file to the accepted snapshot by SHA-256.
+
+Codex pushed the 61-path update to the existing PR branch. Git readback confirmed commit `3e5aa5f6fe33a1ebb2e01b78c505ddd1e86f0322`, a direct child of the previous PR head, with tree `3cd035c0456101ce17862fc0c2ef802be7a76528`. The 23 targeted assessment, series cycle and branch projection tests passed. The project gate passed all seven checks, including 317 tests and 32 subtests with PostgreSQL. Chromium passed 22 default and 23 source-enabled checks. The eight historical prefixes reproduced the WF-062 aggregate byte for byte. The merge record is available in [private PR #6](https://github.com/Shaulska/rift-oracle/pull/6). The local post-merge receipt path is `artifacts/private/WF065_PR6_Merge_Receipt.json`.
+
+The next engineering task is First Selection, PA35 and FR22–FR24. The Drive mirror remains paused at 19 of 30 destinations. Independent milestone review remains open. Coach effectiveness and workflow savings are `NOT_MEASURED`.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
 
-1. Use the [delivery roadmap](docs/IMPLEMENTATION_ROADMAP.md) for First Selection and subsequent decision-quality cases. WF-055 records the authenticated Loopfeed check. PR #6 holds the owner-accepted WF-053 candidate.
+1. Use the [delivery roadmap](docs/IMPLEMENTATION_ROADMAP.md) for First Selection and subsequent decision-quality cases. WF-055 records the authenticated Loopfeed check. WF-065 records private publication through PR #6.
 2. Verify dated event rules, patch champion universe and disablements before admitting any official draft or next-map pool. WF-039 admits only the descriptive observer workflow for the selected pair.
 3. Extend the implemented synthetic reducer/replay/plan loop to audited source events, corrections, branch scenarios and the remaining shared contracts.
 4. Extend deterministic, integrity and integration coverage for each newly implemented capability; retain failing cases and fixes without treating the first slice as the complete acceptance catalog.
