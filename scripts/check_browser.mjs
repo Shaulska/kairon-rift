@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { runDraftChecks } from './check_draft_ui.mjs';
 import { checkVisualWorkspace } from './check_visual_workspace.mjs';
+import { checkSeriesPlanning } from './check_series_planning.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
@@ -135,8 +136,10 @@ try {
   base = `http://127.0.0.1:${port}`;
   databaseDirectory = await mkdtemp(path.join(artifacts, 'browser-postgres-'));
   log = createWriteStream(path.join(artifacts, 'browser-server.log'));
+  const serverEnv = { ...process.env, RIFT_DATABASE_URL: '' };
+  delete serverEnv.RIFT_GRID_OPEN_ACCESS_KEY;
   server = spawn(python, ['scripts/dev.py', '--port', String(port), '--data-dir', databaseDirectory, ...(sourceCoaching ? ['--source-coaching'] : [])], {
-    cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, RIFT_DATABASE_URL: '' },
+    cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: serverEnv,
   });
   serverClosedPromise = new Promise(resolve => server.once('close', () => { serverClosed = true; resolve(); }));
   server.on('error', error => { serverError = error; });
@@ -154,6 +157,7 @@ try {
     ...(process.env.RIFT_BROWSER_ARGS ? { args: JSON.parse(process.env.RIFT_BROWSER_ARGS) } : {}),
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  await checkSeriesPlanning({ browser, base, expect, artifacts, checks });
   const page = await context.newPage();
   async function capture(filename, fullPage = true, fromTop = true) {
     if (fromTop) await page.evaluate(() => window.scrollTo(0, 0));
@@ -308,6 +312,76 @@ try {
   }
   assert.deepEqual(scriptErrors, []);
   checks.push('Tablet/mobile widths have no document overflow and no browser script errors');
+  const playback = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  try {
+    const attemptedExternal = [];
+    await playback.route('**/*', route => {
+      if (new URL(route.request().url()).origin === base) return route.continue();
+      attemptedExternal.push(true);
+      return route.abort();
+    });
+    const replay = await playback.newPage();
+    replay.on('pageerror', err => scriptErrors.push(err.message));
+    await replay.goto(base);
+    await replay.getByRole('link', { name: 'Timed replay', exact: true }).click();
+    const open = replay.getByRole('button', { name: 'Open replay', exact: true });
+    const source = replay.getByLabel('Replay source', { exact: true });
+    if (!sourceCoaching) {
+      await source.selectOption('HISTORICAL');
+      await open.click();
+      await expect(replay.getByRole('alert')).toContainText('source-coaching');
+      await source.selectOption('SYNTHETIC');
+    }
+    await open.focus();
+    await open.press('Enter');
+    const cursor = replay.locator('[data-replay-cursor]');
+    const play = replay.getByRole('button', { name: 'Play', exact: true });
+    const speed = replay.getByLabel('Speed', { exact: true });
+    await expect(cursor).toHaveText('File cursor 0');
+    await expect(replay.locator('.observer-mode')).toHaveText('REPLAY SYNTHETIC');
+    await play.focus();
+    await play.press('Space');
+    await expect(cursor).toHaveText('File cursor 2');
+    await replay.getByRole('button', { name: 'Pause', exact: true }).press('Enter');
+    await expect(play).toBeEnabled();
+    await expect(replay.locator('[data-draft-action]')).toHaveCount(1);
+    await expect(replay.getByText('Flint', { exact: true })).toHaveCount(0);
+    await expect(replay.locator('.observer-result')).toHaveCount(0);
+    await speed.focus();
+    await speed.selectOption('2');
+    await expect(speed).toHaveValue('2');
+    await replay.screenshot({ path: path.join(artifacts, 'timed-replay-light.png'), fullPage: true });
+    await replay.setViewportSize({ width: 720, height: 900 });
+    await replay.evaluate(() => { document.body.style.zoom = '200%'; });
+    assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await replay.evaluate(() => { document.body.style.zoom = ''; });
+    await replay.setViewportSize({ width: 360, height: 800 });
+    await replay.getByRole('button', { name: 'Dark theme' }).click();
+    await expect(cursor).toHaveText('File cursor 2');
+    assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await replay.screenshot({ path: path.join(artifacts, 'timed-replay-dark-mobile.png'), fullPage: true });
+    await play.press('Enter');
+    await expect(replay.getByRole('heading', { name: 'End of file' })).toBeVisible({ timeout: 10000 });
+    await expect(cursor).toHaveText('File cursor 7');
+    await expect(play).toBeDisabled();
+    await expect(replay.locator('.observer-result')).toContainText('Harbor');
+    await replay.getByRole('button', { name: 'New replay' }).press('Enter');
+    await expect(cursor).toHaveText('File cursor 0');
+    await expect(replay.locator('[data-draft-action], .observer-result')).toHaveCount(0);
+    if (sourceCoaching) {
+      await source.selectOption('HISTORICAL');
+      await replay.getByRole('button', { name: 'New replay' }).click();
+      await expect(replay.locator('.observer-cutoff')).toContainText('RETROSPECTIVE_OBSERVER · VIRTUAL_FILE_ORDER');
+      await play.click();
+      await expect(replay.locator('[data-draft-action]').first()).toBeVisible();
+      await expect(replay.locator('.observer-result')).toHaveCount(0);
+    }
+    assert.equal(attemptedExternal.length, 0);
+    assert.deepEqual(scriptErrors, []);
+    checks.push('Timed replay uses only loopback, holds a whole draft prefix while paused, changes speed, reaches EOF and resets with keyboard controls');
+  } finally {
+    await playback.close();
+  }
   // Observe local UI structure only. No screenshots, traces or source strings in reports.
   let observerStep = "open session";
   try {
@@ -447,6 +521,50 @@ try {
   } catch {
     throw new Error(`Local retrospective browser regression failed at ${observerStep}; match contents withheld.`);
   }
+  await page.getByRole('link', { name: 'Delayed series', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Start the local server with a GRID series ID');
+  const delayed = {
+    schema_version: '1.0', mode: 'DELAYED_ANALYSIS', status: 'ready', series_id: '42',
+    declared_source_delay_seconds: 300, revision: 1, last_successful_fetch_at: '2026-12-02T12:00:00Z',
+    last_successful_fetch_age_seconds: 0, failure: null,
+    snapshot: { started: true, finished: false, games_observed: 1, teams: [
+      { team_id: 'a', name: 'Aurora', score: 0, kills: 0 },
+      { team_id: 'b', name: 'Ember', score: null, kills: null },
+    ] },
+  };
+  let nextDelayed = delayed;
+  await page.route('**/v1/delayed-analysis/series', route => route.fulfill({ json: nextDelayed }));
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'In progress', exact: true })).toBeVisible();
+  await expect(page.getByText('Provider delay · 5 minutes')).toBeVisible();
+  await expect(page.getByText('Last successful fetch · 0 s ago')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aurora', exact: true })).toBeVisible();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+  const teamCard = await page.locator('.observed-team').first().boundingBox();
+  assert.ok(teamCard && teamCard.width >= 260);
+  const sourceEvidence = page.getByText('Evidence and disclosure', { exact: true });
+  await sourceEvidence.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('GRID series ID', { exact: true })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('GRID series ID', { exact: true })).not.toBeVisible();
+  const theme = page.getByRole('button', { name: 'Dark theme' });
+  const startingTheme = await theme.getAttribute('aria-pressed');
+  await theme.click();
+  await expect(theme).toHaveAttribute('aria-pressed', startingTheme === 'true' ? 'false' : 'true');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+  await theme.click();
+  await capture('fictional-delayed-series-360.png', false);
+  nextDelayed = { ...delayed, status: 'stale', failure: 'TRANSPORT_UNAVAILABLE', last_successful_fetch_age_seconds: 15 };
+  await expect(page.getByRole('status')).toContainText('Showing the last confirmed snapshot', { timeout: 10000 });
+  await expect(page.getByText('Last successful fetch · 15 s ago')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aurora', exact: true })).toBeVisible();
+  nextDelayed = { ...delayed, revision: 2, snapshot: { ...delayed.snapshot, finished: true } };
+  await expect(page.getByRole('heading', { name: 'Complete', exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole('status')).toContainText('Receiving confirmed snapshots');
+  assert.deepEqual(scriptErrors, []);
+  checks.push('Delayed observer separates provider delay and fetch age, keeps stale values and recovers at 360px with both themes and keyboard evidence');
   if (!serverIsRunning()) throw new Error('The owned API server stopped during the browser workflow.');
   report = { status: 'PASS', browser: browser.version(), checks, workspace_id: workspaceId };
 } catch (error) {

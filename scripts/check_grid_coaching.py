@@ -202,10 +202,39 @@ def replay(inputs, *, stop_line=None):
     return tuple(frames), counts
 
 
-def build_scenario():
-    inputs = load_inputs()
+def build_scenario(inputs=None):
+    inputs = inputs or load_inputs()
     frames, _ = replay(inputs)
     return CoachingScenario(inputs[1], inputs[2]["sha256"], frames)
+
+
+def historical_replay(inputs, frames):
+    from rift_oracle.timed_replay import ReplaySource
+    path, revision, entry, _ = inputs
+    return ReplaySource("HISTORICAL", path, FEED, revision, entry["sha256"], SERIES, 32,
+                        {frame.file_line: frame for frame in frames})
+
+
+def verify_timed_prefixes(source, frames, speed, total_lines):
+    from rift_oracle.timed_replay import TimedReplay
+    ticks = 0
+    run = TimedReplay(source, lambda: ticks / (source.lines_per_second * speed))
+    try:
+        run.read("speed_2" if speed == 2 else "speed_1")
+        view = run.read("play")
+        for expected in frames:
+            while ticks < expected.file_line:
+                ticks = min(ticks + 64, expected.file_line)
+                view = run.read()
+                require(view.status == "PLAYING" and view.cursor == ticks, "TIMED_CURSOR_MISMATCH")
+            require(view.frame == expected, "TIMED_PREFIX_MISMATCH")
+        while ticks <= total_lines:
+            ticks += 64
+            view = run.read()
+            require(view.cursor == min(ticks, total_lines), "TIMED_CURSOR_MISMATCH")
+        require(view.status == "EOF" and view.frame == frames[-1], "TIMED_EOF_MISMATCH")
+    finally:
+        run.close()
 
 
 def main():
@@ -236,9 +265,16 @@ def main():
                 earlier, _ = replay(inputs, stop_line=f.file_line)
                 require(earlier == frames[:i+1], "PREFIX_MISMATCH")
                 counts["prefixes_verified"] += 1
-        print(json.dumps({"status":"ADMITTED_DESCRIPTIVE", "counts": dict(counts),
+            source = historical_replay(inputs, frames)
+            for speed in (1, 2):
+                verify_timed_prefixes(source, frames, speed, counts["envelopes"])
+        report = json.dumps({"status":"ADMITTED_DESCRIPTIVE", "counts": dict(counts),
               "projection_sha256": hashlib.sha256(payload).hexdigest(), "retained_json_bytes": len(payload),
-              "profile_inclusive_seconds": times}, sort_keys=True))
+              "profile_inclusive_seconds": times}, sort_keys=True)
+        if args.prefixes and not args.profile:
+            require(hashlib.sha256((report + "\n").encode()).hexdigest() ==
+                    "7ead296a69563d33f2f47df48c0a82171ecdec568b5776ce32034a15f4beccc3", "REFERENCE_MISMATCH")
+        print(report)
         return 0
     except Exception as error:
         code = str(error) if isinstance(error, AdmissionError) else getattr(error, "code", "SOURCE_UNAVAILABLE")

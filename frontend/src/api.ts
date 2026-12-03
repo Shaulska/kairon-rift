@@ -1,3 +1,4 @@
+import type { StartTimedReplay, ControlTimedReplay, TimedReplayView } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 
 export class ApiError extends Error {
@@ -86,13 +87,23 @@ function commandBody(
   };
 }
 
+const replayPath = "/v1/retrospective/replay";
+export const replayApi = {
+  start: (source: StartTimedReplay["source"]): Promise<TimedReplayView> => requestData(replayPath, { source }),
+  read: (id: string, signal: AbortSignal): Promise<TimedReplayView> =>
+    requestData(replayPath + "/" + encodeURIComponent(id), undefined, signal),
+  control: (id: string, command: ControlTimedReplay["command"]): Promise<TimedReplayView> =>
+    requestData(replayPath + "/" + encodeURIComponent(id), { command }),
+};
+
 export const api = {
   load: (id: string) =>
     request(`/v1/workspaces/${encodeURIComponent(id)}/snapshot`),
-  create: () =>
+  create: (fixtureId: string) =>
     request("/v1/workspaces", {
       schema_version: "1.0",
       idempotency_key: crypto.randomUUID(),
+      fixture_id: fixtureId,
     }),
   command: (
     state: WorkspaceSnapshot,

@@ -8,15 +8,17 @@
 
 **Implementation checkpoint:** the connected synthetic workflow and GRID acquisition/staging/audit tools are available on [`main`](https://github.com/Shaulska/rift-oracle/tree/main). The owner authorized both [PR #1](https://github.com/Shaulska/rift-oracle/pull/1) and [PR #2](https://github.com/Shaulska/rift-oracle/pull/2) merges. The second merge produced [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/rift-oracle/commit/dfe6681cc46de63606464157546cadd8af4d4a3c); its tree exactly matches the verified source milestone. WF-019 and WF-023 record the completed merge checkpoints.
 
-Kairon Rift is an adaptive League of Legends coaching decision-support platform. Historical analysis, current map events, knowledge from previous maps, and coach decisions jointly update conditional plans, forecasts, and timely action options.
+Kairon Rift is an adaptive League of Legends coaching decision-support platform. It brings evidence from scouting, draft, the mathematical core, live/replay state and earlier maps into one context so the coach can choose, confirm or revise a strategy. [Decision standard](AGENTS.md#required-product-decision-standard)
 
 **PR #3 merged.** The file-order reducer replayed all three pinned GRID archives on macOS. Four feed segments retained separate state and purchase histories, including the invalid restart fragment. WF-038 verified the accepted reconstruction tree on private main. [Reconstruction evidence and limits](docs/GRID_RECONSTRUCTION.md)
 
 **Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. The first real GRID source milestone adds external sample acquisition, a strict staging reader and a measured structural audit. Run the optional local observer with `uv run python scripts/dev.py --build --source-coaching`. Choose **Source-backed review** to compare the first two admitted Cloud9 drafts and inspect replay and review cutoffs. Official legality, trained models and coach benefit remain open. [Scenario guide](docs/SOURCE_BACKED_COACHING.md)
 
-The uncommitted WF-048 candidate includes the Visual First draft, read-only preparation catalog and source-backed observer. Owner visual review and the combined independent audit remain pending. The advisory detector remains `NOT_RUN`. [Candidate and verification](docs/VISUAL_FIRST_CANDIDATE.md) · [Visual QA v0.2](docs/VISUAL_QA.md)
+WF-053 resolved the independent audit findings and was published to [private draft PR #6](https://github.com/Shaulska/rift-oracle/pull/6). The maintained Mac checkout also includes the WF-054 delayed observer. WF-055 verified LoL Loopfeed and duplicate receipt handling. See [project state](docs/PROJECT_STATE.md) for the local and published revisions.
 
 WF-052 reconciled WF-049–WF-051 into the local checkout and established the Stateless Agent Workflow. GitHub main holds the accepted PR #3 revision. The private receipt identifies the uncommitted checkpoint and records verification for each Drive destination. [Agent entry point](AGENTS.md) · [Workflow and Drive policy](docs/AI_WORKFLOW_AND_DRIVE_POLICY.md) · [WF-052 receipt](https://drive.google.com/file/d/1B3FrLLlATfi4HzB1nHxRb8jvTBOBRn6X/view)
+
+For coach-facing work, begin with the decision the information needs to support, then read [PA24–PA27](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) and [H06](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches). The coach remains responsible for plan activation.
 
 ## Start here
 
@@ -38,6 +40,8 @@ uv run python scripts/dev.py
 ```
 
 Open **http://127.0.0.1:8000**. Choose **Create synthetic series**, fill or enter the legal fixture draft, lock it, and explicitly activate the proposed plan. Use the replay checkpoints to inspect changing conditions, record a coach response, confirm the disclosed result, and prepare map 2. The second draft uses the reduced champion pool. [Frontend walkthrough](frontend/README.md)
+
+For an Open Access connection check, configure `RIFT_GRID_OPEN_ACCESS_KEY` in the local server environment and run `uv run python scripts/dev.py --build --grid-series-id 3`. Open **Source-backed review** and choose **Delayed series**. Series `3` is the LoL Loopfeed test series. [Delayed observer runtime](docs/LIVE_CORE.md#141-local-grid-series-state-observer)
 
 The default runner starts a real PostgreSQL 16.2 process from the development dependency and retains local workspace data in the ignored `.local/postgres` directory. It needs no Docker service. The full installation and check path above is verified on Linux and on macOS 26.2 arm64 with the bundled database. Credentials and local state stay outside version control. The server binds to loopback and provides one local actor; it is not a shared deployment.
 
@@ -184,7 +188,7 @@ Win forecasts remain unavailable with an explicit reason: no model is validated 
 
 The first GRID milestone inventories 745 LoL series and 1,741 metadata game rows, and completely profiles three purposively selected feeds containing 8,298 envelopes and 9,243 nested events. The Cloud9 metadata cohort contains 53 series and 142 game rows. These are scoped structural measurements, not a representative research sample. See the [audit report](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) for source hashes, denominators, invalid fragments and limitations.
 
-Next, review the local two-map observer candidate and verify its coach journey. Historical receipt time and TEAM visibility remain unverified. Tournament-specific draft claims require the applicable ruleset and patch-specific legal champion universe.
+The local candidate also supports [timed archive replay](docs/SOURCE_BACKED_COACHING.md#timed-local-playback) and the [BO3/BO5 series rehearsal](docs/FIRST_SLICE_API.md#coach-authored-series-planning). Historical receipt time and TEAM visibility remain unverified. Tournament-specific draft claims require the applicable ruleset and patch-specific legal champion universe.
 
 ## 8. Competition and release status
 

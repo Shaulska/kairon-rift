@@ -19,6 +19,21 @@ uv run python scripts/dev.py --build --source-coaching
 
 Open the application on loopback, select **Source-backed review**, then **Open local retrospective**. Map 1 opens at its first observed draft action. Select **Completed draft** for the ordered picks and bans or **In game** for the observed clock and the sum of the five player money fields by team. Missing fields render as unknown. **Map review** discloses the winner after the explicit completion checks. Map 2 shows the preceding draft beside the current prefix, in action order. Unobserved turns stay empty of champion names. Seeking backward or resetting starts a new generation. The coach can return to the separate synthetic rehearsal, which owns plan activation, recommendations and execution records.
 
+## Timed local playback
+
+From the maintained checkout with its installed toolchain, run:
+
+```sh
+source .local/activate-toolchain
+uv run python scripts/dev.py --build
+```
+
+Open the loopback application, select **Timed replay**, keep **Fictional archive · offline** and select **Open replay**. Play advances the file cursor. Pause holds the confirmed evidence for inspection. Speed selects 1× or 2×. New replay starts at line zero, paused at 1×. The fictional file has seven independently authored envelopes, including two picks in a single envelope. It requires no external service or GRID key. [Fictional archive](../fixtures/synthetic/timed_replay.jsonl)
+
+To compare a historical draft at its current cutoff, start with `--source-coaching` and select the historical archive. The server authenticates the pinned sample, reconstructs each physical line and releases each of the eight reviewed projections only after reconstructing and matching its frame. The displayed evidence line can therefore trail the physical cursor. Evidence includes the archive digest and revision. The fictional revision identifies its authored Git blob. Historical pacing establishes only virtual file order. The source clock stays a game fact. Plan activation and gameplay recommendations belong to the separate coaching workspace.
+
+At 1× the virtual clock requests one line per second for fiction and 32 for the historical file. Requests settle elapsed monotonic time at the previous speed, including fractional ticks. A suspended tab catches up by at most 64 sequential lines per request. Excess elapsed time is discarded. EOF appears when the reader confirms exhaustion. An invalid envelope stops playback at the last confirmed cursor. A new session supersedes the previous local reader. The server retains its single active session in memory until replacement or shutdown.
+
 ## Coverage and admission
 
 The gate authenticates the pinned manifest, license, compressed feed, series index, game and roster tables and team lookup. The reader independently hashes the bytes it processes. The candidate uses one complete valid segment. No restart fragment is eligible. Metadata corroborates retrospective identity and completion and supplies no displayed prefix facts.

@@ -1,6 +1,6 @@
 # Fearless Rules — Versioned Draft & Series Engine
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-03
 
 **Status:** full rules specification with an implemented custom synthetic subset. The first slice checks its explicit draft order, transactional actions and prior-pick carryover; see [FIRST_SLICE_API](FIRST_SLICE_API.md) and [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). The real demonstration series has not been selected, and its tournament ruleset remains **UNVERIFIED** until the primary source, effective date and exceptions are checked. Branch forks, role feasibility and the remaining acceptance cases are not implied by the synthetic rules engine.
 
@@ -51,20 +51,28 @@ Official mode does not silently fall back to a synthetic or assumed profile. Cus
 | Group | Parameterized behavior | What must be verified |
 |---|---|---|
 | Series completion | Format, wins required, administrative termination | Applicability to the stage and particular series |
-| Draft order | Phase sequence, side/team for each step, action count | Exact order and permitted changes |
+| Draft order | Phase sequence, slot and acting team resolved through that map's draft order | The exact sequence and permitted changes independently of map side |
 | Champion universe | Patch-specific roster, disabled champions, tournament exceptions | List source and exception applicability |
 | Current-map uniqueness | Repeated-pick legality and current-ban effects | Current-draft restrictions |
 | History pick restriction | NONE, OWN_TEAM or BOTH_TEAMS in the parameterized engine | Who loses access to champions selected earlier |
 | History ban restriction | Independent policy for carrying over prior bans | Whether carryover exists and its confirmed rule |
 | History eligibility | Which earlier attempts/maps count as used | Lock/start/completion semantics, remakes and cancellations |
 | Reset / exception policy | Possible reset/exception by game number or stage | A specific documented rule rather than an assumption |
-| Side selection | Who chooses side, when and permitted branches | The confirmed event after which a choice is made |
+| Pregame selection | Right holder, timing, permitted choice dimensions, prior result, overrides and defaults | The applicable policy, team assignments, competition stage and source of confirmation |
 | Roster / roles | Lineup, permitted assignments and unresolved flex choices | Roles before/after lock, substitutions and constraints |
 | Timeout / override | Permitted result of timeout, cancellation or administrator decision | Separate evidence, not an automatic guess |
 
 These values describe the proposed engine's expressiveness. They do not assert that all variants occur in current competitions. Rulesets do not execute arbitrary code: conditions use a constrained, verifiable schema.
 
 Ban history and pick history are separate entities. Enabling Fearless must not automatically carry over a previous map's bans. Nor may the engine assume that only the selecting team loses access: the profile determines ownership.
+
+### First Selection and map-side independence
+
+Track three distinct concepts on every map or attempt. Identify a team by its stable identity. Map side is Blue or Red. Draft priority is First Pick or Second Pick. The right to choose is a separate ruleset decision. Under Riot's 2026 First Selection policy, the team holding the right chooses either its map side or its draft priority. The opponent chooses on the remaining dimension. Red side may therefore have first pick. Use the versioned tournament and stage policy for entitlement, timeouts and exceptions. For example, LEC v3.1 §6.8 grants the undefeated upper-bracket finalist both choices for game 1 of the split final and defines a separate rule for later games. [Riot 2026 announcement](https://lolesports.com/en-GB/news/season-start-2026-lol-esports) · [LEC Rulebook v3.1 §6.8](https://cdn.sanity.io/files/dsfx7636/news_live/c9b1ec234a036d08d794c71fd3ab6710c8f46a78.pdf#page=31)
+
+Resolve each pick and ban slot to an acting team using the admitted ordered sequence or the explicitly selected synthetic or tournament profile. A side label is never a generic proxy for draft priority, and the first visible event may be a ban or part of a truncated sequence. A legacy profile may imply a fixed mapping only for its verified scope and with explicit provenance. Unknown, conflicting or unresolved assignments block dependent legality and statistics. In simulations, record the selection as a branch assumption, with the same ruleset and cutoff as the continuation.
+
+Keep used-pick ownership keyed to the team that made the confirmed pick. Changing sides or draft priority between maps leaves that ownership intact. Re-evaluate any first-selection entitlement using the current ruleset and eligible confirmed result of the previous map.
 
 ## 4. Series and Draft State
 
@@ -75,7 +83,7 @@ Series state contains series_id, team scores, confirmed maps/attempts, current g
 For each previous map, retain:
 
 - map_id, game_no and attempt status;
-- teams, sides and confirmed outcome when available;
+- stable teams, both map-side and draft-priority assignments, pregame selection provenance and confirmed outcome when available;
 - known pick/ban actions and their eligibility;
 - disclosure/confirmation time;
 - correction/revision references;
@@ -198,6 +206,19 @@ Whether picks from an abandoned attempt count as used comes from the verified ru
 
 A correction may restore a previously blocked champion or alter the score. It creates a new reconstruction version; earlier recommendations and then-current pools remain available in review with their original context. A coach's earlier decision is not rewritten retroactively.
 
+### 7.2. Series completion and reachable games
+
+For the supported best-of-three and best-of-five profiles, the configured win targets are two and three. A confirmed result that reaches the target closes the series. Derive the next game only from eligible confirmed results and the selected ruleset. A pending result keeps dependent transitions pending. The table uses standard completed win/loss sequences for the fictional acceptance profiles.
+
+| Format | Conditional later game | Required score before that game |
+|---|---|---|
+| Best-of-three | Game 3 | 1–1 |
+| Best-of-five | Game 3 | 2–0, 1–1 or 0–2 |
+| Best-of-five | Game 4 | 2–1 or 1–2 |
+| Best-of-five | Game 5 | 2–2 |
+
+The first eligible confirm operation jointly advances the score, history and next availability or marks the series complete. Repeating that operation returns the existing result without adding another game. A terminal best-of-three score can be 2–0 or 2–1, and a terminal best-of-five score can be 3–0, 3–1 or 3–2, with either team winning. Apply the selected ruleset's existing treatment of remakes, corrections and history eligibility.
+
 ## 8. Integration with Models, Agent and UI
 
 ### 8.1. Legality and Ranking Are Separate
@@ -210,14 +231,18 @@ Before display and before application, advice rechecks current context and legal
 
 Candidate comparison may consider the current map, future pools, team preparation on champions, anticipated opponent responses and uncertainty about those responses. Model preferences in opponent beliefs are not hard rules.
 
+Compare each candidate continuation against an isolated snapshot of confirmed history plus its own simulated picks and outcomes. Recalculate both teams' pools at every reachable step under the same versioned rules. Show the score path, which picks the branch consumes or reserves, and one supported fallback if the plan's required role or composition becomes unavailable. Keep alternatives bounded to the coach's question and show the assumptions used. An unconfirmed role or side remains unresolved when it affects feasibility.
+
 A recommendation states a condition: “under these assumptions, this option preserves these alternatives for the next map.” It does not guarantee opponent behavior or claim proven causal uplift from a ban.
+
+Use the supported patch and cohort information from [Meta and Patches](PRODUCT_SPECIFICATION.md#p11-meta-and-patches) to rank admissible options. Early patch hypotheses are labeled and cannot change rule legality. Reached-game statistics from historical series are conditional on their original format and rules. Hypothetical continuations use their own simulated history and do not contribute to those statistics.
 
 ### 8.3. Interface
 
 Draft Workspace shows:
 
 - active series, map, patch/ruleset and its verification status;
-- current phase, acting side, picks/bans and flex/unknown roles;
+- current phase and acting team, its map side and draft priority, picks/bans and flex/unknown roles;
 - available champions with filters and explainable restrictions;
 - a separate historical-restriction list with map-level provenance;
 - simulation branch, parent plan and context version;
@@ -246,6 +271,8 @@ SYNTHETIC_GLOBAL_V1 adds a BOTH_TEAMS historical pick restriction.
 SYNTHETIC_OWN_TEAM_V1 uses OWN_TEAM; all other conditions are identical.
 
 These are chosen test conditions. Similarity to any real format is not evidence of compliance with a particular tournament.
+
+The fixed Blue-first example exercises its legacy synthetic profile only. A separate synthetic regression uses the same team identities and completed history with first pick assigned to the Red-side team. Include a case in which only map colors are swapped while the actor and action prefix stay the same, and a case with missing draft-order evidence.
 
 ### 9.2. Base History
 
@@ -282,6 +309,12 @@ Under OWN_TEAM before Game 2, BLUE_TEAM cannot select C01, but historical restri
 | FR16 | New ruleset version | Separate context and recomputation; prior ledger preserved | NOT_RUN |
 | FR17 | Between-map commit partially fails | No mixture of new score and old pool | NOT_RUN |
 | FR18 | Coach accepts a recommendation | No actual pick or execution observation is created without a separate action | NOT_RUN |
+| FR19 | Reach game 3 in best-of-three and games 4–5 in best-of-five | Derive reachability from the confirmed score and check per-team carryover at each step | NOT_RUN |
+| FR20 | Either team reaches the configured win target, including a sweep | Close the series, create no further actual draft and make repeated confirmation idempotent | NOT_RUN |
+| FR21 | Alternative draft or result changes the late-game pool | Keep hypothetical picks and results in their own branch and invalidate stale continuations after a confirmed transition | NOT_RUN |
+| FR22 | A confirmed Red-side team has first pick in a First Selection profile | Validate the phase against the assigned actor and reject the Blue team acting in its place | NOT_RUN |
+| FR23 | A team changes map side and draft priority after a confirmed map | Keep prior pick restrictions attached to the same stable team or both teams under the selected rules and resolve the new draft order independently | NOT_RUN |
+| FR24 | Draft priority is unresolved, or an explicit legacy profile applies | Report a missing assignment when evidence is insufficient. Use a fixed mapping only inside the applicable verified or explicitly synthetic profile | NOT_RUN |
 
 ### 9.4. Remake Fixture
 

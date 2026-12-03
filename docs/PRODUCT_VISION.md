@@ -1,6 +1,6 @@
 # Product Vision
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-12-02
 
 **Status:** design specification. Describes the agreed product direction and proposed mechanisms; implementation, data availability and research results are unverified. Expands v0.1 while preserving the broad product concept. Repository language was updated to English on 2026-11-30 at the owner's direction.
 
@@ -29,7 +29,7 @@ Kairon Rift should preserve that relationship. A meaningful condition change bec
 | Draft coach/analyst | Compare current-map options with the series' future champion pool | Legal draft branches and explained consequences for later maps |
 | Execution analyst | Compare expected and observed behavior without future knowledge | Review on the saved context and a proposed next plan revision |
 
-These are user-value hypotheses. The actual practices of a particular coaching staff, interface quality and time savings require user research.
+These are user-value hypotheses. Research with coaches tests whether each mechanism supplies accurate and applicable evidence for choices they actually face.
 
 ## 3. One adaptive system
 
@@ -140,15 +140,17 @@ Series context, map, mode, data time, perspective and active-plan version remain
 
 | Property to evaluate | Example evidence | Current state |
 |---|---|---|
-| Preparation usefulness | Coach completes a predefined task and explains the plan's evidence | Not evaluated |
+| Decision quality | Trace a material choice, confirmation or revision to accurate, relevant and feasible evidence about the map or series | Not evaluated |
 | Series continuity | Post-map changes trace back to evidence and a new plan revision | Specification requirement |
 | Timeliness | Window accounts for preparation, freshness and cancellation when prerequisites change | Specification requirement |
 | Draft correctness | Invalid action rejected under a verified ruleset | Requirement; target accepted-invalid-action count is 0 |
 | Reproducibility | Source and context reproduce the metric used | Specification requirement |
 | Predictive quality | Baseline, temporal holdout, calibration and coverage for the specified task | Research not performed |
-| Workflow effect | Comparable tasks against a manual process, measuring time and completion quality | Not measured |
+| Decision contribution versus usual preparation | Paired eligible decisions at the same cutoff, scored for improvement, regressions, evidence errors and justified abstention | H06 comparison pending |
 
 Improving a model metric does not automatically improve the coach's decision or competitive outcome. Evidence is collected at the appropriate level: technical correctness, statistical validity, user usefulness and only then stronger claims.
+
+Use [Research Protocol H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) for the comparison and [Product Specification PA24–PA27](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) for mechanism acceptance. The timing criterion concerns an available action's window and preparation requirements.
 
 ## 10. Horizons and open decisions
 

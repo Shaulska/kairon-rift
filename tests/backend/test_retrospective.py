@@ -81,3 +81,32 @@ def test_observer_scope_admission_and_errors(postgres):
         assert_private(api.post(route, json=command), 409, "SOURCE_CHANGED")
     with TestClient(create_app(postgres.get_uri())) as api:
         assert_private(api.get(route), 503, "SCENARIO_UNAVAILABLE")
+
+
+def test_timed_response_disclosure_and_new_session(postgres):
+    from rift_oracle.timed_replay import ReplayObserver
+
+    now = 0
+    path = "/v1/retrospective/replay"
+    with TestClient(create_app(postgres.get_uri(), replay_observer=ReplayObserver(clock=lambda: now))) as api:
+        assert_private(api.post(path, json={"source": "HISTORICAL"}), 503, "SOURCE_UNAVAILABLE")
+        start = api.post(path, json={"source": "SYNTHETIC"})
+        assert_private(start, 201)
+        assert start.json()["frame"] is None and start.json()["cursor"] == 0
+        route = path + "/" + start.json()["session_id"]
+        assert_private(api.post(route, json={"command": "play"}), 200)
+        now = 2
+        response = api.get(route)
+        assert_private(response, 200)
+        assert response.json()["frame"]["winner"] is None
+        assert all(term not in response.text for term in ("Flint", "Tern", "seriesState", "packet-"))
+        now = 3
+        draft = api.get(route).json()["frame"]["draft"]
+        assert [a["champion"] for a in draft] == ["Wisp", "Flint", "Tern"]
+        assert_private(api.post(route, json={"command": "seek", "line": 9}), 422)
+        now = 9
+        end = api.get(route).json()
+        assert end["status"] == "EOF" and end["frame"]["winner"] == "Harbor"
+        fresh = api.post(path, json={"source": "SYNTHETIC"}).json()
+        assert fresh["session_id"] != start.json()["session_id"] and fresh["frame"] is None
+        assert_private(api.post(route, json={"command": "play"}), 409, "SESSION_REPLACED")

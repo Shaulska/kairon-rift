@@ -6,6 +6,7 @@ from uuid import uuid4
 import psycopg
 from psycopg.types.json import Jsonb
 
+from .fixture import DEFAULT_FIXTURE
 from .domain import ACTOR_ID, DomainError, TRANSITIONS, context_reference, current_context, digest, new_state, snapshot
 
 
@@ -88,7 +89,7 @@ class Store:
             if previous is not None:
                 return previous
             workspace_id = "ws-" + uuid4().hex
-            state = new_state(workspace_id)
+            state = new_state(workspace_id, body.get("fixture_id", DEFAULT_FIXTURE))
             response = snapshot(state)
             connection.execute("INSERT INTO rift_workspaces(workspace_id,state) VALUES (%s,%s)", (workspace_id, Jsonb(state)))
             self._save_context(connection, workspace_id, response)

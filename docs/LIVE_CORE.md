@@ -1,10 +1,12 @@
 # Live Core — Event-Driven Game State & Replay
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-02
 
-**Status:** full technical specification with a checked synthetic replay subset. The current implementation covers disclosure checkpoints, immutable contexts, replay generations, timing conditions and two-map carryover; see [FIRST_SLICE_API](FIRST_SLICE_API.md) and [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Arbitrary source import/corrections, branch forks, live latency, models and production performance remain unverified. This document does not claim an operating live feed or permission for official-match use.
+**Status:** The local implementation covers synthetic disclosure checkpoints, immutable contexts, replay generations, timing conditions, two-map carryover and a read-only GRID Series State observer. WF-055 confirmed three LoL Loopfeed receipts on the Mac. Arbitrary source corrections, live latency, production performance, model quality and official-match entitlement remain unverified. [First-slice API](FIRST_SLICE_API.md) · [Verification](FIRST_SLICE_VERIFICATION.md)
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [STRATEGIC_FOUNDATION.md](STRATEGIC_FOUNDATION.md), [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [DATA_AUDIT.md](DATA_AUDIT.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [API_CONTRACTS.md](API_CONTRACTS.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [COMPETITIVE_INTEGRITY.md](COMPETITIVE_INTEGRITY.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md).
+
+**Delivery decision, 2026-12-02.** Event replay of local archives is the primary development and presentation route. The WF-061 timed runner supports the fictional local archive and the historical observer's eight admitted cutoffs. [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 
 ## 1. Purpose
 
@@ -368,9 +370,11 @@ Forward seek also requires a new consistent disclosure boundary and checks of wh
 
 ### 11.2. Contest Demonstration
 
-Planned scenario: select an audited historical Cloud9 series; construct pre-match context using information available before its start; reveal the draft sequentially; compare legal alternatives and Fearless pools; replay a meaningful segment; show changed prerequisites, gated estimates or descriptive facts; after confirmed map completion, update shared context and propose the next plan.
+Use a local timed replay as the primary competition integration and demonstration path. For authorized historical input, stream `.jsonl` or `.jsonl.zst` through `GridArchiveReader` and `GridStateReducer` to the existing server-side observer projection. Each physical line is one envelope. Apply an envelope as a unit and advance its cursor in file order. Pace releases with a virtual replay clock. Play, Pause, 1× and accelerated playback must preserve the same cursor semantics. Keep the checkpoint reader as the reference for equivalent prefixes.
 
-The pre-match restriction concerns future game observations and outcomes, not team names or schedules known in advance. Historical results are not replaced by synthetic ones. If suitable permitted telemetry is unavailable, demonstrate mechanics using independently created SYNTHETIC fixtures, with source and visibility limits stated.
+Historical replay uses `VIRTUAL_FILE_ORDER` and the admitted observer perspective. Label the source, cursor and speed. Preserve known game clocks as game facts. Original feed delivery timing and what a team could see require separate evidence. A later observation or final outcome may enter the context only once its admissible replay cursor is reached. Authenticated Open Access state polling remains a separate delayed snapshot diagnostic. A transport integration test can use a local sender later if an authorized WebSocket integration requires it.
+
+Drive the public coaching demo with independently created `SYNTHETIC` data and label the run `REPLAY`. The same verified run must connect series intent, activated map plan and action window. A confirmed review supplies the evidence for a next-plan diff, coach activation and the next draft. [Hackathon scope](HACKATHON_SCOPE.md)
 
 ### 11.3. Between-Map Commit
 
@@ -454,6 +458,16 @@ Work sequence:
 P0/P1/P2 describe delivery order, not the product's final boundary; exact contest scope follows HACKATHON_SCOPE. Full authorized live/scrim capabilities remain in the architecture subject to separate verification of rights and data suitability.
 
 Open issues: actual GRID event/time fields; session/correction conventions; visibility and position frequency; Open Access conditions; verified ruleset for the selected series; cross-stream ordering; acceptable checkpoint sizes; CPU/RAM/disk budgets; observable prerequisites and support for M06–M09. The v0.4 design fixes branch identity and the distinction between observed and calculation contexts; executable dependency schemas, scheduling parameters and test vectors remain open. Each decision needs a date, basis, owner and test.
+
+### 14.1. Local GRID Series State observer
+
+WF-054 is installed in the maintained Mac checkout. WF-055 verified Loopfeed and its duplicate receipt handling. Each additional series requires its own identity, entitlement and readable state. [Project state](PROJECT_STATE.md)
+
+The local loopback app offers a separate read-only observer for one explicitly selected, permitted LoL series. Set `RIFT_GRID_OPEN_ACCESS_KEY` in the server environment. Use `uv run python scripts/dev.py --build --grid-series-id 3` for the LoL Loopfeed, then open **Source-backed review → Delayed series**. Set `--grid-series-id` to a covered real series only after confirming its identity, purpose and entitlement. Keep the key server-side. [GRID Open Access Quick Start](https://grid.helpjuice.com/client-help/open-access-quickstart) · [Test series IDs](https://grid.helpjuice.com/what-are-the-ids-that-we-can-use-for-the-test-loop-series)
+
+`GET /v1/delayed-analysis/series` serves the in-memory projection with `Cache-Control: no-store`. The server polls Series State at least 15 seconds apart and backs off for 60 seconds on HTTP 429. HTTP 401 or 403 withdraws the snapshot and stops polling until restart. Browser refreshes share the same server state. A valid duplicate renews the local receipt time and retains the semantic revision. Other failed polls retain the previous confirmed snapshot and report it as stale. The status also becomes stale at 30 seconds without a successful fetch. The declared five-minute delay for real series and the age of the last local receipt are separate values. Loopfeed is labeled as test data. [GRID rate limits](https://grid.helpjuice.com/en_US/client-help/rate-limits-for-products) · [Riot Open Access delay](https://lolesports.com/en-US/news/build-with-official-league-of-legends-esports-data)
+
+The projection contains the reported series start and finish flags, the count of observed game records and available team series score and kills. Unknown statistics remain unknown. Snapshots do not establish ordered events, a historical team view, ruleset eligibility or a basis for coaching recommendations. The existing replay remains the path for checking event cutoffs and the transition between maps. Confirm tournament coverage separately from catalog visibility. Actual GRID access requires a locally configured key and a provider check.
 
 ## 15. Semantic Admission and Gap Recovery
 

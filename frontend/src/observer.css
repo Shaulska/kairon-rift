@@ -20,6 +20,7 @@
 .review-masthead > div,
 .review-masthead nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -233,8 +234,8 @@
 }
 
 @media (max-width: 600px) {
-  .review-masthead > div { padding-block: 12px; gap: 8px; flex-wrap: wrap; }
-  .review-masthead nav { flex-wrap: wrap; gap: 8px; }
+  .review-masthead > div { padding-block: 12px; gap: 8px; }
+  .review-masthead nav { gap: 8px; }
   .review-content { padding-block: 24px; gap: 16px; }
   .observer-card, .observed-team, .observer-result, .observer-error { padding: 16px; }
   .observer-evidence { padding: 0; }

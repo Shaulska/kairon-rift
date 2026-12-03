@@ -1,10 +1,138 @@
 # Implementation Roadmap
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.12 · 2026-12-03
 
-**Status:** broader implementation and validation plan. The first connected synthetic slice now has executable schemas, a local PostgreSQL runtime, a client and recorded checks; [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) defines that evidence. Full work-package completion, real-source access, models, coach benefit, team capacity and budget remain separate questions. Calendar commitments and effort estimates are omitted until their inputs are known.
+**Status:** active delivery roadmap and broader implementation plan. The dated section below records the accepted route, verified baseline, coach-authored plan assessment, the Meta and Patches module, and milestones for patch-aware 24/7 operation. [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) holds the original slice evidence.
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [API_CONTRACTS.md](API_CONTRACTS.md), [DATA_AUDIT.md](DATA_AUDIT.md), [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md), [ENGINEERING_DECISIONS.md](ENGINEERING_DECISIONS.md), [DEVELOPMENT_BACKLOG.md](DEVELOPMENT_BACKLOG.md).
+
+## Current delivery roadmap — 2026-12-03
+
+**Now.** The connected two-map fixture, bounded historical observer and timed archive playback are implemented. WF-061 verified the local replay checkpoint. Next, assess the coach's prepared plan across two legal branches with one opponent tendency, one controlled patch dependency and one monitored action window. Continue through full supported BO3 and BO5, then deepen the Meta and Patches workspace, automate fully admitted sources and evaluate coaching usefulness. [Project state](PROJECT_STATE.md)
+
+### Implemented and verified
+
+| Area | Verified scope and remaining work |
+|---|---|
+| Core and coaching workflow | Typed contracts and a local PostgreSQL runtime. The two-map synthetic workspace supports pick/ban, a custom prior-pick restriction, coach activation, action conditions, withdrawal, map review and carryover. An outdated coach decision returns 409 and preserves the saved decision and context. |
+| Historical GRID observer | The admitted first two maps of a Cloud9 series render at eight verified file-order cutoffs. The observer shows observed drafts and the previous map comparison. The scope is descriptive, with observer perspective and no verified historical TEAM disclosure or original delivery timing. |
+| Verified baseline | Owner-accepted WF-053 is in private draft PR #6 at `dd777b611742955a873852ea649039fa762aeb96`. At WF-055 intake its tree matched the Mac checkout. Seven project checks passed with 268 tests and 32 subtests. The default browser mode passed 17 checks, the source-enabled mode passed 18, and all eight historical cutoffs matched the reference aggregate. [Private PR #6](https://github.com/Shaulska/rift-oracle/pull/6) · [Project state](PROJECT_STATE.md) |
+| External GRID access | The orchestration preflight reached Central Data. On the Mac, an initial Loopfeed attempt rejected the response. The repeat preflight accepted five samples. The app then confirmed three receipts at revision 1. Official-match coverage and low-latency WebSocket access remain unverified. |
+| Timed archive replay | WF-061 verified that the local fictional and admitted historical archives use physical file cursors and visible evidence cutoffs. [Replay operation](SOURCE_BACKED_COACHING.md#timed-local-playback) |
+| Decision features to complete | A reproducible multi-match opponent tendency, assessment of a coach-authored plan across two legal branches, full BO3 and BO5 planning, patch-aware meta analysis and a field-by-field plan revision with evidence. Forecast quality and coach benefit have yet to be measured. |
+
+### Work order and acceptance
+
+| Milestone | What to deliver | What closes it |
+|---|---|---|
+| 1. Preserve the baseline | WF-055 reconciled the pinned WF-054 bundle and original journal entry and ran the delayed observer on the Mac. | Strict replay matched the candidate tree. Real Loopfeed receipt and duplicate renewal passed. The historical replay and its acceptance evidence are separate. [Workflow journal](../AI_WORKFLOW_LOG.md) |
+| 2. Timed local event replay — verified in WF-061 | The existing server-side archive reader, reducer and observer projection apply complete envelopes in file order. The offline fictional and admitted historical runs use a virtual clock, physical cursor and explicit source context. | Verification evidence and run instructions are in [Project state](PROJECT_STATE.md) and [Replay operation](SOURCE_BACKED_COACHING.md#timed-local-playback). Preserve the approved historical prefix regression and speed-invariant cursor behavior. |
+| 3. Assess a coach-authored plan and connect the three horizons | After timed replay, use one two-map fictional scenario. **Series intent.** Enter the coach's plan, show one inspectable opponent tendency with filters, numerator, denominator and cutoff, and compare two legal branches, including their later-map pools. Trace one versioned patch change to a specific pick dependency or map timing. **Map plan.** Choose the branch and explicitly activate its draft, win condition, priorities and fallback. **Action window.** Confirm prerequisites, show the 09:00 fictional window when applicable and withdraw it if an essential prerequisite changes. | The coach can trace how an opponent response or a patch change affects the submitted plan, what can replace a threatened pick, and what remains available on map two. Both branches preserve their stated rules and information cutoff. The window follows the activated plan. This slice uses a controlled patch example and can run offline. |
+| 4. Close the loop across a series | Start with the two-map plan diff and coach activation. Extend the same transition and Fearless pool logic to supported best-of-three and best-of-five formats. Compare bounded future draft branches through every reachable game, then re-evaluate them after a confirmed result. | Complete one offline 2–1 series and one offline 3–2 series. Verify early completion at 2–0, 3–0 and 3–1, the pool and plan at every reached game, and the separation of hypothetical branches from confirmed history. Reject stale changes and retain explicit coach activation. Verify a Red-first synthetic draft and preserve stable team history across side/order changes. |
+| 5. Verify decision effectiveness | Evaluate the quality of the evidence and the resulting coach choices for the four mechanisms on held-out decision opportunities with equal information cutoffs. | Independent scoring establishes whether the system helps confirm, improve or revise a real choice under the predefined rubric. Run [PA24–PA27](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) for mechanism correctness. In the H06 comparison report material gains, regressions, false prompts and justified abstentions. |
+| 6. Deliver Meta and Patches and automate sources | Admit a bounded pro draft cohort and compare two versions for one league segment and one role. Add point-in-time blind/flex classification with independent side and draft-priority filters, and later-map Fearless cohorts. Expand leagues, roles and versioned sources after audit. Schedule incremental Riot and permitted GRID inputs and qualify SoloQ as a later, separate signal. | Reproduce the official-to-structured patch mapping, cohort denominators and late-map filters. Show the linked effect of a documented change on a pick or plan. Keep missing terms, coverage or model support visible. Demonstrate restartable ingestion after access and source checks. |
+| 7. Operate the mathematical core | Automatically refresh admitted inputs, run drift checks and evaluate versioned candidates with independent comparison and rollback. Start with a bounded task with admissible data. | Demonstrate candidate evaluation and safe refusal or fallback. Promote only a version that passes its existing evidence and review gates. A model with insufficient evidence stays in research. |
+| 8. Rehearse and release | Codex supplies reproducible verification. Junie independently reviews the candidate. The orchestrator aligns the recording, evidence and operator guide with the release. The owner approves publication. Use December 5 as an internal rehearsal opportunity for the available candidate. | Verify the offline judge scenario and the configured 24/7 service separately. Collect the scoped decision-quality evidence and record the deployment and recovery results. A match enabled for the rehearsal is optional. |
+
+### How we will test
+
+| Layer | Evidence to record |
+|---|---|
+| Replay and time | A controlled clock verifies file order, whole envelopes, pause/resume, duplicates, reset and end of stream. Verify that no later envelope leaks a draft action or winner to an earlier cursor. Check matching state and recommendations at the same cursor across playback speeds. |
+| Product and source regression | Run `uv run python scripts/check_all.py`, `node scripts/check_browser.mjs` and `node scripts/check_browser.mjs --source-coaching`. In the authorized local source environment run `uv run python scripts/check_grid_coaching.py --prefixes` and compare the eight-cutoff aggregate to the pinned reference. Any intentional reference change requires an explained review. |
+| Coach scenario | Run the two-map path from a clean state. Enter the coach's plan, inspect opponent evidence, compare two legal branches and their later-map pools, and trace one patch change to a pick dependency or game timing. Activate a plan, observe the window and its withdrawal, confirm the map, inspect the diff and activate the revised plan for map two. Exercise a banned key pick, an insufficiently supported matchup, a failed prerequisite and a stale confirmation. Test the offline judge setup, keyboard access and the recording layout. |
+| Series length and continuity | In the extended workflow, run best-of-three through 2–1 and best-of-five through 3–2 and test the shorter endings. Verify game 3 at 1–1 in best-of-three, game 4 at 2–1 or 1–2 and game 5 at 2–2 in best-of-five. Check both teams, per-branch pool isolation, repeated result submission, no future disclosure and coach activation before a plan revision carries forward. |
+| Reported performance | Where measured, record local event-to-render timings with environment, speed and sample size. Treat these as local playback results. Historical first receipt, TEAM disclosure and external WebSocket latency require separate evidence. |
+
+### Coach-authored plan assessment
+
+In series preparation, let the coach record a series or map plan with its objective, win condition, required and flexible picks, intended pick order and fallback. Use the same plan and branch lineage for human-authored and system-proposed intent. Make the author visible. Compare against the actual match patch, side, rules, known roster and point-in-time opponent information. Keep unknowns visible in the assessment.
+
+Check hard constraints first, including legal picks, availability and later-map restrictions under the selected ruleset. Compare eligible branches on champion fit for the role and draft, synergy and counters, lane priority, initiation, resource and power timings, team proficiency, and plausible opponent responses where evidence permits. Explain which assumption creates a material risk, what substitution preserves the win condition and how each branch expands or narrows the viable pool for subsequent maps. Use admitted evidence for effectiveness statements and identify missing support by dimension.
+
+Let the coach confirm the original plan, accept a revision or predefine a fallback trigger. Preserve the original and show the evidence behind each proposed change. The activated plan supplies the conditions for map priorities and action windows. On an evidence or patch revision, flag affected assumptions and recheck feasibility. A coach-approved activation records a new strategic intent.
+
+### Planning beyond the second game
+
+Use the format and versioned ruleset in the series context from the first slice. Treat the two-map judge scenario as one playable example. Extend the same workflow through game 3 in a best-of-three and through games 4 and 5 in a best-of-five. For each compared branch, show the score conditions under which a later game can be reached, the available pool for each team and the effect on at least one coach-authored option or fallback. Use the same rule validation for the actual next draft and for each supported hypothetical continuation. [Fearless rules](FEARLESS_RULES.md)
+
+After a confirmed map, update score and pool together, remove inapplicable continuations and propose a revision where relevant. The coach activates the revised intent. At series completion the workspace enters review. Later-map meta statistics use games actually reached, grouped by format, rules and map number with eligible counts. Keep planning hypotheses and historical observations separately labeled.
+
+Implement the separate side and draft-priority fields when extending the series rules. The existing Blue-first fictional fixture remains an explicit profile. Add a paired Red-first regression and confirm that a color-only swap leaves prefix-derived blind classification unchanged. The first patch-dependency slice stays bounded. Full First Selection rule profiles and a real tournament example require the verified competition rules and ordered match evidence. [Rules](FEARLESS_RULES.md#first-selection-and-map-side-independence) · [PA35](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios)
+
+### Decision effectiveness and competition evidence
+
+Kairon Rift helps the coach make effective decisions about winning a map or series. It surfaces a focused finding when that finding gives the coach a sound basis to choose, confirm, revise or abandon a concrete option. Lead with the consequence for the decision and show the evidence, prerequisites, trade-off and material uncertainty on demand. A finding can be valuable when it confirms the current plan with material evidence. Keep information with no bearing on the present choice in the evidence view, and abstain when evidence or applicability is insufficient. The coach chooses and activates the plan.
+
+| Mechanism | What useful assistance looks like | Evidence of decision quality |
+|---|---|---|
+| Series plan | A verified opponent tendency, draft constraint or applicable patch finding affects a coach-authored plan or the choice between two legal branches. Show the trade-off for the current draft and future pool. | Trace the claim to its patch version or eligible games, denominator and cutoff. Check whether it usefully confirms or changes a priority, whether both paths are legal and whether the pool trade-off is correct. |
+| Map plan | For the selected draft and opponent, surface an achievable win condition, the resource or timing constraint that determines the priority, and a viable alternative if that condition fails. | Check that the information changes or validates a meaningful plan choice. Score context fit, prerequisites and fallback feasibility. Flag generic, conflicting or infeasible advice. |
+| Action window | Identify what can be done, why it applies now, the preparation needed and what closes the window. Revoke advice when an essential condition changes. | Score valid, missed, false and expired windows across all eligible opportunities. An alert counts as actionable only if the coach can still act within the window. Track repeated or distracting prompts. |
+| Post-map and post-series review | Identify a confirmed event that changes what the coach should retain or revise. Show the relevant plan change and carry the approved revision into the next draft. | Trace each material revision to available evidence. Check that the change addresses the finding, carries through to the next map, and keeps unsupported retrospective explanations outside the plan. |
+
+Evaluate paired, held-out decision opportunities with the same permitted information and cutoff in the usual coaching preparation and Kairon Rift conditions. Define acceptable options and grading criteria in advance and score both conditions independently, masking the origin when feasible. Measure material decision improvements and regressions, factual or legality errors, inapplicable advice and useful abstentions. Examples of improvements are revealing a relevant trade-off, ruling out a flawed option or supporting a more appropriate decision. Record the eligible denominator, reviewer role, sample and uncertainty. Coach use or acceptance is a separate observation. Assess benefit to professional coaches with coaches reviewing decisions from their work.
+
+The jury should see one case from evidence to a concrete coach choice and the consequence for the next decision. Show the scoped findings of the comparison when measured. A fictional scenario establishes mechanism correctness. A quality comparison supports only the decision types and conditions evaluated. A claim of improved win rate requires its own causal evidence. Clock measurements belong to action-window feasibility and system performance. [Research protocol §12](RESEARCH_PROTOCOL.md) · [Decision methodology](DECISION_METHODOLOGY.md)
+
+### Autonomous data intake and patch analysis
+
+Operate collection on a persistent deployment with background jobs. Startup configuration provisions approved sources and scope once. Reuse the existing GRID acquisition/admission and Riot catalog paths. Use incremental cursors, checksums and source/series/revision identities for idempotency. Preserve the original artifact and acquisition time where permitted. Use a retry schedule with rate-limit handling, deterministic catch-up after restarts and quarantine for partial, incompatible or unauthorized input. Surface last success, source/patch freshness, verified coverage, gaps, backfill and recovery status in the operator view.
+
+| Official input | Scheduled ingestion and acceptance |
+|---|---|
+| GRID Central Data | Discover covered LoL series and schedule changes, link stable IDs, and track new or completed series. Demonstrate that new catalog records arrive automatically and repeated polls create no duplicate series. |
+| GRID completed-series data and delayed snapshots | Import any authorized new state/event archives via the documented File Download path if the provisioned account permits it. Validate scope and field availability separately for replay, research and training before admission. Use Series State/Loopfeed for the supported delayed status path. Check entitlement by tournament, historical coverage and endpoint using the actual deployment credential. Record missing archives or telemetry, and request access where needed to support the evaluation corpus. Preserve the observer's separate low-latency transport gate. |
+| Riot Data Dragon and official patch notes | Check the official version index and versioned data snapshots automatically, and capture patch-note releases or corrections from the official publication. Data Dragon can lag and regional versions may differ. Bind the competitive patch and rules to each actual series from verified match or tournament evidence. Unknown or mismatched versions stay visibly pending. |
+
+24/7 refers to the collection, checks and recovery services. Riot and GRID's published Open Access path covers Central Data and delayed Series State/Loopfeed. Prove any archive and match entitlement separately. The competition deployment needs a real, authorized source connection and a demonstrated automatic update path. The portable judge build retains the credential-free replay route. [GRID Open Access](https://lolesports.com/en-US/news/build-with-official-league-of-legends-esports-data) · [GRID File Download](https://docs.grid.gg/public/documentation/api-documentation/in-game-data/grid-file-download-api) · [Riot Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) · [Official patch notes](https://www.leagueoflegends.com/en-us/news/tags/patch-notes/)
+
+#### Meta and Patches module
+
+The coach workspace shows the supported pro draft range by patch, role, style and applicable competition rules. Let a coach narrow it to their roster, opponent, side and available pool. For each composition archetype, show core and flexible picks, substitutes, counters, execution requirements and later-map trade-offs. Include viable options supported by the available mechanics and team evidence when pro pick frequency is low. Mark gaps in sample or coverage. Use the same versioned patch and meta evidence in the workspace, draft comparison, plan assessment and action windows.
+
+| Patch assessment criterion | System behavior |
+|---|---|
+| Verified change and applicability | Version official notes, structured before/after snapshots and hotfixes. Identify affected champions, items, runes and map or objective mechanics where supported. Record source and observed time. Mark unparsed or contradictory changes. Bind a series to its verified competition patch. |
+| Material decision impact | Trace the changed mechanic to a draft feature, role, matchup, synergy, power timing, plan dependency or window. Prioritize changes that invalidate a requirement, remove important alternatives or shift a meaningful choice. Explain the affected condition and options. Recheck the impacted aggregates and model applicability. |
+| Strength of evidence | On release, show verified mechanics and source-linked hypotheses about how drafts could change. Update observed trends as eligible pro games arrive. Report sample size, cutoff and uncertainty, comparing comparable leagues, sides, rosters and rules where feasible. Keep underpowered or mismatched cases unresolved. Enable numerical forecasts only when the model is admitted for the target patch and domain. |
+
+An officially verified mechanical change can trigger an immediate check of a concrete prerequisite. An emerging pick/ban, composition or objective-timing trend requires relevant observations. Keep the evidence available as of the decision and retain the prior explanation for historical replays.
+
+**Delivery sequence.** Start with the controlled two-branch case. Next verify one patch pair and a small admitted comparison cohort. Then add point-in-time blind/flex, pick-order profiles and conditional late-map Fearless evidence. Broaden and schedule sources after these outputs reproduce from their manifests. Add SoloQ only as a separately labeled signal once the source and project use are approved. Minimap and scrim review belong to the replay track after telemetry and rights checks. [P11](PRODUCT_SPECIFICATION.md#p11-meta-and-patches) · [Research protocol](RESEARCH_PROTOCOL.md)
+
+**Source choices.** Extend the existing Riot catalog. Use semantic diffs of versioned inputs and verify the competitive version from event evidence. Oracle's Elixir and Leaguepedia are candidates for complementary aggregates and draft order after a coverage, identity and terms audit. CommunityDragon can expose candidate fields for review. Access to GRID Central Data and delayed Series State does not establish archival or event-telemetry entitlement. [Data architecture](DATA_ARCHITECTURE.md)
+
+**Patch acceptance.** A known patch pair and sample matches produce a repeatable diff, correct match-to-patch assignment, one affected plan or window and one unaffected comparison. Verify visible distinctions between an official change, an early hypothesis and a later observation. Exercise a late Data Dragon release, unknown tournament patch, hotfix, insufficient support and restart. Check that the draft-range view and plan assessment use the same patch context, preserve historical cutoffs and keep unsupported forecasts unavailable. [Data architecture](DATA_ARCHITECTURE.md)
+
+### Continuous improvement of the mathematical core
+
+Automatically queue new admitted games and changed patches for feature refresh, drift checks and candidate evaluation. Bind every run to dataset and feature versions, as-of cutoffs, code, target, calibration and exact patch domain. Detect distribution or coverage changes and open a recalibration or retraining candidate when the registered policy calls for it. Use block splits by time and complete series, keep final test series beyond training and tuning, and replay decisions with the information available at the time. Use rolling future holdouts for later versions and preserve the original evaluation. Verified outcomes become labels after they are available. Coach feedback is a separate signal and coach acceptance alone does not prove that an action worked.
+
+Compare the candidate to the production model where admitted and to a simple task baseline. Preregister the primary score, useful gain, minimum coverage, subgroup guardrails and service budget. Use calibration and proper loss for win/event estimates, legal-mask ranking quality for draft, and usable lead time and error rates for action windows. Check relevant patch, league and side breakdowns as well as aggregate scores. Evaluate in shadow mode with the current serving path. Apply existing model admission gates and independent review before promotion. Record failed runs and keep their artifacts for diagnosis.
+
+Version promotion and rollback in the registry. Production forecasts require a version admitted for the exact target and domain. For an unsupported patch or failing quality/availability gate, use an applicable previously admitted version or show descriptive results and plan-based options with an explicit reason for unavailable forecasts. Prior decisions keep their original model, data and evidence. The coach continues to activate plans. Acceptance is an end-to-end run from automatic intake through candidate comparison, blocked promotion on a failed gate and a verified rollback or fallback. [Mathematical core](MATHEMATICAL_CORE.md) · [Research protocol](RESEARCH_PROTOCOL.md)
+
+### Deployment and operator guide before submission
+
+Deliver a tested setup guide that a new operator can follow on a clean persistent host. Document runtime and storage prerequisites, one-time GRID credential provisioning, the Riot public source URLs, allowed tournaments/series scope, polling and backfill configuration, and how to confirm successful first ingest. Include deployment and restart commands, feed and model health views, alerts for a gap or expired credentials, secret rotation, backup/restore, rollback and recovery without manual data uploads. Include a separate quick start for the offline judge scenario.
+
+Record a 24-hour unattended acceptance run on the configured host, with the environment and actual sources named. Prove unattended discovery and import of eligible new input, patch refresh, and resumption after a controlled outage without lost or duplicate records. Exercise rate limits, temporarily unavailable data, expired authorization, a dropped connection and stale state. Staging fixtures can trigger rare events during failure tests. Record the real-source events that arrived and which external paths still await coverage or entitlement. Ask an operator unfamiliar with the setup to complete first configuration and restore from the guide before public handoff.
+
+### Competition presentation
+
+Record an English 2:50 walkthrough of one independently created two-map scenario, tagged `SYNTHETIC` and `REPLAY`. Frame the task as Cloud9 draft preparation within Category 2 and use fictional teams and observations in the example. Use the same scenario for the judge-accessible build. Keep authorized historical verification local, and include any real-source excerpt in public materials only after its disclosure has been cleared.
+
+| Video time | What the jury sees |
+|---|---|
+| 0:00–0:15 | One coaching objective and the series workspace. |
+| 0:15–1:10 | Open the coach's draft idea. Compare two legal branches and their later pools. Show how one fictional patch change affects the choice. |
+| 1:10–1:25 | Map plan. Confirm the draft, show the win condition and fallback, then activate the plan. |
+| 1:25–1:55 | Action window. Start visible local replay, show a concrete recommendation when its prerequisites hold and its withdrawal when one changes. |
+| 1:55–2:30 | Adaptation. Confirm the review, inspect the plan diff and its source facts, activate the revision and start the next map's draft with the updated pool. |
+| 2:30–2:50 | Show one verified contribution to a coach decision, the judge quick start and one actual JetBrains example. Link the evidence sheet, operations guide and workflow story separately. |
+
+Prepare the public repository with an open-source license and run instructions, a working judge-accessible build, the public YouTube video under three minutes and the actual JetBrains evidence. Use the journal to document agent handoff, Junie findings, the fix and verification. Attach the evidence table and a reproducible evaluation recipe. Show patch-aware automatic ingestion and recovery in the working build or supporting evidence when verified. Present completed results with their scope and list pending evaluation separately. The official deadline is **January 12, 2027 at 21:00 Kyiv time**. [Hackathon scope](HACKATHON_SCOPE.md) · [Official rules](https://cloud9.devpost.com/rules) · [Submission specifics](https://cloud9.devpost.com/details/submission-specifics)
 
 ## 1. Objective and Sequencing Principle
 
@@ -144,7 +272,7 @@ W12 need not finish completely before checking W11: system integration can be te
 
 ### W12. Research and Model Admission
 
-**Work.** Execute H01–H06 and additional questions under [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md). Separate win forecasts, event forecasts, kills and candidate evaluation. Check baselines, chronological/series splits, calibration, coverage, robustness and computational cost. Link results to immutable configuration and dataset/model versions.
+**Work.** Execute H01–H06 and additional questions under [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md). Separate win forecasts, event forecasts, kills and candidate evaluation. Check baselines, chronological/series splits, calibration, coverage, robustness and computational cost. Link results to immutable configuration and dataset/model versions. Implement the scheduled candidate lifecycle, comparison, admission and rollback described in the current delivery roadmap.
 
 **Readiness evidence.** Every admitted result states its task, validation data and abstention boundary. Negative results are documented too; they may justify a descriptive mode or another model.
 
@@ -152,7 +280,7 @@ W12 need not finish completely before checking W11: system integration can be te
 
 ### W13. Permitted Modes, Export and Operations
 
-**Work.** Apply server-side capability, perspective and export policies. Implement available export formats, public role, secret management, rate limiting, health/observability, long-computation budgets, recovery and permitted backups. Connect live/scrim adapters after source and use conditions are verified; DELAYED_ANALYSIS shows actual or unknown delay.
+**Work.** Apply server-side capability, perspective and export policies. Implement available export formats, public role, secret management, rate limiting, health/observability, long-computation budgets, recovery and permitted backups. Connect live/scrim adapters after source and use conditions are verified. DELAYED_ANALYSIS shows actual or unknown delay. Deliver scheduled GRID intake, Riot patch tracking, operations health and an independently tested operator guide as defined in the current delivery roadmap.
 
 **Readiness evidence.** A prohibited mode cannot be enabled with a client flag; export reveals no hidden payloads. Reconnect/restart preserves consistency; an LLM outage does not destroy the main workflow. If a performance target is claimed, load and p95 are measured on the declared configuration.
 
@@ -244,7 +372,7 @@ First integration objective: series workspace → legal draft commit → coach p
 
 The fixture includes at least one unavailable input producing UNKNOWN/abstention, one invalidated proposal and expected transition checkpoints. A synthetic ruleset is explicitly labeled; passing the fixture does not establish compliance with a particular tournament.
 
-Start with schemas, synthetic rules, reducer/replay, plans and UI while auditing the real source in parallel. Forecast validity, a trained policy, a connected permitted live feed and measured coaching benefit are checked as their stages mature. They remain part of the full product and are not prerequisites for writing the first integrated implementation.
+Start with schemas, synthetic rules, reducer/replay, plans and UI while auditing the real source in parallel. Forecast validity, a trained policy, a connected permitted live feed and decision effectiveness are checked as their stages mature. They remain part of the full product and are not prerequisites for writing the first integrated implementation.
 
 ## v0.3 — Methodological Dependency Clarifications
 

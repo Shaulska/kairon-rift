@@ -1,6 +1,6 @@
 # Connected Synthetic Workflow API
 
-This document describes the bounded first implementation. It uses a fictional two-map fixture and a custom global Fearless ruleset. It does not establish official tournament legality, real match knowledge, or a validated model.
+This document describes the bounded first implementation. It includes the original fictional two-map fixture and additional BO3/BO5 rehearsals under versioned custom global Fearless rules. It does not establish official tournament legality, real match knowledge, or a validated model.
 
 The optional observer session has its own typed routes, admission gate and file-order cutoffs. [Local retrospective API](SOURCE_BACKED_COACHING.md)
 
@@ -54,6 +54,17 @@ The first fixture uses 20 draft actions (ten picks, ten bans) and a fictional ch
 
 Plan versions are independent of map numbers. Map 1 uses proposal version 1. The between-map proposal is version 2; locking the next draft archives that proposal and creates version 3 with a new origin context. Activation never rewrites an earlier proposal under the same version.
 
+## Coach-authored series planning
+
+Create a synthetic series from the preparation screen. The original fixture is the default. The scenario selector also offers BO3 A–C and BO5 A–F. To reproduce a full series, choose scenario A for its format. Select **Assess a series plan** before the first draft action. Enter the objective, win condition, priority, fallback and pick order. The offline example uses C07 as the required pick, C21 as the flexible pick and the river preparation window. Compare the branches, inspect the draft and later pools, choose **Use this draft**, then **Activate plan**. The marked option depends on the selected pick, the patch and the currently disclosed vision and mid-priority conditions.
+
+- Workspace creation accepts an optional `fixture_id` such as `rehearsal-bo5-a`. Old workspaces resolve to the original fixture. The series projection identifies the configured maximum games, win target and remaining reachable game numbers. The fixture's private winner sequence stays behind the disclosure clock.
+- `POST /v1/workspaces/{id}/assessment` uses the usual command envelope. `operation: ASSESS` takes the coach's `intent`. It creates a proposed version and compares two complete drafts from the same empty draft checkpoint. `operation: SELECT` takes `branch_id` of `primary` or `substitute`. The server validates and locks the selected draft in one transaction. Both commands use the existing workspace version, immutable context and idempotency checks.
+- In `series_projection`, each hypothetical draft has its own simulated score and pick history. Its reachable-score conditions and both teams' pools are inspectable. `later_map_meta` separately counts reached fictional sample games with known pick records for a particular patch, ruleset, format, map number and starting score. It reports distinct reached, known, available and picked counts. Role fit and a win estimate remain unknown.
+- A successful map review confirms the result, picks, score, cutoff and next-map pool in the same transaction. The receipt exposes that pool in `review.next_pool` for manual and assessed drafts. The list is empty once the series closes. At the win target the series enters terminal review. Otherwise, `revision_comparison` shows the proposed changes, their evidence and the resulting next pool. A later coach edit has its own attribution. `active_series_plan` retains the previous activation through draft selection. The new map uses its revision only after an explicit activation against the current context. The receipt for an identical retry preserves its original result.
+
+[Series and assessment fixtures](../fixtures/synthetic/README.md) · [HTTP workflow tests](../tests/backend/test_series_cycle.py)
+
 ## Conflicts and retained evidence
 
 Errors follow `{error:{code,message,request_id,context_ref,recovery_hint,retryable}}`. Expected version and context mismatches return 409. Identical idempotency key/body returns its original response; conflicting reuse returns `IDEMPOTENCY_CONFLICT`. The key scope is local actor, operation, workspace, and key. A replay rewind never removes prior decision records. Undisclosed outcomes are not exposed in a snapshot.
@@ -77,3 +88,7 @@ The executable contract source and tests determine implementation coverage. The 
 ## Local static reference catalog
 
 `GET /v1/catalog/champions` reads the cached current build. Historical reads require `scope=historical` and an admitted Data Dragon patch or pinned version. `GET /v1/catalog/images/{version}/{locale}/{filename}` serves an immutable verified PNG or a 404. All catalog metadata responses and errors carry `Cache-Control: no-store`. Successful versioned portraits carry `private, max-age=31536000, immutable`. These routes read the local cache. Only the explicit refresh CLI makes public network requests. [Catalog operation](VISUAL_FIRST_CANDIDATE.md)
+
+## Timed archive observer
+
+`POST /v1/retrospective/replay` accepts `source` of `SYNTHETIC` or `HISTORICAL`. It creates the local active session at cursor zero. Historical mode requires source-enabled admission. `GET /v1/retrospective/replay/{session}` returns the confirmed cursor, playback status, speed, source identity, perspective and latest admissible frame. `POST` to the same session accepts one `command` of `play`, `pause`, `speed_1` or `speed_2`. EOF and ERROR are terminal. Superseded session IDs return 409. All responses use no-store. [Playback and disclosure](SOURCE_BACKED_COACHING.md#timed-local-playback)

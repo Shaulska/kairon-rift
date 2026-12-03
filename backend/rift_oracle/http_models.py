@@ -10,8 +10,12 @@ from rift_contracts.models import (
     MissingReason, NonNegativeInt, PlanRevision, PositiveInt, Recommendation, Timestamp, TimingWindow,
 )
 
+from .assessment_models import AssessmentOperation, AssessmentView, RevisionComparison
+from .series_projection_models import LaterMapMeta, SeriesProjection
+
 
 class CreateWorkspaceRequest(Contract):
+    fixture_id: Identifier = "connected-two-map-v1"
     schema_version: Literal["1.0"]
     idempotency_key: Identifier
 
@@ -22,6 +26,10 @@ class WorkspaceCommand(Contract):
     context_ref: ContextReference
     expected_state_version: NonNegativeInt
     idempotency_key: Identifier
+
+
+class AssessPlanRequest(WorkspaceCommand, AssessmentOperation):
+    pass
 
 
 class DraftActionInput(Contract):
@@ -77,6 +85,9 @@ class CompletedMapView(Contract):
 
 
 class SeriesView(Contract):
+    fixture_id: Identifier = "connected-two-map-v1"
+    max_games: PositiveInt = 3
+    reachable_games: list[PositiveInt] = Field(default_factory=list)
     series_id: Identifier
     label: str
     game_no: PositiveInt
@@ -198,6 +209,7 @@ class ModelResultView(ModelResult):
 
 
 class ReviewView(Contract):
+    next_pool: list[Identifier] | None = None
     map_id: Identifier
     game_no: PositiveInt
     winner_team_id: Identifier
@@ -208,6 +220,11 @@ class ReviewView(Contract):
 
 
 class WorkspaceSnapshot(Contract):
+    series_projection: SeriesProjection | None = None
+    later_map_meta: LaterMapMeta | None = None
+    assessment: AssessmentView | None = None
+    revision_comparison: RevisionComparison | None = None
+    active_series_plan: PlanRevision | None = None
     schema_version: Literal["1.0"]
     workspace_id: Identifier
     synthetic: Literal[True]
@@ -274,7 +291,7 @@ class ObservedTeam(Contract):
 
 class RetrospectiveFrame(Contract):
     map_number: PositiveInt
-    checkpoint: Literal["Opening draft", "Completed draft", "In game", "Map review"]
+    checkpoint: Literal["Draft in progress", "Opening draft", "Completed draft", "In game", "Map review"]
     file_line: PositiveInt
     clock_seconds: int | None
     phase: Literal["PREGAME", "IN_GAME", "FINISHED", "UNKNOWN"]
@@ -301,6 +318,33 @@ class RetrospectiveView(Contract):
     frame: RetrospectiveFrame
 
 
+ReplaySourceMode = Literal["SYNTHETIC", "HISTORICAL"]
+PlaybackCommand = Literal["play", "pause", "speed_1", "speed_2"]
+
+
+class StartTimedReplay(Contract):
+    source: ReplaySourceMode
+
+
+class ControlTimedReplay(Contract):
+    command: PlaybackCommand
+
+
+class TimedReplayView(Contract):
+    session_id: Identifier
+    source: ReplaySourceMode
+    mode: Literal["REPLAY"]
+    perspective: Literal["FICTIONAL_OBSERVER", "RETROSPECTIVE_OBSERVER"]
+    availability: Literal["VIRTUAL_FILE_ORDER"]
+    source_revision: str
+    source_file_sha256: str
+    cursor: NonNegativeInt
+    speed: Literal[1, 2]
+    status: Literal["PAUSED", "PLAYING", "EOF", "ERROR"]
+    error: str | None
+    frame: RetrospectiveFrame | None
+
+
 class RetrospectiveSeek(Contract):
     schema_version: Literal["1.0"]
     expected_version: NonNegativeInt
@@ -316,8 +360,41 @@ class RetrospectiveSeek(Contract):
         return self
 
 
+class DelayedSeriesTeam(Contract):
+    team_id: Identifier
+    name: str | None = Field(max_length=160)
+    score: NonNegativeInt | None
+    kills: NonNegativeInt | None
+
+
+class DelayedSeriesSnapshot(Contract):
+    started: bool = Field(strict=True)
+    finished: bool = Field(strict=True)
+    games_observed: NonNegativeInt
+    teams: list[DelayedSeriesTeam]
+
+
+DelayedSeriesFailure = Literal[
+    "ACCESS_DENIED", "RATE_LIMITED", "TRANSPORT_UNAVAILABLE", "STATE_UNAVAILABLE", "INVALID_RESPONSE",
+]
+
+
+class DelayedSeriesView(Contract):
+    schema_version: Literal["1.0"]
+    mode: Literal["LOOPFEED", "DELAYED_ANALYSIS"] | None
+    status: Literal["disabled", "key_missing", "waiting", "ready", "stale", "unavailable"]
+    series_id: str | None = Field(pattern=r"^[0-9]{1,18}$")
+    declared_source_delay_seconds: Literal[300] | None
+    revision: NonNegativeInt
+    last_successful_fetch_at: Timestamp | None
+    last_successful_fetch_age_seconds: NonNegativeInt | None
+    failure: DelayedSeriesFailure | None
+    snapshot: DelayedSeriesSnapshot | None
+
+
 HTTP_CONTRACTS = {model.__name__: model for model in (
-    CreateWorkspaceRequest, WorkspaceCommand, DraftActionRequest, DraftLockRequest,
+    CreateWorkspaceRequest, WorkspaceCommand, AssessPlanRequest, DraftActionRequest, DraftLockRequest,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
-    WorkspaceSnapshot, FixtureMetadata, CatalogView, RetrospectiveView, RetrospectiveSeek,
+    WorkspaceSnapshot, FixtureMetadata, CatalogView, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
+    StartTimedReplay, ControlTimedReplay, TimedReplayView,
 )}

@@ -1,6 +1,6 @@
 # Oracle Strategic Agent — Interpretation, Advice and Plan Adaptation
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-02
 
 Status: full strategic-agent specification with a bounded deterministic first slice. The implemented synthetic workflow admits plan-derived options from known prerequisites, records coach responses and revokes advice when conditions change. Model-supported ranking, a general language-model agent and measured recommendation benefit remain unimplemented or unvalidated. [FIRST_SLICE_API](FIRST_SLICE_API.md) and [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) define the actual coverage. This document retains the full connection between both cores and the coach workspace.
 
@@ -122,7 +122,7 @@ The example assumes permitted synthetic context/evidence records exist. Its JSON
 3. **Change detection.** Identify new facts and failed/confirmed conditions.
 4. **Candidate generation.** Obtain permitted options from the active plan, rules engine and model result.
 5. **Prerequisite evaluation.** Evaluate preparation, window opening and execution separately for each candidate.
-6. **Evidence/use gate.** Check whether support is sufficient for this output type and action provenance.
+6. **Evidence/use gate.** Check support for the output and provenance. For foreground advice, identify which current coaching decision the evidence can materially confirm or change.
 7. **Conflict resolution.** Reconcile incompatible actions and their relationship to series intent.
 8. **Presentation.** Produce the structured card, then an optional language explanation.
 9. **Publication check.** Recheck admitted request identity, current authorization, typed dependencies, freshness and validity before display.
@@ -136,7 +136,7 @@ Gates apply to individual objects. An unvalidated model does not prohibit an ind
 
 | Condition | Permitted output |
 |---|---|
-| Observation is verified and permitted | OBSERVATION |
+| Observation is verified and permitted | OBSERVATION. A material consequence for a current coach decision is required for foregrounding. |
 | Forecast has not passed validation | No percentage; model result contains an abstention reason |
 | Plan prerequisite is unknown | CHECK or UNKNOWN; never treat it as satisfied |
 | Conditions of an already accepted coach plan are known | Show condition status without promising an effect |
@@ -154,7 +154,7 @@ NO RECOMMENDATION means no advice is admissible in this context. The reason shou
 
 ## 8. Priority and Alternatives
 
-Hard constraints apply first: permissions, legality, state, plan compatibility and required observations. Then apply checkable priority criteria: preparation time, time until the window closes, connection to the plan objective, robustness to uncertainty, support and need for a human decision.
+Hard constraints apply first: permissions, legality, state, plan compatibility and required observations. Prioritize options by their material contribution to the current map or series choice, then by evidence support, uncertainty and downside. Use preparation time and window closure to check feasibility. Keep permitted observations with no material bearing on the decision in the evidence view.
 
 This specification does not introduce a universal weighted utility formula with invented coefficients. If V(s,a) is validated for the use, its conditional estimate is used with its assumptions. Otherwise, structured trade-offs and options may be presented under the provenance-specific gates in §7; they are not an unvalidated model ranking.
 
@@ -253,8 +253,9 @@ Language tests cover unsupported numbers, swapped teams/sides, negation, probabi
 | AG16 | Update concerns one unavailable data family | Withdraw dependent outputs; preserve independent facts and available actions |
 | AG17 | No validated V(s,a), but a legal active-plan option has known prerequisites | PLAN_DERIVED option is allowed with provenance and no unsupported effect claim |
 | AG18 | LLM invents a new option and labels it rule-derived | Reject without a registered rule/template and valid prerequisite evidence |
+| AG19 | Verified observations include an actionable plan constraint and an unrelated fact | Surface the constraint with its effect, prerequisites and coach choice. Keep the unrelated fact in the evidence view. |
 
-None of these tests is claimed to have passed. User usefulness is evaluated separately: understanding of reasons, task-decision correctness, workload and time against a defined baseline. Actual win-rate uplift cannot be inferred from interface convenience.
+Record case results after execution. Assess decision effectiveness with [Research Protocol H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches). Assess responsiveness and remaining preparation time where they affect operational budgets or action feasibility.
 
 ## 15. Open Decisions
 

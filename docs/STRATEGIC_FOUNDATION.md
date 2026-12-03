@@ -1,6 +1,6 @@
 # Strategic Foundation
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-12-02
 
 Status: design specification. This document formalizes product and research decisions; it does not establish system implementation, trained models, experimental results or recommendation effects.
 
@@ -197,7 +197,7 @@ All hypotheses are `proposed`. [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md) defi
 | H03 | Fearless pool depletion is associated with changed available strategies and behavior | Rules and eligible opportunities; comparison conditional on reached stage and score; separate mechanical unavailability from behavioral hypothesis |
 | H04 | Items/levels add signal beyond time, gold and draft | Temporal ablation on admissible snapshots with identical sampling and availability rules |
 | H05 | Opponent profile improves event prediction | Baseline context frequencies versus conditional model; separate adaptation test using previous maps |
-| H06 | Recommendations reduce preparation time while preserving task quality | Standardized tasks, manual baseline, comparable data and error evaluation; not a study of increased in-game win rate |
+| H06 | Decision-relevant evidence improves the quality of choices available to a coach for the current map or series | Compare matched decisions at the same evidence cutoff. Score factual basis, material decision impact, feasibility and errors. A causal victory effect needs its own study. |
 
 Within-series adaptation is evaluated as a separate preregistered ablation in H03/H05 and, if data volume permits, H01. An interface changing its forecast after an event does not establish usefulness.
 

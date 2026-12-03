@@ -22,6 +22,7 @@ interface DraftWorkspaceProps {
   onFill: () => void;
   onLock: () => void;
   onContinue: () => void;
+  onAssess: () => void;
 }
 
 function exclusion(reason: string) {
@@ -316,6 +317,7 @@ export function DraftWorkspace({
   onFill,
   onLock,
   onContinue,
+  onAssess,
   onStale,
 }: DraftWorkspaceProps) {
   const [mode, setMode] = useState<"pool" | "catalog">("pool");
@@ -335,6 +337,7 @@ export function DraftWorkspace({
   const search = useRef<HTMLInputElement>(null);
   const { draft } = state;
   const next = draft.next_action;
+  const needsBranch = Boolean(state.assessment && !state.assessment.selected_branch_id && state.stage === "DRAFT");
   const needle = query.trim().toLowerCase();
   const matches = draft.pool.filter(
     (champion) =>
@@ -364,7 +367,7 @@ export function DraftWorkspace({
       : null;
 
   useEffect(() => {
-    if (!preview || !selection?.available || !next || disabled) return;
+    if (!preview || !selection?.available || !next || disabled || needsBranch) return;
     const controller = new AbortController();
     const current = { candidate: preview, snapshot: state };
     api
@@ -385,7 +388,7 @@ export function DraftWorkspace({
         });
       });
     return () => controller.abort();
-  }, [state, preview, selection, next, disabled, onStale]);
+  }, [state, preview, selection, next, disabled, needsBranch, onStale]);
 
   const checked =
     validation?.candidate === preview && validation?.snapshot === state
@@ -398,6 +401,7 @@ export function DraftWorkspace({
       return "Workspace changed or connection interrupted. Refresh before confirming.";
     if (busy) return `${busy}…`;
     if (reason) return reason;
+    if (needsBranch) return "A plan assessment is ready. Choose its draft in Strategy plan.";
     if (draft.locked) return "The confirmed composition is locked.";
     if (draft.complete)
       return "All 20 actions are confirmed. Lock the draft to create a proposed plan.";
@@ -431,6 +435,9 @@ export function DraftWorkspace({
             </p>
             <h2 aria-live="polite">{turn}</h2>
           </div>
+          {state.stage === "DRAFT" && !draft.actions.length && <button type="button" className="dw-control" onClick={onAssess}>
+            {needsBranch ? "Review assessed branches" : "Assess a series plan"}
+          </button>}
           <span className="dw-revision">
             Draft revision {draft.draft_version}
           </span>
@@ -601,6 +608,8 @@ export function DraftWorkspace({
               <button className="dw-primary" type="button" onClick={onContinue}>
                 Continue <Icon name="arrow" size={16} />
               </button>
+            ) : needsBranch ? (
+              <button type="button" className="dw-primary" onClick={onAssess}>Choose a draft branch</button>
             ) : draft.complete ? (
               <button
                 className="dw-primary"
@@ -637,7 +646,7 @@ export function DraftWorkspace({
                 Back to pool
               </button>
             )}
-            {!draft.locked && !draft.complete && (
+            {!draft.locked && !draft.complete && !needsBranch && (
               <button
                 className="dw-control"
                 type="button"

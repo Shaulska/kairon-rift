@@ -4,6 +4,15 @@
 
 Kairon Rift is an integrated League of Legends coaching decision-support system. Optimize for map and series victory. Draft, opponent scouting, timing, live/replay context, review, and the next plan share one versioned state. The coach retains final authority.
 
+## Required product decision standard
+
+Kairon Rift helps a coach make a more effective map or series decision. The mathematical core, live/replay context and earlier maps provide evidence for one connected coaching workflow. Apply this requirement to scouting and draft, the active map plan, action windows and review.
+
+- For each coach-facing change, state the decision at stake, what the evidence helps the coach choose, confirm or revise, and how the result is verified. Context, provenance, applicability, uncertainty and available alternatives belong with the finding.
+- Keep observations without a material consequence for the current choice in the evidence view. A prominent suggestion needs a concrete, feasible option and sufficient current evidence. Withhold or withdraw unsupported and expired options. The coach chooses and activates intent.
+- Evaluate the quality and applicability of decision support. Timing measures whether an action remains feasible or whether the system meets its runtime budget. Keep technical correctness, forecast validity, decision quality and causal victory claims distinct.
+- Use [Product Vision §9](docs/PRODUCT_VISION.md#9-how-value-is-evaluated), [Product Specification PA24–PA27](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) and [Research Protocol H06](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) for implementation briefs, verification and review. Record the relevant acceptance cases and evidence alongside the result.
+
 ## Stateless Agent Workflow
 
 Start every session from its standalone task brief, this file and [PROJECT_STATE](docs/PROJECT_STATE.md). Check the actual branch, HEAD, staged and unstaged diffs, and relevant untracked files. Preserve existing work. Prior chats and agent memory confer no context or authority.
@@ -27,10 +36,12 @@ Close with changed paths, checks run, limitations and the next concrete task. Up
 | Product intent and scope | [PRODUCT_VISION](docs/PRODUCT_VISION.md) | [STRATEGIC_FOUNDATION](docs/STRATEGIC_FOUNDATION.md), [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) |
 | Interfaces, identity, writes, jobs | [API_CONTRACTS](docs/API_CONTRACTS.md) | [ENGINEERING_DECISIONS](docs/ENGINEERING_DECISIONS.md), [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) |
 | Local source-backed coach review | [SOURCE_BACKED_COACHING](docs/SOURCE_BACKED_COACHING.md), [scenario gate](scripts/check_grid_coaching.py) | [prefix projection](backend/rift_oracle/adapters/grid/coaching.py), [observer sessions](backend/rift_oracle/retrospective.py), [coach view](frontend/src/Retrospective.tsx) |
+| Timed archive replay | [Playback guide](docs/SOURCE_BACKED_COACHING.md#timed-local-playback), [runner](backend/rift_oracle/timed_replay.py) | [Observer controls](frontend/src/TimedReplay.tsx), [clock and prefix checks](tests/adapters/test_timed_replay.py) |
+| Delayed GRID observer | [Live Core runtime](docs/LIVE_CORE.md#141-local-grid-series-state-observer), [server adapter](backend/rift_oracle/adapters/grid/series_state.py) | [observer view](frontend/src/DelayedSeries.tsx), [checks](tests/backend/test_delayed_series.py) |
 | GRID source-state reconstruction | [GRID_RECONSTRUCTION](docs/GRID_RECONSTRUCTION.md), [reducer](backend/rift_oracle/adapters/grid/reconstruct.py), [fictional tests](tests/adapters/test_grid_reconstruct.py) | [prefix checker](scripts/check_grid_prefixes.py), [scaling harness](scripts/benchmark_grid_reconstruction.py), [GRID_ADAPTER](docs/GRID_ADAPTER.md), [DATA_AUDIT](docs/DATA_AUDIT.md), [LIVE_CORE](docs/LIVE_CORE.md) |
 | GRID acquisition, staging and audit | [GRID_ADAPTER](docs/GRID_ADAPTER.md), [current audit](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) | [source manifest](data_sources/grid_starter_sample_v1.json), [adapter code](backend/rift_oracle/adapters/grid/), [adapter tests](tests/adapters/), [source admission](docs/GRID_SOURCE_ADMISSION.md) |
 | Ingest, availability, data rights | [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | [DATA_AUDIT](docs/DATA_AUDIT.md), [COMPETITIVE_INTEGRITY](docs/COMPETITIVE_INTEGRITY.md) |
-| Draft legality and series pools | [FEARLESS_RULES](docs/FEARLESS_RULES.md) | API contracts and the relevant product journey |
+| Draft legality and series pools | [FEARLESS_RULES](docs/FEARLESS_RULES.md), [series rehearsal](docs/FIRST_SLICE_API.md#coach-authored-series-planning) | [Plan assessment](backend/rift_oracle/assessment.py), [conditional paths](backend/rift_oracle/series_projection.py), [series cycle tests](tests/backend/test_series_cycle.py) |
 | State, replay, freshness, timing | [LIVE_CORE](docs/LIVE_CORE.md) | API contracts, data architecture, system architecture |
 | Models, targets, experiment design | [DECISION_METHODOLOGY](docs/DECISION_METHODOLOGY.md) | [MATHEMATICAL_CORE](docs/MATHEMATICAL_CORE.md), [RESEARCH_PROTOCOL](docs/RESEARCH_PROTOCOL.md) |
 | Candidate actions and explanations | [STRATEGIC_AGENT](docs/STRATEGIC_AGENT.md) | Live Core, Decision Methodology, active plan contract |
@@ -60,6 +71,12 @@ Close with changed paths, checks run, limitations and the next concrete task. Up
 - Keep observation, inference, simulation, synthetic data, and verified implementation visibly distinct.
 - Record only checks actually executed. Do not fabricate data coverage, model quality, JetBrains use, tokens saved, or coach benefit.
 - Work within the requested Kairon Rift scope. Include only relevant, authorized project materials and third-party notices.
+
+### GRID Open Access credentials
+
+- For assigned Kairon Rift tasks that require authenticated GRID Open Access, use the owner-authorized credential in the private `GRID API` folder referenced in the private executor handoff under the project Drive root. Use an already provisioned `RIFT_GRID_OPEN_ACCESS_KEY` or an authorized secret transfer into the local server or test process environment.
+- Keep the credential value out of prompts, chat, visible tool output, command arguments, shell history, logs, screenshots, the browser, tracked IDE settings, Git, and evidence artifacts. Keep the folder and credential private. A new executor session needs its own authorized access or local provisioning. If neither is available, report the authentication blocker and continue checks using permitted fixtures.
+- Verify the connection on the LoL Loopfeed first. A successful test series establishes access for that series. Each real match needs its own catalog identity, entitlement and readable Series State. Keep source handling subject to [GRID Source Admission](docs/GRID_SOURCE_ADMISSION.md).
 
 ## Efficient collaboration
 

@@ -1,18 +1,20 @@
 # Product Specification
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.8 · 2026-12-03
 
-**Status:** product design specification. No criterion below is marked completed; the application, data, models and user effect were not evaluated during this documentation stage. P01–P10 identifiers are retained from v0.1. The former MVP acceptance column is replaced by product criteria and related readiness scenarios: all ten modules belong to the broad concept, while implementation status is tracked separately.
+**Status:** product design specification. P01–P10 retain their existing identifiers. P11 Meta and Patches and the expanded P05 coach-authored plan assessment specify approved, planned behavior. Implementation status and evidence are tracked in [PROJECT_STATE.md](PROJECT_STATE.md) and the [implementation roadmap](IMPLEMENTATION_ROADMAP.md).
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [API_CONTRACTS.md](API_CONTRACTS.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [LIVE_CORE.md](LIVE_CORE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md).
 
 ## 1. Product contract
 
-The coach must be able to form a series plan, explain its evidence, compare admissible alternatives, observe changing conditions during a map and transfer confirmed observations into the next plan revision. Every screen uses a shared admitted context version; cross-screen changes retain provenance and require no manual copying of numbers.
+The coach can submit their own series or map plan, inspect its evidence and test it against admissible alternatives. The active plan connects draft choices to changing conditions during the map. Confirmed observations can inform a proposed revision for the next map. Each assessment uses the shared admitted context and retains the provenance of patch, rules and scenario evidence.
 
 Timing accompanies every proposal whose feasibility depends on time: prerequisites, preparation, opportunity opening/closure, validity and next check. An action proposal connects an observation to an available choice; event probability alone is not an action justification. A separate information card can be OBSERVATION, and a request to confirm a prerequisite can be CHECK.
 
 State, forecasts, conditions and proposal validity update automatically. Strategic intent changes through a controlled revision activated by the coach. Accepting advice neither changes facts nor marks an action executed.
+
+A coach-facing finding identifies the map or series choice it helps the coach make, confirm or revise. Foreground options need a material, supported consequence and known applicability. The evidence view retains permitted observations for inspection. The product preserves the coach's authority to choose and activate the strategy.
 
 ## 2. Users and action permissions
 
@@ -50,7 +52,7 @@ Every card need not display every field. A compact bar shows mode, time, plan an
 
 - **Series workspace:** teams, ruleset, rosters, map history, available pool, initial cutoff and admitted knowledge versions.
 - **Draft branch:** action sequence and hypothetical continuations, distinct from confirmed historical draft.
-- **Strategy plan:** series/map objective, win conditions, coach constraints, timing windows, alternatives and evidence.
+- **Strategy plan:** series or map objective, win conditions, coach constraints, timing windows, alternatives and evidence. Authorship identifies whether the coach submitted the plan or the system proposed it.
 - **Plan revision:** immutable intent version with author, time, parent version, reason and changes.
 - **Recommendation:** concrete proposal associated with context, evidence, plan and applicability time.
 - **Decision record:** proposal, coach response and separately observed execution.
@@ -62,7 +64,7 @@ Manual notes may refine intent and hypotheses. They do not replace the event log
 
 | Horizon | Main content | Relationship |
 |---|---|---|
-| Series | Objective, opponent ranges, available champions, later-map strategies | Constrains the current map and updates after confirmed completion |
+| Series | Coach's intended approach, opponent ranges, patch, available champions, later-map strategies | Constrains the current map and updates after confirmed completion |
 | Map | Draft, win conditions, relative priorities, main plan and alternatives | Translates series intent into execution conditions |
 | Action window | What to prepare/check now, lead time, opening/closure and fallback | References the active map plan and series intent |
 
@@ -75,15 +77,15 @@ A temporarily closed window need not change long-term strategy. If a proposed ac
 1. The coach opens Match Preparation Center and chooses the team; Cloud9 is the competition-case default. They specify opponent, format, patch, ruleset and historical cutoff.
 2. The workspace shows match, roster and field availability. Missing data is listed before dependent conclusions appear.
 3. In Opponent Intelligence, the analyst identifies a tendency, opens its sample and checks the denominator: which matches or eligible opportunities are counted.
-4. The coach compares the tendency with the team's capabilities. Moving to Draft Workspace preserves context and evidence.
-5. After comparing legal alternatives, the coach saves and activates a plan with execution conditions and a fallback. The series plan contains hypotheses about later maps, not future facts.
+4. The coach enters a prepared idea or starts a new plan. They assess the proposed picks, key dependencies, possible opponent replies, team proficiency and relevant patch changes. Draft Workspace preserves context and evidence.
+5. The coach compares legal branches and their later-map pools, then activates the original plan or an agreed revision with execution conditions and a fallback.
 
 **Completion:** a reproducible active plan exists with evidence, open assumptions and the next check. Merely opening a dashboard does not complete preparation.
 
 ### J02. Changing a draft decision
 
 1. The user adds a manual pick/ban in an isolated branch. The server validates it against rules and series-pool versions.
-2. Legal alternatives, uncertain roles, composition estimates and consequences for later maps update.
+2. Legal alternatives, uncertain roles, supported composition estimates and consequences for later maps update. Where applicable, show the patch evidence affecting the picks or the current plan.
 3. The coach compares branches on the same starting context. Differences in history, models or rules are not presented as the isolated effect of one pick.
 4. If the action violates active-plan conditions, the system identifies the changed prerequisite and proposes a revision. The coach activates it or retains the original intent with an explicit limitation.
 
@@ -119,7 +121,7 @@ A late event correction may change reconstruction. The user chooses between the 
 
 If data is insufficient for a forecast, the interface shows available description, reasons for the missing estimate and manual planning. An unknown critical action prerequisite prevents activation of the recommendation. The coach can add a note or assumption, which remains a human hypothesis. Server policy determines mode availability; changing tabs cannot expand permissions.
 
-## 5. Functional modules P01–P10
+## 5. Functional modules P01–P11
 
 | ID | Module | Input → output | Verifiable product criterion |
 |---|---|---|---|
@@ -133,6 +135,7 @@ If data is insufficient for a forecast, the interface shows available descriptio
 | P08 | Strategic Decision Review | Plan, forecasts, observations → review and next-map revision | Outcome never overwrites forecast; review updates next-map context |
 | P09 | Research Lab | Dataset/model versions → reports and admission status | Baseline, holdout, calibration, coverage and provenance available |
 | P10 | Export | Admissible plan/report → Markdown/PDF/print | Export preserves meaning, versions and permitted data |
+| P11 | Meta and Patches | Versioned patch changes and eligible drafts → patch comparisons, blind/flex evidence and late-map options | Reproducible cohorts and an explained link from a verified change to a coach decision |
 
 ### P01. Match Preparation
 
@@ -150,7 +153,7 @@ P02 acceptance: identical filters/snapshot reproduce the metric; missing events 
 
 ### P03. Draft Workspace
 
-Draft state has phase, action order, side and rules version. Champion availability accounts for prior series picks under the ruleset; ban history does not automatically become a cross-game restriction. A flex pick is not invalid merely because of its typical role. Until resolved, the interface retains admissible role assignments/distributions.
+Draft state identifies phase, actual action order, stable acting team, map side, draft priority and rules version. Display Blue/Red separately from First/Second Pick. If an assignment remains unknown, show it as pending. Champion availability follows the selected carryover rules, and a flex pick retains admissible assignments until resolved.
 
 Undo/redo changes simulation branches, not historical events. Lock fixes a selected branch for the plan and prevents silent changes to its inputs. Continuing a locked branch requires an explicit new alternative. Comparisons include support quality; absent probability models are not replaced with arbitrary numbers.
 
@@ -160,17 +163,30 @@ P03 acceptance: duplicates, wrong turn and unavailable champions are rejected se
 
 The planner retains confirmed score/history, current map and hypothetical future decisions. Later-map scenarios are conditional on reaching that map and on preceding actions/outcomes. The coach sees pool constraints, key dependencies and uncertainty; unvalidated series estimates are not presented as reliable probabilities.
 
+Support a best-of-three through game 3 and a best-of-five through game 5 for the configured rules. While comparing draft alternatives, show reachable score paths, remaining champion pools for both teams, and a supported fallback if a later composition loses a required pick. Label unplayed continuations as hypothetical and show which outcome would make each relevant. The actual next draft uses only confirmed eligible history. It becomes available after the score and pool are updated together, or the workspace goes to review when the series ends.
+
 Ruleset changes require explicit recomputation and explanation of changed constraints. [FEARLESS_RULES.md](FEARLESS_RULES.md) defines semantics. Exploring an alternative ruleset does not change the ruleset of a confirmed series.
 
-P04 acceptance: the pool after each completed map matches reference cases for the selected rules; a block reason traces to the map/rule; Game 3/4/5 is reproducible in eligible formats; future outcomes never inform current advice.
+P04 acceptance. The pool after every completed map matches reference cases and a block reason traces to the originating map and rule. Reproduce a full best-of-three, a full best-of-five and early endings. Confirm that two hypothetical branches keep separate pools and that future outcomes never inform current advice.
 
 ### P05. Strategy Plan
 
 A plan includes objective, win conditions, execution constraints, evidence, timing windows, if-condition-holds/if-it-fails alternatives and reassessment grounds. Intent may be human-authored or system-proposed; authorship and status remain explicit.
 
+In a submitted plan, capture the win condition, required and flexible picks, intended draft order, execution assumptions and fallback. Evaluate it against the actual series patch, rules, side, roster and opponent evidence as of the given cutoff.
+
+| Assessment | Coach-facing result |
+|---|---|
+| Legality and availability | Separate hard constraints, such as a banned or unavailable champion, from a small evidence sample. Identify the decisive pick or ban and legal substitutions. |
+| Composition and team fit | Explain role and matchup fit, champion efficacy in context, synergies, counters, lane priority, initiation, power timings and evidenced team proficiency. Mark unverified assumptions by dimension. |
+| Opponent response and series options | Compare plausible responses and the feasible alternatives they leave. For each viable branch, show the consequences for the current plan and the remaining pool under the selected series rules. |
+| Impact and evidence | Name the choice, material trade-off, patch, rules and evidence. Make the original idea, alternatives and proposed changes inspectable side by side. |
+
+The coach may retain the original plan, activate a revised version or define when a fallback applies. Only the activated intent supplies monitored map conditions and action windows. If a patch or new evidence affects a premise, reassess feasibility and show the reason in the proposed change.
+
 The system proposes strategic-intent changes through PlanRevision. Its diff shows changed conditions, priorities and alternatives with reasons. Coach activation records the starting context. If context changes while the coach reviews the proposal, applicability is rechecked and the updated alternative requires meaningful confirmation.
 
-P05 acceptance: the plan contains at least one verifiable conclusion and an alternative scenario when evidence exists; synthetic examples are clearly instructional. A new active revision never overwrites the previous one and is unique for its plan scope and branch.
+P05 acceptance. A coach can retain the submitted plan, activate a supported revision or record a conditional fallback. Show at least one verifiable conclusion and an alternative scenario when evidence exists. Preserve previous plan versions and enforce a single active revision per scope and branch. Label synthetic examples.
 
 ### P06. Macro Intelligence
 
@@ -210,6 +226,42 @@ Authorized plan, decision and report views can be exported as Markdown, PDF or p
 
 P10 acceptance: export policy is enforced server-side; prohibited content is rejected with an explainable reason; missing/hidden values never become zeros; temporal conditions/statuses remain readable outside the interactive interface. Implementing one format does not imply all three exist.
 
+### P11. Meta and Patches
+
+Provide a coach-facing view of the supported professional draft range on a selected patch. Show archetypes, core and flexible picks, matchups, substitutions, counters, execution requirements and pool consequences. Allow comparison by role, league and applicable rules, and filtering to the coach's roster, opponent, side and series pool. Include viable alternatives when the evidence supports their use even if they are infrequently picked. Show gaps in coverage and the sample behind observed tendencies.
+
+| Patch assessment | What the coach can verify |
+|---|---|
+| Official change | Sources and versions identify the changed champion, item, rune or map and objective mechanic. Show the competitive patch for the series separately from the newest release. Unknown or contradictory patch information leaves dependent conclusions pending. |
+| Impact on decision | Trace the changed mechanic to a role, matchup, synergy, pick priority, power timing or window. Prioritize lost prerequisites or alternatives and material changes to the choice. Show an applicable workaround when supported. |
+| Evidence maturity | On release, label the official fact and any source-linked hypothesis separately. As eligible pro games arrive, show observed trends with filters, denominators, cutoff and uncertainty. Where feasible, compare similar leagues, sides, rosters and rules. A trend is observational evidence. Numerical forecasts require admission for the relevant patch and domain. |
+
+For later-map meta, group observed picks and availability by applicable patch, ruleset, format and game number. Show the count of eligible reached games and use only those games for the stated later-map comparison. Show score context when relevant. Connect the observed cohort to the scenario under consideration, while retaining the distinction between observed maps and hypothetical continuations.
+
+Use the same evidence in draft comparison, plan assessment and monitored windows. Recheck the affected eligibility or explanation when a supported patch change is admitted. Preserve the earlier assessment and its cutoff in historical replay. The first two-map slice tests one controlled patch change. The broader workspace and scheduled ingestion follow the [implementation roadmap](IMPLEMENTATION_ROADMAP.md).
+
+#### Patch changes and applicability
+
+Keep the official patch label, structured data build, game mode and applicable competitive patch separate. Record the correction or hotfix revision and when it was available. Use Riot's official Patch Notes and versioned Data Dragon snapshots as primary inputs. Compare known fields with typed values and units. A change found in CommunityDragon stays a candidate until its meaning, applicable mode, version and provenance are validated. Preserve source conflicts and unknowns for review. A newly published patch or hotfix never silently changes a saved series context.
+
+For each affected coach plan, show the confirmed mechanic, the premise it changes, the condition for applicability, the affected branch and a feasible alternative when available. For example, in 26.23 Syndra's rank-one E base cooldown increased from 15 to 17 seconds. In an explicitly fictional case with no haste or other cooldown modifier, a second use after 16 seconds is feasible under the old base cooldown and unavailable under the new one. An alternative whose timing is independent of E stays eligible. This verifies a plan dependency. [Official 26.23 notes](https://www.leagueoflegends.com/en-au/news/game-updates/league-of-legends-patch-26-23-notes/)
+
+#### Professional meta comparison
+
+Start with two approved patch cohorts for one league or comparable competition segment and one role. Compare pick, ban and combined presence counts, and pick order by map side, first/second draft priority and draft phase. Publish each numerator, denominator, date range, filter and coverage limit. Overall draft presence uses maps with complete applicable draft records. A champion-eligibility view uses only maps or decision opportunities in which the champion was eligible under the selected rules; label that denominator separately. Outcome and timing comparisons are optional and need coverage and support at the same conditioning level. Sparse slices retain uncertainty and limited claims. Per-patch associations do not establish the effect of an individual balance change.
+
+Resolve blind-pick status at the selection cutoff. If the relevant opponent role is confidently revealed, record a revealed matchup. If the matchup is still unrevealed, record a blind pick. If an opponent flex or the chosen champion's own role is unresolved and changes the classification, record ambiguous or unknown. Show those counts separately. Post-match roles may label a retrospective view but never rewrite the known information during draft. Use observed draft order and explain missing or incompatible actions.
+
+Compute Blind Pick % as blind picks divided by classifiable blind plus revealed-matchup picks within the stated cohort. Report ambiguous and unknown picks and classification coverage over all eligible picks separately. Reconstruct the admitted pick prefix strictly before the action. Color and first/second draft priority can both filter the cohort and never stand in for opponent role visibility or ordering evidence. A later pick, including a pick by the second-picking team, may be blind when the match-up remains unrevealed. Where order or role evidence could change the answer, keep the case unresolved. Derive any Red-first frequency from the reported cohort of maps with known order. [First Selection rules](FEARLESS_RULES.md#first-selection-and-map-side-independence)
+
+#### Evidence maturity and later-map planning
+
+On release show verified mechanics and source-linked hypotheses. Replace or qualify hypotheses as observed professional evidence accumulates. Measure adoption from the patch's verified competitive start for the cohort. SoloQ can be added later with approval as a separately labeled early signal and sample. Compare professional and SoloQ findings by source without pooling them by default. A timeline or statistical change may inform an analysis without establishing causation or replacing the coach's plan.
+
+In the Series Planner compare the choices' effect on both teams' available picks, archetypes and fallback plans through every supported reachable map in BO3 or BO5. Show the score path and the confirmed information cutoff. The actual next draft starts after confirmed score and pool updates. Historical later-map aggregates use games actually reached under the selected format and rules. Position telemetry and minimap review are a later replay capability with a separate access and coverage gate.
+
+P11 acceptance. A known patch change invalidates or shifts one concrete plan dependency and preserves an unaffected alternative. The workspace and draft report the same patch context. A newly released patch with sparse data shows a verified change and a hypothesis. An eligible pro sample can add an observation with its denominator and cutoff. Unknown patch or insufficient model support leaves the relevant forecast unavailable.
+
 ## 6. Decision and revision semantics
 
 ### 6.1. Recommendation
@@ -240,7 +292,7 @@ The UI shows preparation, opening condition, closing deadline/condition, next ch
 
 ### 7.1. Decision card
 
-Compact layer: proposed action, plan connection, why now, window state and remaining time/condition if known. Then show the main prerequisite, risk, alternative and coach actions. Wording must remain useful without a numerical probability.
+Compact layer: decision at stake, the supported option and its practical consequence, connection to the plan and any material timing condition. Then show the main prerequisite, risk, alternative and coach actions. Wording must remain useful without a numerical probability.
 
 Expanded layer: evidence, sample, cutoff, visibility, context versions, model/admission status and related prior decisions. Sources are opened within permissions; lack of raw-source access is explained without exposing content.
 
@@ -260,11 +312,11 @@ Without model admission, draft, history and manual planning remain available alo
 
 Foreground changes affect action: a critical prerequisite, window closure, revoked recommendation, plan conflict or availability of the next map. Repeated updates are aggregated; a change in the last probability digit alone does not require a notification.
 
-A notification opens the affected condition and diff. The coach can defer attention to a noncritical proposal. Priority, debounce and audio policies remain design choices for user testing; no numerical thresholds are claimed here.
+A notification opens the affected decision, condition and diff. Keep permitted but immaterial information in the evidence view. The coach can defer attention to a noncritical proposal. Priority, debounce and audio policies remain design choices for user testing; no numerical thresholds are claimed here.
 
 ## 8. Navigation and tablet experience
 
-Navigation: Prepare, Scout, Draft, Series, Replay, Review, Research. Strategy Plan is available from every relevant screen, and transitions preserve context. The main overview includes Threats, Recommended actions and Timing windows linked to evidence. Series plan and current map remain visibly connected.
+Navigation includes Prepare, Scout, Draft, Series, Replay, Review and Research. Provide Meta and Patches from preparation and draft with the same patch, rules, roster and cutoff. Strategy Plan is available from each relevant screen. The main overview links threats, recommended actions and timing windows to evidence. Keep the series plan and current map visibly connected.
 
 Competition UI is English. Desktop may show parallel panels; tablet reveals them sequentially without losing context. Critical actions cannot depend on hover, drag-only interactions or keyboard shortcuts. A minimum 44px interaction target is a chosen design requirement, not a completed standards audit.
 
@@ -332,8 +384,20 @@ Unsupported scale or SLA claims are excluded. Target workloads and numerical qua
 | PA18 | Open plan on tablet | Context, evidence, alternatives and meaningful activation available |
 | PA19 | Export requests prohibited data | Server rejects or produces an explicitly permitted policy view |
 | PA20 | External LLM unavailable | Main workflow continues with deterministic explanations |
+| PA24 | Given point-in-time data, one opponent tendency has a material draft consequence and another does not | Show the supported priority or trade-off, eligible denominator, cutoff and legal alternatives with their later-map pool consequences. Keep the immaterial observation in evidence. |
+| PA25 | An observed constraint changes which win condition, priority or fallback is feasible | Name the affected map-plan choice and show why the alternative is viable. Preserve the active intent until the coach confirms a revision. |
+| PA26 | A playable window opens, then its condition fails or safe lead time ends | Surface the supported option while executable, then withdraw it and explain the failed condition. Keep expired and unsupported options out of current advice. |
+| PA27 | A confirmed map event has a specific implication for the next draft or plan | Show the evidence-linked diff, preserve the previous record and carry only activated intent changes into the next map. |
+| PA28 | A coach submits a two-map plan. A likely response threatens a key pick and two legal branches remain. | Identify the threatened premise, compare team and composition fit, legal substitutions and the later-map pool, and preserve the submitted plan and its alternatives. Apply the selected branch to the map and timing checks only after coach activation. |
+| PA29 | One verified change in a patch pair shifts a known plan timing while another branch remains eligible. The new patch initially has no eligible professional games. | Show the official change, impacted condition, affected and unaffected branches and an explicitly labeled hypothesis. Keep historical patch context intact. As an eligible sample arrives, show the observed trend with its denominator and cutoff. Withhold a forecast outside model admission. |
+| PA30 | A coach compares draft branches in a best-of-three and a best-of-five. A branch reserves a champion for a conditional late-map fallback. | Show when the late map can be reached, the effect of both branches on each team's pool, and the fallback. Advance only on a confirmed result, recheck the plan and pool, and route terminal series to review. Preserve hypothetical branch isolation and require the coach to activate an intent revision. |
+| PA31 | Compare two patches for a league and role, with sparse outcomes and some ineligible picks | Show reproducible counts, distinct population and eligible-opportunity denominators, coverage and uncertainty. Suppress unsupported forecasts and causal wording. |
+| PA32 | An opponent has an unresolved flex at the pick cutoff and the role is confirmed post-match | Show the as-of case as ambiguous or unknown where relevant. Preserve the historical assessment and label the later-known matchup separately. |
+| PA33 | Patch Notes and a structured source disagree, a hotfix arrives, or tournament patch is unknown | Keep the dependency unresolved until the official scope and version are verified. Recheck affected plans only, preserve as-known-then evidence, and retain explicit coach control. |
+| PA34 | A BO5 reaches games 4 and 5 only for some completed series, and planning also contains hypothetical paths | Use only eligible observed games in each later-map cohort. Show the format, stage, scoreboard context where material, and denominator. Keep simulated branches out of observed frequencies. |
+| PA35 | Red has first pick in a First Selection draft, and a paired fixture swaps map colors while retaining the same ordered acting teams and role evidence | Accept the configured first-pick actor. The as-of blind/revealed classification stays the same when only colors change. Independent side and draft-priority filters show the correct counts. Exclude incomplete or ambiguous cases from the classifiable denominator and show coverage. |
 
-This is a behavior evaluation plan. Successful execution needs separate implementation evidence; the documentation does not mark these checks passed.
+These cases establish behavior on the tested input. Compare decision quality using the matched cases and independent rubric in [Research Protocol H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches). Record the outcome of each evaluation after execution.
 
 ## 12. Open product decisions
 

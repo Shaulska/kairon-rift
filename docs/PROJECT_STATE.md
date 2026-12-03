@@ -2,7 +2,7 @@
 
 **Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
 
-**Updated:** 2026-12-02 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-03 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
 
@@ -43,7 +43,7 @@ The source tooling is now also in main through the owner-authorized merge of [PR
 
 ## Coverage boundaries
 
-The synthetic workspace API supports a fixed fictional source, two maps, one branch per workspace, checkpoint replay, and a custom global prior-pick restriction. It does not support arbitrary source ingestion, late corrections, branch forks, asynchronous inference, official event rulesets, role feasibility, shared authentication, or authorized live feeds. [FIRST_SLICE_API](FIRST_SLICE_API.md) lists implemented endpoints and omissions.
+The synthetic workspace supports the original two-map fixture and BO3/BO5 rehearsals. Each workspace has a single confirmed history and two inspectable hypothetical draft paths. Prior confirmed picks leave both teams’ pools. Role feasibility, persistent branch forks, official event rules, late corrections and arbitrary source ingestion remain open. [FIRST_SLICE_API](FIRST_SLICE_API.md) lists implemented endpoints and omissions.
 
 ## PR #3 acceptance checkpoint (WF-037)
 
@@ -53,9 +53,31 @@ The manifest-bound gate reconstructed all 8,298 envelopes from the three selecte
 
 The owner accepted the working interface on 2026-12-02 and deferred cosmetic polish to the final stage. Junie's independent audit of the 82-path WF-052 candidate returned `CHANGES_REQUIRED`. WF-053 corrected both Medium findings on `feat/source-backed-coaching`. An outdated coach decision now returns 409 and preserves the ledger. Observer and catalog metadata errors now carry the same no-store policy as their successful responses.
 
-Codex verified the corrected candidate with PostgreSQL, both browser modes, a fictional visual walkthrough and eight historical prefixes. The candidate remains uncommitted on private main's verified base `b38e56faf18d193a0f2696c3493c4bf90180dcad`. The next decision is owner review of the corrected local candidate and its verified mirror. The advisory visual detector remains `NOT_RUN`. [Workflow journal](../AI_WORKFLOW_LOG.md) · [Private WF-053 receipt](https://drive.google.com/file/d/1Kc7D4At3ovjBeUpvkGps67GI7AI3xJCT/view)
+The owner accepted WF-053 for private publication. [Draft PR #6](https://github.com/Shaulska/rift-oracle/pull/6) is open at `dd777b611742955a873852ea649039fa762aeb96`. At WF-055 intake the Mac checkout still had HEAD `b38e56faf18d193a0f2696c3493c4bf90180dcad` and 85 working-copy changes. Its complete tree matched the PR tree `eaa118b465ad7cb5d56168b1f8face915c46becb`. The project gate, both browser modes and all eight historical prefixes passed on this baseline. [Workflow journal](../AI_WORKFLOW_LOG.md)
+
+The WF-054 delayed observer passed the Mac project gate, fictional recovery checks, both browser modes and eight historical cutoffs. An initial authenticated Loopfeed run rejected the response. A subsequent five-sample preflight passed, then the real application reported three confirmed receipts with a stable projection at revision 1. Both duplicates refreshed the local receipt. The original invalid response remains unexplained. The owner deferred the T1–G2 check. [Observer runtime](LIVE_CORE.md#141-local-grid-series-state-observer)
+
+WF-061 implements the WF-056 timed archive replay. The normal local application runs the fictional observer offline. Source-enabled startup adds the admitted historical archive. Both use a physical file cursor and show the evidence cutoff beside the source game clock. WF-062 connects that baseline to coach-authored preparations in the separate synthetic series workspace. [Replay operation](SOURCE_BACKED_COACHING.md#timed-local-playback) · [Delivery roadmap](IMPLEMENTATION_ROADMAP.md)
+
+WF-057 adds four delivery gates: measured coaching usefulness for series plan, map plan, action window and review, scheduled intake of authorized GRID data and official Riot patch changes, versioned mathematical-core evaluation and rollback, and an unattended run plus a tested operator guide. These gates are planned. WF-061 records subsequent replay implementation. [Evaluation and operational roadmap](IMPLEMENTATION_ROADMAP.md)
+
+WF-058 clarifies the coaching value criterion. For the series plan, map plan, action window and review, evaluate how accurate, relevant and actionable evidence helps the coach confirm or change a consequential choice. The H06 comparison and contest evidence now use decision quality, with timing retained for window feasibility and runtime verification. The evaluation is pending. [Research protocol](RESEARCH_PROTOCOL.md)
+
+WF-059 connects the decision standard to PA24–PA27, AG19, DM09, E13 and H06. The documentation was reconciled in WF-060. The product acceptance cases remain unexecuted and coach decision effectiveness remains unmeasured. [Workflow journal](../AI_WORKFLOW_LOG.md)
 
 **E04 dependency:** verify the selected tournament/date ruleset and patch-specific legal champion universe. The 155 characters observed in source metadata do not define every legal champion. Remaining E04–E09 cases stay visible in [DEVELOPMENT_BACKLOG](DEVELOPMENT_BACKLOG.md). Training remains gated by point-in-time feature and research admission.
+
+### Meta and Patches status
+
+The Riot Data Dragon champion catalog and cached portraits are verified. WF-062 extends the synthetic workspace to best-of-three and best-of-five with custom prior-pick carryover. WF-061 verified timed replay. P11 specifies planned patch comparisons, draft order and blind/flex evidence, and later-map Fearless cohorts. WF-062 covers two legal alternatives, one fictional patch dependency and a conditional later-map cohort. Professional source admission, scheduled patch processing, SoloQ and positional replay expansion are planned. Official rules and patch applicability and coach effectiveness remain subject to their existing verification. [P11](PRODUCT_SPECIFICATION.md#p11-meta-and-patches) · [Roadmap](IMPLEMENTATION_ROADMAP.md)
+
+### Coach-authored BO3 and BO5 rehearsal · WF-062
+
+The coach can enter a plan, inspect two legal drafts and compare their conditional pools. The example includes an opponent opening ban in two of three eligible fictional games and a pick whose preparation time shifts from 09:00 to 09:30. Confirming a disclosed result commits the score and Fearless history together. Between maps the prior series intent remains active until the coach activates the next locked draft’s revision. The UI and PostgreSQL tests cover the v0.11 stage 3 and 4 cases. [API and rehearsal](FIRST_SLICE_API.md#coach-authored-series-planning) · [Executed checks and limits](../AI_WORKFLOW_LOG.md#wf-062--coach-authored-series-planning-in-bo3-and-bo5)
+
+The owner accepted the local v0.11 stage 3 and 4 rehearsal on 2026-12-03 after WF-063 verified that the scouting view shows the eligible games, numerator, denominator and cutoff. [Owner decision · WF-064](../AI_WORKFLOW_LOG.md#wf-064--owner-acceptance-of-the-local-series-rehearsal)
+
+The local specifications include the newer Drive First Selection revision. The implemented fixed-order profiles cover the v0.11 brief. The next engineering task is the separately specified Red-first and unresolved-order coverage, PA35 and FR22–FR24. Coach decision quality (H06), pro cohort applicability, and independent milestone review remain open. The WF-061 mirror pause is still in effect.
 
 ## Unresolved external inputs
 

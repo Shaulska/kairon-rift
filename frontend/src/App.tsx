@@ -8,6 +8,8 @@ import { DraftSlot } from "./Champion";
 import type { IconName } from "./Icons";
 import type { WorkspaceSnapshot } from "./types";
 import { DraftWorkspace } from "./DraftWorkspace";
+import { PlanAssessment, PlanRevisionComparison } from "./PlanAssessment";
+import { SeriesPlanning } from "./SeriesPlanning";
 
 type View = "draft" | "strategy" | "replay" | "review";
 type Notice = {
@@ -151,6 +153,7 @@ export default function App() {
   const [lastVerified, setLastVerified] = useState<string | null>(null);
   const [contextOpen, setContextOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [choosingScenario, setChoosingScenario] = useState(false);
   const requestSequence = useRef(0);
   const commandInFlight = useRef(false);
   const stateRef = useRef<WorkspaceSnapshot | null>(null);
@@ -218,15 +221,16 @@ export default function App() {
     };
   }, [accept, report]);
 
-  async function create() {
+  async function create(fixtureId: string) {
     const sequence = ++requestSequence.current;
     setBusy("Creating synthetic series");
     setNotice(null);
     try {
-      const snapshot = await api.create();
+      const snapshot = await api.create(fixtureId);
       if (sequence === requestSequence.current) {
         accept(snapshot);
         setView("draft");
+        setChoosingScenario(false);
       }
     } catch (error) {
       if (sequence === requestSequence.current) report(error);
@@ -354,14 +358,16 @@ export default function App() {
               className={`nav-item ${view === item.id ? "is-active" : ""}`}
               aria-current={view === item.id ? "page" : undefined}
               aria-label={item.label}
-              onClick={() => { setView(item.id); setMenuOpen(false); }}
+              onClick={() => { setView(item.id); setMenuOpen(false); setChoosingScenario(false); }}
             >
               <Icon name={item.icon} size={19} />
               <span>{item.label}</span>
               {view === item.id && <span className="nav-indicator" />}
             </button>
           ))}
+          <a className="nav-item" href="?workspace=timed-replay"><Icon name="eye" size={19} /><span>Timed replay</span></a>
           <a className="nav-item" href="?workspace=retrospective"><Icon name="eye" size={19} /><span>Source-backed review</span></a>
+          {state && <button className="nav-item" disabled={Boolean(busy)} onClick={() => { setChoosingScenario(true); setMenuOpen(false); }}><Icon name="branch" size={19} />Choose rehearsal</button>}
         </nav>
         <div className="sidebar-series">
           <span className="sidebar-section-label">YOUR SERIES</span>
@@ -420,13 +426,13 @@ export default function App() {
           <div className="page-heading">
             <div>
               <h1>
-                {state
+                {state && !choosingScenario
                   ? navigation.find((item) => item.id === view)?.label
                   : "Series preparation"}
               </h1>
 
             </div>
-            {state && (
+            {state && !choosingScenario && (
               <button
                 className={`context-button ${contextOpen ? "is-open" : ""}`}
                 onClick={() => setContextOpen(!contextOpen)}
@@ -474,8 +480,8 @@ export default function App() {
             </div>
           )}
 
-          {!state ? (
-            <Welcome busy={Boolean(busy)} onCreate={create} />
+          {!state || choosingScenario ? (
+            <Welcome busy={Boolean(busy)} onCreate={create} onReturn={state ? () => setChoosingScenario(false) : undefined} />
           ) : (
             <>
               <section
@@ -503,10 +509,13 @@ export default function App() {
                 </div>
                 <div className="series-meta">
                   <span>
-                    Map <strong>{state.series.game_no}</strong>
+                    Map <strong>{state.series.game_no}</strong> · {state.series.max_games ? `Best of ${state.series.max_games}` : "Format unavailable"} · first to {state.series.wins_required}
                   </span>
                   <span className="meta-divider" />
                   <span>{words(state.context.mode)}</span>
+                  <span>{!state.series.reachable_games ? "Reachability unavailable" : state.series.reachable_games.length
+                    ? `Reachable maps · ${state.series.reachable_games.join(", ")}`
+                    : "No remaining maps"}</span>
                   <Badge
                     tone={state.stage === "COMPLETE" ? "positive" : "neutral"}
                   >
@@ -547,12 +556,16 @@ export default function App() {
                     </dd>
                   </div>
                   <div>
-                    <dt>Plan</dt>
+                    <dt>Current map plan</dt>
                     <dd>
                       {state.context.plan_id
                         ? `Version ${state.context.plan_version}`
-                        : "No active plan"}
+                        : "Awaiting map plan activation"}
                     </dd>
+                  </div>
+                  <div>
+                    <dt>Active series intent</dt>
+                    <dd>{state.active_series_plan ? `v${state.active_series_plan.plan_version} · ${state.active_series_plan.series_intent}` : "Awaiting coach activation"}</dd>
                   </div>
                   <div>
                     <dt>History cutoff</dt>
@@ -599,6 +612,7 @@ export default function App() {
                       nameFor={nameFor}
                       championFor={championFor}
                       onFill={completeDraft}
+                      onAssess={() => setView("strategy")}
                       onPick={(championId) => {
                         const next = state.draft.next_action;
                         if (next)
@@ -620,11 +634,13 @@ export default function App() {
                         )
                       }
                       onContinue={() =>
-                        setView(state.stage === "PLAN" ? "strategy" : "replay")
+                        setView(stageView(state.stage))
                       }
                     />
                   )}
                   {view === "strategy" && (
+                    <>
+                    {(state.plan || state.draft.actions.length > 0) && !(state.assessment && state.stage === "DRAFT") && (
                     <StrategyPanel
                       state={state}
                       disabled={disabled}
@@ -645,6 +661,13 @@ export default function App() {
                       onDraft={() => setView("draft")}
                       onReplay={() => setView("replay")}
                     />
+                    )}
+                    <PlanAssessment key={state.draft.draft_id} state={state} disabled={disabled} championFor={championFor} nameFor={nameFor}
+                      submit={(fields) => void command("Saving plan assessment", `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`, fields)}
+                    />
+                    {state.revision_comparison && <PlanRevisionComparison state={state} championFor={championFor} />}
+                    <SeriesPlanning state={state} championFor={championFor} nameFor={nameFor} />
+                    </>
                   )}
                   {view === "replay" && (
                     <ReplayPanel
@@ -707,7 +730,7 @@ export default function App() {
                           "draft",
                         )
                       }
-                      onCreate={create}
+                      onCreate={() => setChoosingScenario(true)}
                     />
                   )}
                 </div>
@@ -734,19 +757,32 @@ export default function App() {
   );
 }
 
-function Welcome({ busy, onCreate }: { busy: boolean; onCreate: () => void }) {
+function Welcome({ busy, onCreate, onReturn }: { busy: boolean; onCreate: (fixtureId: string) => void; onReturn?: () => void }) {
+  const [fixtureId, setFixtureId] = useState("connected-two-map-v1");
   return (
     <>
       <section className="welcome-panel panel">
         <div className="welcome-copy">
           <div className="section-kicker">SYNTHETIC REHEARSAL</div>
           <h2>Aurora vs Ember</h2>
-          <p>Draft two fictional maps, activate a plan and review the decisions you made at each replay checkpoint.</p>
-          <Button onClick={onCreate} disabled={busy} icon="arrow">Create synthetic series</Button>
+          <p>Choose a fictional series, compare draft plans and review each confirmed result.</p>
+          <label className="planning-field">Rehearsal scenario
+            <select value={fixtureId} onChange={event => setFixtureId(event.target.value)}>
+              <option value="connected-two-map-v1">Original two-map rehearsal</option>
+              {([["bo3", 3, "abc"], ["bo5", 5, "abcdef"]] as const).map(([format, maps, variants]) =>
+                <optgroup key={format} label={`Best of ${maps}`}>
+                  {[...variants].map(id => <option key={id} value={`rehearsal-${format}-${id}`}>Best of {maps} · Scenario {id.toUpperCase()}</option>)}
+                </optgroup>)}
+            </select>
+          </label>
+          <div className="recommendation-actions">
+            <Button onClick={() => onCreate(fixtureId)} disabled={busy} icon="arrow">Create synthetic series</Button>
+            {onReturn && <Button onClick={onReturn} disabled={busy} variant="ghost">Return to workspace</Button>}
+          </div>
         </div>
         <div className="prepare-maps" aria-label="Rehearsal maps">
-          <div><span>Map 1</span><strong>Opening draft</strong><small>48 fictional champions</small></div>
-          <div><span>Map 2</span><strong>Carryover draft</strong><small>Prior picks excluded under fixture rules</small></div>
+          <div><span>Map 1</span><strong>Opening draft</strong><small>Compare two legal compositions or draft turn by turn</small></div>
+          <div><span>Later maps</span><strong>Carryover draft</strong><small>Confirmed picks leave both teams’ pools</small></div>
         </div>
       </section>
       <section className="panel prepare-observer">
@@ -816,6 +852,13 @@ function StrategyPanel({
         </ol>
       </div>
       <div className="strategy-section">
+        {state.assessment?.selected_branch_id && <>
+          <h3>Fallback</h3><p>{plan.scenario_options.join(" ")}</p>
+          <details className="planning-details"><summary>Selected draft, conditions and sources</summary>
+            <ul>{[...plan.constraints, ...plan.assumptions].map(line => <li key={line}>{line}</li>)}</ul>
+            <p>Sources · {plan.evidence_ids.join(", ")}</p>
+          </details>
+        </>}
         <h3>{plan.parent_version === null ? "Proposed opening" : "Plan revision"}</h3>
         <p className="revision-line">{plan.parent_version === null ? "Initial version" : `Previous v${plan.parent_version} → ${plan.lifecycle.toLowerCase()} v${plan.plan_version}`}</p>
         <div className="reason-block">
@@ -826,6 +869,7 @@ function StrategyPanel({
       <div className="strategy-section">
         <h3>Activation & authority</h3>
         <p className="body-muted">
+          {state.active_series_plan && !active && <>Series intent v{state.active_series_plan.plan_version} stays active until you activate this revision. </>}
           The plan sets strategic intent. Replay observations can open or close
           an action window. A proposed change of intent always needs your
           activation.
@@ -1323,6 +1367,7 @@ function ReviewPanel({
           </div>
         </div>
         <p className="review-summary">{review.summary}</p>
+        {state.revision_comparison && <PlanRevisionComparison state={state} championFor={championFor} />}
         <div className="review-metrics">
           <div>
             <span>Accepted options</span>
@@ -1359,10 +1404,11 @@ function ReviewPanel({
         </div>
         <div className="history-pool">
           <div>
-            <h3>Committed pick history</h3>
+            <h3>Confirmed map picks</h3>
             <p>
-              Both teams' picks leave the available pool for the next map.
-              Previous bans return under this custom ruleset.
+              {state.stage === "COMPLETE"
+                ? "This map closed the series."
+                : "Both teams’ picks leave the next pool. This map’s bans expire."}
             </p>
           </div>
           <div className="history-champions">
@@ -1371,6 +1417,11 @@ function ReviewPanel({
             ))}
           </div>
         </div>
+        {!state.revision_comparison && review.next_pool && review.next_pool.length > 0 && (
+          <details className="planning-details"><summary>Next-map pool for both teams ({review.next_pool.length})</summary>
+            <p>{review.next_pool.map(championFor).join(", ")}</p>
+          </details>
+        )}
         <div className="review-next">
           <div>
             <strong>

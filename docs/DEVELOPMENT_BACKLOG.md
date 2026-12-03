@@ -38,6 +38,7 @@ WF-039 measures the selected four-frame cadence per map, including reducer apply
 | E10 | Audit first real source; can start alongside E01 | Permissioned snapshot, manifest/checksums, field mapping, coverage denominators, explicit perspective/availability | [DATA_AUDIT](DATA_AUDIT.md) contains actual measurements and unavailable fields; no source name alone is treated as an audit |
 | E11 | First baseline experiment; after E10 and point-in-time features | Prespecified target/horizon, split, baseline, evaluation and coverage report | [RESEARCH_PROTOCOL](RESEARCH_PROTOCOL.md) evidence supports acceptance or rejection; no recommendation promotion follows merely from training completion |
 | E12 | First JetBrains evidence unit; after owner setup | Real task, tool/build/agent context, reviewed diff, check output, human decision | [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) links actual evidence; no invented time/token saving or claim based only on a configuration file |
+| E13 | Decision effectiveness across the coaching workflow | Four fixtures/case records for series intent, map plan, action window and review. Each has a material decision, evidence cutoff, alternatives, applicability and expected decision consequence. | Execute [PA24–PA27](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) and [AG19](STRATEGIC_AGENT.md#14-acceptance). Include a valid but immaterial fact, an unsupported/expired option and a justified abstention. Apply [H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) for claims about contribution to coach decisions. |
 
 ## Task handoff template
 
@@ -45,6 +46,7 @@ Write the assignment as standalone English text. Follow the [Stateless Agent Wor
 
 ```text
 Task ID and outcome:
+For coach-facing behavior, decision at stake, evidence, and expected contribution:
 Owned paths:
 Relevant contracts and versions:
 Exact source paths or private URLs, dependencies and required revisions or hashes:
@@ -60,5 +62,7 @@ Read the relevant acceptance catalog before implementing its behavior. Keep fixt
 ## Definition of done
 
 A task is complete when its artifact exists, its relevant check has run successfully or a documented rejection is the intended outcome, the diff has been reviewed, and the state/log reflect the evidence. A stub response, a specification, or a screenshot alone does not establish the behavior of an integrated component.
+
+Completion of a coach-facing task requires a case showing how the feature affects a concrete decision and a corresponding boundary case. H06 comparisons determine which decision-quality claims are supported.
 
 Research and real-source work continue in parallel with the connected workflow. Precise model promotion thresholds are set before their corresponding evaluation after the necessary pilot/audit information is available.

@@ -9,12 +9,16 @@ import "./design/v0.4/tokens.css";
 import "./styles.css";
 import { initializeTheme } from "./Design";
 import Retrospective from "./Retrospective";
+import DelayedSeries from "./DelayedSeries";
 import App from "./App";
 
 initializeTheme();
 
+const workspace = new URLSearchParams(location.search).get("workspace");
+const view = workspace === "delayed-analysis" ? <DelayedSeries />
+  : workspace === "timed-replay" ? <Retrospective timed />
+  : workspace === "retrospective" ? <Retrospective /> : <App />;
+
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    {new URLSearchParams(location.search).get("workspace") === "retrospective" ? <Retrospective /> : <App />}
-  </StrictMode>,
+  <StrictMode>{view}</StrictMode>,
 );

@@ -1,7 +1,8 @@
 """Loopback-only FastAPI application for the synthetic connected workflow."""
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 import json
 import os
 from pathlib import Path
@@ -16,13 +17,15 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import Message, Receive, Scope, Send
 
 from .adapters.grid.coaching import CoachingScenario
+from .adapters.grid.series_state import SeriesStateObserver
 from .adapters.riot_catalog import DEFAULT_CACHE
 from .catalog_routes import catalog_routes
 from .retrospective import observer_routes
+from .timed_replay import ReplayObserver
 from .domain import DomainError, require_resource
 from .fixture import FIXTURE, disclosed_events
 from .http_models import (
-    ActivatePlanRequest, CoachResponseRequest, CreateWorkspaceRequest, DraftActionRequest,
+    ActivatePlanRequest, AssessPlanRequest, CoachResponseRequest, CreateWorkspaceRequest, DelayedSeriesView, DraftActionRequest,
     DraftLockRequest, FixtureMetadata, ReplayCommandRequest, WorkspaceCommand, WorkspaceSnapshot,
 )
 from .store import Store
@@ -38,7 +41,7 @@ class CoachingApp(FastAPI):
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         # Wrap the framework's error middleware as well as the loopback guard.
         path = scope.get("path", "")
-        if scope["type"] != "http" or not (path + "/").startswith(("/v1/retrospective/", "/v1/catalog/")):
+        if scope["type"] != "http" or not (path + "/").startswith(("/v1/retrospective/", "/v1/catalog/", "/v1/delayed-analysis/")):
             return await super().__call__(scope, receive, send)
 
         async def send_response(message: Message) -> None:
@@ -53,21 +56,38 @@ class CoachingApp(FastAPI):
 
 
 def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_CACHE, scenario: CoachingScenario | None = None,
-               unavailable_reason: str = "Start with --source-coaching to load the verified local scenario.") -> FastAPI:
+               unavailable_reason: str = "Start with --source-coaching to load the verified local scenario.",
+               delayed_series: SeriesStateObserver | None = None, replay_observer: ReplayObserver | None = None) -> FastAPI:
     url = database_url or os.environ.get("RIFT_DATABASE_URL")
     if not url:
         raise RuntimeError("RIFT_DATABASE_URL is required. Start the documented local PostgreSQL workflow.")
     store = Store(url)
+    series_observer = delayed_series if delayed_series is not None else SeriesStateObserver()
+
+    playback = replay_observer or ReplayObserver()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         store.initialize()
-        yield
+        poller = asyncio.create_task(series_observer.poll()) if series_observer.configured else None
+        try:
+            yield
+        finally:
+            playback.close()
+            if poller is not None:
+                poller.cancel()
+                with suppress(asyncio.CancelledError):
+                    await poller
 
     app = CoachingApp(title="Kairon Rift — synthetic local workflow", version="0.1.0", lifespan=lifespan)
     app.state.store = store
     app.include_router(catalog_routes(catalog_path))
+    app.include_router(playback.routes())
     app.include_router(observer_routes(store, scenario, unavailable_reason))
+
+    @app.get("/v1/delayed-analysis/series", response_model=DelayedSeriesView)
+    async def read_delayed_series():
+        return series_observer.view()
 
     @app.middleware("http")
     async def local_and_json_guard(request: Request, call_next):
@@ -127,7 +147,7 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
 
     @app.post("/v1/workspaces", response_model=WorkspaceSnapshot, response_model_exclude_unset=True, status_code=201)
     def create_workspace(body: CreateWorkspaceRequest):
-        return store.create_workspace(body.model_dump(mode="json"))
+        return store.create_workspace(body.model_dump(mode="json", exclude_defaults=True))
 
     @app.get("/v1/workspaces/{workspace_id}/snapshot", response_model=WorkspaceSnapshot)
     def read_snapshot(workspace_id: str):
@@ -141,6 +161,10 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
     @app.get("/v1/workspaces/{workspace_id}/contexts/{context_id}")
     def read_historical_context(workspace_id: str, context_id: str):
         return store.read_context(workspace_id, context_id)
+
+    @app.post("/v1/workspaces/{workspace_id}/assessment", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
+    def assess_plan(workspace_id: str, body: AssessPlanRequest):
+        return store.mutate("workspace.assess", workspace_id, body.model_dump(mode="json"))
 
     @app.post("/v1/drafts/validate")
     def validate_draft(body: DraftActionRequest):

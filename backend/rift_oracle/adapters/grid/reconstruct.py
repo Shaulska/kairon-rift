@@ -241,7 +241,8 @@ class GridStateReducer:
         self._physical_envelopes = 0
         self.source_complete = False
 
-    def apply(self, staged: StagedEnvelope) -> None:
+    def apply(self, staged: StagedEnvelope) -> tuple[dict, ...]:
+        """Commit one envelope and return its newly accepted events in source order."""
         if self.source_complete:
             raise ReconstructionError("SOURCE_ALREADY_COMPLETE")
         if staged.source_path != self.source_path or staged.source_commit != self.source_commit:
@@ -268,7 +269,7 @@ class GridStateReducer:
             self._active["duplicate_envelopes"] += 1
             self._physical_envelopes += 1
             self._last_line = staged.line_number
-            return
+            return ()
         if not events and self._active is None:
             raise ReconstructionError("FEED_START_REQUIRED")
         # Stage only additions to file-wide identity history. The active segment
@@ -281,6 +282,7 @@ class GridStateReducer:
                         "purchases": ChainMap({}, working["purchases"])}
             working = original
         closed: list[dict] = []
+        accepted = []
         for incoming in events:
             if not isinstance(incoming, dict):
                 raise ReconstructionError("INVALID_EVENT_OBJECT")
@@ -315,6 +317,7 @@ class GridStateReducer:
             if working is None:
                 raise ReconstructionError("FEED_START_REQUIRED")
             _apply_new_event(working, incoming, event_id, fingerprint, self.limits, self.series_id)
+            accepted.append(incoming)
             staged_ids[event_id] = (working["ordinal"], fingerprint)
             sequence = record.get("sequenceNumber")
             if type(sequence) is int:
@@ -337,6 +340,8 @@ class GridStateReducer:
         self._envelope_ids[envelope_id] = staged.raw_sha256
         self._physical_envelopes += 1
         self._last_line = staged.line_number
+
+        return tuple(accepted)
 
     def snapshot(self, ordinal: int | None = None) -> dict:
         current = self._segments + ([self._active] if self._active is not None else [])
