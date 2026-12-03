@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-03
-**Log version:** 0.47 (WF-065 private publication of the accepted series rehearsal)
+**Log version:** 0.48 (WF-066 private repository rename)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -44,7 +44,7 @@ The recorded work covers competition research, documentation discovery and autho
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
 | Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current entry points distinguish synthetic application, source tooling and the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | WF-061 through WF-065 record replay, series acceptance and private publication | The WF-061 Drive receipt records 19 verified destinations and 11 outstanding. The owner paused synchronization. |
+| AI workflow journal | WF-061 through WF-066 record replay, series acceptance, private publication and the repository rename | The WF-061 Drive receipt records 19 verified destinations and 11 outstanding. The owner paused synchronization. |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
 | GRID source-tooling publication | Merged into private main after explicit owner authorization | PR #2 is merged; its resulting tree exactly matches the verified 132-file source milestone |
@@ -820,6 +820,14 @@ Codex pushed the 61-path update to the existing PR branch. Git readback confirme
 
 The next engineering task is First Selection, PA35 and FR22–FR24. The Drive mirror remains paused at 19 of 30 destinations. Independent milestone review remains open. Coach effectiveness and workflow savings are `NOT_MEASURED`.
 
+### WF-066 — Private GitHub repository rename
+
+On 2026-12-03 the owner authorized Codex to rename the existing private repository, update the Mac checkout and publish the documentation changes. The checkout started clean on `main` at `911cd0c987dfadf2ec4cf73a0d8a1164322d7e05`. GitHub returned the same repository ID (`R_kgDOWBc3sg`), private visibility and default branch (`main`) before and after the rename to [Shaulska/kairon-rift](https://github.com/Shaulska/kairon-rift). Codex updated `origin`, verified the fetch and push URLs and ran `git fetch origin` successfully. The fetched `origin/main` matched the input revision.
+
+A case-insensitive search of the tracked tree found the former names in 25 files. Codex updated current GitHub links and GRID project references. Historical entries, the dated audit, versioned design assets, technical identifiers and physical paths retain their original names. The old GitHub URL occurs only in earlier journal entries.
+
+`python3 scripts/check_docs.py` passed for 43 Markdown files, 599 relative links and six JSON examples, with zero errors. `git diff --check` passed. The scope was documentation and Git configuration. The WF-061 Drive pause still applies. The next engineering task is First Selection (PA35 and FR22–FR24). Workflow savings are `NOT_MEASURED`.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -920,6 +928,7 @@ The three-minute main product demo and the separate workflow story are different
 | 0.44 | 2026-12-03 | Reconciled the series-planning bundle and subsequent Drive documentation and recorded the fictional coach-authored BO3/BO5 flow in WF-062. |
 | 0.45 | 2026-12-03 | Recorded a focused UI and fixture readback of the stage 3 scouting sample in WF-063. |
 | 0.46 | 2026-12-03 | Recorded owner acceptance of the local WF-062 rehearsal following the WF-063 scouting readback. |
+| 0.48 | 2026-12-03 | Recorded the private repository rename, Mac remote readback and documentation checks in WF-066. |
 
 ## 10. Provenance of the forwarded review summary
 

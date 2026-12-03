@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01 · **Decision:** owner-approved QA approach (WF-045). **Applies to:** Tactical Clarity v0.4 and Visual First v0.1, including the Draft Workspace. This is a review procedure, not a new visual identity, a product specification or proof of application quality. Keep the versioned design archives unchanged; use the latest owner-approved design baseline.
 
-**Naming amendment (WF-046):** Kairon Rift is the current working product name. The existing design archives retain their historical Rift Oracle names, hashes, symbol geometry and tokens. Use KAIRON RIFT text in current screens; the old outlined wordmark is not a current lockup. New outlined lockups require separate approval. See [brand transition](https://github.com/Shaulska/rift-oracle/blob/5d05459d6b37331c2dd3c7e835a8168ed6fb55b6/docs/BRAND_TRANSITION.md). This amendment does not change the review rubric or certify the name.
+**Naming amendment (WF-046):** Kairon Rift is the current working product name. The existing design archives retain their historical Rift Oracle names, hashes, symbol geometry and tokens. Use KAIRON RIFT text in current screens; the old outlined wordmark is not a current lockup. New outlined lockups require separate approval. See [brand transition](https://github.com/Shaulska/kairon-rift/blob/5d05459d6b37331c2dd3c7e835a8168ed6fb55b6/docs/BRAND_TRANSITION.md). This amendment does not change the review rubric or certify the name.
 
 ## 1. Review the real task, not the decoration
 

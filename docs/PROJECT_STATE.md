@@ -21,9 +21,9 @@ The first GRID source milestone now provides pinned external acquisition, bounde
 
 ## Repository access checkpoint
 
-Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle). The first synthetic implementation is in [`main`](https://github.com/Shaulska/rift-oracle/tree/main) after the owner-authorized merge of [PR #1](https://github.com/Shaulska/rift-oracle/pull/1). WF-017–WF-019 preserve its implementation, publication and merge evidence.
+Private remote: [Shaulska/kairon-rift](https://github.com/Shaulska/kairon-rift). The first synthetic implementation is in [`main`](https://github.com/Shaulska/kairon-rift/tree/main) after the owner-authorized merge of [PR #1](https://github.com/Shaulska/kairon-rift/pull/1). WF-017–WF-019 preserve its implementation, publication and merge evidence.
 
-The source tooling is now also in main through the owner-authorized merge of [PR #2](https://github.com/Shaulska/rift-oracle/pull/2), commit [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/rift-oracle/commit/dfe6681cc46de63606464157546cadd8af4d4a3c). Readback confirmed a closed merged PR, private visibility and exact preservation of the verified 132-file tree. WF-020–WF-023 in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) record source work, publication and the completed merge. WF-038 verified the private PR #3 merge at `b38e56faf18d193a0f2696c3493c4bf90180dcad`. The local coaching candidate starts from that commit. PR #4 belongs to an earlier recovery branch. [Merged PR #3](https://github.com/Shaulska/rift-oracle/pull/3)
+The source tooling is now also in main through the owner-authorized merge of [PR #2](https://github.com/Shaulska/kairon-rift/pull/2), commit [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/kairon-rift/commit/dfe6681cc46de63606464157546cadd8af4d4a3c). Readback confirmed a closed merged PR, private visibility and exact preservation of the verified 132-file tree. WF-020–WF-023 in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) record source work, publication and the completed merge. WF-038 verified the private PR #3 merge at `b38e56faf18d193a0f2696c3493c4bf90180dcad`. The local coaching candidate starts from that commit. PR #4 belongs to an earlier recovery branch. [Merged PR #3](https://github.com/Shaulska/kairon-rift/pull/3)
 
 ## Implementation evidence
 
@@ -77,7 +77,7 @@ The coach can enter a plan, inspect two legal drafts and compare their condition
 
 The owner accepted the local v0.11 stage 3 and 4 rehearsal on 2026-12-03 after WF-063 verified that the scouting view shows the eligible games, numerator, denominator and cutoff. [Owner decision · WF-064](../AI_WORKFLOW_LOG.md#wf-064--owner-acceptance-of-the-local-series-rehearsal)
 
-The owner subsequently authorized commit, push and merge into private `main`. Commit `3e5aa5f6fe33a1ebb2e01b78c505ddd1e86f0322` publishes the accepted application and evidence through WF-064. All seven project gates, both Chromium modes and eight historical prefix comparisons passed on this version. [Publication checkpoint · WF-065](../AI_WORKFLOW_LOG.md#wf-065--private-publication-of-the-accepted-series-rehearsal) · [PR #6 and merge record](https://github.com/Shaulska/rift-oracle/pull/6)
+The owner subsequently authorized commit, push and merge into private `main`. Commit `3e5aa5f6fe33a1ebb2e01b78c505ddd1e86f0322` publishes the accepted application and evidence through WF-064. All seven project gates, both Chromium modes and eight historical prefix comparisons passed on this version. [Publication checkpoint · WF-065](../AI_WORKFLOW_LOG.md#wf-065--private-publication-of-the-accepted-series-rehearsal) · [PR #6 and merge record](https://github.com/Shaulska/kairon-rift/pull/6)
 
 The local specifications include the newer Drive First Selection revision. The implemented fixed-order profiles cover the v0.11 brief. The next engineering task is the separately specified Red-first and unresolved-order coverage, PA35 and FR22–FR24. Coach decision quality (H06), pro cohort applicability, and independent milestone review remain open. The WF-061 mirror pause is still in effect.
 
