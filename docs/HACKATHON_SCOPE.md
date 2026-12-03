@@ -1,18 +1,18 @@
 # Hackathon Scope & Demonstration Readiness
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-02
 
-**Status:** competition-readiness design specification. Application and research are unverified; the criteria below are not a completion report. Scope defines alignment, demonstration route and evidence. [PRODUCT_VISION.md](PRODUCT_VISION.md) and [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md) retain the full concept.
+**Status:** competition scope and approved demonstration route. The connected two-map fixture and bounded historical observer have verification evidence. Timed local playback and the complete demonstration remain upcoming. [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) tracks the current baseline and acceptance. [PRODUCT_VISION.md](PRODUCT_VISION.md) and [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md) retain the full concept.
 
 ## 1. Purpose and document boundary
 
-Rift Oracle is a broad adaptive strategy system. Its competition demonstration must make its value to a Cloud9 coach verifiable: how history and draft form series intent, how observations change action conditions, and how a completed map refines the next plan. Replay, timing, review and Research Lab support this cycle and remain part of the product.
+Kairon Rift is a broad adaptive strategy system. Its competition demonstration must make its value to a Cloud9 coach verifiable: how history and draft form series intent, how observations change action conditions, and how a completed map refines the next plan. Replay, timing, review and Research Lab support this cycle and remain part of the product.
 
 Published conditions permit an entrant's own professional coaching/analytics innovation. We interpret that as permitting a broad product with explicit category alignment; this is our reading of the text, not an organizer ruling. Demonstration planning selects evidence order and the readiness level of each claim. It does not impose an architectural ceiling or prohibit further functions.
 
 ## 2. Verified competition requirements
 
-Checked on 2026-11-30. The official summary is deliberately brief; recheck primary sources before submission.
+The submission rules and specifics were rechecked on 2026-12-02. Recheck primary sources before submission.
 
 | ID | Requirement / condition | Source |
 |---|---|---|
@@ -29,21 +29,21 @@ These are official primary sources. Check remaining eligibility and rights condi
 
 **Development setup clarification, 2026-11-30.** The owner requested a private repository during development and English-only repository content. Public visibility and an appropriate open-source license are submission release gates, not claims about the current repository. At least one qualifying JetBrains tool is required; using every tool or a specific IDE is not required. The selected practical workflow is described in [JETBRAINS_WORKFLOW.md](JETBRAINS_WORKFLOW.md).
 
-## 3. Rift Oracle alignment matrix
+## 3. Kairon Rift alignment matrix
 
 This table is our design interpretation and evidence plan, not additional organizer requirements.
 
-| Connection | What Rift Oracle demonstrates | Evidence to obtain | Current state |
+| Connection | What Kairon Rift demonstrates | Evidence to obtain | Current state |
 |---|---|---|---|
-| C02 → P01/P02 | Opponent preparation considering the team's own capabilities | Selected workspace, reproducible tendency, filters and evidence | Specification |
-| C02 → P03/P04 | Concrete draft decision and series consequences | Working pick/ban, legality check, branch comparison, next-map pool | Specification |
-| C02 → P05/P06 | Composition connected to execution plan | Conditional evidence-based plan, lead time, win conditions, alternative | Specification |
-| Product concept → P07/P08 | Continuous current/next-map adaptation | Replay window change, saved decision, review, proposed/activated revisions | Specification |
-| Credibility → P09 | Clear boundary between verified and research output | Model/data versions, admission report or explicit descriptive-only mode | Specification |
-| C01 | Actual engineering contribution and JetBrains workflow | Dated commits/diffs, completed task, tool and verification | Unverified |
-| C03/C04 → P10 and release | Reproducible startup and permitted publication | Repository, build/demo, permitted assets, instructions, clean-start check | Not prepared |
+| C02 → P01/P02 | Opponent preparation considering the team's own capabilities | Selected workspace, reproducible tendency, filters and evidence | Multi-match tendency with traceable evidence pending |
+| C02 → P03/P04 | Concrete draft decision and series consequences | Working pick/ban, legality check, branch comparison, next-map pool | Synthetic pick/ban and prior-pick restriction verified. Two-branch comparison pending |
+| C02 → P05/P06 | Composition connected to execution plan | Conditional evidence-based plan, lead time, win conditions, alternative | Synthetic plan activation verified. Integrated branch-to-plan demo pending |
+| Product concept → P07/P08 | Continuous current/next-map adaptation | Replay window change, saved decision, review, proposed/activated revisions | Synthetic checkpoint window, review and carryover verified. Timed replay and plan diff pending |
+| Credibility → P09 | Clear boundary between verified and research output | Model/data versions, admission report or explicit descriptive-only mode | Descriptive observer evidence admitted in scope. Forecasts and coach benefit unverified |
+| C01 | Actual engineering contribution and JetBrains workflow | Dated commits/diffs, completed task, tool and verification | JetBrains IDE and Air/agent work recorded in the journal. Public example pending |
+| C03/C04 → P10 and release | Reproducible startup and permitted publication | Repository, build/demo, permitted assets, instructions, clean-start check | Private candidate verified. Judge handoff and owner-approved publication pending |
 | C05/C07 | Understandable demonstration of a working cycle | Recorded route matching the available application and claims | Not recorded |
-| C08 | Verifiable process narrative | [AI_WORKFLOW_LOG.md](../AI_WORKFLOW_LOG.md), actual artifacts, final public story | Documentation-stage journal; application development unverified |
+| C08 | Verifiable process narrative | [AI_WORKFLOW_LOG.md](../AI_WORKFLOW_LOG.md), actual artifacts, final public story | Workflow journal current through WF-059. Public case study pending |
 
 Working means observable application behavior. A specification or screen mockup proves a design choice, not a functioning scenario.
 
@@ -51,9 +51,13 @@ Working means observable application behavior. A specification or screen mockup 
 
 The demonstration follows three connected horizons: **series intent → map plan → concrete action window**. Feeding a map's result back to the series plan makes adaptation visible. Individual screens are used to explain a change in the coach's decision.
 
+**Approved demo route, 2026-12-02.** Run a local timed event replay from a versioned fixture through the server-side observer and keep the replay clock and source label visible. The judge build and the video use the same independently created, two-map `SYNTHETIC` scenario. Authorized historical GRID archives are used for local source verification. Public real-source excerpts require disclosure clearance. The demo runs without provider credentials or match availability. [Live core](LIVE_CORE.md)
+
 Proposed story: the coach prepares a series, verifies a relevant opponent tendency, considers two legal draft alternatives and saves a plan. During replay, a timing-window prerequisite changes; the system explains the consequence and proposes an alternative. After confirmed map completion, new evidence and an updated pool support a next-plan revision. The coach inspects the diff and activates the selected intent.
 
 This example makes no claim about real matches or model accuracy. Select the actual series, pattern, consequences and rules version after [DATA_AUDIT.md](DATA_AUDIT.md). If data does not support the selected episode, choose another supported episode while preserving the adaptive cycle.
+
+In each part of the walkthrough, name the coach's choice and show the specific evidence, relevant trade-off and resulting choice. Use [PA24–PA27](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) to verify the mechanism. Report an assessed contribution to coach decisions only at the scope supported by H06.
 
 Other capabilities may be explored in the application/repository during longer review. The video limit does not require listing every module; it requires a clear causal and temporal relationship between shown user actions.
 
@@ -68,7 +72,7 @@ Other capabilities may be explored in the application/repository during longer r
 | Admitted model | Forecast for a specified task/applicability scope | Uncertainty, coverage, version and limits retained |
 | Evaluated user benefit | Actual study with method | Generalization limited to participants, tasks and conditions |
 
-This table defines statuses, not a new organizer procedure. In the current specification package, functional capabilities remain specification/proposed. Numerical promotion thresholds belong to [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md); this document invents no minimum accuracy or improvement.
+This table defines statuses, not a new organizer procedure. The alignment matrix and dated implementation roadmap track the evidence status of each capability. Numerical promotion thresholds belong to [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md); this document invents no minimum accuracy or improvement.
 
 ## 6. Conditions for an evidence-based demonstration
 
@@ -90,7 +94,7 @@ Descriptive-only behavior preserves the goal of full models. It defines honest i
 
 ## 7. Demonstration data and provenance
 
-Select the preferred evidence scenario from actually available authorized data. Teams, rosters, patch, format, applicable ruleset, draft order and event availability must be known. Additional telemetry is used only after coverage checks.
+For the judge build, version the fictional two-map fixture and its rules so the replay is repeatable. For historical verification, select audited and authorized input. Teams, rosters, patch, format, applicable ruleset, draft order and event availability must be known for claims that rely on them. Add telemetry only after coverage checks.
 
 Every screen/export distinguishes:
 
@@ -112,10 +116,10 @@ The internal 2:50 target leaves margin below C05. This is an editing/verificatio
 | 0:00–0:15 | Coaching task, series workspace, three plan horizons | Preparation, timing and series adaptation are connected |
 | 0:15–0:40 | Opponent/own team, one tendency, evidence expanded | Decision basis and applicability |
 | 0:40–1:10 | Two draft alternatives, Fearless restriction, later pool | Concrete draft preparation and series planning |
-| 1:10–1:40 | Active plan, labeled replay, changed prerequisite, window/alternative | Timing determines applicability; coach retains the decision |
-| 1:40–2:25 | Map completion, review, updated pool/beliefs, next-plan diff, human activation, next draft | Previous map changes the next through verifiable shared context |
-| 2:25–2:40 | Model/limitation status and actual JetBrains workflow | Claims match evidence and real work |
-| 2:40–2:50 | Available demo/repository and coaching result | Where to verify the working scenario |
+| 1:10–1:25 | Confirmed draft, win condition, fallback, coach activation | A specific draft produces an active map plan |
+| 1:25–1:55 | Labeled local replay, action window, prerequisite change and withdrawal | Timing determines whether the advice still applies |
+| 1:55–2:30 | Confirmed map review, evidence-linked plan diff, coach activation, next draft and updated pool | The coach can trace how the previous map changes the next |
+| 2:30–2:50 | Evidence behind one material coaching decision, judge quick start and one actual JetBrains example | Where to verify the decision evidence, application and workflow |
 
 Between-map adaptation receives a continuous segment because it is central to the concept. Estimate changes, proposed revision and coach activation must be visually distinguishable; otherwise the workflow may appear to be manually prepared pages.
 
@@ -123,16 +127,17 @@ Editing may fit the duration, but must not conceal manual data substitution or s
 
 ## 9. Submission materials plan
 
-| Rift Oracle material | Content | Readiness evidence |
+| Kairon Rift material | Content | Readiness evidence |
 |---|---|---|
 | Repository/release | Source, license for original code, authorized assets, instructions, dependencies | Startup verified from the published state |
 | Demo/build | Coherent demonstration workspace and judge-accessible role | Link opens; scenario runs without developer secrets |
 | Project description | Problem, user, adaptive cycle, implemented capabilities, JetBrains contribution | Claims match application/evidence |
-| Methodology | Sources, temporal limits, rules, model assumptions, checks | Links to actual research; absent results labeled |
+| Methodology and decision effectiveness | Sources, temporal limits, rules, model assumptions and paired decision evidence for series intent, map plan, action window and review | Show the decision, material evidence, judged relevance and feasibility, denominator, benefit and errors at the observed scope. Record reviewer roles and findings. |
+| Operator guide and update evidence | One-time setup, approved GRID and Riot sources, unattended ingestion, patch analysis, model monitoring and recovery | Independent setup and restore, unattended-run record, observed update and source coverage. Provide credential-free judge quick start. |
 | Main video | Section 8 route with English explanation/translation | Duration/access/release consistency checked |
 | AI workflow story | Selected supported journal episodes | Separate direct URL and actual tooling artifacts |
 
-For existing Rift Oracle code, establish the initial state and substantial C01 changes. This documentation phase did not audit an existing application. Competition development is evidenced by concrete working-application changes and their verification.
+For existing Kairon Rift code, establish the initial state and substantial C01 changes. Report mechanism correctness, assessed decision quality and predictive validity at the scope of their respective evaluation. Competition development is evidenced by concrete working-application changes and their verification. [Delivery and evaluation roadmap](IMPLEMENTATION_ROADMAP.md)
 
 ## 10. Submission and quality risks
 

@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 
 export type IconName =
+  | "sun"
+  | "moon"
   | "grid"
   | "draft"
   | "plan"
@@ -24,6 +26,8 @@ export type IconName =
   | "external";
 
 const paths: Record<IconName, string> = {
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2",
+  moon: "M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   draft: "M5 3h10l4 4v14H5z M15 3v5h4 M8 12h8 M8 16h5",
   plan: "M4 5h8 M4 12h12 M4 19h16 M16 3l4 2-4 2 M20 10v4 M20 17v4",
@@ -75,35 +79,6 @@ export function Icon({
       style={style}
     >
       <path d={paths[name]} />
-    </svg>
-  );
-}
-
-export function OracleMark({ size = 34 }: { size?: number }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 40 40"
-      fill="none"
-    >
-      <path
-        d="M20 2 37 20 20 38 3 20 20 2Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="m20 9 10 11-10 11L10 20 20 9Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M20 2v7M37 20h-7M20 38v-7M3 20h7"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <circle cx="20" cy="20" r="3" fill="currentColor" />
     </svg>
   );
 }

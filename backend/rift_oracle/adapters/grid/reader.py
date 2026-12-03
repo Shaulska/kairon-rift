@@ -1,4 +1,4 @@
-"""Bounded JSONL.zst ingestion into source evidence, not canonical events."""
+"""Bounded plain and Zstandard JSONL ingestion into immutable source evidence."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import json
 import math
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -129,14 +130,7 @@ class GridArchiveReader:
         try:
             with SpooledTemporaryFile(max_size=_SPOOL_MEMORY_BYTES, mode="w+b") as snapshot:
                 self._copy_source(snapshot)
-                self._verify_frame_boundaries(snapshot)
-                snapshot.seek(0)
-                decompressor = zstandard.ZstdDecompressor(
-                    # The pinned 0.25.0 implementation passes this value to
-                    # ZSTD_DCtx_setMaxWindowSize in bytes (also checked above).
-                    max_window_size=self.limits.max_window_bytes
-                )
-                with decompressor.stream_reader(snapshot, read_across_frames=True, closefd=False) as stream:
+                with self._expanded_stream(snapshot) as stream:
                     for line_number, raw in self._iter_records(stream):
                         parsed = _parse_record(raw, line_number)
                         try:
@@ -169,6 +163,18 @@ class GridArchiveReader:
             if self._stats.stop_reason == "READING":
                 self._stats = replace(self._stats, stop_reason="CONSUMER_STOPPED")
 
+    @contextmanager
+    def _expanded_stream(self, snapshot: BinaryIO):
+        if self.source_path.endswith(".jsonl"):
+            snapshot.seek(0)
+            yield snapshot
+            return
+        self._verify_frame_boundaries(snapshot)
+        snapshot.seek(0)
+        decompressor = zstandard.ZstdDecompressor(max_window_size=self.limits.max_window_bytes)
+        with decompressor.stream_reader(snapshot, read_across_frames=True, closefd=False) as stream:
+            yield stream
+
     def _copy_source(self, snapshot: BinaryIO) -> None:
         digest = hashlib.sha256()
         with self.path.open("rb") as source:
@@ -186,7 +192,7 @@ class GridArchiveReader:
                 snapshot.write(chunk)
         self._stats = replace(self._stats, compressed_sha256="sha256:" + digest.hexdigest())
         if self._stats.compressed_bytes == 0:
-            raise GridReadError("ZSTD_EMPTY_ARCHIVE")
+            raise GridReadError("EMPTY_ARCHIVE" if self.source_path.endswith(".jsonl") else "ZSTD_EMPTY_ARCHIVE")
 
     def _verify_frame_boundaries(self, snapshot: BinaryIO) -> None:
         """Reject incomplete frames that stream_reader alone can silently accept.

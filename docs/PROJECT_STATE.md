@@ -1,12 +1,14 @@
 # Project State
 
-**Updated:** 2026-12-01 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
+
+**Updated:** 2026-12-03 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
 
 The first connected synthetic coaching workflow is implemented. A React/TypeScript client and FastAPI backend use real PostgreSQL to preserve draft transitions, immutable contexts, plan versions, replay generations, coach responses, review, and the next map. This is a local single-user rehearsal with fictional data; it does not establish production readiness or model quality.
 
-The first GRID source milestone now provides pinned external acquisition, bounded immutable staging and a structural audit. Full metadata inventory covers 745 LoL series and 1,741 game rows; three complete selected feeds contain 8,298 envelopes and 9,243 events. The actual application is not yet connected to these feeds. Read [GRID_ADAPTER](GRID_ADAPTER.md) and the [measured report](audits/GRID_LOL_AUDIT_2026_11_30.md) before source integration.
+The first GRID source milestone now provides pinned external acquisition, bounded immutable staging and a structural audit. Full metadata inventory covers 745 LoL series and 1,741 game rows; three complete selected feeds contain 8,298 envelopes and 9,243 events. The local coaching branch connects one two-map observer scenario to the application. Coaches can compare drafts, seek to in-game evidence and reveal a reviewed winner at an admitted completion cutoff. [Scenario and coverage](SOURCE_BACKED_COACHING.md)
 
 ## Accepted direction
 
@@ -21,7 +23,7 @@ The first GRID source milestone now provides pinned external acquisition, bounde
 
 Private remote: [Shaulska/rift-oracle](https://github.com/Shaulska/rift-oracle). The first synthetic implementation is in [`main`](https://github.com/Shaulska/rift-oracle/tree/main) after the owner-authorized merge of [PR #1](https://github.com/Shaulska/rift-oracle/pull/1). WF-017–WF-019 preserve its implementation, publication and merge evidence.
 
-The source tooling is now also in main through the owner-authorized merge of [PR #2](https://github.com/Shaulska/rift-oracle/pull/2), commit [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/rift-oracle/commit/dfe6681cc46de63606464157546cadd8af4d4a3c). Readback confirmed a closed merged PR, private visibility and exact preservation of the verified 132-file tree. WF-020–WF-023 in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) record source work, publication and the completed merge. Continued source reconstruction is authorized and begins from this checkpoint.
+The source tooling is now also in main through the owner-authorized merge of [PR #2](https://github.com/Shaulska/rift-oracle/pull/2), commit [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/rift-oracle/commit/dfe6681cc46de63606464157546cadd8af4d4a3c). Readback confirmed a closed merged PR, private visibility and exact preservation of the verified 132-file tree. WF-020–WF-023 in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) record source work, publication and the completed merge. WF-038 verified the private PR #3 merge at `b38e56faf18d193a0f2696c3493c4bf90180dcad`. The local coaching candidate starts from that commit. PR #4 belongs to an earlier recovery branch. [Merged PR #3](https://github.com/Shaulska/rift-oracle/pull/3)
 
 ## Implementation evidence
 
@@ -41,23 +43,49 @@ The source tooling is now also in main through the owner-authorized merge of [PR
 
 ## Coverage boundaries
 
-The current API supports a fixed synthetic source, two maps, one branch per workspace, checkpoint replay, and a custom global prior-pick restriction. It does not support arbitrary source ingestion, late corrections, branch forks, asynchronous inference, official event rulesets, role feasibility, shared authentication, or authorized live feeds. [FIRST_SLICE_API](FIRST_SLICE_API.md) lists implemented endpoints and omissions.
+The synthetic workspace supports the original two-map fixture and BO3/BO5 rehearsals. Each workspace has a single confirmed history and two inspectable hypothetical draft paths. Prior confirmed picks leave both teams’ pools. Role feasibility, persistent branch forks, official event rules, late corrections and arbitrary source ingestion remain open. [FIRST_SLICE_API](FIRST_SLICE_API.md) lists implemented endpoints and omissions.
 
 ## PR #3 acceptance checkpoint (WF-037)
 
-The manifest-bound gate reconstructed all 8,298 envelopes from the three selected archives. The reducer preserved four independent segments and linked 67 reversals to observed purchases. The second segment of the restart case remained invalid. WF-030 records remediation of Junie’s ten findings, all 8,298 prefix comparisons and the paired scaling measurements. Junie’s WF-032 re-review closed F1–F10. The WF-034 candidate checks the first full-state ordinal independently, documents partial inventory object merging and counts duplicate deliveries against the physical envelope budget. The owner accepted this candidate and authorized private publication and merge in WF-037. The additional Junie check is NOT_RUN under WF-036. Application integration, historical TEAM disclosure and training admission remain open. [Reconstruction evidence](GRID_RECONSTRUCTION.md)
+The manifest-bound gate reconstructed all 8,298 envelopes from the three selected archives. The reducer preserved four independent segments and linked 67 reversals to observed purchases. The second segment of the restart case remained invalid. WF-030 records remediation of Junie’s ten findings, all 8,298 prefix comparisons and the paired scaling measurements. Junie’s WF-032 re-review closed F1–F10. The WF-034 candidate checks the first full-state ordinal independently, documents partial inventory object merging and counts duplicate deliveries against the physical envelope budget. The owner accepted this candidate and authorized private publication and merge in WF-037. The additional Junie check is NOT_RUN under WF-036. WF-038 verified the published candidate tree on main. A separate local observer workflow now covers the admitted scenario. Historical TEAM disclosure and training admission remain open. [Reconstruction evidence](GRID_RECONSTRUCTION.md)
 
-## Next bounded task
+## Milestone correction and next task
 
-**E10/E05.** Verify the authorized PR #3 merge, then select one retrospective scenario. Verify participant identity, inventory updates and deletion evidence, draft transitions and outcome disclosure at the intended coaching cutoff before proposing a source-backed application adapter.
+The owner accepted the working interface on 2026-12-02 and deferred cosmetic polish to the final stage. Junie's independent audit of the 82-path WF-052 candidate returned `CHANGES_REQUIRED`. WF-053 corrected both Medium findings on `feat/source-backed-coaching`. An outdated coach decision now returns 409 and preserves the ledger. Observer and catalog metadata errors now carry the same no-store policy as their successful responses.
+
+The owner accepted WF-053 for private publication. PR #6 opened at `dd777b611742955a873852ea649039fa762aeb96`. At WF-055 intake the Mac checkout still had HEAD `b38e56faf18d193a0f2696c3493c4bf90180dcad` and 85 working-copy changes. Its complete tree matched the PR tree `eaa118b465ad7cb5d56168b1f8face915c46becb`. The project gate, both browser modes and all eight historical prefixes passed on this baseline. [Workflow journal](../AI_WORKFLOW_LOG.md)
+
+The WF-054 delayed observer passed the Mac project gate, fictional recovery checks, both browser modes and eight historical cutoffs. An initial authenticated Loopfeed run rejected the response. A subsequent five-sample preflight passed, then the real application reported three confirmed receipts with a stable projection at revision 1. Both duplicates refreshed the local receipt. The original invalid response remains unexplained. The owner deferred the T1–G2 check. [Observer runtime](LIVE_CORE.md#141-local-grid-series-state-observer)
+
+WF-061 implements the WF-056 timed archive replay. The normal local application runs the fictional observer offline. Source-enabled startup adds the admitted historical archive. Both use a physical file cursor and show the evidence cutoff beside the source game clock. WF-062 connects that baseline to coach-authored preparations in the separate synthetic series workspace. [Replay operation](SOURCE_BACKED_COACHING.md#timed-local-playback) · [Delivery roadmap](IMPLEMENTATION_ROADMAP.md)
+
+WF-057 adds four delivery gates: measured coaching usefulness for series plan, map plan, action window and review, scheduled intake of authorized GRID data and official Riot patch changes, versioned mathematical-core evaluation and rollback, and an unattended run plus a tested operator guide. These gates are planned. WF-061 records subsequent replay implementation. [Evaluation and operational roadmap](IMPLEMENTATION_ROADMAP.md)
+
+WF-058 clarifies the coaching value criterion. For the series plan, map plan, action window and review, evaluate how accurate, relevant and actionable evidence helps the coach confirm or change a consequential choice. The H06 comparison and contest evidence now use decision quality, with timing retained for window feasibility and runtime verification. The evaluation is pending. [Research protocol](RESEARCH_PROTOCOL.md)
+
+WF-059 connects the decision standard to PA24–PA27, AG19, DM09, E13 and H06. The documentation was reconciled in WF-060. The product acceptance cases remain unexecuted and coach decision effectiveness remains unmeasured. [Workflow journal](../AI_WORKFLOW_LOG.md)
 
 **E04 dependency:** verify the selected tournament/date ruleset and patch-specific legal champion universe. The 155 characters observed in source metadata do not define every legal champion. Remaining E04–E09 cases stay visible in [DEVELOPMENT_BACKLOG](DEVELOPMENT_BACKLOG.md). Training remains gated by point-in-time feature and research admission.
+
+### Meta and Patches status
+
+The Riot Data Dragon champion catalog and cached portraits are verified. WF-062 extends the synthetic workspace to best-of-three and best-of-five with custom prior-pick carryover. WF-061 verified timed replay. P11 specifies planned patch comparisons, draft order and blind/flex evidence, and later-map Fearless cohorts. WF-062 covers two legal alternatives, one fictional patch dependency and a conditional later-map cohort. Professional source admission, scheduled patch processing, SoloQ and positional replay expansion are planned. Official rules and patch applicability and coach effectiveness remain subject to their existing verification. [P11](PRODUCT_SPECIFICATION.md#p11-meta-and-patches) · [Roadmap](IMPLEMENTATION_ROADMAP.md)
+
+### Coach-authored BO3 and BO5 rehearsal · WF-062
+
+The coach can enter a plan, inspect two legal drafts and compare their conditional pools. The example includes an opponent opening ban in two of three eligible fictional games and a pick whose preparation time shifts from 09:00 to 09:30. Confirming a disclosed result commits the score and Fearless history together. Between maps the prior series intent remains active until the coach activates the next locked draft’s revision. The UI and PostgreSQL tests cover the v0.11 stage 3 and 4 cases. [API and rehearsal](FIRST_SLICE_API.md#coach-authored-series-planning) · [Executed checks and limits](../AI_WORKFLOW_LOG.md#wf-062--coach-authored-series-planning-in-bo3-and-bo5)
+
+The owner accepted the local v0.11 stage 3 and 4 rehearsal on 2026-12-03 after WF-063 verified that the scouting view shows the eligible games, numerator, denominator and cutoff. [Owner decision · WF-064](../AI_WORKFLOW_LOG.md#wf-064--owner-acceptance-of-the-local-series-rehearsal)
+
+The owner subsequently authorized commit, push and merge into private `main`. Commit `3e5aa5f6fe33a1ebb2e01b78c505ddd1e86f0322` publishes the accepted application and evidence through WF-064. All seven project gates, both Chromium modes and eight historical prefix comparisons passed on this version. [Publication checkpoint · WF-065](../AI_WORKFLOW_LOG.md#wf-065--private-publication-of-the-accepted-series-rehearsal) · [PR #6 and merge record](https://github.com/Shaulska/rift-oracle/pull/6)
+
+The local specifications include the newer Drive First Selection revision. The implemented fixed-order profiles cover the v0.11 brief. The next engineering task is the separately specified Red-first and unresolved-order coverage, PA35 and FR22–FR24. Coach decision quality (H06), pro cohort applicability, and independent milestone review remain open. The WF-061 mirror pause is still in effect.
 
 ## Unresolved external inputs
 
 - Owner entitlement status remains unverified. WF-026 records the observed local IDE and OS.
-- Historical receipt/availability and TEAM visibility are unverified; virtual retrospective replay needs its own explicit policy.
-- The Cloud9 five-map feed is a structural candidate, not an admitted final demonstration; rules, identity, outcomes and reconstruction still need scenario-specific checks.
+- Historical receipt/availability and TEAM visibility are unverified; the local observer uses VIRTUAL_FILE_ORDER.
+- The first two maps of the Cloud9 candidate passed the bounded descriptive gate. Final demonstration rights, tournament legality and coach benefit require separate evidence.
 - Official event ruleset verification for any claim of tournament-specific legality.
 - Team capacity, compute budget, and calendar estimates.
 

@@ -6,6 +6,7 @@ from uuid import uuid4
 import psycopg
 from psycopg.types.json import Jsonb
 
+from .fixture import DEFAULT_FIXTURE
 from .domain import ACTOR_ID, DomainError, TRANSITIONS, context_reference, current_context, digest, new_state, snapshot
 
 
@@ -19,6 +20,16 @@ class Store:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS rift_observer_sessions (
+                    id TEXT PRIMARY KEY, admission TEXT NOT NULL, creation_key TEXT NOT NULL,
+                    UNIQUE (admission, creation_key)
+                );
+                CREATE TABLE IF NOT EXISTS rift_observer_commands (
+                    session_id TEXT NOT NULL REFERENCES rift_observer_sessions(id),
+                    version INTEGER NOT NULL, generation INTEGER NOT NULL, cursor INTEGER NOT NULL,
+                    command_key TEXT NOT NULL, request_hash TEXT NOT NULL,
+                    PRIMARY KEY (session_id, version), UNIQUE (session_id, command_key)
+                );
                 CREATE TABLE IF NOT EXISTS rift_workspaces (
                     workspace_id TEXT PRIMARY KEY,
                     state JSONB NOT NULL
@@ -78,7 +89,7 @@ class Store:
             if previous is not None:
                 return previous
             workspace_id = "ws-" + uuid4().hex
-            state = new_state(workspace_id)
+            state = new_state(workspace_id, body.get("fixture_id", DEFAULT_FIXTURE))
             response = snapshot(state)
             connection.execute("INSERT INTO rift_workspaces(workspace_id,state) VALUES (%s,%s)", (workspace_id, Jsonb(state)))
             self._save_context(connection, workspace_id, response)

@@ -1,6 +1,6 @@
 # Data Audit — Protocol, Coverage & Readiness Register
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
 
 **Current status: first bounded structural audit completed.** Run GRID-LOL-2026-11-30-01 inventories all supplied LoL metadata and completely profiles three selected feeds at a pinned source commit. Actual measurements and limits are in the [dated report](audits/GRID_LOL_AUDIT_2026_11_30.md). The remaining semantic, reconstruction, perspective and model-admission checks retain their own status; completion of this run does not close the full protocol.
 

@@ -1,6 +1,6 @@
 # Mathematical Core
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
 Status: design specification. No described model is considered trained, validated, or suitable for recommendations until it passes the relevant research stage. Numerical admission thresholds, prior strength, search depth, and budgets are research/engineering decisions recorded before the final test. This documentation phase produced no datasets, model results, or benchmarks.
 
@@ -8,7 +8,7 @@ Foundation: [PRODUCT_VISION.md](PRODUCT_VISION.md), [STRATEGIC_FOUNDATION.md](ST
 
 ## 1. Purpose and Boundaries
 
-Mathematical Core is the computational part of Rift Oracle's shared adaptive mechanism. It evaluates scenario ranges and compares feasible decisions for a specific team, opponent, patch, map state, and entire series. History, completed maps, current observations, and coach decisions share one context. Individual models serve this mechanism; they are not independent products.
+Mathematical Core is the computational part of Kairon Rift's shared adaptive mechanism. It evaluates scenario ranges and compares feasible decisions for a specific team, opponent, patch, map state, and entire series. History, completed maps, current observations, and coach decisions share one context. Individual models serve this mechanism; they are not independent products.
 
 The primary strategic objective is series victory. Map-win probability is an intermediate estimate. Kills, kill differential, total kills, gold, experience, items, objectives, lane pressure, and territory are distinct features or intermediate targets. None automatically replaces the final target. The loss function and selection criterion depend on the map/series task; accurate prediction of an intermediate measure does not establish strategic decision quality.
 

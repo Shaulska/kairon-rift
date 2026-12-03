@@ -15,6 +15,14 @@ FIXTURE_SHA256 = hashlib.sha256(FIXTURE_BYTES).hexdigest()
 TEAM_IDS = tuple(team["team_id"] for team in FIXTURE["teams"])
 CHECKPOINTS = FIXTURE["checkpoints"]
 MAX_GAME_MS = CHECKPOINTS[-1]["game_ms"]
+DEFAULT_FIXTURE = FIXTURE["fixture_id"]
+SERIES_SOURCE = json.loads(FIXTURE_PATH.with_name("series_rehearsals_v1.json").read_bytes())
+PROFILES = SERIES_SOURCE["profiles"]
+SERIES_CHAMPIONS = [
+    *FIXTURE["champions"],
+    *({"champion_id": f"C{index:02}", "name": name}
+      for index, name in enumerate(SERIES_SOURCE["additional_champions"], len(FIXTURE["champions"]) + 1)),
+]
 
 
 def game_time(game_no: int, game_ms: int = 0) -> str:
@@ -39,6 +47,33 @@ def ruleset() -> Ruleset:
 
 
 RULESET = ruleset()
+SERIES_RULES = {
+    best_of: Ruleset.model_validate({
+        **RULESET.model_dump(), "ruleset_id": f"synthetic-global-bo{best_of}-v1",
+        "label": f"Custom global Fearless · BO{best_of}", "wins_required": best_of // 2 + 1,
+        "max_games": best_of, "effective_scope": f"Fictional {best_of}-map planning rehearsals.",
+        "champion_universe": [item["champion_id"] for item in SERIES_CHAMPIONS],
+    })
+    for best_of in (3, 5)
+}
+
+
+def rules_for(state: dict) -> Ruleset:
+    fixture_id = state.get("fixture_id", DEFAULT_FIXTURE)
+    if fixture_id == DEFAULT_FIXTURE:
+        return RULESET
+    return SERIES_RULES[PROFILES[fixture_id]["best_of"]]
+
+
+def champions_for(state: dict) -> list[dict]:
+    return FIXTURE["champions"] if state.get("fixture_id", DEFAULT_FIXTURE) == DEFAULT_FIXTURE else SERIES_CHAMPIONS
+
+
+def has_map(state: dict, game_no: int) -> bool:
+    fixture_id = state.get("fixture_id", DEFAULT_FIXTURE)
+    if fixture_id == DEFAULT_FIXTURE:
+        return 1 <= game_no <= len(FIXTURE["maps"])
+    return 1 <= game_no <= len(PROFILES[fixture_id]["winners"])
 
 
 def disclosed_events(state: dict) -> list[dict]:
@@ -46,14 +81,23 @@ def disclosed_events(state: dict) -> list[dict]:
     cursor = state["cursor_game_ms"]
     if cursor is None:
         return []
-    raw_map = FIXTURE["maps"][state["game_no"] - 1]
+    game_no = state["game_no"]
+    fixture_id = state.get("fixture_id", DEFAULT_FIXTURE)
+    profile = PROFILES.get(fixture_id)
+    # The extra rehearsals reuse the authored map-one conditions and disclosure times.
+    raw_map = FIXTURE["maps"][0 if profile else game_no - 1]
     result = []
     for seq, item in enumerate(raw_map["events"]):
         if item["available_game_ms"] > cursor or item["game_ms"] > cursor:
             continue
+        event_id, payload = item["event_id"], item["payload"]
+        if profile:
+            event_id = f"m{game_no}-" + event_id.split("-", 1)[1]
+            if item["event_type"] == "MAP_ENDED":
+                payload = {"winner_team_id": TEAM_IDS[profile["winners"][game_no - 1]]}
         canonical = CanonicalEvent.model_validate({
-            "schema_version": "1.0", "event_id": item["event_id"], "event_revision": 1,
-            "source_id": FIXTURE["fixture_id"], "source_session_id": f"fixture-map-{state['game_no']}",
+            "schema_version": "1.0", "event_id": event_id, "event_revision": 1,
+            "source_id": fixture_id, "source_session_id": f"fixture-map-{state['game_no']}",
             "source_seq": seq, "correction_id": None, "license_id": "synthetic-owned-v1",
             "allowed_purposes": ["replay_demo", "integration_test"],
             "series_id": state["series_id"], "map_id": state["map_id"], "game_ms": item["game_ms"],
@@ -61,8 +105,8 @@ def disclosed_events(state: dict) -> list[dict]:
             "received_at": None, "available_at": game_time(state["game_no"], item["available_game_ms"]),
             "ingest_at": None, "availability_basis": "synthetic_disclosure_clock",
             "event_type": item["event_type"], "actor_id": None, "target_id": None,
-            "coords": None, "visibility_mask": "synthetic-team-visible", "payload": item["payload"],
-            "lineage": [FIXTURE["fixture_id"]], "missing_reasons": {
+            "coords": None, "visibility_mask": "synthetic-team-visible", "payload": payload,
+            "lineage": [fixture_id], "missing_reasons": {
                 "correction_id": "NOT_APPLICABLE", "received_at": "SYNTHETIC_SOURCE",
                 "ingest_at": "SYNTHETIC_SOURCE", "actor_id": "NOT_APPLICABLE",
                 "target_id": "NOT_APPLICABLE", "coords": "NOT_PROVIDED",

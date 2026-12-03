@@ -1,6 +1,6 @@
 # Strategic Foundation
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-12-02
 
 Status: design specification. This document formalizes product and research decisions; it does not establish system implementation, trained models, experimental results or recommendation effects.
 
@@ -8,7 +8,7 @@ Foundation: [PRODUCT_VISION.md](PRODUCT_VISION.md), [PRODUCT_SPECIFICATION.md](P
 
 ## 1. Strategic thesis: one continuous mechanism
 
-Rift Oracle combines historical knowledge, current observed state, completed maps in the series, opponent profile and coach decisions into a shared context. The system uses it to revise scenario ranges, forecasts, action windows and plans. Pre-match, draft, replay/live and review are different access points to one cycle; transitions must preserve the grounds of previous decisions.
+Kairon Rift combines historical knowledge, current observed state, completed maps in the series, opponent profile and coach decisions into a shared context. The system uses it to revise scenario ranges, forecasts, action windows and plans. Pre-match, draft, replay/live and review are different access points to one cycle; transitions must preserve the grounds of previous decisions.
 
 The engineering structure is modular: Data Core, Live Core, Mathematical Core, Strategic Agent and coach interface. Modules exchange versioned context and typed results. Product unity does not require a fully connected call graph, a separate microservice for every model or one monolithic neural network. Separated responsibilities make adaptation reproducible: which observations changed, which computation ran again and why a new plan was proposed can be identified.
 
@@ -34,7 +34,7 @@ The analogy does not make the games' rules identical. The LoL tree changes with 
 
 ### 2.2. Features, targets and applicability
 
-Rift Oracle research components serve coaching decisions about maps and series. Every component defines the user question, prediction target or descriptive metric, available inputs, temporal restrictions and evaluation method. Documentation records proposed design; code, data and model quality require separate implementation and research evidence.
+Kairon Rift research components serve coaching decisions about maps and series. Every component defines the user question, prediction target or descriptive metric, available inputs, temporal restrictions and evaluation method. Documentation records proposed design; code, data and model quality require separate implementation and research evidence.
 
 Research directions include historical feature organization, event-driven state updates, tempo modeling, prediction/outcome comparison, uncertainty and team/opponent context. Every component is checked for input provenance and rights, target validity, point-in-time behavior and incremental value for its coaching task. Feature usefulness for one target does not establish usefulness for another.
 
@@ -197,7 +197,7 @@ All hypotheses are `proposed`. [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md) defi
 | H03 | Fearless pool depletion is associated with changed available strategies and behavior | Rules and eligible opportunities; comparison conditional on reached stage and score; separate mechanical unavailability from behavioral hypothesis |
 | H04 | Items/levels add signal beyond time, gold and draft | Temporal ablation on admissible snapshots with identical sampling and availability rules |
 | H05 | Opponent profile improves event prediction | Baseline context frequencies versus conditional model; separate adaptation test using previous maps |
-| H06 | Recommendations reduce preparation time while preserving task quality | Standardized tasks, manual baseline, comparable data and error evaluation; not a study of increased in-game win rate |
+| H06 | Decision-relevant evidence improves the quality of choices available to a coach for the current map or series | Compare matched decisions at the same evidence cutoff. Score factual basis, material decision impact, feasibility and errors. A causal victory effect needs its own study. |
 
 Within-series adaptation is evaluated as a separate preregistered ablation in H03/H05 and, if data volume permits, H01. An interface changing its forecast after an event does not establish usefulness.
 

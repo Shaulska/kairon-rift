@@ -1,6 +1,6 @@
 # Decision Methodology — From Observation to Coaching Decisions
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-12-02
 
 **Status: PROPOSED / UNVALIDATED.** This methodology is designed for an independent coaching platform. This document does not establish implementation, training, causal recommendation effectiveness, or acceptance results.
 
@@ -106,7 +106,7 @@ The report includes timely and late proposals, abstentions, and missed opportuni
 
 ### Coach Decisions
 
-User evaluation separately measures understanding of the evidence, completion of a specified task, choice under known constraints, and response timeliness. Retain execution and outcome, but do not substitute them for decision assessment under the information available then. An observed win after accepted advice does not create a causal success label. Claims of coaching benefit require a dedicated study; this document currently defines its principles.
+Use [Research Protocol H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches). At the same admitted cutoff, assess whether the product evidence helps a coach choose, confirm or revise a consequential option. Score factual basis, relevance, feasibility, material contribution and regressions against a prespecified rubric. Count justified abstentions and keep misses and inappropriate prompts in the evaluation. Track execution and outcome separately. Measure time where it determines action feasibility or runtime performance. A causal claim about victory requires separate evidence.
 
 ## 10. Acceptance Cases — NOT_RUN
 
@@ -120,6 +120,7 @@ User evaluation separately measures understanding of the evidence, completion of
 | DM06 | Validity expires or supporting evidence disappears after acceptance | Lifecycle and window updated; original decision preserved | NOT_RUN |
 | DM07 | Ablation uses different convenient subsets | Paired comparison and a separate coverage report required | NOT_RUN |
 | DM08 | Only favorable moments selected after seeing outcomes | Timing evaluation rejected without the complete prospective ledger, refusals, and missed windows | NOT_RUN |
+| DM09 | Two matched decision records include valid but immaterial evidence and one supported trade-off | The evaluation credits the trade-off that informs the decision and records any unnecessary prompt. It accepts multiple well-supported choices. | NOT_RUN |
 
 These cases specify future verification. Their presence does not establish execution, confirmed optimality, or measured improvement in team outcomes.
 

@@ -89,6 +89,284 @@
       "title": "ActivationRecord",
       "type": "object"
     },
+    "AssessPlanRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "branch_id": {
+          "anyOf": [
+            {
+              "enum": [
+                "primary",
+                "substitute"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch Id"
+        },
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "intent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoachIntent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "operation": {
+          "enum": [
+            "ASSESS",
+            "SELECT"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation",
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key"
+      ],
+      "title": "AssessPlanRequest",
+      "type": "object"
+    },
+    "AssessedBranch": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/AssessedDraftAction"
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "assumption": {
+          "title": "Assumption",
+          "type": "string"
+        },
+        "branch_id": {
+          "enum": [
+            "primary",
+            "substitute"
+          ],
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "next_pool": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Next Pool",
+          "type": "array"
+        },
+        "patch_effect": {
+          "title": "Patch Effect",
+          "type": "string"
+        },
+        "pick_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Pick Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch_id",
+        "label",
+        "pick_id",
+        "assumption",
+        "patch_effect",
+        "actions",
+        "next_pool",
+        "evidence_ids"
+      ],
+      "title": "AssessedBranch",
+      "type": "object"
+    },
+    "AssessedDraftAction": {
+      "additionalProperties": false,
+      "properties": {
+        "acting_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Acting Team Id",
+          "type": "string"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "PICK",
+            "BAN"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "acting_team_id",
+        "champion_id"
+      ],
+      "title": "AssessedDraftAction",
+      "type": "object"
+    },
+    "AssessmentView": {
+      "additionalProperties": false,
+      "properties": {
+        "author_kind": {
+          "enum": [
+            "HUMAN",
+            "SYSTEM"
+          ],
+          "title": "Author Kind",
+          "type": "string"
+        },
+        "branches": {
+          "items": {
+            "$ref": "#/$defs/AssessedBranch"
+          },
+          "title": "Branches",
+          "type": "array"
+        },
+        "cutoff": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Cutoff",
+          "type": "string"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "intent": {
+          "$ref": "#/$defs/CoachIntent"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "patch": {
+          "$ref": "#/$defs/PatchDependency"
+        },
+        "patch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "ruleset_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Ruleset Id",
+          "type": "string"
+        },
+        "selected_branch_id": {
+          "anyOf": [
+            {
+              "enum": [
+                "primary",
+                "substitute"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Selected Branch Id"
+        },
+        "side": {
+          "title": "Side",
+          "type": "string"
+        },
+        "tendency": {
+          "$ref": "#/$defs/OpponentTendency"
+        }
+      },
+      "required": [
+        "game_no",
+        "author_kind",
+        "intent",
+        "selected_branch_id",
+        "cutoff",
+        "ruleset_id",
+        "patch_id",
+        "side",
+        "tendency",
+        "patch",
+        "branches",
+        "limitations"
+      ],
+      "title": "AssessmentView",
+      "type": "object"
+    },
     "CandidateAction": {
       "additionalProperties": false,
       "properties": {
@@ -191,6 +469,104 @@
       "title": "CandidateAction",
       "type": "object"
     },
+    "CatalogChampion": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "image_url": {
+          "title": "Image Url",
+          "type": "string"
+        },
+        "key": {
+          "pattern": "^[1-9][0-9]{0,9}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "name",
+        "image_url"
+      ],
+      "title": "CatalogChampion",
+      "type": "object"
+    },
+    "CatalogView": {
+      "additionalProperties": false,
+      "properties": {
+        "champions": {
+          "items": {
+            "$ref": "#/$defs/CatalogChampion"
+          },
+          "title": "Champions",
+          "type": "array"
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checked At"
+        },
+        "locale": {
+          "title": "Locale",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "current",
+            "historical"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "stale",
+            "unavailable",
+            "unknown_patch"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        }
+      },
+      "required": [
+        "scope",
+        "status",
+        "version",
+        "locale",
+        "checked_at",
+        "champions"
+      ],
+      "title": "CatalogView",
+      "type": "object"
+    },
     "CategoricalEstimate": {
       "additionalProperties": false,
       "properties": {
@@ -279,11 +655,97 @@
       "title": "ChampionView",
       "type": "object"
     },
+    "CoachIntent": {
+      "additionalProperties": false,
+      "properties": {
+        "fallback": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Fallback",
+          "type": "string"
+        },
+        "flexible_pick": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Flexible Pick",
+          "type": "string"
+        },
+        "objective": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Objective",
+          "type": "string"
+        },
+        "pick_order": {
+          "enum": [
+            "FIRST",
+            "SECOND"
+          ],
+          "title": "Pick Order",
+          "type": "string"
+        },
+        "priority": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Priority",
+          "type": "string"
+        },
+        "required_pick": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Required Pick",
+          "type": "string"
+        },
+        "win_condition": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Win Condition",
+          "type": "string"
+        },
+        "window": {
+          "enum": [
+            "RIVER_09",
+            "MANUAL"
+          ],
+          "title": "Window",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objective",
+        "win_condition",
+        "priority",
+        "fallback",
+        "required_pick",
+        "flexible_pick",
+        "pick_order",
+        "window"
+      ],
+      "title": "CoachIntent",
+      "type": "object"
+    },
     "CoachResponseRequest": {
       "additionalProperties": false,
       "properties": {
         "context_ref": {
           "$ref": "#/$defs/ContextReference"
+        },
+        "expected_response_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Response Id"
         },
         "expected_state_version": {
           "minimum": 0,
@@ -439,9 +901,37 @@
       "title": "ContextReference",
       "type": "object"
     },
+    "ControlTimedReplay": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "enum": [
+            "play",
+            "pause",
+            "speed_1",
+            "speed_2"
+          ],
+          "title": "Command",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "title": "ControlTimedReplay",
+      "type": "object"
+    },
     "CreateWorkspaceRequest": {
       "additionalProperties": false,
       "properties": {
+        "fixture_id": {
+          "default": "connected-two-map-v1",
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Fixture Id",
+          "type": "string"
+        },
         "idempotency_key": {
           "maxLength": 160,
           "minLength": 1,
@@ -773,6 +1263,228 @@
         "context_missing_reasons"
       ],
       "title": "DecisionContext",
+      "type": "object"
+    },
+    "DelayedSeriesSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "finished": {
+          "title": "Finished",
+          "type": "boolean"
+        },
+        "games_observed": {
+          "minimum": 0,
+          "title": "Games Observed",
+          "type": "integer"
+        },
+        "started": {
+          "title": "Started",
+          "type": "boolean"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/DelayedSeriesTeam"
+          },
+          "title": "Teams",
+          "type": "array"
+        }
+      },
+      "required": [
+        "started",
+        "finished",
+        "games_observed",
+        "teams"
+      ],
+      "title": "DelayedSeriesSnapshot",
+      "type": "object"
+    },
+    "DelayedSeriesTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "kills": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Kills"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Score"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "name",
+        "score",
+        "kills"
+      ],
+      "title": "DelayedSeriesTeam",
+      "type": "object"
+    },
+    "DelayedSeriesView": {
+      "additionalProperties": false,
+      "properties": {
+        "declared_source_delay_seconds": {
+          "anyOf": [
+            {
+              "const": 300,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Declared Source Delay Seconds"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "enum": [
+                "ACCESS_DENIED",
+                "RATE_LIMITED",
+                "TRANSPORT_UNAVAILABLE",
+                "STATE_UNAVAILABLE",
+                "INVALID_RESPONSE"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Failure"
+        },
+        "last_successful_fetch_age_seconds": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Successful Fetch Age Seconds"
+        },
+        "last_successful_fetch_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Successful Fetch At"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "LOOPFEED",
+                "DELAYED_ANALYSIS"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mode"
+        },
+        "revision": {
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "series_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{1,18}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Series Id"
+        },
+        "snapshot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DelayedSeriesSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "disabled",
+            "key_missing",
+            "waiting",
+            "ready",
+            "stale",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "mode",
+        "status",
+        "series_id",
+        "declared_source_delay_seconds",
+        "revision",
+        "last_successful_fetch_at",
+        "last_successful_fetch_age_seconds",
+        "failure",
+        "snapshot"
+      ],
+      "title": "DelayedSeriesView",
       "type": "object"
     },
     "DescriptiveEstimate": {
@@ -1163,6 +1875,129 @@
       "title": "FixtureMetadata",
       "type": "object"
     },
+    "LaterMapMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "cohorts": {
+          "items": {
+            "$ref": "#/$defs/MapCohort"
+          },
+          "title": "Cohorts",
+          "type": "array"
+        },
+        "cutoff": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Cutoff",
+          "type": "string"
+        },
+        "max_games": {
+          "minimum": 1,
+          "title": "Max Games",
+          "type": "integer"
+        },
+        "patch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "ruleset_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Ruleset Id",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Source Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "cutoff",
+        "patch_id",
+        "ruleset_id",
+        "max_games",
+        "champion_id",
+        "cohorts"
+      ],
+      "title": "LaterMapMeta",
+      "type": "object"
+    },
+    "MapCohort": {
+      "additionalProperties": false,
+      "properties": {
+        "available_games": {
+          "minimum": 0,
+          "title": "Available Games",
+          "type": "integer"
+        },
+        "eligible_games": {
+          "minimum": 0,
+          "title": "Eligible Games",
+          "type": "integer"
+        },
+        "game_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Game Ids",
+          "type": "array"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "picked_games": {
+          "minimum": 0,
+          "title": "Picked Games",
+          "type": "integer"
+        },
+        "reached_games": {
+          "minimum": 0,
+          "title": "Reached Games",
+          "type": "integer"
+        },
+        "score_before": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Score Before",
+          "type": "array"
+        }
+      },
+      "required": [
+        "game_no",
+        "score_before",
+        "reached_games",
+        "eligible_games",
+        "available_games",
+        "picked_games",
+        "game_ids"
+      ],
+      "title": "MapCohort",
+      "type": "object"
+    },
     "ModelResultView": {
       "additionalProperties": false,
       "properties": {
@@ -1450,6 +2285,231 @@
       "title": "ObservedBoolean",
       "type": "object"
     },
+    "ObservedDraftAction": {
+      "additionalProperties": false,
+      "properties": {
+        "champion": {
+          "title": "Champion",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "pick",
+            "ban"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "side": {
+          "enum": [
+            "blue",
+            "red"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "team": {
+          "title": "Team",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sequence",
+        "kind",
+        "team",
+        "side",
+        "champion"
+      ],
+      "title": "ObservedDraftAction",
+      "type": "object"
+    },
+    "ObservedTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "observed_money": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed Money"
+        },
+        "side": {
+          "anyOf": [
+            {
+              "enum": [
+                "blue",
+                "red"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Side"
+        }
+      },
+      "required": [
+        "name",
+        "side",
+        "observed_money"
+      ],
+      "title": "ObservedTeam",
+      "type": "object"
+    },
+    "OpponentTendency": {
+      "additionalProperties": false,
+      "properties": {
+        "cutoff": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Cutoff",
+          "type": "string"
+        },
+        "denominator": {
+          "minimum": 0,
+          "title": "Denominator",
+          "type": "integer"
+        },
+        "filters": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Filters",
+          "type": "array"
+        },
+        "finding": {
+          "title": "Finding",
+          "type": "string"
+        },
+        "game_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Game Ids",
+          "type": "array"
+        },
+        "games": {
+          "items": {
+            "$ref": "#/$defs/ScoutGame"
+          },
+          "title": "Games",
+          "type": "array"
+        },
+        "numerator": {
+          "minimum": 0,
+          "title": "Numerator",
+          "type": "integer"
+        },
+        "source_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Source Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding",
+        "numerator",
+        "denominator",
+        "filters",
+        "game_ids",
+        "games",
+        "cutoff",
+        "source_id"
+      ],
+      "title": "OpponentTendency",
+      "type": "object"
+    },
+    "PatchDependency": {
+      "additionalProperties": false,
+      "properties": {
+        "available_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Available At",
+          "type": "string"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "change": {
+          "title": "Change",
+          "type": "string"
+        },
+        "current_ready_ms": {
+          "minimum": 0,
+          "title": "Current Ready Ms",
+          "type": "integer"
+        },
+        "from_patch": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "From Patch",
+          "type": "string"
+        },
+        "previous_ready_ms": {
+          "minimum": 0,
+          "title": "Previous Ready Ms",
+          "type": "integer"
+        },
+        "source_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "to_patch": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "To Patch",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "from_patch",
+        "to_patch",
+        "champion_id",
+        "change",
+        "available_at",
+        "previous_ready_ms",
+        "current_ready_ms"
+      ],
+      "title": "PatchDependency",
+      "type": "object"
+    },
     "Perspective": {
       "additionalProperties": false,
       "properties": {
@@ -1481,6 +2541,170 @@
         "team_id"
       ],
       "title": "Perspective",
+      "type": "object"
+    },
+    "PlanRevision": {
+      "additionalProperties": false,
+      "properties": {
+        "activation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActivationRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assumptions": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "author_kind": {
+          "enum": [
+            "HUMAN",
+            "AGENT",
+            "SYSTEM"
+          ],
+          "title": "Author Kind",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "change_reason": {
+          "minLength": 1,
+          "title": "Change Reason",
+          "type": "string"
+        },
+        "constraints": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Constraints",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "lifecycle": {
+          "enum": [
+            "PROPOSED",
+            "ACTIVE",
+            "SUPERSEDED",
+            "ARCHIVED"
+          ],
+          "title": "Lifecycle",
+          "type": "string"
+        },
+        "map_objectives": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Map Objectives",
+          "type": "array"
+        },
+        "originating_context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "parent_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent Version"
+        },
+        "plan_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "plan_version": {
+          "minimum": 1,
+          "title": "Plan Version",
+          "type": "integer"
+        },
+        "scenario_options": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Scenario Options",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "series_intent": {
+          "minLength": 1,
+          "title": "Series Intent",
+          "type": "string"
+        },
+        "timing_window_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Timing Window Ids",
+          "type": "array"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "branch_id",
+        "plan_id",
+        "plan_version",
+        "parent_version",
+        "lifecycle",
+        "author_kind",
+        "originating_context_ref",
+        "series_intent",
+        "map_objectives",
+        "constraints",
+        "assumptions",
+        "scenario_options",
+        "timing_window_ids",
+        "evidence_ids",
+        "change_reason",
+        "activation"
+      ],
+      "title": "PlanRevision",
       "type": "object"
     },
     "PlanView": {
@@ -1672,6 +2896,104 @@
         "value"
       ],
       "title": "ProbabilityEstimate",
+      "type": "object"
+    },
+    "ProjectedGame": {
+      "additionalProperties": false,
+      "properties": {
+        "assumed_winner_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Assumed Winner Team Id",
+          "type": "string"
+        },
+        "available_by_team": {
+          "additionalProperties": {
+            "items": {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Available By Team",
+          "type": "object"
+        },
+        "fallback_status": {
+          "enum": [
+            "RESERVED",
+            "PICKED_NOW",
+            "UNAVAILABLE",
+            "UNUSED_AT_END"
+          ],
+          "title": "Fallback Status",
+          "type": "string"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "picks_by_team": {
+          "additionalProperties": {
+            "items": {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Picks By Team",
+          "type": "object"
+        },
+        "reachable_scores": {
+          "items": {
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "title": "Reachable Scores",
+          "type": "array"
+        },
+        "score_after": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Score After",
+          "type": "array"
+        },
+        "score_before": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Score Before",
+          "type": "array"
+        }
+      },
+      "required": [
+        "game_no",
+        "reachable_scores",
+        "score_before",
+        "assumed_winner_team_id",
+        "score_after",
+        "available_by_team",
+        "picks_by_team",
+        "fallback_status"
+      ],
+      "title": "ProjectedGame",
       "type": "object"
     },
     "Recommendation": {
@@ -1967,6 +3289,21 @@
           ],
           "title": "Latest Game Ms"
         },
+        "latest_response_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Response Id"
+        },
         "lifecycle": {
           "enum": [
             "PROPOSED",
@@ -2191,6 +3528,237 @@
       "title": "ReplayView",
       "type": "object"
     },
+    "RetrospectiveFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "checkpoint": {
+          "enum": [
+            "Draft in progress",
+            "Opening draft",
+            "Completed draft",
+            "In game",
+            "Map review"
+          ],
+          "title": "Checkpoint",
+          "type": "string"
+        },
+        "clock_seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Clock Seconds"
+        },
+        "draft": {
+          "items": {
+            "$ref": "#/$defs/ObservedDraftAction"
+          },
+          "title": "Draft",
+          "type": "array"
+        },
+        "file_line": {
+          "minimum": 1,
+          "title": "File Line",
+          "type": "integer"
+        },
+        "map_number": {
+          "minimum": 1,
+          "title": "Map Number",
+          "type": "integer"
+        },
+        "phase": {
+          "enum": [
+            "PREGAME",
+            "IN_GAME",
+            "FINISHED",
+            "UNKNOWN"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "previous_map_draft": {
+          "items": {
+            "$ref": "#/$defs/ObservedDraftAction"
+          },
+          "title": "Previous Map Draft",
+          "type": "array"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/ObservedTeam"
+          },
+          "title": "Teams",
+          "type": "array"
+        },
+        "winner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Winner"
+        }
+      },
+      "required": [
+        "map_number",
+        "checkpoint",
+        "file_line",
+        "clock_seconds",
+        "phase",
+        "teams",
+        "draft",
+        "previous_map_draft",
+        "winner"
+      ],
+      "title": "RetrospectiveFrame",
+      "type": "object"
+    },
+    "RetrospectiveSeek": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "enum": [
+            "seek",
+            "reset"
+          ],
+          "title": "Command",
+          "type": "string"
+        },
+        "context_hash": {
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 0,
+          "title": "Cursor",
+          "type": "integer"
+        },
+        "expected_version": {
+          "minimum": 0,
+          "title": "Expected Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "expected_version",
+        "context_hash",
+        "idempotency_key",
+        "command",
+        "cursor"
+      ],
+      "title": "RetrospectiveSeek",
+      "type": "object"
+    },
+    "RetrospectiveView": {
+      "additionalProperties": false,
+      "properties": {
+        "availability": {
+          "const": "VIRTUAL_FILE_ORDER",
+          "title": "Availability",
+          "type": "string"
+        },
+        "checkpoint_count": {
+          "minimum": 1,
+          "title": "Checkpoint Count",
+          "type": "integer"
+        },
+        "context_hash": {
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 0,
+          "title": "Cursor",
+          "type": "integer"
+        },
+        "frame": {
+          "$ref": "#/$defs/RetrospectiveFrame"
+        },
+        "generation": {
+          "minimum": 0,
+          "title": "Generation",
+          "type": "integer"
+        },
+        "official_pool": {
+          "const": "ABSTAIN_RULES_AND_UNIVERSE_UNVERIFIED",
+          "title": "Official Pool",
+          "type": "string"
+        },
+        "perspective": {
+          "const": "RETROSPECTIVE_OBSERVER",
+          "title": "Perspective",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "session_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "source_file_sha256": {
+          "title": "Source File Sha256",
+          "type": "string"
+        },
+        "source_revision": {
+          "title": "Source Revision",
+          "type": "string"
+        },
+        "team_visibility": {
+          "const": "UNVERIFIED",
+          "title": "Team Visibility",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 0,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "session_id",
+        "generation",
+        "version",
+        "cursor",
+        "checkpoint_count",
+        "source_revision",
+        "source_file_sha256",
+        "context_hash",
+        "availability",
+        "perspective",
+        "team_visibility",
+        "official_pool",
+        "frame"
+      ],
+      "title": "RetrospectiveView",
+      "type": "object"
+    },
     "RevealedEventView": {
       "additionalProperties": false,
       "properties": {
@@ -2252,6 +3820,24 @@
           "title": "Map Id",
           "type": "string"
         },
+        "next_pool": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 160,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Pool"
+        },
         "observed_executions": {
           "anyOf": [
             {
@@ -2286,6 +3872,135 @@
         "lessons"
       ],
       "title": "ReviewView",
+      "type": "object"
+    },
+    "RevisionChange": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "title": "After",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "CONFIRMED_HISTORY",
+            "COACH_EDIT"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "before": {
+          "title": "Before",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "before",
+        "after",
+        "reason",
+        "basis",
+        "evidence_ids"
+      ],
+      "title": "RevisionChange",
+      "type": "object"
+    },
+    "RevisionComparison": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/RevisionChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "next_pool": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Next Pool",
+          "type": "array"
+        },
+        "previous_branch_id": {
+          "enum": [
+            "primary",
+            "substitute"
+          ],
+          "title": "Previous Branch Id",
+          "type": "string"
+        },
+        "previous_intent": {
+          "$ref": "#/$defs/CoachIntent"
+        },
+        "previous_pick": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Previous Pick",
+          "type": "string"
+        },
+        "prior_plan_version": {
+          "minimum": 1,
+          "title": "Prior Plan Version",
+          "type": "integer"
+        },
+        "proposed_intent": {
+          "$ref": "#/$defs/CoachIntent"
+        },
+        "selected_pick": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Pick"
+        }
+      },
+      "required": [
+        "prior_plan_version",
+        "game_no",
+        "previous_pick",
+        "previous_branch_id",
+        "changes",
+        "next_pool",
+        "previous_intent",
+        "proposed_intent"
+      ],
+      "title": "RevisionComparison",
       "type": "object"
     },
     "RulesetView": {
@@ -2328,6 +4043,149 @@
       "title": "RulesetView",
       "type": "object"
     },
+    "ScoutGame": {
+      "additionalProperties": false,
+      "properties": {
+        "available_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Available At",
+          "type": "string"
+        },
+        "game_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "opening_bans": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Opening Bans",
+          "type": "array"
+        }
+      },
+      "required": [
+        "game_id",
+        "available_at",
+        "opening_bans"
+      ],
+      "title": "ScoutGame",
+      "type": "object"
+    },
+    "SeriesBranch": {
+      "additionalProperties": false,
+      "properties": {
+        "assumption": {
+          "title": "Assumption",
+          "type": "string"
+        },
+        "branch_id": {
+          "enum": [
+            "primary",
+            "substitute"
+          ],
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "games": {
+          "items": {
+            "$ref": "#/$defs/ProjectedGame"
+          },
+          "title": "Games",
+          "type": "array"
+        }
+      },
+      "required": [
+        "branch_id",
+        "assumption",
+        "games"
+      ],
+      "title": "SeriesBranch",
+      "type": "object"
+    },
+    "SeriesProjection": {
+      "additionalProperties": false,
+      "properties": {
+        "branches": {
+          "items": {
+            "$ref": "#/$defs/SeriesBranch"
+          },
+          "title": "Branches",
+          "type": "array"
+        },
+        "confirmed_score": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Confirmed Score",
+          "type": "array"
+        },
+        "fallback_pick_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Fallback Pick Id",
+          "type": "string"
+        },
+        "max_games": {
+          "minimum": 1,
+          "title": "Max Games",
+          "type": "integer"
+        },
+        "role_feasibility": {
+          "const": "UNKNOWN",
+          "title": "Role Feasibility",
+          "type": "string"
+        },
+        "series_context_version": {
+          "minimum": 1,
+          "title": "Series Context Version",
+          "type": "integer"
+        },
+        "start_game_no": {
+          "minimum": 1,
+          "title": "Start Game No",
+          "type": "integer"
+        },
+        "team_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Team Ids",
+          "type": "array"
+        },
+        "wins_required": {
+          "minimum": 1,
+          "title": "Wins Required",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "series_context_version",
+        "start_game_no",
+        "confirmed_score",
+        "team_ids",
+        "max_games",
+        "wins_required",
+        "fallback_pick_id",
+        "role_feasibility",
+        "branches"
+      ],
+      "title": "SeriesProjection",
+      "type": "object"
+    },
     "SeriesView": {
       "additionalProperties": false,
       "properties": {
@@ -2338,6 +4196,14 @@
           "title": "Completed Maps",
           "type": "array"
         },
+        "fixture_id": {
+          "default": "connected-two-map-v1",
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Fixture Id",
+          "type": "string"
+        },
         "game_no": {
           "minimum": 1,
           "title": "Game No",
@@ -2346,6 +4212,20 @@
         "label": {
           "title": "Label",
           "type": "string"
+        },
+        "max_games": {
+          "default": 3,
+          "minimum": 1,
+          "title": "Max Games",
+          "type": "integer"
+        },
+        "reachable_games": {
+          "items": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": "Reachable Games",
+          "type": "array"
         },
         "series_id": {
           "maxLength": 160,
@@ -2376,6 +4256,24 @@
         "completed_maps"
       ],
       "title": "SeriesView",
+      "type": "object"
+    },
+    "StartTimedReplay": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "SYNTHETIC",
+            "HISTORICAL"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "title": "StartTimedReplay",
       "type": "object"
     },
     "Support": {
@@ -2531,6 +4429,112 @@
         "reference_event"
       ],
       "title": "TimeQuantileEstimate",
+      "type": "object"
+    },
+    "TimedReplayView": {
+      "additionalProperties": false,
+      "properties": {
+        "availability": {
+          "const": "VIRTUAL_FILE_ORDER",
+          "title": "Availability",
+          "type": "string"
+        },
+        "cursor": {
+          "minimum": 0,
+          "title": "Cursor",
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetrospectiveFrame"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode": {
+          "const": "REPLAY",
+          "title": "Mode",
+          "type": "string"
+        },
+        "perspective": {
+          "enum": [
+            "FICTIONAL_OBSERVER",
+            "RETROSPECTIVE_OBSERVER"
+          ],
+          "title": "Perspective",
+          "type": "string"
+        },
+        "session_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "SYNTHETIC",
+            "HISTORICAL"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "source_file_sha256": {
+          "title": "Source File Sha256",
+          "type": "string"
+        },
+        "source_revision": {
+          "title": "Source Revision",
+          "type": "string"
+        },
+        "speed": {
+          "enum": [
+            1,
+            2
+          ],
+          "title": "Speed",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "PAUSED",
+            "PLAYING",
+            "EOF",
+            "ERROR"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "source",
+        "mode",
+        "perspective",
+        "availability",
+        "source_revision",
+        "source_file_sha256",
+        "cursor",
+        "speed",
+        "status",
+        "error",
+        "frame"
+      ],
+      "title": "TimedReplayView",
       "type": "object"
     },
     "TimingWindow": {
@@ -2845,6 +4849,28 @@
     "WorkspaceSnapshot": {
       "additionalProperties": false,
       "properties": {
+        "active_series_plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlanRevision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "assessment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssessmentView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "context": {
           "$ref": "#/$defs/DecisionContext"
         },
@@ -2853,6 +4879,17 @@
         },
         "draft": {
           "$ref": "#/$defs/DraftView"
+        },
+        "later_map_meta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LaterMapMeta"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "model_result": {
           "$ref": "#/$defs/ModelResultView"
@@ -2898,6 +4935,17 @@
             }
           ]
         },
+        "revision_comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RevisionComparison"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "ruleset": {
           "$ref": "#/$defs/RulesetView"
         },
@@ -2908,6 +4956,17 @@
         },
         "series": {
           "$ref": "#/$defs/SeriesView"
+        },
+        "series_projection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeriesProjection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "stage": {
           "enum": [
@@ -2974,6 +5033,9 @@
       "$ref": "#/$defs/WorkspaceCommand"
     },
     {
+      "$ref": "#/$defs/AssessPlanRequest"
+    },
+    {
       "$ref": "#/$defs/DraftActionRequest"
     },
     {
@@ -2993,6 +5055,27 @@
     },
     {
       "$ref": "#/$defs/FixtureMetadata"
+    },
+    {
+      "$ref": "#/$defs/CatalogView"
+    },
+    {
+      "$ref": "#/$defs/RetrospectiveView"
+    },
+    {
+      "$ref": "#/$defs/RetrospectiveSeek"
+    },
+    {
+      "$ref": "#/$defs/DelayedSeriesView"
+    },
+    {
+      "$ref": "#/$defs/StartTimedReplay"
+    },
+    {
+      "$ref": "#/$defs/ControlTimedReplay"
+    },
+    {
+      "$ref": "#/$defs/TimedReplayView"
     }
   ],
   "title": "RiftOracleHttpContract"

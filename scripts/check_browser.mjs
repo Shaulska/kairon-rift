@@ -1,5 +1,8 @@
 /** Exercise the connected coaching workflow against a real local API and database. */
 import assert from 'node:assert/strict';
+import { runDraftChecks } from './check_draft_ui.mjs';
+import { checkVisualWorkspace } from './check_visual_workspace.mjs';
+import { checkSeriesPlanning } from './check_series_planning.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
@@ -11,10 +14,12 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const requireFrontend = createRequire(path.join(root, 'frontend/package.json'));
-const artifacts = path.join(root, '.test-artifacts');
+const artifacts = path.join(root, '.test-artifacts', process.argv.includes('--wf043-evidence')
+  ? (process.argv.includes('--source-coaching') ? 'visual-first-source' : 'visual-first-default') : '');
 await mkdir(artifacts, { recursive: true });
 const reportPath = path.join(artifacts, 'browser-check.json');
 const checks = [];
+const sourceCoaching = process.argv.includes("--source-coaching");
 // Replace an earlier PASS before any setup operation that might fail.
 await writeFile(reportPath, JSON.stringify({ status: 'RUNNING', checks }, null, 2) + '\n');
 const python = process.env.RIFT_PYTHON ?? path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -101,7 +106,7 @@ async function stopServer() {
 }
 
 async function ready() {
-  const deadline = Date.now() + 20000;
+  const deadline = Date.now() + (sourceCoaching ? 90000 : 20000);
   while (Date.now() < deadline) {
     if (serverError) throw serverError;
     if (!serverIsRunning()) throw new Error(`Owned application exited before startup. See .test-artifacts/browser-server.log (exit ${server.exitCode}, signal ${server.signalCode}).`);
@@ -131,8 +136,10 @@ try {
   base = `http://127.0.0.1:${port}`;
   databaseDirectory = await mkdtemp(path.join(artifacts, 'browser-postgres-'));
   log = createWriteStream(path.join(artifacts, 'browser-server.log'));
-  server = spawn(python, ['scripts/dev.py', '--port', String(port), '--data-dir', databaseDirectory], {
-    cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, RIFT_DATABASE_URL: '' },
+  const serverEnv = { ...process.env, RIFT_DATABASE_URL: '' };
+  delete serverEnv.RIFT_GRID_OPEN_ACCESS_KEY;
+  server = spawn(python, ['scripts/dev.py', '--port', String(port), '--data-dir', databaseDirectory, ...(sourceCoaching ? ['--source-coaching'] : [])], {
+    cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: serverEnv,
   });
   serverClosedPromise = new Promise(resolve => server.once('close', () => { serverClosed = true; resolve(); }));
   server.on('error', error => { serverError = error; });
@@ -150,10 +157,11 @@ try {
     ...(process.env.RIFT_BROWSER_ARGS ? { args: JSON.parse(process.env.RIFT_BROWSER_ARGS) } : {}),
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  await checkSeriesPlanning({ browser, base, expect, artifacts, checks });
   const page = await context.newPage();
-  async function capture(filename) {
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: path.join(artifacts, filename), fullPage: true });
+  async function capture(filename, fullPage = true, fromTop = true) {
+    if (fromTop) await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(artifacts, filename), fullPage });
   }
   const scriptErrors = [];
   page.on('pageerror', error => scriptErrors.push(error.message));
@@ -169,11 +177,34 @@ try {
     assert.equal(response.status, 200);
     return response.json();
   }
+  const denied = await browser.newContext();
+  try {
+    await denied.addInitScript(() => {
+      for (const name of ['localStorage', 'sessionStorage']) {
+        Object.defineProperty(window, name, { get() { throw new DOMException('Storage disabled', 'SecurityError'); } });
+      }
+    });
+    const tab = await denied.newPage();
+    await tab.goto(base);
+    await tab.getByRole('button', { name: 'Create synthetic series' }).click();
+    await tab.getByRole('group', { name: 'Draft champions' }).getByRole('button').first().click();
+    await tab.getByRole('button', { name: 'Confirm ban', exact: true }).click();
+    const rail = tab.getByRole('region', { name: 'Blue rail' });
+    await expect(rail).toContainText('Champion 01');
+    await tab.getByRole('button', { name: 'Refresh workspace' }).click();
+    await expect(rail).toContainText('Champion 01');
+    await expect(tab.getByRole('alert')).toHaveCount(0);
+    checks.push('Storage denied: created, confirmed and refreshed the in-memory workspace');
+  } finally {
+    await denied.close();
+  }
   const first = await snapshot();
   assert.equal(first.draft.draft_version, 0);
   assert.equal(first.model_result.estimate, null);
   checks.push('Workspace creation and explicit unavailable forecast');
-  await capture('draft-desktop.png');
+  const draftChecks = { page, expect, assert, snapshot, capture, checks, base };
+  await runDraftChecks(draftChecks);
+  await checkVisualWorkspace({ ...draftChecks, verifyCached: process.argv.includes('--verify-cached-catalog') });
 
   await page.getByRole('button', { name: 'Fill legal fixture draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
@@ -190,7 +221,9 @@ try {
 
   await page.getByRole('button', { name: 'Seek to 09:00', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Accept option', exact: true })).toBeVisible();
+  const responseCommand = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname.endsWith('/responses'));
   await page.getByRole('button', { name: 'Accept option', exact: true }).click();
+  assert.equal((await responseCommand).postDataJSON().expected_response_id, null);
   await expect(page.getByRole('button', { name: 'Accept option', exact: true })).toHaveCount(0);
   let state = await snapshot();
   const option = state.recommendations.find(item => item.kind === 'ACTION_OPTION' && item.lifecycle === 'ACTIVE');
@@ -279,6 +312,259 @@ try {
   }
   assert.deepEqual(scriptErrors, []);
   checks.push('Tablet/mobile widths have no document overflow and no browser script errors');
+  const playback = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  try {
+    const attemptedExternal = [];
+    await playback.route('**/*', route => {
+      if (new URL(route.request().url()).origin === base) return route.continue();
+      attemptedExternal.push(true);
+      return route.abort();
+    });
+    const replay = await playback.newPage();
+    replay.on('pageerror', err => scriptErrors.push(err.message));
+    await replay.goto(base);
+    await replay.getByRole('link', { name: 'Timed replay', exact: true }).click();
+    const open = replay.getByRole('button', { name: 'Open replay', exact: true });
+    const source = replay.getByLabel('Replay source', { exact: true });
+    if (!sourceCoaching) {
+      await source.selectOption('HISTORICAL');
+      await open.click();
+      await expect(replay.getByRole('alert')).toContainText('source-coaching');
+      await source.selectOption('SYNTHETIC');
+    }
+    await open.focus();
+    await open.press('Enter');
+    const cursor = replay.locator('[data-replay-cursor]');
+    const play = replay.getByRole('button', { name: 'Play', exact: true });
+    const speed = replay.getByLabel('Speed', { exact: true });
+    await expect(cursor).toHaveText('File cursor 0');
+    await expect(replay.locator('.observer-mode')).toHaveText('REPLAY SYNTHETIC');
+    await play.focus();
+    await play.press('Space');
+    await expect(cursor).toHaveText('File cursor 2');
+    await replay.getByRole('button', { name: 'Pause', exact: true }).press('Enter');
+    await expect(play).toBeEnabled();
+    await expect(replay.locator('[data-draft-action]')).toHaveCount(1);
+    await expect(replay.getByText('Flint', { exact: true })).toHaveCount(0);
+    await expect(replay.locator('.observer-result')).toHaveCount(0);
+    await speed.focus();
+    await speed.selectOption('2');
+    await expect(speed).toHaveValue('2');
+    await replay.screenshot({ path: path.join(artifacts, 'timed-replay-light.png'), fullPage: true });
+    await replay.setViewportSize({ width: 720, height: 900 });
+    await replay.evaluate(() => { document.body.style.zoom = '200%'; });
+    assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await replay.evaluate(() => { document.body.style.zoom = ''; });
+    await replay.setViewportSize({ width: 360, height: 800 });
+    await replay.getByRole('button', { name: 'Dark theme' }).click();
+    await expect(cursor).toHaveText('File cursor 2');
+    assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await replay.screenshot({ path: path.join(artifacts, 'timed-replay-dark-mobile.png'), fullPage: true });
+    await play.press('Enter');
+    await expect(replay.getByRole('heading', { name: 'End of file' })).toBeVisible({ timeout: 10000 });
+    await expect(cursor).toHaveText('File cursor 7');
+    await expect(play).toBeDisabled();
+    await expect(replay.locator('.observer-result')).toContainText('Harbor');
+    await replay.getByRole('button', { name: 'New replay' }).press('Enter');
+    await expect(cursor).toHaveText('File cursor 0');
+    await expect(replay.locator('[data-draft-action], .observer-result')).toHaveCount(0);
+    if (sourceCoaching) {
+      await source.selectOption('HISTORICAL');
+      await replay.getByRole('button', { name: 'New replay' }).click();
+      await expect(replay.locator('.observer-cutoff')).toContainText('RETROSPECTIVE_OBSERVER · VIRTUAL_FILE_ORDER');
+      await play.click();
+      await expect(replay.locator('[data-draft-action]').first()).toBeVisible();
+      await expect(replay.locator('.observer-result')).toHaveCount(0);
+    }
+    assert.equal(attemptedExternal.length, 0);
+    assert.deepEqual(scriptErrors, []);
+    checks.push('Timed replay uses only loopback, holds a whole draft prefix while paused, changes speed, reaches EOF and resets with keyboard controls');
+  } finally {
+    await playback.close();
+  }
+  // Observe local UI structure only. No screenshots, traces or source strings in reports.
+  let observerStep = "open session";
+  try {
+    // Install before navigation. Block external requests even if a regression adds one.
+    let externalRequests = 0;
+    let catalogRequests = 0;
+    let unexpectedWrites = 0;
+    await context.route('**/*', async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== base) {
+        externalRequests++;
+        await route.abort();
+        return;
+      }
+      if (url.pathname.startsWith('/v1/catalog/')) catalogRequests++;
+      if (request.method() !== 'GET' && request.method() !== 'HEAD') {
+        const createsSession = url.pathname === '/v1/retrospective/sessions';
+        const movesCursor = /^\/v1\/retrospective\/sessions\/[a-z0-9]+$/.test(url.pathname)
+          && ['seek', 'reset'].includes(request.postDataJSON()?.command);
+        if (request.method() !== 'POST' || (!createsSession && !movesCursor)) {
+          unexpectedWrites++;
+          await route.abort();
+          return;
+        }
+      }
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('link', { name: 'Source-backed review' }).click();
+    await page.getByRole('button', { name: 'Open local retrospective' }).click();
+    if (sourceCoaching) {
+      const cutoff = page.getByLabel('Replay cutoff', { exact: true });
+      const observer = page.locator('.review-observer');
+      const actions = observer.locator('[data-draft-action]');
+      const result = observer.locator('.observer-result');
+      const comparison = observer.getByRole('table', { name: 'Draft comparison by observed action order' });
+      const generation = () => observer.locator('[data-generation]').getAttribute('data-generation').then(Number);
+      const assertHistoricalFallback = async () => {
+        assert.equal(await observer.locator('[data-draft-action] img, tbody img').count(), 0);
+        assert.equal(await observer.locator('[data-draft-action] button, tbody button').count(), 0);
+        assert.equal(await actions.getByRole('img', { name: /historical portrait unavailable/i }).count(), await actions.count());
+        assert.equal(await observer.getByRole('button', { name: /confirm (?:pick|ban)|lock draft|activate plan/i }).count(), 0);
+        await expect(observer.getByText('Read-only observer', { exact: true })).toBeVisible();
+      };
+      observerStep = "opening disclosure";
+      await expect(actions).toHaveCount(1);
+      await expect(result).toHaveCount(0);
+      await assertHistoricalFallback();
+      observerStep = "completed draft";
+      await cutoff.selectOption('1');
+      await expect(actions).toHaveCount(20);
+      for (const side of ['blue', 'red']) {
+        await expect(observer.locator(`[data-team-side="${side}"]`).getByText(`${side} side`, { exact: false })).toHaveCount(1);
+        for (const kind of ['pick', 'ban']) {
+          const group = observer.locator(`[data-draft-action][data-side="${side}"][data-kind="${kind}"]`);
+          await expect(group).toHaveCount(5);
+          assert.equal(await group.evaluateAll((elements, expectedKind) =>
+            elements.every(element => element.textContent.toLowerCase().includes(expectedKind)), kind), true);
+        }
+      }
+      observerStep = "map review";
+      await cutoff.selectOption('3');
+      await expect(result).toHaveCount(1);
+      const initialGeneration = await generation();
+      observerStep = "rewind";
+      await cutoff.selectOption('2');
+      await expect(result).toHaveCount(0);
+      assert.equal(await generation(), initialGeneration + 1);
+      observerStep = "opening comparison";
+      await cutoff.selectOption('4');
+      await expect(actions).toHaveCount(1);
+      await expect(result).toHaveCount(0);
+      await expect(comparison.locator('tbody tr')).toHaveCount(20);
+      await expect(comparison.getByRole('cell', { name: 'Not yet observed', exact: true })).toHaveCount(19);
+      await assertHistoricalFallback();
+      // Compare inside the browser and return only a boolean to the test process.
+      const priorCells = comparison.locator('tbody tr td:first-of-type');
+      await priorCells.evaluateAll(cells => {
+        window.__priorComparison = cells.map(cell => cell.textContent);
+      });
+      observerStep = "comparison after seek";
+      await cutoff.selectOption('7');
+      await expect(result).toHaveCount(1);
+      await expect(actions).toHaveCount(20);
+      assert.equal(await priorCells.evaluateAll(cells => {
+        const same = cells.length === window.__priorComparison.length
+          && cells.every((cell, i) => cell.textContent === window.__priorComparison[i]);
+        delete window.__priorComparison;
+        return same;
+      }), true);
+      await expect(observer.getByRole('button', { name: 'Next checkpoint' })).toBeDisabled();
+      observerStep = "responsive review";
+      for (const width of [1440, 1280, 1024, 768, 390, 360]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+      }
+      observerStep = "reset";
+      await observer.getByRole('button', { name: 'Reset replay' }).click();
+      await expect(cutoff).toHaveValue('0');
+      await expect(actions).toHaveCount(1);
+      await expect(result).toHaveCount(0);
+      await expect(comparison).toHaveCount(0);
+      assert.equal(await generation(), initialGeneration + 2);
+      observerStep = "restore";
+      await page.reload();
+      await expect(cutoff).toHaveValue('0');
+      await expect(actions).toHaveCount(1);
+      assert.equal(await generation(), initialGeneration + 2);
+      observerStep = "cutoff and admission recovery";
+      const commandPath = '**/v1/retrospective/sessions/*';
+      for (const [code, message, recovery] of [
+        ['STALE_CONTEXT', 'The replay cutoff changed.', 'Refresh session'],
+        ['SOURCE_CHANGED', 'The admitted scenario changed.', 'Start new observer session'],
+      ]) {
+        await page.route(commandPath, route => route.fulfill({ status: 409, json: { error: { code } } }), { times: 1 });
+        await observer.getByRole('button', { name: 'Next checkpoint' }).click();
+        const alert = page.getByRole('alert');
+        await expect(alert).toContainText(message);
+        await expect(cutoff).toBeDisabled();
+        await alert.getByRole('button', { name: recovery, exact: true }).click();
+        await expect(alert).toHaveCount(0);
+        await expect(cutoff).toBeEnabled();
+        await expect(cutoff).toHaveValue('0');
+      }
+      checks.push('Distinct cutoff refresh and changed-admission recovery, both return to a confirmed observer session');
+      checks.push('Read-only local observer shows observed picks, bans and prior turns; historical placeholders, rewind, reset and restore preserve disclosure');
+    } else {
+      await page.getByRole('alert').waitFor();
+      checks.push('Disabled retrospective gives a local admission notice');
+    }
+    observerStep = "request boundary";
+    assert.equal(externalRequests, 0);
+    assert.equal(catalogRequests, 0);
+    assert.equal(unexpectedWrites, 0);
+    assert.equal(scriptErrors.length, 0);
+  } catch {
+    throw new Error(`Local retrospective browser regression failed at ${observerStep}; match contents withheld.`);
+  }
+  await page.getByRole('link', { name: 'Delayed series', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Start the local server with a GRID series ID');
+  const delayed = {
+    schema_version: '1.0', mode: 'DELAYED_ANALYSIS', status: 'ready', series_id: '42',
+    declared_source_delay_seconds: 300, revision: 1, last_successful_fetch_at: '2026-12-02T12:00:00Z',
+    last_successful_fetch_age_seconds: 0, failure: null,
+    snapshot: { started: true, finished: false, games_observed: 1, teams: [
+      { team_id: 'a', name: 'Aurora', score: 0, kills: 0 },
+      { team_id: 'b', name: 'Ember', score: null, kills: null },
+    ] },
+  };
+  let nextDelayed = delayed;
+  await page.route('**/v1/delayed-analysis/series', route => route.fulfill({ json: nextDelayed }));
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'In progress', exact: true })).toBeVisible();
+  await expect(page.getByText('Provider delay · 5 minutes')).toBeVisible();
+  await expect(page.getByText('Last successful fetch · 0 s ago')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aurora', exact: true })).toBeVisible();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+  const teamCard = await page.locator('.observed-team').first().boundingBox();
+  assert.ok(teamCard && teamCard.width >= 260);
+  const sourceEvidence = page.getByText('Evidence and disclosure', { exact: true });
+  await sourceEvidence.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('GRID series ID', { exact: true })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('GRID series ID', { exact: true })).not.toBeVisible();
+  const theme = page.getByRole('button', { name: 'Dark theme' });
+  const startingTheme = await theme.getAttribute('aria-pressed');
+  await theme.click();
+  await expect(theme).toHaveAttribute('aria-pressed', startingTheme === 'true' ? 'false' : 'true');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+  await theme.click();
+  await capture('fictional-delayed-series-360.png', false);
+  nextDelayed = { ...delayed, status: 'stale', failure: 'TRANSPORT_UNAVAILABLE', last_successful_fetch_age_seconds: 15 };
+  await expect(page.getByRole('status')).toContainText('Showing the last confirmed snapshot', { timeout: 10000 });
+  await expect(page.getByText('Last successful fetch · 15 s ago')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aurora', exact: true })).toBeVisible();
+  nextDelayed = { ...delayed, revision: 2, snapshot: { ...delayed.snapshot, finished: true } };
+  await expect(page.getByRole('heading', { name: 'Complete', exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole('status')).toContainText('Receiving confirmed snapshots');
+  assert.deepEqual(scriptErrors, []);
+  checks.push('Delayed observer separates provider delay and fetch age, keeps stale values and recovers at 360px with both themes and keyboard evidence');
   if (!serverIsRunning()) throw new Error('The owned API server stopped during the browser workflow.');
   report = { status: 'PASS', browser: browser.version(), checks, workspace_id: workspaceId };
 } catch (error) {

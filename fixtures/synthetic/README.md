@@ -9,3 +9,9 @@ Event occurrence and disclosure are separate. At game time 20:00, the fixture's 
 The runtime returns catalog metadata and only the admitted event prefix. The complete fixture remains a development artifact and is never served as a live/replay API response. `FIXTURE_SHA256` in the loader is computed from the retained bytes for provenance.
 
 `manifest.json` retains the source checksum, declared perspective/availability, and expected decision checkpoints. The checksum protects the retained fixture identity; snapshot hashes separately include only admitted events, so an undisclosed future tail cannot influence the current semantic state.
+
+## Series planning fixtures
+
+[Series rehearsals](series_rehearsals_v1.json) pins the local scenario IDs, formats, fictional results and 16 extra champions used in the 64-champion planning profiles. Each map reuses the first fixture map’s event schedule. Game IDs, source lineage, map clocks and the disclosed winner belong to the selected scenario. The original 48-champion fixture and its two source maps retain their original bytes.
+
+[Plan assessment](plan_assessment_v1.json) contains the independently authored scouting records and a single fictional patch change. C07’s river setup moves from 09:00 to 09:30. [Later-map cohorts](later_map_cohorts_v1.json) supplies separate fictional observed records for conditional pick counts. Hypothetical paths never enter those counts. Each fixture uses a fixed team order and global confirmed-pick carryover. These fixtures exercise coaching mechanics and provide no evidence of tournament rules or coach effectiveness.

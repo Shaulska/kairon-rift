@@ -1,6 +1,6 @@
 # GRID Observed-State Reconstruction — E10/E05
 
-**Local PR #3 verification.** The reducer processed the three pinned feeds in virtual file order. Its outputs are private source observations. Historical availability, TEAM visibility, canonical gameplay and coaching use remain unverified.
+**Local PR #3 verification.** The reducer processed the three pinned feeds in virtual file order. Its outputs are private source observations. Historical availability, TEAM visibility and general canonical gameplay remain unverified.
 
 ## Interface
 
@@ -44,11 +44,11 @@ Only a fully validated envelope publishes its new event identities, touched purc
 
 ## Admission boundary
 
-The selected feeds exercise the observed-state mapping across two schema years. Canonical participant identity, official phases, inventory semantics across other feeds, historical availability and TEAM perspective still require scenario-specific evidence. Keep final-state metadata out of earlier decision contexts. The coaching application uses its independent synthetic workflow. [Source admission](GRID_SOURCE_ADMISSION.md) · [Data audit](DATA_AUDIT.md) · [Live Core](LIVE_CORE.md)
+The selected feeds exercise the observed-state mapping across two schema years. Canonical participant identity, official phases, inventory semantics across other feeds, historical availability and TEAM perspective still require scenario-specific evidence. Keep final-state metadata out of earlier decision contexts. A separate [two-map coach projection](SOURCE_BACKED_COACHING.md) validates its own draft, roster and completion evidence. [Source admission](GRID_SOURCE_ADMISSION.md) · [Data audit](DATA_AUDIT.md) · [Live Core](LIVE_CORE.md)
 
 ## Manifest-bound private replay verification (WF-025)
 
-The official [Cloud9 starter](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter) supplies proprietary GRID files separately from Rift Oracle. The repository's pinned selection is in `data_sources/grid_starter_sample_v1.json`. `scripts/check_grid_reconstruction.py` verifies the selected archives locally.
+The official [Cloud9 starter](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter) supplies proprietary GRID files separately from Kairon Rift. The repository's pinned selection is in `data_sources/grid_starter_sample_v1.json`. `scripts/check_grid_reconstruction.py` verifies the selected archives locally.
 
 ```bash
 uv sync --frozen

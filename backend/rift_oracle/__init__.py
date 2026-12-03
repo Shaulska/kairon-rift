@@ -1,1 +1,1 @@
-"""Rift Oracle's local, synthetic first-slice backend."""
+"""Kairon Rift's local, synthetic first-slice backend."""

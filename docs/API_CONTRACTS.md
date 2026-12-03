@@ -1,6 +1,6 @@
 # API Contracts — Shared Context and Component Boundaries
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
 
 Status: API v1 design contract with an implemented synthetic subset. [FIRST_SLICE_API](FIRST_SLICE_API.md) is the exact current route/behavior inventory; [CONTRACT_TOOLCHAIN](CONTRACT_TOOLCHAIN.md) identifies the executable schema sources. Unlisted design capabilities, including branch forks and asynchronous inference, remain unimplemented. This document owns consistent field names, correlation and lifecycles used by [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [LIVE_CORE.md](LIVE_CORE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md) and [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md).
 
@@ -189,7 +189,7 @@ kind: OBSERVATION, CHECK, ACTION_OPTION, PLAN_REVISION. An OBSERVATION is not pr
 
 For ACTION_OPTION, each candidate has action_basis: PLAN_DERIVED, DETERMINISTIC_RULE or MODEL_DERIVED. PLAN_DERIVED references an active human-accepted plan; DETERMINISTIC_RULE references an explicit versioned rule/template. Both require permitted, legal, currently known prerequisites and retain their evidence and admission reasons. Neither can claim unmeasured optimality, causal uplift or a fabricated win percentage. MODEL_DERIVED additionally requires the trusted model-use gate. Arbitrary LLM advice cannot qualify by changing action_basis. Preparation and execution are separate candidates/conditions when their prerequisites differ.
 
-lifecycle: PROPOSED, ACTIVE, SUPERSEDED, EXPIRED, REVOKED. Coach responses are stored separately: PENDING, ACKNOWLEDGED, ACCEPTED, DEFERRED, REJECTED. ACKNOWLEDGED means read; ACCEPTED means intent to select an option. Neither confirms execution.
+lifecycle: PROPOSED, ACTIVE, SUPERSEDED, EXPIRED, REVOKED. Coach responses are stored separately: PENDING, ACKNOWLEDGED, ACCEPTED, DEFERRED, REJECTED. ACKNOWLEDGED means read; ACCEPTED means intent to select an option. Neither confirms execution. The local response command compares the expected prior response ID under the workspace lock. A new decision changes that ID independently of the game context and recommendation revision.
 
 ExecutionObservation contains observed_action, occurred_at/game_ms, source/evidence and the degree of correspondence to the accepted option. Unknown execution remains unknown. It cannot be inferred from eventual victory.
 
@@ -210,7 +210,7 @@ ExecutionObservation contains observed_action, occurred_at/game_ms, source/evide
 | POST /v1/plans | Create a proposed revision | Context, ownership, idempotency |
 | POST /v1/plans/{id}/activate | Activate the selected revision | Human actor and expected version |
 | POST /v1/recommendations/evaluate | Obtain facts/options/abstention | Shared state and gates |
-| POST /v1/recommendations/{id}/responses | Record a coach response | Current revision and role |
+| POST /v1/recommendations/{id}/responses | Record a coach response | Current recommendation, role and expected prior response ID (null for first decision) |
 | POST /v1/replay/sessions | Create a replay session | Source, view_kind, perspective |
 | POST /v1/replay/sessions/{id}/commands | play/pause/step/seek/reset/speed | Cursor, generation, permissions |
 | GET /v1/replay/sessions/{id}/state | Read a snapshot | Full context, visibility |

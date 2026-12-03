@@ -1,0 +1,131 @@
+import { useState } from "react";
+import "./champion.css";
+
+interface PortraitProps {
+  name: string;
+  imagePath?: string | null;
+  fallbackLabel: string;
+  compact?: boolean;
+}
+
+// Even a malformed catalog response must not turn an observation into an external request.
+const localPortraitPath =
+  /^\/v1\/catalog\/images\/\d+\.\d+\.\d+\/[a-z]{2}_[A-Z]{2}\/[A-Za-z0-9]+\.png$/;
+
+export function ChampionPortrait({
+  name,
+  imagePath,
+  fallbackLabel,
+  compact = false,
+}: PortraitProps) {
+  const [failedPath, setFailedPath] = useState<string | null>(null);
+  const hasImage =
+    imagePath && localPortraitPath.test(imagePath) && failedPath !== imagePath;
+  const mark =
+    /^Champion (\d+)$/.exec(name)?.[1] ??
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word.charAt(0))
+      .join("")
+      .toUpperCase();
+  return (
+    <span
+      className={`champ-portrait${compact ? " champ-portrait-compact" : ""}`}
+      role="img"
+      aria-label={hasImage ? `${name} portrait` : `${name}. ${fallbackLabel}`}
+      title={hasImage ? name : fallbackLabel}
+    >
+      {hasImage ? (
+        <img
+          src={imagePath}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedPath(imagePath)}
+        />
+      ) : (
+        <>
+          <span className="champ-monogram" aria-hidden="true">
+            {mark || "?"}
+          </span>
+          {!compact && <small aria-hidden="true">{fallbackLabel}</small>}
+        </>
+      )}
+    </span>
+  );
+}
+
+interface DraftSlotProps extends Omit<PortraitProps, "name" | "fallbackLabel"> {
+  name?: string;
+  label: string;
+  fallbackLabel?: string;
+}
+
+export function DraftSlot({
+  name,
+  label,
+  imagePath,
+  fallbackLabel = "Fictional champion",
+  compact,
+}: DraftSlotProps) {
+  return (
+    <span
+      className={`champ-slot${compact ? " champ-slot-compact" : ""}${name ? "" : " champ-slot-open"}`}
+    >
+      {name ? (
+        <ChampionPortrait
+          name={name}
+          imagePath={imagePath}
+          fallbackLabel={fallbackLabel}
+          compact
+        />
+      ) : (
+        <span className="champ-slot-vacancy" aria-hidden="true">
+          —
+        </span>
+      )}
+      <span className="champ-slot-copy">
+        <small>{label}</small>
+        <strong>{name ?? "Open"}</strong>
+      </span>
+    </span>
+  );
+}
+
+interface ChampionCardProps extends PortraitProps {
+  detail: string;
+  selected?: boolean;
+  restricted?: boolean;
+  onPreview?: () => void;
+}
+
+export function ChampionCard({
+  detail,
+  selected,
+  restricted,
+  onPreview,
+  ...portrait
+}: ChampionCardProps) {
+  const contents = (
+    <>
+      <ChampionPortrait {...portrait} />
+      <span className="champ-card-name">{portrait.name}</span>
+      <span className="champ-card-detail">{detail}</span>
+    </>
+  );
+  if (!onPreview) return <div className="champ-card">{contents}</div>;
+  return (
+    <button
+      type="button"
+      className="champ-card"
+      aria-label={`Preview ${portrait.name}, ${detail}`}
+      aria-pressed={Boolean(selected)}
+      data-restricted={Boolean(restricted)}
+      onClick={onPreview}
+    >
+      {contents}
+    </button>
+  );
+}

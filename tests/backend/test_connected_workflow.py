@@ -319,3 +319,86 @@ def test_real_postgres_process_restart_preserves_committed_state(tmp_path):
             restored = client.get(f"/v1/workspaces/{state['workspace_id']}/snapshot")
             assert restored.status_code == 200
             assert restored.json() == state
+
+
+def test_response_conflicts_preserve_history_context_and_execution(client):
+    state = seek(client, start_replay(client), 540000)
+    option = state["recommendations"][-1]
+    route = f"/v1/recommendations/{option['recommendation_id']}/responses"
+    first = command(state, response="ACCEPTED")
+    accepted = post(client, route, first)
+    store = client.app.state.store
+
+    def history():
+        with store.connect() as db:
+            return db.execute("SELECT request_hash,snapshot FROM rift_decision_ledger "
+                              "WHERE workspace_id=%s AND operation='recommendation.response' ORDER BY sequence",
+                              (state["workspace_id"],)).fetchall()
+
+    initial_ledger = history()
+    assert len(initial_ledger) == 1
+    conflict = client.post(route, json=command(state, response="REJECTED"))
+    assert conflict.status_code == 409 and conflict.json()["error"]["code"] == "VERSION_CONFLICT"
+    assert store.read_snapshot(state["workspace_id"]) == accepted
+    assert post(client, route, first) == accepted
+    assert history() == initial_ledger
+    first_id = accepted["recommendations"][-1]["latest_response_id"]
+    reject = command(accepted, response="REJECTED", expected_response_id=first_id)
+    rejected = post(client, route, reject)
+    second_id = rejected["recommendations"][-1]["latest_response_id"]
+    again = post(client, route, command(rejected, response="ACCEPTED", expected_response_id=second_id))
+    assert first_id != again["recommendations"][-1]["latest_response_id"]
+    assert client.post(route, json={**reject, "idempotency_key": uuid4().hex}).status_code == 409
+    assert post(client, route, reject) == rejected
+    assert post(client, route, first) == accepted
+    assert client.post(route, json={**reject, "expected_response_id": second_id}).json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert store.read_snapshot(state["workspace_id"]) == again
+    assert len(history()) == 3
+    for value in (accepted, rejected, again):
+        assert value["context"] == state["context"] and value["context_ref"] == state["context_ref"]
+        assert value["recommendations"][-1]["execution_status"] == "UNKNOWN"
+    responses = store.read_state(state["workspace_id"])["coach_responses"]
+    assert [row["response_id"] for row in responses] == [
+        view["recommendations"][-1]["latest_response_id"] for view in (accepted, rejected, again)]
+
+
+def test_pre_revision_response_receipt_replays_original_snapshot(client):
+    from psycopg.types.json import Jsonb
+    from rift_oracle.domain import digest
+
+    state = seek(client, start_replay(client), 540000)
+    target = state["recommendations"][-1]["recommendation_id"]
+    route = f"/v1/recommendations/{target}/responses"
+    body = command(state, response="DEFERRED")
+    legacy = post(client, route, body)
+    for recommendation in legacy["recommendations"]:
+        recommendation.pop("latest_response_id", None)
+    store = client.app.state.store
+    with store.connect() as db:
+        db.execute("UPDATE rift_commands SET request_hash=%s, response=%s WHERE workspace_id=%s AND idempotency_key=%s",
+                   (digest({"target": target, "body": body}), Jsonb(legacy), state["workspace_id"], body["idempotency_key"]))
+    assert post(client, route, body) == legacy
+    response_id = store.read_state(state["workspace_id"])["coach_responses"][-1]["response_id"]
+    assert store.read_snapshot(state["workspace_id"])["recommendations"][-1]["latest_response_id"] == response_id
+
+
+def test_simultaneous_first_decisions_commit_once(client):
+    state = seek(client, start_replay(client), 540000)
+    store = client.app.state.store
+    target = state["recommendations"][-1]["recommendation_id"]
+    barrier = Barrier(2)
+
+    def decide(response):
+        body = command(state, response=response)
+        barrier.wait()
+        try:
+            store.mutate("recommendation.response", target, body)
+            return response
+        except DomainError as exc:
+            return exc.code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(decide, ("ACCEPTED", "REJECTED")))
+    assert results.count("VERSION_CONFLICT") == 1
+    saved = store.read_state(state["workspace_id"])["coach_responses"]
+    assert len(saved) == 1 and saved[0]["response"] in results

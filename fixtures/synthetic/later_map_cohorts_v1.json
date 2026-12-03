@@ -1,0 +1,41 @@
+{
+  "source_id": "fictional-later-map-cohorts-v1",
+  "description": "Independent fictional scouting extracts. Scores are pre-draft Aurora–Ember wins. A reported champion status covers its opening availability and observed pick for that played game. An absent champion has no usable observation.",
+  "samples": [
+    {
+      "patch_id": "fixture-2", "ruleset_id": "synthetic-global-bo5-v1", "max_games": 5,
+      "games": [
+        {"game_id":"cohort-five-a-2","game_no":2,"score_before":[1,0],"played":true,"available_at":"2026-11-25T10:00:00Z","champions":{"C07":"PICKED","C21":"AVAILABLE_UNPICKED"}},
+        {"game_id":"cohort-five-a-3","game_no":3,"score_before":[1,1],"played":true,"available_at":"2026-11-25T11:00:00Z","champions":{"C07":"UNAVAILABLE","C21":"AVAILABLE_UNPICKED"}},
+        {"game_id":"cohort-five-a-4","game_no":4,"score_before":[2,1],"played":true,"available_at":"2026-11-25T12:00:00Z","champions":{"C07":"UNAVAILABLE","C21":"PICKED"}},
+        {"game_id":"cohort-five-b-4","game_no":4,"score_before":[2,1],"played":true,"available_at":"2026-11-26T12:00:00Z","champions":{"C07":"AVAILABLE_UNPICKED","C21":"UNAVAILABLE"}},
+        {"game_id":"cohort-five-c-4","game_no":4,"score_before":[2,1],"played":true,"available_at":"2026-11-27T12:00:00Z","champions":{"C07":"AVAILABLE_UNPICKED"}},
+        {"game_id":"cohort-five-d-4","game_no":4,"score_before":[1,2],"played":true,"available_at":"2026-11-27T14:00:00Z","champions":{"C07":"PICKED","C21":"AVAILABLE_UNPICKED"}},
+        {"game_id":"cohort-five-d-5","game_no":5,"score_before":[2,2],"played":true,"available_at":"2026-11-27T15:00:00Z","champions":{"C07":"UNAVAILABLE","C21":"PICKED"}},
+        {"game_id":"cohort-five-unplayed-4","game_no":4,"score_before":null,"played":false,"available_at":"2026-11-27T18:00:00Z","champions":{}},
+        {"game_id":"cohort-five-later-4","game_no":4,"score_before":[2,1],"played":true,"available_at":"2026-12-10T11:00:00Z","champions":{"C07":"UNAVAILABLE","C21":"PICKED"}}
+      ]
+    },
+    {
+      "patch_id": "fixture-2", "ruleset_id": "synthetic-global-bo3-v1", "max_games": 3,
+      "games": [
+        {"game_id":"cohort-three-a-2","game_no":2,"score_before":[1,0],"played":true,"available_at":"2026-11-24T11:00:00Z","champions":{"C07":"PICKED","C21":"AVAILABLE_UNPICKED"}},
+        {"game_id":"cohort-three-a-3","game_no":3,"score_before":[1,1],"played":true,"available_at":"2026-11-24T12:00:00Z","champions":{"C07":"UNAVAILABLE","C21":"PICKED"}},
+        {"game_id":"cohort-three-b-3","game_no":3,"score_before":[1,1],"played":true,"available_at":"2026-11-26T12:00:00Z","champions":{"C07":"PICKED","C21":"UNAVAILABLE"}}
+      ]
+    },
+    {
+      "patch_id": "fixture-2", "ruleset_id": "synthetic-global-two-map-v1", "max_games": 3,
+      "games": [
+        {"game_id":"cohort-legacy-a-2","game_no":2,"score_before":[0,1],"played":true,"available_at":"2026-11-24T11:00:00Z","champions":{"C07":"UNAVAILABLE","C21":"AVAILABLE_UNPICKED"}},
+        {"game_id":"cohort-legacy-a-3","game_no":3,"score_before":[1,1],"played":true,"available_at":"2026-11-24T12:00:00Z","champions":{"C07":"UNAVAILABLE","C21":"AVAILABLE_UNPICKED"}}
+      ]
+    },
+    {
+      "patch_id": "fixture-1", "ruleset_id": "synthetic-global-bo5-v1", "max_games": 5,
+      "games": [
+        {"game_id":"cohort-old-patch-4","game_no":4,"score_before":[2,1],"played":true,"available_at":"2026-11-20T10:00:00Z","champions":{"C21":"AVAILABLE_UNPICKED"}}
+      ]
+    }
+  ]
+}

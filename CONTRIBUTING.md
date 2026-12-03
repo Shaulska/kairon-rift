@@ -1,4 +1,4 @@
-# Contributing to Rift Oracle
+# Contributing to Kairon Rift
 
 Use English for every repository artifact and GitHub discussion. Read [AGENTS.md](AGENTS.md) and [PROJECT_STATE.md](docs/PROJECT_STATE.md) before selecting a task.
 
@@ -51,7 +51,7 @@ The complete development checks passed with the bundled PostgreSQL helper on Lin
 - Use concise English commit subjects that identify the change.
 - Do not rewrite shared history or change visibility as part of routine cleanup.
 - Before submission, review the current contest requirements, choose and add the project license, verify asset/data rights, and prepare the owner-authorized public release.
-- Third-party license notices apply to their identified components. They do not set the license of all Rift Oracle files.
+- Third-party license notices apply to their identified components. They do not set the license of all Kairon Rift files.
 
 ## Data and evidence
 

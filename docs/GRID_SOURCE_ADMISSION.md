@@ -71,3 +71,11 @@ The pinned [README data caveats](https://github.com/cloud9esports/stl-hackathon-
 - Source timestamps are described as UTC. `occurredAt` alone does not establish historical receipt time, available-at time or measured delivery latency.
 
 Audit code must confirm each relevant property and retain its checked scope. No publisher caveat, example or inventory total is promoted here to a verified Rift Oracle data result.
+
+## 6. GRID Open Access credentials
+
+The owner keeps the development credential in the private `GRID API` folder under the Kairon Rift project Drive root. Obtain the scoped folder reference from the private executor handoff. Use this credential only for an authorized project task that requires real GRID data. An account already authorized for the credential may provision it into `RIFT_GRID_OPEN_ACCESS_KEY` in the local server process environment. Prefer an already provisioned variable or an approved local secret store. An authorized transfer may supply the value directly to the process without displaying or persisting it.
+
+Keep the credential value out of prompts, chat, tool result text, command arguments, shell history, tracked settings, Git, logs, screenshots, tests, receipts and the workflow journal. Do not share the credential file or change its Drive permissions. If the agent session cannot access the value through an authorized secret path, request local provisioning and continue fictional and historical checks already authorized for that session. Record only access status and permitted aggregate observations.
+
+Use the LoL Loopfeed as the first connection check. A successful test series establishes API access for that test series. A real match requires separate verified series identity, entitlement and readable Series State. See the [local observer runtime](LIVE_CORE.md#141-local-grid-series-state-observer).

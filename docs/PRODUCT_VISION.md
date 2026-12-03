@@ -1,6 +1,6 @@
 # Product Vision
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-12-02
 
 **Status:** design specification. Describes the agreed product direction and proposed mechanisms; implementation, data availability and research results are unverified. Expands v0.1 while preserving the broad product concept. Repository language was updated to English on 2026-11-30 at the owner's direction.
 
@@ -8,9 +8,9 @@ Related documents: [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [STRATE
 
 ## 1. Mission
 
-**Predict. Plan. Adapt. Learn.** Rift Oracle helps professional League of Legends coaches and analysts form, adapt and evaluate team strategies. Historical evidence, observations from the current map, earlier maps in the series, model knowledge and the coach's decisions share a continuous context. The product should answer: **what the team can do, under which conditions, when preparation must begin, until when the decision remains useful, and which alternative remains available**.
+**Predict. Plan. Adapt. Learn.** Kairon Rift helps professional League of Legends coaches and analysts form, adapt and evaluate team strategies. Historical evidence, observations from the current map, earlier maps in the series, model knowledge and the coach's decisions share a continuous context. The product should answer: **what the team can do, under which conditions, when preparation must begin, until when the decision remains useful, and which alternative remains available**.
 
-The coach makes the final decision. The system estimates, explains, proposes and monitors conditions; the coach chooses the intent, revises the plan and determines the team's actions. Rift Oracle is an independent research product, not an official Cloud9 or Riot product.
+The coach makes the final decision. The system estimates, explains, proposes and monitors conditions; the coach chooses the intent, revises the plan and determines the team's actions. Kairon Rift is an independent research product, not an official Cloud9 or Riot product.
 
 The broad concept remains intact: preparation, draft, execution in an authorized environment, review and adaptation between maps form one product. The competition determines the requirements for the demonstrated result and its evidence; the product's future capabilities are not limited to the featured blueprints.
 
@@ -20,7 +20,7 @@ Players have limited attention while performing mechanical tasks. A coach has a 
 
 A static report is insufficient when new observations do not feed back into the plan. Separate draft pages, win-probability charts and post-match notes leave the coach to reconstruct the assumptions behind a decision and identify what changed.
 
-Rift Oracle should preserve that relationship. A meaningful condition change becomes an explainable update to an estimate, action window or proposed plan. The coach sees both the current conclusion and its relationship to the selected strategy: what remains valid, which conditions no longer hold and which decision now needs attention.
+Kairon Rift should preserve that relationship. A meaningful condition change becomes an explainable update to an estimate, action window or proposed plan. The coach sees both the current conclusion and its relationship to the selected strategy: what remains valid, which conditions no longer hold and which decision now needs attention.
 
 | User | Work the product should make easier | Verifiable output |
 |---|---|---|
@@ -29,11 +29,11 @@ Rift Oracle should preserve that relationship. A meaningful condition change bec
 | Draft coach/analyst | Compare current-map options with the series' future champion pool | Legal draft branches and explained consequences for later maps |
 | Execution analyst | Compare expected and observed behavior without future knowledge | Review on the saved context and a proposed next plan revision |
 
-These are user-value hypotheses. The actual practices of a particular coaching staff, interface quality and time savings require user research.
+These are user-value hypotheses. Research with coaches tests whether each mechanism supplies accurate and applicable evidence for choices they actually face.
 
 ## 3. One adaptive system
 
-Rift Oracle combines four engineering responsibilities:
+Kairon Rift combines four engineering responsibilities:
 
 - **Rift Data Core** maintains provenance, quality, temporal availability and rights for observations and derivatives.
 - **Live Core** reconstructs admissible state, manages time, consumes events and monitors plan conditions.
@@ -126,7 +126,7 @@ The system aims to broaden coverage of relevant observable and authorized signal
 
 Historical correlations can support hypotheses and model comparisons. They do not establish intervention effects. Event probability, estimation confidence and an action's causal effectiveness are displayed separately. Insufficient support can lead to a descriptive result or no recommendation.
 
-Rift Oracle is designed as a standalone coaching platform for finding and comparing paths to victory under available information and constraints. Each feature, model and proposed action is evaluated against that objective; a design specification does not establish implementation or test results.
+Kairon Rift is designed as a standalone coaching platform for finding and comparing paths to victory under available information and constraints. Each feature, model and proposed action is evaluated against that objective; a design specification does not establish implementation or test results.
 
 ## 8. Product experience and positioning
 
@@ -134,21 +134,23 @@ The main interface is a coach workspace with compact cards, a timeline and acces
 
 Series context, map, mode, data time, perspective and active-plan version remain visible. The coach should understand what changed, why it needs attention and how much decision time remains without reconstructing relationships across disconnected screens.
 
-[Games of Legends](https://gol.gg/esports/home/) presents professional-match statistics and analytical/meta tools; the page was reviewed on 2026-11-30. Rift Oracle emphasizes scenario ranges, sequential decisions and verifiable adaptation. This is positioning, not evidence of uniqueness, competitors' prevalence or the habits of most coaches.
+[Games of Legends](https://gol.gg/esports/home/) presents professional-match statistics and analytical/meta tools; the page was reviewed on 2026-11-30. Kairon Rift emphasizes scenario ranges, sequential decisions and verifiable adaptation. This is positioning, not evidence of uniqueness, competitors' prevalence or the habits of most coaches.
 
 ## 9. How value is evaluated
 
 | Property to evaluate | Example evidence | Current state |
 |---|---|---|
-| Preparation usefulness | Coach completes a predefined task and explains the plan's evidence | Not evaluated |
+| Decision quality | Trace a material choice, confirmation or revision to accurate, relevant and feasible evidence about the map or series | Not evaluated |
 | Series continuity | Post-map changes trace back to evidence and a new plan revision | Specification requirement |
 | Timeliness | Window accounts for preparation, freshness and cancellation when prerequisites change | Specification requirement |
 | Draft correctness | Invalid action rejected under a verified ruleset | Requirement; target accepted-invalid-action count is 0 |
 | Reproducibility | Source and context reproduce the metric used | Specification requirement |
 | Predictive quality | Baseline, temporal holdout, calibration and coverage for the specified task | Research not performed |
-| Workflow effect | Comparable tasks against a manual process, measuring time and completion quality | Not measured |
+| Decision contribution versus usual preparation | Paired eligible decisions at the same cutoff, scored for improvement, regressions, evidence errors and justified abstention | H06 comparison pending |
 
 Improving a model metric does not automatically improve the coach's decision or competitive outcome. Evidence is collected at the appropriate level: technical correctness, statistical validity, user usefulness and only then stronger claims.
+
+Use [Research Protocol H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) for the comparison and [Product Specification PA24–PA27](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) for mechanism acceptance. The timing criterion concerns an available action's window and preparation requirements.
 
 ## 10. Horizons and open decisions
 

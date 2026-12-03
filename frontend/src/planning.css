@@ -1,0 +1,41 @@
+.planning-panel { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.planning-panel h4 { margin: 8px 0 4px; }
+.planning-panel h2, .planning-panel h3 { scroll-margin-block-start: 76px; }
+.planning-panel ul, .planning-panel ol { margin-block: 8px; padding-inline-start: 24px; }
+.plan-fields, .plan-columns, .assessment-evidence {
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px;
+}
+.plan-fields { border: 0; padding: 0; margin: 4px 0 16px; min-width: 0; }
+.planning-field { display: grid; gap: 4px; font-weight: 600; min-width: 0; }
+.planning-field select, .planning-field input {
+  min-width: 0; width: 100%; min-height: 44px; padding: 8px 12px;
+  border-radius: var(--ro-radius-control); border: 1px solid var(--ro-control);
+  background: var(--ro-surface); color: var(--ro-text); font-weight: 400;
+}
+.assessment-objective { font: 600 20px/1.4 var(--ro-font-analysis); }
+.assessment-evidence > div { border-inline-start: 4px solid var(--ro-interactive); padding-inline-start: 12px; }
+.assessment-evidence strong { display: block; margin-top: 4px; }
+.plan-branch { display: grid; align-content: start; justify-items: start; min-width: 0; gap: 8px; padding: 16px; border: 1px solid var(--ro-border); border-radius: var(--ro-radius-panel); }
+.planning-details { min-width: 0; width: 100%; border-top: 1px solid var(--ro-border); }
+.planning-panel summary { padding-block: 12px; color: var(--ro-interactive); font-weight: 600; }
+.change-row { border-inline-start: 4px solid var(--ro-interactive); background: var(--ro-background); padding: 12px; }
+.change-row dt, .change-row small { color: var(--ro-text-muted); }
+.planning-panel .series-path { display: grid; gap: 12px; list-style: none; padding: 0; }
+.series-path > li { border-top: 1px solid var(--ro-border); padding-top: 12px; }
+.path-heading { display: flex; gap: 8px; justify-content: space-between; }
+.path-heading span { font-family: var(--ro-font-mono); }
+.path-team { padding-block: 4px; }
+.cohort-row { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--ro-border); }
+.cohort-legend { font-weight: 600; color: var(--ro-text-secondary); }
+.cohort-row small { position: absolute; clip-path: inset(50%); }
+@media (max-width: 768px) {
+  .plan-columns { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .plan-fields, .assessment-evidence { grid-template-columns: 1fr; }
+  .plan-branch { padding: 12px; }
+  .cohort-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cohort-row strong { grid-column: 1 / -1; }
+  .cohort-row small { position: static; clip-path: none; color: var(--ro-text-secondary); }
+  .cohort-legend { display: none; }
+}

@@ -1,14 +1,14 @@
 # Research Protocol
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-12-02
 
-Status: proposed protocol. Experiments, contest-dataset import, training, benchmarks, user studies, and time-savings measurements were not performed in this phase. Empty parameters below denote future decisions, not zero results.
+Status: proposed protocol. The proposed studies cover model validity and decision effectiveness. Results belong to individual registered runs. Empty parameters below denote future decisions, not zero results.
 
 Purpose: make H01–H06 hypotheses and M01–M09 modules from [STRATEGIC_FOUNDATION.md](STRATEGIC_FOUNDATION.md) and [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md) testable. Sources, temporal availability, and rights are governed by [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md) and [DATA_AUDIT.md](DATA_AUDIT.md); context/results by [API_CONTRACTS.md](API_CONTRACTS.md).
 
 ## 1. What Counts as a Research Result
 
-A research task names its target quantity, available information, application population, baseline, comparison procedure, and permissible conclusion. “The model produced an attractive demo prediction” is not quality validation. Draft legality, probability quality, recommendation usefulness, and time savings are different testable properties.
+A research task names its target quantity, available information, application population, baseline, comparison procedure, and permissible conclusion. “The model produced an attractive demo prediction” is not quality validation. Draft legality, probability quality and the effect of evidence on a coach's choices are distinct testable properties.
 
 Four distinct levels:
 
@@ -17,7 +17,7 @@ Four distinct levels:
 | Mechanism correctness | Illegal pick blocked; replay reveals no future | Predictive accuracy |
 | Descriptive reliability | Frequency uses correct denominator/cutoff | Effect of changing strategy |
 | Predictive usefulness | Challenger improves preregistered holdout metric | Increased win rate after advice |
-| Decision/process benefit | Coach completes a task faster at comparable quality | Causal game effect unless separately studied |
+| Decision effectiveness | Evidence helps confirm, improve or revise a coach choice under a declared rubric | Causal game effect requires a separate study |
 
 Causal action effectiveness requires separate identification and is not assumed by default. Calibrating a win model also does not turn arbitrary-action simulation into a valid intervention model.
 
@@ -87,7 +87,7 @@ Select an illustrative Cloud9 case for an explainable workflow. It does not repl
 | M07 | Window/state with specified conditions | Time/occurrence of condition fulfillment; actionability separately | Known definition, available prerequisites, observable label |
 | M08 | Map snapshot under declared sampling plan | Map outcome | Cursor-available fields only, known outcome, feed quality |
 | M09 | Admissible selection request | Evidence/legality/scenario-comparison quality | No causal-success label created from advice acceptance |
-| H06 | Participant × preparation task | Time to correct result, errors/quality | Standardized inputs and conditions |
+| H06 | Eligible coaching decision with matched case and cutoff | Decision relevance, evidence quality, feasibility and material effect on the choice | Comparable evidence and preregistered independent rubric |
 
 One map may supply many snapshots/prefixes; these do not become independent matches. Separately report rows, maps, series, teams, and players. If effective_n is estimated, disclose method/assumptions and retain raw counts.
 
@@ -244,35 +244,26 @@ A counterfactual strategy without observed support remains a conditional scenari
 
 **Adaptation report:** §6 results, static/adaptive comparison on identical reached states, support by series-map number, cases of increased uncertainty and refusals. A won map alone does not prove correct opponent-belief updating.
 
-## 12. H06 — Benefit to Coaching Work
+## 12. H06 — Decision Effectiveness for Coaches
 
-**Hypothesis:** Rift Oracle reduces preparation time or improves task completion with comparable input data. This is workflow research; it does not measure game win-rate improvement.
-
-Standardized task examples:
-
-- Find a confirmed pick/ban tendency with the correct denominator.
-- Prepare two legal Game 3 alternatives explaining blocks.
-- Save a plan with win conditions, timing prerequisites, fallback.
-- Update the plan after a map while retaining original predictions/evidence.
-- Distinguish observation, model scenario, and unsupported causal inference.
+**Hypothesis:** At the same information cutoff, Kairon Rift improves the quality of the evidence and choices available to a coach for a series plan, map plan, action window or review. A meaningful result helps the coach choose, verify, revise or abandon a concrete option that matters to winning the map or series.
 
 ### Design
 
-Baseline is manual preparation using comparable permitted data. Fix scenarios/materials, tool training, task order, and completion criteria in advance. If participants perform both modes, account for order, case familiarity, and learning through measures such as counterbalanced tasks/order. Participant count and statistical power are unestablished and must not be invented for an attractive report.
+Predefine eligible coaching decisions, the expected trade-offs and a rubric that accepts multiple well-supported options. Pair held-out cases with the same admissible data and cutoff under usual coaching preparation and product-assisted conditions. Freeze the cases, reference evidence, scoring and meaningful improvement criterion before evaluation. Use independent scoring and mask output origin when practical. If the same coaches see both conditions, use comparable cases and balance their order. Report the number and roles of coaches and reviewers, cases, eligible decisions, missing data and uncertainty.
 
 ### Measurements
 
-- Time from a defined start to a correct saved result.
-- Task-completion rate and draft/evidence errors.
-- Result quality under a predefined rubric.
-- Understanding of uncertainty and refusal reasons.
-- Subjective usefulness as a separate secondary measure.
+- Primary: quality of decision support. Grade factual correctness, relevance to the present choice, applicability, feasibility and whether the evidence usefully supports or changes the choice. Count material improvements and regressions relative to the comparison.
+- Guardrails: track errors, unsupported conclusions, missed material opportunities, and irrelevant, repeated, stale or invalid advice. Include eligible abstentions in the denominator and evaluate whether silence was warranted.
+- Action window: verify that the decision is still executable, allowing for preparation and expiry. Measure system timing separately from decision quality.
+- Supplementary: record how a coach used or rejected a finding and the reason where available. Evaluate use alongside the quality rubric.
 
-A quickly completed incorrect task is not time saved. Record timeouts/incomplete tasks separately. Without actual coaches, an internal walkthrough may reveal interface problems but does not confirm effects for professional users. Without studies, publication wording remains “designed to reduce preparation time.”
+A fictional demonstration establishes mechanism correctness. An analyst-only review establishes only the rubric results in that setting. A claim of usefulness to coaches needs coach evidence for the tested decisions, and a claim of a causal win-rate effect needs a separately identified study.
 
 ## 13. Feature and Research-Target Design
 
-Rift Oracle investigates features and auxiliary targets in relation to concrete coaching decisions. Every candidate records purpose, definition, units, horizon, input provenance, rights, availability time, and limitations. Intermediate-target accuracy is evaluated separately from usefulness in choosing a path to victory. A model/method becomes validated only through an actually executed study.
+Kairon Rift investigates features and auxiliary targets in relation to concrete coaching decisions. Every candidate records purpose, definition, units, horizon, input provenance, rights, availability time, and limitations. Intermediate-target accuracy is evaluated separately from usefulness in choosing a path to victory. A model/method becomes validated only through an actually executed study.
 
 Recommended research sequence:
 
@@ -305,7 +296,7 @@ If a challenger uses another model's prediction/residual, construct its training
 | Next pick/ban | Multiclass log loss/Brier | Top-k recall, OTHER, legal masks, calibration |
 | Timing | MAE for point target or quantile loss | Predictive-interval coverage, lead time, conditions |
 | Series | Proper scoring on reached states | Exact-tree invariants, policy sensitivity |
-| Workflow | Time to correct decision/task completion | Errors, quality, uncertainty understanding |
+| Coaching decision | Paired rubric scores and material improvements or regressions per eligible decision | Evidence errors, feasibility, unnecessary prompts, useful abstentions and coach use |
 | Serving | Latency/cost under defined load | Cancel/stale-context and fallback correctness |
 
 For binary probability p and outcome y, Brier loss is `(p-y)^2`; log loss is `-[y*log(p)+(1-y)*log(1-p)]`. Lower loss on a comparable sample improves the corresponding predictive property. Declare numerical-extreme handling; it must not conceal catastrophically confident errors.
@@ -434,7 +425,7 @@ These specify future checks; all RP-01–RP-22 are `NOT_RUN`. No application tes
 | RP-09 | Threshold changed after final-test metric | New exploratory version or independent holdout |
 | RP-10 | Insufficient Game 4/5 | Restrict/refuse claim; row count not presented as series count |
 | RP-11 | Accepted advice followed by victory | Decision/outcome retained; no causal-success label |
-| RP-12 | No coach measurements | H06 remains proposed; no real time-savings claim |
+| RP-12 | Coach decision-effectiveness evidence pending | Report mechanism and internal rubric results at their observed scope. Coach claims await coach evidence. |
 | RP-13 | Metric improvement unconfirmed | Negative result retained; baseline/descriptive fallback available |
 | RP-14 | Beam search discards mass | Numerical uncertainty/OTHER separate from model uncertainty |
 | RP-15 | Late correction arrives after historical decision | As-known-then unchanged; corrected reconstruction separate |
@@ -457,7 +448,7 @@ These specify future checks; all RP-01–RP-22 are `NOT_RUN`. No application tes
 | Primary macro/replay targets/horizons | Candidates | Task definition + readiness |
 | Priors, shrinkage, feature blocks | Candidates | Train/validation |
 | Calibration/uncertainty method and numerical gates | TBD_BY_VALIDATION | Before opening final test |
-| H06 participant/task count | Unestablished | Separate usability protocol |
+| H06 coach and eligible-decision count | Unestablished | Decision-effectiveness preregistration |
 | Actual latency/cost and serving budget | Not measured | Implementation/benchmark |
 | Feature-block and auxiliary-target definitions | Need specification/validation | Task registration, point-in-time checks, ablation |
 

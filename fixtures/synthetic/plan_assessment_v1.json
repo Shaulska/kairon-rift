@@ -1,0 +1,26 @@
+{
+  "source_id": "fictional-ember-scouting-v1",
+  "match_patch": "fixture-2",
+  "coach_side": "BLUE",
+  "opponent_side": "RED",
+  "patch": {
+    "source_id": "fictional-river-setup-v2",
+    "from_patch": "fixture-1",
+    "to_patch": "fixture-2",
+    "champion_id": "C07",
+    "change": "The fictional C07 river setup becomes available at 09:30, previously 09:00.",
+    "previous_ready_ms": 540000,
+    "current_ready_ms": 570000,
+    "available_at": "2026-11-25T09:00:00Z"
+  },
+  "games": [
+    {"game_id":"scout-1","team_id":"team-ember","side":"RED","patch":"fixture-2","available_at":"2026-11-26T12:00:00Z","opening_bans":["C07","C02","C03"]},
+    {"game_id":"scout-2","team_id":"team-ember","side":"RED","patch":"fixture-2","available_at":"2026-11-27T12:00:00Z","opening_bans":["C03","C07","C05"]},
+    {"game_id":"scout-3","team_id":"team-ember","side":"RED","patch":"fixture-2","available_at":"2026-11-28T12:00:00Z","opening_bans":["C09","C02","C05"]},
+    {"game_id":"scout-other-side","team_id":"team-ember","side":"BLUE","patch":"fixture-2","available_at":"2026-11-28T13:00:00Z","opening_bans":["C07","C02","C03"]},
+    {"game_id":"scout-other-patch","team_id":"team-ember","side":"RED","patch":"fixture-1","available_at":"2026-11-24T12:00:00Z","opening_bans":["C07","C02","C03"]},
+    {"game_id":"scout-other-team","team_id":"team-aurora","side":"RED","patch":"fixture-2","available_at":"2026-11-29T12:00:00Z","opening_bans":["C07","C02","C03"]},
+    {"game_id":"scout-missing","team_id":"team-ember","side":"RED","patch":"fixture-2","available_at":"2026-11-29T14:00:00Z","opening_bans":null},
+    {"game_id":"scout-late","team_id":"team-ember","side":"RED","patch":"fixture-2","available_at":"2026-12-02T12:00:00Z","opening_bans":["C07","C01","C04"]}
+  ]
+}

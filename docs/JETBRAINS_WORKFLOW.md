@@ -1,6 +1,6 @@
 # JetBrains Development Workflow
 
-**Rift Oracle — Competitive Strategy Intelligence** · v0.2 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.2 · 2026-11-30
 
 **Purpose:** a practical setup and daily workflow for the project owner, who is new to JetBrains. Repository documents, code, tests, issues and commits use English. This guide separates verified vendor/competition facts from project recommendations and completed work.
 
@@ -14,7 +14,7 @@ Related: [AGENTS.md](../AGENTS.md), [PROJECT_STATE.md](PROJECT_STATE.md), [ENGIN
 
 This is a project recommendation for the Python backend, future research work and React/TypeScript interface. One main workspace makes it easier to inspect code, run checks, debug failures and review AI changes. PyCharm supports Python work and JavaScript/TypeScript tooling; some frontend runtime/debugger features require Pro. Check the actual entitlement before relying on those features. [PyCharm TypeScript documentation](https://www.jetbrains.com/help/pycharm/running-and-debugging-typescript.html)
 
-| Tool | Plain-language role | Rift Oracle use |
+| Tool | Plain-language role | Kairon Rift use |
 |---|---|---|
 | JetBrains Toolbox | Installs and manages JetBrains applications | Install/update the selected IDE |
 | PyCharm | Editor, project navigation, run/debug and change review | Main project workspace |
@@ -77,7 +77,7 @@ First inspect:
 2. `AGENTS.md` for the file map and working rules.
 3. `docs/PROJECT_STATE.md` for completed work, current decisions and the next task.
 
-The checkout contains shared executable contracts, a FastAPI backend, a React/TypeScript client, a PostgreSQL store and the connected synthetic rehearsal. [FIRST_SLICE_API.md](FIRST_SLICE_API.md) identifies the implemented behavior and limits. Real source adapters, trained models and shared deployment authentication remain separate work.
+The checkout contains shared executable contracts, a FastAPI backend, a React/TypeScript client, a PostgreSQL store and the connected synthetic rehearsal. [FIRST_SLICE_API.md](FIRST_SLICE_API.md) identifies the implemented behavior and limits. The local GRID adapter supports bounded staging, reconstruction and a two-map observer. Model training and shared deployment authentication remain open. [Source-backed coaching](SOURCE_BACKED_COACHING.md)
 
 ### Step 4 — Enable Air for the installed IDE version
 
@@ -121,22 +121,22 @@ PyCharm's frontend debugger/runtime plugins may require Pro; if unavailable, use
 
 ## 5. A normal development task
 
-The full development check sequence currently uses the bundled PostgreSQL helper and has been verified on Linux. For a platform without that wheel, the root README provides a runtime-only external PostgreSQL path. The owner's operating system and local verification status must be recorded when observed.
+The development checks use the bundled PostgreSQL helper. WF-026 records the owner's macOS arm64 setup, and WF-048 records the local candidate checks. For platforms without the bundled wheel, the root README describes the external PostgreSQL runtime option.
 
-The sequence below is a Rift Oracle working agreement, not a vendor requirement.
+The sequence below is a Kairon Rift working agreement, not a vendor requirement.
 
 1. **Select one backlog item.** State the user-visible behavior or contract to implement and its acceptance IDs.
-2. **Give the agent a narrow reading route.** Start with AGENTS.md and current project state, then attach only the required sections/files.
+2. **Send a standalone brief.** Use the [task handoff template](DEVELOPMENT_BACKLOG.md#task-handoff-template). Each session checks the actual Git state and follows the reading route in `AGENTS.md`.
 3. **State the boundaries.** Identify allowed paths, dependencies, any API/schema change and the check that demonstrates completion.
 4. **Let the agent implement.** It should resolve routine reversible choices within the accepted architecture and surface only material unresolved decisions.
 5. **Review the diff.** Inspect changed files and behavior; request corrections where the change departs from the task or an invariant.
 6. **Run the relevant checks.** Confirm the exact command, environment and result. A written test plan is not a passed test.
-7. **Commit a coherent change in English.** Include why and what changed; keep changes reviewable.
+7. **Commit a coherent change in English when the owner authorizes it.** Include why and what changed; keep changes reviewable.
 8. **Update project state and workflow evidence.** Record completed facts and the next focused task without copying the entire chat.
 
 Air provides a code-review surface for inspecting changes and sending line notes back to an agent. Review before committing and repeat only for unresolved findings. Generated commit messages can be guided by project conventions, but must describe the actual change. [Review and commit changes](https://www.jetbrains.com/help/air/air-in-ides-review-changes.html)
 
-### Example next source-adapter and audit prompt
+### Example source-adapter task template
 
 ```text
 Read AGENTS.md, docs/PROJECT_STATE.md and the data/audit reading route.
@@ -154,7 +154,7 @@ Preserve the existing synthetic scenario and do not infer live feed access,
 real-data completeness or model quality from an adapter test.
 ```
 
-The exact backlog item and paths must be filled from the repository at task time. This prompt is a template, not evidence that the task has run.
+Before assigning this example, fill in the objective, exact authorized source paths or private URLs, required versions, scope, acceptance criteria and authorization boundaries. This prompt is a template, not evidence that the task has run.
 
 ## 6. How to use multiple agents without losing coherence
 
