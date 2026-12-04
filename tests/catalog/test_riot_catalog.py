@@ -58,6 +58,20 @@ def test_offline_app_exposes_missing_catalog_without_creating_cache(tmp_path):
     assert not cache.exists()
 
 
+def test_public_patch_reference_respects_cutoff_and_competition_scope_without_catalog(tmp_path):
+    client = TestClient(create_app("postgresql://unused", catalog_path=tmp_path / "missing"))
+    url = "/v1/catalog/patch-evidence"
+    params = {"scope": "PUBLIC_PATCH", "official_label": "26.23", "source_build": "16.23.1",
+              "mode": "SUMMONERS_RIFT", "cutoff": "2026-12-04T00:16:55Z"}
+    result = client.get(url, params=params)
+    assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
+    assert result.json()["evidence"]["after"]["cooldown_seconds_by_rank"][0] == 17
+    for changes in ({"scope": "TOURNAMENT_STAGE"}, {"cutoff": "2026-11-30T12:00:00Z"}):
+        response = client.get(url, params=params | changes)
+        assert response.status_code == 200
+        assert response.json()["status"] == "PENDING" and response.json()["evidence"] is None
+
+
 def test_refresh_and_offline_routes_keep_current_and_historical_builds_separate(tmp_path):
     from rift_oracle.adapters.riot_catalog import refresh_catalog
     cache = tmp_path / "catalog.sqlite3"

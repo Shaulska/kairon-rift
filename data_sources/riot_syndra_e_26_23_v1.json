@@ -1,0 +1,35 @@
+{
+  "evidence_id": "riot-26.23-syndra-e-r1-v1",
+  "available_at": "2026-12-04T00:16:55Z",
+  "official_label": "26.23",
+  "mode": "SUMMONERS_RIFT",
+  "tournament_id": null,
+  "stage_id": null,
+  "champion_id": "Syndra",
+  "champion_key": "134",
+  "spell_id": "SyndraE",
+  "notes": {
+    "url": "https://www.leagueoflegends.com/en-au/news/game-updates/league-of-legends-patch-26-23-notes/",
+    "content_id": "9943641e-0f5e-4aea-a3a5-7bde34e3a12d.en-au",
+    "revision": "pHSm8AweEFyFTPghG7f3NL",
+    "body_sha256": "sha256:5ad7f5f1a0eaded34175bad536ac42ae13b389daaf6cda6d36f5d7e1336ed194",
+    "published_at": "2026-11-17T19:00:00Z",
+    "observed_at": "2026-12-04T00:14:16.975891Z",
+    "previous_rank_one_seconds": 15,
+    "current_rank_one_seconds": 17
+  },
+  "before": {
+    "build": "16.22.1",
+    "url": "https://ddragon.leagueoflegends.com/cdn/16.22.1/data/en_US/champion/Syndra.json",
+    "sha256": "sha256:8ccb538d93659c3e3f6648aee20b71742b5102308d9667215d1204fffe18ecd9",
+    "observed_at": "2026-12-04T00:14:07.824746Z",
+    "cooldown_seconds_by_rank": [15, 15, 15, 15, 15]
+  },
+  "after": {
+    "build": "16.23.1",
+    "url": "https://ddragon.leagueoflegends.com/cdn/16.23.1/data/en_US/champion/Syndra.json",
+    "sha256": "sha256:4ecf0ca44ce90646650f998a55e2790fda109341d0884c0e15b5f41a0d281a4d",
+    "observed_at": "2026-12-04T00:14:07.242530Z",
+    "cooldown_seconds_by_rank": [17, 16.5, 16, 15.5, 15]
+  }
+}

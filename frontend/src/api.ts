@@ -1,4 +1,4 @@
-import type { StartTimedReplay, ControlTimedReplay, TimedReplayView } from "../../contracts/generated/http";
+import type { StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 
 export class ApiError extends Error {
@@ -97,6 +97,13 @@ export const replayApi = {
 };
 
 export const api = {
+  publicPatchEvidence: (signal: AbortSignal): Promise<PatchLookup> => {
+    const params = new URLSearchParams({
+      scope: "PUBLIC_PATCH", official_label: "26.23", source_build: "16.23.1",
+      mode: "SUMMONERS_RIFT", cutoff: new Date().toISOString(),
+    });
+    return requestData(`/v1/catalog/patch-evidence?${params}`, undefined, signal);
+  },
   load: (id: string) =>
     request(`/v1/workspaces/${encodeURIComponent(id)}/snapshot`),
   create: (fixtureId: string) =>

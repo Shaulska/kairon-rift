@@ -88,12 +88,11 @@ export type VisibilityMask = string;
 export type ChampionUniverse = [string, ...string[]];
 export type CurrentMapUnique = boolean;
 export type DisabledChampions = string[];
-/**
- * @minItems 1
- */
-export type DraftOrder = [DraftStep, ...DraftStep[]];
+export type DraftOrder = [DraftStep, ...DraftStep[]] | [PriorityDraftStep, ...PriorityDraftStep[]];
 export type Kind1 = 'PICK' | 'BAN';
 export type TeamId1 = string;
+export type Kind2 = 'PICK' | 'BAN';
+export type Priority = 'FIRST' | 'SECOND';
 export type EffectiveScope = string;
 export type EngineSchemaVersion = '1.0';
 export type HistoryBanScope = 'NONE' | 'OWN_TEAM' | 'BOTH_TEAMS';
@@ -168,7 +167,7 @@ export type RuleId = string | null;
 export type CandidateActions = CandidateAction[];
 export type EvidenceIds3 = string[];
 export type Goal1 = string;
-export type Kind2 = 'OBSERVATION' | 'CHECK' | 'ACTION_OPTION' | 'PLAN_REVISION';
+export type Kind3 = 'OBSERVATION' | 'CHECK' | 'ACTION_OPTION' | 'PLAN_REVISION';
 export type Lifecycle1 = 'PROPOSED' | 'ACTIVE' | 'SUPERSEDED' | 'EXPIRED' | 'REVOKED';
 export type Limitations = string[];
 export type ModelResultIds1 = string[];
@@ -190,9 +189,9 @@ export type WithdrawalReason = string | null;
 export type Assumptions1 = string[];
 export type Estimate =
   (ProbabilityEstimate | CategoricalEstimate | TimeQuantileEstimate | DescriptiveEstimate) | null;
-export type Kind3 = 'PROBABILITY';
+export type Kind4 = 'PROBABILITY';
 export type Value1 = number;
-export type Kind4 = 'CATEGORICAL_DISTRIBUTION';
+export type Kind5 = 'CATEGORICAL_DISTRIBUTION';
 export type TruncatedMass = number;
 /**
  * @minItems 1
@@ -200,12 +199,12 @@ export type TruncatedMass = number;
 export type Values = [CategoryProbability, ...CategoryProbability[]];
 export type Label2 = string;
 export type Probability = number;
-export type Kind5 = 'TIME_QUANTILE';
+export type Kind6 = 'TIME_QUANTILE';
 export type Quantile = number;
 export type ReferenceEvent = string;
 export type Unit = 'ms';
 export type Value2 = number;
-export type Kind6 = 'DESCRIPTIVE_VALUE';
+export type Kind7 = 'DESCRIPTIVE_VALUE';
 export type Unit1 = string;
 export type Value3 = number;
 export type EstimateKind =
@@ -352,6 +351,10 @@ export interface DraftStep {
   kind: Kind1;
   team_id: TeamId1;
 }
+export interface PriorityDraftStep {
+  kind: Kind2;
+  priority: Priority;
+}
 export interface RuleSource {
   content_hash: ContentHash;
   reference: Reference;
@@ -424,7 +427,7 @@ export interface Recommendation {
   context_ref?: ContextReference | null;
   evidence_ids: EvidenceIds3;
   goal: Goal1;
-  kind: Kind2;
+  kind: Kind3;
   lifecycle: Lifecycle1;
   limitations: Limitations;
   model_result_ids: ModelResultIds1;
@@ -482,11 +485,11 @@ export interface ModelResult {
   validity: Validity;
 }
 export interface ProbabilityEstimate {
-  kind: Kind3;
+  kind: Kind4;
   value: Value1;
 }
 export interface CategoricalEstimate {
-  kind: Kind4;
+  kind: Kind5;
   truncated_mass: TruncatedMass;
   values: Values;
 }
@@ -495,14 +498,14 @@ export interface CategoryProbability {
   probability: Probability;
 }
 export interface TimeQuantileEstimate {
-  kind: Kind5;
+  kind: Kind6;
   quantile: Quantile;
   reference_event: ReferenceEvent;
   unit: Unit;
   value: Value2;
 }
 export interface DescriptiveEstimate {
-  kind: Kind6;
+  kind: Kind7;
   unit: Unit1;
   value: Value3;
 }

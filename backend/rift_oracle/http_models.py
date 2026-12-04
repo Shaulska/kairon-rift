@@ -6,11 +6,12 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from rift_contracts.models import (
-    Contract, ContextReference, DecisionContext, Identifier, ModelResult,
+    Contract, ContextReference, DecisionContext, Identifier, MapSelection, ModelResult,
     MissingReason, NonNegativeInt, PlanRevision, PositiveInt, Recommendation, Timestamp, TimingWindow,
 )
 
 from .assessment_models import AssessmentOperation, AssessmentView, RevisionComparison
+from .patch_crosswalk import PatchLookup
 from .series_projection_models import LaterMapMeta, SeriesProjection
 
 
@@ -76,6 +77,7 @@ class TeamView(Contract):
 
 
 class CompletedMapView(Contract):
+    selection: MapSelection | None = None
     map_id: Identifier
     game_no: PositiveInt
     winner_team_id: Identifier
@@ -121,6 +123,7 @@ class ChampionView(Contract):
 
 
 class DraftView(Contract):
+    selection: MapSelection | None = None
     draft_id: Identifier
     draft_version: NonNegativeInt
     locked: bool
@@ -395,6 +398,6 @@ class DelayedSeriesView(Contract):
 HTTP_CONTRACTS = {model.__name__: model for model in (
     CreateWorkspaceRequest, WorkspaceCommand, AssessPlanRequest, DraftActionRequest, DraftLockRequest,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
-    WorkspaceSnapshot, FixtureMetadata, CatalogView, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
+    WorkspaceSnapshot, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,
 )}

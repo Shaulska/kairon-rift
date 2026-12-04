@@ -2,7 +2,7 @@
 
 **Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
 
-**Updated:** 2026-12-03 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-04 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
 
@@ -79,7 +79,13 @@ The owner accepted the local v0.11 stage 3 and 4 rehearsal on 2026-12-03 after W
 
 The owner subsequently authorized commit, push and merge into private `main`. Commit `3e5aa5f6fe33a1ebb2e01b78c505ddd1e86f0322` publishes the accepted application and evidence through WF-064. All seven project gates, both Chromium modes and eight historical prefix comparisons passed on this version. [Publication checkpoint · WF-065](../AI_WORKFLOW_LOG.md#wf-065--private-publication-of-the-accepted-series-rehearsal) · [PR #6 and merge record](https://github.com/Shaulska/kairon-rift/pull/6)
 
-The local specifications include the newer Drive First Selection revision. The implemented fixed-order profiles cover the v0.11 brief. The next engineering task is the separately specified Red-first and unresolved-order coverage, PA35 and FR22–FR24. Coach decision quality (H06), pro cohort applicability, and independent milestone review remain open. The WF-061 mirror pause is still in effect.
+### First Selection and patch evidence · WF-067–WF-068
+
+WF-067 ties the fictional C07 assessment and window to the same validated timing. WF-068 implements synthetic First Selection with stable team identity, independent map side and draft priority, and a pending state when priority is unknown. FR22–FR24 and the synthetic PA35 cases exercise the real draft commands and the color-swapped cohort calculation. [Rehearsal](FIRST_SLICE_API.md#first-selection-rehearsal)
+
+The preparation catalog shows one verified public mechanic. Syndra's rank-one E base cooldown changed from 15 to 17 seconds across Data Dragon builds 16.22.1 and 16.23.1. The lookup retains the notes revision, evidence cutoff and unknown tournament assignment. [Reviewed patch crosswalk](PATCH_CROSSWALK.md)
+
+The pinned professional segment contains 29 valid completed maps across two metadata patch labels. Only two maps on one patch have admitted draft order, and the selected feeds supply no admitted role at pick time. The next data task is to admit ordered drafts and contemporaneous role evidence on both patches before estimating a professional Blind Pick %. H06, independent milestone review and the WF-061 Drive pause remain open. [Cohort coverage and reproduction](DRAFT_COHORT_COMPARISON.md)
 
 ## Unresolved external inputs
 

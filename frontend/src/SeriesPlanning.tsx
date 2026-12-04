@@ -30,6 +30,10 @@ export function SeriesPlanning({ state, championFor, nameFor }: {
               <p>If {nameFor(game.assumed_winner_team_id)} wins · {championFor(projection.fallback_pick_id)} · {reservation[game.fallback_status]}</p>
               <details className="planning-details"><summary>Reach conditions, picks and pools</summary>
                 <p>Reachable starting scores · {game.reachable_scores.map(score).join(" or ")}</p>
+                {game.selection?.basis === "SYNTHETIC_FIRST_SELECTION" && <p>
+                  Assumed first pick · {game.selection.first_pick_team_id ? nameFor(game.selection.first_pick_team_id) : "Unknown"}
+                  {" · Red side · "}{game.selection.red_team_id ? nameFor(game.selection.red_team_id) : "Unknown"}
+                </p>}
                 {projection.team_ids.map(team => <div key={team} className="path-team">
                   <h4>{nameFor(team)}</h4>
                   <p>Assumed picks · {game.picks_by_team[team].map(championFor).join(", ")}</p>

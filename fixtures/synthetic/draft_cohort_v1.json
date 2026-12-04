@@ -1,0 +1,56 @@
+{
+  "source_id": "fictional-role-comparison-v1",
+  "segment": "fictional-training-segment",
+  "ruleset": "fictional-prefix-drill-v1",
+  "patches": ["fixture-1", "fixture-2"],
+  "teams": ["A", "B"],
+  "role": "MID",
+  "cutoff": "2026-12-03T00:00:00Z",
+  "pregame_roles": {"C01": ["TOP"], "C02": ["MID"], "C03": ["MID", "TOP"], "C07": ["MID"]},
+  "prefixes": {
+    "later-blind": {
+      "actions": [[1, "ban", "B", "C99"], [2, "pick", "A", "C01"], [3, "pick", "B", "C07"]],
+      "role_updates": [{"after_slot": 3, "champion": "C01", "roles": ["MID"]}]
+    },
+    "later-revealed": {
+      "actions": [[1, "ban", "A", "C99"], [2, "pick", "B", "C02"], [3, "pick", "A", "C07"]]
+    },
+    "opening-blind": {
+      "actions": [[1, "ban", "B", "C99"], [2, "pick", "A", "C07"], [3, "pick", "B", "C02"]]
+    },
+    "opponent-flex": {
+      "actions": [[1, "ban", "B", "C99"], [2, "pick", "A", "C03"], [3, "pick", "B", "C07"]]
+    },
+    "opponent-role-late": {
+      "actions": [[1, "ban", "B", "C99"], [2, "pick", "A", "C04"], [3, "pick", "B", "C07"]],
+      "role_updates": [{"after_slot": 3, "champion": "C04", "roles": ["MID"]}]
+    },
+    "missing-opening": {
+      "actions": [[2, "pick", "A", "C07"]]
+    },
+    "first-team-revealed": {
+      "actions": [[1, "ban", "B", "C99"], [2, "pick", "A", "C01"], [3, "pick", "B", "C02"], [4, "pick", "A", "C07"]]
+    },
+    "own-flex": {
+      "actions": [[1, "ban", "A", "C99"], [2, "pick", "B", "C02"], [3, "pick", "A", "C07"]],
+      "role_updates": [{"after_slot": 2, "champion": "C07", "roles": ["MID", "TOP"]}]
+    },
+    "other-role": {
+      "actions": [[1, "ban", "B", "C99"], [2, "pick", "A", "C07"]],
+      "role_updates": [{"after_slot": 1, "champion": "C07", "roles": ["TOP"]}]
+    }
+  },
+  "maps": [
+    {"id":"old-1","patch":"fixture-1","played_on":"2026-11-20","available_at":"2026-11-20T10:00:00Z","blue":"A","prefix":"later-blind"},
+    {"id":"old-2","patch":"fixture-1","played_on":"2026-11-21","available_at":"2026-11-21T10:00:00Z","blue":"B","prefix":"later-blind"},
+    {"id":"old-3","patch":"fixture-1","played_on":"2026-11-22","available_at":"2026-11-22T10:00:00Z","blue":"A","prefix":"later-revealed"},
+    {"id":"old-4","patch":"fixture-1","played_on":"2026-11-23","available_at":"2026-11-23T10:00:00Z","blue":"B","prefix":"opening-blind"},
+    {"id":"new-1","patch":"fixture-2","played_on":"2026-11-27","available_at":"2026-11-27T10:00:00Z","blue":"B","prefix":"opponent-flex"},
+    {"id":"new-2","patch":"fixture-2","played_on":"2026-11-28","available_at":"2026-11-28T10:00:00Z","blue":"A","prefix":"opponent-role-late"},
+    {"id":"new-3","patch":"fixture-2","played_on":"2026-11-29","available_at":"2026-11-29T10:00:00Z","blue":"A","prefix":"missing-opening"},
+    {"id":"new-4","patch":"fixture-2","played_on":"2026-11-30","available_at":"2026-11-30T10:00:00Z","blue":"B","prefix":"first-team-revealed"},
+    {"id":"new-5","patch":"fixture-2","played_on":"2026-12-01","available_at":"2026-12-01T10:00:00Z","blue":"A","prefix":"own-flex"},
+    {"id":"new-6","patch":"fixture-2","played_on":"2026-12-02","available_at":"2026-12-02T10:00:00Z","blue":"B","prefix":"other-role"},
+    {"id":"late","patch":"fixture-1","played_on":"2026-11-20","available_at":"2026-12-05T10:00:00Z","blue":"B","prefix":"later-blind"}
+  ]
+}

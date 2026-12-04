@@ -51,6 +51,14 @@ class ContractTests(unittest.TestCase):
         equivalent["history_cutoff"] = "2026-11-30T14:00:00+02:00"
         self.assertEqual(DecisionContext.model_validate(original).model_dump(), DecisionContext.model_validate(equivalent).model_dump())
 
+    def test_ruleset_wire_order_requires_nonempty_actors_in_one_addressing_mode(self) -> None:
+        payload = self.fixture("Ruleset")
+        validator = Draft202012Validator(json.loads((ROOT / "contracts/generated/Ruleset.schema.json").read_text()))
+        for order in ([], [{"priority": "FIRST", "kind": "BAN"}, {"team_id": "team-a", "kind": "PICK"}]):
+            with self.subTest(order=order):
+                self.assertFalse(validator.is_valid({**payload, "draft_order": order}))
+        self.assertTrue(validator.is_valid({**payload, "draft_order": [{"kind": "PICK", "priority": "FIRST"}]}))
+
     def test_zero_is_a_known_value_and_null_requires_reason(self) -> None:
         original = self.fixture("DecisionContext")
         original["cursor_game_ms"] = 0

@@ -13,6 +13,64 @@ async function enterIntent(page) {
   await page.getByRole('button', { name: 'Compare legal branches' }).click();
 }
 
+async function checkFirstSelection({ browser, base, expect, artifacts, checks }) {
+  for (const resolved of [true, false]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    try {
+      await page.goto(base);
+      const fixture = resolved ? 'rehearsal-first-selection-bo3' : 'rehearsal-first-selection-unresolved';
+      const scenario = page.getByLabel('Rehearsal scenario');
+      await expect(scenario.locator(`option[value="${fixture}"]`)).toHaveCount(1);
+      await scenario.selectOption(fixture);
+      await page.getByRole('button', { name: 'Create synthetic series' }).click();
+      const board = page.getByRole('region', { name: 'Confirmed draft' });
+      if (!resolved) {
+        await expect(board.getByRole('heading', { name: 'Draft priority unknown' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Fill legal fixture draft' })).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Confirm action' })).toBeDisabled();
+        await expect(page.getByRole('region', { name: 'Champion pool' })).toContainText('64 available');
+        await page.getByRole('button', { name: 'Strategy plan' }).click();
+        await expect(page.getByRole('region', { name: 'Coach plan' })).toContainText('Draft priority unknown');
+        await expect(page.getByRole('button', { name: 'Compare legal branches' })).toHaveCount(0);
+        await page.getByRole('button', { name: 'Choose rehearsal' }).click();
+        const unknownSide = 'rehearsal-first-selection-unknown-side';
+        await expect(scenario.locator(`option[value="${unknownSide}"]`)).toHaveCount(1);
+        await scenario.selectOption(unknownSide);
+        await page.getByRole('button', { name: 'Create synthetic series' }).click();
+        await expect(board.getByRole('region', { name: 'Ember rail' })).toContainText('Map side unknown · First pick');
+        await expect(board.getByRole('heading', { name: 'Ember to ban' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Fill legal fixture draft' })).toBeEnabled();
+        await enterIntent(page);
+        await expect(page.getByRole('region', { name: 'Legal draft branches' }).getByRole('article')).toHaveCount(2);
+        continue;
+      }
+      const red = board.getByRole('region', { name: 'Red rail' });
+      await expect(red).toContainText('Ember');
+      await expect(red).toContainText('Red side · First pick');
+      await expect(board.getByRole('region', { name: 'Blue rail' })).toContainText('Blue side · Second pick');
+      await expect(board.getByRole('heading', { name: 'Ember to ban' })).toBeVisible();
+      await board.scrollIntoViewIfNeeded();
+      await board.screenshot({ path: path.join(artifacts, 'first-selection-desktop.png') });
+      await page.getByRole('button', { name: 'Fill legal fixture draft' }).click();
+      await page.getByRole('button', { name: 'Lock draft' }).click();
+      await page.getByRole('button', { name: 'Activate plan', exact: true }).click();
+      await page.getByRole('button', { name: 'Seek to 20:01' }).click();
+      await page.getByRole('button', { name: 'Confirm result & review' }).click();
+      await page.getByRole('button', { name: 'Prepare map 2' }).click();
+      await expect(red).toContainText('Aurora');
+      await expect(red).toContainText('Red side · First pick');
+      await expect(board.getByRole('heading', { name: 'Aurora to ban' })).toBeVisible();
+      await page.getByRole('button', { name: 'Dark theme' }).click();
+      await page.setViewportSize({ width: 360, height: 860 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await board.screenshot({ path: path.join(artifacts, 'first-selection-map2-mobile.png') });
+    } finally {
+      await page.close();
+    }
+  }
+  checks.push('First Selection shows Red first, carries team identities through a side swap, and blocks drafts with unknown priority');
+}
+
 async function checkPlanningLayout(page, expect, artifacts) {
   const comparison = page.getByRole('region', { name: 'Legal draft branches' });
   const disclosure = comparison.getByText('Scouting sample, filters and patch source', { exact: true });
@@ -43,6 +101,7 @@ async function checkPlanningLayout(page, expect, artifacts) {
 
 /** Exercise normal coach writes, conditional score paths, cumulative pools and terminal review. */
 export async function checkSeriesPlanning({ browser, base, expect, artifacts, checks }) {
+  await checkFirstSelection({ browser, base, expect, artifacts, checks });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
   const errors = [];

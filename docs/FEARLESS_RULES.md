@@ -312,9 +312,11 @@ Under OWN_TEAM before Game 2, BLUE_TEAM cannot select C01, but historical restri
 | FR19 | Reach game 3 in best-of-three and games 4–5 in best-of-five | Derive reachability from the confirmed score and check per-team carryover at each step | NOT_RUN |
 | FR20 | Either team reaches the configured win target, including a sweep | Close the series, create no further actual draft and make repeated confirmation idempotent | NOT_RUN |
 | FR21 | Alternative draft or result changes the late-game pool | Keep hypothetical picks and results in their own branch and invalidate stale continuations after a confirmed transition | NOT_RUN |
-| FR22 | A confirmed Red-side team has first pick in a First Selection profile | Validate the phase against the assigned actor and reject the Blue team acting in its place | NOT_RUN |
-| FR23 | A team changes map side and draft priority after a confirmed map | Keep prior pick restrictions attached to the same stable team or both teams under the selected rules and resolve the new draft order independently | NOT_RUN |
-| FR24 | Draft priority is unresolved, or an explicit legacy profile applies | Report a missing assignment when evidence is insufficient. Use a fixed mapping only inside the applicable verified or explicitly synthetic profile | NOT_RUN |
+| FR22 | A confirmed Red-side team has first pick in a First Selection profile | Validate the phase against the assigned actor and reject the Blue team acting in its place | PASS, synthetic WF-068 |
+| FR23 | A team changes map side and draft priority after a confirmed map | Keep prior pick restrictions attached to the same stable team or both teams under the selected rules and resolve the new draft order independently | PASS, synthetic global Fearless WF-068 |
+| FR24 | Draft priority is unresolved, or an explicit legacy profile applies | Report a missing assignment when evidence is insufficient. Use a fixed mapping only inside the applicable verified or explicitly synthetic profile | PASS, synthetic WF-068 |
+
+The [First Selection scenarios](FIRST_SLICE_API.md#first-selection-rehearsal) and [regression tests](../tests/backend/test_first_selection.py) reproduce these three results. Official tournament verification remains open.
 
 ### 9.4. Remake Fixture
 

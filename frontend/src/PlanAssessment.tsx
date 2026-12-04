@@ -78,6 +78,12 @@ export function PlanAssessment({ state, disabled, submit, championFor, nameFor }
   const assessment = state.assessment;
   const canAssess = state.stage === "DRAFT" && !state.draft.actions.length;
   if (!canAssess && !assessment) return null;
+  if (!assessment && state.draft.selection?.missing_reason === "DRAFT_PRIORITY_UNRESOLVED") return (
+    <section className="panel planning-panel" aria-label="Coach plan">
+      <h2>Draft priority unknown</h2>
+      <p>Comparing legal branches requires a confirmed draft order. Choose a rehearsal with an assigned first pick to compare plans.</p>
+    </section>
+  );
   if (!assessment) return <section className="panel planning-panel" aria-label="Coach plan">
     <p className="section-kicker">Map {state.series.game_no} · Before the draft</p>
     <h2>Assess a series plan</h2>

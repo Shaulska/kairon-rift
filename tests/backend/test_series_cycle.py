@@ -92,6 +92,7 @@ def test_legacy_workspace_keeps_its_context_and_original_creation_receipt(client
         old.pop(name)
     for name in ("fixture_id", "max_games", "reachable_games"):
         old["series"].pop(name)
+    old["draft"].pop("selection")
     store = client.app.state.store
     with store.connect() as connection:
         connection.execute("UPDATE rift_workspaces SET state = state - 'fixture_id' WHERE workspace_id = %s",

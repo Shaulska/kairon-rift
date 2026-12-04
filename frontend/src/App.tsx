@@ -769,6 +769,11 @@ function Welcome({ busy, onCreate, onReturn }: { busy: boolean; onCreate: (fixtu
           <label className="planning-field">Rehearsal scenario
             <select value={fixtureId} onChange={event => setFixtureId(event.target.value)}>
               <option value="connected-two-map-v1">Original two-map rehearsal</option>
+              <optgroup label="First Selection · Best of 3">
+                <option value="rehearsal-first-selection-bo3">First Selection · Red picks first</option>
+                <option value="rehearsal-first-selection-unresolved">First Selection · Draft priority unknown</option>
+                <option value="rehearsal-first-selection-unknown-side">First Selection · Map sides unknown</option>
+              </optgroup>
               {([["bo3", 3, "abc"], ["bo5", 5, "abcdef"]] as const).map(([format, maps, variants]) =>
                 <optgroup key={format} label={`Best of ${maps}`}>
                   {[...variants].map(id => <option key={id} value={`rehearsal-${format}-${id}`}>Best of {maps} · Scenario {id.toUpperCase()}</option>)}
