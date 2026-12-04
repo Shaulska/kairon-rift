@@ -87,6 +87,8 @@ The preparation catalog shows one verified public mechanic. Syndra's rank-one E 
 
 The pinned professional segment contains 29 valid completed maps across two metadata patch labels. Only two maps on one patch have admitted draft order, and the selected feeds supply no admitted role at pick time. The next data task is to admit ordered drafts and contemporaneous role evidence on both patches before estimating a professional Blind Pick %. H06, independent milestone review and the WF-061 Drive pause remain open. [Cohort coverage and reproduction](DRAFT_COHORT_COMPARISON.md)
 
+The owner authorized private publication and merge. Commit `2ae9202b080e1927af6fc56a102f8b44b6745fcd` contains the 45-path implementation and verification checkpoint. GitHub retains the integration record in [PR #8](https://github.com/Shaulska/kairon-rift/pull/8).
+
 ## Unresolved external inputs
 
 - Owner entitlement status remains unverified. WF-026 records the observed local IDE and OS.
