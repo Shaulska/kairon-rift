@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-04
-**Log version:** 0.51 (WF-069 PR 8 audit corrections)
+**Log version:** 0.52 (WF-070 private publication of the PR 8 corrections)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -882,6 +882,14 @@ On 2026-12-04 Codex applied the owner's two-pass remediation brief to clean loca
 
 **Decision and limits.** The local rehearsal passed the owner's technical recheck for an unscripted demonstration and the dropped-response recovery scenario. H06 coach effectiveness and workflow savings are `NOT_MEASURED`. Screen-reader user testing and the advisory visual detector were `NOT_RUN`. The owner can now walk through the local rehearsal and separately decide on commit, push and merge. The WF-061 Drive pause remains in effect.
 
+### WF-070 — Private publication of the PR 8 corrections
+
+On 2026-12-04 the owner authorized commit, push and merge of the WF-069 audit corrections. Codex verified private repository `Shaulska/kairon-rift`, default branch `main` and remote base `a53a4fcf0d3effef9c0b2e2ad3e7084b262117b7`. The separate local checkout-directory documentation commit `afebf90c113b35d6f4dc1b36211208d286321af4` stays in local history. Codex created `fix/pr8-coaching-decisions` from the remote base and compared all 22 indexed files byte for byte with the working files.
+
+Implementation commit `744d9d31b8982070f701dcfaf24b57ad87a682d8` has tree `5b4b4ce6edcd2f54a97a3f0294675dd0c615801c`. The publication gate on the PR base passed all seven checks, including 360 Python tests, 37 subtests and real PostgreSQL. One Starlette/httpx deprecation warning remains. WF-069 records the two Chromium runs and the local synthetic evidence bundle. The initial GitHub readback matched the implementation SHA, base and exact set of paths. It reported a mergeable PR with no registered CI checks. [Private PR #9 and integration record](https://github.com/Shaulska/kairon-rift/pull/9)
+
+The owner authorized the local demonstration to progress to private integration. The post-merge SHA, tree comparison and local branch reconciliation belong in `artifacts/private/WF070_PR9_Merge_Receipt.json`. The next product task is the owner's walkthrough of the corrected rehearsal. Coach effectiveness and workflow savings are `NOT_MEASURED`. The existing Drive pause continues.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -986,6 +994,7 @@ The three-minute main product demo and the separate workflow story are different
 | 0.49 | 2026-12-04 | Applied the byte-verified patch handoff and reproduced the default assessment, timing, PostgreSQL and browser gates in WF-067. |
 | 0.50 | 2026-12-04 | Recorded synthetic First Selection, the reviewed public patch change and the two-patch professional coverage boundary in WF-068. |
 | 0.51 | 2026-12-04 | Recorded the two-pass PR #8 audit fixes, replay boundary and disclosure checks, browser runs and local visual evidence in WF-069. |
+| 0.52 | 2026-12-04 | Recorded owner authorization, the verified publication tree and private PR #9 in WF-070. |
 
 ## 10. Provenance of the forwarded review summary
 

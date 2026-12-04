@@ -91,9 +91,9 @@ The owner authorized private publication and merge. Commit `2ae9202b080e1927af6f
 
 ### PR #8 audit corrections · WF-069
 
-The local working tree closes audit items 01–10. A coach can start the synthetic river preparation through 09:50.000, retain a decision as the replay advances, and inspect the disclosed winner and score before confirming Fearless history. Draft comparison supports a return to manual bans, an explicit reserve for the next proposal and a read-only map review from the following draft. Workspace creation can recover after losing the committed response.
+The WF-069 implementation closes audit items 01–10. A coach can start the synthetic river preparation through 09:50.000, retain a decision as the replay advances, and inspect the disclosed winner and score before confirming Fearless history. Draft comparison supports a return to manual bans, an explicit reserve for the next proposal and a read-only map review from the following draft. Workspace creation can recover after losing the committed response.
 
-The full project gate and Chromium in default and local archive modes passed. The local demonstration can return to owner walkthrough. Commit, push and merge await a separate owner decision. [Per-finding results, commands and screenshot locations](../AI_WORKFLOW_LOG.md#wf-069--pr-8-audit-corrections-and-demonstration-recheck)
+The full project gate and Chromium in default and local archive modes passed. The local demonstration can return to owner walkthrough. The owner authorized private publication and merge. The published implementation is `744d9d31b8982070f701dcfaf24b57ad87a682d8`. [PR #9](https://github.com/Shaulska/kairon-rift/pull/9) carries the integration record. [Per-finding results, commands and screenshot locations](../AI_WORKFLOW_LOG.md#wf-069--pr-8-audit-corrections-and-demonstration-recheck)
 
 ## Unresolved external inputs
 
