@@ -137,7 +137,8 @@
         "operation": {
           "enum": [
             "ASSESS",
-            "SELECT"
+            "SELECT",
+            "MANUAL_DRAFT"
           ],
           "title": "Operation",
           "type": "string"
@@ -309,6 +310,11 @@
           },
           "title": "Limitations",
           "type": "array"
+        },
+        "manual_draft": {
+          "default": false,
+          "title": "Manual Draft",
+          "type": "boolean"
         },
         "patch": {
           "$ref": "#/$defs/PatchDependency"
@@ -2439,6 +2445,62 @@
       "title": "NextCheck",
       "type": "object"
     },
+    "NextMapRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "reserve_pick": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reserve Pick"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key"
+      ],
+      "title": "NextMapRequest",
+      "type": "object"
+    },
     "ObservedBoolean": {
       "additionalProperties": false,
       "properties": {
@@ -2645,6 +2707,73 @@
         "source_id"
       ],
       "title": "OpponentTendency",
+      "type": "object"
+    },
+    "OutcomePreview": {
+      "additionalProperties": false,
+      "properties": {
+        "available_game_ms": {
+          "minimum": 0,
+          "title": "Available Game Ms",
+          "type": "integer"
+        },
+        "current_scores": {
+          "patternProperties": {
+            "^[A-Za-z0-9][A-Za-z0-9._:-]*$": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 160,
+            "minLength": 1
+          },
+          "title": "Current Scores",
+          "type": "object"
+        },
+        "event_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "projected_scores": {
+          "patternProperties": {
+            "^[A-Za-z0-9][A-Za-z0-9._:-]*$": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 160,
+            "minLength": 1
+          },
+          "title": "Projected Scores",
+          "type": "object"
+        },
+        "winner_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Winner Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_no",
+        "winner_team_id",
+        "event_id",
+        "available_game_ms",
+        "current_scores",
+        "projected_scores"
+      ],
+      "title": "OutcomePreview",
       "type": "object"
     },
     "PatchDependency": {
@@ -3847,6 +3976,21 @@
           "title": "Lifecycle",
           "type": "string"
         },
+        "opportunity_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opportunity Id"
+        },
         "reason_codes": {
           "items": {
             "type": "string"
@@ -4033,6 +4177,17 @@
           "title": "Outcome Available",
           "type": "boolean"
         },
+        "outcome_preview": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OutcomePreview"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "revealed_events": {
           "items": {
             "$ref": "#/$defs/RevealedEventView"
@@ -4058,6 +4213,192 @@
         "outcome_available"
       ],
       "title": "ReplayView",
+      "type": "object"
+    },
+    "ReplayWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "clock_basis": {
+          "enum": [
+            "GAME",
+            "WALL",
+            "CONTEXT"
+          ],
+          "title": "Clock Basis",
+          "type": "string"
+        },
+        "closing_conditions": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "title": "Closing Conditions",
+          "type": "array"
+        },
+        "earliest_game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Earliest Game Ms"
+        },
+        "evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "expiry_condition": {
+          "minLength": 1,
+          "title": "Expiry Condition",
+          "type": "string"
+        },
+        "fallback": {
+          "minLength": 1,
+          "title": "Fallback",
+          "type": "string"
+        },
+        "goal": {
+          "minLength": 1,
+          "title": "Goal",
+          "type": "string"
+        },
+        "latest_game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latest Game Ms"
+        },
+        "latest_start_game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Start Game Ms"
+        },
+        "missing_reasons": {
+          "additionalProperties": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Missing Reasons",
+          "type": "object"
+        },
+        "next_check": {
+          "$ref": "#/$defs/NextCheck"
+        },
+        "opening_conditions": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "title": "Opening Conditions",
+          "type": "array"
+        },
+        "origin_context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "plan_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "plan_version": {
+          "minimum": 1,
+          "title": "Plan Version",
+          "type": "integer"
+        },
+        "preparation_lead_time": {
+          "minimum": 0,
+          "title": "Preparation Lead Time",
+          "type": "integer"
+        },
+        "prerequisites": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "NOT_STARTED",
+            "OPEN",
+            "CLOSED",
+            "INVALIDATED",
+            "UNKNOWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "status_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status Reason"
+        },
+        "window_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Window Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "window_id",
+        "plan_id",
+        "plan_version",
+        "origin_context_ref",
+        "clock_basis",
+        "goal",
+        "opening_conditions",
+        "closing_conditions",
+        "prerequisites",
+        "preparation_lead_time",
+        "earliest_game_ms",
+        "latest_game_ms",
+        "expiry_condition",
+        "next_check",
+        "fallback",
+        "evidence_ids",
+        "status",
+        "missing_reasons"
+      ],
+      "title": "ReplayWindow",
       "type": "object"
     },
     "RetrospectiveFrame": {
@@ -4416,7 +4757,8 @@
         "basis": {
           "enum": [
             "CONFIRMED_HISTORY",
-            "COACH_EDIT"
+            "COACH_EDIT",
+            "AVAILABLE_CANDIDATE"
           ],
           "title": "Basis",
           "type": "string"
@@ -4520,6 +4862,16 @@
           ],
           "default": null,
           "title": "Selected Pick"
+        },
+        "spent_evidence_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Spent Evidence Ids",
+          "type": "array"
         }
       },
       "required": [
@@ -5144,167 +5496,6 @@
       "title": "TimedReplayView",
       "type": "object"
     },
-    "TimingWindow": {
-      "additionalProperties": false,
-      "properties": {
-        "clock_basis": {
-          "enum": [
-            "GAME",
-            "WALL",
-            "CONTEXT"
-          ],
-          "title": "Clock Basis",
-          "type": "string"
-        },
-        "closing_conditions": {
-          "items": {
-            "$ref": "#/$defs/Condition"
-          },
-          "title": "Closing Conditions",
-          "type": "array"
-        },
-        "earliest_game_ms": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Earliest Game Ms"
-        },
-        "evidence_ids": {
-          "items": {
-            "maxLength": 160,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
-            "type": "string"
-          },
-          "title": "Evidence Ids",
-          "type": "array"
-        },
-        "expiry_condition": {
-          "minLength": 1,
-          "title": "Expiry Condition",
-          "type": "string"
-        },
-        "fallback": {
-          "minLength": 1,
-          "title": "Fallback",
-          "type": "string"
-        },
-        "goal": {
-          "minLength": 1,
-          "title": "Goal",
-          "type": "string"
-        },
-        "latest_game_ms": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Latest Game Ms"
-        },
-        "missing_reasons": {
-          "additionalProperties": {
-            "pattern": "^[A-Z][A-Z0-9_]*$",
-            "type": "string"
-          },
-          "title": "Missing Reasons",
-          "type": "object"
-        },
-        "next_check": {
-          "$ref": "#/$defs/NextCheck"
-        },
-        "opening_conditions": {
-          "items": {
-            "$ref": "#/$defs/Condition"
-          },
-          "title": "Opening Conditions",
-          "type": "array"
-        },
-        "origin_context_ref": {
-          "$ref": "#/$defs/ContextReference"
-        },
-        "plan_id": {
-          "maxLength": 160,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
-          "title": "Plan Id",
-          "type": "string"
-        },
-        "plan_version": {
-          "minimum": 1,
-          "title": "Plan Version",
-          "type": "integer"
-        },
-        "preparation_lead_time": {
-          "minimum": 0,
-          "title": "Preparation Lead Time",
-          "type": "integer"
-        },
-        "prerequisites": {
-          "items": {
-            "$ref": "#/$defs/Condition"
-          },
-          "title": "Prerequisites",
-          "type": "array"
-        },
-        "schema_version": {
-          "const": "1.0",
-          "title": "Schema Version",
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "NOT_STARTED",
-            "OPEN",
-            "CLOSED",
-            "INVALIDATED",
-            "UNKNOWN"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "window_id": {
-          "maxLength": 160,
-          "minLength": 1,
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
-          "title": "Window Id",
-          "type": "string"
-        }
-      },
-      "required": [
-        "schema_version",
-        "window_id",
-        "plan_id",
-        "plan_version",
-        "origin_context_ref",
-        "clock_basis",
-        "goal",
-        "opening_conditions",
-        "closing_conditions",
-        "prerequisites",
-        "preparation_lead_time",
-        "earliest_game_ms",
-        "latest_game_ms",
-        "expiry_condition",
-        "next_check",
-        "fallback",
-        "evidence_ids",
-        "status",
-        "missing_reasons"
-      ],
-      "title": "TimingWindow",
-      "type": "object"
-    },
     "Uncertainty": {
       "additionalProperties": false,
       "properties": {
@@ -5594,7 +5785,7 @@
         "timing_window": {
           "anyOf": [
             {
-              "$ref": "#/$defs/TimingWindow"
+              "$ref": "#/$defs/ReplayWindow"
             },
             {
               "type": "null"
@@ -5638,6 +5829,9 @@
     },
     {
       "$ref": "#/$defs/WorkspaceCommand"
+    },
+    {
+      "$ref": "#/$defs/NextMapRequest"
     },
     {
       "$ref": "#/$defs/AssessPlanRequest"

@@ -342,7 +342,7 @@ export function DraftWorkspace({
   const { draft } = state;
   const next = draft.next_action;
   const unresolved = draft.selection?.missing_reason === "DRAFT_PRIORITY_UNRESOLVED";
-  const needsBranch = Boolean(state.assessment && !state.assessment.selected_branch_id && state.stage === "DRAFT");
+  const needsBranch = Boolean(state.assessment && !state.assessment.manual_draft && !state.assessment.selected_branch_id && state.stage === "DRAFT");
   const needle = query.trim().toLowerCase();
   const matches = draft.pool.filter(
     (champion) =>

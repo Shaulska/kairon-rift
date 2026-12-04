@@ -96,6 +96,8 @@ export const replayApi = {
     requestData(replayPath + "/" + encodeURIComponent(id), { command }),
 };
 
+export type CreateSeriesBody = { schema_version: "1.0"; idempotency_key: string; fixture_id: string };
+
 export const api = {
   publicPatchEvidence: (signal: AbortSignal): Promise<PatchLookup> => {
     const params = new URLSearchParams({
@@ -104,14 +106,11 @@ export const api = {
     });
     return requestData(`/v1/catalog/patch-evidence?${params}`, undefined, signal);
   },
+  review: (workspace: string, map: string) =>
+    request(`/v1/workspaces/${encodeURIComponent(workspace)}/reviews/${encodeURIComponent(map)}`),
   load: (id: string) =>
     request(`/v1/workspaces/${encodeURIComponent(id)}/snapshot`),
-  create: (fixtureId: string) =>
-    request("/v1/workspaces", {
-      schema_version: "1.0",
-      idempotency_key: crypto.randomUUID(),
-      fixture_id: fixtureId,
-    }),
+  create: (body: CreateSeriesBody) => request("/v1/workspaces", body),
   command: (
     state: WorkspaceSnapshot,
     path: string,

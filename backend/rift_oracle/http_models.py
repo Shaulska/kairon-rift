@@ -29,6 +29,10 @@ class WorkspaceCommand(Contract):
     idempotency_key: Identifier
 
 
+class NextMapRequest(WorkspaceCommand):
+    reserve_pick: Identifier | None = None
+
+
 class AssessPlanRequest(WorkspaceCommand, AssessmentOperation):
     pass
 
@@ -168,7 +172,22 @@ class RevealedEventView(Contract):
     label: str
 
 
+class OutcomePreview(Contract):
+    game_no: PositiveInt
+    winner_team_id: Identifier
+    event_id: Identifier
+    available_game_ms: NonNegativeInt
+    current_scores: dict[Identifier, NonNegativeInt]
+    projected_scores: dict[Identifier, NonNegativeInt]
+
+
+class ReplayWindow(TimingWindow):
+    latest_start_game_ms: NonNegativeInt | None = None
+    status_reason: str | None = None
+
+
 class ReplayView(Contract):
+    outcome_preview: OutcomePreview | None = None
     session_id: Identifier
     cursor_game_ms: NonNegativeInt
     max_game_ms: NonNegativeInt
@@ -179,6 +198,7 @@ class ReplayView(Contract):
 
 
 class RecommendationView(Contract):
+    opportunity_id: Identifier | None = None
     recommendation_id: Identifier
     revision: PositiveInt
     kind: Literal["OBSERVATION", "CHECK", "ACTION_OPTION", "PLAN_REVISION"]
@@ -240,7 +260,7 @@ class WorkspaceSnapshot(Contract):
     plan: PlanView | None
     replay: ReplayView | None
     recommendations: list[RecommendationView]
-    timing_window: TimingWindow | None
+    timing_window: ReplayWindow | None
     model_result: ModelResultView
     review: ReviewView | None
     notice: str
@@ -396,7 +416,7 @@ class DelayedSeriesView(Contract):
 
 
 HTTP_CONTRACTS = {model.__name__: model for model in (
-    CreateWorkspaceRequest, WorkspaceCommand, AssessPlanRequest, DraftActionRequest, DraftLockRequest,
+    CreateWorkspaceRequest, WorkspaceCommand, NextMapRequest, AssessPlanRequest, DraftActionRequest, DraftLockRequest,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
     WorkspaceSnapshot, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,

@@ -183,6 +183,8 @@ TimingWindow: window_id, plan_id/version, origin_context_ref, goal, opening_cond
 
 Numeric time may be null; the condition must remain interpretable. All timestamps include clock_basis. Statuses: NOT_STARTED, OPEN, CLOSED, INVALIDATED, UNKNOWN.
 
+In the synthetic replay projection, `latest_game_ms` is the readiness deadline. The inclusive `latest_start_game_ms` subtracts preparation lead time. The server supplies the status and its reason and checks feasibility when saving acceptance. A continuous opportunity retains its response across observation contexts within one map, active plan revision and replay generation.
+
 Recommendation: recommendation_id, revision, context/context_ref, plan_id/version, kind, goal, candidate_actions, prerequisites, timing_window_ids, evidence_ids, model_result_ids, uncertainty_summary, alternatives, limitations, lifecycle, validity, supersedes_id, withdrawal_reason.
 
 kind: OBSERVATION, CHECK, ACTION_OPTION, PLAN_REVISION. An OBSERVATION is not presented as a prescribed action; a CHECK specifies a fact that needs confirmation. Each ACTION_OPTION has its own admission decision. A missing forecast does not prohibit displaying a verified fact or a condition of a plan already accepted by a human.

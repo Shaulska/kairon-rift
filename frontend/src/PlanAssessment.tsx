@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { DraftSlot } from "./Champion";
 import type { WorkspaceSnapshot } from "./types";
 import "./planning.css";
@@ -38,12 +38,25 @@ function IntentEvidence({ intent, championFor }: { intent: Intent; championFor: 
 function IntentForm({ state, disabled, submit }: Props & { disabled: boolean; submit: (fields: Record<string, unknown>) => void }) {
   const previous = state.assessment?.intent ?? state.revision_comparison?.proposed_intent;
   const available = state.draft.pool.filter(champion => champion.available);
+  const [pickError, setPickError] = useState(false);
+  const errorId = useId();
   function assess(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const intent = Object.fromEntries(new FormData(event.currentTarget));
+    if (intent.required_pick === intent.flexible_pick) {
+      setPickError(true);
+      const reserve = event.currentTarget.elements.namedItem("flexible_pick") as HTMLSelectElement;
+      reserve.focus();
+      return;
+    }
     submit({ operation: "ASSESS", intent });
   }
-  return <form onSubmit={assess}>
+  return <form onSubmit={assess} onChange={event => {
+    if (pickError) {
+      const fields = new FormData(event.currentTarget);
+      setPickError(fields.get("required_pick") === fields.get("flexible_pick"));
+    }
+  }}>
     <fieldset className="plan-fields" disabled={disabled}>
       <legend className="sr-only">Coach intent</legend>
       {(["objective", "win_condition", "priority", "fallback"] as const).map(key => <label className="planning-field" key={key}>
@@ -52,10 +65,12 @@ function IntentForm({ state, disabled, submit }: Props & { disabled: boolean; su
       </label>)}
       {(["required_pick", "flexible_pick"] as const).map(key => <label className="planning-field" key={key}>
         {intentFields[key]}
-        <select name={key} required defaultValue={available.some(champion => champion.champion_id === previous?.[key]) ? previous?.[key] : ""}>
+        <select name={key} required aria-invalid={key === "flexible_pick" && pickError || undefined}
+          aria-describedby={key === "flexible_pick" && pickError ? errorId : undefined} defaultValue={available.some(champion => champion.champion_id === previous?.[key]) ? previous?.[key] : ""}>
           <option value="" disabled>Choose a champion</option>
           {available.map(champion => <option key={champion.champion_id} value={champion.champion_id}>{champion.name}</option>)}
         </select>
+        {key === "flexible_pick" && pickError && <span role="alert" id={errorId}>Choose a different flexible pick. This champion is already the required pick.</span>}
       </label>)}
       <label className="planning-field">Pick order
         <select name="pick_order" defaultValue={previous?.pick_order ?? "FIRST"}>
@@ -84,7 +99,7 @@ export function PlanAssessment({ state, disabled, submit, championFor, nameFor }
       <p>Comparing legal branches requires a confirmed draft order. Choose a rehearsal with an assigned first pick to compare plans.</p>
     </section>
   );
-  if (!assessment) return <section className="panel planning-panel" aria-label="Coach plan">
+  if (!assessment || (assessment.manual_draft && canAssess)) return <section className="panel planning-panel" aria-label="Coach plan">
     <p className="section-kicker">Map {state.series.game_no} · Before the draft</p>
     <h2>Assess a series plan</h2>
     <p>Enter your intent for {nameFor(state.series.teams[0].team_id)}. Compare the required pick with a substitute before committing the draft.</p>
@@ -97,21 +112,21 @@ export function PlanAssessment({ state, disabled, submit, championFor, nameFor }
     <h2>Compare draft branches</h2>
     <p className="assessment-objective">{assessment.intent.objective}</p>
     <p className="body-muted">{assessment.author_kind === "HUMAN" ? "Submitted by the coach" : "Proposed from the confirmed map"}</p>
-    <div className="assessment-evidence">
-      <div><h3>Opponent opening bans</h3>
-        <p>{tendency.finding}</p>
-      </div>
-      <div><h3>Patch dependency</h3><p>{patch.change}</p>
-        <strong>{championFor(patch.champion_id)} · {patch.from_patch} → {patch.to_patch}</strong>
-      </div>
-    </div>
-    <p className="body-muted">Both branches assume an opponent response. Role fit and competitive strength are unknown.</p>
+    {canAssess && <div>
+      <p>Choosing a branch locks all 20 picks and bans. Activate the plan separately after reviewing it.</p>
+      <button type="button" className="button button-secondary" disabled={disabled}
+        onClick={() => submit({ operation: "MANUAL_DRAFT" })}>Return to manual draft</button>
+    </div>}
     <div className="plan-columns">{assessment.branches.map(branch =>
       <article key={branch.branch_id} className="plan-branch" aria-label={branch.label}>
         <p className="section-kicker">{branch.branch_id === assessment.selected_branch_id ? "Chosen draft" : "Hypothetical draft"}</p>
         <h3>{branch.label}</h3>
         <DraftSlot name={championFor(branch.pick_id)} label="Plan dependency" compact />
-        <p>{branch.assumption}</p><p>{branch.patch_effect}</p>
+        {branch.next_pool.length > 0 && <strong>{branch.next_pool.includes(assessment.intent.flexible_pick)
+          ? `Keeps ${assessment.intent.flexible_pick} available if another map is reached.`
+          : `Spends ${assessment.intent.flexible_pick} on this map.`}</strong>}
+        {assessment.intent.window === "RIVER_09" && branch.pick_id === patch.champion_id && <p>{patch.change}</p>}
+        <p>{branch.assumption}</p>
         <details className="planning-details"><summary>Draft order and next pool</summary>
           <ol>{branch.actions.map((action, index) => <li key={index}>{nameFor(action.acting_team_id)} · {action.kind.toLowerCase()} · {championFor(action.champion_id)}</li>)}</ol>
           {branch.next_pool.length > 0
@@ -120,14 +135,20 @@ export function PlanAssessment({ state, disabled, submit, championFor, nameFor }
           <p>Evidence · {branch.evidence_ids.join(", ")}</p>
         </details>
         {canAssess && <button type="button" className="button button-secondary" disabled={disabled}
-          onClick={() => submit({ operation: "SELECT", branch_id: branch.branch_id })}>Use this draft</button>}
+          onClick={() => submit({ operation: "SELECT", branch_id: branch.branch_id })}>Lock all 20 actions</button>}
       </article>)}</div>
-    {canAssess && <p className="body-muted">Using a draft locks its picks and bans. You can then review and activate the plan.</p>}
+    <div className="assessment-evidence">
+      <div><h3>Opponent opening bans</h3>
+        <p>{tendency.finding}</p>
+      </div>
+    </div>
+    <p className="body-muted">Both branches assume an opponent response. Role fit and competitive strength are unknown.</p>
     <details className="planning-details"><summary>Scouting sample, filters and patch source</summary>
       <dl className="context-grid">
         <div><dt>Eligible sample</dt><dd>{tendency.filters.join(" · ")}</dd></div>
         <div><dt>Scouting source / cutoff</dt><dd>{tendency.source_id} · {tendency.cutoff}</dd></div>
         <div><dt>Rules / patch / side</dt><dd>{assessment.ruleset_id} · {assessment.patch_id} · {assessment.side}</dd></div>
+        <div><dt>Fictional patch evidence</dt><dd>{patch.change} {patch.from_patch} → {patch.to_patch}</dd></div>
         <div><dt>Patch source / available at</dt><dd>{patch.source_id} · {patch.available_at}</dd></div>
       </dl>
       <p>{assessment.limitations.join(" ")}</p>
@@ -150,6 +171,8 @@ export function PlanRevisionComparison({ state, championFor }: Props) {
     <p className="section-kicker">Map {comparison.game_no} · {revisionLabel} · Based on activated plan v{comparison.prior_plan_version}</p>
     <h2>Between-map plan changes</h2>
     <p>Confirmed draft · {championFor(comparison.previous_pick)} · {comparison.previous_branch_id === "primary" ? "Required pick" : "Substitute"}</p>
+    <p>Confirmed evidence · {comparison.previous_pick} was picked and leaves both pools under Fearless.
+      {" "}{comparison.spent_evidence_ids?.join(" · ")}</p>
     <div className="plan-columns">
       <div className="plan-branch"><h3>Previously activated intent</h3><p>{prior.objective}</p><p>{prior.win_condition}</p></div>
       <div className="plan-branch"><h3>{revisionLabel}</h3><p>{proposed.objective}</p><p>{proposed.win_condition}</p></div>
@@ -161,7 +184,9 @@ export function PlanRevisionComparison({ state, championFor }: Props) {
         <div><dt>{revisionLabel}</dt><dd>{change.after}</dd></div>
       </dl>
       <p>{change.reason}</p>
-      {change.basis === "CONFIRMED_HISTORY"
+      {change.field === "flexible_pick" && change.basis !== "COACH_EDIT"
+        ? <small>Available candidate · first eligible in pool order. Role and roster fit are unknown.</small>
+        : change.basis === "CONFIRMED_HISTORY"
         ? <small>Confirmed evidence · {change.evidence_ids.join(", ")}</small>
         : <small>Source · Coach edit</small>}
     </div>)}

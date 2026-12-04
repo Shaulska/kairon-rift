@@ -26,7 +26,7 @@ from .domain import DomainError, require_resource
 from .fixture import FIXTURE, disclosed_events
 from .http_models import (
     ActivatePlanRequest, AssessPlanRequest, CoachResponseRequest, CreateWorkspaceRequest, DelayedSeriesView, DraftActionRequest,
-    DraftLockRequest, FixtureMetadata, ReplayCommandRequest, WorkspaceCommand, WorkspaceSnapshot,
+    DraftLockRequest, FixtureMetadata, NextMapRequest, ReplayCommandRequest, WorkspaceCommand, WorkspaceSnapshot,
 )
 from .store import Store
 
@@ -162,6 +162,10 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
     def read_historical_context(workspace_id: str, context_id: str):
         return store.read_context(workspace_id, context_id)
 
+    @app.get("/v1/workspaces/{workspace_id}/reviews/{map_id}", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
+    def saved_map_review(workspace_id: str, map_id: str):
+        return store.read_review(workspace_id, map_id)
+
     @app.post("/v1/workspaces/{workspace_id}/assessment", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
     def assess_plan(workspace_id: str, body: AssessPlanRequest):
         return store.mutate("workspace.assess", workspace_id, body.model_dump(mode="json"))
@@ -211,9 +215,9 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
         return store.mutate("map.review", map_id, body.model_dump(mode="json"))
 
     @app.post("/v1/workspaces/{workspace_id}/next-map", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
-    def next_map(workspace_id: str, body: WorkspaceCommand):
+    def next_map(workspace_id: str, body: NextMapRequest):
         if workspace_id != body.workspace_id:
             raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
-        return store.mutate("workspace.next-map", workspace_id, body.model_dump(mode="json"))
+        return store.mutate("workspace.next-map", workspace_id, body.model_dump(mode="json", exclude_none=True))
 
     return app

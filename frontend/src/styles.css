@@ -197,3 +197,7 @@ button { scroll-margin-block: 84px; }
 
 .revision-line { color: var(--ro-text-secondary); font: 500 12px/1.5 var(--ro-font-mono); }
 .withdrawal { padding: 8px 12px; margin-top: 12px; background: var(--ro-color-warning-bg); color: var(--ro-color-warning); border-radius: var(--ro-radius-badge); }
+
+.clock-decision { border-inline-start: 4px solid var(--ro-interactive); padding-inline-start: 12px; margin-bottom: 16px; }
+.clock-decision h3, .clock-decision p { margin: 0 0 4px; }
+.clock-decision .recommendation-actions { margin-top: 8px; }

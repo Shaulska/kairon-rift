@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-04
-**Log version:** 0.50 (WF-068 First Selection and patch comparison)
+**Log version:** 0.52 (WF-070 private publication of the PR 8 corrections)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -850,6 +850,46 @@ Before publication Codex verified all 45 indexed files against the tested checko
 
 The WF-061 Drive pause and its 19/30 previous readbacks remain in effect. No tournament ruleset or series-specific patch assignment has been admitted. The next input is a reproducible, authorized two-patch inventory of ordered drafts and roles available at pick time. Independent milestone audit and H06 coach evaluation remain open. Coach benefit and workflow savings are `NOT_MEASURED`.
 
+### WF-069 — PR 8 audit corrections and demonstration recheck
+
+On 2026-12-04 Codex applied the owner's two-pass remediation brief to clean local `main` at `afebf90c113b35d6f4dc1b36211208d286321af4`. Its parent is the audited PR #8 merge `a53a4fcf0d3effef9c0b2e2ad3e7084b262117b7`. The intervening local checkout-rename documentation was preserved. The owner supplied `Kairon-Rift-PR8-Audit-RU.pdf`, SHA-256 `06a37eb64ea38b70a48b6a8a5411f094d04cd7f3b0234bc1b4e409bc2fcb0ceb`. The local Tactical Clarity v0.4 and Visual First v0.1 archives matched the WF-043 hashes.
+
+| ID | Coach decision and executed regression |
+|---|---|
+| 01 · PASS | Start river preparation while it remains feasible (PA26). At 09:49.999 and 09:50.000 the window is OPEN. At 09:50.001, 10:00, 10:49 and 10:50 it is CLOSED. With 60 seconds of preparation, starting exactly at 09:50 meets the 10:50 deadline. At 11:00 the loss of vision makes the status INVALIDATED. MANUAL has no automatic option. Chromium compared the displayed reason and offered control with the server snapshot. HTTP acceptance succeeded at the exact boundary. Later attempts against the old option returned 409 and acceptance of the current information check returned 422. |
+| 02 · PASS | Accepting at 09:30 and advancing to 09:31 preserves the response ID and opportunity ID across distinct observation contexts. An exact request retry preserves the receipt and a single response row. A disclosed loss followed by restoration inside the interval creates a fresh pending option. Rewind isolates the earlier generation. Review counted one acceptance, with execution unknown. An open pre-fix workspace with a pending duplicate was also exercised. |
+| 03 · PASS | At 20:00 the snapshot and disclosed event route withhold the winner. Chromium checked Draft workspace, Strategy plan, Series review and Map replay. At 20:01 the card shows map number, winning team, both scores, event ID and disclosure time. PostgreSQL still has the original score and map count. Confirming commits the result and Fearless picks together. An exact retry returns the first receipt. BO3/BO5 tests cover both winners and terminal maps. |
+| 05 · PASS | The first viewport shows plan priority, prerequisite change, start interval, readiness deadline and available response beside the clock. At 10:50 the reason cites insufficient preparation time. At 11:00 it cites lost river vision and the expired start deadline. The coach's fallback stays visible. The keyboard test checked focus, action bounds and horizontal fit at four cutoffs, 1440 × 900 light and 360 × 844 dark. |
+| 04 · PASS | Chromium forwarded a BO5 creation POST, received 201 at the interceptor and dropped only the reply to the page. After reload, retry sent identical body and key and restored the first workspace ID. Explicit new creation returned a different ID. A PostgreSQL regression counted one creation ledger row for the retried workspace. |
+| 06 · PASS | Returning to manual drafting retained the entered intent and score with zero confirmed actions. Chromium confirmed the first manual ban. Choosing a branch instead locks all 20 actions in one command. Activation remains a subsequent coach command (PA24–PA25). |
+| 07 · PASS | C24/C28 in MANUAL shows which branch retains C28 for a later map. The C07 change is in expandable evidence. C07 with RIVER_09 shows the timing change on the affected branch. |
+| 08 · PASS | A duplicate flexible pick produced a local field error with focus and an accessible description. Keyboard typeahead corrected C24 to C28 with the remaining intent preserved. The server still returned 422 for duplicate picks. |
+| 09 · PASS | The confirmed spent pick and its source action are separate from an available, unranked replacement candidate. Reversing pool order changed the example candidate while preserving the spent C28 fact and evidence IDs. The coach chose C40 for the next proposed intent. The previous series activation continued until explicit activation (PA27). |
+| 10 · PASS | During map 2, Series review read the original successful map 1 confirmation receipt from PostgreSQL. Chromium verified the winner, coach response, unknown execution and original context hash. After closing it, the full current workspace snapshot, including draft version, matched the pre-read snapshot. |
+
+**Verification.** The focused domain regressions reproduced the pending-response reset and missing feasible-start boundary before repair. The initial sandbox run could not bind the PostgreSQL loopback socket. The local host run used the pinned toolchain from `source .local/activate-toolchain`.
+
+| Command | Result |
+|---|---|
+| `uv run python scripts/check_all.py` | Seven gates passed, including 360 Python tests, 37 subtests, real PostgreSQL, generated contracts, client build, documentation and whitespace. One Starlette/httpx deprecation warning. |
+| `node scripts/check_browser.mjs --wf043-evidence` | 28 checks passed in Chromium 151.0.7922.34. |
+| `node scripts/check_browser.mjs --source-coaching --wf043-evidence` | 29 checks passed with the admitted local GRID archive. |
+| `python scripts/generate_contracts.py` and `npm run generate --prefix contracts` | Regenerated HTTP schema and TypeScript declarations. Both drift checks passed in the project gate. |
+
+**Changed tracked paths.** Backend under `backend/rift_oracle/`: `app.py`, `assessment.py`, `assessment_models.py`, `domain.py`, `http_models.py`, `series_projection.py`, `store.py`. Client under `frontend/src/`: `App.tsx`, `DraftWorkspace.tsx`, `PlanAssessment.tsx`, `api.ts`, `styles.css`. Generated outputs under `contracts/generated/`: `http.schema.json` and `http.ts`. Regressions: `scripts/check_series_planning.mjs` and `tests/backend/{test_assessment,test_connected_workflow,test_series_cycle}.py`. Documentation: `docs/API_CONTRACTS.md`, `docs/FIRST_SLICE_API.md`, `docs/PROJECT_STATE.md` and this journal.
+
+**Local visual evidence.** `artifacts/private/WF069/WF069-replay-before-after.zip` contains 16 viewport PNGs, paired by time, size and theme. Each uses BO3-A, the primary C07 branch and the same submitted intent. The baseline was built from the unmodified checkout. The 10:50 capture used the normal replay seek endpoint and a workspace refresh. Only synthetic material is in the bundle. Its SHA-256 is `a035998641ca4f127d5386895a34af92bfaf527e9885f6e980dcf9e77c036b0b`. Individual images are available beside the ZIP in `screenshots/`.
+
+**Decision and limits.** The local rehearsal passed the owner's technical recheck for an unscripted demonstration and the dropped-response recovery scenario. H06 coach effectiveness and workflow savings are `NOT_MEASURED`. Screen-reader user testing and the advisory visual detector were `NOT_RUN`. The owner can now walk through the local rehearsal and separately decide on commit, push and merge. The WF-061 Drive pause remains in effect.
+
+### WF-070 — Private publication of the PR 8 corrections
+
+On 2026-12-04 the owner authorized commit, push and merge of the WF-069 audit corrections. Codex verified private repository `Shaulska/kairon-rift`, default branch `main` and remote base `a53a4fcf0d3effef9c0b2e2ad3e7084b262117b7`. The separate local checkout-directory documentation commit `afebf90c113b35d6f4dc1b36211208d286321af4` stays in local history. Codex created `fix/pr8-coaching-decisions` from the remote base and compared all 22 indexed files byte for byte with the working files.
+
+Implementation commit `744d9d31b8982070f701dcfaf24b57ad87a682d8` has tree `5b4b4ce6edcd2f54a97a3f0294675dd0c615801c`. The publication gate on the PR base passed all seven checks, including 360 Python tests, 37 subtests and real PostgreSQL. One Starlette/httpx deprecation warning remains. WF-069 records the two Chromium runs and the local synthetic evidence bundle. The initial GitHub readback matched the implementation SHA, base and exact set of paths. It reported a mergeable PR with no registered CI checks. [Private PR #9 and integration record](https://github.com/Shaulska/kairon-rift/pull/9)
+
+The owner authorized the local demonstration to progress to private integration. The post-merge SHA, tree comparison and local branch reconciliation belong in `artifacts/private/WF070_PR9_Merge_Receipt.json`. The next product task is the owner's walkthrough of the corrected rehearsal. Coach effectiveness and workflow savings are `NOT_MEASURED`. The existing Drive pause continues.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -953,6 +993,8 @@ The three-minute main product demo and the separate workflow story are different
 | 0.48 | 2026-12-03 | Recorded the private repository rename, Mac remote readback and documentation checks in WF-066. |
 | 0.49 | 2026-12-04 | Applied the byte-verified patch handoff and reproduced the default assessment, timing, PostgreSQL and browser gates in WF-067. |
 | 0.50 | 2026-12-04 | Recorded synthetic First Selection, the reviewed public patch change and the two-patch professional coverage boundary in WF-068. |
+| 0.51 | 2026-12-04 | Recorded the two-pass PR #8 audit fixes, replay boundary and disclosure checks, browser runs and local visual evidence in WF-069. |
+| 0.52 | 2026-12-04 | Recorded owner authorization, the verified publication tree and private PR #9 in WF-070. |
 
 ## 10. Provenance of the forwarded review summary
 

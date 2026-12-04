@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { readStorage, writeStorage } from "./storage";
-import { api, ApiError } from "./api";
+import { api, ApiError, type CreateSeriesBody } from "./api";
 import { Icon } from "./Icons";
 import { Brand, ThemeToggle, LegalNotice } from "./Design";
 import { DraftSlot } from "./Champion";
@@ -20,6 +20,18 @@ type Notice = {
   stale: boolean;
 };
 const STORAGE_KEY = "rift-oracle.workspace.v1";
+const PENDING_CREATE_KEY = "rift-oracle.pending-create.v1";
+
+function restoreCreation(): CreateSeriesBody | null {
+  try {
+    const body = JSON.parse(readStorage("sessionStorage", PENDING_CREATE_KEY) || "null");
+    return body?.schema_version === "1.0" && typeof body.fixture_id === "string" && typeof body.idempotency_key === "string"
+      ? body : null;
+  } catch {
+    return null;
+  }
+}
+
 const navigation: {
   id: View;
   label: string;
@@ -55,9 +67,10 @@ const navigation: {
 function time(ms: number | null | undefined): string {
   if (ms == null) return "Not started";
   const seconds = Math.floor(ms / 1000);
+  const fraction = ms % 1000;
   return `${Math.floor(seconds / 60)
     .toString()
-    .padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`;
+    .padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}${fraction ? "." + String(fraction).padStart(3, "0") : ""}`;
 }
 
 function words(value: string | null | undefined): string {
@@ -154,6 +167,7 @@ export default function App() {
   const [contextOpen, setContextOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [choosingScenario, setChoosingScenario] = useState(false);
+  const [pendingCreate, setPendingCreate] = useState(restoreCreation);
   const requestSequence = useRef(0);
   const commandInFlight = useRef(false);
   const stateRef = useRef<WorkspaceSnapshot | null>(null);
@@ -222,19 +236,27 @@ export default function App() {
   }, [accept, report]);
 
   async function create(fixtureId: string) {
+    if (commandInFlight.current) return;
+    commandInFlight.current = true;
+    const body = pendingCreate ?? { schema_version: "1.0", fixture_id: fixtureId, idempotency_key: crypto.randomUUID() };
+    setPendingCreate(body);
+    writeStorage("sessionStorage", PENDING_CREATE_KEY, JSON.stringify(body));
     const sequence = ++requestSequence.current;
     setBusy("Creating synthetic series");
     setNotice(null);
     try {
-      const snapshot = await api.create(fixtureId);
+      const snapshot = await api.create(body);
       if (sequence === requestSequence.current) {
         accept(snapshot);
+        writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
+        setPendingCreate(null);
         setView("draft");
         setChoosingScenario(false);
       }
     } catch (error) {
       if (sequence === requestSequence.current) report(error);
     } finally {
+      commandInFlight.current = false;
       if (sequence === requestSequence.current) setBusy(null);
     }
   }
@@ -455,7 +477,7 @@ export default function App() {
                 <strong>{notice.title}</strong>
                 <p>{notice.message}</p>
                 {notice.hint && <p>{notice.hint}</p>}
-                {state && notice.stale && (
+                {state && !pendingCreate && notice.stale && (
                   <p>
                     Saved view from {lastVerified ?? "the previous session"}.
                     Coaching actions are paused until the current server state
@@ -463,14 +485,11 @@ export default function App() {
                   </p>
                 )}
               </div>
-              <Button
-                onClick={refresh}
-                variant="secondary"
-                disabled={Boolean(busy)}
-                icon="refresh"
-              >
-                Refresh
-              </Button>
+              {!pendingCreate && (state || readStorage("localStorage", STORAGE_KEY)) && (
+                <Button onClick={refresh} variant="secondary" disabled={Boolean(busy)} icon="refresh">
+                  Refresh
+                </Button>
+              )}
             </div>
           )}
           {busy && (
@@ -480,7 +499,19 @@ export default function App() {
             </div>
           )}
 
-          {!state || choosingScenario ? (
+          {pendingCreate && !busy ? (
+            <section className="panel" aria-label="Pending series creation">
+              <h2>Recover series creation</h2>
+              <p>The creation request for {pendingCreate.fixture_id} has no confirmed reply.</p>
+              <Button onClick={() => void create(pendingCreate.fixture_id)}>Retry series creation</Button>
+              <Button variant="ghost" onClick={() => {
+                writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
+                setPendingCreate(null);
+                setNotice(null);
+                setChoosingScenario(true);
+              }}>Start a different series</Button>
+            </section>
+          ) : !state || choosingScenario ? (
             <Welcome busy={Boolean(busy)} onCreate={create} onReturn={state ? () => setChoosingScenario(false) : undefined} />
           ) : (
             <>
@@ -601,8 +632,8 @@ export default function App() {
 
               <div className="workspace-layout">
                 <div className="workspace-primary">
-                  {view === "draft" && (
-                    <DraftWorkspace
+                  {(view === "draft" || (view === "review" && state.stage === "DRAFT")) && (
+                    <div hidden={view !== "draft"}><DraftWorkspace
                       key={state.draft.draft_id}
                       state={state}
                       stale={Boolean(notice?.stale)}
@@ -636,7 +667,7 @@ export default function App() {
                       onContinue={() =>
                         setView(stageView(state.stage))
                       }
-                    />
+                    /></div>
                   )}
                   {view === "strategy" && (
                     <>
@@ -663,7 +694,7 @@ export default function App() {
                     />
                     )}
                     <PlanAssessment key={state.draft.draft_id} state={state} disabled={disabled} championFor={championFor} nameFor={nameFor}
-                      submit={(fields) => void command("Saving plan assessment", `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`, fields)}
+                      submit={(fields) => void command("Saving plan assessment", `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`, fields, fields.operation === "MANUAL_DRAFT" ? "draft" : undefined)}
                     />
                     {state.revision_comparison && <PlanRevisionComparison state={state} championFor={championFor} />}
                     <SeriesPlanning state={state} championFor={championFor} nameFor={nameFor} />
@@ -716,17 +747,18 @@ export default function App() {
                     />
                   )}
                   {view === "review" && (
-                    <ReviewPanel
+                    <ReviewPanel key={state.context.map_id}
                       state={state}
                       disabled={disabled}
                       nameFor={nameFor}
                       championFor={championFor}
                       onReplay={() => setView("replay")}
-                      onNext={() =>
+                      onDraft={() => setView("draft")}
+                      onNext={(reserve) =>
                         void command(
                           "Preparing next map",
                           `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/next-map`,
-                          {},
+                          reserve ? { reserve_pick: reserve } : {},
                           "draft",
                         )
                       }
@@ -951,6 +983,8 @@ function ReplayPanel({
       </section>
     );
   const active = state.stage === "REPLAY";
+  const window = state.timing_window;
+  const preview = replay.outcome_preview;
   const relevant = state.recommendations.filter(
     (recommendation) => recommendation.lifecycle === "ACTIVE",
   );
@@ -972,10 +1006,66 @@ function ReplayPanel({
         <div className="replay-clock">
           <span className="clock-label">MAP TIME</span>
           <strong>{time(replay.cursor_game_ms)}</strong>
-          <span className="clock-caption">
-            Only disclosed observations inform the current state.
-          </span>
         </div>
+        {active && <section className="clock-decision" aria-label="Current plan decision">
+          <h3>{window?.goal ?? state.plan?.map_objectives.at(-1)}</h3>
+          <strong>{window ? words(window.status) : "No scheduled window"}</strong>
+          <p>{window?.status_reason ?? "Reassess manually. No automatic option is scheduled."}</p>
+          {window && <p>Start {time(window.earliest_game_ms)}–{time(window.latest_start_game_ms)} · Ready by {time(window.latest_game_ms)} ({window.preparation_lead_time / 1000}s preparation)</p>}
+          {window?.status !== "OPEN" && <p><strong>Fallback</strong> · {window?.fallback ?? state.plan?.scenario_options[0]}</p>}
+          {relevant.map(recommendation => <div key={recommendation.recommendation_id}>
+            {recommendation.coach_response !== "PENDING" && <p>Coach response · {words(recommendation.coach_response)} · Execution unknown</p>}
+            {recommendation.coach_response === "PENDING" && (
+              <div className="recommendation-actions">
+                {recommendation.kind === "ACTION_OPTION" ? (
+                  <>
+                    <Button
+                      onClick={() =>
+                        onResponse(recommendation, "ACCEPTED")
+                      }
+                      disabled={disabled || !active}
+                      icon="check"
+                    >
+                      Accept option
+                    </Button>
+                    <Button
+                      onClick={() =>
+                        onResponse(recommendation, "DEFERRED")
+                      }
+                      disabled={disabled || !active}
+                      variant="secondary"
+                    >
+                      Defer
+                    </Button>
+                    <Button
+                      onClick={() =>
+                        onResponse(recommendation, "REJECTED")
+                      }
+                      disabled={disabled || !active}
+                      variant="ghost"
+                    >
+                      Reject
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    onClick={() =>
+                      onResponse(
+                        recommendation,
+                        "ACKNOWLEDGED",
+                      )
+                    }
+                    disabled={disabled || !active}
+                    variant="secondary"
+                    icon="check"
+                  >
+                    Acknowledge check
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>)}
+        </section>}
         <div className="replay-timeline">
           <div className="timeline-track">
             <div
@@ -1076,42 +1166,6 @@ function ReplayPanel({
           </div>
           <span className="subtle-count">{relevant.length} active</span>
         </div>
-        {state.timing_window && (
-          <div className="timing-details">
-            <div>
-              <Icon name="clock" size={16} />
-              <span>Plan window</span>
-              <Badge
-                tone={
-                  state.timing_window.status === "OPEN"
-                    ? "positive"
-                    : state.timing_window.status === "INVALIDATED"
-                      ? "warning"
-                      : "muted"
-                }
-              >
-                {words(state.timing_window.status)}
-              </Badge>
-            </div>
-            <p>{state.timing_window.goal}</p>
-            <dl>
-              <div>
-                <dt>Preparation time</dt>
-                <dd>{state.timing_window.preparation_lead_time / 1000}s</dd>
-              </div>
-              <div>
-                <dt>Window</dt>
-                <dd>
-                  {time(state.timing_window.earliest_game_ms)}–
-                  {time(state.timing_window.latest_game_ms)}
-                </dd>
-              </div>
-            </dl>
-            <p>
-              <strong>Fallback:</strong> {state.timing_window.fallback}
-            </p>
-          </div>
-        )}
         {relevant.length === 0 && (
           <div className="advice-empty">
             <Icon name="shield" size={24} />
@@ -1139,13 +1193,7 @@ function ReplayPanel({
               >
                 {words(recommendation.kind)}
               </Badge>
-              <span>
-                <Icon name="clock" size={13} />
-                {recommendation.earliest_game_ms === null ||
-                recommendation.latest_game_ms === null
-                  ? "Timing not established"
-                  : `${time(recommendation.earliest_game_ms)} – ${time(recommendation.latest_game_ms)}`}
-              </span>
+
             </div>
             <h3>{recommendation.action_text}</h3>
             <p>{recommendation.goal}</p>
@@ -1168,55 +1216,6 @@ function ReplayPanel({
                 <strong>{words(recommendation.execution_status)}</strong>
               </div>
             </div>
-            {recommendation.coach_response === "PENDING" && (
-              <div className="recommendation-actions">
-                {recommendation.kind === "ACTION_OPTION" ? (
-                  <>
-                    <Button
-                      onClick={() =>
-                        onResponse(recommendation, "ACCEPTED")
-                      }
-                      disabled={disabled || !active}
-                      icon="check"
-                    >
-                      Accept option
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        onResponse(recommendation, "DEFERRED")
-                      }
-                      disabled={disabled || !active}
-                      variant="secondary"
-                    >
-                      Defer
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        onResponse(recommendation, "REJECTED")
-                      }
-                      disabled={disabled || !active}
-                      variant="ghost"
-                    >
-                      Reject
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    onClick={() =>
-                      onResponse(
-                        recommendation,
-                        "ACKNOWLEDGED",
-                      )
-                    }
-                    disabled={disabled || !active}
-                    variant="secondary"
-                    icon="check"
-                  >
-                    Acknowledge check
-                  </Button>
-                )}
-              </div>
-            )}
             <p className="microcopy">
               {recommendation.kind === "ACTION_OPTION"
                 ? "Accepting records your intent. Execution requires separate evidence."
@@ -1224,9 +1223,6 @@ function ReplayPanel({
             </p>
           </article>
         ))}
-        {prior.at(-1)?.withdrawal_reason && (
-          <p className="withdrawal"><strong>{words(prior.at(-1)?.lifecycle)}</strong> · {prior.at(-1)?.action_text} — {words(prior.at(-1)?.withdrawal_reason)}</p>
-        )}
         {prior.length > 0 && (
           <details className="past-options">
             <summary>
@@ -1261,17 +1257,18 @@ function ReplayPanel({
         )}
       </section>
 
-      {replay.outcome_available && active && (
+      {preview && active && (
         <section className="result-ready">
           <div className="result-ready-icon">
             <Icon name="check" size={24} />
           </div>
           <div>
             <div className="section-kicker">MAP COMPLETION DISCLOSED</div>
-            <h3>Map result available</h3>
+            <h3>{state.series.teams.find(team => team.team_id === preview.winner_team_id)?.name} wins map {preview.game_no}</h3>
             <p>
-              Confirm the fixture result to update the series score and review
-              this map's decisions.
+              {state.series.teams.map(team => team.name).join(" / ")} · Current score {state.series.teams.map(team => preview.current_scores[team.team_id]).join("–")}
+              {" · "}After confirmation {state.series.teams.map(team => preview.projected_scores[team.team_id]).join("–")}.
+              {" "}Event {preview.event_id} disclosed at {time(preview.available_game_ms)}. Confirm to record the score and Fearless picks.
             </p>
           </div>
           <Button onClick={onReview} disabled={disabled} icon="arrow">
@@ -1310,11 +1307,60 @@ function ReplayPanel({
   );
 }
 
+function SavedReviews({ state, onDraft, nameFor }: {
+  state: WorkspaceSnapshot; onDraft: () => void; nameFor: (id: string) => string;
+}) {
+  const [map, setMap] = useState("");
+  const [saved, setSaved] = useState<WorkspaceSnapshot | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!map) return;
+    let current = true;
+    api.review(state.workspace_id, map).then(result => {
+      if (current) setSaved(result);
+    }).catch(() => {
+      if (current) setError("Could not load the saved review. Select the map again to retry.");
+    });
+    return () => { current = false; };
+  }, [state.workspace_id, map]);
+  const responses = new Map<string, WorkspaceSnapshot["recommendations"][number]>();
+  for (const row of saved?.recommendations ?? []) {
+    const responseId = row.latest_response_id ?? row.recommendation_id;
+    if (row.coach_response !== "PENDING" && !responses.has(responseId)) responses.set(responseId, row);
+  }
+  return <section className="panel planning-panel" aria-label="Saved map reviews">
+    <h2>Confirmed map reviews</h2>
+    <label className="planning-field">Map to review
+      <select value={map} onChange={event => { setSaved(null); setError(""); setMap(event.target.value); }}>
+        <option value="">Choose a confirmed map</option>
+        {state.series.completed_maps.map(item => <option key={item.map_id} value={item.map_id}>Map {item.game_no}</option>)}
+      </select>
+    </label>
+    {error && <p role="alert">{error}</p>}
+    {map && !saved && !error && <p role="status">Loading saved review…</p>}
+    {saved?.review && <>
+      <h3>{nameFor(saved.review.winner_team_id)} won map {saved.review.game_no}</h3>
+      <p>Accepted options · {saved.review.accepted_options} · Observed execution · {saved.review.observed_executions ?? "Unknown"}</p>
+      <p>Original review cutoff · {time(saved.replay?.cursor_game_ms)} · {saved.context.as_of}</p>
+      <p>Saved snapshot · {saved.context_ref.immutable_context_id} · {saved.context_ref.context_hash}</p>
+      <details open><summary>Coach responses and original observations</summary>
+        {responses.size === 0 && <p>No coach response recorded.</p>}
+        {Array.from(responses.values()).map(row =>
+          <p key={row.recommendation_id}>{row.action_text} · Coach response · {words(row.coach_response)}
+            {" · "}{row.context_ref.immutable_context_id}</p>)}
+        {saved.replay?.revealed_events.map(event => <p key={event.event_id}>{time(event.available_game_ms)} · {event.label}</p>)}
+      </details>
+    </>}
+    <Button onClick={onDraft} variant="secondary">Return to current draft</Button>
+  </section>;
+}
+
 function ReviewPanel({
   state,
   disabled,
   nameFor,
   championFor,
+  onDraft,
   onReplay,
   onNext,
   onCreate,
@@ -1324,12 +1370,15 @@ function ReviewPanel({
   nameFor: (id: string) => string;
   championFor: (id: string) => string;
   onReplay: () => void;
-  onNext: () => void;
+  onNext: (reserve?: string) => void;
+  onDraft: () => void;
   onCreate: () => void;
 }) {
+  const comparison = state.revision_comparison;
+  const [reserve, setReserve] = useState(comparison?.proposed_intent.flexible_pick ?? "");
   const review = state.review;
   if (!review)
-    return (
+    return state.series.completed_maps.length ? <SavedReviews state={state} onDraft={onDraft} nameFor={nameFor} /> : (
       <section className="panel">
         <EmptyPanel icon="review" title="The review follows the evidence">
           Complete the replay and confirm the disclosed map result. The series
@@ -1450,9 +1499,16 @@ function ReviewPanel({
               New synthetic series
             </Button>
           ) : (
-            <Button onClick={onNext} disabled={disabled} icon="arrow">
+            <div>
+              {comparison && <label className="planning-field">Reserve for the next draft
+                <select value={reserve} onChange={event => setReserve(event.target.value)} disabled={disabled}>
+                  {comparison.next_pool.filter(id => id !== comparison.proposed_intent.required_pick).map(id =>
+                    <option key={id} value={id}>{championFor(id)}</option>)}
+                </select><small>Preparing the map confirms this reserve in the proposed plan.</small>
+              </label>}
+            <Button onClick={() => onNext(comparison ? reserve : undefined)} disabled={disabled} icon="arrow">
               Prepare map {state.series.game_no + 1}
-            </Button>
+            </Button></div>
           )}
         </div>
       </section>
