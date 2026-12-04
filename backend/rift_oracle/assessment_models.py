@@ -46,8 +46,8 @@ class ScoutGame(Contract):
 
 class OpponentTendency(Contract):
     finding: str
-    numerator: NonNegativeInt
-    denominator: NonNegativeInt
+    numerator: NonNegativeInt | None
+    denominator: NonNegativeInt | None
     filters: list[str]
     game_ids: list[Identifier]
     games: list[ScoutGame]
@@ -91,7 +91,7 @@ class AssessmentView(Contract):
     cutoff: Timestamp
     ruleset_id: Identifier
     patch_id: Identifier
-    side: str
+    side: Literal["BLUE", "RED", "UNKNOWN"]
     tendency: OpponentTendency
     patch: PatchDependency
     branches: list[AssessedBranch]

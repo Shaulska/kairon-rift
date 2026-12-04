@@ -65,6 +65,14 @@ Create a synthetic series from the preparation screen. The original fixture is t
 
 [Series and assessment fixtures](../fixtures/synthetic/README.md) · [HTTP workflow tests](../tests/backend/test_series_cycle.py)
 
+### First Selection rehearsal
+
+Choose **First Selection · Red picks first** to play a BO3 in which Ember opens on Red. Confirm map one and advance to see Aurora open on Red. Each draft rail shows the stable team, map side and pick priority. Confirmed picks remain attached to the selecting team and excluded for both teams under global Fearless. **First Selection · Draft priority unknown** lets the coach inspect the eligible pool while draft commands and plan comparison wait for an assigned actor.
+
+Choose **First Selection · Map sides unknown** to rehearse the converse. Ember holds first pick and draft actions can proceed. The assessment withholds side-specific scouting until the map sides are known.
+
+Workspace creation accepts `rehearsal-first-selection-bo3`, `rehearsal-first-selection-unresolved` and `rehearsal-first-selection-unknown-side`. The server returns the selection in `draft.selection` and records it with each confirmed map. Branch continuations carry their assumed selection, ruleset and assessment cutoff. The original profiles retain their fixed order. Existing idempotent responses retain their original payload. [HTTP acceptance cases](../tests/backend/test_first_selection.py)
+
 ## Conflicts and retained evidence
 
 Errors follow `{error:{code,message,request_id,context_ref,recovery_hint,retryable}}`. Expected version and context mismatches return 409. Identical idempotency key/body returns its original response; conflicting reuse returns `IDEMPOTENCY_CONFLICT`. The key scope is local actor, operation, workspace, and key. A replay rewind never removes prior decision records. Undisclosed outcomes are not exposed in a snapshot.
@@ -86,6 +94,8 @@ The canonical HTTP models live in `backend/rift_oracle/http_models.py`; generate
 The executable contract source and tests determine implementation coverage. The full specification also includes arbitrary sources, role constraints, source corrections, branch forks, asynchronous inference, and shared authorization; these are not implied by this slice.
 
 ## Local static reference catalog
+
+In **Draft workspace → Preparation catalog → Patch 26.23 · Syndra E**, a coach can inspect Riot's verified base cooldowns and test the consequence for a fictional second cast. The read-only `GET /v1/catalog/patch-evidence` accepts the `PatchQuery` context. Reported tournament applicability requires independent assignment evidence. Public lookups neither ingest data nor change a workspace. [Sources and reproducible lookup](PATCH_CROSSWALK.md)
 
 `GET /v1/catalog/champions` reads the cached current build. Historical reads require `scope=historical` and an admitted Data Dragon patch or pinned version. `GET /v1/catalog/images/{version}/{locale}/{filename}` serves an immutable verified PNG or a 404. All catalog metadata responses and errors carry `Cache-Control: no-store`. Successful versioned portraits carry `private, max-age=31536000, immutable`. These routes read the local cache. Only the explicit refresh CLI makes public network requests. [Catalog operation](VISUAL_FIRST_CANDIDATE.md)
 

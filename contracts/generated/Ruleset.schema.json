@@ -26,6 +26,33 @@
       "title": "DraftStep",
       "type": "object"
     },
+    "PriorityDraftStep": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "PICK",
+            "BAN"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "priority": {
+          "enum": [
+            "FIRST",
+            "SECOND"
+          ],
+          "title": "Priority",
+          "type": "string"
+        }
+      },
+      "required": [
+        "priority",
+        "kind"
+      ],
+      "title": "PriorityDraftStep",
+      "type": "object"
+    },
     "RuleSource": {
       "additionalProperties": false,
       "properties": {
@@ -93,12 +120,23 @@
       "type": "array"
     },
     "draft_order": {
-      "items": {
-        "$ref": "#/$defs/DraftStep"
-      },
-      "minItems": 1,
-      "title": "Draft Order",
-      "type": "array"
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/DraftStep"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/PriorityDraftStep"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      ],
+      "title": "Draft Order"
     },
     "effective_scope": {
       "minLength": 1,

@@ -343,6 +343,11 @@
           "title": "Selected Branch Id"
         },
         "side": {
+          "enum": [
+            "BLUE",
+            "RED",
+            "UNKNOWN"
+          ],
           "title": "Side",
           "type": "string"
         },
@@ -830,6 +835,17 @@
           },
           "title": "Picks",
           "type": "object"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MapSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "winner_team_id": {
           "maxLength": 160,
@@ -1776,6 +1792,17 @@
           },
           "title": "Pool",
           "type": "array"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MapSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1790,6 +1817,40 @@
         "bans"
       ],
       "title": "DraftView",
+      "type": "object"
+    },
+    "FictionalPlanCase": {
+      "additionalProperties": false,
+      "properties": {
+        "elapsed_seconds": {
+          "title": "Elapsed Seconds",
+          "type": "integer"
+        },
+        "premise": {
+          "title": "Premise",
+          "type": "string"
+        },
+        "second_cast_ready_after": {
+          "title": "Second Cast Ready After",
+          "type": "boolean"
+        },
+        "second_cast_ready_before": {
+          "title": "Second Cast Ready Before",
+          "type": "boolean"
+        },
+        "unaffected_alternative": {
+          "title": "Unaffected Alternative",
+          "type": "string"
+        }
+      },
+      "required": [
+        "premise",
+        "elapsed_seconds",
+        "second_cast_ready_before",
+        "second_cast_ready_after",
+        "unaffected_alternative"
+      ],
+      "title": "FictionalPlanCase",
       "type": "object"
     },
     "FixtureChampion": {
@@ -1996,6 +2057,133 @@
         "game_ids"
       ],
       "title": "MapCohort",
+      "type": "object"
+    },
+    "MapSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "enum": [
+            "SYNTHETIC_FIXED_PROFILE",
+            "SYNTHETIC_FIRST_SELECTION"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "blue_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Blue Team Id"
+        },
+        "first_pick_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "First Pick Team Id"
+        },
+        "missing_reason": {
+          "anyOf": [
+            {
+              "const": "DRAFT_PRIORITY_UNRESOLVED",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Missing Reason"
+        },
+        "red_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Red Team Id"
+        },
+        "second_pick_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Second Pick Team Id"
+        },
+        "selection_right_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Selection Right Team Id"
+        },
+        "side_missing_reason": {
+          "anyOf": [
+            {
+              "const": "MAP_SIDE_UNRESOLVED",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Side Missing Reason"
+        },
+        "source_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Source Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "blue_team_id",
+        "red_team_id",
+        "first_pick_team_id",
+        "second_pick_team_id",
+        "selection_right_team_id",
+        "basis",
+        "source_id",
+        "missing_reason"
+      ],
+      "title": "MapSelection",
       "type": "object"
     },
     "ModelResultView": {
@@ -2387,9 +2575,16 @@
           "type": "string"
         },
         "denominator": {
-          "minimum": 0,
-          "title": "Denominator",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Denominator"
         },
         "filters": {
           "items": {
@@ -2420,9 +2615,16 @@
           "type": "array"
         },
         "numerator": {
-          "minimum": 0,
-          "title": "Numerator",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Numerator"
         },
         "source_id": {
           "maxLength": 160,
@@ -2508,6 +2710,325 @@
         "current_ready_ms"
       ],
       "title": "PatchDependency",
+      "type": "object"
+    },
+    "PatchEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/SpellSnapshot"
+        },
+        "available_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Available At",
+          "type": "string"
+        },
+        "before": {
+          "$ref": "#/$defs/SpellSnapshot"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "champion_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Key",
+          "type": "string"
+        },
+        "evidence_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "mode": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Mode",
+          "type": "string"
+        },
+        "notes": {
+          "$ref": "#/$defs/PatchNotes"
+        },
+        "official_label": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Official Label",
+          "type": "string"
+        },
+        "spell_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Spell Id",
+          "type": "string"
+        },
+        "stage_id": {
+          "title": "Stage Id",
+          "type": "null"
+        },
+        "tournament_id": {
+          "title": "Tournament Id",
+          "type": "null"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "available_at",
+        "official_label",
+        "mode",
+        "tournament_id",
+        "stage_id",
+        "champion_id",
+        "champion_key",
+        "spell_id",
+        "notes",
+        "before",
+        "after"
+      ],
+      "title": "PatchEvidence",
+      "type": "object"
+    },
+    "PatchLookup": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/PatchQuery"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PatchEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fictional_plan_case": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FictionalPlanCase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "status": {
+          "enum": [
+            "VERIFIED",
+            "PENDING"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "context",
+        "status"
+      ],
+      "title": "PatchLookup",
+      "type": "object"
+    },
+    "PatchNotes": {
+      "additionalProperties": false,
+      "properties": {
+        "body_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Body Sha256",
+          "type": "string"
+        },
+        "content_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Content Id",
+          "type": "string"
+        },
+        "current_rank_one_seconds": {
+          "ge": 0,
+          "title": "Current Rank One Seconds",
+          "type": "number"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "previous_rank_one_seconds": {
+          "ge": 0,
+          "title": "Previous Rank One Seconds",
+          "type": "number"
+        },
+        "published_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Published At",
+          "type": "string"
+        },
+        "revision": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Revision",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "content_id",
+        "revision",
+        "body_sha256",
+        "published_at",
+        "observed_at",
+        "previous_rank_one_seconds",
+        "current_rank_one_seconds"
+      ],
+      "title": "PatchNotes",
+      "type": "object"
+    },
+    "PatchQuery": {
+      "additionalProperties": false,
+      "properties": {
+        "cutoff": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Cutoff",
+          "type": "string"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mode"
+        },
+        "notes_revision": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes Revision"
+        },
+        "official_label": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Official Label"
+        },
+        "scope": {
+          "enum": [
+            "PUBLIC_PATCH",
+            "TOURNAMENT_STAGE"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "source_build": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Build"
+        },
+        "stage_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stage Id"
+        },
+        "tournament_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tournament Id"
+        }
+      },
+      "required": [
+        "cutoff",
+        "official_label",
+        "source_build",
+        "mode",
+        "scope"
+      ],
+      "title": "PatchQuery",
       "type": "object"
     },
     "Perspective": {
@@ -2981,6 +3502,17 @@
           "minItems": 2,
           "title": "Score Before",
           "type": "array"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MapSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -4129,6 +4661,20 @@
           "title": "Confirmed Score",
           "type": "array"
         },
+        "cutoff": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cutoff"
+        },
         "fallback_pick_id": {
           "maxLength": 160,
           "minLength": 1,
@@ -4145,6 +4691,21 @@
           "const": "UNKNOWN",
           "title": "Role Feasibility",
           "type": "string"
+        },
+        "ruleset_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ruleset Id"
         },
         "series_context_version": {
           "minimum": 1,
@@ -4256,6 +4817,52 @@
         "completed_maps"
       ],
       "title": "SeriesView",
+      "type": "object"
+    },
+    "SpellSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Build",
+          "type": "string"
+        },
+        "cooldown_seconds_by_rank": {
+          "items": {
+            "ge": 0,
+            "type": "number"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "title": "Cooldown Seconds By Rank",
+          "type": "array"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "build",
+        "url",
+        "sha256",
+        "observed_at",
+        "cooldown_seconds_by_rank"
+      ],
+      "title": "SpellSnapshot",
       "type": "object"
     },
     "StartTimedReplay": {
@@ -5058,6 +5665,9 @@
     },
     {
       "$ref": "#/$defs/CatalogView"
+    },
+    {
+      "$ref": "#/$defs/PatchLookup"
     },
     {
       "$ref": "#/$defs/RetrospectiveView"

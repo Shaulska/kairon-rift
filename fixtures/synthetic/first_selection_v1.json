@@ -1,0 +1,23 @@
+{
+  "ruleset_id": "synthetic-first-selection-bo3-v1",
+  "opening_right_team_id": "team-ember",
+  "subsequent_right": "PREVIOUS_CONFIRMED_LOSER",
+  "blue_team_by_game": ["team-aurora", "team-ember", "team-aurora"],
+  "profiles": {
+    "rehearsal-first-selection-bo3": {"best_of": 3, "winners": [1, 0, 0], "sides_known": true, "right_holder_priority_choice": "FIRST"},
+    "rehearsal-first-selection-unresolved": {"best_of": 3, "winners": [1, 0, 0], "sides_known": true, "right_holder_priority_choice": null},
+    "rehearsal-first-selection-unknown-side": {"best_of": 3, "winners": [1, 0, 0], "sides_known": false, "right_holder_priority_choice": "FIRST"}
+  },
+  "draft_order": [
+    {"kind": "BAN", "priority": "FIRST"}, {"kind": "BAN", "priority": "SECOND"},
+    {"kind": "BAN", "priority": "FIRST"}, {"kind": "BAN", "priority": "SECOND"},
+    {"kind": "BAN", "priority": "FIRST"}, {"kind": "BAN", "priority": "SECOND"},
+    {"kind": "PICK", "priority": "FIRST"}, {"kind": "PICK", "priority": "SECOND"},
+    {"kind": "PICK", "priority": "SECOND"}, {"kind": "PICK", "priority": "FIRST"},
+    {"kind": "PICK", "priority": "FIRST"}, {"kind": "PICK", "priority": "SECOND"},
+    {"kind": "BAN", "priority": "SECOND"}, {"kind": "BAN", "priority": "FIRST"},
+    {"kind": "BAN", "priority": "SECOND"}, {"kind": "BAN", "priority": "FIRST"},
+    {"kind": "PICK", "priority": "SECOND"}, {"kind": "PICK", "priority": "FIRST"},
+    {"kind": "PICK", "priority": "FIRST"}, {"kind": "PICK", "priority": "SECOND"}
+  ]
+}

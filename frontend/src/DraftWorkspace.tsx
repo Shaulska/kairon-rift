@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 import type { CatalogView, ChampionView } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 import { ChampionCard, ChampionPortrait, DraftSlot } from "./Champion";
+import { PatchReference } from "./PatchReference";
 import { Icon } from "./Icons";
 import { api, ApiError } from "./api";
 import "./draft.css";
@@ -37,14 +38,16 @@ function exclusion(reason: string) {
 function TeamRail({
   state,
   team,
-  index,
   championFor,
 }: Pick<DraftWorkspaceProps, "state" | "championFor"> & {
   team: WorkspaceSnapshot["series"]["teams"][number];
-  index: number;
 }) {
   const { draft } = state;
-  const color = index === 0 ? "Blue" : "Red";
+  const assignment = draft.selection;
+  const color = assignment?.blue_team_id === team.team_id ? "Blue"
+    : assignment?.red_team_id === team.team_id ? "Red" : null;
+  const priority = assignment?.first_pick_team_id === team.team_id ? "First pick"
+    : assignment?.second_pick_team_id === team.team_id ? "Second pick" : "Draft priority unknown";
   const actions = draft.actions
     .map((action, i) => ({ ...action, turn: i + 1 }))
     .filter((action) => action.acting_team_id === team.team_id);
@@ -53,12 +56,12 @@ function TeamRail({
   return (
     <section
       className="dw-rail"
-      data-color={color}
-      aria-label={`${color} rail`}
+      data-color={color ?? undefined}
+      aria-label={`${color ?? team.name} rail`}
     >
       <div className="dw-rail-head">
         <h3>{team.name}</h3>
-        <span className="dw-rail-label">{color} rail</span>
+        <span className="dw-rail-label">{color ? `${color} side` : "Map side unknown"} · {priority}</span>
         {draft.next_action?.acting_team_id === team.team_id && (
           <span className="dw-turn-label">Current turn</span>
         )}
@@ -231,6 +234,7 @@ function PreparationCatalog() {
         </button>
       </div>
       {loading && <p role="status">Reading local catalog…</p>}
+      <PatchReference />
       {failed && (
         <p className="dw-message" role="alert">
           The local catalog could not be read.
@@ -337,6 +341,7 @@ export function DraftWorkspace({
   const search = useRef<HTMLInputElement>(null);
   const { draft } = state;
   const next = draft.next_action;
+  const unresolved = draft.selection?.missing_reason === "DRAFT_PRIORITY_UNRESOLVED";
   const needsBranch = Boolean(state.assessment && !state.assessment.selected_branch_id && state.stage === "DRAFT");
   const needle = query.trim().toLowerCase();
   const matches = draft.pool.filter(
@@ -359,7 +364,7 @@ export function DraftWorkspace({
       ? "Draft locked"
       : draft.complete
         ? "Ready to lock"
-        : "Waiting for a turn";
+        : unresolved ? "Draft priority unknown" : "Waiting for a turn";
   const reason =
     selection && !selection.available
       ? selection.reasons.map(exclusion).join(" · ") ||
@@ -405,6 +410,7 @@ export function DraftWorkspace({
     if (draft.locked) return "The confirmed composition is locked.";
     if (draft.complete)
       return "All 20 actions are confirmed. Lock the draft to create a proposed plan.";
+    if (unresolved) return "This scenario has no confirmed first pick. Draft actions are paused.";
     if (!next) return "The server has not provided the next action.";
     if (!selection)
       return "Choose a card to inspect availability before confirming.";
@@ -431,11 +437,11 @@ export function DraftWorkspace({
               Map {state.series.game_no} ·{" "}
               {next
                 ? `Turn ${draft.actions.length + 1} / 20`
-                : "Confirmed draft"}
+                : unresolved ? "First Selection" : "Confirmed draft"}
             </p>
             <h2 aria-live="polite">{turn}</h2>
           </div>
-          {state.stage === "DRAFT" && !draft.actions.length && <button type="button" className="dw-control" onClick={onAssess}>
+          {state.stage === "DRAFT" && !draft.actions.length && !unresolved && <button type="button" className="dw-control" onClick={onAssess}>
             {needsBranch ? "Review assessed branches" : "Assess a series plan"}
           </button>}
           <span className="dw-revision">
@@ -443,17 +449,16 @@ export function DraftWorkspace({
           </span>
         </div>
         <div className="dw-rails">
-          {state.series.teams.map((team, index) => (
+          {state.series.teams.map(team => (
             <TeamRail
               key={team.team_id}
-              {...{ state, team, index, championFor }}
+              {...{ state, team, championFor }}
             />
           ))}
         </div>
-        <p className="dw-board-foot">
-          Rail colors identify teams here. In-game sides are unspecified in this
-          fixture.
-        </p>
+        {draft.selection?.selection_right_team_id && <p className="dw-board-foot">
+          Selection right · {nameFor(draft.selection.selection_right_team_id)}
+        </p>}
       </section>
 
       <div role="group" aria-label="Champion source" className="dw-modes">
@@ -651,7 +656,7 @@ export function DraftWorkspace({
                 className="dw-control"
                 type="button"
                 onClick={onFill}
-                disabled={disabled}
+                disabled={disabled || !next}
               >
                 Fill legal fixture draft
               </button>
@@ -669,6 +674,10 @@ export function DraftWorkspace({
               <dl>
                 <dt>Ruleset</dt>
                 <dd>{state.ruleset.ruleset_id}</dd>
+                {draft.selection && <>
+                  <dt>Assignment source</dt>
+                  <dd>{draft.selection.source_id}</dd>
+                </>}
                 <dt>Branch</dt>
                 <dd>{state.context.branch_id}</dd>
                 <dt>Patch</dt>

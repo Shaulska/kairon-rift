@@ -212,6 +212,44 @@ class DraftStep(Contract):
     kind: Literal["PICK", "BAN"]
 
 
+class PriorityDraftStep(Contract):
+    priority: Literal["FIRST", "SECOND"]
+    kind: Literal["PICK", "BAN"]
+
+
+class MapSelection(Contract):
+    blue_team_id: Identifier | None
+    red_team_id: Identifier | None
+    first_pick_team_id: Identifier | None
+    second_pick_team_id: Identifier | None
+    selection_right_team_id: Identifier | None
+    basis: Literal["SYNTHETIC_FIXED_PROFILE", "SYNTHETIC_FIRST_SELECTION"]
+    source_id: Identifier
+    missing_reason: Literal["DRAFT_PRIORITY_UNRESOLVED"] | None
+    side_missing_reason: Literal["MAP_SIDE_UNRESOLVED"] | None = None
+
+    @model_validator(mode="after")
+    def validate_assignments(self) -> Self:
+        sides = {self.blue_team_id, self.red_team_id}
+        priorities = {self.first_pick_team_id, self.second_pick_team_id}
+        for pair, reason in ((sides, self.side_missing_reason), (priorities, self.missing_reason)):
+            if reason and pair != {None} or not reason and (len(pair) != 2 or None in pair):
+                raise ValueError("Each assignment must name two distinct teams or carry a missing reason")
+        if not self.side_missing_reason and not self.missing_reason and sides != priorities:
+            raise ValueError("Map sides and draft priority must refer to the same eligible teams")
+        known_teams = (sides | priorities) - {None}
+        if known_teams and self.selection_right_team_id is not None and self.selection_right_team_id not in known_teams:
+            raise ValueError("The selection right must belong to an eligible team")
+        return self
+
+    def side_for(self, team_id: str) -> Literal["BLUE", "RED", "UNKNOWN"]:
+        if team_id == self.blue_team_id:
+            return "BLUE"
+        if team_id == self.red_team_id:
+            return "RED"
+        return "UNKNOWN"
+
+
 class RuleSource(Contract):
     reference: Text
     retrieved_at: Timestamp
@@ -234,7 +272,7 @@ class Ruleset(Contract):
     max_games: PositiveInt
     champion_universe: list[Identifier] = Field(min_length=1)
     disabled_champions: list[Identifier]
-    draft_order: list[DraftStep] = Field(min_length=1)
+    draft_order: Annotated[list[DraftStep], Field(min_length=1)] | Annotated[list[PriorityDraftStep], Field(min_length=1)]
     current_map_unique: bool
     history_pick_scope: Literal["NONE", "OWN_TEAM", "BOTH_TEAMS"]
     history_ban_scope: Literal["NONE", "OWN_TEAM", "BOTH_TEAMS"]

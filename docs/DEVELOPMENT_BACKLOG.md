@@ -14,6 +14,8 @@ Private PR #3 merged at `b38e56f` after the WF-032 audit, WF-034 closure and WF-
 
 ### E04/E05/E10 local observer slice
 
+WF-068 adds three synthetic First Selection profiles and a public, revision-pinned patch comparison. Next, obtain eligible ordered drafts and pick-time role evidence on both source patches in the bounded professional segment. Verify tournament/stage applicability and coverage on each patch before enabling professional role statistics. Broader intake and refresh depend on those checks. [Patch evidence](PATCH_CROSSWALK.md) · [Cohort coverage command](../scripts/compare_draft_cohorts.py)
+
 The local candidate admits descriptive draft, replay, review and observed next-map comparison for two consecutive maps. The official pool remains blocked on dated tournament rules, patch roster and exceptions. Review the eight coach cutoffs and the separation from the custom synthetic rehearsal before any publication of the coaching branch. [Coverage and verification](SOURCE_BACKED_COACHING.md)
 
 WF-053 measured one local catalog edition (`16.23.1/en_US`), 173 portraits, 4,866,217 PNG bytes and a 5,058,560-byte SQLite file. Refresh bounds an edition to 512 champions and 256 KiB per portrait. Each distinct build and locale retains its own edition without eviction. Before adding scheduled refreshes or a second supported locale, measure retained bytes across builds and define a retention budget that preserves pinned historical reads.

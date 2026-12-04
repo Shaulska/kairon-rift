@@ -1,14 +1,20 @@
 """Loopback views of already downloaded static reference assets."""
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from .adapters.riot_catalog import CatalogError, Scope, read_catalog, read_portrait
 from .http_models import CatalogView
+from .patch_crosswalk import PatchLookup, PatchQuery, lookup_patch
 
 
 def catalog_routes(cache: Path) -> APIRouter:
     routes = APIRouter(prefix="/v1/catalog")
+
+    @routes.get("/patch-evidence", response_model=PatchLookup)
+    def patch_evidence(context: Annotated[PatchQuery, Query()]):
+        return lookup_patch(context)
 
     @routes.get("/champions", response_model=CatalogView)
     def champions(scope: Scope = "current", locale: str = "en_US",

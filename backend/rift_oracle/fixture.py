@@ -6,7 +6,7 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from rift_contracts.models import CanonicalEvent, Ruleset
+from rift_contracts.models import CanonicalEvent, DraftStep, MapSelection, Ruleset
 
 FIXTURE_PATH = Path(__file__).resolve().parents[2] / "fixtures" / "synthetic" / "two_map_v1.json"
 FIXTURE_BYTES = FIXTURE_PATH.read_bytes()
@@ -17,7 +17,8 @@ CHECKPOINTS = FIXTURE["checkpoints"]
 MAX_GAME_MS = CHECKPOINTS[-1]["game_ms"]
 DEFAULT_FIXTURE = FIXTURE["fixture_id"]
 SERIES_SOURCE = json.loads(FIXTURE_PATH.with_name("series_rehearsals_v1.json").read_bytes())
-PROFILES = SERIES_SOURCE["profiles"]
+FIRST_SELECTION = json.loads(FIXTURE_PATH.with_name("first_selection_v1.json").read_bytes())
+PROFILES = SERIES_SOURCE["profiles"] | FIRST_SELECTION["profiles"]
 SERIES_CHAMPIONS = [
     *FIXTURE["champions"],
     *({"champion_id": f"C{index:02}", "name": name}
@@ -56,13 +57,56 @@ SERIES_RULES = {
     })
     for best_of in (3, 5)
 }
+FIRST_SELECTION_RULES = Ruleset.model_validate({
+    **SERIES_RULES[3].model_dump(), "ruleset_id": FIRST_SELECTION["ruleset_id"],
+    "label": "Custom First Selection · global Fearless · BO3",
+    "effective_scope": "Fictional First Selection rehearsals only.", "draft_order": FIRST_SELECTION["draft_order"],
+})
 
 
 def rules_for(state: dict) -> Ruleset:
     fixture_id = state.get("fixture_id", DEFAULT_FIXTURE)
     if fixture_id == DEFAULT_FIXTURE:
         return RULESET
+    if fixture_id in FIRST_SELECTION["profiles"]:
+        return FIRST_SELECTION_RULES
     return SERIES_RULES[PROFILES[fixture_id]["best_of"]]
+
+
+def map_selection(state: dict) -> MapSelection:
+    fixture_id = state.get("fixture_id", DEFAULT_FIXTURE)
+    if fixture_id == DEFAULT_FIXTURE or fixture_id in SERIES_SOURCE["profiles"]:
+        # These named legacy profiles fix both dimensions. This mapping is local to them.
+        blue, red = TEAM_IDS
+        return MapSelection(blue_team_id=blue, red_team_id=red, first_pick_team_id=blue,
+                            second_pick_team_id=red, selection_right_team_id=None,
+                            basis="SYNTHETIC_FIXED_PROFILE", source_id=rules_for(state).ruleset_id, missing_reason=None)
+
+    profile = FIRST_SELECTION["profiles"][fixture_id]
+    game_no = state["game_no"]
+    other_team = {TEAM_IDS[0]: TEAM_IDS[1], TEAM_IDS[1]: TEAM_IDS[0]}
+    blue = FIRST_SELECTION["blue_team_by_game"][game_no - 1] if profile["sides_known"] else None
+    holder = FIRST_SELECTION["opening_right_team_id"] if game_no == 1 else None
+    if game_no > 1 and FIRST_SELECTION["subsequent_right"] == "PREVIOUS_CONFIRMED_LOSER":
+        winner = next((m["winner_team_id"] for m in state["completed_maps"] if m["game_no"] == game_no - 1), None)
+        holder = other_team.get(winner)
+    first = holder if profile["right_holder_priority_choice"] == "FIRST" else None
+    return MapSelection(blue_team_id=blue, red_team_id=other_team.get(blue), first_pick_team_id=first,
+                        second_pick_team_id=other_team.get(first), selection_right_team_id=holder,
+                        basis="SYNTHETIC_FIRST_SELECTION", source_id=FIRST_SELECTION_RULES.ruleset_id,
+                        missing_reason=None if first else "DRAFT_PRIORITY_UNRESOLVED",
+                        side_missing_reason=None if blue else "MAP_SIDE_UNRESOLVED")
+
+
+def draft_order_for(state: dict) -> list[DraftStep] | None:
+    rules = rules_for(state)
+    if rules is not FIRST_SELECTION_RULES:
+        return rules.draft_order
+    selection = map_selection(state)
+    if selection.missing_reason:
+        return None
+    actors = {"FIRST": selection.first_pick_team_id, "SECOND": selection.second_pick_team_id}
+    return [DraftStep(kind=step.kind, team_id=actors[step.priority]) for step in rules.draft_order]
 
 
 def champions_for(state: dict) -> list[dict]:

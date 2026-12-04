@@ -65,8 +65,11 @@
 .dw-rail {
   padding: 8px 12px;
   border: 1px solid var(--ro-border);
-  border-top: 3px solid var(--ro-color-team-blue);
+  border-top: 3px solid var(--ro-border);
   border-radius: var(--ro-radius-control);
+}
+.dw-rail[data-color="Blue"] {
+  border-top-color: var(--ro-color-team-blue);
 }
 .dw-rail[data-color="Red"] {
   border-top-color: var(--ro-color-team-red);

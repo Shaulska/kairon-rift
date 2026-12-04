@@ -16,7 +16,7 @@ from rift_contracts.models import DecisionContext, ModelResult, PlanRevision, Re
 from . import assessment, series_projection
 from .fixture import (
     CHECKPOINTS, DEFAULT_FIXTURE, FIXTURE, MAX_GAME_MS, PROFILES, TEAM_IDS, champions_for,
-    disclosed_events, disclosed_outcome, facts_at, game_time, has_map, rules_for,
+    disclosed_events, disclosed_outcome, draft_order_for, facts_at, game_time, has_map, map_selection, rules_for,
 )
 from .http_models import WorkspaceSnapshot
 
@@ -111,6 +111,11 @@ def current_context(state: dict) -> dict:
         "draft": [{key: action[key] for key in ("kind", "acting_team_id", "champion_id")} for action in state["draft"]["actions"]],
         "draft_locked": state["draft"]["locked"], "active_plan_version": active["plan_version"] if active else None,
     }
+    selection = map_selection(state)
+    if selection.basis == "SYNTHETIC_FIRST_SELECTION":
+        semantic["selection"] = selection.model_dump(exclude_defaults=True)
+        for item, previous in zip(semantic["confirmed_history"], state["completed_maps"]):
+            item["selection"] = previous["selection"]
     assessment_view = state.get("assessment")
     if assessment_view:
         semantic["assessment"] = assessment_view
@@ -136,8 +141,12 @@ def current_context(state: dict) -> dict:
     reasons = {"patch_id": "SYNTHETIC_NO_PATCH", "opponent_belief_version": "NOT_IMPLEMENTED", "feature_set_version": "NOT_IMPLEMENTED", "model_bundle_version": "MODEL_NOT_VALIDATED"}
     if assessment_view:
         context["patch_id"] = assessment_view["patch_id"]
-        context["opponent_belief_version"] = assessment_view["tendency"]["source_id"]
-        del reasons["patch_id"], reasons["opponent_belief_version"]
+        del reasons["patch_id"]
+        if assessment_view["tendency"]["denominator"] is None:
+            reasons["opponent_belief_version"] = "MAP_SIDE_UNRESOLVED"
+        else:
+            context["opponent_belief_version"] = assessment_view["tendency"]["source_id"]
+            del reasons["opponent_belief_version"]
     for field in ("replay_session_id", "cursor_game_ms"):
         if context[field] is None:
             reasons[field] = "NOT_APPLICABLE"
@@ -305,7 +314,8 @@ def snapshot(state: dict) -> dict:
     context = current_context(state)
     rules = rules_for(state)
     actions = state["draft"]["actions"]
-    next_step = rules.draft_order[len(actions)] if len(actions) < len(rules.draft_order) else None
+    order = draft_order_for(state)
+    next_step = order[len(actions)] if order and len(actions) < len(order) else None
     picks, bans = picks_and_bans(state)
     replay = None
     if state["replay_session_id"] is not None:
@@ -339,9 +349,11 @@ def snapshot(state: dict) -> dict:
             "label": FIXTURE["label"] if fixture_id == DEFAULT_FIXTURE else f"Fictional best of {rules.max_games}",
             "game_no": state["game_no"], "wins_required": rules.wins_required, "max_games": rules.max_games,
             "reachable_games": reachable,
-            "teams": [{**team, "score": state["scores"][team["team_id"]]} for team in FIXTURE["teams"]], "completed_maps": state["completed_maps"]},
+            "teams": [{**team, "score": state["scores"][team["team_id"]]} for team in FIXTURE["teams"]],
+            "completed_maps": [item if "selection" in item else {**item, "selection": map_selection({**state, "game_no": item["game_no"]})}
+                               for item in state["completed_maps"]]},
         "ruleset": {"ruleset_id": rules.ruleset_id, "label": rules.label, "provenance": "SYNTHETIC_FIXTURE", "history_pick_restriction": "BOTH_TEAMS", "history_ban_restriction": "NONE"},
-        "draft": {**state["draft"], "complete": len(actions) == len(rules.draft_order),
+        "draft": {**state["draft"], "selection": map_selection(state), "complete": order is not None and len(actions) == len(order),
             "next_action": {"kind": next_step.kind, "acting_team_id": next_step.team_id} if next_step else None,
             "pool": pool(state), "picks": picks, "bans": bans},
         "series_projection": series_projection.project_series(state, state.get("assessment")),
@@ -361,18 +373,27 @@ def require_resource(actual: str | None, target: str) -> None:
         raise DomainError("NOT_FOUND", "The requested object is not part of this workspace.", 404)
 
 
+def require_draft_order(state: dict):
+    order = draft_order_for(state)
+    if order is None:
+        raise DomainError("DRAFT_PRIORITY_UNRESOLVED", "The draft priority assignment is missing.",
+                          recovery_hint="Inspect the synthetic selection record or choose a profile with confirmed priority.")
+    return order
+
+
 def draft_action(state: dict, target: str, body: dict) -> None:
     draft = state["draft"]
     require_resource(draft["draft_id"], target)
     if body["expected_draft_version"] != draft["draft_version"]:
         raise DomainError("VERSION_CONFLICT", "The draft version changed.", 409)
-    if state["stage"] != "DRAFT" or draft["locked"] or len(draft["actions"]) >= len(rules_for(state).draft_order):
+    order = require_draft_order(state)
+    if state["stage"] != "DRAFT" or draft["locked"] or len(draft["actions"]) >= len(order):
         raise DomainError("ILLEGAL_ACTION", "This draft no longer accepts picks or bans.")
     compared = state.get("assessment")
     if compared and compared["selected_branch_id"] is None:
         raise DomainError("ILLEGAL_ACTION", "Select a compared branch or edit and reassess the plan.")
     action = body["action"]
-    expected = rules_for(state).draft_order[len(draft["actions"])]
+    expected = order[len(draft["actions"])]
     if action["kind"] != expected.kind or action["acting_team_id"] != expected.team_id:
         raise DomainError("ILLEGAL_ACTION", "Action kind or acting team does not match the current draft step.")
     champion = next((item for item in pool(state) if item["champion_id"] == action["champion_id"]), None)
@@ -389,7 +410,8 @@ def lock_draft(state: dict, target: str, body: dict) -> None:
     require_resource(draft["draft_id"], target)
     if body["expected_draft_version"] != draft["draft_version"]:
         raise DomainError("VERSION_CONFLICT", "The draft version changed.", 409)
-    if state["stage"] != "DRAFT" or draft["locked"] or len(draft["actions"]) != len(rules_for(state).draft_order):
+    order = require_draft_order(state)
+    if state["stage"] != "DRAFT" or draft["locked"] or len(draft["actions"]) != len(order):
         raise DomainError("ILLEGAL_ACTION", "Lock requires one complete, unlocked draft.")
     picks, _ = picks_and_bans(state)
     if any(len(values) != 5 for values in picks.values()):
@@ -467,7 +489,8 @@ def review_map(state: dict, target: str, body: dict) -> None:
         raise DomainError("ILLEGAL_ACTION", "Review requires the disclosed map completion; no outcome is inferred.")
     picks, bans = picks_and_bans(state)
     state["completed_maps"].append({"map_id": state["map_id"], "game_no": state["game_no"], "winner_team_id": winner,
-        "picks": copy.deepcopy(picks), "bans": list(bans), "confirmed_at": game_time(state["game_no"], state["cursor_game_ms"])})
+        "picks": copy.deepcopy(picks), "bans": list(bans), "selection": map_selection(state).model_dump(exclude_defaults=True),
+        "confirmed_at": game_time(state["game_no"], state["cursor_game_ms"])})
     state["scores"][winner] += 1
     state["series_context_version"] += 1
     state["history_cutoff"] = game_time(state["game_no"], state["cursor_game_ms"])

@@ -5,11 +5,19 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from . import fixture
-from .assessment_models import AssessmentView, CoachIntent, RevisionComparison
+from .assessment_models import AssessmentView, CoachIntent, PatchDependency, RevisionComparison
 
 SOURCE = json.loads((Path(__file__).resolve().parents[2] / "fixtures/synthetic/plan_assessment_v1.json").read_text())
 START_RIVER_MS = 540000
+
+
+def _setup_clock(ready_ms: int) -> str:
+    minutes, remaining_ms = divmod(ready_ms, 60_000)
+    seconds = f"{remaining_ms / 1000:06.3f}".rstrip("0").rstrip(".")
+    return f"{minutes:02d}:{seconds}"
 
 
 def _available_ids(state: dict) -> list[str]:
@@ -22,7 +30,15 @@ def _scouting(state: dict, required: str) -> dict:
     opponent = fixture.TEAM_IDS[1]
     cutoff = state["history_cutoff"]
     instant = datetime.fromisoformat(cutoff)
-    side, patch = SOURCE["opponent_side"], SOURCE["match_patch"]
+    side = fixture.map_selection(state).side_for(opponent)
+    patch = SOURCE["match_patch"]
+    scope = {"source_id": SOURCE["source_id"], "cutoff": cutoff, "filters": [
+        f"Opponent {opponent}", f"Side {side}", f"Patch {patch}", "Known opening bans",
+        "Available by the assessment cutoff",
+    ]}
+    if side == "UNKNOWN":
+        return {**scope, "numerator": None, "denominator": None, "game_ids": [], "games": [],
+                "finding": "The opponent's map side is unresolved. Side-specific opening-ban evidence is unavailable."}
     games = [
         {key: row[key] for key in ("game_id", "available_at", "opening_bans")}
         for row in SOURCE["games"]
@@ -31,15 +47,13 @@ def _scouting(state: dict, required: str) -> dict:
     ]
     numerator = sum(required in row["opening_bans"] for row in games)
     return {
-        "source_id": SOURCE["source_id"], "cutoff": cutoff, "numerator": numerator, "denominator": len(games),
-        "filters": [f"Opponent {opponent}", f"Side {side}", f"Patch {patch}", "Known opening bans",
-                    "Available by the assessment cutoff"],
+        **scope, "numerator": numerator, "denominator": len(games),
         "finding": f"Opening ban of {required} in {numerator} of {len(games)} eligible fictional games.",
         "game_ids": [row["game_id"] for row in games], "games": games,
     }
 
 
-def _branch(state: dict, intent: dict, branch_id: str) -> dict:
+def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, evidence_ids: list[str]) -> dict:
     from . import domain
 
     rules = fixture.rules_for(state)
@@ -49,15 +63,16 @@ def _branch(state: dict, intent: dict, branch_id: str) -> dict:
     key = flexible if substitute else primary
     # Each branch starts with its own draft. Confirmed history is read-only.
     trial = {**state, "draft": domain.new_draft(state["workspace_id"], state["game_no"]), "assessment": None}
+    order = domain.require_draft_order(trial)
     available = _available_ids(trial)
     if not {primary, flexible}.issubset(available):
         raise domain.DomainError("ILLEGAL_ACTION", "Both requested picks must be available in this map's confirmed pool.")
-    pick_turns = [i for i, step in enumerate(rules.draft_order) if step.team_id == team and step.kind == "PICK"]
-    opponent_ban = next(i for i, step in enumerate(rules.draft_order) if step.team_id == opponent and step.kind == "BAN")
+    pick_turns = [i for i, step in enumerate(order) if step.team_id == team and step.kind == "PICK"]
+    opponent_ban = next(i for i, step in enumerate(order) if step.team_id == opponent and step.kind == "BAN")
     pick_turn = pick_turns[0 if intent["pick_order"] == "FIRST" else 1]
     ordinary = iter(champion for champion in available if champion not in (primary, flexible))
     actions = []
-    for index, step in enumerate(rules.draft_order):
+    for index, step in enumerate(order):
         if index == pick_turn:
             champion = key
         elif substitute and index == opponent_ban:
@@ -76,11 +91,10 @@ def _branch(state: dict, intent: dict, branch_id: str) -> dict:
         # Project only carryover restrictions, conditional on this draft being played and another map reached.
         history = [*state["completed_maps"], {"game_no": state["game_no"], "picks": picks, "bans": bans}]
         next_pool = _available_ids({**trial, "completed_maps": history, "draft": {"actions": []}})
-    patch = SOURCE["patch"]
-    if key == patch["champion_id"]:
-        patch_effect = f"{key} river setup is available from 09:30 on {patch['to_patch']}."
+    if key == patch.champion_id:
+        patch_effect = f"{key} river setup is available from {_setup_clock(patch.current_ready_ms)} on {patch.to_patch}."
     else:
-        patch_effect = f"The {patch['champion_id']} setup change does not apply to the chosen {key} dependency."
+        patch_effect = f"The {patch.champion_id} setup change does not apply to the chosen {key} dependency."
     assumption = f"{primary} remains available at the indicated pick."
     if substitute:
         assumption = f"{opponent} uses an opening ban on {primary}. {flexible} remains available at the indicated pick."
@@ -90,28 +104,44 @@ def _branch(state: dict, intent: dict, branch_id: str) -> dict:
         "branch_id": branch_id, "label": f"Use {key} if {primary} is banned" if substitute else f"Secure {primary}",
         "pick_id": key, "patch_effect": patch_effect, "actions": actions, "next_pool": next_pool,
         "assumption": assumption,
-        "evidence_ids": [rules.ruleset_id, patch["source_id"], SOURCE["source_id"]],
+        "evidence_ids": evidence_ids,
     }
 
 
 def _assessment(state: dict, intent: dict, author_kind: str) -> dict:
     from .domain import DomainError
 
-    if datetime.fromisoformat(SOURCE["patch"]["available_at"]) > datetime.fromisoformat(state["history_cutoff"]):
+    try:
+        patch = PatchDependency.model_validate(SOURCE.get("patch"))
+    except ValidationError as error:
+        raise DomainError("SOURCE_UNAVAILABLE", "The fictional patch dependency has invalid evidence.", 503) from error
+    match_patch = SOURCE.get("match_patch")
+    if patch.to_patch != match_patch:
+        raise DomainError("SOURCE_UNAVAILABLE", "The fictional patch dependency does not match the assessed patch.", 503)
+    if datetime.fromisoformat(patch.available_at) > datetime.fromisoformat(state["history_cutoff"]):
         raise DomainError("SOURCE_UNAVAILABLE", "The fictional patch dependency was unavailable at this cutoff.", 503)
+    patch = patch.model_copy(update={"change": (
+        f"The fictional {patch.champion_id} river setup becomes available at {_setup_clock(patch.current_ready_ms)}, "
+        f"previously {_setup_clock(patch.previous_ready_ms)}."
+    )})
     rules = fixture.rules_for(state)
+    tendency = _scouting(state, intent["required_pick"])
+    evidence_ids = [rules.ruleset_id, patch.source_id]
+    if tendency["denominator"] is not None:
+        evidence_ids.append(tendency["source_id"])
     return AssessmentView.model_validate({
         "game_no": state["game_no"], "author_kind": author_kind, "intent": intent, "selected_branch_id": None,
         "cutoff": state["history_cutoff"],
-        "ruleset_id": rules.ruleset_id, "patch_id": SOURCE["match_patch"], "side": SOURCE["coach_side"],
-        "tendency": _scouting(state, intent["required_pick"]), "patch": SOURCE["patch"],
-        "branches": [_branch(state, intent, branch_id) for branch_id in ("primary", "substitute")],
+        "ruleset_id": rules.ruleset_id, "patch_id": match_patch,
+        "side": fixture.map_selection(state).side_for(fixture.TEAM_IDS[0]),
+        "tendency": tendency, "patch": patch,
+        "branches": [_branch(state, intent, branch_id, patch, evidence_ids) for branch_id in ("primary", "substitute")],
         "limitations": [
             "Both drafts simulate fictional choices and hold each opponent response fixed.",
             "Later pools assume the simulated picks become confirmed and another map is reached. Bans expire.",
             "The scouting sample describes opening bans. Matchup strength, role fit, synergy, counters, "
             "lane priority, initiation, resource timings and roster proficiency have no admitted evidence.",
-            "The controlled patch changes only C07 river setup. Other champion-specific timings are unknown.",
+            f"The controlled patch changes only {patch.champion_id} river setup. Other champion-specific timings are unknown.",
         ],
     }).model_dump(mode="json")
 
@@ -169,7 +199,11 @@ def authored_plan_fields(state: dict) -> dict:
                    "Coach confirmation and explicit activation are required."]
     if chosen:
         constraints.append(f"Locked branch {chosen['branch_id']}: {chosen['pick_id']} at the coach's {intent['pick_order'].lower()} pick.")
-    evidence_ids = chosen["evidence_ids"] if chosen else [assessment["tendency"]["source_id"], assessment["patch"]["source_id"]]
+    evidence_ids = [assessment["patch"]["source_id"]]
+    if assessment["tendency"]["denominator"] is not None:
+        evidence_ids.insert(0, assessment["tendency"]["source_id"])
+    if chosen:
+        evidence_ids = chosen["evidence_ids"]
     return {
         "author_kind": "HUMAN" if chosen else assessment["author_kind"], "series_intent": intent["objective"],
         "map_objectives": [intent["win_condition"], intent["priority"]], "constraints": constraints,

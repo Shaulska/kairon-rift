@@ -144,6 +144,29 @@ export async function runDraftChecks({ page, expect, assert, snapshot, capture, 
   try {
     await page.getByRole('button', { name: 'Preparation catalog', exact: true }).click();
     const catalog = page.getByRole('region', { name: 'Preparation catalog', exact: true });
+    const patchSummary = catalog.getByText('Patch 26.23 · Syndra E', { exact: true });
+    const patchEndpoint = url => url.pathname === '/v1/catalog/patch-evidence';
+    await page.route(patchEndpoint, route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await patchSummary.focus();
+    await patchSummary.press('Enter');
+    await expect(catalog.getByText(/Could not load patch evidence/)).toBeVisible();
+    const patchRead = page.waitForResponse(response => patchEndpoint(new URL(response.url())) && response.status() === 200);
+    await catalog.getByRole('button', { name: 'Retry patch evidence' }).press('Enter');
+    await patchRead;
+    await expect(catalog).toContainText('Rank-one base cooldown · 15 s → 17 s');
+    await expect(catalog).toContainText('Tournament and stage applicability unknown');
+    await expect(catalog).toContainText('Second cast at 16 s');
+    await patchSummary.scrollIntoViewIfNeeded();
+    await capture('patch-reference-desktop.png', false, false);
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 360, height: 860 });
+    await page.getByRole('button', { name: 'Dark theme' }).click();
+    await patchSummary.evaluate(el => el.scrollIntoView({ block: 'start' }));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await capture('patch-reference-mobile.png', false, false);
+    await page.getByRole('button', { name: 'Dark theme' }).click();
+    await page.setViewportSize(viewport);
+    await patchSummary.press('Enter');
     await expect(catalog.getByRole('alert')).toBeVisible();
     await catalog.getByRole('button', { name: 'Retry catalog', exact: true }).click();
     await expect(catalog).toContainText('1.2.3');
@@ -159,6 +182,7 @@ export async function runDraftChecks({ page, expect, assert, snapshot, capture, 
     assert.deepEqual(offsite, []);
     assert.equal((await snapshot()).draft.actions.length, 2);
     await page.getByRole('button', { name: 'Draft pool', exact: true }).click();
+    checks.push('Public patch receipt and fictional 16-second recast remain readable offline without assigning a competition patch');
     checks.push('Read-only preparation catalog, stale cache, local retry, missing art and rejected external portrait');
   } finally {
     page.off('request', track);

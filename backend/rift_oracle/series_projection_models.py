@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 
 from pydantic import Field
-from rift_contracts.models import Contract, Identifier, NonNegativeInt, PositiveInt, Timestamp
+from rift_contracts.models import Contract, Identifier, MapSelection, NonNegativeInt, PositiveInt, Timestamp
 
 from .assessment_models import BranchId
 
@@ -10,6 +10,7 @@ Score = Annotated[list[NonNegativeInt], Field(min_length=2, max_length=2)]
 
 
 class ProjectedGame(Contract):
+    selection: MapSelection | None = None
     game_no: PositiveInt
     reachable_scores: list[Score]
     score_before: Score
@@ -27,6 +28,8 @@ class SeriesBranch(Contract):
 
 
 class SeriesProjection(Contract):
+    ruleset_id: Identifier | None = None
+    cutoff: Timestamp | None = None
     series_context_version: PositiveInt
     start_game_no: PositiveInt
     confirmed_score: Score

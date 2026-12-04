@@ -4,8 +4,8 @@
 **Competition:** Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL)  
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
-**Last updated:** 2026-12-03
-**Log version:** 0.48 (WF-066 private repository rename)
+**Last updated:** 2026-12-04
+**Log version:** 0.50 (WF-068 First Selection and patch comparison)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -44,7 +44,7 @@ The recorded work covers competition research, documentation discovery and autho
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
 | Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current entry points distinguish synthetic application, source tooling and the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | WF-061 through WF-066 record replay, series acceptance, private publication and the repository rename | The WF-061 Drive receipt records 19 verified destinations and 11 outstanding. The owner paused synchronization. |
+| AI workflow journal | WF-061 through WF-068 cover replay, series acceptance, private publication, repository rename, First Selection and patch evidence | The WF-061 Drive receipt records 19 verified destinations and 11 outstanding. The owner paused synchronization. |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
 | GRID source-tooling publication | Merged into private main after explicit owner authorization | PR #2 is merged; its resulting tree exactly matches the verified 132-file source milestone |
@@ -828,11 +828,33 @@ A case-insensitive search of the tracked tree found the former names in 25 files
 
 `python3 scripts/check_docs.py` passed for 43 Markdown files, 599 relative links and six JSON examples, with zero errors. `git diff --check` passed. The scope was documentation and Git configuration. The WF-061 Drive pause still applies. The next engineering task is First Selection (PA35 and FR22–FR24). Workflow savings are `NOT_MEASURED`.
 
+### WF-067 — Patch evidence in the maintained checkout
+
+On 2026-12-04 Codex received the owner's WF-065 patch handoff. The maintained checkout started clean on `main` at `32dbac6ce472885d3ed08421312741b79017aed2`. The supplied base `911cd0c987dfadf2ec4cf73a0d8a1164322d7e05` was an ancestor. The intervening rename changed eight documentation files. The ZIP SHA-256 was `245949914b5e3ad2a96ba48e611688d5977a972216c87fe9cac059acebda97a9`. The patch digest, assessment preimage and absent test path matched the manifest. Strict Git preflight and application produced both candidate hashes before subsequent First Selection integration.
+
+The new regression reproduced the stale displayed time, the missing patch-match rejection and the invalid timing error on the baseline. After application, both focused unittests passed, including the three rejection cases without workspace mutation. The C07 card, selected branch and action window agreed at 09:45.125 in the altered fixture. The canonical default assessment and both selected window settings matched the baseline bytes (SHA-256 `f0999a105c59fc8bc3c201117b59b18044f0549f53e56b9481a2cbf77663ebf0`).
+
+All seven project gates passed with real PostgreSQL, 319 tests and 35 subtests. The sandbox initially denied PostgreSQL loopback binding. The approved rerun completed. Chromium passed 22 default and 23 historical-source checks, including coach assessment and timed replay. Eight historical frames reproduced the pinned report digest at both playback speeds. The owner selected all three subsequent stages within available data. The C07 source remains fictional. Coach benefit and workflow savings are `NOT_MEASURED`.
+
+### WF-068 — First Selection, public patch evidence and professional cohort coverage
+
+On 2026-12-04 the owner selected the remaining handoff stages and subsequently authorized commit, push and merge. Codex implemented and integrated them on the WF-067 checkout. GitHub returned repository ID `1477916594`, private visibility and default branch `main`. Fetch confirmed the local input HEAD `32dbac6ce472885d3ed08421312741b79017aed2`.
+
+The coach can confirm the first acting team on Red, inspect a global Fearless pool after a side change and see why a missing priority blocks draft actions. Known priority permits drafting with unknown sides. Side-specific scouting then reports unknown counts. Each simulated branch follows its assumed result. The confirmed workflow advances after the coach confirms the disclosed result. Stable team IDs retain the picks. The preparation catalog exposes the reviewed Syndra E change and its two Data Dragon builds. A separately labeled fictional 16-second timing comparison shows the affected recast and an independent vision option. A request for unverified tournament applicability or a cutoff before the reviewed receipt withholds the change. [First Selection](docs/FIRST_SLICE_API.md#first-selection-rehearsal) · [Patch source and verification](docs/PATCH_CROSSWALK.md)
+
+The bounded professional inventory found eight series and 29 valid completed maps in one event and stage. Source patch labels 16.10 and 16.11 contain 10 and 19 maps respectively. The retained feeds cover five maps on the first patch. Two maps have admitted draft order, and none of their 20 picks has prior nonempty player-role evidence in the checked field. The second patch has no retained feed in the segment. A professional MID denominator and percentage remain unavailable. The synthetic comparison exercises side swaps, independent filters, prefix gaps, late roles and classifiable-pick denominators. [Cohort population, denominators and reproduction](docs/DRAFT_COHORT_COMPARISON.md)
+
+All seven integrated project gates passed, including 353 tests and 37 subtests with real PostgreSQL and one Starlette/httpx deprecation warning. Chromium 151.0.7922.34 passed 24 default and 25 source-enabled checks. The tests cover Red-first, the side swap, known priority with unknown sides, known sides with unknown priority, fixed-order BO3/BO5, and timed replay. Browser testing exposed an unreliable retry that depended on closing and reopening the patch disclosure. The final test received a 503, retried by keyboard and read the restored public evidence. Desktop/light and mobile/dark screenshots were inspected for the new board labels and patch card. The static visual detector and assistive-technology user study were not run. The historical gate reproduced all eight cutoffs at both speeds over 4,300 envelopes with the pinned aggregate report SHA-256 `7ead296a69563d33f2f47df48c0a82171ecdec568b5776ce32034a15f4beccc3`. In the synthetic MID comparison the blind counts were 4/6 and 2/3. Classifiable coverage was 6/6 and 3/9 respectively.
+
+Before publication Codex verified all 45 indexed files against the tested checkout by SHA-256. The implementation commit is `2ae9202b080e1927af6fc56a102f8b44b6745fcd`, tree `1288798eed6de578ae18d091cf115c10a1aa4cb1`. Codex pushed the branch and opened [private PR #8](https://github.com/Shaulska/kairon-rift/pull/8) against `main` under the owner's merge authorization. The local post-merge receipt path is `artifacts/private/WF068_PR8_Merge_Receipt.json`.
+
+The WF-061 Drive pause and its 19/30 previous readbacks remain in effect. No tournament ruleset or series-specific patch assignment has been admitted. The next input is a reproducible, authorized two-patch inventory of ordered drafts and roles available at pick time. Independent milestone audit and H06 coach evaluation remain open. Coach benefit and workflow savings are `NOT_MEASURED`.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
 
-1. Use the [delivery roadmap](docs/IMPLEMENTATION_ROADMAP.md) for First Selection and subsequent decision-quality cases. WF-055 records the authenticated Loopfeed check. WF-065 records private publication through PR #6.
+1. Use the [delivery roadmap](docs/IMPLEMENTATION_ROADMAP.md) for professional cohort admission and subsequent decision-quality cases. WF-068 records the bounded synthetic First Selection coverage.
 2. Verify dated event rules, patch champion universe and disablements before admitting any official draft or next-map pool. WF-039 admits only the descriptive observer workflow for the selected pair.
 3. Extend the implemented synthetic reducer/replay/plan loop to audited source events, corrections, branch scenarios and the remaining shared contracts.
 4. Extend deterministic, integrity and integration coverage for each newly implemented capability; retain failing cases and fixes without treating the first slice as the complete acceptance catalog.
@@ -929,6 +951,8 @@ The three-minute main product demo and the separate workflow story are different
 | 0.45 | 2026-12-03 | Recorded a focused UI and fixture readback of the stage 3 scouting sample in WF-063. |
 | 0.46 | 2026-12-03 | Recorded owner acceptance of the local WF-062 rehearsal following the WF-063 scouting readback. |
 | 0.48 | 2026-12-03 | Recorded the private repository rename, Mac remote readback and documentation checks in WF-066. |
+| 0.49 | 2026-12-04 | Applied the byte-verified patch handoff and reproduced the default assessment, timing, PostgreSQL and browser gates in WF-067. |
+| 0.50 | 2026-12-04 | Recorded synthetic First Selection, the reviewed public patch change and the two-patch professional coverage boundary in WF-068. |
 
 ## 10. Provenance of the forwarded review summary
 
