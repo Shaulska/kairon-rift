@@ -89,6 +89,12 @@ The pinned professional segment contains 29 valid completed maps across two meta
 
 The owner authorized private publication and merge. Commit `2ae9202b080e1927af6fc56a102f8b44b6745fcd` contains the 45-path implementation and verification checkpoint. GitHub retains the integration record in [PR #8](https://github.com/Shaulska/kairon-rift/pull/8).
 
+### PR #8 audit corrections · WF-069
+
+The local working tree closes audit items 01–10. A coach can start the synthetic river preparation through 09:50.000, retain a decision as the replay advances, and inspect the disclosed winner and score before confirming Fearless history. Draft comparison supports a return to manual bans, an explicit reserve for the next proposal and a read-only map review from the following draft. Workspace creation can recover after losing the committed response.
+
+The full project gate and Chromium in default and local archive modes passed. The local demonstration can return to owner walkthrough. Commit, push and merge await a separate owner decision. [Per-finding results, commands and screenshot locations](../AI_WORKFLOW_LOG.md#wf-069--pr-8-audit-corrections-and-demonstration-recheck)
+
 ## Unresolved external inputs
 
 - Owner entitlement status remains unverified. WF-026 records the observed local IDE and OS.

@@ -1,7 +1,7 @@
 """HTTP types for the controlled, offline coach-authored plan assessment."""
 from typing import Annotated, Literal
 
-from pydantic import StringConstraints, model_validator
+from pydantic import Field, StringConstraints, model_validator
 
 from rift_contracts.models import Contract, Identifier, NonNegativeInt, PositiveInt, Timestamp
 
@@ -27,7 +27,7 @@ class CoachIntent(Contract):
 
 
 class AssessmentOperation(Contract):
-    operation: Literal["ASSESS", "SELECT"]
+    operation: Literal["ASSESS", "SELECT", "MANUAL_DRAFT"]
     intent: CoachIntent | None = None
     branch_id: BranchId | None = None
 
@@ -84,6 +84,7 @@ class AssessedBranch(Contract):
 
 
 class AssessmentView(Contract):
+    manual_draft: bool = False
     game_no: PositiveInt
     author_kind: Literal["HUMAN", "SYSTEM"]
     intent: CoachIntent
@@ -103,11 +104,12 @@ class RevisionChange(Contract):
     before: str
     after: str
     reason: str
-    basis: Literal["CONFIRMED_HISTORY", "COACH_EDIT"]
+    basis: Literal["CONFIRMED_HISTORY", "COACH_EDIT", "AVAILABLE_CANDIDATE"]
     evidence_ids: list[Identifier]
 
 
 class RevisionComparison(Contract):
+    spent_evidence_ids: list[Identifier] = Field(default_factory=list)
     prior_plan_version: PositiveInt
     game_no: PositiveInt
     previous_pick: Identifier

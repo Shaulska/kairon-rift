@@ -7,7 +7,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from .fixture import DEFAULT_FIXTURE
-from .domain import ACTOR_ID, DomainError, TRANSITIONS, context_reference, current_context, digest, new_state, snapshot
+from .domain import ACTOR_ID, DomainError, TRANSITIONS, context_reference, current_context, digest, new_state, restore_open_replay, snapshot
 
 
 class Store:
@@ -102,10 +102,20 @@ class Store:
             row = connection.execute("SELECT state FROM rift_workspaces WHERE workspace_id=%s", (workspace_id,)).fetchone()
             if row is None:
                 raise DomainError("NOT_FOUND", "Workspace does not exist.", 404)
-            return row[0]
+            return restore_open_replay(row[0])
 
     def read_snapshot(self, workspace_id: str) -> dict:
         return snapshot(self.read_state(workspace_id))
+
+    def read_review(self, workspace_id: str, map_id: str) -> dict:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT snapshot FROM rift_decision_ledger WHERE workspace_id=%s AND operation='map.review' "
+                "AND snapshot->'review'->>'map_id'=%s ORDER BY sequence LIMIT 1", (workspace_id, map_id)
+            ).fetchone()
+        if row is None:
+            raise DomainError("NOT_FOUND", "No confirmed review exists for this map in the workspace.", 404)
+        return row[0]
 
     def read_context(self, workspace_id: str, context_id: str) -> dict:
         with self.connect() as connection:
@@ -135,7 +145,7 @@ class Store:
             row = connection.execute("SELECT state FROM rift_workspaces WHERE workspace_id=%s FOR UPDATE", (workspace_id,)).fetchone()
             if row is None:
                 raise DomainError("NOT_FOUND", "Workspace does not exist.", 404)
-            state = row[0]
+            state = restore_open_replay(row[0])
             self._check_context(connection, state, body)
             TRANSITIONS[operation](state, target, body)
             response = snapshot(state)
@@ -150,7 +160,7 @@ class Store:
             row = connection.execute("SELECT state FROM rift_workspaces WHERE workspace_id=%s", (body["workspace_id"],)).fetchone()
             if row is None:
                 raise DomainError("NOT_FOUND", "Workspace does not exist.", 404)
-            state = row[0]
+            state = restore_open_replay(row[0])
             self._check_context(connection, state, body)
             TRANSITIONS["draft.action"](state, state["draft"]["draft_id"], body)
             return {"valid": True, "notice": "Legal under the selected synthetic ruleset. Validation does not commit or reserve an action."}

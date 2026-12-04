@@ -402,3 +402,89 @@ def test_simultaneous_first_decisions_commit_once(client):
     assert results.count("VERSION_CONFLICT") == 1
     saved = store.read_state(state["workspace_id"])["coach_responses"]
     assert len(saved) == 1 and saved[0]["response"] in results
+
+
+def test_result_preview_and_repeat_are_bound_to_disclosure(client, postgres):
+    state = start_replay(client)
+    for game in (1, 2):
+        route = f"/v1/maps/{state['context']['map_id']}/review"
+        before = seek(client, state, 1200000)
+        assert before["replay"]["outcome_preview"] is None
+        assert client.post(route, json=command(before)).status_code == 422
+        shown = seek(client, before, 1201000)
+        preview = shown["replay"]["outcome_preview"]
+        assert preview["game_no"] == game and preview["available_game_ms"] == 1201000
+        assert preview["event_id"] == shown["replay"]["revealed_events"][-1]["event_id"]
+        with Store(postgres.get_uri()).connect() as db:
+            stored = db.execute("SELECT state FROM rift_workspaces WHERE workspace_id=%s",
+                                (state["workspace_id"],)).fetchone()[0]
+        assert len(stored["completed_maps"]) == game - 1
+        assert stored["scores"] == preview["current_scores"]
+        request = command(shown)
+        state = post(client, route, request)
+        assert post(client, route, request) == state
+        assert state["review"]["winner_team_id"] == preview["winner_team_id"]
+        assert {t["team_id"]: t["score"] for t in state["series"]["teams"]} == preview["projected_scores"]
+        assert len(state["series"]["completed_maps"]) == game
+        if game == 1:
+            state = post(client, f"/v1/workspaces/{state['workspace_id']}/next-map", command(state))
+            state = activate(client, lock(client, fill_draft(client, state)))
+    assert state["stage"] == "COMPLETE"
+
+
+def test_duplicate_creation_has_one_ledger_entry(client, postgres):
+    body = {"schema_version": "1.0", "fixture_id": "rehearsal-bo5-a", "idempotency_key": uuid4().hex}
+    first = client.post("/v1/workspaces", json=body)
+    second = client.post("/v1/workspaces", json=body)
+    assert first.status_code == second.status_code == 201 and first.json() == second.json()
+    workspace = first.json()["workspace_id"]
+    with Store(postgres.get_uri()).connect() as db:
+        assert db.execute("SELECT count(*) FROM rift_decision_ledger WHERE workspace_id=%s AND operation='workspace.create'",
+                          (workspace,)).fetchone()[0] == 1
+    assert client.post("/v1/workspaces", json={**body, "idempotency_key": uuid4().hex}).json()["workspace_id"] != workspace
+
+
+def test_acceptance_boundary_retries_and_legacy_replay_recovery(client):
+    from psycopg.types.json import Jsonb
+
+    state = seek(client, start_replay(client), 570000)
+    store = client.app.state.store
+    ws = state["workspace_id"]
+    def route(option):
+        return f"/v1/recommendations/{option['recommendation_id']}/responses"
+
+    option = state["recommendations"][-1]
+    accept = command(state, response="ACCEPTED")
+    accepted = post(client, route(option), accept)
+    state = seek(client, accepted, 571000)
+    # Reproduce an open pre-fix workspace with an answered 09:30 row and a new pending 09:31 row.
+    internal = store.read_state(ws)
+    for row in internal["recommendations"]:
+        row.pop("opportunity_id", None)
+        row.pop("inherited_response_id", None)
+    internal["recommendations"][-1]["coach_response"] = "PENDING"
+    with store.connect() as db:
+        db.execute("UPDATE rift_workspaces SET state=%s WHERE workspace_id=%s", (Jsonb(internal), ws))
+    state = store.read_snapshot(ws)
+    for cursor in (571000, 589999, 590000):
+        state = seek(client, state, cursor)
+        current = state["recommendations"][-1]
+        assert current["coach_response"] == "ACCEPTED"
+        assert current["latest_response_id"] == accepted["recommendations"][-1]["latest_response_id"]
+        assert current["opportunity_id"] == option["opportunity_id"]
+    assert post(client, route(option), accept) == accepted
+    assert len(store.read_state(ws)["coach_responses"]) == 1
+    # A rewind creates a fresh decision. Starting at the exact boundary still succeeds.
+    state = seek(client, state, 589999)
+    assert state["recommendations"][-1]["coach_response"] == "PENDING"
+    state = seek(client, state, 590000)
+    boundary = state["recommendations"][-1]
+    assert boundary["opportunity_id"] != option["opportunity_id"]
+    state = post(client, route(boundary), command(state, response="ACCEPTED"))
+    for cursor in (590001, 600000, 649000, 650000, 660000):
+        state = seek(client, state, cursor)
+        assert client.post(route(boundary), json=command(state, response="ACCEPTED")).status_code == 409
+        assert client.post(route(state["recommendations"][-1]), json=command(state, response="ACCEPTED")).status_code == 422
+    state = seek(client, state, 1201000)
+    state = post(client, f"/v1/maps/{state['context']['map_id']}/review", command(state))
+    assert state["review"]["accepted_options"] == 1 and state["review"]["observed_executions"] is None

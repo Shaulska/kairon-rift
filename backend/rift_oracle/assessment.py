@@ -176,6 +176,13 @@ def assess(state: dict, target: str, body: dict) -> None:
     current = state.get("assessment")
     if current is None or current["game_no"] != state["game_no"]:
         raise domain.DomainError("ILLEGAL_ACTION", "Assess a plan at this draft checkpoint before selecting it.")
+    if body["operation"] == "MANUAL_DRAFT":
+        current["manual_draft"] = True
+        domain.bump(state)
+        domain.propose_plan(state, "The coach retained the preparation and returned to the manual draft.")
+        return
+    if current.get("manual_draft"):
+        raise domain.DomainError("ILLEGAL_ACTION", "Compare the preparation again before choosing a complete branch.")
     branch = next((option for option in current["branches"] if option["branch_id"] == body["branch_id"]), None)
     if branch is None:
         raise domain.DomainError("ILLEGAL_ACTION", "Select one of the assessed draft alternatives.")
@@ -202,12 +209,16 @@ def authored_plan_fields(state: dict) -> dict:
     evidence_ids = [assessment["patch"]["source_id"]]
     if assessment["tendency"]["denominator"] is not None:
         evidence_ids.insert(0, assessment["tendency"]["source_id"])
+    assumptions = []
     if chosen:
         evidence_ids = chosen["evidence_ids"]
+        assumptions.append(chosen["assumption"])
+        if intent["window"] == "RIVER_09" and chosen["pick_id"] == assessment["patch"]["champion_id"]:
+            assumptions.append(chosen["patch_effect"])
     return {
         "author_kind": "HUMAN" if chosen else assessment["author_kind"], "series_intent": intent["objective"],
         "map_objectives": [intent["win_condition"], intent["priority"]], "constraints": constraints,
-        "assumptions": [chosen["assumption"], chosen["patch_effect"]] if chosen else [],
+        "assumptions": assumptions,
         "scenario_options": [intent["fallback"]], "evidence_ids": evidence_ids,
         "timing_window_ids": [f"{state['map_id']}-river-window"] if intent["window"] == "RIVER_09" else [],
     }
@@ -215,12 +226,16 @@ def authored_plan_fields(state: dict) -> dict:
 
 def window_settings(state: dict) -> dict | None:
     assessment = state.get("assessment")
-    if assessment is None or assessment["game_no"] != state["game_no"] or assessment["selected_branch_id"] is None:
+    if assessment is None or assessment["game_no"] != state["game_no"]:
         return None
-    selected = next(branch for branch in assessment["branches"] if branch["branch_id"] == assessment["selected_branch_id"])
     patch, intent = assessment["patch"], assessment["intent"]
-    earliest = patch["current_ready_ms"] if selected["pick_id"] == patch["champion_id"] else START_RIVER_MS
-    return {"enabled": intent["window"] == "RIVER_09", "earliest_game_ms": earliest,
+    if assessment.get("manual_draft"):
+        picks = {a["champion_id"] for a in state["draft"]["actions"] if a["kind"] == "PICK" and a["acting_team_id"] == fixture.TEAM_IDS[0]}
+        dependencies = picks.intersection((intent["required_pick"], intent["flexible_pick"]))
+    else:
+        dependencies = {b["pick_id"] for b in assessment["branches"] if b["branch_id"] == assessment["selected_branch_id"]}
+    earliest = patch["current_ready_ms"] if patch["champion_id"] in dependencies else START_RIVER_MS
+    return {"enabled": bool(dependencies) and intent["window"] == "RIVER_09", "earliest_game_ms": earliest,
             "goal": intent["priority"], "fallback": intent["fallback"]}
 
 
@@ -248,12 +263,28 @@ def prepare_revision(state: dict) -> dict | None:
     }
     return RevisionComparison.model_validate({
         "prior_plan_version": state["plan"]["plan_version"], "game_no": state["game_no"] + 1,
-        "previous_pick": selected_pick, "previous_branch_id": assessment["selected_branch_id"],
+        "spent_evidence_ids": evidence, "previous_pick": selected_pick, "previous_branch_id": assessment["selected_branch_id"],
         "previous_intent": previous, "proposed_intent": proposed, "next_pool": next_pool,
         "changes": [{"field": field, "before": previous[field], "after": proposed[field], "evidence_ids": evidence,
-                     "reason": reasons[field], "basis": "CONFIRMED_HISTORY"}
+                     "reason": reasons[field], "basis": "AVAILABLE_CANDIDATE" if field == "flexible_pick" else "CONFIRMED_HISTORY"}
                     for field in previous if previous[field] != proposed[field]],
     }).model_dump(mode="json")
+
+
+def choose_reserve(state: dict, reserve: str) -> None:
+    from .domain import DomainError
+
+    comparison = state.get("revision_comparison")
+    if (not comparison or reserve not in comparison["next_pool"]
+            or reserve == comparison["proposed_intent"]["required_pick"]):
+        raise DomainError("ILLEGAL_ACTION", "Choose an available reserve distinct from the next required pick.")
+    original = comparison["previous_intent"]["flexible_pick"]
+    changes = [change for change in comparison["changes"] if change["field"] != "flexible_pick"]
+    if reserve != original:
+        changes.append({"field": "flexible_pick", "before": original, "after": reserve, "basis": "COACH_EDIT",
+                        "reason": "The coach chose this available reserve for the next draft.", "evidence_ids": []})
+    comparison["changes"] = changes
+    comparison["proposed_intent"] = {**comparison["proposed_intent"], "flexible_pick": reserve}
 
 
 def carry_revision(state: dict) -> None:

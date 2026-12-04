@@ -37,6 +37,11 @@ def test_reachable_drafts_stop_at_target_and_confirm_once(client, fixture_id, wi
         assert client.post(path, json=command(pending)).status_code == 422
         assert client.get(ws + "/snapshot").json()["series"] == before
         snapshot = seek(client, pending, 1201000)
+        preview = snapshot["replay"]["outcome_preview"]
+        assert pending["replay"]["outcome_preview"] is None
+        assert preview["winner_team_id"] == team_ids[winner] and preview["game_no"] == game_no
+        assert [preview["current_scores"][team] for team in team_ids] == scores
+        assert preview["projected_scores"][team_ids[winner]] == scores[winner] + 1
         key = command(snapshot)
         if game_no == 1 and fixture_id == "rehearsal-bo5-a":
             barrier = Barrier(2)
@@ -71,7 +76,12 @@ def test_reachable_drafts_stop_at_target_and_confirm_once(client, fixture_id, wi
         universe = {c["champion_id"] for c in snapshot["draft"]["pool"]}
         assert next_pool == (set() if terminal else universe - confirmed)
         if not terminal:
+            original = snapshot
             snapshot = post(client, ws + "/next-map", command(snapshot))
+            review_path = ws + "/reviews/" + original["review"]["map_id"]
+            assert client.get(review_path).json() == original
+            assert client.get(ws + "/reviews/" + snapshot["context"]["map_id"]).status_code == 404
+            assert client.get(ws + "/snapshot").json() == snapshot
             assert {c["champion_id"] for c in snapshot["draft"]["pool"] if c["available"]} == next_pool
     assert client.post(ws + "/next-map", json=command(snapshot)).status_code == 422
     closed_draft = snapshot["draft"]

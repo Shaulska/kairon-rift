@@ -213,3 +213,91 @@ def test_carried_edits_remain_separate_from_confirmed_pool_evidence_until_activa
     activate(state)
     assert domain.snapshot(state)["active_series_plan"] == next_plan
     assert [p["lifecycle"] for p in state["plan_history"] if p["plan_version"] == first_plan["plan_version"]] == ["SUPERSEDED"]
+
+
+def test_last_feasible_start_and_explicit_response_guard():
+    state = domain.new_state("ws-boundary")
+    assess(state)
+    select(state, "primary")
+    activate(state)
+    for cursor, status in [(589999, "OPEN"), (590000, "OPEN"), (590001, "CLOSED"),
+                           (600000, "CLOSED"), (649000, "CLOSED"), (650000, "CLOSED"),
+                           (660000, "INVALIDATED")]:
+        seek(state, cursor)
+        window = domain.timing_window(state)
+        assert window["status"] == status
+        assert window["latest_start_game_ms"] == 590000
+        assert window["latest_game_ms"] == 650000
+        option = state["recommendations"][-1]["record"]
+        assert (option["kind"] == "ACTION_OPTION") == (status == "OPEN")
+        if status != "OPEN":
+            with pytest.raises(domain.DomainError):
+                domain.coach_response(state, option["recommendation_id"], {"response": "ACCEPTED"})
+
+
+def test_response_follows_continuous_opportunity_only(monkeypatch):
+    state = domain.new_state("ws-opportunity")
+    assess(state)
+    select(state, "primary")
+    activate(state)
+    seek(state, 570000)
+    first = domain.snapshot(state)["recommendations"][-1]
+    domain.coach_response(state, first["recommendation_id"], {"response": "ACCEPTED"})
+    seek(state, 571000)
+    second = domain.snapshot(state)["recommendations"][-1]
+    assert second["coach_response"] == "ACCEPTED"
+    assert first["context_ref"] != second["context_ref"]
+    assert first["opportunity_id"] == second["opportunity_id"]
+    assert second["latest_response_id"] == state["coach_responses"][0]["response_id"]
+    assert second["execution_status"] == "UNKNOWN"
+    # A disclosed loss and subsequent recovery inside the interval create a new opportunity.
+    events = domain.FIXTURE["maps"][0]["events"]
+    vision = next(row for row in events if row["payload"].get("condition_id") == "river-vision")
+    additions = [{**vision, "event_id": f"vision-{cursor}", "game_ms": cursor, "available_game_ms": cursor,
+                  "payload": {**vision["payload"], "value": value}} for cursor, value in [(572000, False), (573000, True)]]
+    monkeypatch.setitem(domain.FIXTURE["maps"][0], "events", sorted(events + additions, key=lambda e: e["game_ms"]))
+    seek(state, 572000)
+    assert domain.snapshot(state)["recommendations"][-2]["lifecycle"] == "REVOKED"
+    seek(state, 573000)
+    new = domain.snapshot(state)["recommendations"][-1]
+    assert new["opportunity_id"] != first["opportunity_id"] and new["coach_response"] == "PENDING"
+    seek(state, 1201000)
+    domain.review_map(state, state["map_id"], {})
+    assert state["review"]["accepted_options"] == 1 and state["review"]["observed_executions"] is None
+
+
+def test_return_to_manual_keeps_preparation_and_allows_first_ban():
+    state = domain.new_state("ws-manual")
+    assess(state)
+    draft, scores = deepcopy(state["draft"]), state["scores"].copy()
+    apply_assessment(state, state["workspace_id"], {"operation": "MANUAL_DRAFT"})
+    assert state["assessment"]["intent"] == INTENT and state["draft"] == draft and state["scores"] == scores
+    snapshot = domain.snapshot(state)
+    assert snapshot["series_projection"] is None and snapshot["context"]["plan_id"] is None
+    domain.draft_action(state, draft["draft_id"], {"expected_draft_version": 0,
+                        "action": {**snapshot["draft"]["next_action"], "champion_id": "C01"}})
+    assert len(state["draft"]["actions"]) == 1
+
+
+def test_spent_reserve_is_independent_of_pool_order_and_coach_selects_replacement():
+    from rift_oracle.assessment import prepare_revision
+
+    state = domain.new_state("ws-reserve", "rehearsal-bo5-a")
+    assess(state, {**INTENT, "required_pick": "C24", "flexible_pick": "C28", "window": "MANUAL"})
+    select(state, "substitute")
+    activate(state)
+    seek(state, 1201000)
+    domain.review_map(state, state["map_id"], {})
+    baseline = state["revision_comparison"]
+    state["review"]["next_pool"].reverse()
+    reordered = prepare_revision(state)
+    assert reordered["previous_pick"] == baseline["previous_pick"] == "C28"
+    assert reordered["spent_evidence_ids"] == baseline["spent_evidence_ids"]
+    assert reordered["changes"][0]["basis"] == "AVAILABLE_CANDIDATE"
+    assert reordered["changes"][0]["after"] != baseline["changes"][0]["after"]
+    with pytest.raises(domain.DomainError):
+        domain.next_map(state, state["workspace_id"], {"reserve_pick": "C28"})
+    domain.next_map(state, state["workspace_id"], {"reserve_pick": "C40"})
+    assert state["assessment"]["intent"]["flexible_pick"] == "C40"
+    assert state["revision_comparison"]["changes"][0]["basis"] == "COACH_EDIT"
+    assert state["plan"]["lifecycle"] == "PROPOSED" and state["prior_active_plan"]["lifecycle"] == "ACTIVE"

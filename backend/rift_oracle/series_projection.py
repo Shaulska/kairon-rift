@@ -85,7 +85,7 @@ def _project_branch(state: dict, branch: dict, rules: Ruleset, fallback: str, co
 
 
 def project_series(state: dict, assessment: dict | None) -> dict | None:
-    if (not assessment or state["stage"] != "DRAFT" or state["draft"]["actions"] or state["draft"]["locked"]
+    if (not assessment or assessment.get("manual_draft") or state["stage"] != "DRAFT" or state["draft"]["actions"] or state["draft"]["locked"]
             or assessment["game_no"] != state["game_no"] or assessment["cutoff"] != state["history_cutoff"]
             or assessment["selected_branch_id"] is not None):
         return None
