@@ -19,6 +19,7 @@ from .adapters.grid.reconstruct import GridStateReducer, ReconstructionError
 from .domain import DomainError
 from .http_models import (ControlTimedReplay, PlaybackCommand, ReplaySourceMode, RetrospectiveFrame,
                           StartTimedReplay, TimedReplayView)
+from .stage01_episode import ObjectiveMark, objective_observation
 
 
 @dataclass(frozen=True)
@@ -31,9 +32,12 @@ class ReplaySource:
     series: str
     lines_per_second: int
     admitted: dict[int, RetrospectiveFrame] | None = None
+    objective: ObjectiveMark | None = None
 
 
 _FIXTURE = "fixtures/synthetic/timed_replay.jsonl"
+_PROJECTION_ERRORS = (GridReadError, ReconstructionError, AdmissionError, ValidationError,
+                      KeyError, TypeError, IndexError, AttributeError)
 FICTION = ReplaySource("SYNTHETIC", Path(__file__).resolve().parents[2] / _FIXTURE, _FIXTURE,
                        "5404195c8932f71fd169ab4ea2fbad0c23be516b",
                        "bcb18b3389288184dd663c5f4b8fb802e63743d7f1b8ec8dbb72db5184969980",
@@ -68,8 +72,13 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
 
             witness = source.admitted.get(line) if source.admitted is not None else None
             fictional_update = source.mode == "SYNTHETIC" and bool(history.games) and bool(events)
-            if segment == 1 and (witness is not None or fictional_update):
-                number = witness.map_number if witness else max(history.games)
+            mark = source.objective
+            objective = mark if mark is not None and line in mark.cutoffs else None
+            if segment == 1 and (witness is not None or fictional_update or objective is not None):
+                if objective is not None:
+                    number = objective.game_number
+                else:
+                    number = witness.map_number if witness else max(history.games)
                 snapshot = reducer.snapshot()
                 require(not snapshot["warnings"], "UNRESOLVED_SOURCE_WARNING")
                 game = observed_game(snapshot, history, number)
@@ -87,16 +96,23 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
                 else:
                     label = "In game" if game.get("started") else "Draft in progress"
                 candidate = project_frame(snapshot, history, number, label, line, confirmed_winner=winner_id)
+                if objective is not None:
+                    observation = objective_observation(objective, snapshot, history, candidate, events)
+                    candidate = candidate.model_copy(update={"dragon_observation": observation})
                 if witness:
                     require(candidate == witness, "ADMITTED_FRAME_MISMATCH")
                 frame = candidate
             yield line, frame
+            if mark is not None and line == mark.cursor:
+                require(frame is not None and frame.file_line == line, "OBJECTIVE_CUTOFF_MISSING")
+                return
     require(reader.stats.completed, "SOURCE_FILE_INCOMPLETE")
 
 
 class TimedReplay:
     """One physical line per virtual tick. No reader activity while paused."""
     def __init__(self, source: ReplaySource, clock: Callable[[], float] = time.monotonic):
+        self.source = source
         self.clock = clock
         self.rate = source.lines_per_second
         self.stream = projected_prefixes(source)
@@ -105,12 +121,40 @@ class TimedReplay:
         self.view = TimedReplayView(session_id=uuid4().hex, source=source.mode, mode="REPLAY",
             perspective="RETROSPECTIVE_OBSERVER" if source.mode == "HISTORICAL" else "FICTIONAL_OBSERVER",
             availability="VIRTUAL_FILE_ORDER", source_revision=source.revision, source_file_sha256=source.sha256,
-            cursor=0, speed=1, status="PAUSED", error=None, frame=None)
+            cursor=0, speed=1, status="PAUSED", error=None, frame=None, objective_review=source.objective is not None)
 
     def close(self):
         self.stream.close()
 
+    def failed(self, view: TimedReplayView, exc: Exception) -> TimedReplayView:
+        self.close()
+        code = str(exc) if isinstance(exc, AdmissionError) else getattr(exc, "code", "INVALID_PROJECTION")
+        return view.model_copy(update={"status": "ERROR", "error": code})
+
+    def seek_objective(self, command: PlaybackCommand) -> TimedReplayView:
+        mark = self.source.objective
+        if mark is None:
+            raise DomainError("INVALID_CUTOFF", "This archive has no objective review cutoffs.")
+        target = mark.cutoffs[0 if command == "earlier_cutoff" else 1]
+        self.close()
+        self.stream = projected_prefixes(self.source)
+        self.view = self.view.model_copy(update={"cursor": 0, "frame": None, "error": None, "status": "PAUSED"})
+        self.fraction = 0.0
+        self.anchor = self.clock()
+        try:
+            for cursor, frame in self.stream:
+                if cursor == target:
+                    require(frame is not None and frame.file_line == target, "OBJECTIVE_CUTOFF_MISSING")
+                    self.view = self.view.model_copy(update={"cursor": target, "frame": frame})
+                    return self.view
+            raise AdmissionError("OBJECTIVE_CUTOFF_MISSING")
+        except _PROJECTION_ERRORS as exc:
+            self.view = self.failed(self.view, exc)
+            return self.view
+
     def read(self, command: PlaybackCommand | None = None) -> TimedReplayView:
+        if command in ("earlier_cutoff", "later_cutoff"):
+            return self.seek_objective(command)
         view = self.view
         now = self.clock()
         if view.status == "PLAYING":
@@ -123,11 +167,8 @@ class TimedReplay:
                     view = view.model_copy(update={"cursor": cursor, "frame": frame})
             except StopIteration:
                 view = view.model_copy(update={"status": "EOF"})
-            except (GridReadError, ReconstructionError, AdmissionError, ValidationError,
-                    KeyError, TypeError, IndexError, AttributeError) as exc:
-                self.close()
-                code = str(exc) if isinstance(exc, AdmissionError) else getattr(exc, "code", "INVALID_PROJECTION")
-                view = view.model_copy(update={"status": "ERROR", "error": code})
+            except _PROJECTION_ERRORS as exc:
+                view = self.failed(view, exc)
         self.anchor = now
         if command and view.status in ("PAUSED", "PLAYING"):
             if command in ("play", "pause"):

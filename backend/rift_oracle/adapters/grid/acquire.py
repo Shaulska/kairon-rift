@@ -124,7 +124,7 @@ def _target(destination: Path, relative: str) -> Path:
     return current
 
 
-def _hash_stream(stream: BinaryIO, item: dict[str, Any], output: BinaryIO | None = None) -> bool:
+def _hash_stream(stream: BinaryIO, item: dict[str, Any], output: BinaryIO | None = None) -> str | None:
     size = 0
     sha256 = hashlib.sha256()
     git_blob = hashlib.sha1(f"blob {item['bytes']}\0".encode("ascii"), usedforsecurity=False)
@@ -134,19 +134,22 @@ def _hash_stream(stream: BinaryIO, item: dict[str, Any], output: BinaryIO | None
             break
         size += len(chunk)
         if size > item["bytes"]:
-            return False
+            return None
         sha256.update(chunk)
         git_blob.update(chunk)
         if output is not None:
             output.write(chunk)
-    return size == item["bytes"] and sha256.hexdigest() == item["sha256"] and git_blob.hexdigest() == item["git_blob_sha"]
+    digest = sha256.hexdigest()
+    if size == item["bytes"] and git_blob.hexdigest() == item["git_blob_sha"] and item.get("sha256", digest) == digest:
+        return digest
+    return None
 
 
-def _matches(path: Path, item: dict[str, Any]) -> bool:
+def verified_sha256(path: Path, item: dict[str, Any]) -> str | None:
     if not path.is_file() or path.is_symlink():
-        return False
+        return None
     if path.stat().st_size != item["bytes"]:
-        return False
+        return None
     with path.open("rb") as stream:
         return _hash_stream(stream, item)
 
@@ -161,7 +164,7 @@ def _open_pinned(url: str):
     return build_opener(_NoRedirects()).open(request, timeout=30)
 
 
-def _download(destination: Path, item: dict[str, Any], commit: str) -> bool:
+def download_verified(destination: Path, item: dict[str, Any], commit: str) -> tuple[bool, str]:
     target = _target(destination, item["path"])
     target.parent.mkdir(parents=True, exist_ok=True)
     target = _target(destination, item["path"])
@@ -173,7 +176,8 @@ def _download(destination: Path, item: dict[str, Any], commit: str) -> bool:
             with _open_pinned(url) as response:
                 if response.geturl() != url or response.getcode() != 200:
                     raise AcquisitionError("DOWNLOAD_SOURCE_MISMATCH")
-                if not _hash_stream(response, item, output):
+                digest = _hash_stream(response, item, output)
+                if digest is None:
                     raise AcquisitionError("DOWNLOAD_INTEGRITY_MISMATCH")
             output.flush()
             os.fsync(output.fileno())
@@ -183,10 +187,10 @@ def _download(destination: Path, item: dict[str, Any], commit: str) -> bool:
             # a file created by another process while the download was running.
             os.link(temporary, target)
         except FileExistsError:
-            if not _matches(target, item):
+            if verified_sha256(target, item | {"sha256": digest}) is None:
                 raise AcquisitionError("EXISTING_FILE_MISMATCH") from None
-            return False
-        return True
+            return False, digest
+        return True, digest
     except (OSError, URLError):
         raise AcquisitionError("DOWNLOAD_FAILED") from None
     finally:
@@ -250,7 +254,7 @@ def acquire_sample(destination: str | Path, manifest_path: str | Path, *, projec
             if old and any(old.get(key) != item[key] for key in ("bytes", "git_blob_sha", "sha256")):
                 raise AcquisitionError("ACQUISITION_METADATA_CONFLICT")
             exists = target.exists()
-            if exists and not _matches(target, item):
+            if exists and verified_sha256(target, item) is None:
                 raise AcquisitionError("EXISTING_FILE_MISMATCH")
             entry = {key: item[key] for key in ("path", "bytes", "git_blob_sha", "sha256")}
             entry["status"] = "REUSED" if exists else "PENDING"
@@ -267,7 +271,7 @@ def acquire_sample(destination: str | Path, manifest_path: str | Path, *, projec
         try:
             for entry in entries:
                 if entry["status"] == "PENDING":
-                    downloaded = _download(destination, entry, commit)
+                    downloaded, _ = download_verified(destination, entry, commit)
                     checked_at = datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
                     entry["status"] = "DOWNLOADED" if downloaded else "REUSED"
                     entry["verified_at"] = checked_at

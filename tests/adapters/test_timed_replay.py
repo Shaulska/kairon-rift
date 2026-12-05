@@ -130,3 +130,21 @@ def test_changed_bytes_and_truncated_frame_withhold_output(tmp_path):
         clock.now = 10
         failed = run.read()
         assert (failed.cursor, failed.frame, failed.status, failed.error) == (0, None, "ERROR", code)
+
+
+def test_future_pick_and_completion_changes_preserve_earlier_frame(tmp_path):
+    rows = FICTION.path.read_bytes().splitlines()
+    later_pick = json.loads(rows[2])
+    later_pick["events"] = []
+    changed = b"\n".join([*rows[:2], json.dumps(later_pick).encode(), *rows[3:5], b"{"])
+    results = []
+    for source in (FICTION, archive(tmp_path, changed)):
+        clock = Clock()
+        replay = TimedReplay(source, clock)
+        replay.read("play")
+        clock.now = 2
+        view = replay.read()
+        assert view.cursor == 2 and view.frame.winner is None
+        results.append(view.frame)
+        replay.close()
+    assert results[0] == results[1]

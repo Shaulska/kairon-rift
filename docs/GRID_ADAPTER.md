@@ -10,6 +10,7 @@ Use this guide for reproducible acquisition and inspection. Measured findings be
 |---|---|
 | [Pinned sample manifest](../data_sources/grid_starter_sample_v1.json) | Official repository, exact source commit, selected paths, byte lengths, Git blob hashes and SHA-256 digests |
 | [fetch_grid_sample.py](../scripts/fetch_grid_sample.py) | Command-line acquisition and verification of the manifest's selected files |
+| [process_grid_corpus.py](../scripts/process_grid_corpus.py) | Pinned full LoL acquisition and resumable structural screening outside the checkout |
 | [acquire.py](../backend/rift_oracle/adapters/grid/acquire.py) | Bounded download, existing-file verification, external acquisition record and no-clobber publication of verified bytes |
 | [envelopes.py](../backend/rift_oracle/adapters/grid/envelopes.py) | Immutable staging records, reader limits, reader statistics and safe error codes |
 | [reader.py](../backend/rift_oracle/adapters/grid/reader.py) | Strict, bounded JSONL/Zstandard reader retaining original source fields |
@@ -55,6 +56,28 @@ Acquisition limits are at most 64 manifest entries, 8 MiB per file, 64 MiB decla
 The acquisition command verifies bytes against the committed manifest. The audit command independently hashes the bytes it reads but accepts `--source-commit` from its caller; it does not authenticate that label against GitHub or automatically consume `RIFT_ACQUISITION.json`.
 
 For a recorded result, retain the successful acquisition verification and compare each audit file hash to the matching manifest entry. Metadata reports contain the SHA-256 of the exact CSV bytes parsed; archive reports contain compressed and, on completion, expanded SHA-256 digests. This separates a reproducible byte-level observation from an unsupported assertion that arbitrary local files came from a particular commit. A replacement manifest is a new source scope requiring its own review.
+
+### Full LoL corpus preflight
+
+Use the sample command first. Keep the existing 13-file sample and its receipt. The full corpus command reads a recursive tree for the pinned commit and reconciles the archive paths with the verified LoL series index and game catalog. Keep the tree, every archive and all checkpoint files outside Git, Drive and iCloud.
+
+```bash
+umask 077
+stage="../stl-hackathon-2026-grid-starter/kairon-stage01-v016"
+mkdir -p "$stage"
+curl --fail --silent --show-error --location \
+  'https://api.github.com/repos/cloud9esports/stl-hackathon-2026-grid-starter/git/trees/af2355877299e99b27e247951415e6fb5a40fc82?recursive=1' \
+  --output "$stage/pinned-github-tree.json"
+uv run --frozen python scripts/process_grid_corpus.py acquire --tree "$stage/pinned-github-tree.json" --workers 8
+uv run --frozen python scripts/process_grid_corpus.py process --pilot --tree "$stage/pinned-github-tree.json" --workers 1
+uv run --frozen python scripts/process_grid_corpus.py process --tree "$stage/pinned-github-tree.json" --workers 4
+```
+
+Repeat the relevant command after an interruption. Acquisition checks the expected size and Git blob digest, saves the computed SHA-256, and rechecks all three on later runs. Processing reuses a checkpoint only after verifying current bytes and matching the processor fingerprint. Each reader must reach physical EOF to count as complete. Malformed input, missing feed boundaries and invalid sessions have explicit statuses. `acquisition-summary.json` and `processing-summary.json` contain aggregates; the `integrity/` and `series/` records are for private local use.
+
+The screen counts catalog maps in valid ended sessions, matches between an observed winner and the catalog, maps with an observed game clock, and raw pick/ban events. These are structural coverage checks. Research eligibility requires separate point-in-time validation, legal pools, and the chosen objective's observation horizon. See the [research protocol](RESEARCH_PROTOCOL.md#3-data-readiness-before-modeling).
+
+The optional research group uses a separate Python 3.12 environment. Run `UV_PROJECT_ENVIRONMENT=.local/stage01-research-venv uv sync --frozen --group research` to install from the project lock. The normal runtime and corpus commands use the base environment.
 
 ## 3. Run the structural audit
 

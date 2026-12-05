@@ -931,7 +931,9 @@
             "play",
             "pause",
             "speed_1",
-            "speed_2"
+            "speed_2",
+            "earlier_cutoff",
+            "later_cutoff"
           ],
           "title": "Command",
           "type": "string"
@@ -4433,6 +4435,22 @@
           "title": "Draft",
           "type": "array"
         },
+        "dragon_observation": {
+          "anyOf": [
+            {
+              "enum": [
+                "UNCONFIRMED",
+                "CONFIRMED"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dragon Observation"
+        },
         "file_line": {
           "minimum": 1,
           "title": "File Line",
@@ -5428,6 +5446,11 @@
           "const": "REPLAY",
           "title": "Mode",
           "type": "string"
+        },
+        "objective_review": {
+          "default": false,
+          "title": "Objective Review",
+          "type": "boolean"
         },
         "perspective": {
           "enum": [

@@ -13,6 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 import psycopg
+from rift_contracts.models import DecisionContext, ModelResult
 from starlette.datastructures import MutableHeaders
 from starlette.types import Message, Receive, Scope, Send
 
@@ -29,6 +30,7 @@ from .http_models import (
     DraftLockRequest, FixtureMetadata, NextMapRequest, ReplayCommandRequest, WorkspaceCommand, WorkspaceSnapshot,
 )
 from .store import Store
+from .stage01_model import Stage01Scorer
 
 
 def error_response(code: str, message: str, status: int, recovery_hint: str = "Refresh the workspace and retry the intended action.") -> JSONResponse:
@@ -57,7 +59,8 @@ class CoachingApp(FastAPI):
 
 def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_CACHE, scenario: CoachingScenario | None = None,
                unavailable_reason: str = "Start with --source-coaching to load the verified local scenario.",
-               delayed_series: SeriesStateObserver | None = None, replay_observer: ReplayObserver | None = None) -> FastAPI:
+               delayed_series: SeriesStateObserver | None = None, replay_observer: ReplayObserver | None = None,
+               stage01_scorer: Stage01Scorer | None = None) -> FastAPI:
     url = database_url or os.environ.get("RIFT_DATABASE_URL")
     if not url:
         raise RuntimeError("RIFT_DATABASE_URL is required. Start the documented local PostgreSQL workflow.")
@@ -65,6 +68,7 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
     series_observer = delayed_series if delayed_series is not None else SeriesStateObserver()
 
     playback = replay_observer or ReplayObserver()
+    scorer = stage01_scorer or Stage01Scorer()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -84,6 +88,10 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
     app.include_router(catalog_routes(catalog_path))
     app.include_router(playback.routes())
     app.include_router(observer_routes(store, scenario, unavailable_reason))
+
+    @app.post("/v1/retrospective/map-strength", response_model=ModelResult)
+    def map_strength(context: DecisionContext):
+        return scorer.result(context)
 
     @app.get("/v1/delayed-analysis/series", response_model=DelayedSeriesView)
     async def read_delayed_series():

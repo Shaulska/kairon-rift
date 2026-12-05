@@ -11,7 +11,11 @@ from .store import Store
 
 def observer_routes(store: Store, scenario: CoachingScenario | None, unavailable_reason: str):
     router = APIRouter(prefix="/v1/retrospective/sessions")
-    admission = digest([scenario.revision, scenario.file_sha256, [f.model_dump() for f in scenario.frames]]) if scenario else None
+    def frame_identity(frame):
+        fields = {"dragon_observation"} if frame.dragon_observation is None else set()
+        return frame.model_dump(exclude=fields)
+
+    admission = digest([scenario.revision, scenario.file_sha256, [frame_identity(f) for f in scenario.frames]]) if scenario else None
 
     def available():
         if scenario is None:
@@ -24,7 +28,7 @@ def observer_routes(store: Store, scenario: CoachingScenario | None, unavailable
             cursor=cursor, checkpoint_count=len(scenario.frames), source_revision=scenario.revision,
             source_file_sha256=scenario.file_sha256, perspective="RETROSPECTIVE_OBSERVER", team_visibility="UNVERIFIED",
             availability="VIRTUAL_FILE_ORDER", official_pool="ABSTAIN_RULES_AND_UNIVERSE_UNVERIFIED",
-            context_hash=digest([scenario.revision, scenario.file_sha256, session, version, generation, frame.model_dump()]),
+            context_hash=digest([scenario.revision, scenario.file_sha256, session, version, generation, frame_identity(frame)]),
             frame=frame)
 
     def session_row(db, session, *, lock=False):

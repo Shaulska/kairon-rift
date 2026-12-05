@@ -322,6 +322,7 @@ class RetrospectiveFrame(Contract):
     draft: list[ObservedDraftAction]
     previous_map_draft: list[ObservedDraftAction]
     winner: str | None
+    dragon_observation: Literal["UNCONFIRMED", "CONFIRMED"] | None = None
 
 
 class RetrospectiveView(Contract):
@@ -342,7 +343,7 @@ class RetrospectiveView(Contract):
 
 
 ReplaySourceMode = Literal["SYNTHETIC", "HISTORICAL"]
-PlaybackCommand = Literal["play", "pause", "speed_1", "speed_2"]
+PlaybackCommand = Literal["play", "pause", "speed_1", "speed_2", "earlier_cutoff", "later_cutoff"]
 
 
 class StartTimedReplay(Contract):
@@ -366,6 +367,7 @@ class TimedReplayView(Contract):
     status: Literal["PAUSED", "PLAYING", "EOF", "ERROR"]
     error: str | None
     frame: RetrospectiveFrame | None
+    objective_review: bool = False
 
 
 class RetrospectiveSeek(Contract):

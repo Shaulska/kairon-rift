@@ -23,6 +23,12 @@ dev = [
   "pgserver==0.1.4",
   "pytest==9.2.0",
 ]
+research = [
+    "catboost>=1.2.10",
+    "optuna>=5.1.0",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+]
 
 [tool.setuptools]
 packages = ["rift_oracle", "rift_oracle.adapters", "rift_oracle.adapters.grid", "rift_contracts"]
