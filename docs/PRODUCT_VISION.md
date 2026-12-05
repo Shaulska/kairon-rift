@@ -1,8 +1,8 @@
 # Product Vision
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-12-02
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-12-05
 
-**Status:** design specification. Describes the agreed product direction and proposed mechanisms; implementation, data availability and research results are unverified. Expands v0.1 while preserving the broad product concept. Repository language was updated to English on 2026-11-30 at the owner's direction.
+**Status:** product design specification. This document describes the agreed product direction. [Project state](PROJECT_STATE.md) records implemented and verified behavior, including WF-061 timed replay. Coach-authored plan comparison, Meta and Patches and full BO3 and BO5 planning are planned capabilities.
 
 Related documents: [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [STRATEGIC_FOUNDATION.md](STRATEGIC_FOUNDATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md), [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md).
 
@@ -81,9 +81,17 @@ Window state and coach decision are independent. An accepted action can lose rel
 
 ### Before the series and during draft
 
-The coach specifies teams, rosters, patch, format, Fearless rules, historical cutoff and analysis objective. The system creates initial opponent and self-scouting profiles, allows tendency checks and compares legal draft branches. The plan describes win conditions, initial timing windows and fallback scenarios. Unknown future picks remain a distribution or set of alternatives.
+The coach specifies teams, rosters, competitive patch, format, rules, historical cutoff and analysis objective. They can bring a prepared plan with a win condition, key and flexible picks, draft order and a fallback. Scouting evidence and draft comparison test where that plan holds, where the opponent can disrupt it and which substitutions preserve the intended win condition. The coach chooses which intent to activate.
 
-Draft is considered in the context of the entire series. The coach can compare a choice's current value with preserving options for later maps; computation depth and confidence are visible. Research search is not presented as a discovered global optimum.
+Draft is considered in the context of the entire series. Compare the value of a choice now with the options it consumes or preserves on later maps. League-wide usage, team proficiency and the viability of a specific composition provide different evidence. Show the support and limits behind each material assessment.
+
+### Meta and patches in preparation
+
+The coach can inspect the supported draft range on a patch by role and composition archetype, then narrow it to their roster, opponent, side and series rules. Show the important picks, flexible slots, counters and execution conditions. If a patch changes a key mechanic, identify the draft branch, plan assumption or action window it affects.
+
+On patch release, distinguish the verified change from predictions about how drafts may shift. As eligible professional games accumulate, show observed changes with their sample and uncertainty. The plan assessment, draft and monitored map conditions use the same match patch and evidence cutoff. See [Meta and Patches](PRODUCT_SPECIFICATION.md#p11-meta-and-patches).
+
+The patch comparison answers which choice should be reconsidered based on a verified mechanic, confirmed competitive evidence or a labeled early hypothesis. Coaches can inspect pick order and exposed matchups with their evidence cutoff and use conditional BO3 and BO5 paths to reserve options for later games. Later-map observations remain scoped to comparable games that were actually played.
 
 ### During a map
 
@@ -130,6 +138,8 @@ Kairon Rift is designed as a standalone coaching platform for finding and compar
 
 ## 8. Product experience and positioning
 
+The coaching staff opens a shared series in a web browser. An analyst prepares evidence before the match. On a permitted scrim the coach sees which condition of the active plan changed, the last usable start and the available fallback. At map end, timestamped evidence opens directly in review. A coach can retain the plan or activate a revision. Windows, macOS and Linux staff devices use the same workspace. A private deployment may run inside the club for sensitive scrim material.
+
 The main interface is a coach workspace with compact cards, a timeline and accessible evidence. The competition interface and repository documentation use English; owner discussions and separate working translations may use Russian. Full tablet usability matters for reviewing plans and making decisions. Agent chat can be an additional capability; core actions must be available directly in the interface.
 
 Series context, map, mode, data time, perspective and active-plan version remain visible. The coach should understand what changed, why it needs attention and how much decision time remains without reconstructing relationships across disconnected screens.
@@ -146,6 +156,7 @@ Series context, map, mode, data time, perspective and active-plan version remain
 | Draft correctness | Invalid action rejected under a verified ruleset | Requirement; target accepted-invalid-action count is 0 |
 | Reproducibility | Source and context reproduce the metric used | Specification requirement |
 | Predictive quality | Baseline, temporal holdout, calibration and coverage for the specified task | Research not performed |
+| Routine review effort | Time and manual searches needed to locate a comparable episode, collect its evidence and prepare a next-map proposal | Secondary measure. No measurement yet |
 | Decision contribution versus usual preparation | Paired eligible decisions at the same cutoff, scored for improvement, regressions, evidence errors and justified abstention | H06 comparison pending |
 
 Improving a model metric does not automatically improve the coach's decision or competitive outcome. Evidence is collected at the appropriate level: technical correctness, statistical validity, user usefulness and only then stronger claims.
@@ -154,7 +165,7 @@ Use [Research Protocol H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-
 
 ## 10. Horizons and open decisions
 
-The competition stage should demonstrate coherent adaptation through draft, observation and the next map with available, verified evidence. [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md) defines demonstration readiness, not the product's ceiling. [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) defines implementation dependencies without invented schedules or resources.
+The competition stage should demonstrate coherent adaptation through one fictional two-map scenario. For the eventual demonstration, connect the coach's prepared idea, two legal branches and one controlled patch impact to an activated plan, an action window and the next map. The full meta view and ongoing ingestion follow the bounded scenario. [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md) defines demonstration readiness. [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) defines the implementation sequence.
 
 Further development expands sources, event coverage, scenario depth and authorized live workflows in the same architecture. The long-term goal is reproducible research infrastructure in which new signals and methods strengthen the shared cycle without losing decision provenance.
 

@@ -1,6 +1,6 @@
 # Engineering Decisions
 
-**Kairon Rift** · v0.6 · 2026-11-30
+**Kairon Rift** · v0.7 · 2026-12-05
 
 These decisions resolve the owner-approved readiness recommendations. The first synthetic implementation follows them where noted below; broader capabilities retain their design status. Executed checks are recorded in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Acceptance of a design alone does not establish code, tests, or performance.
 
@@ -111,6 +111,12 @@ The staging envelope preserves source types and missingness. It does not force f
 The structural profiler counts eligible object occurrences and emits complete-versus-prefix status separately from gameplay admission. Its full diagnostic report stays external: provider-defined keys are not automatically safe to publish. Review an explicit aggregate projection for documentation and agent context. Reports use atomic replacement to avoid damaging a source inode through an external hardlink. Final-state metadata supports retrospective discovery, not point-in-time lineup or feature knowledge.
 
 **Evidence:** [GRID_ADAPTER](GRID_ADAPTER.md), the [scoped real-source audit](audits/GRID_LOL_AUDIT_2026_11_30.md), adapter tests, and the recorded acquisition/hash/reproducibility checks. None establishes a connected live feed, historical TEAM perspective, model quality or coaching benefit.
+
+## ADR-011
+
+**Browser delivery and private team hosting · accepted direction, 5 December 2026.** React/TypeScript serves Windows, macOS and Linux staff browsers. One FastAPI application owns commands and inference. PostgreSQL owns committed workspace state. The first full-corpus experiment runs on the owner's Mac. A club server or an authorized private hosting environment can serve the team independently of that Mac. A coach device needs a supported browser and access to the host.
+
+Bulk ingest, fitting and validation run outside interactive request handling. The online path uses precomputed opponent profiles, versioned admitted models and incremental evaluation of affected plan conditions. Before sharing a workspace, the server authenticates each user, authorizes team/workspace/role and filters data for the admitted perspective. Existing version checks and idempotent mutations protect concurrent edits and retries. Hosting and browser compatibility require measured acceptance under PA36 and PA39. The present loopback actor supports local development.
 
 ## Change process
 

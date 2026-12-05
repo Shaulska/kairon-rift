@@ -1,6 +1,6 @@
 # Data Architecture & Governance
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-05
 
 **Status:** broader design specification with a bounded implementation checkpoint. The synthetic application and the first GRID acquisition/staging audit exist. The [measured GRID report](audits/GRID_LOL_AUDIT_2026_11_30.md) covers full metadata and three complete selected feeds; canonical source reconstruction, model training and production load measurements remain open. Naming a source does not admit every capability described here.
 
@@ -19,8 +19,12 @@ Core rule: **facts, model expectations, system proposals, coach decisions, and e
 | Source | Known status on the document date | Next verification | Use |
 |---|---|---|---|
 | GRID Hackathon Dataset | Pinned external sample acquired and structurally audited; see GRID_ADAPTER and the measured report | Source-specific identity, chronology, reconstruction, visibility and scenario admission | The entrant's contest project during the permitted period, including judging; pinned terms and handling in GRID_SOURCE_ADMISSION |
-| GRID Riot Open Access | Potential separate channel; working access unconfirmed | Account-specific agreement/terms and storage, training, and demonstration rights | Separate policy; contest-archive rights do not transfer automatically |
-| Riot patch metadata, Oracle's Elixir, Leaguepedia, GPTilt, CitoAPI, and others | Candidates; suitability and terms unverified | Use terms, stable IDs, completeness, rate limits, as-of availability | Only after admitting the relevant source |
+| GRID Riot Open Access | Central Data and delayed Series State are the offered APIs. WF-055 checked Loopfeed receipt on the maintained Mac. Entitlement for a specific official match is unverified. | Verify selected tournament coverage, fields, intended use and account terms. File Download and Series Events require separate access. | Bounded catalog and delayed snapshot ingestion after admission. Use the separate terms for the contest archive. |
+| Official Riot Data Dragon and Patch Notes | Champion catalog and its offline cache verified. Automated semantic patch ingestion is planned. | Resolve game mode, data build, official label, hotfix and event patch separately. Verify rights and field semantics for each use. | Versioned evidence for changes and assets. Competitive activation needs separate verification. |
+| Oracle's Elixir and Leaguepedia | Candidate sources for professional match aggregates and draft order or roster context. | Audit a bounded cohort for field-level coverage, cadence, stable IDs, agreement, rate limits and use terms. | Use only accepted fields and permitted derived outputs. |
+| CommunityDragon | Community-exported versioned client assets and data. | Review source terms and confirm candidate field meaning, source build, mode, units and conflicts. | Candidate differences for validation. Verified rules and changes use admitted evidence. |
+| Riot Account-V1 and Match-V5 for SoloQ | Candidate expansion for verified linked accounts. | Check product approval, intended use, identity mapping, rates, privacy and patch/region coverage. | Separate early indicator with its own cohort. |
+| Other third-party datasets | Candidate sources. | Verify rights, stable IDs, coverage and temporal availability. | Use only after source admission. |
 | Independent project synthetic fixtures | Two-map fixture and independent adapter test inputs implemented and checked | Expand only for newly implemented behavior; retain explicit SYNTHETIC provenance | Contract tests and demonstrations of mechanics/errors; not historical results |
 | Authorized scrim/live telemetry | Full-product capability, not a confirmed integration | Collection/processing rights, consent, and competition-environment rules | Only explicitly admitted modes and perspectives |
 
@@ -29,6 +33,18 @@ Primary verification references: [contest dataset license](https://github.com/cl
 The source register stores source_id, owner/provider, channel, terms document and checksum, review/acceptance dates, license_id, policy_id/policy_version, allowed_purposes, duration, permitted storage/export/model uses, and the reviewer responsible. UNKNOWN permission blocks that particular action. Permission to read data is not permission to publish it.
 
 A dependent artifact retains lineage from every source and their combined-use constraints. Until a separately confirmed interpretation exists, apply all relevant constraints jointly; conversion into a table, aggregate, embedding, or model does not itself remove them. Expiry or policy revocation blocks the affected serving/export/model uses. Ending use and physical deletion are distinct requirements: delete when required by the terms or a confirmed notice, not automatically merely because the contest has ended.
+
+### Meta and patch evidence identity
+
+Keep provider identifiers, original patch label and values in provenance. Map official patch label, Data Dragon build, mode and hotfix/revision to canonical identities and store verified per-competition applicability separately. Combine series and games across providers only on evidence strong enough for a unique mapping. Record ambiguous or conflicting joins and their impact on coverage. Roster identity, time-bounded aliases, in-game role and resolution time are distinct facts. Source release, source observation, ingestion and coaching-availability timestamps remain distinct.
+
+Keep the prior and current patch snapshots and the exact revision used by each comparison. A validated semantic change identifies entity, field, units, old/new values, applicable patch and mode, source and validation state. Unknown or conflicting fields keep dependent output unresolved. Never admit a new revision to an earlier replay cutoff. A raw client diff can nominate a change for validation. [Data Dragon documentation](https://developer.riotgames.com/docs/lol#data-dragon) · [Patch notes](https://www.leagueoflegends.com/en-us/news/tags/patch-notes/) · [CommunityDragon assets](https://communitydragon.org/docs/assets)
+
+A published comparison retains its dataset and query version, league, rules, actual competitive patch, stage and per-field coverage. Track actual played maps, draft opportunities and hypothetical branches separately. Preserve the branch and context used to judge historical role visibility. Admission for ranking, export and training is tracked per source and purpose. A club's credential does not establish a commercial data license. [GRID access and commercial licensing](https://grid.gg/riot-open-access/) · [GRID API scope](https://grid.helpjuice.com/client-help/what-apis-does-an-open-access-developer-have-access-to) · [Riot developer policies](https://developer.riotgames.com/policies/general)
+
+### Draft order and map side
+
+Normalize stable team identity, Blue/Red map side, First/Second Pick draft priority, the first-selection entitlement and actual ordered draft actions as separate facts. Keep original provider identifiers and slot labels, confirmed sequence, provenance, ruleset version and applicability, and each fact's availability. Validate provider slot semantics against a complete known draft or scoped rule. Preserve unknown order from missing actions and any conflicts between sources. Use side or priority as separate analytical dimensions. Blind-pick classification requires the admitted prefix and role evidence at the selected pick. [First Selection rules](FEARLESS_RULES.md#first-selection-and-map-side-independence)
 
 ## 3. Data Audit — Development Entry Gate
 
@@ -110,6 +126,10 @@ Canonical content includes values, missingness types, semantic source/revision r
 The context correlation hash has a different purpose: it includes DecisionContext versions needed to admit an asynchronous result. Equal snapshot_hash alone does not permit applying a recommendation to a different plan or policy.
 
 ## 7. Time and Point-in-Time Access
+
+**One corpus, two consumers.** The first full GRID run supplies both research examples and time-addressable plan evidence. A local evidence record identifies source revision and archive, series/session/map, physical cursor, game clock, event time, availability basis, perspective, field validity and permitted use. Link observations to a plan only through its versioned context. A later correction adds a new reference. Reading the same permitted prefix must reproduce the original evidence.
+
+The corpus inventory, valid reconstructed maps, eligible model rows and admissible coach-visible episodes have separate denominators. Reconcile every archive with a terminal status, retain per-task exclusion reasons and keep outcome labels apart from pre-decision features. The staff service receives only destination-authorized artifacts. Raw archives, row-level extracts and training weights remain subject to source restrictions. [GRID terms and provenance](GRID_SOURCE_ADMISSION.md)
 
 ### 7.1. Clock System
 

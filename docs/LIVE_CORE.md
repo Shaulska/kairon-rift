@@ -1,12 +1,12 @@
 # Live Core — Event-Driven Game State & Replay
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-02
+**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-05
 
 **Status:** The local implementation covers synthetic disclosure checkpoints, immutable contexts, replay generations, timing conditions, two-map carryover and a read-only GRID Series State observer. WF-055 confirmed three LoL Loopfeed receipts on the Mac. Arbitrary source corrections, live latency, production performance, model quality and official-match entitlement remain unverified. [First-slice API](FIRST_SLICE_API.md) · [Verification](FIRST_SLICE_VERIFICATION.md)
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [STRATEGIC_FOUNDATION.md](STRATEGIC_FOUNDATION.md), [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [DATA_AUDIT.md](DATA_AUDIT.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [API_CONTRACTS.md](API_CONTRACTS.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [COMPETITIVE_INTEGRITY.md](COMPETITIVE_INTEGRITY.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md).
 
-**Delivery decision, 2026-12-02.** Event replay of local archives is the primary development and presentation route. The WF-061 timed runner supports the fictional local archive and the historical observer's eight admitted cutoffs. [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
+**Delivery decision, 5 December 2026.** The first operational use of Strategy Monitor is an authorized scrim followed by between-map review. Historical replay provides the reproducible development path. WF-061 verified timed playback at eight admitted historical cutoffs. Real scrim coverage, access and latency await a team pilot. [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 
 ## 1. Purpose
 
@@ -330,6 +330,14 @@ GET /v1/jobs/{id} exposes authorized status and original correlation; POST /v1/j
 For unvalidated M06–M09, verified descriptive facts and deterministic plan-condition checks remain permitted. PLAN_DERIVED and DETERMINISTIC_RULE action options may be admitted under their own known prerequisites, legal scope and evidence, without a trained V(s,a). They cannot claim unsupported optimality, win uplift or a fabricated percentage. New MODEL_DERIVED ranking still requires the corresponding model gate. Refusal by one model does not disable a useful draft validator, replay controls or preservation of the human plan.
 
 ## 10. Timing & Plan Tracking
+
+### Coach monitor in replay and training
+
+At each permitted observation, compare the evidence with the active plan. A review mark binds the plan revision, game clock, source cursor, receipt or replay basis, perspective, prerequisite and its transition. Include the latest feasible start and fallback when supported. Prioritize a material change on the coach screen. The evidence view retains the underlying observations, including later corrections. The same opportunity retains the coach's prior response.
+
+For a plan requiring river vision before a dragon setup, a confirmed vision change can invalidate the window. A source gap makes that prerequisite unknown or stale. An objective kill alone cannot establish earlier vision. A training monitor can collect these episodes for review without delivering instructions to players. At confirmed map end the coach can open the mark, inspect any available execution evidence and propose or activate a revision for the next map. Keep the observed outcome, coach response and observed execution separate.
+
+A team-view mark and every fact used to derive it must pass team-visibility policy. A permitted observer retrospective has its own context and access boundary. Source cadence, declared delay, local receipt age and time remaining in a plan window are distinct. Losing the stream withdraws affected current options. The retained episode remains available for authorized review. A VOD-only case can use manual timestamps and observations with explicit provenance.
 
 Timing is central to action: advice must explain the choice, when preparation can begin, opening/closing conditions, deadline and next check.
 

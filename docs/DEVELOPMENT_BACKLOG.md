@@ -14,7 +14,7 @@ Private PR #3 merged at `b38e56f` after the WF-032 audit, WF-034 closure and WF-
 
 ### E04/E05/E10 local observer slice
 
-WF-068 adds three synthetic First Selection profiles and a public, revision-pinned patch comparison. Next, obtain eligible ordered drafts and pick-time role evidence on both source patches in the bounded professional segment. Verify tournament/stage applicability and coverage on each patch before enabling professional role statistics. Broader intake and refresh depend on those checks. [Patch evidence](PATCH_CROSSWALK.md) · [Cohort coverage command](../scripts/compare_draft_cohorts.py)
+WF-068 adds three synthetic First Selection profiles and a public, revision-pinned patch comparison. The full-corpus research stage measures eligible ordered drafts and pick-time role evidence by patch, including the bounded professional segment. Verify tournament/stage applicability and coverage on each patch before enabling professional role statistics. Those checks govern role-based output. The corpus-wide inventory also supports outcome research and time-addressable replay evidence. [Patch evidence](PATCH_CROSSWALK.md) · [Cohort coverage command](../scripts/compare_draft_cohorts.py)
 
 The local candidate admits descriptive draft, replay, review and observed next-map comparison for two consecutive maps. The official pool remains blocked on dated tournament rules, patch roster and exceptions. Review the eight coach cutoffs and the separation from the custom synthetic rehearsal before any publication of the coaching branch. [Coverage and verification](SOURCE_BACKED_COACHING.md)
 
@@ -41,6 +41,17 @@ WF-039 measures the selected four-frame cadence per map, including reducer apply
 | E11 | First baseline experiment; after E10 and point-in-time features | Prespecified target/horizon, split, baseline, evaluation and coverage report | [RESEARCH_PROTOCOL](RESEARCH_PROTOCOL.md) evidence supports acceptance or rejection; no recommendation promotion follows merely from training completion |
 | E12 | First JetBrains evidence unit; after owner setup | Real task, tool/build/agent context, reviewed diff, check output, human decision | [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) links actual evidence; no invented time/token saving or claim based only on a configuration file |
 | E13 | Decision effectiveness across the coaching workflow | Four fixtures/case records for series intent, map plan, action window and review. Each has a material decision, evidence cutoff, alternatives, applicability and expected decision consequence. | Execute [PA24–PA27](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) and [AG19](STRATEGIC_AGENT.md#14-acceptance). Include a valid but immaterial fact, an unsupported/expired option and a justified abstention. Apply [H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) for claims about contribution to coach decisions. |
+
+### Meta and Patches and whole-series planning
+
+The four items below preserve the scope agreed on 3 December. WF-062 and WF-068 provide bounded fictional and patch evidence for these items. The v0.16 roadmap governs sequencing and the remaining professional-data checks.
+
+1. Connect coach-authored plan assessment to two legal branches and one controlled patch dependency. Verify the affected and unaffected alternatives and the action-window consequence. Use PA28, the controlled part of PA29 and the existing decision-effectiveness gates.
+2. Extend E04 and E09 through full supported BO3 and BO5 with early termination, cumulative pools and isolated hypothetical paths. Use FR19–FR24 and PA30. Include Red-side first pick and stable team carryover after side/order changes, and preserve the existing explicit Blue-first fixture.
+3. Extend E10 for a bounded professional cohort and verified patch pair. Measure rights and coverage by field. Validate semantic diffs, hotfix handling, exact cutoffs and model abstention. Use PA29, PA31–PA33 and PA35. Calculate blind picks from the admitted action prefix and publish separate side and priority dimensions and classification coverage.
+4. Add match-stage cohorts for late Fearless maps, then expand methods and automation when evidence supports them. Use PA34 and the current roadmap. Keep SoloQ and minimap dependent on separate source, access and coverage checks.
+
+The first slice uses existing contracts, stores and visual conventions. [Product acceptance](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) · [Delivery roadmap](IMPLEMENTATION_ROADMAP.md)
 
 ## Task handoff template
 

@@ -1,6 +1,6 @@
 # Competitive Integrity — Modes, Access and Permitted Use
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.3 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-12-05
 
 Status: proposed usage rules and verification register. Public terms below were read on 2026-11-30; individual permissions, product registration and a particular league's rules are unverified. This document does not declare live use approved.
 
@@ -45,13 +45,17 @@ For the selected league/event, obtain a dated/versioned primary ruleset covering
 | REPLAY | Historical event reveal and plan evaluation | Authorized history, perspective, replay/synthetic labels |
 | BETWEEN_GAMES | Completed-map review and next plan | Confirmed available outcome and admissible series information |
 | POST_MATCH | Post-match analysis | Rights, privacy, immutable prior forecasts |
-| SCRIM | Training-session analysis | Data rights, relevant parties' consent and applicable platform rules |
+| SCRIM | Staff monitor of training-plan conditions and timestamped review | Verified training source, relevant parties' consent, authorized audience, platform rules and field-level perspective |
 | DELAYED_ANALYSIS | Authorized delayed-stream analysis | Provider terms, known/unknown delay, permitted audience |
 | AUTHORIZED_LIVE | Dynamic assistance in an explicitly authorized setting | Verified source, product and competition permissions for the specific function/audience |
 
 This does not claim that these modes are already authorized or implemented. Individual capabilities can have different outcomes, such as permitting historical reports while prohibiting live display of some fields.
 
 ## 4. Capability policy
+
+Enforce mode and audience on the server before sending a browser projection, derived recommendation, evidence link or export. The same rule applies after a reconnect and when another staff member opens a shared URL. TEAM evidence requires a team-visible derivation chain. Private scrim observer material is available only under its separately admitted audience and purpose.
+
+A starter archive supports retrospective analysis within its terms. GRID Open Access describes a five-minute delay for its live series data. A fresh local receipt does not establish current play or entitlement to a particular match. Official-match assistance is disabled by default. Enabling an individual function requires the dated event rules, source grant, audience and allowed communication method. Apply the event rules separately to use between games. [Riot Open Access](https://lolesports.com/en-US/news/build-with-official-league-of-legends-esports-data) · [Riot example of competition-specific coach communication](https://lolesports.com/en-PH/news/introducing-coach-comms-in-the-lcp)
 
 A policy contains policy_id/version, source/license references, purposes, modes, audience/roles, perspective scopes, permitted fields/derivations, model-use restrictions, allowed exports, valid_from/valid_until, evidence_of_permission and review status.
 

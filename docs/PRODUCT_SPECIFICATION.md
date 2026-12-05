@@ -1,6 +1,6 @@
 # Product Specification
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.8 · 2026-12-03
+**Kairon Rift — Competitive Strategy Intelligence** · v0.9 · 2026-12-05
 
 **Status:** product design specification. P01–P10 retain their existing identifiers. P11 Meta and Patches and the expanded P05 coach-authored plan assessment specify approved, planned behavior. Implementation status and evidence are tracked in [PROJECT_STATE.md](PROJECT_STATE.md) and the [implementation roadmap](IMPLEMENTATION_ROADMAP.md).
 
@@ -198,6 +198,8 @@ P06 acceptance: at least one pattern is reproducible from an admissible source a
 
 ### P07. Strategy Monitor
 
+The first staff workflow pairs a replay with a permitted training match. The coach sees the changed prerequisite, its effect on the plan and the remaining choice. Each mark opens the episode at its evidence cutoff, identifies the source and perspective, and carries into P08 on confirmed map completion. A coach note, a system observation and confirmed execution have distinct authorship and evidence. A missing or stale field has its own visible reason.
+
 The Monitor combines state, active plan, upcoming windows and proposals. Replay supports play/pause/step/seek/reset, explicit REPLAY labeling and game cursor. Playback speed does not change timestamp meaning. Seek creates a new generation; previous-generation state, cards and requests cannot mix with the current generation.
 
 Delayed streams show observation time and available delay estimates. Unknown freshness is never displayed as current information. Losing a critical source makes dependent windows unknown or invalidated; the previous result remains accessible only as clearly labeled history.
@@ -316,6 +318,8 @@ A notification opens the affected decision, condition and diff. Keep permitted b
 
 ## 8. Navigation and tablet experience
 
+The delivery target is one authenticated browser workspace on Windows, macOS and Linux. Coaches and analysts open the same series by URL with their own permissions. An analyst can prepare an alternative while the authorized coach retains control of activation. The server checks each write and returns the committed version. After a disconnect the browser shows its last confirmed revision as stale and reloads the authoritative state before further writes. Shared use and these browser combinations are acceptance targets.
+
 Navigation includes Prepare, Scout, Draft, Series, Replay, Review and Research. Provide Meta and Patches from preparation and draft with the same patch, rules, roster and cutoff. Strategy Plan is available from each relevant screen. The main overview links threats, recommended actions and timing windows to evidence. Keep the series plan and current map visibly connected.
 
 Competition UI is English. Desktop may show parallel panels; tablet reveals them sequentially without losing context. Critical actions cannot depend on hover, drag-only interactions or keyboard shortcuts. A minimum 44px interaction target is a chosen design requirement, not a completed standards audit.
@@ -351,7 +355,7 @@ Invalid drafts are rejected server-side; HTTP 422 is proposed for semantically i
 |---|---|---|
 | Reproducibility | Identical admitted inputs/versions produce identical canonical state | Snapshot hash comparison excluding random IDs/runtime metadata |
 | Asynchrony | Old results cannot apply to new state | Seek, plan, perspective, ruleset and policy-change scenarios |
-| Speed | Draft recalculation target p95 < 2 seconds on selected demo environment | Measurement with load/cache/configuration documented; not yet performed |
+| Speed | Proposed draft recalculation p95 < 2 seconds on a declared interactive workload | Measure with recorded browser, server, concurrency, network and cache state. Full-corpus training time is a separate measurement |
 | Long computations | Bounded compute budget and cancellation of obsolete work | Visible status; heavy tasks do not block editing/ingest |
 | Reliability | Consistent recovery and explicit errors | Restart/reconnect/duplicate/correction checks |
 | Operation without LLM | Template-based evidence explanations available | External-model failure preserves plans and evidence |
@@ -396,6 +400,10 @@ Unsupported scale or SLA claims are excluded. Target workloads and numerical qua
 | PA33 | Patch Notes and a structured source disagree, a hotfix arrives, or tournament patch is unknown | Keep the dependency unresolved until the official scope and version are verified. Recheck affected plans only, preserve as-known-then evidence, and retain explicit coach control. |
 | PA34 | A BO5 reaches games 4 and 5 only for some completed series, and planning also contains hypothetical paths | Use only eligible observed games in each later-map cohort. Show the format, stage, scoreboard context where material, and denominator. Keep simulated branches out of observed frequencies. |
 | PA35 | Red has first pick in a First Selection draft, and a paired fixture swaps map colors while retaining the same ordered acting teams and role evidence | Accept the configured first-pick actor. The as-of blind/revealed classification stays the same when only colors change. Independent side and draft-priority filters show the correct counts. Exclude incomplete or ambiguous cases from the classifiable denominator and show coverage. |
+| PA36 | A Windows/Edge coach, macOS/Safari analyst and Linux/Firefox analyst open the same authorized series | All see the same confirmed plan. A stale edit is rejected and a reconnect restores the correct version. An unauthorized team cannot read or alter that workspace. Record actual browser and OS versions. |
+| PA37 | A replay and an admitted scrim session exercise the same plan prerequisite | Compare equivalent disclosed inputs at the same game clock. The mark records freshness, timestamp, perspective, plan and fallback. A missing ward observation gives an unknown condition. Observer-only information stays out of the team view, its derived advice and its exports. |
+| PA38 | The coach opens a completed-map review, inspects a mark and selects an alternative | Show original evidence, any later correction and the resulting next-map diff. An explicitly activated revision appears for the other authorized staff members. |
+| PA39 | A long research job is active while a coach confirms a draft action | The committed draft remains usable. Measure browser response and server calculation separately, bind the response to its context and discard superseded work. |
 
 These cases establish behavior on the tested input. Compare decision quality using the matched cases and independent rubric in [Research Protocol H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches). Record the outcome of each evaluation after execution.
 

@@ -1,8 +1,8 @@
 # Hackathon Scope & Demonstration Readiness
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-02
+**Kairon Rift — Competitive Strategy Intelligence** · v0.8 · 2026-12-05
 
-**Status:** competition scope and approved demonstration route. The connected two-map fixture and bounded historical observer have verification evidence. Timed local playback and the complete demonstration remain upcoming. [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) tracks the current baseline and acceptance. [PRODUCT_VISION.md](PRODUCT_VISION.md) and [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md) retain the full concept.
+**Status:** competition scope and later presentation requirements. The local synthetic series workflow, timed replay and bounded historical observer have recorded evidence. The current development priority is the professional corpus, mathematical core and staff workspace. The presentation follows a measured product slice. [Roadmap](IMPLEMENTATION_ROADMAP.md) · [Project state](PROJECT_STATE.md)
 
 ## 1. Purpose and document boundary
 
@@ -36,14 +36,15 @@ This table is our design interpretation and evidence plan, not additional organi
 | Connection | What Kairon Rift demonstrates | Evidence to obtain | Current state |
 |---|---|---|---|
 | C02 → P01/P02 | Opponent preparation considering the team's own capabilities | Selected workspace, reproducible tendency, filters and evidence | Multi-match tendency with traceable evidence pending |
-| C02 → P03/P04 | Concrete draft decision and series consequences | Working pick/ban, legality check, branch comparison, next-map pool | Synthetic pick/ban and prior-pick restriction verified. Two-branch comparison pending |
-| C02 → P05/P06 | Composition connected to execution plan | Conditional evidence-based plan, lead time, win conditions, alternative | Synthetic plan activation verified. Integrated branch-to-plan demo pending |
-| Product concept → P07/P08 | Continuous current/next-map adaptation | Replay window change, saved decision, review, proposed/activated revisions | Synthetic checkpoint window, review and carryover verified. Timed replay and plan diff pending |
+| C02 → P03/P04 | Concrete draft decision and series consequences | Working pick/ban, legality check, branch comparison, next-map pool | Two legal branches and pool consequences verified on fictional series. Professional cohort admission remains open |
+| C02 → P05/P06 | Composition connected to execution plan | Conditional evidence-based plan, lead time, win conditions, alternative | Explicit activation after branch selection verified on fictional cases. Professional decision assessment remains open |
+| Planned scope → P11 | Explain how a verified patch affects a pick or a timing | One controlled case tied to the coach’s plan | Fictional dependency verified. Professional patch and role coverage require separate admission. |
+| Product concept → P07/P08 | Continuous current/next-map adaptation | Replay window change, saved decision, review, proposed/activated revisions | Synthetic window, review and carryover verified. Timed archive playback is verified within the admitted observer scope |
 | Credibility → P09 | Clear boundary between verified and research output | Model/data versions, admission report or explicit descriptive-only mode | Descriptive observer evidence admitted in scope. Forecasts and coach benefit unverified |
 | C01 | Actual engineering contribution and JetBrains workflow | Dated commits/diffs, completed task, tool and verification | JetBrains IDE and Air/agent work recorded in the journal. Public example pending |
 | C03/C04 → P10 and release | Reproducible startup and permitted publication | Repository, build/demo, permitted assets, instructions, clean-start check | Private candidate verified. Judge handoff and owner-approved publication pending |
 | C05/C07 | Understandable demonstration of a working cycle | Recorded route matching the available application and claims | Not recorded |
-| C08 | Verifiable process narrative | [AI_WORKFLOW_LOG.md](../AI_WORKFLOW_LOG.md), actual artifacts, final public story | Workflow journal current through WF-059. Public case study pending |
+| C08 | Verifiable process narrative | [AI_WORKFLOW_LOG.md](../AI_WORKFLOW_LOG.md), actual artifacts, final public story | Workflow journal records engineering and planning checkpoints. Public case study pending |
 
 Working means observable application behavior. A specification or screen mockup proves a design choice, not a functioning scenario.
 
@@ -53,13 +54,15 @@ The demonstration follows three connected horizons: **series intent → map plan
 
 **Approved demo route, 2026-12-02.** Run a local timed event replay from a versioned fixture through the server-side observer and keep the replay clock and source label visible. The judge build and the video use the same independently created, two-map `SYNTHETIC` scenario. Authorized historical GRID archives are used for local source verification. Public real-source excerpts require disclosure clearance. The demo runs without provider credentials or match availability. [Live core](LIVE_CORE.md)
 
-Proposed story: the coach prepares a series, verifies a relevant opponent tendency, considers two legal draft alternatives and saves a plan. During replay, a timing-window prerequisite changes; the system explains the consequence and proposes an alternative. After confirmed map completion, new evidence and an updated pool support a next-plan revision. The coach inspects the diff and activates the selected intent.
+In the planned story, the coach opens a prepared idea for the series, checks one opponent tendency and compares two legal draft branches with their later pools. One fictional patch change affects a pick dependency or timing. The coach activates a plan and starts replay. When a timing prerequisite changes, the system explains the consequence and offers a supported alternative. After confirmed map completion, new evidence and an updated pool support a next-plan revision. The coach inspects the diff and activates the selected intent.
 
 This example makes no claim about real matches or model accuracy. Select the actual series, pattern, consequences and rules version after [DATA_AUDIT.md](DATA_AUDIT.md). If data does not support the selected episode, choose another supported episode while preserving the adaptive cycle.
 
-In each part of the walkthrough, name the coach's choice and show the specific evidence, relevant trade-off and resulting choice. Use [PA24–PA27](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) to verify the mechanism. Report an assessed contribution to coach decisions only at the scope supported by H06.
+In each part of the walkthrough, name the coach's choice, evidence, trade-off and selected action. Use [PA24–PA28](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) and the controlled patch-change portion of PA29 to verify the demonstration. Test the transition to an observed professional trend separately with eligible data. Report an assessed contribution to coach decisions within the scope supported by H06.
 
 Other capabilities may be explored in the application/repository during longer review. The video limit does not require listing every module; it requires a clear causal and temporal relationship between shown user actions.
+
+Use the bounded, fictional patch-plan dependency on the judge route. Fictional BO3 and BO5 scenarios have verification records. Professional patch comparison requires field-level evidence. Public statements about observed meta changes require eligible data, an explicit denominator and source permission.
 
 ## 5. Capability readiness and permitted claims
 
@@ -114,8 +117,8 @@ The internal 2:50 target leaves margin below C05. This is an editing/verificatio
 | Time | Frame content | Intended understanding |
 |---|---|---|
 | 0:00–0:15 | Coaching task, series workspace, three plan horizons | Preparation, timing and series adaptation are connected |
-| 0:15–0:40 | Opponent/own team, one tendency, evidence expanded | Decision basis and applicability |
-| 0:40–1:10 | Two draft alternatives, Fearless restriction, later pool | Concrete draft preparation and series planning |
+| 0:15–0:40 | Coach's prepared idea, one opponent tendency, evidence expanded | Why the plan deserves assessment in this series |
+| 0:40–1:10 | Two legal draft branches, their later pools and one fictional patch impact | How patch and series constraints affect the draft choice |
 | 1:10–1:25 | Confirmed draft, win condition, fallback, coach activation | A specific draft produces an active map plan |
 | 1:25–1:55 | Labeled local replay, action window, prerequisite change and withdrawal | Timing determines whether the advice still applies |
 | 1:55–2:30 | Confirmed map review, evidence-linked plan diff, coach activation, next draft and updated pool | The coach can trace how the previous map changes the next |

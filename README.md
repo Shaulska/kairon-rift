@@ -6,24 +6,18 @@
 
 **Repository:** [Shaulska/kairon-rift](https://github.com/Shaulska/kairon-rift) · **Development visibility:** private, verified 2026-12-03.
 
-**Implementation checkpoint:** the connected synthetic workflow and GRID acquisition/staging/audit tools are available on [`main`](https://github.com/Shaulska/kairon-rift/tree/main). The owner authorized both [PR #1](https://github.com/Shaulska/kairon-rift/pull/1) and [PR #2](https://github.com/Shaulska/kairon-rift/pull/2) merges. The second merge produced [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/kairon-rift/commit/dfe6681cc46de63606464157546cadd8af4d4a3c); its tree exactly matches the verified source milestone. WF-019 and WF-023 record the completed merge checkpoints.
+Kairon Rift helps a professional League of Legends coaching staff prepare a series, compare legal drafts, follow an active plan, and revise it between maps. The coach activates each revision. Staff can assess a submitted plan by comparing legal alternatives against roster fit, opponent responses, patch evidence and the champion reserve for later maps.
 
-Kairon Rift is an adaptive League of Legends coaching decision-support platform. It brings evidence from scouting, draft, the mathematical core, live/replay state and earlier maps into one context so the coach can choose, confirm or revise a strategy. [Decision standard](AGENTS.md#required-product-decision-standard)
+**Product direction · 5 December 2026.** Staff will open the same team workspace in a browser on Windows, macOS or Linux. The server will own the series state, data permissions and model inference. The owner's Mac is the first research host for the full GRID corpus and local AutoML. The first use of the Strategy Monitor is to mark evidence during replay and authorized scrims for between-map review. [Architecture decision](docs/ENGINEERING_DECISIONS.md#adr-011) · [Live Core](docs/LIVE_CORE.md) · [Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 
-**PR #3 merged.** The file-order reducer replayed all three pinned GRID archives on macOS. Four feed segments retained separate state and purchase histories, including the invalid restart fragment. WF-038 verified the accepted reconstruction tree on private main. [Reconstruction evidence and limits](docs/GRID_RECONSTRUCTION.md)
+**Available today.** Private [PR #9](https://github.com/Shaulska/kairon-rift/pull/9) is the verified application baseline. The local, single-user React/FastAPI/PostgreSQL application supports fictional BO3/BO5 workflows, bounded historical GRID replay and a read-only delayed observer. The first structural audit covers three complete feeds. Shared deployment, cross-browser team use, the full Mac research run and a real scrim pilot await verification. [Current state](docs/PROJECT_STATE.md) · [GRID coverage](docs/SOURCE_BACKED_COACHING.md)
 
-**Current status:** the first connected synthetic coaching workflow runs locally. The React/TypeScript client uses a FastAPI backend and real PostgreSQL storage for draft, plan activation, time-aware replay, coach responses, review, and the next map. The first real GRID source milestone adds external sample acquisition, a strict staging reader and a measured structural audit. Run the optional local observer with `uv run python scripts/dev.py --build --source-coaching`. Choose **Source-backed review** to compare the first two admitted Cloud9 drafts and inspect replay and review cutoffs. Official legality, trained models and coach benefit remain open. [Scenario guide](docs/SOURCE_BACKED_COACHING.md)
-
-WF-053 resolved the independent audit findings and was published to [private draft PR #6](https://github.com/Shaulska/kairon-rift/pull/6). The maintained Mac checkout also includes the WF-054 delayed observer. WF-055 verified LoL Loopfeed and duplicate receipt handling. See [project state](docs/PROJECT_STATE.md) for the local and published revisions.
-
-WF-052 reconciled WF-049–WF-051 into the local checkout and established the Stateless Agent Workflow. GitHub main holds the accepted PR #3 revision. The private receipt identifies the uncommitted checkpoint and records verification for each Drive destination. [Agent entry point](AGENTS.md) · [Workflow and Drive policy](docs/AI_WORKFLOW_AND_DRIVE_POLICY.md) · [WF-052 receipt](https://drive.google.com/file/d/1B3FrLLlATfi4HzB1nHxRb8jvTBOBRn6X/view)
-
-For coach-facing work, begin with the decision the information needs to support, then read [PA24–PA27](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) and [H06](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches). The coach remains responsible for plan activation.
+For coach-facing work, begin with the decision the information needs to support. Read [PA24–PA39](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) for behavior and [H06](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) for evaluation. The coach remains responsible for plan activation.
 
 ## Start here
 
 - **Agents:** read [AGENTS.md](AGENTS.md) and [PROJECT_STATE.md](docs/PROJECT_STATE.md), then follow one task-specific route.
-- **Project owner:** use [JETBRAINS_WORKFLOW.md](docs/JETBRAINS_WORKFLOW.md) for setup and the first verified IDE task.
+- **Project owner:** use the [delivery roadmap](docs/IMPLEMENTATION_ROADMAP.md) for current priorities and [project state](docs/PROJECT_STATE.md) for verified capabilities.
 - **Developers:** read [CONTRIBUTING.md](CONTRIBUTING.md), [ENGINEERING_DECISIONS.md](docs/ENGINEERING_DECISIONS.md), and the relevant item in [DEVELOPMENT_BACKLOG.md](docs/DEVELOPMENT_BACKLOG.md).
 - **Product review:** start with [PRODUCT_VISION.md](docs/PRODUCT_VISION.md) and [PRODUCT_SPECIFICATION.md](docs/PRODUCT_SPECIFICATION.md).
 
@@ -76,6 +70,8 @@ The browser script starts its own isolated local database and server. See [FIRST
 | Cover the complete coaching cycle | Preparation, draft, map analysis, and review feed the next iteration |
 | Coaches retain final authority | Oracle proposes and explains; it does not control players or the game client |
 | Optimize decisions toward victory | Compare admissible paths to map and series victory; coach activation establishes strategic intent |
+| Assess the coach's own plan | Compare the submitted idea with legal alternatives using roster fit, opponent responses, patch evidence and the later-map pool |
+| Make the meta and patch actionable | Explain which picks, compositions, plan assumptions or timing windows a verified change may affect and what evidence supports the conclusion |
 
 The owner has approved the readiness recommendations and an English-only repository. Detailed design choices remain subject to implementation evidence. Acceptance of a design is not technical or empirical validation.
 
@@ -86,7 +82,7 @@ The owner has approved the readiness recommendations and an English-only reposit
 | [PRODUCT_VISION](docs/PRODUCT_VISION.md) | Who is the product for, and why does the connected adaptive cycle matter? |
 | [DECISION_METHODOLOGY](docs/DECISION_METHODOLOGY.md) | How does a victory objective become comparable options and a timely decision? |
 | [STRATEGIC_FOUNDATION](docs/STRATEGIC_FOUNDATION.md) | How do scenario ranges, timing, the series objective, and uncertainty interact? |
-| [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) | What does a coach do, and how should P01–P10 behave? |
+| [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) | What does a coach do, and how should P01–P11 behave? |
 | [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) | How do components maintain shared context and feedback? |
 | [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | How are data, provenance, availability, permissions, and versions represented? |
 | [DATA_AUDIT](docs/DATA_AUDIT.md) | How will actual source coverage be measured, and what remains unexamined? |
@@ -173,7 +169,7 @@ Documentation checks validate links, English text, fences, and structured exampl
 
 - Product Vision owns the broad mission. Hackathon Scope owns the evidence needed for the shown capabilities.
 - API Contracts owns shared field names and interface semantics. Reconcile domain changes with it.
-- Preserve P01–P10, M01–M09, H01–H06, LC01–LC12, and other acceptance IDs for traceability.
+- Preserve P01–P11, M01–M09, H01–H06, LC01–LC12, and other acceptance IDs for traceability.
 - Do not promote a hypothesis to a result without the appropriate report and evaluation.
 - Every empirical claim needs its source, version, sample/method, and limitations.
 - Completed work belongs in the workflow log; planned work stays in the backlog/roadmap.

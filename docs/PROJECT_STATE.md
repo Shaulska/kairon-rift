@@ -2,15 +2,19 @@
 
 **Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
 
-**Updated:** 2026-12-04 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-05 · **Application:** 0.1.0 · **Documentation baseline:** v0.6 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
+
+Private PR #9 merged at `6337b1f8a688a3b33d5f7b57994bb6c771521b04` after all ten PR #8 audit items passed their remediation checks. At WF-072 the owner selected the full 745-series GRID corpus and the first integrated local AutoML run on the Mac as the next development stage. Rehearsal and presentation move later. Acquisition on the Mac, model installation, cohort eligibility and model performance await execution. [Delivery roadmap](IMPLEMENTATION_ROADMAP.md) · [PR #9](https://github.com/Shaulska/kairon-rift/pull/9)
 
 The first connected synthetic coaching workflow is implemented. A React/TypeScript client and FastAPI backend use real PostgreSQL to preserve draft transitions, immutable contexts, plan versions, replay generations, coach responses, review, and the next map. This is a local single-user rehearsal with fictional data; it does not establish production readiness or model quality.
 
 The first GRID source milestone now provides pinned external acquisition, bounded immutable staging and a structural audit. Full metadata inventory covers 745 LoL series and 1,741 game rows; three complete selected feeds contain 8,298 envelopes and 9,243 events. The local coaching branch connects one two-map observer scenario to the application. Coaches can compare drafts, seek to in-game evidence and reveal a reviewed winner at an admitted completion cutoff. [Scenario and coverage](SOURCE_BACKED_COACHING.md)
 
 ## Accepted direction
+
+On 5 December the owner accepted browser delivery for Windows, macOS and Linux, private team hosting where appropriate, and a shared server for state and inference. The Mac remains the first corpus and AutoML research host. Live Core tracks the coach's active plan through replay and permitted scrims, then carries time-addressable evidence into between-map review. The first full-corpus run also supplies cutoff, visibility and source-reference coverage for this monitor. Cross-browser shared access, a real scrim feed, full-corpus ML and professional coach outcomes still require execution. [Engineering decision](ENGINEERING_DECISIONS.md#adr-011) · [Monitor](LIVE_CORE.md#coach-monitor-in-replay-and-training)
 
 - One adaptive series workflow connects preparation, draft, map context, timing, coach decisions, review, and the next map.
 - The coach activates plans; advice does not constitute execution.
@@ -85,7 +89,7 @@ WF-067 ties the fictional C07 assessment and window to the same validated timing
 
 The preparation catalog shows one verified public mechanic. Syndra's rank-one E base cooldown changed from 15 to 17 seconds across Data Dragon builds 16.22.1 and 16.23.1. The lookup retains the notes revision, evidence cutoff and unknown tournament assignment. [Reviewed patch crosswalk](PATCH_CROSSWALK.md)
 
-The pinned professional segment contains 29 valid completed maps across two metadata patch labels. Only two maps on one patch have admitted draft order, and the selected feeds supply no admitted role at pick time. The next data task is to admit ordered drafts and contemporaneous role evidence on both patches before estimating a professional Blind Pick %. H06, independent milestone review and the WF-061 Drive pause remain open. [Cohort coverage and reproduction](DRAFT_COHORT_COMPARISON.md)
+The pinned professional segment contains 29 valid completed maps across two metadata patch labels. Only two maps on one patch have admitted draft order, and the selected feeds supply no admitted role at pick time. Estimating a future professional Blind Pick % requires ordered drafts and contemporaneous role evidence on both patches. The full-corpus stage will measure how far draft-order and role coverage extend. Professional role-based metrics require their own admission. H06 and independent milestone review remain open. The owner resumed documentation synchronization on 5 December under WF-074. The earlier engineering-file receipt retains its own outstanding items. [Cohort coverage and reproduction](DRAFT_COHORT_COMPARISON.md)
 
 The owner authorized private publication and merge. Commit `2ae9202b080e1927af6fc56a102f8b44b6745fcd` contains the 45-path implementation and verification checkpoint. GitHub retains the integration record in [PR #8](https://github.com/Shaulska/kairon-rift/pull/8).
 
@@ -93,7 +97,7 @@ The owner authorized private publication and merge. Commit `2ae9202b080e1927af6f
 
 The WF-069 implementation closes audit items 01–10. A coach can start the synthetic river preparation through 09:50.000, retain a decision as the replay advances, and inspect the disclosed winner and score before confirming Fearless history. Draft comparison supports a return to manual bans, an explicit reserve for the next proposal and a read-only map review from the following draft. Workspace creation can recover after losing the committed response.
 
-The full project gate and Chromium in default and local archive modes passed. The local demonstration can return to owner walkthrough. The owner authorized private publication and merge. The published implementation is `744d9d31b8982070f701dcfaf24b57ad87a682d8`. [PR #9](https://github.com/Shaulska/kairon-rift/pull/9) carries the integration record. [Per-finding results, commands and screenshot locations](../AI_WORKFLOW_LOG.md#wf-069--pr-8-audit-corrections-and-demonstration-recheck)
+The full project gate and Chromium in default and local archive modes passed. At WF-069 the local demonstration was ready for owner walkthrough. The owner authorized private publication and merge. The published implementation is `744d9d31b8982070f701dcfaf24b57ad87a682d8`. [PR #9](https://github.com/Shaulska/kairon-rift/pull/9) carries the integration record. [Per-finding results, commands and screenshot locations](../AI_WORKFLOW_LOG.md#wf-069--pr-8-audit-corrections-and-demonstration-recheck)
 
 ## Unresolved external inputs
 

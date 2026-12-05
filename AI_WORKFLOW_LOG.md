@@ -4,8 +4,8 @@
 **Competition:** Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL)  
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
-**Last updated:** 2026-12-04
-**Log version:** 0.52 (WF-070 private publication of the PR 8 corrections)
+**Last updated:** 2026-12-05
+**Log version:** 0.57 (WF-075 GitHub documentation synchronization)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -44,7 +44,7 @@ The recorded work covers competition research, documentation discovery and autho
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
 | Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current entry points distinguish synthetic application, source tooling and the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | WF-061 through WF-068 cover replay, series acceptance, private publication, repository rename, First Selection and patch evidence | The WF-061 Drive receipt records 19 verified destinations and 11 outstanding. The owner paused synchronization. |
+| AI workflow journal | WF-061 through WF-068 cover replay, series acceptance, private publication, repository rename, First Selection and patch evidence | The WF-061 Drive receipt records 19 verified destinations and 11 outstanding. The owner paused synchronization at WF-061 and resumed it for the v0.16 documentation at WF-074. |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
 | GRID source-tooling publication | Merged into private main after explicit owner authorization | PR #2 is merged; its resulting tree exactly matches the verified 132-file source milestone |
@@ -890,11 +890,45 @@ Implementation commit `744d9d31b8982070f701dcfaf24b57ad87a682d8` has tree `5b4b4
 
 The owner authorized the local demonstration to progress to private integration. The post-merge SHA, tree comparison and local branch reconciliation belong in `artifacts/private/WF070_PR9_Merge_Receipt.json`. The next product task is the owner's walkthrough of the corrected rehearsal. Coach effectiveness and workflow savings are `NOT_MEASURED`. The existing Drive pause continues.
 
+### WF-071 — Post-audit roadmap and session handoff
+
+On 2026-12-04 the owner reported the audit corrections complete and requested a roadmap update and a short handoff. ChatGPT read back PR #9 as merged into private `main` at `6337b1f8a688a3b33d5f7b57994bb6c771521b04`. An isolated reconstruction of that revision matched the GitHub tree `101ef5422e02f1c8b37add4a9f74c4227e67d599`.
+
+Roadmap v0.14 closes the audit and stabilization scope and records the locally verified rehearsal for the owner's walkthrough. All ten remediation results, the seven project gates, 360 tests, 37 subtests and Chromium 28/29 are retained from WF-069/WF-070. This documentation checkpoint checks the three-file patch and documentation links on the reconstructed base. Application test evidence remains the earlier executed record.
+
+The roadmap and project-state edits and this entry are an unpublished documentation handoff. The WF-061 Drive pause continues. Formal H06 and the limits on live GRID, professional Blind Pick % and release readiness are unchanged. The owner will brief the next development session.
+
+### WF-072 — Full-corpus AutoML development direction
+
+On 2026-12-04 the owner moved rehearsals and presentation later and selected a full local GRID corpus run, AutoML installation, mathematical-core integration and evaluation on the Mac as the next development stage. ChatGPT reviewed the project foundations, the four owner-supplied discussion excerpts, the official GRID starter and current tabular ML research and tool documentation. The integration baseline is private PR #9 at `6337b1f8a688a3b33d5f7b57994bb6c771521b04`. The planning baseline also includes the prepared WF-071 / v0.14 documentation.
+
+GitHub tree metadata for source commit `af2355877299e99b27e247951415e6fb5a40fc82` shows 745 LoL event blobs totaling 370,955,023 compressed bytes. The six metadata tables total 5,510,858 bytes. These are remote inventory checks. The plan retains the three-feed audit as the executed application baseline. The new [roadmap](docs/IMPLEMENTATION_ROADMAP.md) proposes time-blocked M01/M02 comparisons, a macro scouting observation and a first local search using scikit-learn, SciPy, CatBoost CPU and Optuna. Stage order after this run depends on actual coverage and performance. Stage 1 and future product operation have distinct dataset/model rights requirements.
+
+ChatGPT prepared the owner-facing roadmap, the standalone Mac execution brief and two alternative documentation patches for the published base and the verified v0.14 checkpoint. The documented changes affect the roadmap, project state and this journal. Verification uses isolated patch application and SHA-256 comparison for both input versions. Mac installation and corpus processing, model training, promotion and H06 remain pending. The WF-061 Drive pause continues. Next actor: local Mac executor. Prior competition comparisons supplied design hypotheses only.
+
+### WF-073 — Browser delivery, practice monitoring and product roadmap
+
+On 2026-12-05 the owner accepted browser access for staff, server-side computation, the Mac as the first research host, and plan monitoring in replay and permitted scrims followed by between-map review. ChatGPT reconciled the published PR #9 base and the prepared WF-071/WF-072 documentation. The product, architecture, source handling, research, monitor and integrity documents were revised first. ADR-011 records the deployment decision. PA36-PA39 describe shared-browser access, monitor evidence, review and interactive behaviour during research work. H06 keeps decision quality as the primary outcome and adds review effort as a separate measure.
+
+The revised [roadmap](docs/IMPLEMENTATION_ROADMAP.md) uses one full-corpus stage for model inputs and time-addressable plan evidence. It distinguishes tested loopback behaviour from proposed team hosting and distinguishes archived observations from a permitted scrim. The updated documents and roadmap form a documentation-only package. Verification covers the repository documentation checker, relative references and reconstruction of changed files from the supported baselines. Application code, the Mac corpus run and performance experiments are outside this checkpoint. Team browser compatibility, real scrim entitlement, model quality and coaching benefit await execution. The existing WF-061 Drive pause continues.
+
+### WF-074 — Drive documentation reconciliation
+
+On 5 December 2026 (Europe/Kyiv) the owner authorized resuming synchronization for the v0.16 working documents and requested restricted link access. The inputs were the verified WF-073 package based on private main at `6337b1f8a688a3b33d5f7b57994bb6c771521b04` and the existing Drive files. The reconciliation preserves the Drive-only P11, patch-cohort, First Selection and series-planning material and both dated December 3 journal entries. The maintained English roadmap carries the eight v0.16 stages. The Russian roadmap and project index retain the earlier historical texts. The two journal destinations use identical bytes. Each destination is checked against its initial digest before writing and against the candidate digest after writing. The itemized receipt determines which writes completed. This is a documentation checkpoint. Local Mac application and GitHub publication remain separate. Historical WF-061 engineering transfers are outside this update. Coach benefit and time savings are NOT_MEASURED.
+
+### WF-075 — GitHub synchronization of roadmap v0.16
+
+On 5 December 2026 (Europe/Kyiv) the owner requested synchronization of the updated project documentation and roadmap to private GitHub. Codex reconciled the English WF-074 package against private `main` at `6337b1f8a688a3b33d5f7b57994bb6c771521b04`. The maintained Mac checkout started at `af28fe70778a509e318a69f68535081e68aa56c5` with a clean worktree and index. Its published-scope preimages matched the GitHub base. Its separate checkout-rename documentation stays local.
+
+The source set covers 16 Markdown paths, including both copies of the workflow journal whose SHA-256 digests matched. The publication candidate preserves the selected English source bytes except for this checkpoint entry and its log metadata. Russian reference copies and stage briefs remain outside the repository. The synchronization changes no application code or data. The existing engineering-file Drive receipt is unaffected.
+
+`python3 scripts/check_docs.py` and `git diff --check` passed on the imported candidate. The comparison verified affected Markdown fragments and preserved all 62 historical numbered entries from the GitHub base. Application, corpus and model checks were outside this documentation checkpoint. The next implementation task is the full pinned GRID corpus and first integrated Mac AutoML run in [roadmap v0.16](docs/IMPLEMENTATION_ROADMAP.md). Coach benefit and workflow savings are `NOT_MEASURED`.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
 
-1. Use the [delivery roadmap](docs/IMPLEMENTATION_ROADMAP.md) for professional cohort admission and subsequent decision-quality cases. WF-068 records the bounded synthetic First Selection coverage.
+1. Run the owner-selected full-corpus stage on the Mac using the [delivery roadmap](docs/IMPLEMENTATION_ROADMAP.md), then select the next opponent-scoping or draft capability from the evidence. WF-068 records the bounded synthetic First Selection coverage.
 2. Verify dated event rules, patch champion universe and disablements before admitting any official draft or next-map pool. WF-039 admits only the descriptive observer workflow for the selected pair.
 3. Extend the implemented synthetic reducer/replay/plan loop to audited source events, corrections, branch scenarios and the remaining shared contracts.
 4. Extend deterministic, integrity and integration coverage for each newly implemented capability; retain failing cases and fixes without treating the first slice as the complete acceptance catalog.
@@ -995,6 +1029,11 @@ The three-minute main product demo and the separate workflow story are different
 | 0.50 | 2026-12-04 | Recorded synthetic First Selection, the reviewed public patch change and the two-patch professional coverage boundary in WF-068. |
 | 0.51 | 2026-12-04 | Recorded the two-pass PR #8 audit fixes, replay boundary and disclosure checks, browser runs and local visual evidence in WF-069. |
 | 0.52 | 2026-12-04 | Recorded owner authorization, the verified publication tree and private PR #9 in WF-070. |
+| 0.53 | 2026-12-04 | Recorded the merged PR #9 readback, roadmap v0.14 and owner-directed handoff in WF-071. |
+| 0.54 | 2026-12-04 | Selected the full local GRID corpus and AutoML evaluation as the next product stage in WF-072. |
+| 0.55 | 2026-12-05 | Recorded owner-approved browser delivery and practice-monitor direction, updated product documents and roadmap v0.16 in WF-073. |
+| 0.56 | 2026-12-05 | Recorded owner-authorized Drive documentation reconciliation and restricted link access in WF-074. |
+| 0.57 | 2026-12-05 | Reconciled the English v0.16 documentation for private GitHub in WF-075. |
 
 ## 10. Provenance of the forwarded review summary
 

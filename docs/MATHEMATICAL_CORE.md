@@ -1,6 +1,6 @@
 # Mathematical Core
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-05
 
 Status: design specification. No described model is considered trained, validated, or suitable for recommendations until it passes the relevant research stage. Numerical admission thresholds, prior strength, search depth, and budgets are research/engineering decisions recorded before the final test. This documentation phase produced no datasets, model results, or benchmarks.
 
@@ -75,6 +75,10 @@ After outcome confirmation, Live/Data Core create a new series-context version. 
 An incomplete or disputed map is not closed through a model assumption. Late correction preserves the original as-known-then result and creates a separate corrected reconstruction. The plan revision and original-time prediction are not rewritten.
 
 ## 4. Model System
+
+**Initial evidence on professional data.** Stage 1 covers the complete pinned LoL inventory and uses the owner's Mac as the research host. M01 compares a historical map baseline with relative strength and regularized logistic regression before the draft. M02 compares smoothed legal popularity with regularized conditional choice on the full eligible action set at each observed step. Assess picks and bans separately. M06/M07 start with an observable early neutral-objective tendency, including the denominator and timestamp, as input for plan review.
+
+The initial research stack uses Python 3.12 with uv, scikit-learn and SciPy for the baseline and choice objective, CatBoost CPU for nonlinear tabular comparison, and Optuna for bounded search. Candidate selection and calibration use earlier complete series. A sealed later period measures log loss, calibration, coverage, time and memory against the simple baseline. A scorer consumes the same frozen DecisionContext in batch and interactive use. Its typed ModelResult carries a permitted estimate, a descriptive observation or an explained abstention. G0-G8 govern admission. The interface can use descriptive scouting while predictive evidence is insufficient. [Research protocol](RESEARCH_PROTOCOL.md)
 
 | ID | Model | Input → output | Priority |
 |---|---|---|---|
@@ -157,6 +161,8 @@ For a shared sample N with the same choice set C, a smoothed multinomial form is
 `p_c = (n_c + alpha * q_c)/(N + alpha)`, where `sum_(c∈C) q_c = 1`.
 
 Do not substitute each class's own N_c into this formula and declare the result a normalized distribution.
+
+In M02, a draft opportunity uses the ordered legal prefix and current acting team. Map side and draft priority are distinct features and conditioning variables. Their values and relationship are determined by the admitted match context and rule profile. P11 descriptive blind-pick counts use role information available at the pick, with an explicit classifiable denominator and coverage for missing or flex-ambiguous cases.
 
 ### 6.3. Baseline with Changing Choice Sets
 
@@ -246,7 +252,7 @@ Constraining the permissible range is not itself that update. For example, trans
 
 ### 9.1. Series State and Rules
 
-Compare series strategies while accounting for pool depletion and changing context. Version the rules engine separately; no tournament regulation is universally assumed. State contains score, map number, previous picks, confirmed side/side-selection rule, current prefix, roster, patch, beliefs, and coach constraints.
+Compare series strategies while accounting for pool depletion and changing context. Version the rules engine separately; no tournament regulation is universally assumed. State contains score, map number, previous picks, separately confirmed map-side and draft-priority assignments, the selection policy under the applicable ruleset, current prefix, roster, patch, beliefs and coach constraints.
 
 Do not mix ban history with pick history. Carry over only ruleset-defined constraints. A previous map changes availability after the relevant confirmed transition; predicting that a champion will be selected does not block it as already used. Rules contracts/fixtures: [FEARLESS_RULES.md](FEARLESS_RULES.md).
 
@@ -270,7 +276,7 @@ A first scenario prototype may integrate complete drafts d at series state S:
 
 `F_pi(S) = sum_d Q_(pi,mu)(d|S) * [p_theta(d,S)*F_pi(T_win(S,d)) + (1-p_theta(d,S))*F_pi(T_loss(S,d))]`.
 
-If next side is unknown, the transition also integrates feasible sides under a declared side-selection model. If future beliefs depend on execution details but the simulator models only win/loss, it does not receive those details for free: use a reduced state with explicit limitations or separately model observation o. Actual future actions/telemetry must not enter a counterfactual branch.
+If the next side or draft priority is unknown, represent feasible joint assignments under a declared selection model and the verified ruleset. If future beliefs depend on detailed observations absent from the simulator, use a reduced state with explicit limitations or separately model the observations. Preserve the cutoff and branch isolation for future actions and telemetry.
 
 Do not multiply fixed probabilities across all maps when side choice, pool, score, and subsequent decisions depend on earlier outcomes. A local advantage on one map is not automatically a series-strategy advantage.
 
@@ -281,6 +287,8 @@ Initially compare several specified legal coach strategies. Fixed-seed Monte Car
 Without admitted map/series probabilities, the planner remains useful: available champions, blocking reasons, depletion risks, two retained legal alternatives, and execution conditions. These results receive no invented percentages.
 
 Acceptance covers terminal states, BO3/BO5, blocks, no duplicates, undo/branch, side/ruleset transitions, exhausted candidate sets, determinism, and agreement with exact computation on a small synthetic tree. Within-series beliefs add a check: admit a new outcome only after confirmation; do not change retained previous-map predictions.
+
+For P11, expose patch- and role-specific descriptive counts with the denominator resolved by the relevant choice set or played cohort. Use versioned match-patch evidence and blind/flex status as known on the decision. Unresolved roles remain unknown. Separate observed late-map rates from forecast or scenario values. For BO3 and BO5, first produce legal conditional continuations and depletion effects with the existing series transitions. Use numerical comparison only after support, applicability and calibration are admitted for the target. [P11](PRODUCT_SPECIFICATION.md#p11-meta-and-patches) · [Research protocol](RESEARCH_PROTOCOL.md)
 
 ## 10. M06 — Macro Pattern and Event Prediction
 

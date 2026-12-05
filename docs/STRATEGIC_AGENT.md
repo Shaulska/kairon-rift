@@ -1,6 +1,6 @@
 # Oracle Strategic Agent — Interpretation, Advice and Plan Adaptation
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-02
+**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-05
 
 Status: full strategic-agent specification with a bounded deterministic first slice. The implemented synthetic workflow admits plan-derived options from known prerequisites, records coach responses and revokes advice when conditions change. Model-supported ranking, a general language-model agent and measured recommendation benefit remain unimplemented or unvalidated. [FIRST_SLICE_API](FIRST_SLICE_API.md) and [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) define the actual coverage. This document retains the full connection between both cores and the coach workspace.
 
@@ -203,6 +203,8 @@ Not every discrepancy requires a new strategy. Explain the basis for a change: r
 
 For the next map, the Agent uses shared series memory and permitted history. It does not forget the plan when the screen changes or use a future archived match.
 
+In a plan assessment, distinguish an admitted patch fact, a draft or adoption hypothesis, and an eligible observation. Explain which premise or window changes, which alternative stays viable and how the choice affects both teams' remaining pools. For future BO3 and BO5 maps, present reachable scenarios with their score and draft assumptions. Use only the admitted context at the cutoff. Surface a patch conflict or unresolved flex when it affects the choice and abstain from an unsupported conclusion. [P11](PRODUCT_SPECIFICATION.md#p11-meta-and-patches)
+
 ## 11. Lifecycle and Human Participation
 
 Recommendation: PROPOSED → ACTIVE, followed by SUPERSEDED, EXPIRED or REVOKED. Retain the transition reason. SUPERSEDED identifies a replacement recommendation; REVOKED means lost admissibility or an invalid basis; EXPIRED means the validity time/condition ended.
@@ -214,6 +216,8 @@ ACCEPTED records selected intent. Execution is confirmed through a separate sour
 A strategic plan revision remains PROPOSED until activated by a human in the owning branch. Automatically closing a window or withdrawing expired advice does not imply a change in the coach's strategic objective.
 
 ## 12. Tablet Presentation
+
+A review card shows what changed, which part of the active plan it affects and what choice remains. Show a time, the affected prerequisite and an available fallback beside the decision. Offer the original evidence and technical trace on demand. In a grounded language response, every factual claim resolves to an admitted evidence ID or immutable result available to the current reader. A stale or unsupported answer falls back to the structured card. Coach annotations and activation remain explicit.
 
 The first card level shows change/objective, available option, deadline or condition and current status. The second level shows evidence, support, unknown prerequisites, alternatives and revision reasons.
 

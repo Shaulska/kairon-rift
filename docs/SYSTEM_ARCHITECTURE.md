@@ -1,6 +1,6 @@
 # System Architecture — One Adaptive Decision Loop
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-11-30
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-12-05
 
 Status: proposed architecture. The mechanisms described here are not yet confirmed by implementation or testing. This document records the owner's clarification of 2026-11-30: every part of Oracle participates in one continuous process of preparation, observation, adaptation and series review. The v0.4 clarifications are accepted design decisions, not completed engineering work.
 
@@ -66,6 +66,16 @@ Shared context means a consistent version of references. It does not mean comple
 
 ## 5. Owners and Write Boundaries
 
+### Browser, service and research host
+
+| Location | Responsibility | State and performance boundary |
+|---|---|---|
+| Coach or analyst browser | Render the permitted plan, issue explicit commands, open evidence by time and reconnect to a series. | Receives the authorized projection and server revision. Access keys, source archives and training dependencies stay on the server or research host. |
+| Club server or private hosting | Authenticate staff, isolate team workspaces, commit commands in PostgreSQL, serve precomputed scouting and admitted inference. | Run the same service for both hosting options. Concurrent writes carry their original version and idempotency key. |
+| Research host, initially the owner's Mac | Read compressed archives, reconstruct permitted prefixes, train and calibrate models, retain the restricted artifacts. | Transfer only artifacts admitted for the destination, purpose and time period. Research jobs can finish while coaches continue working. |
+
+A pick changes the legal pool and dependent comparisons. An incoming observation can change a condition of the active plan. The request handler returns the committed state and a pending status when further computation is needed. Before publishing a completed result, the server rechecks context version, perspective and permissions. A reopened browser retrieves current state and its own permitted history. The club-hosted option keeps sensitive scrim data within its authorized boundary. [Deployment decision](ENGINEERING_DECISIONS.md#adr-011)
+
 | Component | Writes | Reads | Does not substitute for |
 |---|---|---|---|
 | Data Core | Canonical data, provenance, policies, manifests | Permitted sources | Game outcomes or coach intent |
@@ -77,6 +87,12 @@ Shared context means a consistent version of references. It does not mean comple
 | Coach workspace | Explicit user commands and annotations | Permitted representation of shared context | Server-side legality and authorization |
 
 An orchestrator connects these operations. An initial implementation may use a modular backend with a transactional operational store and a computation queue inside one deployable system. Microservices are not required; introducing them should address an observed load or ownership problem.
+
+### Meta and patch evidence in the decision loop
+
+Extend the existing catalog and admitted Data Core inputs. A versioned preprocessing path produces validated semantic changes and reproducible draft cohorts. The coach workspace uses these in Meta and Patches, draft comparison and plan assessment with the same competitive patch, rules and cutoff. Live Core surfaces their effect on eligible plan conditions. The Agent explains the decision and the Mathematical Core supplies numerical estimates only when admitted. The existing FastAPI, PostgreSQL and React application remains the implementation path for the first slices.
+
+Resolve draft and series state in the existing transactional boundaries. Hypothetical BO3 and BO5 paths keep isolated assumptions, scores and pools. Match confirmation updates actual history and eligibility before evaluating the next plan revision. A new data version can trigger reassessment and a proposed revision. Coach activation governs strategic intent. [P11](PRODUCT_SPECIFICATION.md#p11-meta-and-patches) · [Data architecture](DATA_ARCHITECTURE.md)
 
 ## 6. Versions and Atomicity
 

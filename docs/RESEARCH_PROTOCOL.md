@@ -1,6 +1,6 @@
 # Research Protocol
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-12-02
+**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-05
 
 Status: proposed protocol. The proposed studies cover model validity and decision effectiveness. Results belong to individual registered runs. Empty parameters below denote future decisions, not zero results.
 
@@ -220,6 +220,14 @@ Check Monte Carlo/beam-search correctness against a small exact tree; numerical 
 
 A counterfactual strategy without observed support remains a conditional scenario. Calibration on played series does not prove a new proposed policy beats the historical coach. Policy evaluation needs separate design, available decision traces, and assumption/overlap checks.
 
+### Patch-cohort comparisons for P11
+
+Register the comparison unit and inclusion rules before examining results. Start with one league segment and role and two confirmed competition patches. Report whether denominators count complete maps, eligible draft opportunities or reached later maps. Keep both raw counts and coverage losses and report changes by side and phase where support permits. Account for roster, opposition, stage, format, role, availability and simultaneous changes where possible. Use uncertainty appropriate to the observation unit and dependence within series. Compare any pooled or smoothed estimate to a relevant baseline and disclose the prior. A small sample yields an explicitly limited result.
+
+Check invariance to future information by rerunning a draft prefix with a post-match role assignment and later patch correction present in the archive. As-of classification and the original suggestion remain unchanged. Compare exact synthetic series with outcomes at 2–0, 2–1, 3–0, 3–1 and 3–2, and then audit actual later-map cohorts for selection. For early adoption, anchor time to verified competitive activation and separate SoloQ from professional data. Patch associations support observed differences and hypotheses. Causal claims and numerical forecast admission retain their existing evaluation gates. [P11](PRODUCT_SPECIFICATION.md#p11-meta-and-patches)
+
+For First Selection, stratify or control for map side and draft priority separately, and record ruleset and stage. Include a pair of synthetic prefixes where map colors swap while the acting teams, exact pick order and role evidence stay fixed. Blind/revealed status must stay fixed. Include a missing-order test and report the classifiable count and unresolved count for each relevant cohort. If earlier datasets entangle map side and draft priority, report the lack of overlap before interpreting their individual associations.
+
 ## 10. H04 — Items, Levels, and Timing Windows
 
 **Hypothesis:** observed items/levels add signal beyond time, gold, and draft.
@@ -260,6 +268,12 @@ Predefine eligible coaching decisions, the expected trade-offs and a rubric that
 - Supplementary: record how a coach used or rejected a finding and the reason where available. Evaluate use alongside the quality rubric.
 
 A fictional demonstration establishes mechanism correctness. An analyst-only review establishes only the rubric results in that setting. A claim of usefulness to coaches needs coach evidence for the tested decisions, and a claim of a causal win-rate effect needs a separately identified study.
+
+### Review effort and interactive performance
+
+Decision quality remains the primary H06 outcome. For each comparable opportunity, time how long staff take to locate the decisive episode and prepare a justified next-map choice. Record manual searches, missing episodes and reviewer role, then compare matched cases under the same information cutoff. Separately count useful, missed and unsupported marks and whether a retained timestamp opens the correct episode. Report sample and uncertainty. Professional coaching benefit, time saved and study feasibility each require their own evidence.
+
+Measure interactive latency for opening a series, committing a draft action and receiving a context-valid update under a declared browser, machine, network, cache state and concurrent research load. Measure Mac acquisition, fitting time and peak memory as research costs. Source delay and age of the last observation describe data freshness.
 
 ## 13. Feature and Research-Target Design
 
