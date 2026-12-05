@@ -1,6 +1,6 @@
 # Engineering Decisions
 
-**Kairon Rift** · v0.7 · 2026-12-05
+**Kairon Rift** · v0.8 · 2026-12-05
 
 These decisions resolve the owner-approved readiness recommendations. The first synthetic implementation follows them where noted below; broader capabilities retain their design status. Executed checks are recorded in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Acceptance of a design alone does not establish code, tests, or performance.
 
@@ -117,6 +117,17 @@ The structural profiler counts eligible object occurrences and emits complete-ve
 **Browser delivery and private team hosting · accepted direction, 5 December 2026.** React/TypeScript serves Windows, macOS and Linux staff browsers. One FastAPI application owns commands and inference. PostgreSQL owns committed workspace state. The first full-corpus experiment runs on the owner's Mac. A club server or an authorized private hosting environment can serve the team independently of that Mac. A coach device needs a supported browser and access to the host.
 
 Bulk ingest, fitting and validation run outside interactive request handling. The online path uses precomputed opponent profiles, versioned admitted models and incremental evaluation of affected plan conditions. Before sharing a workspace, the server authenticates each user, authorizes team/workspace/role and filters data for the admitted perspective. Existing version checks and idempotent mutations protect concurrent edits and retries. Hosting and browser compatibility require measured acceptance under PA36 and PA39. The present loopback actor supports local development.
+
+## ADR-012
+
+**GRID telemetry expansion, point-in-time role inference, observer spatial proxies and two-tier legal pool basis · accepted design direction, 5 December 2026.** Stage 1 (`KR-GRID-01` v1) established full-corpus streaming, reload parity and prefix replay while showing that useful telemetry already present in the pinned GRID archives was left unextracted and that a single-tier M02 pool gate blocked all empirical draft-range evaluation. Rather than duplicating ad-hoc extractors across Stages 2–7, Kairon Rift standardizes four shared foundation primitives:
+
+1. **GRID hygiene boundary (`backend/rift_oracle/adapters/grid/hygiene.py`, planned):** trim trailing whitespace in player nicknames, quarantine stage test accounts (for example `LECTest*`), handle `!`-prefixed reversal events (`series-!started-game`, `team-!picked-character`, `player-!purchased-item`) uniformly, and preserve stable team/player identity across pre-draft and in-game records.
+2. **Point-in-time GRID-only role inference (`backend/rift_oracle/adapters/grid/roles.py`, planned):** infer completed-map roles strictly from observed GRID telemetry (`neutralMinion` kills for Jungle; early `World Atlas` purchase, low `minion` CS and `visionScore` for Support; early `0–9 min` median `y - x` coordinate plus strictly prior-map player-ID majority vote for Top/Mid/Bot). Construct pre-draft `P(role | player_id, champion)` priors exclusively from completed earlier maps after the disclosure embargo (`+24 h`), and resolve draft flex assignments via exact `5!` matching while exposing explicit flex entropy and `unassigned_mass`. Completed-map roles never leak backward into that map's pick-time features.
+3. **Observer spatial and NPC proxy separation (`backend/rift_oracle/adapters/grid/macro_extract.py`, planned):** extract 2-second `player.position` (`{x, y}`), `nonPlayerCharacters` (`*Drake`, `voidGrub1..3`, `riftHerald`, `riftScuttlerTop/Bot`, `baron`, `*Atakhan` `alive`/`respawnClock`/`position`), `slayVoidGrub`, `slayRiftScuttlerTop/Bot`, turret plates, early gold curves, `visionScore`, `Control Ward` purchases and ultimate (`-r`) cast timestamps. Separate `OBSERVED_OBJECTIVE` from `OBSERVER_SPATIAL_PROXY` (river proximity and pre-objective ward purchases) and retain `TEAM_VISION_UNKNOWN`, because GRID observer feeds provide neither ward-placement coordinates nor `TEAM` visibility. Interactive views downsample positional timelines to 10 s for overview and load 2 s frames on demand around active windows.
+4. **Two-tier legal pool basis (`pool_basis`, planned contract field):** keep `OFFICIAL_VERIFIED` strictly gated on dated tournament rules and official disablement lists, while adding `PATCH_POOL_MINUS_FEARLESS` (pinned Riot Data Dragon patch roster minus Fearless carryover and current-map picks/bans) with mandatory `DISABLEMENTS_UNVERIFIED` provenance so M02, Blind Pick % and M05 Fearless planning can be validated honestly without claiming official tournament legality.
+
+**Status:** accepted design direction; implementation, contract regeneration and `KR-GRID-02` verification remain open. Local probes across 10 pinned archives verified field presence and cadence; full-corpus coverage, role accuracy and predictive gain require executed validation under [RESEARCH_PROTOCOL](RESEARCH_PROTOCOL.md#54-kr-grid-02-holdout-integrity-role-inference-and-spatial-proxy-checks).
 
 ## Change process
 

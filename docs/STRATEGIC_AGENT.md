@@ -1,6 +1,6 @@
 # Oracle Strategic Agent — Interpretation, Advice and Plan Adaptation
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-05
+**Kairon Rift — Competitive Strategy Intelligence** · v0.8 · 2026-12-05
 
 Status: full strategic-agent specification with a bounded deterministic first slice. The implemented synthetic workflow admits plan-derived options from known prerequisites, records coach responses and revokes advice when conditions change. Model-supported ranking, a general language-model agent and measured recommendation benefit remain unimplemented or unvalidated. [FIRST_SLICE_API](FIRST_SLICE_API.md) and [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) define the actual coverage. This document retains the full connection between both cores and the coach workspace.
 
@@ -62,7 +62,7 @@ The optional language layer:
 - answers questions using available material;
 - proposes alternative wording that passes deterministic validation again.
 
-The LLM must not independently calculate or arbitrarily round probabilities, change sample size, create a missing cooldown, promote evidence class or remove a policy gate. Numbers come from immutable results; code performs permitted formatting.
+The LLM must not independently calculate or arbitrarily round probabilities, change sample size, create a missing cooldown, promote evidence class or remove a policy gate. Numbers come from immutable results; code performs permitted formatting. Under [ADR-012](ENGINEERING_DECISIONS.md#adr-012), structured cards and explanations must preserve `evidence_basis` and `pool_basis` provenance: neither deterministic templates nor the optional LLM may restate `OBSERVER_SPATIAL_PROXY` (river proximity or `Control Ward` purchase) as confirmed ward placement or `TEAM` vision, nor present `PATCH_POOL_MINUS_FEARLESS` (`DISABLEMENTS_UNVERIFIED`) as verified official tournament legality.
 
 If the LLM is unavailable, violates the schema or adds an unsupported claim, use template text. This is a normal operating mode of the same product.
 

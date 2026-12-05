@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-05
-**Log version:** 0.61 (WF-079 Stage 1 private publication checkpoint)
+**Log version:** 0.62 (WF-083 roadmap v0.17 and ADR-012 methodology alignment; WF-080–WF-082 reserved for local Stage 1A/1B track)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -962,6 +962,14 @@ The check confirmed 745 archive receipts matched 745 completed readers, the chro
 
 The publication scope covers private GitHub code and documentation. Proprietary feeds, private indices, frozen contexts, weights and detailed forecasts stay on the Mac. Model admission and H06 remain outside this checkpoint. The private Drive merge receipt records the actual PR, merge SHA and tree comparison. Coach benefit and workflow savings are `NOT_MEASURED`. The next roadmap task is to scope a supported descriptive opponent profile.
 
+### WF-083 — Roadmap v0.17 and ADR-012 Stage 1 methodology expansion and Stage 2–8 alignment
+
+On 5 December 2026, following an independent Stage 1B review and direct read-only inspection of ten local pinned GRID LoL archives alongside public hackathon ecosystem findings, the owner directed updating the repository documentation on GitHub before issuing the next stateless implementation brief. Workflow IDs `WF-080` through `WF-082` remain reserved for the separate uncommitted local Stage 1 independent audit and Stage 1A/1B remediation work on the Mac checkout, which was preserved untouched by editing in a clean worktree branched from `origin/main` (`679a5a0`).
+
+This documentation update adds [ADR-012](docs/ENGINEERING_DECISIONS.md#adr-012) and updates [IMPLEMENTATION_ROADMAP](docs/IMPLEMENTATION_ROADMAP.md) (`v0.17`), [MATHEMATICAL_CORE](docs/MATHEMATICAL_CORE.md) (`v0.7`), [RESEARCH_PROTOCOL](docs/RESEARCH_PROTOCOL.md) (`v0.7`), [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) (`v0.7`), [LIVE_CORE](docs/LIVE_CORE.md) (`v0.8`), [STRATEGIC_AGENT](docs/STRATEGIC_AGENT.md) (`v0.8`), [DEVELOPMENT_BACKLOG](docs/DEVELOPMENT_BACKLOG.md) (`v0.7`) and [PROJECT_STATE](docs/PROJECT_STATE.md) (`v0.7`). Every stage's product goal and function remain unchanged. The update standardizes four planned Stage 1 foundation primitives (`P0` GRID hygiene, `P1` point-in-time GRID-only role inference with `5!` flex resolution, `P2` 2-second `{x, y}` and `nonPlayerCharacters` extraction tagged `OBSERVER_SPATIAL_PROXY` / `TEAM_VISION_UNKNOWN`, and `P3` `KR-GRID-02` with prequential walk-forward M01/M04 `B0→B2` and two-tier `pool_basis` separating `OFFICIAL_VERIFIED` from `PATCH_POOL_MINUS_FEARLESS` tagged `DISABLEMENTS_UNVERIFIED`) and aligns Stages 2–8 accordingly. Previously opened `kr-grid-01-v1` final series remain excluded from fresh confirmation.
+
+This checkpoint modifies documentation only. No implementation code, generated contracts, model weights, raw GRID archives or `kr-grid-01-v1/v2/v3` artifacts were changed. Documentation link/format checks (`scripts/check_docs.py`) and `git diff --check` verified the candidate branch prior to private GitHub PR publication. Implementation of `P0–P3`, fresh-frame acquisition, model admission, `H06` and workflow savings remain open or `NOT_MEASURED`. The next step is issuing the standalone stateless task brief for `P0–P2` and verifying GRID Open Access / File Download entitlement for a fresh confirmatory frame.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -1076,6 +1084,7 @@ The three-minute main product demo and the separate workflow story are different
 | 0.59 | 2026-12-05 | Registered and evaluated Stage 1 research on chronologically separated series in WF-077. |
 | 0.60 | 2026-12-05 | Verified Stage 1 scorer reload and two historical replay cutoffs in WF-078. |
 | 0.61 | 2026-12-05 | Reconciled Stage 1 against its approved brief and prepared the authorized private publication in WF-079. |
+| 0.62 | 2026-12-05 | Recorded roadmap v0.17, ADR-012 Stage 1 methodology expansion and Stage 2–8 alignment in WF-083 (WF-080–WF-082 reserved for local Stage 1A/1B track). |
 
 ## 10. Provenance of the forwarded review summary
 

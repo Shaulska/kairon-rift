@@ -1,12 +1,12 @@
 # Live Core — Event-Driven Game State & Replay
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-05
+**Kairon Rift — Competitive Strategy Intelligence** · v0.8 · 2026-12-05
 
 **Status:** The local implementation covers synthetic disclosure checkpoints, immutable contexts, replay generations, timing conditions, two-map carryover and a read-only GRID Series State observer. WF-055 confirmed three LoL Loopfeed receipts on the Mac. Arbitrary source corrections, live latency, production performance, model quality and official-match entitlement remain unverified. [First-slice API](FIRST_SLICE_API.md) · [Verification](FIRST_SLICE_VERIFICATION.md)
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [STRATEGIC_FOUNDATION.md](STRATEGIC_FOUNDATION.md), [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [DATA_AUDIT.md](DATA_AUDIT.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [API_CONTRACTS.md](API_CONTRACTS.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [COMPETITIVE_INTEGRITY.md](COMPETITIVE_INTEGRITY.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md).
 
-**Delivery decision, 5 December 2026.** The first operational use of Strategy Monitor is an authorized scrim followed by between-map review. Historical replay provides the reproducible development path. WF-061 verified timed playback at eight admitted historical cutoffs. Real scrim coverage, access and latency await a team pilot. [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
+**Delivery decision, 5 December 2026.** The first operational use of Strategy Monitor is an authorized scrim followed by between-map review. Historical replay provides the reproducible development path. WF-061 verified timed playback at eight admitted historical cutoffs. Under [ADR-012](ENGINEERING_DECISIONS.md#adr-012), archive replay windows may consume `nonPlayerCharacters` timers, 2-second `{x, y}` river proximity, `Void Grubs` status, pre-objective `Control Ward` inventory and ultimate (`-r`) cast proxies strictly tagged `OBSERVER_SPATIAL_PROXY` (`TEAM_VISION_UNKNOWN`), downsampling interactive timelines to 10 s for overview and loading 2 s detail on demand around active windows. Switching prerequisites to `TEAM_OBSERVED` requires a permitted scrim feed with verified `received_at` and visibility. [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 
 ## 1. Purpose
 

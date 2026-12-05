@@ -1,8 +1,8 @@
 # Data Architecture & Governance
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-05
+**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-05
 
-**Status:** broader design specification with a bounded implementation checkpoint. The synthetic application and the first GRID acquisition/staging audit exist. The [measured GRID report](audits/GRID_LOL_AUDIT_2026_11_30.md) covers full metadata and three complete selected feeds; canonical source reconstruction, model training and production load measurements remain open. Naming a source does not admit every capability described here.
+**Status:** broader design specification with a bounded implementation checkpoint. The synthetic application, pinned GRID acquisition/staging audit and Stage 1 full-corpus preflight exist (`WF-076–WF-079`). Version v0.7 aligns data governance with [ADR-012](ENGINEERING_DECISIONS.md#adr-012) (GRID hygiene, point-in-time role inference provenance, `OBSERVER_SPATIAL_PROXY` separation, two-tier `pool_basis` and precomputed analytical serving outside Git); those v0.7 extensions remain planned until implemented and verified. Naming a source does not admit every capability described here.
 
 Related documents: [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [API_CONTRACTS.md](API_CONTRACTS.md), [DATA_AUDIT.md](DATA_AUDIT.md), [LIVE_CORE.md](LIVE_CORE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md), [COMPETITIVE_INTEGRITY.md](COMPETITIVE_INTEGRITY.md).
 
@@ -46,6 +46,8 @@ A published comparison retains its dataset and query version, league, rules, act
 
 Normalize stable team identity, Blue/Red map side, First/Second Pick draft priority, the first-selection entitlement and actual ordered draft actions as separate facts. Keep original provider identifiers and slot labels, confirmed sequence, provenance, ruleset version and applicability, and each fact's availability. Validate provider slot semantics against a complete known draft or scoped rule. Preserve unknown order from missing actions and any conflicts between sources. Use side or priority as separate analytical dimensions. Blind-pick classification requires the admitted prefix and role evidence at the selected pick. [First Selection rules](FEARLESS_RULES.md#first-selection-and-map-side-independence)
 
+Under [ADR-012](ENGINEERING_DECISIONS.md#adr-012), GRID normalization applies a shared hygiene boundary (nickname whitespace normalization, quarantine of stage test accounts such as `LECTest*`, and uniform `!`-reversal reconciliation), separates `pool_basis = OFFICIAL_VERIFIED` from `PATCH_POOL_MINUS_FEARLESS` (`DISABLEMENTS_UNVERIFIED`), and distinguishes `OBSERVED_OBJECTIVE` from `OBSERVER_SPATIAL_PROXY` (2-second `{x, y}` river presence, `nonPlayerCharacters` timers and `Control Ward` purchases) while keeping `TEAM_VISION_UNKNOWN` until an admitted scrim/team feed provides verified ward coordinates and receipt times.
+
 ## 3. Data Audit — Development Entry Gate
 
 The detailed protocol and current scoped register are in [DATA_AUDIT.md](DATA_AUDIT.md). [GRID_ADAPTER](GRID_ADAPTER.md) owns implemented acquisition/staging behavior. The broader audit must establish which promises actual data can support:
@@ -71,7 +73,7 @@ Do not fill absent fields with estimates without an explicit model or replace un
 | Decision journal | Plans, model results, recommendations, coach decisions, review | Published records are not overwritten | Agent, interface, subsequent evaluation |
 | Serving / export | Permitted projections, summary API, cache | Rights and visibility filtered before delivery | Web/tablet and authorized export |
 
-Proposed baseline stack: Python, Parquet/Zstd, DuckDB, FastAPI, React/TypeScript, and Docker. Local MVP operational transactions may use SQLite; PostgreSQL is introduced when concurrent multi-user writes and operation require it. Hosting, disk, and memory choices follow an audit of size and workload. These are design options, not deployment facts.
+Proposed baseline stack: Python, Parquet/Zstd, DuckDB, FastAPI, React/TypeScript, and Docker. Local MVP operational transactions may use SQLite; PostgreSQL is introduced when concurrent multi-user writes and operation require it. Interactive Stage 2–4 opponent profiles and replay overviews read from precomputed local analytical tables (DuckDB/SQLite/Parquet outside Git) rather than re-streaming raw `.jsonl.zst` archives on request paths, isolating serving latency from background ingest and research workers. Hosting, disk, and memory choices follow an audit of size and workload. These are design options, not deployment facts.
 
 Complete raw archives are not included in the public repository or sent to the browser for rendering. Analytical and operational data have different lifecycles: safely changing a plan must not rewrite match history, and removing an inadmissible source artifact must make its dependent projections unavailable.
 

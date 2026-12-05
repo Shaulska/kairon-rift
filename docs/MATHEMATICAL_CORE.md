@@ -1,6 +1,6 @@
 # Mathematical Core
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-05
+**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-05
 
 Status: design specification. No described model is considered trained, validated, or suitable for recommendations until it passes the relevant research stage. Numerical admission thresholds, prior strength, search depth, and budgets are research/engineering decisions recorded before the final test. This documentation phase produced no datasets, model results, or benchmarks.
 
@@ -79,6 +79,13 @@ An incomplete or disputed map is not closed through a model assumption. Late cor
 **Initial evidence on professional data.** Stage 1 covers the complete pinned LoL inventory and uses the owner's Mac as the research host. M01 compares a historical map baseline with relative strength and regularized logistic regression before the draft. M02 compares smoothed legal popularity with regularized conditional choice on the full eligible action set at each observed step. Assess picks and bans separately. M06/M07 start with an observable early neutral-objective tendency, including the denominator and timestamp, as input for plan review.
 
 The initial research stack uses Python 3.12 with uv, scikit-learn and SciPy for the baseline and choice objective, CatBoost CPU for nonlinear tabular comparison, and Optuna for bounded search. Candidate selection and calibration use earlier complete series. A sealed later period measures log loss, calibration, coverage, time and memory against the simple baseline. A scorer consumes the same frozen DecisionContext in batch and interactive use. Its typed ModelResult carries a permitted estimate, a descriptive observation or an explained abstention. G0-G8 govern admission. The interface can use descriptive scouting while predictive evidence is insufficient. [Research protocol](RESEARCH_PROTOCOL.md)
+
+**Stage 1 methodology expansion (`KR-GRID-02`, ADR-012).** Follow-on Stage 1 modeling preserves every gate above while closing the structural gaps observed in `KR-GRID-01` v1:
+
+- **M01 / M04 (`B0 → B1 → B2`):** replace frozen-history Elo with prequential walk-forward state updates (`+24 h` disclosure embargo, frozen hyperparameters) and antisymmetric orientation-invariant features (`f(A, B) = -f(B, A)`), then evaluate post-draft `B2` adding confirmed draft actions, point-in-time inferred roles and Fearless pool state.
+- **M02:** separate `pool_basis = OFFICIAL_VERIFIED` (gated on dated tournament disablement lists) from `pool_basis = PATCH_POOL_MINUS_FEARLESS` (pinned Riot Data Dragon patch roster minus Fearless carryover and current-map picks/bans, tagged `DISABLEMENTS_UNVERIFIED`) so conditional choice (`SciPy`) and masked ranking candidates can be measured on picks and bans without overclaiming official tournament legality.
+- **M03 / M04 role uncertainty:** derive pre-draft `P(role | player_id, champion)` priors solely from strictly earlier completed maps (GRID telemetry only) and compute exact `5!` flex assignments while surfacing flex entropy and `unassigned_mass`.
+- **M06 / M07 / M08:** pair First Dragon with **Void Grubs** (`0–10 min` objective trade-off), add `nonPlayerCharacters` (`alive`/`respawnClock`/`position`), turret plates, early gold curves, 2-second `{x, y}` river-entry timing, `Control Ward` purchases and ultimate (`-r`) cast proxies strictly tagged `OBSERVER_SPATIAL_PROXY` (`TEAM_VISION_UNKNOWN`), and evaluate M08 dynamic win probability on 10-second snapshots with strictly causal smoothing.
 
 | ID | Model | Input → output | Priority |
 |---|---|---|---|
