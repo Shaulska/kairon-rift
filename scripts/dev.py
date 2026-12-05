@@ -23,6 +23,7 @@ def main() -> None:
     parser.add_argument("--build", action="store_true", help="Build the installed frontend dependencies before starting.")
     parser.add_argument("--api-only", action="store_true", help="Run only the API, for use with the Vite development server.")
     parser.add_argument("--source-coaching", action="store_true", help="Authenticate the local GRID sample and enable retrospective coaching.")
+    parser.add_argument("--stage01", action="store_true", help="Enable the registered Stage 1 objective episode and local M01 context.")
     parser.add_argument("--grid-series-id", help="Enable read-only GRID Series State for one approved series. Use 3 for LoL Loopfeed.")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
@@ -41,6 +42,8 @@ def main() -> None:
     from fastapi.staticfiles import StaticFiles
     from rift_oracle.adapters.grid.series_state import OPEN_ACCESS_KEY_ENV, SeriesStateObserver
     from rift_oracle.app import create_app
+    from rift_oracle.stage01_episode import load_episode
+    from rift_oracle.stage01_model import Stage01Scorer
 
     delayed_series = None
     if args.grid_series_id is not None:
@@ -54,6 +57,7 @@ def main() -> None:
         from rift_oracle.timed_replay import ReplayObserver
         historical = None
         scenario = None
+        scorer = None
         reason = "Start with --source-coaching to load the verified local scenario."
         if args.source_coaching:
             if database_url:
@@ -67,11 +71,17 @@ def main() -> None:
                 code = str(exc) if isinstance(exc, AdmissionError) else getattr(exc, "code", "SOURCE_UNAVAILABLE")
                 reason = f"Local scenario admission failed ({code})."
                 print(reason, flush=True)
+        if args.stage01:
+            if database_url:
+                parser.error("--stage01 requires the managed local database")
+            source = ROOT.parent / "stl-hackathon-2026-grid-starter"
+            historical = load_episode(source)
+            scorer = Stage01Scorer(source / "kairon-stage01-v016/kr-grid-01-v1/m01-integration.json")
         if not database_url:
             database = stack.enter_context(LocalPostgres(args.data_dir))
             database_url = database.get_uri()
         app = create_app(database_url, scenario=scenario, unavailable_reason=reason, delayed_series=delayed_series,
-                         replay_observer=ReplayObserver(historical))
+                         replay_observer=ReplayObserver(historical), stage01_scorer=scorer)
         if not args.api_only:
             app.mount("/", StaticFiles(directory=distribution, html=True), name="coach-client")
         print(f"Kairon Rift synthetic workspace: http://127.0.0.1:{args.port}", flush=True)

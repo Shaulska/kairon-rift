@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-05
-**Log version:** 0.57 (WF-075 GitHub documentation synchronization)
+**Log version:** 0.61 (WF-079 Stage 1 private publication checkpoint)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -924,11 +924,49 @@ The source set covers 16 Markdown paths, including both copies of the workflow j
 
 `python3 scripts/check_docs.py` and `git diff --check` passed on the imported candidate. The comparison verified affected Markdown fragments and preserved all 62 historical numbered entries from the GitHub base. Application, corpus and model checks were outside this documentation checkpoint. The next implementation task is the full pinned GRID corpus and first integrated Mac AutoML run in [roadmap v0.16](docs/IMPLEMENTATION_ROADMAP.md). Coach benefit and workflow savings are `NOT_MEASURED`.
 
+### WF-076 — Stage 1 Mac environment and full LoL corpus preflight
+
+On 2026-12-05 the owner approved Stage 1 v0.16 and requested items 1 and 2. Codex started on clean local `main` at `b6f1094be02960056bd724430717b56698512dde`, which contains private PR #9 and the WF-075 documentation. The 15 maintained Markdown documents besides the updated workflow log matched the WF-074 receipt checksums. The draft brief's SHA-256 was `35cb9cf263d3fbe3ab0e0023d88e9b15e5bfa083c80c138da025f0090e904ea3`.
+
+The host is macOS 26.2 arm64 with 8 GiB RAM, eight logical CPUs and 33 GiB available at intake. The existing CPython 3.12.14 and uv 0.13.9 resolve the separate, locked `research` group. The local research environment has scikit-learn 1.9.1, SciPy 1.18.1, CatBoost 1.2.10 and Optuna 5.1.0. The fictional smoke verified exact CatBoost CPU fit/save/reload predictions, scikit-learn losses, a SciPy conditional-choice objective and Optuna SQLite study reload. The three-series pilot took 1.82 seconds on one worker. The corpus budget was four processing workers, 600 seconds and 1 GiB RSS. The provisional next research pilot budget is two threads, 1,800 seconds and 2 GiB RSS. Measure research fit resources on development series before opening the final holdout.
+
+The corpus tool reconciled all source paths and Git blob identities against the pinned GitHub tree, verified the sample's original hashes, matched the LoL series index and counted 1,741 LoL map rows. It verified 370,955,023 bytes across 745 archives, including 742 downloads and three reused files. Acquisition took 46.76 seconds. Streaming with four workers completed all 745 files, 1,614,668 envelopes and 13,065,482,977 expanded bytes in 111.47 seconds. macOS `time -l` reported maximum resident sizes of 109,592,576 bytes for acquisition and 84,721,664 bytes for processing. These measurements do not establish aggregate concurrent worker RSS. `du -sk` measured 376,160 KiB for the external source directory, including 6,792 KiB for the preflight artifacts. The expanded stream was processed without writing a decompressed corpus.
+
+Structural screening found 722 complete series, one series with an excluded session and 22 wholly excluded series. Six files lacked a recognized start; sixteen contained only a session marked invalid. Series `2885343` reached EOF with 1,585 envelopes. Its first session was valid and ended, and its second ended invalid. Across screened series, 1,680 catalog maps had a winner corroborated by the feed and an observed game clock. Their valid ended sessions contained 34,036 raw draft events. These measurements describe input coverage. M01 pre-draft availability, M02 legal opportunities and M06/M07 observation through a preregistered cutoff still need task-specific admission. The existing bounded draft check reproduced two ordered maps and no admitted professional role-based comparison.
+
+Executed the sample verifier, the full acquisition, pilot, stream pass and a subsequent pass that rechecked source digests and reused all 745 checkpoints. Fictional tests cover corrupt bytes, truncated compression, separate restart segments and checkpoint invalidation. `uv run --frozen python scripts/check_all.py` passed all seven gates with 364 tests and 37 subtests after rerunning with local PostgreSQL loopback permission. The restricted first run failed at socket binding. `uv lock --check --offline`, `python3 scripts/check_docs.py` and `git diff --check` passed. The new command and reproduction steps are in [GRID_ADAPTER](docs/GRID_ADAPTER.md#full-lol-corpus-preflight).
+
+The local environment inventory, smoke script, results and per-archive records are under `kairon-stage01-v016` in the existing external source directory. The owner scoped this checkpoint to preparation and processing. Professional training, the sealed test, scorer/replay integration, independent milestone review, Drive synchronization and publication were NOT_RUN. Coach benefit and workflow savings are `NOT_MEASURED`. The next task is to preregister the three comparisons and verify the corresponding point-in-time eligibility rules on development data.
+
+### WF-077 — Registered GRID research and sealed chronological evaluation
+
+On 5 December 2026 the owner authorized item 3. Codex preserved the WF-076 working tree on local main at `b6f1094be02960056bd724430717b56698512dde`. The local [protocol](docs/STAGE01_GRID_PROTOCOL.md) and private registration preceded development extraction. The early partitions contained 446, 109 and 75 whole series. The frozen bundle and evaluation code preceded the single opening of 112 late series. Three previously audited regression series were reserved outside the study. Two development passes refined counter and clock handling without access to late labels.
+
+The final M01 comparison covered 297 maps in 107 series. Elo scored 0.6621 log loss against 0.6932 for frequency, with a series-bootstrap interval crossing zero. M02 found 5,980 late turns in complete ordered streams and zero verified legal pools. The dragon comparison found 20 positive late observations in 58 Cloud9 opportunities, with 38 censored. The [research report](docs/audits/GRID_STAGE01_RESEARCH.md) records per-task denominators, missingness, estimates and uncertainty, limits, resource measurements and local artifact paths.
+
+Executed the frozen research stack, four fictional regression tests, fictional end-to-end model fit and scoring, the seven project gates, independent metric recomputation and an archive-prefix check at the selected objective cursor. No model promotion, Drive publication or GitHub publication occurred. Coach benefit and workflow savings are `NOT_MEASURED`. The next task is scorer reload parity on a frozen context and two-cutoff replay acceptance through the application.
+
+### WF-078 — Stage 1 scorer and historical replay acceptance
+
+On 5 December 2026 the owner authorized the Stage 1 v0.16 integration and acceptance scope. Codex preserved the WF-076/WF-077 work in local main at `b6f1094be02960056bd724430717b56698512dde`. The frozen WF-077 release and existing late prediction were verified by digest. Elo was selected for the technical acceptance example because it had the best observed loss in the registered run. The loaded local score agreed with batch at absolute error zero. The application produced the typed `NO_RECOMMENDATION` result. A synthetic application check distinguishes missing, invalid, unsupported and revoked artifacts.
+
+The existing timed observer re-opened the 09:34 and 09:37 prefixes after a server restart. Each frame matched a fresh source-prefix reconstruction. Rewinding after the capture disclosed the original earlier frame. The private episode index carries source, map, cursor, timing basis and visibility. The fictional resume check terminated its worker after an archive checkpoint and confirmed reuse on restart before processing the next archive. Corrupt bytes, future draft and outcome changes, and future-feature regressions passed. The [acceptance report](docs/audits/GRID_STAGE01_ACCEPTANCE.md) contains commands, resource measurements, verification scope and the coach decision example.
+
+All seven project gates and Chromium verification passed. Model promotion, independent milestone review, coach-decision effectiveness and workflow savings remain `NOT_MEASURED` or unexecuted as applicable. The authorized private handoff bundles the reviewed code, documentation and aggregate report. Its separate readback receipt is the transfer record. The next roadmap task is to define a single descriptive opponent profile within the measured Stage 1 coverage.
+
+### WF-079 — Stage 1 private publication checkpoint
+
+On 5 December 2026 the owner authorized commit, push and merge after checking the accepted Stage 1 v0.16 assignment. The reviewed brief has SHA-256 `2363bd3a27a01fd8e905e3f9f90b7dc130c678fdfebf429f56c70ca20e2e6824`. Codex reconciled 30 worktree paths against the verified WF-078 Drive package and checked every preimage against private `main` at `e7db4c0d49781a7f7dcd5ffddc9720c78319bf86`. The candidate includes the approved code, tests, generated contracts and aggregate evidence. The Mac checkout's two local path-documentation changes are outside this publication.
+
+The check confirmed 745 archive receipts matched 745 completed readers, the chronological split was disjoint, and the recorded final opening matched the frozen research bundle. The retained Elo result reproduced with zero absolute error. Both observer cutoffs reconstructed and rewinding preserved the earlier frame. The fresh project gate passed with 373 tests and 37 subtests. The verified WF-078 Chromium runs passed 29 checks each for the existing sample and Stage 1 episode. No complete M02 legal pool was admitted. Censoring bounds still leave the direction of the early-dragon tendency unresolved.
+
+The publication scope covers private GitHub code and documentation. Proprietary feeds, private indices, frozen contexts, weights and detailed forecasts stay on the Mac. Model admission and H06 remain outside this checkpoint. The private Drive merge receipt records the actual PR, merge SHA and tree comparison. Coach benefit and workflow savings are `NOT_MEASURED`. The next roadmap task is to scope a supported descriptive opponent profile.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
 
-1. Run the owner-selected full-corpus stage on the Mac using the [delivery roadmap](docs/IMPLEMENTATION_ROADMAP.md), then select the next opponent-scoping or draft capability from the evidence. WF-068 records the bounded synthetic First Selection coverage.
+1. Use [Stage 1 acceptance](docs/audits/GRID_STAGE01_ACCEPTANCE.md) and the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) to scope a descriptive opponent profile. WF-068 records the bounded synthetic First Selection coverage.
 2. Verify dated event rules, patch champion universe and disablements before admitting any official draft or next-map pool. WF-039 admits only the descriptive observer workflow for the selected pair.
 3. Extend the implemented synthetic reducer/replay/plan loop to audited source events, corrections, branch scenarios and the remaining shared contracts.
 4. Extend deterministic, integrity and integration coverage for each newly implemented capability; retain failing cases and fixes without treating the first slice as the complete acceptance catalog.
@@ -1034,6 +1072,10 @@ The three-minute main product demo and the separate workflow story are different
 | 0.55 | 2026-12-05 | Recorded owner-approved browser delivery and practice-monitor direction, updated product documents and roadmap v0.16 in WF-073. |
 | 0.56 | 2026-12-05 | Recorded owner-authorized Drive documentation reconciliation and restricted link access in WF-074. |
 | 0.57 | 2026-12-05 | Reconciled the English v0.16 documentation for private GitHub in WF-075. |
+| 0.58 | 2026-12-05 | Verified the Mac research environment and completed the pinned LoL corpus preflight in WF-076. |
+| 0.59 | 2026-12-05 | Registered and evaluated Stage 1 research on chronologically separated series in WF-077. |
+| 0.60 | 2026-12-05 | Verified Stage 1 scorer reload and two historical replay cutoffs in WF-078. |
+| 0.61 | 2026-12-05 | Reconciled Stage 1 against its approved brief and prepared the authorized private publication in WF-079. |
 
 ## 10. Provenance of the forwarded review summary
 

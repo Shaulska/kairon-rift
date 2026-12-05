@@ -20,6 +20,7 @@ await mkdir(artifacts, { recursive: true });
 const reportPath = path.join(artifacts, 'browser-check.json');
 const checks = [];
 const sourceCoaching = process.argv.includes("--source-coaching");
+const stage01 = process.argv.includes("--stage01");
 // Replace an earlier PASS before any setup operation that might fail.
 await writeFile(reportPath, JSON.stringify({ status: 'RUNNING', checks }, null, 2) + '\n');
 const python = process.env.RIFT_PYTHON ?? path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -138,7 +139,8 @@ try {
   log = createWriteStream(path.join(artifacts, 'browser-server.log'));
   const serverEnv = { ...process.env, RIFT_DATABASE_URL: '' };
   delete serverEnv.RIFT_GRID_OPEN_ACCESS_KEY;
-  server = spawn(python, ['scripts/dev.py', '--port', String(port), '--data-dir', databaseDirectory, ...(sourceCoaching ? ['--source-coaching'] : [])], {
+  server = spawn(python, ['scripts/dev.py', '--port', String(port), '--data-dir', databaseDirectory,
+    ...(sourceCoaching ? ['--source-coaching'] : []), ...(stage01 ? ['--stage01'] : [])], {
     cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: serverEnv,
   });
   serverClosedPromise = new Promise(resolve => server.once('close', () => { serverClosed = true; resolve(); }));
@@ -326,7 +328,7 @@ try {
     await replay.getByRole('link', { name: 'Timed replay', exact: true }).click();
     const open = replay.getByRole('button', { name: 'Open replay', exact: true });
     const source = replay.getByLabel('Replay source', { exact: true });
-    if (!sourceCoaching) {
+    if (!sourceCoaching && !stage01) {
       await source.selectOption('HISTORICAL');
       await open.click();
       await expect(replay.getByRole('alert')).toContainText('source-coaching');
@@ -368,7 +370,38 @@ try {
     await replay.getByRole('button', { name: 'New replay' }).press('Enter');
     await expect(cursor).toHaveText('File cursor 0');
     await expect(replay.locator('[data-draft-action], .observer-result')).toHaveCount(0);
-    if (sourceCoaching) {
+    if (stage01) {
+      await source.selectOption('HISTORICAL');
+      await replay.getByRole('button', { name: 'New replay' }).click();
+      const earlier = replay.getByRole('button', { name: 'Earlier cutoff' });
+      const later = replay.getByRole('button', { name: 'Later cutoff' });
+      const before = replay.getByText('Cloud9 dragon capture unconfirmed at this cutoff.', { exact: true });
+      const after = replay.getByText('Cloud9 dragon capture confirmed at this cutoff.', { exact: true });
+      await earlier.press('Enter');
+      await expect(before).toBeVisible();
+      await expect(after).toHaveCount(0);
+      await expect(replay.locator('.observer-disclosure')).toContainText('team visibility are unverified');
+      await expect(replay.locator('.observer-result')).toHaveCount(0);
+      for (const width of [1440, 1280, 1024, 768, 360]) {
+        await replay.setViewportSize({ width, height: 900 });
+        await later.press('Enter');
+        await expect(after).toBeVisible();
+        assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await earlier.press('Enter');
+        await expect(before).toBeVisible();
+        await expect(after).toHaveCount(0);
+      }
+      await replay.setViewportSize({ width: 768, height: 900 });
+      await replay.evaluate(() => { document.body.style.zoom = '200%'; });
+      assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await replay.evaluate(() => { document.body.style.zoom = ''; });
+      const theme = replay.getByRole('button', { name: 'Dark theme' });
+      await theme.click();
+      await expect(theme).toHaveAttribute('aria-pressed', 'false');
+      await later.press('Enter');
+      await expect(after).toBeVisible();
+      checks.push('Registered GRID objective review preserves earlier evidence and uses keyboard cutoffs across supported sizes and themes');
+    } else if (sourceCoaching) {
       await source.selectOption('HISTORICAL');
       await replay.getByRole('button', { name: 'New replay' }).click();
       await expect(replay.locator('.observer-cutoff')).toContainText('RETROSPECTIVE_OBSERVER · VIRTUAL_FILE_ORDER');

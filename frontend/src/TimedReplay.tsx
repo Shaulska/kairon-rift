@@ -55,7 +55,7 @@ export default function TimedReplay() {
           <select id="archive-source" value={source} disabled={busy}
             onChange={e => setSource(e.target.value as StartTimedReplay["source"])}>
             <option value="SYNTHETIC">Fictional archive · offline</option>
-            <option value="HISTORICAL">Historical GRID · admitted sample</option>
+            <option value="HISTORICAL">Historical GRID · local archive</option>
           </select>
         </div>
         <button disabled={busy} onClick={() => change()}>{view ? "New replay" : "Open replay"}</button>
@@ -64,7 +64,7 @@ export default function TimedReplay() {
       {view && <>
         <div className="observer-current">
           <div><p className="observer-overline" data-replay-cursor={view.cursor}>File cursor {view.cursor}</p>
-            <h2 aria-live="polite">{statusText[view.status]}</h2></div>
+            <h2 aria-live="polite">{view.objective_review && view.status === "EOF" ? "End of episode" : statusText[view.status]}</h2></div>
           <dl className="observer-clock"><dt>Source game clock</dt><dd>
             {frame?.clock_seconds == null ? "Unknown" : `${frame.clock_seconds} s`}</dd></dl>
         </div>
@@ -81,10 +81,20 @@ export default function TimedReplay() {
         </div>
         {view.error && <p role="alert">Stopped after file line {view.cursor} ({view.error}). Start a new replay to retry.</p>}
         <p className="observer-cutoff">{view.perspective} · {view.availability}</p>
+        {view.objective_review && <div className="observer-cursor" aria-label="Objective review cutoffs">
+          <button disabled={busy} onClick={() => change("earlier_cutoff")}>Earlier cutoff</button>
+          <button disabled={busy} onClick={() => change("later_cutoff")}>Later cutoff</button>
+        </div>}
         {view.source === "HISTORICAL" && <p className="observer-disclosure">
-          Eight admitted observer cutoffs. Historical receipt and team visibility are unverified.</p>}
+          {view.objective_review ? "Two observer cutoffs. " : "Eight admitted observer cutoffs. "}
+          Historical receipt and team visibility are unverified.</p>}
+        {frame?.dragon_observation && <p role="status">
+          {frame.dragon_observation === "CONFIRMED"
+            ? "Cloud9 dragon capture confirmed at this cutoff."
+            : "Cloud9 dragon capture unconfirmed at this cutoff."}
+        </p>}
         <p>{frame ? `Map ${frame.map_number} · ${frame.checkpoint} · Evidence at file line ${frame.file_line}`
-          : "Waiting for the first observed draft."}</p>
+          : view.objective_review ? "Choose a cutoff or play the archive prefix." : "Waiting for the first observed draft."}</p>
       </>}
     </section>
     {frame && <ObservedFrame frame={frame} fictional={view?.source === "SYNTHETIC"} />}

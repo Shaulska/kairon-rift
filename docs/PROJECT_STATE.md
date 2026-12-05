@@ -6,7 +6,7 @@
 
 ## Current stage
 
-Private PR #9 merged at `6337b1f8a688a3b33d5f7b57994bb6c771521b04` after all ten PR #8 audit items passed their remediation checks. At WF-072 the owner selected the full 745-series GRID corpus and the first integrated local AutoML run on the Mac as the next development stage. Rehearsal and presentation move later. Acquisition on the Mac, model installation, cohort eligibility and model performance await execution. [Delivery roadmap](IMPLEMENTATION_ROADMAP.md) · [PR #9](https://github.com/Shaulska/kairon-rift/pull/9)
+Private PR #9 merged at `6337b1f8a688a3b33d5f7b57994bb6c771521b04` after all ten PR #8 audit items passed their remediation checks. At WF-072 the owner selected the full 745-series GRID corpus and the first integrated local AutoML run on the Mac as the next development stage. WF-076 completes the owner-authorized environment preparation and corpus preflight. All 745 pinned archives were verified and read to EOF. The structural screen retained 722 series with valid ended sessions and one with a valid session and an excluded restart fragment. It excluded 22 series. The locked research stack passed a fictional fit/save/reload exercise. WF-077 completed the registered M01 comparison on 297 late maps from 107 series. M02 abstained on missing legal pools. Censoring prevented a directional early-dragon finding. WF-078 verified Elo parity after reload and the 09:34/09:37 observer cutoffs after server restart. Local Stage 1 technical acceptance passed. Model serving remains gated. [Stage 1 acceptance](audits/GRID_STAGE01_ACCEPTANCE.md) · [Stage 1 research results](audits/GRID_STAGE01_RESEARCH.md) [Delivery roadmap](IMPLEMENTATION_ROADMAP.md) · [WF-076](../AI_WORKFLOW_LOG.md#wf-076--stage-1-mac-environment-and-full-lol-corpus-preflight) · [PR #9](https://github.com/Shaulska/kairon-rift/pull/9)
 
 The first connected synthetic coaching workflow is implemented. A React/TypeScript client and FastAPI backend use real PostgreSQL to preserve draft transitions, immutable contexts, plan versions, replay generations, coach responses, review, and the next map. This is a local single-user rehearsal with fictional data; it does not establish production readiness or model quality.
 
@@ -25,6 +25,8 @@ On 5 December the owner accepted browser delivery for Windows, macOS and Linux, 
 
 ## Repository access checkpoint
 
+WF-079 records owner authorization and the prepublication checks for Stage 1. The private workflow receipt binds the published merge to the verified source tree. [WF-079](../AI_WORKFLOW_LOG.md#wf-079--stage-1-private-publication-checkpoint)
+
 Private remote: [Shaulska/kairon-rift](https://github.com/Shaulska/kairon-rift). The first synthetic implementation is in [`main`](https://github.com/Shaulska/kairon-rift/tree/main) after the owner-authorized merge of [PR #1](https://github.com/Shaulska/kairon-rift/pull/1). WF-017–WF-019 preserve its implementation, publication and merge evidence.
 
 The source tooling is now also in main through the owner-authorized merge of [PR #2](https://github.com/Shaulska/kairon-rift/pull/2), commit [dfe6681cc46de63606464157546cadd8af4d4a3c](https://github.com/Shaulska/kairon-rift/commit/dfe6681cc46de63606464157546cadd8af4d4a3c). Readback confirmed a closed merged PR, private visibility and exact preservation of the verified 132-file tree. WF-020–WF-023 in [AI_WORKFLOW_LOG](../AI_WORKFLOW_LOG.md) record source work, publication and the completed merge. WF-038 verified the private PR #3 merge at `b38e56faf18d193a0f2696c3493c4bf90180dcad`. The local coaching candidate starts from that commit. PR #4 belongs to an earlier recovery branch. [Merged PR #3](https://github.com/Shaulska/kairon-rift/pull/3)
@@ -40,8 +42,8 @@ The source tooling is now also in main through the owner-authorized merge of [PR
 | Contract and backend checks | Executed against real PostgreSQL; exact results in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md) |
 | Client and browser behavior | Implemented; exact build and scenario results in the verification report |
 | E10 real GRID snapshot and field audit | Bounded milestone complete: pinned 13-file sample, full LoL metadata inventory, three complete feed profiles; gameplay admission remains open |
-| GRID acquisition and staging | Implemented; size and dual-hash verification, bounded strict parsing, explicit incomplete reports and synthetic failure tests |
-| Models and coach-benefit evaluation | NOT_RUN; win forecast explicitly unavailable |
+| GRID acquisition and staging | Full LoL corpus verified locally; 745 archives, 370,955,023 compressed bytes, 1,614,668 envelopes and 1,741 catalog map rows. All 745 checkpoints reused after digest verification on repeat. |
+| Models and coach-benefit evaluation | WF-077 ran the local retrospective M01 comparison. Model promotion and H06 coach-benefit evaluation remain pending. |
 | JetBrains IDE/Air/agent development evidence | WF-026 records local Codex work through Air in PyCharm 2026.3.0.2 on macOS arm64. Human review is pending. |
 | Token or time savings | NOT_MEASURED |
 

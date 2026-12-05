@@ -110,3 +110,34 @@ def test_timed_response_disclosure_and_new_session(postgres):
         fresh = api.post(path, json={"source": "SYNTHETIC"}).json()
         assert fresh["session_id"] != start.json()["session_id"] and fresh["frame"] is None
         assert_private(api.post(route, json={"command": "play"}), 409, "SESSION_REPLACED")
+
+
+def test_m01_application_rechecks_weights_and_revocation(postgres, tmp_path):
+    import json
+
+    from rift_oracle.domain import digest
+    from rift_oracle.stage01_model import Stage01Scorer, frozen_context
+
+    artifact = tmp_path / "weights.json"
+    inputs = {"versions": {"dataset": "grid-example", "features": "pre-draft-v1", "split": "example",
+                           "model": "elo-k24-v1", "scope": "observer-historical-pre-draft"},
+              "rating_difference": 72.0}
+    context = frozen_context("fictional", "map-fictional", 1, "2026-03-01T00:00:00Z",
+                             "2026-02-27T00:00:00Z", digest(inputs)).model_dump(mode="json")
+    route = "/v1/retrospective/map-strength"
+    with TestClient(create_app(postgres.get_uri(), stage01_scorer=Stage01Scorer(artifact))) as api:
+        def reason(body=context):
+            response = api.post(route, json=body)
+            assert_private(response, 200)
+            value = response.json()
+            assert value["status"] == "NO_RECOMMENDATION" and value["estimate"] is None
+            return value["reason_codes"][0]
+
+        assert reason() == "MODEL_WEIGHTS_MISSING"
+        artifact.write_text("incomplete artifact")
+        assert reason() == "MODEL_ARTIFACT_INVALID"
+        artifact.write_text(json.dumps(inputs | {"context": context}))
+        assert reason() == "MODEL_NOT_ADMITTED"
+        assert reason(context | {"game_no": 2}) == "MODEL_CONTEXT_UNSUPPORTED"
+        artifact.with_suffix(".revoked").touch()
+        assert reason() == "MODEL_ADMISSION_REVOKED"
