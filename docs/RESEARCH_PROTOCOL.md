@@ -1,6 +1,6 @@
 # Research Protocol
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-05
+**Kairon Rift — Competitive Strategy Intelligence** · v0.7 · 2026-12-05
 
 Status: proposed protocol. The proposed studies cover model validity and decision effectiveness. Results belong to individual registered runs. Empty parameters below denote future decisions, not zero results.
 
@@ -130,6 +130,16 @@ Two distinct evaluation modes are possible:
 | Prequential evaluation | Newly confirmed outcomes/observations update a state tracker under a frozen rule; trained parameters are not refitted |
 
 Preregister the mode. Baseline and challenger receive equally available history. Retraining on past test outcomes is a separate online-learning experiment, not hidden under “state update.”
+
+### 5.4. KR-GRID-02 Holdout Integrity, Role Inference and Spatial-Proxy Checks
+
+When a later methodological iteration (`KR-GRID-02`, aligned with [ADR-012](ENGINEERING_DECISIONS.md#adr-012) and roadmap v0.17) revises features, legal-pool framing, or state-tracking mode after an earlier final partition has already been opened:
+
+1. **No reuse of opened final splits as fresh confirmation.** The 112 late series opened in `KR-GRID-01` v1 remain historical evidence only. Evaluating revised models (`M01-v2`, `M02-v2`, `M04 B0→B2`, `M06/M07-v2`) on the pinned 745-series corpus must be labeled `EXPLORATORY_DEV`. Confirmatory admission requires a fresh, previously unopened GRID series frame acquired after `KR-GRID-02` registration.
+2. **Prequential walk-forward separation.** Updating team ratings, player-role priors, or opponent macro profiles strictly after each completed series plus the `+24 h` disclosure embargo with frozen hyperparameters is permitted prequential evaluation (`§5.3`). Refitting model weights or calibrators on post-split outcomes remains prohibited inside confirmatory evaluation and belongs to a separate rolling-retrain protocol.
+3. **Zero-leakage checks for GRID-only role inference.** Every role-inference pipeline must pass: (a) future-map deletion invariance (removing or mutating later series leaves all earlier pre-draft role priors byte-identical), (b) completed-map accuracy verification on held-out series, and (c) separate pick-time reporting of `RESOLVED`, `FLEX_AMBIGUOUS` (preserving `5!` entropy) and `UNKNOWN` coverage.
+4. **Prefix invariance and provenance for 2-second spatial and NPC signals.** Every extracted positional, `nonPlayerCharacters`, plate, gold, or `Control Ward` feature at game time `t` must reproduce identically from the admissible prefix `[:t]` and the full archive (`full[:t] == prefix[:t]`). River presence and ward-purchase proxies must carry `OBSERVER_SPATIAL_PROXY` and `TEAM_VISION_UNKNOWN`, never ward-placement or `TEAM` visibility labels.
+5. **Two-tier legal pool reporting for M02.** When evaluating M02 under `PATCH_POOL_MINUS_FEARLESS`, reports must retain `DISABLEMENTS_UNVERIFIED` provenance, verify zero illegal in-sample actions against the Data Dragon patch roster, and keep `OFFICIAL_VERIFIED` pool status visibly distinct.
 
 ## 6. Within-Series Adaptation: Separate Protocol
 

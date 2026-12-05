@@ -1,6 +1,6 @@
 # Initial Development Backlog
 
-**Baseline:** v0.6 · 2026-11-30 · **Status:** first synthetic slice and bounded source audit implemented; remaining scope tracked below.
+**Baseline:** v0.7 · 2026-12-05 · **Status:** first synthetic slice, Stage 1 full-corpus preflight (`WF-076–WF-079`) and v0.17 / `ADR-012` methodology baseline recorded; `P0–P3` / `KR-GRID-02` expansion and Stages 2–8 remain open.
 
 The owner approved the readiness recommendations. This backlog translates them into bounded tasks. Assign owners and dates from actual team capacity. W01–W14 in [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md) remain the broader dependency plan.
 
@@ -44,12 +44,21 @@ WF-039 measures the selected four-frame cadence per map, including reducer apply
 
 ### Meta and Patches and whole-series planning
 
-The four items below preserve the scope agreed on 3 December. WF-062 and WF-068 provide bounded fictional and patch evidence for these items. The v0.16 roadmap governs sequencing and the remaining professional-data checks.
+The four items below preserve the scope agreed on 3 December. WF-062 and WF-068 provide bounded fictional and patch evidence for these items. The v0.17 roadmap governs sequencing and the remaining professional-data checks.
 
 1. Connect coach-authored plan assessment to two legal branches and one controlled patch dependency. Verify the affected and unaffected alternatives and the action-window consequence. Use PA28, the controlled part of PA29 and the existing decision-effectiveness gates.
 2. Extend E04 and E09 through full supported BO3 and BO5 with early termination, cumulative pools and isolated hypothetical paths. Use FR19–FR24 and PA30. Include Red-side first pick and stable team carryover after side/order changes, and preserve the existing explicit Blue-first fixture.
 3. Extend E10 for a bounded professional cohort and verified patch pair. Measure rights and coverage by field. Validate semantic diffs, hotfix handling, exact cutoffs and model abstention. Use PA29, PA31–PA33 and PA35. Calculate blind picks from the admitted action prefix and publish separate side and priority dimensions and classification coverage.
 4. Add match-stage cohorts for late Fearless maps, then expand methods and automation when evidence supports them. Use PA34 and the current roadmap. Keep SoloQ and minimap dependent on separate source, access and coverage checks.
+
+### Stage 1 methodology expansion (`P0–P3`, `KR-GRID-02`)
+
+Aligned with [ADR-012](ENGINEERING_DECISIONS.md#adr-012) and roadmap v0.17, implement the four shared Stage 1 foundation primitives before opening Stage 2 profiles and Stage 3 real-patch M02 integration:
+
+1. **P0 — GRID hygiene boundary (`backend/rift_oracle/adapters/grid/hygiene.py`):** normalize nickname whitespace, quarantine stage test accounts (`LECTest*`), unify `!`-reversal handling and recover valid maps dropped only by unstable early identity matching, without altering `kr-grid-01-v1` immutable receipts.
+2. **P1 — Point-in-time GRID-only role inference (`backend/rift_oracle/adapters/grid/roles.py`):** completed-map role labeler (`neutralMinion`, early `World Atlas`, `minion` CS / `visionScore`, `0–9 min` median `y - x` + prior-map majority vote), strictly prior (`+24 h`) `P(role | player_id, champion)` tables and exact `5!` flex resolution with explicit entropy. Verify future-map deletion invariance and completed-map accuracy.
+3. **P2 — 2-second spatial and NPC observer proxy extractor (`backend/rift_oracle/adapters/grid/macro_extract.py`):** extract 2-second `{x, y}` river/lane presence, `nonPlayerCharacters` timers (`*Drake`, `voidGrub1..3`, `riftHerald`, `riftScuttlerTop/Bot`, `baron`, `*Atakhan`), plates, gold curves, `visionScore`, `Control Ward` purchases and `-r` casts tagged `OBSERVER_SPATIAL_PROXY` (`TEAM_VISION_UNKNOWN`). Verify prefix invariance (`full[:t] == prefix[:t]`).
+4. **P3 — `KR-GRID-02` registration and evaluation:** add `pool_basis` (`OFFICIAL_VERIFIED` vs `PATCH_POOL_MINUS_FEARLESS` + `DISABLEMENTS_UNVERIFIED`) and `evidence_basis` to shared contracts, run prequential M01/M04 (`B0 → B1 → B2`), M02 conditional choice/ranking and M06/M07 Dragon vs Void Grubs as `EXPLORATORY_DEV` on the pinned corpus, and reserve confirmatory admission for a fresh unopened GRID series frame.
 
 The first slice uses existing contracts, stores and visual conventions. [Product acceptance](PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) · [Delivery roadmap](IMPLEMENTATION_ROADMAP.md)
 
