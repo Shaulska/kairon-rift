@@ -20,6 +20,7 @@ from .plan_monitor_models import (
 )
 from .scouting_models import AttachedScoutingFinding, ScoutingProfileResponse, ScoutingTeamsResponse
 from .series_projection_models import LaterMapMeta, SeriesProjection
+from .strategic_agent_models import AgentAnswerResponse, AgentAskRequest
 
 
 class CreateWorkspaceRequest(Contract):
@@ -466,4 +467,5 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
     PlanMonitorResponse, MonitorWindowDetailResponse, ReviewAdaptationView,
     AuthSessionRequest, AuthStatusResponse,
+    AgentAskRequest, AgentAnswerResponse,
 )}

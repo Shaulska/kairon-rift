@@ -22,6 +22,7 @@ from .adapters.riot_catalog import DEFAULT_CACHE
 from .auth import (
     SESSION_COOKIE_NAME,
     StaffAuthenticator,
+    require_operation,
     resolve_authenticator,
 )
 from .catalog_routes import catalog_routes
@@ -30,6 +31,8 @@ from .draft_range import DraftRangeService
 from .fixture import FIXTURE, disclosed_events
 from .http_models import (
     ActivatePlanRequest,
+    AgentAnswerResponse,
+    AgentAskRequest,
     AssessPlanRequest,
     AuthSessionRequest,
     AuthStatusResponse,
@@ -55,6 +58,7 @@ from .retrospective import observer_routes
 from .scouting import ScoutingService
 from .stage01_model import Stage01Scorer
 from .store import Store
+from .strategic_agent import LanguageRephraser, StrategicAgentService
 from .timed_replay import ReplayObserver
 
 _PUBLIC_AUTH_PATHS = frozenset({"/v1/auth/me", "/v1/auth/session", "/v1/auth/logout"})
@@ -118,6 +122,8 @@ def create_app(
     draft_range_service: DraftRangeService | None = None,
     plan_monitor_service: PlanMonitorService | None = None,
     monitor_source_root: Path | None = None,
+    strategic_agent_service: StrategicAgentService | None = None,
+    language_rephraser: LanguageRephraser | None = None,
     staff_auth: StaffAuthenticator | dict | Path | None = None,
 ) -> FastAPI:
     url = database_url or os.environ.get("RIFT_DATABASE_URL")
@@ -140,6 +146,16 @@ def create_app(
         if plan_monitor_service is not None
         else PlanMonitorService(source_root=monitor_source_root)
     )
+    strategic_agent = (
+        strategic_agent_service
+        if strategic_agent_service is not None
+        else StrategicAgentService(
+            scouting=scouting,
+            draft_range=draft_range,
+            plan_monitor=plan_monitor,
+            rephraser=language_rephraser,
+        )
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -161,6 +177,7 @@ def create_app(
     app.state.scouting = scouting
     app.state.draft_range = draft_range
     app.state.plan_monitor = plan_monitor
+    app.state.strategic_agent = strategic_agent
     app.state.staff_auth = authenticator
     app.include_router(catalog_routes(catalog_path))
     app.include_router(playback.routes())
@@ -269,6 +286,13 @@ def create_app(
             end_seconds=end_seconds,
             perspective_kind=perspective_kind,
         )
+
+    @app.post("/v1/workspaces/{workspace_id}/agent/ask", response_model=AgentAnswerResponse)
+    def ask_strategic_agent(workspace_id: str, body: AgentAskRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        require_operation(principal, "workspace.read")
+        state = store.read_state(workspace_id, principal=principal)
+        return strategic_agent.ask(state, body)
 
     @app.post("/v1/retrospective/map-strength", response_model=ModelResult)
     def map_strength(context: DecisionContext, request: Request):

@@ -13,6 +13,7 @@ import { PlanAssessment, PlanRevisionComparison } from "./PlanAssessment";
 import { SeriesPlanning } from "./SeriesPlanning";
 import { ScoutingPanel } from "./ScoutingPanel";
 import PlanMonitorPanel, { CarriedAdaptationBanner } from "./PlanMonitorPanel";
+import StrategicAgentPanel from "./StrategicAgentPanel";
 
 type View = "draft" | "scouting" | "strategy" | "replay" | "review";
 type Notice = {
@@ -281,6 +282,7 @@ export default function App() {
   const [lastVerified, setLastVerified] = useState<string | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [contextOpen, setContextOpen] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [choosingScenario, setChoosingScenario] = useState(false);
   const [pendingCreate, setPendingCreate] = useState(restoreCreation);
@@ -290,6 +292,7 @@ export default function App() {
   const noticeRef = useRef<Notice | null>(null);
   const busyRef = useRef<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const agentInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     noticeRef.current = notice;
@@ -854,6 +857,23 @@ export default function App() {
                   </span>
                 )}
                 <button
+                  type="button"
+                  className="context-button"
+                  onClick={() => {
+                    setAgentOpen(true);
+                    window.requestAnimationFrame(() => {
+                      document.getElementById("strategic-agent-panel")?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "nearest",
+                      });
+                      agentInputRef.current?.focus();
+                    });
+                  }}
+                >
+                  <Icon name="plan" size={16} />
+                  Ask Kairon
+                </button>
+                <button
                   className={`context-button ${contextOpen ? "is-open" : ""}`}
                   onClick={() => setContextOpen(!contextOpen)}
                   aria-controls="workspace-evidence"
@@ -1296,6 +1316,13 @@ export default function App() {
                       onCreate={() => setChoosingScenario(true)}
                     />
                   )}
+                  <StrategicAgentPanel
+                    state={state}
+                    activeView={view}
+                    expanded={agentOpen}
+                    onToggleExpanded={() => setAgentOpen((open) => !open)}
+                    inputRef={agentInputRef}
+                  />
                 </div>
 
 
