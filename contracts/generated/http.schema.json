@@ -2304,7 +2304,8 @@
           "enum": [
             "ACTIVE_TURN",
             "DRAFT_COMPLETE",
-            "PRIORITY_UNRESOLVED"
+            "PRIORITY_UNRESOLVED",
+            "EMPTY_LEGAL_POOL"
           ],
           "title": "Status",
           "type": "string"

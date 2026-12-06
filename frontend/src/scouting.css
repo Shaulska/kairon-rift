@@ -101,6 +101,19 @@
   font-weight: 500;
 }
 
+[data-theme="dark"] .scouting-caveat,
+[data-theme="dark"] .badge-warning {
+  background: #3B2A0C;
+  color: #FDE68A;
+  border: 1px solid #785517;
+}
+
+[data-theme="dark"] .badge-positive {
+  background: #103322;
+  color: #86EFAC;
+  border: 1px solid #1F5B3D;
+}
+
 .scouting-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

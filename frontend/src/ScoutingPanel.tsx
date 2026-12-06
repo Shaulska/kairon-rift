@@ -185,6 +185,7 @@ export function ScoutingPanel({
 }) {
   const [teamsData, setTeamsData] = useState<ScoutingTeamsResponse | null>(null);
   const [teamsError, setTeamsError] = useState<string | null>(null);
+  const [defaultAsOf, setDefaultAsOf] = useState<string>("");
   const [teamId, setTeamId] = useState<string>("");
   const [asOfDate, setAsOfDate] = useState<string>("");
   const [patch, setPatch] = useState<string>("");
@@ -196,20 +197,15 @@ export function ScoutingPanel({
 
   const opponentTeamId = state.series.teams[1]?.team_id ?? "";
 
+  // Discover default_as_of once on mount/retry without surfacing unscoped post-cutoff team counts.
   useEffect(() => {
+    if (defaultAsOf) return;
     const controller = new AbortController();
     setTeamsError(null);
     api
-      .scoutingTeams(controller.signal)
+      .scoutingTeams(undefined, controller.signal)
       .then((data) => {
-        setTeamsData(data);
-        const preferred =
-          data.teams.find((t) => t.team_id === opponentTeamId)?.team_id ??
-          data.teams[0]?.team_id ??
-          "";
-        setTeamId((current) =>
-          current && data.teams.some((t) => t.team_id === current) ? current : preferred,
-        );
+        setDefaultAsOf(data.default_as_of);
         setAsOfDate((current) => current || data.default_as_of.slice(0, 10));
       })
       .catch((error) => {
@@ -221,7 +217,42 @@ export function ScoutingPanel({
         );
       });
     return () => controller.abort();
-  }, [opponentTeamId, reloadNonce]);
+  }, [defaultAsOf, reloadNonce]);
+
+  const effectiveAsOf =
+    defaultAsOf && asOfDate === defaultAsOf.slice(0, 10)
+      ? defaultAsOf
+      : asOfDate
+        ? `${asOfDate}T00:00:00Z`
+        : "";
+
+  // Fetch team counts and available patches strictly scoped to the active as_of cutoff.
+  useEffect(() => {
+    if (!effectiveAsOf) return;
+    const controller = new AbortController();
+    setTeamsError(null);
+    api
+      .scoutingTeams(effectiveAsOf, controller.signal)
+      .then((data) => {
+        setTeamsData(data);
+        const preferred =
+          data.teams.find((t) => t.team_id === opponentTeamId)?.team_id ??
+          data.teams[0]?.team_id ??
+          "";
+        setTeamId((current) =>
+          current && data.teams.some((t) => t.team_id === current) ? current : preferred,
+        );
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setTeamsError(
+          error instanceof ApiError
+            ? error.message
+            : "Could not load opponent scouting index.",
+        );
+      });
+    return () => controller.abort();
+  }, [effectiveAsOf, opponentTeamId, reloadNonce]);
 
   const selectedTeam = teamsData?.teams.find((t) => t.team_id === teamId) ?? null;
 
@@ -230,15 +261,12 @@ export function ScoutingPanel({
     if (!selectedTeam.patches.includes(patch)) setPatch("");
   }, [patch, selectedTeam]);
 
-  const effectiveAsOf =
-    teamsData && asOfDate === teamsData.default_as_of.slice(0, 10)
-      ? teamsData.default_as_of
-      : asOfDate
-        ? `${asOfDate}T23:59:59Z`
-        : "";
-
   useEffect(() => {
-    if (!teamId || !effectiveAsOf) return;
+    if (!teamId || !effectiveAsOf) {
+      setProfile(null);
+      setLoadingProfile(false);
+      return;
+    }
     const controller = new AbortController();
     setLoadingProfile(true);
     setProfileError(null);
@@ -330,11 +358,15 @@ export function ScoutingPanel({
               setPatch("");
             }}
           >
-            {teamsData.teams.map((team) => (
-              <option key={team.team_id} value={team.team_id}>
-                {team.name} ({team.map_count} maps)
-              </option>
-            ))}
+            {teamsData.teams.length === 0 ? (
+              <option value="">No teams before cutoff</option>
+            ) : (
+              teamsData.teams.map((team) => (
+                <option key={team.team_id} value={team.team_id}>
+                  {team.name} ({team.map_count} maps)
+                </option>
+              ))
+            )}
           </select>
         </label>
         <label className="scouting-control">
@@ -362,6 +394,12 @@ export function ScoutingPanel({
           </select>
         </label>
       </div>
+
+      {teamsData.teams.length === 0 && (
+        <div className="scouting-caveat" role="status">
+          No eligible teams or matches were released before this cutoff ({effectiveAsOf}).
+        </div>
+      )}
 
       {profileError && (
         <div className="notice" role="alert">

@@ -61,6 +61,7 @@ export function DraftRangePanel({
   const gameNo = state.series.game_no;
   const draftVersion = state.draft.draft_version;
   const contextId = state.context_ref.immutable_context_id;
+  const contextHash = state.context_ref.context_hash;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,6 +77,7 @@ export function DraftRangePanel({
       })
       .catch((err: unknown) => {
         if (!active || controller.signal.aborted) return;
+        setData(null);
         setError(
           err instanceof Error
             ? err.message
@@ -87,26 +89,32 @@ export function DraftRangePanel({
       active = false;
       controller.abort();
     };
-  }, [workspaceId, branchId, gameNo, draftVersion, contextId, topK, attempt]);
+  }, [workspaceId, branchId, gameNo, draftVersion, contextId, contextHash, topK, attempt]);
+
+  const currentData = data && data.context_hash === contextHash ? data : null;
 
   return (
     <section
       className="dw-panel dr-panel"
-      aria-label="Opponent Draft Range (Shadow · M02_L2_cond)"
+      aria-label="Opponent Draft Range (Shadow)"
       data-testid="draft-range-panel"
     >
       <div className="dr-head">
         <div className="dr-head-copy">
-          <p className="dw-eyebrow">Stage 3 Shadow Draft Range · M02_L2_cond</p>
-          <h2>Opponent Draft Range (Shadow · M02_L2_cond)</h2>
+          <p className="dw-eyebrow">Stage 3 · Shadow draft range</p>
+          <h2>Opponent Draft Range (Shadow)</h2>
           <p>
-            {data
-              ? data.status === "ACTIVE_TURN" && data.acting_team_name && data.action_kind
-                ? `Map ${data.game_no} · Turn ${data.turn} · ${data.acting_team_name} ${data.action_kind} (${data.phase}) · Legal pool |C_i| = ${data.legal_pool_size}`
-                : data.status === "PRIORITY_UNRESOLVED"
-                  ? `Map ${data.game_no} · Draft priority unresolved · Legal pool |C_i| = ${data.legal_pool_size}`
-                  : `Map ${data.game_no} · Draft complete · Legal pool |C_i| = ${data.legal_pool_size}`
-              : "Loading shadow draft-range distribution over the server-validated legal pool…"}
+            {currentData
+              ? currentData.status === "ACTIVE_TURN" && currentData.acting_team_name && currentData.action_kind
+                ? `Map ${currentData.game_no} · Turn ${currentData.turn} · ${currentData.acting_team_name} ${currentData.action_kind} (${currentData.phase}) · Legal pool ${currentData.legal_pool_size}`
+                : currentData.status === "EMPTY_LEGAL_POOL" && currentData.acting_team_name && currentData.action_kind
+                  ? `Map ${currentData.game_no} · Turn ${currentData.turn} · ${currentData.acting_team_name} ${currentData.action_kind} · Legal pool exhausted (0 available)`
+                  : currentData.status === "PRIORITY_UNRESOLVED"
+                    ? `Map ${currentData.game_no} · Draft priority unresolved · Legal pool ${currentData.legal_pool_size}`
+                    : `Map ${currentData.game_no} · Draft complete · Legal pool ${currentData.legal_pool_size}`
+              : error
+                ? "Shadow draft range unavailable for the current turn; previous-turn candidates are withheld."
+                : "Loading shadow draft-range distribution over the server-validated legal pool…"}
           </p>
         </div>
         <div className="dr-controls">
@@ -138,16 +146,16 @@ export function DraftRangePanel({
         </div>
       </div>
 
-      {data && (
+      {currentData && (
         <div className="dr-pills" aria-label="Shadow governance and pool provenance">
           <span className="dr-pill dr-pill-shadow" data-testid="dr-admission-badge">
             Shadow · Model Not Admitted
           </span>
           <span className="dr-pill dr-pill-pool" data-testid="dr-pool-basis-pill">
-            {poolBasisLabel(data)}
+            {poolBasisLabel(currentData)}
           </span>
           <span className="dr-pill dr-pill-source" data-testid="dr-source-pill">
-            {data.source_mode === "SYNTHETIC_FIXTURE"
+            {currentData.source_mode === "SYNTHETIC_FIXTURE"
               ? "SYNTHETIC FIXTURE"
               : "LOCAL GRID ARCHIVE"}
           </span>
@@ -155,32 +163,32 @@ export function DraftRangePanel({
       )}
 
       {error && (
-        <div className="dw-message" data-blocked="true" role="alert">
-          {error}
+        <div className="dw-message" data-blocked="true" role="alert" data-testid="dr-unavailable-alert">
+          {error} Stale prior-turn candidates are hidden until the current turn refreshes.
         </div>
       )}
 
-      {data && (
+      {currentData && (
         <div className="dr-body">
           <div className="dr-block" aria-label="Ranked shadow candidates">
             <div className="dr-block-head">
-              <h3>Shadow Candidates (Top {data.top_k})</h3>
+              <h3>Shadow Candidates (Top {currentData.top_k})</h3>
               <span className="dr-meta">
-                |C_i| = {data.legal_pool_size}
-                {data.probability_sum !== null
-                  ? ` · Σp = ${(data.probability_sum * 100).toFixed(1)}%`
+                Legal pool {currentData.legal_pool_size}
+                {currentData.probability_sum !== null
+                  ? ` · Mass check ${(currentData.probability_sum * 100).toFixed(1)}%`
                   : ""}
               </span>
             </div>
 
-            {data.status === "ACTIVE_TURN" && data.candidates.length > 0 ? (
+            {currentData.status === "ACTIVE_TURN" && currentData.candidates.length > 0 ? (
               <>
                 <p className="dr-hint">
                   Click any candidate to preview it in Candidate preview. Coach
                   retains manual confirmation; nothing auto-picks or auto-locks.
                 </p>
                 <ol className="dr-candidates" data-testid="dr-candidates-list">
-                  {data.candidates.map((cand) => {
+                  {currentData.candidates.map((cand) => {
                     const isSelected = selectedChampionId === cand.champion_id;
                     const pctWidth = Math.max(2, Math.min(100, cand.probability * 100));
                     return (
@@ -196,7 +204,7 @@ export function DraftRangePanel({
                           <ChampionPortrait
                             name={cand.champion_name}
                             imagePath={cand.riot_catalog_image_url}
-                            fallbackLabel={data.synthetic ? "Fictional" : "Portrait unavailable"}
+                            fallbackLabel={currentData.synthetic ? "Fictional" : "Portrait unavailable"}
                             compact
                           />
                           <span className="dr-cand-copy">
@@ -217,28 +225,36 @@ export function DraftRangePanel({
                     );
                   })}
                 </ol>
-                {data.other_mass !== null && (
+                {currentData.other_mass !== null && (
                   <div className="dr-other" data-testid="dr-other-mass">
                     <div className="dr-other-copy">
                       <span className="dr-other-label">
-                        Other ({data.other_count} remaining legal champions)
+                        Other ({currentData.other_count} remaining legal champions)
                       </span>
                       <span className="dr-bar-track" aria-hidden="true">
                         <span
                           className="dr-bar-fill dr-bar-fill-other"
                           style={{
-                            width: `${Math.max(0, Math.min(100, data.other_mass * 100))}%`,
+                            width: `${Math.max(0, Math.min(100, currentData.other_mass * 100))}%`,
                           }}
                         />
                       </span>
                     </div>
-                    <span className="dr-prob">{formatPct(data.other_mass)}</span>
+                    <span className="dr-prob">{formatPct(currentData.other_mass)}</span>
                   </div>
                 )}
               </>
+            ) : currentData.status === "EMPTY_LEGAL_POOL" ? (
+              <div className="dw-message" data-blocked="true" role="alert" data-testid="dr-empty-pool-blocker">
+                Legal champion pool exhausted (0 available champions) for Turn {currentData.turn}
+                {currentData.acting_team_name && currentData.action_kind
+                  ? ` (${currentData.acting_team_name} ${currentData.action_kind})`
+                  : ""}
+                . No shadow candidates can be scored or confirmed.
+              </div>
             ) : (
               <p className="dr-hint">
-                {data.status === "PRIORITY_UNRESOLVED"
+                {currentData.status === "PRIORITY_UNRESOLVED"
                   ? "Shadow turn distribution pauses until first-pick priority is confirmed."
                   : "All draft actions on this map are confirmed. Advance to the next map to see updated Fearless depletion."}
               </p>
@@ -252,7 +268,7 @@ export function DraftRangePanel({
                 <span className="dr-meta">Exact role-assignment marginals</span>
               </div>
               <div className="dr-flex-teams" data-testid="dr-flex-strip">
-                {data.flex_by_team.map((team) => (
+                {currentData.flex_by_team.map((team) => (
                   <div key={team.team_id} className="dr-flex-team">
                     <div className="dr-flex-team-head">
                       <span className="dr-flex-team-title">
@@ -294,37 +310,44 @@ export function DraftRangePanel({
               data-testid="dr-m01-abstention"
             >
               <p className="dr-m01-title">
-                Map Win Forecast: Unavailable ({data.m01_map_win.serving_admission})
+                Map Win Forecast: Unavailable ({currentData.m01_map_win.serving_admission})
               </p>
               <p className="dr-m01-detail">
-                Status: {data.m01_map_win.status} · Reason:{" "}
-                {data.m01_map_win.reason_code} · Estimate: null
+                Status: {currentData.m01_map_win.status} · Reason:{" "}
+                {currentData.m01_map_win.reason_code} · Estimate: null
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {data && (
-        <details className="dw-details">
+      {currentData && (
+        <details className="dw-details" data-testid="dr-provenance-details">
           <summary>Shadow provenance &amp; limitations</summary>
           <dl className="dr-prov-dl">
             <dt>Model</dt>
-            <dd>{data.model_id} ({data.shadow_status})</dd>
+            <dd>{currentData.model_id} ({currentData.shadow_status})</dd>
+            <dt>Pool &amp; normalization</dt>
+            <dd>
+              |C_i| = {currentData.legal_pool_size}
+              {currentData.probability_sum !== null
+                ? ` · Σp = ${(currentData.probability_sum * 100).toFixed(1)}%`
+                : ""}
+            </dd>
             <dt>Serving admission</dt>
-            <dd>{data.serving_admission}</dd>
+            <dd>{currentData.serving_admission}</dd>
             <dt>AS_KNOWN_THEN</dt>
             <dd>
-              as_of {data.as_of} · +{data.embargo_hours}h embargo cutoff{" "}
-              {data.effective_release_cutoff}
+              as_of {currentData.as_of} · +{currentData.embargo_hours}h embargo cutoff{" "}
+              {currentData.effective_release_cutoff}
             </dd>
             <dt>Weights digest</dt>
-            <dd>{data.model_weights_sha256}</dd>
+            <dd>{currentData.model_weights_sha256}</dd>
             <dt>Context hash</dt>
-            <dd>{data.context_hash}</dd>
+            <dd>{currentData.context_hash}</dd>
           </dl>
           <ul className="dr-limits">
-            {data.limitations.map((item) => (
+            {currentData.limitations.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>

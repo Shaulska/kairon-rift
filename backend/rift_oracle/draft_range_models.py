@@ -11,7 +11,7 @@ from rift_contracts.models import (
 
 from .scouting_models import RoleName, ScoutingSourceMode
 
-DraftRangeStatus = Literal["ACTIVE_TURN", "DRAFT_COMPLETE", "PRIORITY_UNRESOLVED"]
+DraftRangeStatus = Literal["ACTIVE_TURN", "DRAFT_COMPLETE", "PRIORITY_UNRESOLVED", "EMPTY_LEGAL_POOL"]
 FlexStatus = Literal["RESOLVED", "FLEX_AMBIGUOUS", "UNKNOWN"]
 FlexBasis = Literal["PLAYER_CHAMPION", "PLAYER", "CHAMPION", "UNKNOWN"]
 DraftSide = Literal["BLUE", "RED", "UNKNOWN"]

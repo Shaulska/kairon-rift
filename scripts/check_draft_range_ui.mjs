@@ -64,10 +64,25 @@ export async function checkDraftRangeUi({ browser, base, expect, artifacts, chec
     assert.equal(beforeConfirm.draft.draft_version, 0);
     assert.equal(beforeConfirm.draft.actions.length, 0);
 
-    // Explicitly confirm the ban and verify DraftRangePanel auto-refreshes to Turn 2 with |C_i| = initialPool - 1.
+    // Explicitly confirm the ban and verify DraftRangePanel auto-refreshes to Turn 2 with Legal pool = initialPool - 1.
     await confirmBan.click();
     await expect(panel).toContainText('Turn 2');
-    await expect(panel).toContainText(`|C_i| = ${initialPool - 1}`);
+    const controlsMeta = panel.locator('.dr-meta').first();
+    await expect(controlsMeta).toContainText(`Legal pool ${initialPool - 1}`);
+    await expect(controlsMeta).toContainText('Mass check');
+    await expect(panel.locator('.dr-head')).not.toContainText('M02_L2_cond');
+    await expect(panel.locator('.dr-head')).not.toContainText('|C_i|');
+    await expect(controlsMeta).not.toContainText('|C_i|');
+    await expect(controlsMeta).not.toContainText('Σp');
+
+    // F11: Exact technical model/formula identifiers stay inside the provenance drawer.
+    const provenanceDetails = panel.getByTestId('dr-provenance-details');
+    await provenanceDetails.locator('summary').click();
+    await expect(provenanceDetails).toContainText('M02_L2_cond');
+    await expect(provenanceDetails).toContainText('|C_i|');
+    await expect(provenanceDetails).toContainText('Σp');
+    await provenanceDetails.locator('summary').click();
+
     await expect(candidatesList.locator(`button[data-champion-id="${firstChampId}"]`)).toHaveCount(0);
 
     // Capture Visual QA screenshots at desktop light (1440px), desktop dark (1440px), 200% zoom (720px), mobile (360px).
@@ -126,7 +141,7 @@ export async function checkDraftRangeUi({ browser, base, expect, artifacts, chec
 
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('Map 2');
-    await expect(panel).toContainText(`|C_i| = ${initialPool - 10}`);
+    await expect(panel).toContainText(`Legal pool ${initialPool - 10}`);
 
     const map2Snap = await snapshot();
     const map1Picks = new Set(
@@ -141,8 +156,26 @@ export async function checkDraftRangeUi({ browser, base, expect, artifacts, chec
       assert.ok(!map1Picks.has(cid), `Fearless violation: Map 1 pick ${cid} appeared in Map 2 shadow candidates`);
     }
 
+    // F7: A failed /draft-range refresh on turn transition must clear prior-turn candidates (never clickable)
+    // and display an explicit stale/unavailable notice until a fresh refresh succeeds.
+    await page.route('**/draft-range*', route => route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: { code: 'TEST_INJECTED_FAILURE', message: 'Injected draft-range refresh error' } }),
+    }));
+    await candidatesList.locator('button.dr-candidate').first().click();
+    await page.getByRole('button', { name: 'Confirm ban', exact: true }).click();
+    await expect(panel.getByTestId('dr-unavailable-alert')).toBeVisible();
+    await expect(candidatesList.locator('button.dr-candidate')).toHaveCount(0);
+
+    await page.unroute('**/draft-range*');
+    await panel.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect(panel).toContainText('Turn 2');
+    await expect(panel).toContainText(`Legal pool ${initialPool - 11}`);
+    await expect(candidatesList.locator('button.dr-candidate')).toHaveCount(5);
+
     assert.deepEqual(scriptErrors, []);
-    checks.push('Stage 3 Shadow Draft Range & 5! Flex UI: click-to-preview only, Fearless Map 2 depletion, M01 abstention, dark/light/mobile/zoom Visual QA');
+    checks.push('Stage 3 Shadow Draft Range & 5! Flex UI: click-to-preview only, Fearless Map 2 depletion, M01 abstention, F7 stale-turn guard, F11 plain headers, dark/light/mobile/zoom Visual QA');
   } finally {
     await context.close();
   }

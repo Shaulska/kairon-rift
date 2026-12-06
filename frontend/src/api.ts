@@ -114,8 +114,10 @@ export const api = {
       signal,
     );
   },
-  scoutingTeams: (signal?: AbortSignal): Promise<ScoutingTeamsResponse> =>
-    requestData("/v1/scouting/teams", undefined, signal),
+  scoutingTeams: (asOf?: string, signal?: AbortSignal): Promise<ScoutingTeamsResponse> => {
+    const query = asOf ? `?${new URLSearchParams({ as_of: asOf })}` : "";
+    return requestData(`/v1/scouting/teams${query}`, undefined, signal);
+  },
   scoutingProfile: (
     teamId: string,
     asOf: string,

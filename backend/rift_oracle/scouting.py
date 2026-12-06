@@ -16,6 +16,7 @@ import sqlite3
 from statistics import median
 import threading
 from typing import Any
+from urllib.parse import quote
 
 from .adapters.grid.roles import (
     EMBARGO, ROLES, PlayerEvidence, RoleObservation, TeamEvidence, build_priors, label_team, resolve_flex,
@@ -111,10 +112,10 @@ CREATE INDEX IF NOT EXISTS idx_draft_actions_opp_rel ON draft_actions(opponent_i
 def parse_utc(value: str) -> datetime:
     text = value.strip()
     if len(text) == 10 and text[4] == "-" and text[7] == "-":
-        # Allow YYYY-MM-DD date shorthand as end-of-day UTC or explicit midnight?
-        # Interpret bare date strictly as start-of-day UTC T23:59:59Z for "as of date" convenience,
-        # while full RFC3339 timestamps preserve exact instants.
-        text = text + "T23:59:59Z"
+        # Interpret bare YYYY-MM-DD dates conservatively as start-of-day UTC (T00:00:00Z)
+        # so selecting a match date can never admit intra-day (<24h) matches;
+        # full RFC3339 timestamps preserve exact instants.
+        text = text + "T00:00:00Z"
     if "T" not in text or not (text.endswith("Z") or "+" in text[10:] or "-" in text[10:]):
         raise ValueError("Timestamp must include date, time, and UTC offset (or YYYY-MM-DD).")
     parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
@@ -229,7 +230,7 @@ def populate_scouting_db(
     all_maps: list[dict[str, Any]] = []
     admitted_series_ids: set[str] = set()
     for series in payload.get("series", ()):
-        if not series.get("admitted") or not series.get("released_at"):
+        if not series.get("admitted") or series.get("split") == "regression" or not series.get("released_at"):
             continue
         sid = str(series["series_id"])
         admitted_series_ids.add(sid)
@@ -800,7 +801,8 @@ class ScoutingService:
                 yield self._mem_conn
             return
         assert self._db_path is not None
-        uri = f"file:{self._db_path.as_posix()}?mode=ro"
+        quoted_path = quote(self._db_path.as_posix(), safe="/:")
+        uri = f"file:{quoted_path}?mode=ro"
         conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA query_only = ON")
@@ -815,26 +817,62 @@ class ScoutingService:
                 self._mem_conn.close()
                 self._mem_conn = None
 
-    def list_teams(self) -> dict[str, Any]:
+    def list_teams(self, as_of: str | None = None) -> dict[str, Any]:
+        as_of_dt: datetime | None = None
+        cutoff_iso: str | None = None
+        if as_of is not None and as_of.strip():
+            try:
+                as_of_dt = parse_utc(as_of)
+            except ValueError as exc:
+                raise DomainError("INVALID_SCHEMA", f"Invalid as_of timestamp: {exc}", 422) from exc
+            cutoff_iso = format_utc_sortable(as_of_dt - EMBARGO)
+
         with self._connection() as conn:
-            team_rows = conn.execute(
-                """
-                SELECT
-                    t.team_id,
-                    t.name,
-                    COUNT(m.game_id) AS map_count,
-                    COUNT(DISTINCT m.series_id) AS series_count,
-                    MIN(m.released_at) AS earliest_release,
-                    MAX(m.released_at) AS latest_release
-                FROM teams t
-                LEFT JOIN team_maps m ON m.team_id = t.team_id
-                GROUP BY t.team_id, t.name
-                ORDER BY map_count DESC, t.name ASC, t.team_id ASC
-                """
-            ).fetchall()
-            patch_rows = conn.execute(
-                "SELECT DISTINCT team_id, patch FROM team_maps WHERE patch IS NOT NULL ORDER BY patch ASC"
-            ).fetchall()
+            if cutoff_iso is not None:
+                team_rows = conn.execute(
+                    """
+                    SELECT
+                        t.team_id,
+                        t.name,
+                        COUNT(m.game_id) AS map_count,
+                        COUNT(DISTINCT m.series_id) AS series_count,
+                        MIN(m.released_at) AS earliest_release,
+                        MAX(m.released_at) AS latest_release
+                    FROM teams t
+                    INNER JOIN team_maps m ON m.team_id = t.team_id AND m.released_at < ?
+                    GROUP BY t.team_id, t.name
+                    ORDER BY map_count DESC, t.name ASC, t.team_id ASC
+                    """,
+                    (cutoff_iso,),
+                ).fetchall()
+                patch_rows = conn.execute(
+                    """
+                    SELECT DISTINCT team_id, patch
+                    FROM team_maps
+                    WHERE patch IS NOT NULL AND released_at < ?
+                    ORDER BY patch ASC
+                    """,
+                    (cutoff_iso,),
+                ).fetchall()
+            else:
+                team_rows = conn.execute(
+                    """
+                    SELECT
+                        t.team_id,
+                        t.name,
+                        COUNT(m.game_id) AS map_count,
+                        COUNT(DISTINCT m.series_id) AS series_count,
+                        MIN(m.released_at) AS earliest_release,
+                        MAX(m.released_at) AS latest_release
+                    FROM teams t
+                    LEFT JOIN team_maps m ON m.team_id = t.team_id
+                    GROUP BY t.team_id, t.name
+                    ORDER BY map_count DESC, t.name ASC, t.team_id ASC
+                    """
+                ).fetchall()
+                patch_rows = conn.execute(
+                    "SELECT DISTINCT team_id, patch FROM team_maps WHERE patch IS NOT NULL ORDER BY patch ASC"
+                ).fetchall()
 
         patches_by_team: dict[str, list[str]] = defaultdict(list)
         all_patches: set[str] = set()
@@ -861,7 +899,9 @@ class ScoutingService:
                 "latest_release": latest,
             })
 
-        if self.synthetic:
+        if as_of_dt is not None:
+            default_as_of = format_utc_wire(as_of_dt)
+        elif self.synthetic:
             default_as_of = "2026-11-30T11:59:59Z"
         elif releases:
             default_as_of = format_utc_wire(max(releases) + timedelta(hours=25))

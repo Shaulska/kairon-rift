@@ -92,6 +92,7 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
             yield
         finally:
             playback.close()
+            draft_range.close()
             scouting.close()
             if poller is not None:
                 poller.cancel()
@@ -107,8 +108,8 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
     app.include_router(observer_routes(store, scenario, unavailable_reason))
 
     @app.get("/v1/scouting/teams", response_model=ScoutingTeamsResponse)
-    def list_scouting_teams():
-        return scouting.list_teams()
+    def list_scouting_teams(as_of: str | None = None):
+        return scouting.list_teams(as_of=as_of)
 
     @app.get("/v1/scouting/profile", response_model=ScoutingProfileResponse)
     def read_scouting_profile(team_id: str, as_of: str, patch: str | None = None):

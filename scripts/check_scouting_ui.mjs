@@ -35,8 +35,18 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     const dateInput = panel.getByLabel('As-of cutoff (UTC date)');
     const patchSelect = panel.getByLabel('Patch filter');
 
+    // F4/F5: Opponent selector counts are scoped to active as_of (T00:00:00Z), never exposing future series.
+    const emberOption = opponentSelect.locator('option[value="team-ember"]');
+    await expect(emberOption).toContainText('(6 maps)');
+    await expect(emberOption).not.toContainText('(7 maps)');
+
     await opponentSelect.selectOption('team-ember');
+    await dateInput.fill('2026-11-26');
+    await expect(emberOption).toContainText('(5 maps)');
+    await expect(panel).toContainText('Eligible: 5 series · 5 maps');
+
     await dateInput.fill('2026-11-27');
+    await expect(emberOption).toContainText('(6 maps)');
     await expect(panel).toContainText('Eligible: 6 series · 6 maps');
     await expect(panel).toContainText('Joint observed: Both 1 · FD only 3 · Grubs only 1 · Neither 0');
     await expect(panel).not.toContainText('SPARSE SUPPORT');
