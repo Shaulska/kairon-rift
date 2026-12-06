@@ -1,8 +1,10 @@
 """Build the deterministic Stage 2 precomputed SQLite scouting store outside Git.
 
 Reads only the cached kr-grid-02-exp/extracted_corpus.json (zero re-streaming of
-.jsonl.zst archives), verifies the pinned starter commit, writes an atomic 0o600
-SQLite store plus a SHA-256 receipt outside the repository.
+.jsonl.zst archives), excludes split == 'regression' series to align with
+kr-grid-02-frozen/starter_prequential_state.json, verifies the pinned starter
+commit, and writes an atomic 0o600 SQLite store plus a SHA-256 receipt outside
+the repository.
 """
 from __future__ import annotations
 

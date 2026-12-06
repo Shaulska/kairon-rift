@@ -580,3 +580,230 @@ def test_local_grid_archive_smoke_frozen_weights_and_sqlite():
     assert abs(top_sum + scored["other_mass"] - 1.0) <= 1e-12
     assert len(scored["top_candidates"]) == 5
     assert scored["other_count"] == len(legal_pool) - 5
+
+
+def test_f1_ieee754_probability_sum_over_one_clamped_before_schema_validation():
+    import random
+    from rift_oracle import domain
+    from rift_oracle.draft_range_models import DraftRangeResponse
+
+    # Reproduce exact IEEE-754 float64 sum == 1.0 + 2.22e-16 (1.0000000000000002)
+    # across deterministic RNG trials (including rng = random.Random(42), trial 29, k = 10).
+    rng = random.Random(42)
+    saw_over_one = False
+    for trial in range(60):
+        logits = [rng.uniform(-5.0, 5.0) for _ in range(10)]
+        feats = [[val] + [0.0] * 9 for val in logits]
+        weights = (1.0,) + (0.0,) * 9
+        probs = dr.score_m02_step(feats, weights)
+        raw_sum = sum(probs)
+        assert abs(raw_sum - 1.0) <= 1e-12
+        if raw_sum > 1.0:
+            saw_over_one = True
+        assert all(0.0 <= p <= 1.0 for p in probs)
+        # Clamped probability_sum and other_mass must strictly satisfy DraftRangeResponse Probability bounds [0, 1].
+        clamped_sum = dr._clamp_unit(raw_sum)
+        assert 0.0 <= clamped_sum <= 1.0
+        if trial == 29 or raw_sum > 1.0:
+            state = domain.new_state("connected-two-map-v1")
+            ctx_ref = domain.context_reference(domain.current_context(state))
+            top = sorted(enumerate(probs, 1), key=lambda x: (-x[1], x[0]))[:5]
+            other_mass = dr._clamp_unit(1.0 - sum(p for _, p in top))
+            validated = DraftRangeResponse.model_validate({
+                "schema_version": "1.0",
+                "workspace_id": state["workspace_id"],
+                "branch_id": state["branch_id"],
+                "game_no": 1,
+                "draft_id": state["draft"]["draft_id"],
+                "draft_version": 0,
+                "context_hash": ctx_ref["context_hash"],
+                "as_of": "2026-11-30T11:59:59Z",
+                "embargo_hours": 24,
+                "effective_release_cutoff": "2026-11-29T11:59:59Z",
+                "status": "ACTIVE_TURN",
+                "turn": 1,
+                "acting_team_id": "team-aurora",
+                "acting_team_name": "Aurora",
+                "action_kind": "BAN",
+                "phase": "BAN_1",
+                "patch_id": "26.23",
+                "legal_pool_size": 10,
+                "pool_basis": "PATCH_POOL_MINUS_FEARLESS",
+                "pool_basis_caveats": ["DISABLEMENTS_UNVERIFIED"],
+                "source_mode": "SYNTHETIC_FIXTURE",
+                "synthetic": True,
+                "top_k": 5,
+                "candidates": [
+                    {
+                        "rank": rank,
+                        "champion_id": f"C{idx:02}",
+                        "champion_name": f"Champion {idx:02}",
+                        "probability": dr._clamp_unit(prob),
+                        "riot_catalog_image_url": None,
+                    }
+                    for rank, (idx, prob) in enumerate(top, 1)
+                ],
+                "other_mass": other_mass,
+                "other_count": 5,
+                "probability_sum": clamped_sum,
+                "model_id": dr.MODEL_ID,
+                "model_weights_sha256": dr._weights_digest(dr.SYNTHETIC_M02_WEIGHTS),
+                "serving_admission": dr.SERVING_ADMISSION,
+                "shadow_status": dr.SHADOW_STATUS,
+                "flex_by_team": [],
+                "m01_map_win": {},
+                "limitations": [],
+            })
+            assert 0.0 <= validated.probability_sum <= 1.0
+    assert saw_over_one, "Expected at least one IEEE-754 float64 softmax sum > 1.0 in deterministic trials"
+
+
+def _write_mock_frozen_dir(tmp_path: Path, *, with_checksums: bool = True) -> Path:
+    import hashlib
+
+    frozen = tmp_path / "frozen"
+    frozen.mkdir(parents=True, exist_ok=True)
+    manifest = {
+        "model_admission": "MODEL_NOT_ADMITTED",
+        "m02": {
+            "picks": {"l2_weights": list(dr.SYNTHETIC_M02_WEIGHTS["pick"])},
+            "bans": {"l2_weights": list(dr.SYNTHETIC_M02_WEIGHTS["ban"])},
+        },
+    }
+    manifest_bytes = json.dumps(manifest, sort_keys=True).encode("utf-8")
+    (frozen / "frozen_manifest.json").write_bytes(manifest_bytes)
+    sibling_bytes = b"mock-frozen-model-artifact"
+    (frozen / "m02_cb_pick.cbm").write_bytes(sibling_bytes)
+    if with_checksums:
+        checksums = {
+            "frozen_manifest.json": hashlib.sha256(manifest_bytes).hexdigest(),
+            "m02_cb_pick.cbm": hashlib.sha256(sibling_bytes).hexdigest(),
+        }
+        (frozen / "checksums.json").write_text(json.dumps(checksums, sort_keys=True), encoding="utf-8")
+    return frozen
+
+
+def test_f2_synthetic_workspace_never_labeled_local_grid_archive_and_zero_support_flagged(tmp_path: Path):
+    from rift_oracle import domain
+
+    # Build a LOCAL_GRID_ARCHIVE SQLite containing real-style champion/team IDs (no C01..C48 / team-aurora).
+    payload = copy.deepcopy(_synthetic_scouting_payload())
+    payload["team_names"] = {"grid-team-1": "Grid One", "grid-team-2": "Grid Two"}
+    real_champs_b = ["Ahri", "Vi", "Gnar", "Jinx", "Rell"]
+    real_champs_r = ["Azir", "Lee Sin", "K'Sante", "Xayah", "Rakan"]
+    real_bans_b = ["Corki", "Orianna", "Poppy", "Sejuani", "Nautilus"]
+    real_bans_r = ["Maokai", "Tristana", "Rumble", "Varus", "Alistar"]
+    series = copy.deepcopy(payload["series"][0])
+    series["series_id"] = "grid-ser-01"
+    m = series["maps"][0]
+    m["series_id"] = "grid-ser-01"
+    m["game_id"] = "grid-ser-01-g1"
+    m["team_blue"] = "grid-team-1"
+    m["team_red"] = "grid-team-2"
+    m["team1_id"] = "grid-team-1"
+    m["team2_id"] = "grid-team-2"
+    m["winner_team_id"] = "grid-team-1"
+    m["blue_picks"] = real_champs_b
+    m["red_picks"] = real_champs_r
+    m["blue_bans"] = real_bans_b
+    m["red_bans"] = real_bans_r
+    for step in m["draft_actions"]:
+        step["team_id"] = "grid-team-1" if step["side"] == "blue" else "grid-team-2"
+        step["opponent_id"] = "grid-team-2" if step["side"] == "blue" else "grid-team-1"
+        idx = (step["turn"] - 1) % 5
+        if step["type"] == "pick":
+            step["champion_name"] = real_champs_b[idx] if step["side"] == "blue" else real_champs_r[idx]
+        else:
+            step["champion_name"] = real_bans_b[idx] if step["side"] == "blue" else real_bans_r[idx]
+        step["champion_id"] = step["champion_name"]
+    m["p1_players"] = {}
+    payload["series"] = [series]
+
+    db_path = tmp_path / "grid_archive.sqlite"
+    build_scouting_store(_write_corpus(tmp_path, "grid.json", payload), db_path, expected_commit="synthetic-stage02-v1")
+    frozen_dir = _write_mock_frozen_dir(tmp_path)
+
+    scouting = ScoutingService(db_path)
+    service = dr.DraftRangeService(scouting, frozen_dir=frozen_dir)
+    try:
+        assert service.source_mode == "LOCAL_GRID_ARCHIVE"
+        assert service.synthetic is False
+
+        # 1. Evaluating a synthetic connected workspace MUST emit SYNTHETIC_FIXTURE / synthetic=True
+        # and produce non-uniform synthetic candidates (not silent 1/N uniform collapse).
+        syn_state = domain.new_state("connected-two-map-v1")
+        result = service.evaluate_workspace(syn_state, top_k=5)
+        assert result["synthetic"] is True
+        assert result["source_mode"] == "SYNTHETIC_FIXTURE"
+        assert any("SYNTHETIC_WORKSPACE_PROVENANCE" in lim for lim in result["limitations"])
+        probs = [c["probability"] for c in result["candidates"]]
+        assert max(probs) > min(probs), "Expected non-uniform synthetic candidates rather than silent 1/N collapse"
+
+        # 2. Direct score_legal_pool on unseen archive IDs surfaces ZERO_ARCHIVE_SUPPORT_UNIFORM_FALLBACK.
+        unseen = service.score_legal_pool(
+            ["UnseenChampA", "UnseenChampB", "UnseenChampC", "UnseenChampD"],
+            kind="pick",
+            turn=7,
+            patch="26.23",
+            acting_team_id="unseen-team-1",
+            opponent_team_id="unseen-team-2",
+            side="blue",
+            as_of="2026-11-30T12:00:00Z",
+            acting_picks_so_far=[],
+            opponent_picks_so_far=[],
+            top_k=4,
+        )
+        assert unseen["matched_archive_support"] == 0
+        assert any("ZERO_ARCHIVE_SUPPORT_UNIFORM_FALLBACK" in lim for lim in unseen["limitations"])
+    finally:
+        service.close()
+
+
+def test_f6_empty_legal_pool_returns_distinct_status():
+    from rift_oracle import domain, fixture
+
+    scouting = ScoutingService()
+    service = dr.DraftRangeService(scouting)
+    try:
+        state = domain.new_state("connected-two-map-v1")
+        all_champs = [c["champion_id"] for c in fixture.champions_for(state)]
+        # Exhaust every champion in the fixture via prior completed map Fearless picks while Turn 1 is active.
+        state["completed_maps"] = [{
+            "game_no": 1,
+            "picks": {"team-aurora": all_champs[: len(all_champs) // 2], "team-ember": all_champs[len(all_champs) // 2 :]},
+            "bans": [],
+            "winner_team_id": "team-aurora",
+        }]
+        result = service.evaluate_workspace(state, top_k=5)
+        assert result["status"] == "EMPTY_LEGAL_POOL"
+        assert result["legal_pool_size"] == 0
+        assert result["candidates"] == []
+        assert result["turn"] == 1
+        assert result["acting_team_id"] is not None
+        assert result["acting_team_name"] is not None
+        assert result["action_kind"] == "BAN"
+        assert result["other_mass"] is None
+        assert result["probability_sum"] is None
+    finally:
+        service.close()
+        scouting.close()
+
+
+def test_f8_load_frozen_m02_weights_verifies_checksums_and_detects_tampering(tmp_path: Path):
+    frozen_dir = _write_mock_frozen_dir(tmp_path, with_checksums=True)
+    weights, digest = dr.load_frozen_m02_weights(frozen_dir)
+    assert len(weights["pick"]) == 10
+    assert len(weights["ban"]) == 10
+    assert digest.startswith("sha256:")
+
+    # Tampering with sibling model file listed in checksums.json raises ValueError.
+    (frozen_dir / "m02_cb_pick.cbm").write_bytes(b"tampered-model-bytes")
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        dr.load_frozen_m02_weights(frozen_dir)
+
+    # Restore sibling and tamper with frozen_manifest.json -> raises ValueError.
+    frozen_dir_2 = _write_mock_frozen_dir(tmp_path / "case2", with_checksums=True)
+    manifest_path = frozen_dir_2 / "frozen_manifest.json"
+    manifest_path.write_text(manifest_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        dr.load_frozen_m02_weights(frozen_dir_2)

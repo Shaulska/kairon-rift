@@ -376,3 +376,98 @@ def test_http_local_grid_archive_and_assess_inline_attachment(tmp_path: Path, po
     assert len(assessed["attached_scouting_findings"]) == 1
     assert assessed["attached_scouting_findings"][0]["decision_effect"] == "CONFIRMS"
     assert len(assessed["assessment"]["attached_scouting_findings"]) == 1
+
+
+def test_parse_utc_bare_date_is_conservative_start_of_day_f5():
+    from rift_oracle.scouting import parse_utc
+
+    parsed = parse_utc("2026-11-27")
+    assert parsed == datetime(2026, 11, 27, 0, 0, 0, tzinfo=timezone.utc)
+
+    # An intra-day match released at 2026-11-26T08:00:00Z (<24h before 2026-11-27T00:00:00Z)
+    # must NOT be admitted when as_of is bare "2026-11-27".
+    service = ScoutingService()
+    try:
+        # syn-ser-07 released 2026-11-27T16:00:00Z, syn-ser-06 released 2026-11-25T16:00:00Z.
+        # At bare "2026-11-27" -> cutoff 2026-11-26T00:00:00Z -> syn-ser-01..06 eligible (6 Ember maps).
+        ember = service.build_profile("team-ember", "2026-11-27")
+        assert ember["as_of"] == "2026-11-27T00:00:00Z"
+        assert ember["effective_release_cutoff"] == "2026-11-26T00:00:00Z"
+        assert ember["eligible_team_maps"] == 6
+        # At bare "2026-11-26" -> cutoff 2026-11-25T00:00:00Z -> syn-ser-06 (released Nov 25 16:00Z) excluded!
+        ember_prev = service.build_profile("team-ember", "2026-11-26")
+        assert ember_prev["as_of"] == "2026-11-26T00:00:00Z"
+        assert ember_prev["eligible_team_maps"] == 5
+        assert not any(ep["series_id"] == "syn-ser-06" for ep in ember_prev["episodes"])
+    finally:
+        service.close()
+
+
+def test_scouting_teams_as_of_cutoff_and_future_patch_hiding_f4(tmp_path: Path, client):
+    # Synthetic API: unscoped teams includes syn-ser-08-future (7 Ember maps),
+    # while ?as_of=2026-11-30T11:59:59Z or ?as_of=2026-11-27 excludes syn-ser-08-future (6 Ember maps).
+    resp_scoped = client.get("/v1/scouting/teams", params={"as_of": "2026-11-30T11:59:59Z"})
+    assert resp_scoped.status_code == 200
+    assert resp_scoped.headers.get("cache-control") == "no-store"
+    teams_scoped = resp_scoped.json()
+    ember_scoped = next(t for t in teams_scoped["teams"] if t["team_id"] == "team-ember")
+    assert ember_scoped["map_count"] == 6
+    assert ember_scoped["series_count"] == 6
+    assert ember_scoped["latest_release"] == "2026-11-25T16:00:00Z"
+
+    # Invalid as_of returns 422 with Cache-Control: no-store.
+    resp_bad = client.get("/v1/scouting/teams", params={"as_of": "not-a-date"})
+    assert resp_bad.status_code == 422
+    assert resp_bad.headers.get("cache-control") == "no-store"
+
+    # Verify future-only patch and future-only team are completely hidden when as_of precedes them.
+    payload = copy.deepcopy(_synthetic_scouting_payload())
+    future_series = copy.deepcopy(payload["series"][-1])
+    future_series["series_id"] = "syn-ser-09-future-patch"
+    future_series["released_at"] = "2026-12-05T16:00:00Z"
+    future_series["maps"][0]["series_id"] = future_series["series_id"]
+    future_series["maps"][0]["game_id"] = "syn-ser-09-g1"
+    future_series["maps"][0]["patch"] = "26.99"
+    future_series["maps"][0]["team_blue"] = "team-ember"
+    future_series["maps"][0]["team_red"] = "team-future-only"
+    payload["team_names"]["team-future-only"] = "Future Only"
+    payload["series"].append(future_series)
+
+    db_path = tmp_path / "teams_cutoff.sqlite"
+    build_scouting_store(_write_corpus(tmp_path, "teams_cutoff.json", payload), db_path, expected_commit="synthetic-stage02-v1")
+    svc = ScoutingService(db_path)
+    before = svc.list_teams(as_of="2026-11-30T11:59:59Z")
+    assert "26.99" not in before["patches"]
+    assert all(t["team_id"] != "team-future-only" for t in before["teams"])
+    ember_before = next(t for t in before["teams"] if t["team_id"] == "team-ember")
+    assert ember_before["map_count"] == 6
+    assert "26.99" not in ember_before["patches"]
+
+    # After 2026-12-07, the future patch and team become visible.
+    after = svc.list_teams(as_of="2026-12-07T00:00:00Z")
+    assert "26.99" in after["patches"]
+    assert any(t["team_id"] == "team-future-only" for t in after["teams"])
+
+
+def test_populate_excludes_regression_split_f8_and_quoted_sqlite_uri_f9(tmp_path: Path):
+    payload = copy.deepcopy(_synthetic_scouting_payload())
+    reg_series = copy.deepcopy(payload["series"][0])
+    reg_series["series_id"] = "syn-ser-regression-excluded"
+    reg_series["split"] = "regression"
+    reg_series["maps"][0]["series_id"] = reg_series["series_id"]
+    reg_series["maps"][0]["game_id"] = "syn-ser-regression-g1"
+    payload["series"].append(reg_series)
+
+    # Path with URI-sensitive characters (#, ?, space) verifies F9 urllib.parse.quote handling.
+    weird_dir = tmp_path / "dir #1?x"
+    weird_dir.mkdir(parents=True)
+    db_path = weird_dir / "scouting #stage02.sqlite"
+    res = build_scouting_store(_write_corpus(tmp_path, "reg.json", payload), db_path, expected_commit="synthetic-stage02-v1")
+    # 8 non-regression synthetic series remain; the 9th regression series is excluded.
+    assert res["counts"]["admitted_series"] == 8
+
+    svc = ScoutingService(db_path)
+    with svc._connection() as conn:
+        ids = {row["series_id"] for row in conn.execute("SELECT DISTINCT series_id FROM team_maps").fetchall()}
+    assert "syn-ser-regression-excluded" not in ids
+    assert len(ids) == 8
