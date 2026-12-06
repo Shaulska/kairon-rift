@@ -12,6 +12,7 @@ import { DraftWorkspace } from "./DraftWorkspace";
 import { PlanAssessment, PlanRevisionComparison } from "./PlanAssessment";
 import { SeriesPlanning } from "./SeriesPlanning";
 import { ScoutingPanel } from "./ScoutingPanel";
+import PlanMonitorPanel, { CarriedAdaptationBanner } from "./PlanMonitorPanel";
 
 type View = "draft" | "scouting" | "strategy" | "replay" | "review";
 type Notice = {
@@ -702,6 +703,7 @@ export default function App() {
   const canControlReplay = !auth || allowed.has("replay.command");
   const canRespond = !auth || allowed.has("recommendation.response");
   const canConfirmReview = !auth || allowed.has("map.review");
+  const canAdaptReview = !auth || allowed.has("workspace.review_adapt");
   const canNextMap = !auth || allowed.has("workspace.next-map");
 
   const disabled = Boolean(busy || notice?.stale);
@@ -1069,7 +1071,11 @@ export default function App() {
               <div className="workspace-layout">
                 <div className="workspace-primary">
                   {(view === "draft" || (view === "review" && state.stage === "DRAFT")) && (
-                    <div hidden={view !== "draft"}><DraftWorkspace
+                    <div hidden={view !== "draft"}>
+                      {state.carried_adaptation && (
+                        <CarriedAdaptationBanner adaptation={state.carried_adaptation} />
+                      )}
+                      <DraftWorkspace
                       key={state.draft.draft_id}
                       state={state}
                       stale={Boolean(notice?.stale)}
@@ -1247,12 +1253,38 @@ export default function App() {
                     <ReviewPanel key={state.context.map_id}
                       state={state}
                       disabled={disabled}
+                      canAdaptReview={canAdaptReview}
+                      canActivatePlan={canActivatePlan}
                       canNextMap={canNextMap}
                       canCreate={canCreate}
                       nameFor={nameFor}
                       championFor={championFor}
                       onReplay={() => setView("replay")}
                       onDraft={() => setView("draft")}
+                      onAdaptReview={(markId, alternativeId, coachNote) =>
+                        void command(
+                          "Proposing next-map adaptation",
+                          `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/review/adapt`,
+                          {
+                            mark_id: markId,
+                            alternative_id: alternativeId,
+                            ...(coachNote ? { coach_note: coachNote } : {}),
+                          },
+                        )
+                      }
+                      onActivatePlan={() => {
+                        if (state.plan)
+                          void command(
+                            "Activating adapted plan revision",
+                            `/v1/plans/${encodeURIComponent(state.plan.plan_id)}/activate`,
+                            {
+                              expected_plan_version: state.plan.plan_version,
+                              selected_revision: state.plan.plan_version,
+                              originating_context_hash:
+                                state.plan.originating_context_ref.context_hash,
+                            },
+                          );
+                      }}
                       onNext={(reserve) =>
                         void command(
                           "Preparing next map",
@@ -1708,6 +1740,8 @@ function ReplayPanel({
         </div>
       </section>
 
+      <PlanMonitorPanel state={state} mode="replay" disabled={disabled} />
+
       <section className="panel recommendations-panel">
         <div className="panel-heading">
           <div>
@@ -1918,22 +1952,30 @@ function SavedReviews({ state, onDraft, nameFor }: {
 function ReviewPanel({
   state,
   disabled,
+  canAdaptReview = true,
+  canActivatePlan = true,
   canNextMap = true,
   canCreate = true,
   nameFor,
   championFor,
   onDraft,
   onReplay,
+  onAdaptReview,
+  onActivatePlan,
   onNext,
   onCreate,
 }: {
   state: WorkspaceSnapshot;
   disabled: boolean;
+  canAdaptReview?: boolean;
+  canActivatePlan?: boolean;
   canNextMap?: boolean;
   canCreate?: boolean;
   nameFor: (id: string) => string;
   championFor: (id: string) => string;
   onReplay: () => void;
+  onAdaptReview: (markId: string, alternativeId: string, coachNote?: string) => void;
+  onActivatePlan: () => void;
   onNext: (reserve?: string) => void;
   onDraft: () => void;
   onCreate: () => void;
@@ -2040,6 +2082,15 @@ function ReviewPanel({
             <p>{review.next_pool.map(championFor).join(", ")}</p>
           </details>
         )}
+        <PlanMonitorPanel
+          state={state}
+          mode="review"
+          disabled={disabled}
+          canAdaptReview={canAdaptReview}
+          canActivatePlan={canActivatePlan}
+          onAdaptReview={onAdaptReview}
+          onActivatePlan={onActivatePlan}
+        />
         <div className="review-next">
           <div>
             <strong>

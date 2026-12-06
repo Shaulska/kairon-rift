@@ -127,6 +127,12 @@ def current_context(state: dict) -> dict:
     prior = state.get("prior_active_plan")
     if prior:
         semantic["active_series_plan_version"] = prior["plan_version"]
+    review_adaptation = state.get("review_adaptation")
+    if review_adaptation:
+        semantic["review_adaptation"] = review_adaptation
+    carried_adaptation = state.get("carried_adaptation")
+    if carried_adaptation:
+        semantic["carried_adaptation"] = carried_adaptation
     context = {
         "schema_version": "1.0", "workspace_id": state["workspace_id"], "branch_id": state["branch_id"],
         "replay_session_id": state["replay_session_id"], "series_id": state["series_id"],
@@ -171,6 +177,7 @@ def propose_plan(state: dict, change_reason: str) -> None:
         previous = copy.deepcopy(state["plan"])
         previous["lifecycle"] = "ARCHIVED" if previous["lifecycle"] == "PROPOSED" else "SUPERSEDED"
         state["plan_history"].append(previous)
+        state["plan"] = None
     parent_version = state["last_plan_version"] or None
     state["last_plan_version"] += 1
     plan = {
@@ -191,6 +198,18 @@ def propose_plan(state: dict, change_reason: str) -> None:
     if scouting_assumptions:
         plan["assumptions"] = [*plan["assumptions"], *scouting_assumptions]
         plan["evidence_ids"] = [*plan["evidence_ids"], *(eid for eid in scouting_evidence if eid not in plan["evidence_ids"])]
+    adaptation = state.get("review_adaptation") if state["stage"] == "REVIEW" else state.get("carried_adaptation")
+    if adaptation:
+        diff_map = {entry["field"]: entry["after"] for entry in adaptation.get("plan_diff", ())}
+        if "objective_focus" in diff_map:
+            plan["map_objectives"] = [diff_map["objective_focus"], *plan["map_objectives"]]
+        if "prerequisite_threshold" in diff_map:
+            plan["assumptions"] = [diff_map["prerequisite_threshold"], *plan["assumptions"]]
+        if "fallback" in diff_map:
+            plan["scenario_options"] = [*plan["scenario_options"][:-1], diff_map["fallback"]] if plan["scenario_options"] else [diff_map["fallback"]]
+        for eid in adaptation.get("evidence_ids", ()):
+            if eid not in plan["evidence_ids"]:
+                plan["evidence_ids"].append(eid)
     state["plan"] = PlanRevision.model_validate(plan).model_dump(mode="json")
 
 
@@ -452,8 +471,17 @@ def snapshot(state: dict) -> dict:
         "assessment": state.get("assessment"),
         "attached_scouting_findings": state.get("attached_scouting_findings", []),
         "revision_comparison": state.get("revision_comparison"),
+        "review_adaptation": state.get("review_adaptation"),
+        "carried_adaptation": state.get("carried_adaptation"),
         "active_series_plan": active_series_plan,
-        "plan": {**state["plan"], "title": f"Map {state['game_no']} · objective preparation"} if state["plan"] else None,
+        "plan": {
+            **state["plan"],
+            "title": (
+                f"Map {state['game_no'] + 1} · review adaptation"
+                if state["stage"] == "REVIEW" and state.get("review_adaptation")
+                else f"Map {state['game_no']} · objective preparation"
+            ),
+        } if state["plan"] else None,
         "replay": replay, "recommendations": recommendations, "timing_window": window,
         "model_result": model_abstention(state), "review": review,
         "notice": "Synthetic rehearsal · fictional teams, champions and events · custom rules · no validated predictions.",
@@ -519,8 +547,21 @@ def lock_draft(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID
 def activate_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     plan = state["plan"]
     require_resource(plan["plan_id"] if plan else None, target)
-    if state["stage"] != "PLAN" or not state["draft"]["locked"] or plan["lifecycle"] != "PROPOSED":
-        raise DomainError("ILLEGAL_ACTION", "Only a proposed plan for a locked draft can be activated.")
+    review_adaptation = state.get("review_adaptation")
+    is_review_activation = (
+        state["stage"] == "REVIEW"
+        and review_adaptation is not None
+        and plan is not None
+        and plan["lifecycle"] == "PROPOSED"
+    )
+    is_plan_activation = (
+        state["stage"] == "PLAN"
+        and state["draft"]["locked"]
+        and plan is not None
+        and plan["lifecycle"] == "PROPOSED"
+    )
+    if not (is_plan_activation or is_review_activation):
+        raise DomainError("ILLEGAL_ACTION", "Only a proposed plan for a locked draft or a proposed review adaptation can be activated.")
     if body["expected_plan_version"] != plan["plan_version"] or body["selected_revision"] != plan["plan_version"]:
         raise DomainError("VERSION_CONFLICT", "The selected plan revision changed.", 409)
     origin = plan["originating_context_ref"]["context_hash"]
@@ -529,9 +570,22 @@ def activate_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR
     previous = state.pop("prior_active_plan", None)
     if previous is not None:
         state["plan_history"].append({**previous, "lifecycle": "SUPERSEDED"})
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     plan["lifecycle"] = "ACTIVE"
-    plan["activation"] = {"actor_id": actor_id, "activated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "context_hash": origin}
+    plan["activation"] = {"actor_id": actor_id, "activated_at": now, "context_hash": origin}
     PlanRevision.model_validate(plan)
+    if is_review_activation:
+        from .plan_monitor_models import ReviewAdaptationView
+
+        updated = {
+            **review_adaptation,
+            "status": "ACTIVATED",
+            "activated_by_actor_id": actor_id,
+            "activated_at": now,
+        }
+        state["review_adaptation"] = ReviewAdaptationView.model_validate(updated).model_dump(mode="json")
+        bump(state)
+        return
     state["replay_session_id"] = f"{state['workspace_id']}-replay-{state['game_no']}"
     state["cursor_game_ms"] = 0
     state["stage"] = "REPLAY"
@@ -613,6 +667,99 @@ def review_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID
     refresh_advice(state)
 
 
+def review_adapt(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
+    require_resource(state["workspace_id"], target)
+    if state["stage"] != "REVIEW" or any(score >= rules_for(state).wins_required for score in state["scores"].values()):
+        raise DomainError("ILLEGAL_ACTION", "Review adaptation requires a nonterminal confirmed map review.")
+    if state["plan"] is None:
+        raise DomainError("ILLEGAL_ACTION", "An existing map plan is required before proposing a review adaptation.")
+
+    from .plan_monitor import PlanMonitorService
+    from .plan_monitor_models import PlanDiffEntry, ReviewAdaptationView
+
+    mark, alt = PlanMonitorService().resolve_review_alternative(state, body["mark_id"], body["alternative_id"])
+    base_plan = (
+        state["plan"]
+        if state["plan"]["lifecycle"] == "ACTIVE"
+        else state.get("prior_active_plan") or state["plan"]
+    )
+    if state["plan"]["lifecycle"] == "ACTIVE":
+        state["prior_active_plan"] = copy.deepcopy(state["plan"])
+
+    before_objective = base_plan["map_objectives"][0] if base_plan.get("map_objectives") else "Prepare river access."
+    before_threshold = base_plan["assumptions"][0] if base_plan.get("assumptions") else "Default synthetic setup prerequisites."
+    before_fallback = (
+        base_plan["scenario_options"][-1]
+        if base_plan.get("scenario_options")
+        else "Confirm missing information or defer when prerequisites fail."
+    )
+    mark_mm = mark.game_clock_seconds // 60
+    mark_ss = mark.game_clock_seconds % 60
+    diff_entries = [
+        PlanDiffEntry(
+            field="objective_focus",
+            label="Objective focus",
+            before=before_objective,
+            after=alt.proposed_objective_focus,
+            reason=alt.rationale,
+            evidence_basis=alt.evidence_basis,
+            evidence_ids=list(alt.evidence_ids),
+        ).model_dump(mode="json"),
+        PlanDiffEntry(
+            field="prerequisite_threshold",
+            label="Prerequisite threshold",
+            before=before_threshold,
+            after=alt.proposed_prerequisite_threshold,
+            reason=f"Derived from {mark.mark_id} at {mark_mm:02d}:{mark_ss:02d}.",
+            evidence_basis=alt.evidence_basis,
+            evidence_ids=list(alt.evidence_ids),
+        ).model_dump(mode="json"),
+        PlanDiffEntry(
+            field="fallback",
+            label="Fallback action",
+            before=before_fallback,
+            after=alt.proposed_fallback,
+            reason="Preserves a concrete fallback when setup prerequisites fail or become UNKNOWN.",
+            evidence_basis=alt.evidence_basis,
+            evidence_ids=list(alt.evidence_ids),
+        ).model_dump(mode="json"),
+    ]
+    proposed_version = state["last_plan_version"] + 1
+    adaptation = ReviewAdaptationView.model_validate({
+        "adaptation_id": f"{state['workspace_id']}-adapt-{state['game_no']}-{proposed_version}",
+        "source_map_id": state["map_id"],
+        "source_game_no": state["game_no"],
+        "target_game_no": state["game_no"] + 1,
+        "mark_id": mark.mark_id,
+        "mark_game_clock_seconds": mark.game_clock_seconds,
+        "alternative_id": alt.alternative_id,
+        "alternative_label": alt.label,
+        "alternative_rationale": alt.rationale,
+        "plan_id": base_plan["plan_id"],
+        "prior_plan_version": base_plan["plan_version"],
+        "proposed_plan_version": proposed_version,
+        "status": "PROPOSED",
+        "proposed_by_actor_id": actor_id,
+        "activated_by_actor_id": None,
+        "activated_at": None,
+        "evidence_ids": list(alt.evidence_ids),
+        "plan_diff": diff_entries,
+        "coach_note": body.get("coach_note"),
+    }).model_dump(mode="json")
+
+    state["review_adaptation"] = adaptation
+    if state.get("revision_comparison") is not None:
+        state["revision_comparison"] = {
+            **state["revision_comparison"],
+            "proposed_intent": alt.proposed_objective_focus,
+        }
+    bump(state)
+    propose_plan(
+        state,
+        f"Review adaptation proposed from {mark.mark_id} ({alt.alternative_id}); Coach activation is required before applying to Map {state['game_no'] + 1}.",
+    )
+
+
 def next_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     require_resource(state["workspace_id"], target)
     if state["stage"] != "REVIEW" or any(score >= rules_for(state).wins_required for score in state["scores"].values()):
@@ -621,7 +768,14 @@ def next_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) 
         raise DomainError("SOURCE_UNAVAILABLE", "This fixture does not contain another map.", 503)
     if body.get("reserve_pick") is not None:
         assessment.choose_reserve(state, body["reserve_pick"])
-    state["prior_active_plan"] = state["plan"]
+    review_adaptation = state.pop("review_adaptation", None)
+    if review_adaptation and review_adaptation.get("status") == "ACTIVATED":
+        state["carried_adaptation"] = copy.deepcopy(review_adaptation)
+        state["prior_active_plan"] = state["plan"]
+    else:
+        state.pop("carried_adaptation", None)
+        if state["plan"] and state["plan"]["lifecycle"] == "ACTIVE":
+            state["prior_active_plan"] = state["plan"]
     state["game_no"] += 1
     state["map_id"] = f"{state['workspace_id']}-map-{state['game_no']}"
     state["draft"] = new_draft(state["workspace_id"], state["game_no"])
@@ -634,12 +788,28 @@ def next_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) 
     state["series_context_version"] += 1
     bump(state)
     assessment.carry_revision(state)
-    propose_plan(state, "The confirmed previous map and reduced pool produced this proposed next-map plan; coach activation remains required after the draft.")
+    propose_plan(
+        state,
+        (
+            f"Activated review adaptation (plan v{state['carried_adaptation']['proposed_plan_version']}) carried into Map {state['game_no']}; coach activation remains required after locking the new draft."
+            if state.get("carried_adaptation")
+            else "The confirmed previous map and reduced pool produced this proposed next-map plan; coach activation remains required after the draft."
+        ),
+    )
 
 
 def assess_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     assessment.assess(state, target, body)
 
 
-TRANSITIONS = {"workspace.assess": assess_plan, "draft.action": draft_action, "draft.lock": lock_draft, "plan.activate": activate_plan,
-    "replay.command": replay_command, "recommendation.response": coach_response, "map.review": review_map, "workspace.next-map": next_map}
+TRANSITIONS = {
+    "workspace.assess": assess_plan,
+    "workspace.review_adapt": review_adapt,
+    "draft.action": draft_action,
+    "draft.lock": lock_draft,
+    "plan.activate": activate_plan,
+    "replay.command": replay_command,
+    "recommendation.response": coach_response,
+    "map.review": review_map,
+    "workspace.next-map": next_map,
+}

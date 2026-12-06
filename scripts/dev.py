@@ -29,6 +29,7 @@ def main() -> None:
     parser.add_argument("--grid-series-id", help="Enable read-only GRID Series State for one approved series. Use 3 for LoL Loopfeed.")
     parser.add_argument("--scouting-db", type=Path, default=None, help="Optional path to a precomputed local Stage 2 scouting SQLite store (defaults to SYNTHETIC_FIXTURE).")
     parser.add_argument("--m02-frozen-dir", type=Path, default=None, help="Optional path to frozen M02_L2_cond weights directory containing frozen_manifest.json (defaults to SYNTHETIC_FIXTURE).")
+    parser.add_argument("--source-root", type=Path, default=None, help="Optional path to a pinned local GRID starter archive directory for Stage 5 plan monitoring (defaults to SYNTHETIC_FIXTURE).")
     parser.add_argument("--shared-auth-config", type=Path, default=None, help="Optional path to JSON config enabling opt-in SHARED_STAFF authentication and team isolation.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (defaults to 127.0.0.1; non-loopback requires --shared-auth-config or RIFT_SHARED_AUTH_JSON).")
     args = parser.parse_args()
@@ -90,6 +91,14 @@ def main() -> None:
     if m02_frozen_dir is not None and not (m02_frozen_dir / "frozen_manifest.json").is_file():
         parser.error(f"--m02-frozen-dir manifest not found: {m02_frozen_dir / 'frozen_manifest.json'}")
 
+    monitor_source_root = args.source_root
+    if monitor_source_root is None:
+        env_source_root = os.environ.get("RIFT_MONITOR_SOURCE_ROOT")
+        if env_source_root:
+            monitor_source_root = Path(env_source_root)
+    if monitor_source_root is not None and not monitor_source_root.is_dir():
+        parser.error(f"--source-root directory not found: {monitor_source_root}")
+
     with ExitStack() as stack:
         database_url = os.environ.get("RIFT_DATABASE_URL")
         from rift_oracle.timed_replay import ReplayObserver
@@ -121,6 +130,7 @@ def main() -> None:
         app = create_app(database_url, scenario=scenario, unavailable_reason=reason, delayed_series=delayed_series,
                          replay_observer=ReplayObserver(historical), stage01_scorer=scorer,
                          scouting_db_path=scouting_db_path, m02_frozen_dir=m02_frozen_dir,
+                         monitor_source_root=monitor_source_root,
                          staff_auth=staff_auth)
         if not args.api_only:
             app.mount("/", StaticFiles(directory=distribution, html=True), name="coach-client")

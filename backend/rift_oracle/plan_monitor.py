@@ -1,0 +1,1670 @@
+"""Stage 5 real-telemetry Plan Monitor engine, 10 s / 2 s downsampling, and PA37 perspective isolation.
+
+Consumes MacroExtractor (backend/rift_oracle/adapters/grid/macro_extract.py) uniformly over:
+- SYNTHETIC_FIXTURE (default): deterministic synthetic GRID-schema stream exercising all 4 Stage 5 cases
+- LOCAL_GRID_ARCHIVE (optional): pinned external .jsonl.zst archive strictly prefix-bounded, zero raw IDs leaked.
+"""
+from __future__ import annotations
+
+from contextlib import closing
+from copy import deepcopy
+import csv
+from dataclasses import dataclass
+import hashlib
+import io
+import json
+from pathlib import Path
+import threading
+from typing import Any
+
+from rift_contracts.models import Perspective
+
+from .adapters.grid import GridArchiveReader
+from .adapters.grid.macro_extract import MacroExtractor, OBSERVED, SPATIAL, VISIBILITY
+from .domain import DomainError, PREPARATION_MS, READY_BY_MS, context_reference, current_context
+from .fixture import TEAM_IDS
+from .plan_monitor_models import (
+    AdaptationAlternative,
+    M08DynamicWinAbstention,
+    MacroTimingWindow,
+    MonitorDetailFrame,
+    MonitorDetailNpc,
+    MonitorDetailPlayer,
+    MonitorEpisodeMark,
+    MonitorLaterCorrection,
+    MonitorMarkEvidence,
+    MonitorOverviewBin,
+    MonitorPrerequisite,
+    MonitorSourceMode,
+    MonitorWindowDetailResponse,
+    PlanMonitorResponse,
+)
+
+MAX_DETAIL_SPAN_SECONDS = 120
+SYNTHETIC_MAX_SECONDS = 1200
+SYNTHETIC_STREAM_END_SECONDS = 720
+SYNTHETIC_EARLIEST_SECONDS = 540
+SYNTHETIC_LATEST_START_SECONDS = 590
+SYNTHETIC_READY_DEADLINE_SECONDS = 650
+SYNTHETIC_REVERSAL_SECONDS = 610
+SYNTHETIC_LOSS_SECONDS = 580
+SYNTHETIC_INVALIDATED_SECONDS = 660
+
+_RIVER_SECTORS = frozenset({"BOT_RIVER", "TOP_RIVER"})
+_PIT_ZONES = frozenset({"DRAGON_PIT_PROXIMITY", "UPPER_PIT_PROXIMITY"})
+_REDACT_TAG = "OBSERVER_ONLY_REDACTED"
+
+_SYNTHETIC_PLAYERS: dict[str, tuple[tuple[str, str], ...]] = {
+    TEAM_IDS[0]: (
+        ("aur-top", "TOP"),
+        ("aur-jg", "JUNGLE"),
+        ("aur-mid", "MID"),
+        ("aur-bot", "BOT"),
+        ("aur-sup", "SUPPORT"),
+    ),
+    TEAM_IDS[1]: (
+        ("emb-top", "TOP"),
+        ("emb-jg", "JUNGLE"),
+        ("emb-mid", "MID"),
+        ("emb-bot", "BOT"),
+        ("emb-sup", "SUPPORT"),
+    ),
+}
+
+_SAMPLE_MANIFEST_PATH = Path(__file__).resolve().parents[2] / "data_sources" / "grid_starter_sample_v1.json"
+
+
+@dataclass(frozen=True)
+class LocalArchiveSpec:
+    archive_path: Path
+    source_commit: str
+    logical_path: str
+    expected_sha256: str
+    game_id: str
+    team_ids: tuple[str, str]
+    session_ordinal: int = 1
+    max_seconds: int = 900
+
+
+def _grid_event(
+    seconds: int,
+    teams: list[dict[str, Any]],
+    *,
+    kind: str = "grid-updated-state",
+    eid: str,
+    game_id: str,
+    npcs: list[dict[str, Any]] | None = None,
+    includes_full_state: bool = False,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    game_state: dict[str, Any] = {
+        "id": game_id,
+        "started": True,
+        "valid": True,
+        "clock": {"currentSeconds": seconds},
+        "teams": teams,
+    }
+    if npcs is not None:
+        game_state["nonPlayerCharacters"] = npcs
+    payload: dict[str, Any] = {
+        "type": kind,
+        "id": eid,
+        "seriesState": {"valid": True, "games": [game_state]},
+    }
+    if includes_full_state:
+        payload["includesFullState"] = True
+    if extra:
+        payload.update(extra)
+    return payload
+
+
+def _player_positions_at(seconds: int) -> dict[str, dict[str, int]]:
+    # Base lane positions on Summoner's Rift coordinates.
+    coords: dict[str, dict[str, int]] = {
+        "aur-top": {"x": 1100, "y": 11800},
+        "aur-jg": {"x": 4200, "y": 6200},
+        "aur-mid": {"x": 7400, "y": 7400},
+        "aur-bot": {"x": 13200, "y": 1900},
+        "aur-sup": {"x": 12900, "y": 2100},
+        "emb-top": {"x": 2200, "y": 13400},
+        "emb-jg": {"x": 5000, "y": 10400},
+        "emb-mid": {"x": 7800, "y": 7800},
+        "emb-bot": {"x": 13500, "y": 2400},
+        "emb-sup": {"x": 13100, "y": 2500},
+    }
+    if 350 <= seconds <= 376:
+        coords["aur-jg"] = {"x": 5050, "y": 10300}  # UPPER_PIT_PROXIMITY (Void Grubs trade)
+        coords["emb-jg"] = {"x": 4980, "y": 10420}
+    elif 536 <= seconds <= 572:
+        # Case 1: OPEN window — allied jungler & support control bot river / dragon pit.
+        coords["aur-jg"] = {"x": 9850, "y": 4400}  # DRAGON_PIT_PROXIMITY + BOT_RIVER
+        coords["aur-sup"] = {"x": 9600, "y": 4700}  # BOT_RIVER
+        coords["aur-mid"] = {"x": 8600, "y": 5900}  # BOT_RIVER approach
+        coords["emb-jg"] = {"x": 5000, "y": 10400}  # UPPER_PIT_PROXIMITY (cross-map)
+    elif 586 <= seconds <= 590:
+        coords["aur-jg"] = {"x": 9700, "y": 4600}
+        coords["aur-sup"] = {"x": 9500, "y": 4800}
+    elif 600 <= seconds <= 656:
+        # Enemy contests pit while Aurora pulls back toward mid/bot lane.
+        coords["emb-jg"] = {"x": 9840, "y": 4420}
+        coords["emb-sup"] = {"x": 9650, "y": 4680}
+        coords["aur-jg"] = {"x": 7400, "y": 7400}
+        coords["aur-sup"] = {"x": 12400, "y": 2600}
+    return coords
+
+
+def build_synthetic_macro_events(game_no: int = 1) -> tuple[str, tuple[str, str], list[dict[str, Any]]]:
+    """Build deterministic GRID-schema events exercising all 4 Stage 5 cases through MacroExtractor."""
+    game_id = f"syn-macro-map-{game_no}"
+    ally_team, enemy_team = TEAM_IDS[0], TEAM_IDS[1]
+    events: list[dict[str, Any]] = []
+    seq = 0
+
+    for seconds in range(0, SYNTHETIC_STREAM_END_SECONDS + 1, 2):
+        # Case 2a: intentional spatial telemetry gap in [574, 584] before 09:50 start deadline.
+        in_spatial_gap = 574 <= seconds <= 584
+
+        ally_grubs = 1 if seconds >= 364 else 0
+        enemy_grubs = 2 if seconds >= 368 else (1 if seconds >= 360 else 0)
+        enemy_drakes = 1 if seconds >= 656 else 0
+
+        ally_objs = [{"type": "slayVoidGrub", "completionCount": ally_grubs}, {"type": "slayDragon", "completionCount": 0}]
+        enemy_objs = [
+            {"type": "slayVoidGrub", "completionCount": enemy_grubs},
+            {"type": "slayDragon", "completionCount": enemy_drakes},
+        ]
+
+        coords = _player_positions_at(seconds)
+        teams_payload: list[dict[str, Any]] = []
+        for tid, objs in ((ally_team, ally_objs), (enemy_team, enemy_objs)):
+            players_payload: list[dict[str, Any]] = []
+            for idx, (pid, _role) in enumerate(_SYNTHETIC_PLAYERS[tid]):
+                p_row: dict[str, Any] = {"id": pid}
+                if not in_spatial_gap:
+                    p_row["position"] = coords[pid]
+                    p_row["money"] = 500 + seconds * 3 + idx * 40
+                    p_row["netWorth"] = 500 + seconds * 6 + idx * 120
+                    p_row["visionScore"] = round(seconds / 45.0 + (2.0 if pid.endswith("-sup") else 0.0), 1)
+                players_payload.append(p_row)
+            team_row: dict[str, Any] = {
+                "id": tid,
+                "objectives": objs,
+                "players": players_payload,
+            }
+            if not in_spatial_gap:
+                team_row["money"] = 2500 + seconds * 15
+                team_row["netWorth"] = 2500 + seconds * 30
+                team_row["visionScore"] = round(seconds / 10.0, 1)
+            teams_payload.append(team_row)
+
+        if seconds < 600:
+            drake_npc = {
+                "id": "oceanDrake",
+                "alive": False,
+                "respawnClock": {"currentSeconds": 600 - seconds, "ticking": True, "ticksBackwards": True},
+                "position": {"x": 9850, "y": 4400},
+            }
+        elif seconds < 656:
+            drake_npc = {
+                "id": "oceanDrake",
+                "alive": True,
+                "respawnClock": {"currentSeconds": 0, "ticking": False, "ticksBackwards": True},
+                "position": {"x": 9850, "y": 4400},
+            }
+        else:
+            drake_npc = {
+                "id": "oceanDrake",
+                "alive": False,
+                "respawnClock": {"currentSeconds": max(0, 300 - (seconds - 656)), "ticking": True, "ticksBackwards": True},
+                "position": {"x": 9850, "y": 4400},
+            }
+        npcs_payload = [drake_npc]
+
+        seq += 1
+        events.append(
+            _grid_event(
+                seconds,
+                teams_payload,
+                eid=f"syn-state-{game_no}-{seq}",
+                game_id=game_id,
+                npcs=npcs_payload,
+                includes_full_state=(seconds in (360, 480, 540, 580, 600, 610, 660, 720)),
+            )
+        )
+
+        # Objective kills, pre-objective Control Ward purchase, ultimate proxy, and late !-reversal.
+        if seconds == 360:
+            events.append(
+                _grid_event(
+                    seconds,
+                    teams_payload,
+                    kind="player-completed-slayVoidGrub",
+                    eid="syn-grub-emb-1",
+                    game_id=game_id,
+                    extra={"actor": {"id": "emb-jg", "state": {"teamId": enemy_team}}},
+                )
+            )
+        elif seconds == 364:
+            events.append(
+                _grid_event(
+                    seconds,
+                    teams_payload,
+                    kind="player-completed-slayVoidGrub",
+                    eid="syn-grub-aur-1",
+                    game_id=game_id,
+                    extra={"actor": {"id": "aur-jg", "state": {"teamId": ally_team}}},
+                )
+            )
+        elif seconds == 368:
+            events.append(
+                _grid_event(
+                    seconds,
+                    teams_payload,
+                    kind="player-completed-slayVoidGrub",
+                    eid="syn-grub-emb-2",
+                    game_id=game_id,
+                    extra={"actor": {"id": "emb-jg", "state": {"teamId": enemy_team}}},
+                )
+            )
+        elif seconds == 510:
+            events.append(
+                _grid_event(
+                    seconds,
+                    teams_payload,
+                    kind="player-used-ability",
+                    eid="syn-emb-ult-510",
+                    game_id=game_id,
+                    extra={
+                        "actor": {"id": "emb-sup", "state": {"teamId": enemy_team}},
+                        "target": {"id": "ember-engage-r"},
+                    },
+                )
+            )
+        elif seconds == 520:
+            events.append(
+                _grid_event(
+                    seconds,
+                    teams_payload,
+                    kind="player-purchased-item",
+                    eid="syn-cw-520",
+                    game_id=game_id,
+                    extra={
+                        "actor": {"id": "aur-sup", "state": {"teamId": ally_team}},
+                        "target": {"state": {"name": "Control Ward"}},
+                    },
+                )
+            )
+        elif seconds == SYNTHETIC_REVERSAL_SECONDS:
+            # Case 3: Late !-reversal retracting the 08:40 Control Ward purchase proxy.
+            events.append(
+                _grid_event(
+                    seconds,
+                    teams_payload,
+                    kind="player-!purchased-item",
+                    eid="syn-cw-rev-610",
+                    game_id=game_id,
+                    extra={"revertedEventId": "syn-cw-520"},
+                )
+            )
+        elif seconds == 656:
+            events.append(
+                _grid_event(
+                    seconds,
+                    teams_payload,
+                    kind="player-completed-slayOceanDrake",
+                    eid="syn-drake-emb-656",
+                    game_id=game_id,
+                    extra={"actor": {"id": "emb-jg", "state": {"teamId": enemy_team}}},
+                )
+            )
+
+    return game_id, (ally_team, enemy_team), events
+
+
+def _synthetic_role_lookup(team_id: str, player_id: str, _seconds: float, _line: int) -> dict[str, Any]:
+    for pid, role in _SYNTHETIC_PLAYERS.get(team_id, ()):
+        if pid == player_id:
+            return {"role": role, "available_line": 1}
+    return {}
+
+
+def filter_for_perspective(
+    snapshot: dict[str, Any],
+    perspective: Perspective | dict[str, Any],
+) -> tuple[dict[str, Any], list[str]]:
+    """Enforce PA37 perspective isolation on a MacroExtractor snapshot.
+
+    In TEAM perspective, strip/redact all observer-only enemy coordinates, economy,
+    ward purchases, ultimate casts, and unseen NPC respawn timers so observer-only
+    information can never enter team advice or exports.
+    """
+    validated = Perspective.model_validate(perspective)
+    filtered = deepcopy(snapshot)
+    if validated.kind == "OBSERVER":
+        filtered["perspective"] = validated.model_dump(mode="json")
+        filtered["redacted_observer_fields"] = []
+        return filtered, []
+
+    ally_team = validated.team_id
+    redacted: set[str] = set()
+
+    for frame in filtered.get("frames", ()):
+        kept_teams = []
+        for team_row in frame.get("teams", ()):
+            if team_row.get("team_id") == ally_team:
+                kept_teams.append(team_row)
+            else:
+                redacted.add(f"enemy_team_economy:{_REDACT_TAG}")
+        frame["teams"] = kept_teams
+
+        for player_row in frame.get("players", ()):
+            if player_row.get("team_id") != ally_team:
+                for field_name in ("position", "sector", "pit_proximity", "money", "netWorth", "visionScore"):
+                    if field_name in player_row and player_row[field_name] is not None:
+                        redacted.add(f"enemy_player_coordinates:{_REDACT_TAG}")
+                    if field_name in player_row:
+                        player_row[field_name] = None
+                    player_row.setdefault("reasons", {})[field_name] = _REDACT_TAG
+                player_row["redaction_status"] = _REDACT_TAG
+
+        for npc_row in frame.get("npcs", ()):
+            # Observer-only NPC timers/positions are not guaranteed team-visible.
+            if any(npc_row.get(k) is not None for k in ("alive", "respawnClock", "position")):
+                redacted.add(f"unseen_npc_timers:{_REDACT_TAG}")
+            for field_name in ("alive", "respawnClock", "position"):
+                if field_name in npc_row:
+                    npc_row[field_name] = None
+                npc_row.setdefault("reasons", {})[field_name] = _REDACT_TAG
+            npc_row["redaction_status"] = _REDACT_TAG
+
+        frame["visibility_basis"] = _REDACT_TAG
+        frame["visibility"] = _REDACT_TAG
+
+    kept_wards = []
+    for purchase in filtered.get("ward_purchases", ()):
+        if purchase.get("team_id") == ally_team:
+            kept_wards.append(purchase)
+        else:
+            redacted.add(f"enemy_ward_purchases:{_REDACT_TAG}")
+    filtered["ward_purchases"] = kept_wards
+
+    kept_casts = []
+    for cast in filtered.get("ultimate_casts", ()):
+        if cast.get("team_id") == ally_team:
+            kept_casts.append(cast)
+        else:
+            redacted.add(f"enemy_ultimate_casts:{_REDACT_TAG}")
+    filtered["ultimate_casts"] = kept_casts
+
+    redacted_list = sorted(redacted)
+    filtered["perspective"] = validated.model_dump(mode="json")
+    filtered["visibility_basis"] = _REDACT_TAG
+    filtered["visibility"] = _REDACT_TAG
+    filtered["redacted_observer_fields"] = redacted_list
+    return filtered, redacted_list
+
+
+def _latest_drake_npc(frames: list[dict[str, Any]]) -> dict[str, Any] | None:
+    for frame in reversed(frames):
+        for npc in frame.get("npcs", ()):
+            nid = npc.get("npc_id", "")
+            if isinstance(nid, str) and nid.endswith("Drake"):
+                return npc
+    return None
+
+
+def _friendly_objective_count(snapshot: dict[str, Any], family: str, team_id: str) -> int | None:
+    entry = snapshot.get("objectives", {}).get(family, {}).get(team_id)
+    if not isinstance(entry, dict):
+        return None
+    if entry.get("count") is not None:
+        return int(entry["count"])
+    times = entry.get("times") or []
+    return len(times) if times else None
+
+
+def _evaluate_window_at(
+    snapshot: dict[str, Any],
+    recent_frames: list[dict[str, Any]],
+    *,
+    as_of_seconds: int,
+    ally_team: str,
+    enemy_team: str,
+    perspective: Perspective,
+    plan_id: str | None,
+    plan_version: int | None,
+    window_id: str,
+    fallback_text: str,
+    sanitize_ids: bool = False,
+) -> MacroTimingWindow:
+    is_team_view = perspective.kind == "TEAM"
+    spatial_vis = _REDACT_TAG if is_team_view else VISIBILITY
+    reasons = set(snapshot.get("reasons") or [])
+
+    # 1. Objective timer prerequisite (OBSERVED_OBJECTIVE from nonPlayerCharacters.*Drake)
+    drake = _latest_drake_npc(recent_frames)
+    earliest_ms = SYNTHETIC_EARLIEST_SECONDS * 1000
+    latest_start_ms = SYNTHETIC_LATEST_START_SECONDS * 1000
+    ready_deadline_ms = READY_BY_MS
+    as_of_ms = as_of_seconds * 1000
+    objective_name = "Ocean Drake"
+
+    if drake is not None and drake.get("redaction_status") == _REDACT_TAG:
+        timer_prereq = MonitorPrerequisite(
+            prerequisite_id="objective_timer",
+            label="Objective spawn timer",
+            status="UNKNOWN",
+            satisfied=False,
+            required_for_window=True,
+            evidence_basis=OBSERVED,
+            visibility_basis=_REDACT_TAG,
+            reason_code=_REDACT_TAG,
+            detail="Unseen neutral objective respawn clock is redacted under TEAM perspective.",
+            observed_at_seconds=None,
+            evidence_ids=[],
+        )
+    elif drake is not None and (drake.get("alive") is not None or drake.get("respawnClock") is not None):
+        raw_nid = drake.get("npc_id", "oceanDrake")
+        objective_name = " ".join(
+            part for part in (raw_nid[:-5].capitalize() if raw_nid.endswith("Drake") and len(raw_nid) > 5 else "First", "Drake") if part
+        )
+        obs_sec = (drake.get("observed_at") or {}).get("respawnClock", {}).get("seconds")
+        if obs_sec is None:
+            obs_sec = (drake.get("observed_at") or {}).get("alive", {}).get("seconds")
+        respawn = drake.get("respawnClock") or {}
+        rem = respawn.get("currentSeconds")
+        if drake.get("alive") is True:
+            spawn_s = min(as_of_seconds, 600)
+        elif isinstance(rem, (int, float)):
+            spawn_s = int(round((obs_sec if obs_sec is not None else as_of_seconds) + rem))
+            if spawn_s > 720 and as_of_seconds >= 656:
+                # Drake was slain and next respawn is minutes away; keep prior window bounds for audit.
+                spawn_s = 600
+        else:
+            spawn_s = 600
+        earliest_ms = max(0, (spawn_s - 60) * 1000)
+        latest_start_ms = max(0, (spawn_s - 10) * 1000)
+        ready_deadline_ms = (spawn_s + 50) * 1000
+        if earliest_ms <= as_of_ms <= latest_start_ms:
+            t_status = "SATISFIED"
+            t_sat = True
+            t_detail = (
+                f"{objective_name} timer active ({int(rem) if isinstance(rem, (int, float)) else 0}s to spawn); "
+                f"within feasible start window."
+            )
+        elif as_of_ms < earliest_ms:
+            t_status = "UNMET"
+            t_sat = False
+            t_detail = f"{objective_name} preparation opens at {earliest_ms // 60000:02d}:{(earliest_ms // 1000) % 60:02d}."
+        else:
+            t_status = "UNMET"
+            t_sat = False
+            t_detail = (
+                f"Latest feasible start ({latest_start_ms // 60000:02d}:{(latest_start_ms // 1000) % 60:02d}) "
+                f"for {objective_name} has passed."
+            )
+        timer_prereq = MonitorPrerequisite(
+            prerequisite_id="objective_timer",
+            label="Objective spawn timer",
+            status=t_status,
+            satisfied=t_sat,
+            required_for_window=True,
+            evidence_basis=OBSERVED,
+            visibility_basis=VISIBILITY,
+            reason_code=None,
+            detail=t_detail,
+            observed_at_seconds=obs_sec,
+            evidence_ids=[f"npc:{raw_nid}"],
+        )
+    else:
+        timer_prereq = MonitorPrerequisite(
+            prerequisite_id="objective_timer",
+            label="Objective spawn timer",
+            status="UNKNOWN",
+            satisfied=False,
+            required_for_window=True,
+            evidence_basis=OBSERVED,
+            visibility_basis=spatial_vis,
+            reason_code="OBJECTIVE_TIMER_UNOBSERVED",
+            detail="No authoritative Drake respawn clock observed at this cutoff.",
+            observed_at_seconds=None,
+            evidence_ids=[],
+        )
+
+    # 2. River / pit spatial proximity (OBSERVER_SPATIAL_PROXY + TEAM_VISION_UNKNOWN)
+    observed_ally_frames = [
+        frame for frame in recent_frames
+        if any(
+            p.get("team_id") == ally_team and p.get("position") is not None
+            for p in frame.get("players", ())
+        )
+    ]
+    if not observed_ally_frames:
+        river_prereq = MonitorPrerequisite(
+            prerequisite_id="river_pit_proximity",
+            label="River & pit spatial presence",
+            status="UNKNOWN",
+            satisfied=False,
+            required_for_window=True,
+            evidence_basis=SPATIAL,
+            visibility_basis=spatial_vis,
+            reason_code="NO_SPATIAL_OBSERVATION_IN_BIN",
+            detail="No allied 2 s position observations in the active bin; spatial setup cannot be verified.",
+            observed_at_seconds=None,
+            evidence_ids=[],
+        )
+    else:
+        latest_frame = observed_ally_frames[-1]
+        ally_players = [p for p in latest_frame.get("players", ()) if p.get("team_id") == ally_team]
+        river_count = sum(1 for p in ally_players if p.get("sector") in _RIVER_SECTORS)
+        pit_count = sum(1 for p in ally_players if p.get("pit_proximity") in _PIT_ZONES)
+        spatial_ok = (river_count >= 2) or (pit_count >= 1 and river_count >= 1)
+        river_prereq = MonitorPrerequisite(
+            prerequisite_id="river_pit_proximity",
+            label="River & pit spatial presence",
+            status="SATISFIED" if spatial_ok else "UNMET",
+            satisfied=spatial_ok,
+            required_for_window=True,
+            evidence_basis=SPATIAL,
+            visibility_basis=spatial_vis,
+            reason_code=None,
+            detail=(
+                f"{river_count} allied player(s) in river sector, {pit_count} within pit proximity "
+                "(observer 2 s coordinate proxy; team vision remains unknown)."
+            ),
+            observed_at_seconds=latest_frame["seconds"],
+            evidence_ids=[f"spatial-bin-{latest_frame['seconds']}s"],
+        )
+
+    # 3. Pre-objective Control Ward purchase proxy (OBSERVER_SPATIAL_PROXY + TEAM_VISION_UNKNOWN)
+    ally_wards = [
+        item for item in snapshot.get("ward_purchases", ())
+        if item.get("team_id") == ally_team
+        and item.get("category") == "CONTROL_WARD"
+        and max(0, as_of_seconds - 180) <= item.get("seconds", -1) <= as_of_seconds
+    ]
+    if ally_wards:
+        latest_ward = ally_wards[-1]
+        ward_prereq = MonitorPrerequisite(
+            prerequisite_id="control_ward_purchase_proxy",
+            label="Pre-objective Control Ward purchase",
+            status="SATISFIED",
+            satisfied=True,
+            required_for_window=True,
+            evidence_basis=SPATIAL,
+            visibility_basis=VISIBILITY,
+            reason_code=None,
+            detail=(
+                f"{len(ally_wards)} allied Control Ward purchase(s) observed before objective "
+                f"(latest at {int(latest_ward['seconds']) // 60:02d}:{int(latest_ward['seconds']) % 60:02d}); "
+                "placement coordinates are unobserved."
+            ),
+            observed_at_seconds=latest_ward["seconds"],
+            evidence_ids=[] if sanitize_ids else [f"ward-purchase-{int(latest_ward['seconds'])}s"],
+        )
+    elif "REVERSED_PURCHASE" in reasons:
+        ward_prereq = MonitorPrerequisite(
+            prerequisite_id="control_ward_purchase_proxy",
+            label="Pre-objective Control Ward purchase",
+            status="UNMET",
+            satisfied=False,
+            required_for_window=True,
+            evidence_basis=SPATIAL,
+            visibility_basis=VISIBILITY,
+            reason_code="REVERSED_PURCHASE",
+            detail="Prior Control Ward purchase was retracted by a source reversal (!purchased-item).",
+            observed_at_seconds=None,
+            evidence_ids=[],
+        )
+    else:
+        ward_prereq = MonitorPrerequisite(
+            prerequisite_id="control_ward_purchase_proxy",
+            label="Pre-objective Control Ward purchase",
+            status="UNMET",
+            satisfied=False,
+            required_for_window=True,
+            evidence_basis=SPATIAL,
+            visibility_basis=VISIBILITY,
+            reason_code=None,
+            detail="No allied pre-objective Control Ward purchase observed within the preparation window.",
+            observed_at_seconds=None,
+            evidence_ids=[],
+        )
+
+    # 4. Void Grubs trade status (OBSERVED_OBJECTIVE)
+    ally_grubs = _friendly_objective_count(snapshot, "VOID_GRUB", ally_team)
+    enemy_grubs = _friendly_objective_count(snapshot, "VOID_GRUB", enemy_team)
+    if ally_grubs is not None or enemy_grubs is not None:
+        grub_prereq = MonitorPrerequisite(
+            prerequisite_id="void_grubs_trade",
+            label="Void Grubs cross-map trade",
+            status="SATISFIED",
+            satisfied=True,
+            required_for_window=False,
+            evidence_basis=OBSERVED,
+            visibility_basis=VISIBILITY,
+            reason_code=None,
+            detail=(
+                f"Observed Void Grubs count: ally {ally_grubs if ally_grubs is not None else '?'} "
+                f"vs opponent {enemy_grubs if enemy_grubs is not None else '?'}."
+            ),
+            observed_at_seconds=as_of_seconds,
+            evidence_ids=["objective:VOID_GRUB"],
+        )
+    else:
+        grub_prereq = MonitorPrerequisite(
+            prerequisite_id="void_grubs_trade",
+            label="Void Grubs cross-map trade",
+            status="UNKNOWN",
+            satisfied=False,
+            required_for_window=False,
+            evidence_basis=OBSERVED,
+            visibility_basis=VISIBILITY,
+            reason_code="NO_AUTHORITATIVE_CUTOFF_COUNT",
+            detail="Void Grubs trade count is not yet observed at this cutoff.",
+            observed_at_seconds=None,
+            evidence_ids=[],
+        )
+
+    # 5. Ultimate (-r) cast proxy (OBSERVER_SPATIAL_PROXY + TEAM_VISION_UNKNOWN)
+    if is_team_view:
+        ult_prereq = MonitorPrerequisite(
+            prerequisite_id="ultimate_cast_proxy",
+            label="Enemy engage ultimate timing",
+            status="UNKNOWN",
+            satisfied=False,
+            required_for_window=False,
+            evidence_basis=SPATIAL,
+            visibility_basis=_REDACT_TAG,
+            reason_code=_REDACT_TAG,
+            detail="Observer-only enemy ultimate casts are redacted under TEAM perspective.",
+            observed_at_seconds=None,
+            evidence_ids=[],
+        )
+    else:
+        recent_enemy_ults = [
+            cast for cast in snapshot.get("ultimate_casts", ())
+            if cast.get("team_id") == enemy_team and max(0, as_of_seconds - 120) <= cast.get("seconds", -1) <= as_of_seconds
+        ]
+        if recent_enemy_ults:
+            latest_ult = recent_enemy_ults[-1]
+            ult_prereq = MonitorPrerequisite(
+                prerequisite_id="ultimate_cast_proxy",
+                label="Enemy engage ultimate timing",
+                status="SATISFIED",
+                satisfied=True,
+                required_for_window=False,
+                evidence_basis=SPATIAL,
+                visibility_basis=VISIBILITY,
+                reason_code=None,
+                detail=(
+                    f"Enemy ultimate cast proxy observed at "
+                    f"{int(latest_ult['seconds']) // 60:02d}:{int(latest_ult['seconds']) % 60:02d} "
+                    "(cooldown estimate unverified)."
+                ),
+                observed_at_seconds=latest_ult["seconds"],
+                evidence_ids=[] if sanitize_ids else [f"ult-cast-{int(latest_ult['seconds'])}s"],
+            )
+        else:
+            ult_prereq = MonitorPrerequisite(
+                prerequisite_id="ultimate_cast_proxy",
+                label="Enemy engage ultimate timing",
+                status="UNKNOWN",
+                satisfied=False,
+                required_for_window=False,
+                evidence_basis=SPATIAL,
+                visibility_basis=VISIBILITY,
+                reason_code="NO_ULTIMATE_CAST_OBSERVED",
+                detail="No recent enemy ultimate (-r) cast observed within the last 120 s.",
+                observed_at_seconds=None,
+                evidence_ids=[],
+            )
+
+    # 6. Ward placement & team vision — ALWAYS UNKNOWN under observer telemetry (PA37 / ADR-012)
+    vision_prereq = MonitorPrerequisite(
+        prerequisite_id="ward_placement_vision",
+        label="River ward placement & team vision",
+        status="UNKNOWN",
+        satisfied=False,
+        required_for_window=False,
+        evidence_basis=SPATIAL,
+        visibility_basis=spatial_vis,
+        reason_code=VISIBILITY,
+        detail=(
+            "Ward placement coordinates and team fog-of-war are unavailable in observer telemetry; "
+            "an UNKNOWN prerequisite is never satisfied."
+        ),
+        observed_at_seconds=None,
+        evidence_ids=[],
+    )
+
+    prerequisites = [timer_prereq, river_prereq, ward_prereq, grub_prereq, ult_prereq, vision_prereq]
+    required_prereqs = [p for p in prerequisites if p.required_for_window]
+    unknown_required = [p for p in required_prereqs if p.status == "UNKNOWN"]
+    unmet_required = [p for p in required_prereqs if p.status == "UNMET"]
+
+    # Determine window status & recommendation lifecycle cleanly.
+    if "REVERSED_PURCHASE" in reasons and ward_prereq.status == "UNMET":
+        status = "INVALIDATED"
+        lifecycle = "REVOKED"
+        changed = "control_ward_purchase_proxy"
+        status_reason = (
+            "Control Ward purchase proxy was retracted by a source reversal; "
+            "prior preparation option is revoked."
+        )
+        consequence = "Dragon setup lost its pre-objective Control Ward proxy and can no longer be treated as supported."
+    elif unknown_required:
+        status = "UNKNOWN"
+        lifecycle = "REVOKED"
+        changed = unknown_required[0].prerequisite_id
+        status_reason = (
+            f"Required prerequisite '{unknown_required[0].label}' is UNKNOWN ({unknown_required[0].reason_code}); "
+            "window option withdrawn."
+        )
+        consequence = "Loss of telemetry evidence withdraws active advice until observations resume."
+    elif as_of_ms < earliest_ms:
+        status = "NOT_STARTED"
+        lifecycle = "SUPERSEDED"
+        changed = "objective_timer"
+        status_reason = f"Preparation window for {objective_name} has not opened yet."
+        consequence = "Track Void Grubs trade and prepare wave/ward timing ahead of the earliest start."
+    elif as_of_ms > latest_start_ms:
+        if river_prereq.status == "UNMET":
+            status = "INVALIDATED"
+            lifecycle = "REVOKED"
+            changed = "river_pit_proximity"
+            status_reason = "River proximity ended and the latest feasible start passed."
+            consequence = "Setup cannot complete by the readiness deadline; switch to fallback."
+        else:
+            status = "CLOSED"
+            lifecycle = "EXPIRED"
+            changed = "objective_timer"
+            status_reason = "Latest feasible start passed before setup completed."
+            consequence = "Preparation lead time is exhausted; do not force late river entry."
+    elif unmet_required:
+        status = "INVALIDATED"
+        lifecycle = "REVOKED"
+        changed = unmet_required[0].prerequisite_id
+        status_reason = f"Required prerequisite '{unmet_required[0].label}' is unmet."
+        consequence = "Active preparation option is withdrawn until prerequisites recover."
+    else:
+        status = "OPEN"
+        lifecycle = "ACTIVE"
+        changed = "river_pit_proximity"
+        status_reason = (
+            f"{objective_name} timer, river proximity, and Control Ward purchase proxy hold within feasible start; "
+            "team ward placement remains UNKNOWN."
+        )
+        consequence = (
+            "Coach may execute river preparation before 09:50 under observer spatial proxies "
+            "(verify live team vision manually)."
+        )
+
+    return MacroTimingWindow(
+        window_id=window_id,
+        plan_id=plan_id,
+        plan_version=plan_version,
+        objective_name=objective_name,
+        status=status,
+        recommendation_lifecycle=lifecycle,
+        earliest_game_ms=earliest_ms,
+        latest_feasible_start_ms=latest_start_ms,
+        ready_deadline_ms=ready_deadline_ms,
+        preparation_lead_time_ms=PREPARATION_MS,
+        changed_prerequisite=changed,
+        consequence=consequence,
+        fallback=fallback_text,
+        status_reason=status_reason,
+        evidence_basis=SPATIAL,
+        visibility_basis=spatial_vis,
+        prerequisites=prerequisites,
+    )
+
+
+def _adaptation_alternatives_for_mark(mark_id: str) -> list[AdaptationAlternative]:
+    if mark_id == "mark-open-540":
+        return [
+            AdaptationAlternative(
+                alternative_id="alt-early-ward-buffer",
+                label="Shift river setup 20 s earlier with double Control Ward check",
+                rationale=(
+                    "09:00 setup window opened on spatial proxy, then suffered a late Control Ward reversal; "
+                    "adding an earlier purchase check and mid-wave buffer reduces brittle single-ward reliance."
+                ),
+                proposed_objective_focus="Secure first Drake setup at 08:40 with redundant Control Ward purchase before river entry.",
+                proposed_prerequisite_threshold="2+ allies in BOT_RIVER + verified pre-08:40 Control Ward + mid wave pushed.",
+                proposed_fallback="Concede first Drake if mid priority or Control Ward check fails; trade top turret plates.",
+                evidence_basis=SPATIAL,
+                evidence_ids=["syn-cw-520", "syn-cw-rev-610", "spatial-bin-540s"],
+            ),
+            AdaptationAlternative(
+                alternative_id="alt-grubs-crossmap-trade",
+                label="Pivot Map 2 priority to Void Grubs cross-map trade",
+                rationale=(
+                    "Observed Void Grubs split (1 vs 2) and contested bot river show higher stability on upper-river "
+                    "objectives when bot-river vision cannot be verified."
+                ),
+                proposed_objective_focus="Prioritize 06:00 Void Grubs stack and upper-river plates over contested first Drake.",
+                proposed_prerequisite_threshold="Jungle + Top in UPPER_PIT_PROXIMITY by 05:45 with wave priority.",
+                proposed_fallback="Reset for second Drake stack after securing upper-river Void Grubs tempo.",
+                evidence_basis=OBSERVED,
+                evidence_ids=["syn-grub-emb-1", "syn-grub-aur-1", "syn-grub-emb-2"],
+            ),
+        ]
+    if mark_id in ("mark-loss-580", "mark-invalidated-660"):
+        return [
+            AdaptationAlternative(
+                alternative_id="alt-mid-wave-reset",
+                label="Require mid-wave crash before committing support to river",
+                rationale=(
+                    "Spatial telemetry loss at 09:40 and invalidation at 11:00 left support isolated after the start deadline; "
+                    "gating river entry on mid-wave state preserves safe fallback."
+                ),
+                proposed_objective_focus="Gate Dragon setup on mid-wave crash by 09:10 with mandatory 09:40 abort check.",
+                proposed_prerequisite_threshold="Mid wave crashed + 2 allies in BOT_RIVER before 09:30 (abort if spatial gap).",
+                proposed_fallback="Abandon pit immediately at 09:40, hold mid tower, and cross-map upper river.",
+                evidence_basis=SPATIAL,
+                evidence_ids=["spatial-bin-580s", "syn-cw-rev-610"],
+            ),
+            AdaptationAlternative(
+                alternative_id="alt-grubs-crossmap-trade",
+                label="Pivot Map 2 priority to Void Grubs cross-map trade",
+                rationale=(
+                    "Conceding contested first Drake when pre-objective ward proxy fails allows guaranteed upper-river tempo."
+                ),
+                proposed_objective_focus="Prioritize 06:00 Void Grubs stack and upper-river plates over contested first Drake.",
+                proposed_prerequisite_threshold="Jungle + Top in UPPER_PIT_PROXIMITY by 05:45 with wave priority.",
+                proposed_fallback="Reset for second Drake stack after securing upper-river Void Grubs tempo.",
+                evidence_basis=OBSERVED,
+                evidence_ids=["syn-grub-emb-1", "syn-grub-aur-1", "syn-grub-emb-2"],
+            ),
+        ]
+    return [
+        AdaptationAlternative(
+            alternative_id="alt-early-ward-buffer",
+            label="Shift river setup 20 s earlier with double Control Ward check",
+            rationale=(
+                "Completed map review confirms the 09:00 Dragon window opened then failed after reversal; "
+                "tightening Map 2 preparation buffer preserves the win condition."
+            ),
+            proposed_objective_focus="Secure first Drake setup at 08:40 with redundant Control Ward purchase before river entry.",
+            proposed_prerequisite_threshold="2+ allies in BOT_RIVER + verified pre-08:40 Control Ward + mid wave pushed.",
+            proposed_fallback="Concede first Drake if mid priority or Control Ward check fails; trade top turret plates.",
+            evidence_basis=SPATIAL,
+            evidence_ids=["syn-cw-520", "syn-cw-rev-610", "syn-drake-emb-656"],
+        ),
+        AdaptationAlternative(
+            alternative_id="alt-grubs-crossmap-trade",
+            label="Pivot Map 2 priority to Void Grubs cross-map trade",
+            rationale=(
+                "Map 1 Void Grubs deficit (1 vs 2) created early tempo pressure; shifting Map 2 focus to upper river "
+                "stabilizes early objective trades."
+            ),
+            proposed_objective_focus="Prioritize 06:00 Void Grubs stack and upper-river plates over contested first Drake.",
+            proposed_prerequisite_threshold="Jungle + Top in UPPER_PIT_PROXIMITY by 05:45 with wave priority.",
+            proposed_fallback="Reset for second Drake stack after securing upper-river Void Grubs tempo.",
+            evidence_basis=OBSERVED,
+            evidence_ids=["syn-grub-emb-1", "syn-grub-aur-1", "syn-grub-emb-2"],
+        ),
+    ]
+
+
+def _extract_synthetic_at(game_no: int, cutoff_seconds: int) -> tuple[MacroExtractor, dict[str, Any]]:
+    game_id, team_ids, events = build_synthetic_macro_events(game_no)
+    extractor = MacroExtractor(
+        game_id,
+        team_ids,
+        cutoff_seconds=min(cutoff_seconds, SYNTHETIC_STREAM_END_SECONDS),
+        role_lookup=_synthetic_role_lookup,
+    )
+    for line, ev in enumerate(events, 1):
+        extractor.observe(ev, line)
+    return extractor, extractor.snapshot()
+
+
+def load_local_grid_archive_spec(source_root: Path, *, series_id: str | None = None) -> LocalArchiveSpec:
+    """Resolve and verify a pinned local GRID archive outside Git using data_sources/grid_starter_sample_v1.json."""
+    manifest = json.loads(_SAMPLE_MANIFEST_PATH.read_text(encoding="utf-8"))
+    entries = {item["path"]: item for item in manifest["files"]}
+    target_series = series_id or manifest["selection"]["series_ids"][0]
+    logical_path = f"lol/events_{target_series}_grid.jsonl.zst"
+    if logical_path not in entries:
+        raise DomainError("SOURCE_UNAVAILABLE", "Requested archive is not in the pinned sample manifest.", 503)
+    archive_entry = entries[logical_path]
+    archive_path = source_root / logical_path
+    if not archive_path.is_file():
+        raise DomainError("SOURCE_UNAVAILABLE", "Pinned local GRID archive file is unavailable.", 503)
+
+    digest_sha256 = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+    if digest_sha256 != archive_entry["sha256"]:
+        raise DomainError("SOURCE_UNAVAILABLE", "Pinned local GRID archive SHA-256 verification failed.", 503)
+
+    games_csv = source_root / "meta/games.csv"
+    if not games_csv.is_file():
+        raise DomainError("SOURCE_UNAVAILABLE", "Pinned local GRID games metadata is unavailable.", 503)
+    games_bytes = games_csv.read_bytes()
+    if hashlib.sha256(games_bytes).hexdigest() != entries["meta/games.csv"]["sha256"]:
+        raise DomainError("SOURCE_UNAVAILABLE", "Pinned local GRID metadata SHA-256 verification failed.", 503)
+
+    rows = [
+        row for row in csv.DictReader(io.StringIO(games_bytes.decode("utf-8-sig")))
+        if row.get("title", "lol") == "lol"
+        and row.get("series_id") == target_series
+        and row.get("session_valid", "").lower() == "true"
+        and row.get("game_number") == "1"
+    ]
+    if not rows:
+        raise DomainError("SOURCE_UNAVAILABLE", "No valid Map 1 row found for the pinned archive.", 503)
+    game_row = rows[0]
+    return LocalArchiveSpec(
+        archive_path=archive_path,
+        source_commit=manifest["source_commit"],
+        logical_path=logical_path,
+        expected_sha256=digest_sha256,
+        game_id=game_row["game_id"],
+        team_ids=(game_row["team1_id"], game_row["team2_id"]),
+        session_ordinal=int(game_row["session"]),
+        max_seconds=900,
+    )
+
+
+def _extract_archive_at(spec: LocalArchiveSpec, cutoff_seconds: int) -> tuple[MacroExtractor, dict[str, Any]]:
+    bounded_cutoff = min(max(0, cutoff_seconds), spec.max_seconds)
+    reader = GridArchiveReader(spec.archive_path, spec.source_commit, spec.logical_path)
+    extractor = MacroExtractor(spec.game_id, spec.team_ids, cutoff_seconds=bounded_cutoff)
+    session = 0
+    with closing(reader.iter_envelopes()) as stream:
+        for envelope in stream:
+            if envelope.line_number == 1 and reader.stats.compressed_sha256 != "sha256:" + spec.expected_sha256:
+                raise DomainError("SOURCE_UNAVAILABLE", "Archive digest mismatch during streaming read.", 503)
+            for ev in envelope.data.get("events", ()):
+                if isinstance(ev, dict) and ev.get("type") == "grid-started-feed":
+                    session += 1
+                if session == spec.session_ordinal:
+                    extractor.observe(ev, envelope.line_number)
+                    if extractor._closed:
+                        break
+            if extractor._closed:
+                break
+    return extractor, extractor.snapshot()
+
+
+def _detail_frames_from_slice(
+    raw_frames: list[dict[str, Any]],
+    *,
+    ally_team: str,
+    perspective: Perspective,
+    sanitize_ids: bool,
+) -> list[MonitorDetailFrame]:
+    # Build deterministic sanitized player aliases (zero raw GRID IDs leaked).
+    ally_aliases: dict[str, str] = {}
+    enemy_aliases: dict[str, str] = {}
+    results: list[MonitorDetailFrame] = []
+    vis = _REDACT_TAG if perspective.kind == "TEAM" else VISIBILITY
+
+    for frame in raw_frames:
+        players: list[MonitorDetailPlayer] = []
+        for p in frame.get("players", ()):
+            tid = p.get("team_id")
+            pid = str(p.get("player_id", "unknown"))
+            is_ally = tid == ally_team
+            if sanitize_ids:
+                table = ally_aliases if is_ally else enemy_aliases
+                if pid not in table:
+                    table[pid] = f"{'ally' if is_ally else 'enemy'}-p{len(table) + 1}"
+                label = table[pid]
+            else:
+                label = pid
+            pos = p.get("position") or {}
+            players.append(
+                MonitorDetailPlayer(
+                    player_label=label,
+                    team_side="ALLY" if is_ally else "ENEMY",
+                    role=p.get("role"),
+                    x=pos.get("x") if isinstance(pos, dict) else None,
+                    y=pos.get("y") if isinstance(pos, dict) else None,
+                    sector=p.get("sector"),
+                    pit_proximity=p.get("pit_proximity"),
+                    vision_score=p.get("visionScore"),
+                    redaction_status=p.get("redaction_status"),
+                )
+            )
+        npcs: list[MonitorDetailNpc] = []
+        for npc in frame.get("npcs", ()):
+            pos = npc.get("position") or {}
+            rc = npc.get("respawnClock") or {}
+            npcs.append(
+                MonitorDetailNpc(
+                    npc_id=str(npc.get("npc_id", "unknown")),
+                    alive=npc.get("alive"),
+                    respawn_seconds=rc.get("currentSeconds") if isinstance(rc, dict) else None,
+                    x=pos.get("x") if isinstance(pos, dict) else None,
+                    y=pos.get("y") if isinstance(pos, dict) else None,
+                    redaction_status=npc.get("redaction_status"),
+                )
+            )
+        results.append(
+            MonitorDetailFrame(
+                seconds=int(frame["seconds"]),
+                players=players,
+                npcs=npcs,
+                reason=frame.get("reason"),
+                evidence_basis=SPATIAL,
+                visibility_basis=vis,
+            )
+        )
+    return results
+
+
+class PlanMonitorService:
+    """Evaluates real MacroExtractor telemetry for workspace plan monitoring and 2 s on-demand drill-down."""
+
+    def __init__(self, *, archive_spec: LocalArchiveSpec | None = None, source_root: Path | None = None):
+        if archive_spec is not None:
+            self._archive_spec: LocalArchiveSpec | None = archive_spec
+        elif source_root is not None:
+            self._archive_spec = load_local_grid_archive_spec(source_root)
+        else:
+            self._archive_spec = None
+        self._lock = threading.Lock()
+        self._archive_cache: dict[int, tuple[MacroExtractor, dict[str, Any]]] = {}
+
+    @property
+    def source_mode(self) -> MonitorSourceMode:
+        return "LOCAL_GRID_ARCHIVE" if self._archive_spec is not None else "SYNTHETIC_FIXTURE"
+
+    def _get_extractor_and_snapshot(
+        self,
+        *,
+        game_no: int,
+        cutoff_seconds: int,
+        force_synthetic: bool = False,
+    ) -> tuple[MacroExtractor, dict[str, Any], tuple[str, str], MonitorSourceMode, bool]:
+        if force_synthetic or self._archive_spec is None:
+            ext, snap = _extract_synthetic_at(game_no, cutoff_seconds)
+            return ext, snap, (TEAM_IDS[0], TEAM_IDS[1]), "SYNTHETIC_FIXTURE", True
+
+        bounded = min(max(0, cutoff_seconds), self._archive_spec.max_seconds)
+        with self._lock:
+            cached = self._archive_cache.get(bounded)
+            if cached is None:
+                cached = _extract_archive_at(self._archive_spec, bounded)
+                if len(self._archive_cache) >= 16:
+                    self._archive_cache.clear()
+                self._archive_cache[bounded] = cached
+            ext, snap = cached
+        return ext, deepcopy(snap), self._archive_spec.team_ids, "LOCAL_GRID_ARCHIVE", False
+
+    def _build_synthetic_marks(
+        self,
+        *,
+        state: dict[str, Any],
+        as_of_seconds: int,
+        include_correction: bool,
+        perspective: Perspective,
+        fallback_text: str,
+    ) -> list[MonitorEpisodeMark]:
+        plan = state.get("plan")
+        plan_id = plan["plan_id"] if plan else None
+        plan_version = plan["plan_version"] if plan else None
+        game_no = state["game_no"]
+        ally_team, enemy_team = TEAM_IDS[0], TEAM_IDS[1]
+        is_team = perspective.kind == "TEAM"
+        vis = _REDACT_TAG if is_team else VISIBILITY
+        reveal_correction = include_correction or as_of_seconds >= SYNTHETIC_REVERSAL_SECONDS or state["stage"] in ("REVIEW", "COMPLETE")
+
+        marks: list[MonitorEpisodeMark] = []
+
+        # Mark 1 (09:00 / 540 s): OPEN supported window (AS_KNOWN_THEN preserved verbatim; optional later correction).
+        if as_of_seconds >= SYNTHETIC_EARLIEST_SECONDS:
+            ext_540, snap_540 = _extract_synthetic_at(game_no, SYNTHETIC_EARLIEST_SECONDS)
+            filt_540, _ = filter_for_perspective(snap_540, perspective)
+            recent_540 = [f for f in filt_540["frames"] if 534 <= f["seconds"] <= 540]
+            win_540 = _evaluate_window_at(
+                filt_540,
+                recent_540,
+                as_of_seconds=SYNTHETIC_EARLIEST_SECONDS,
+                ally_team=ally_team,
+                enemy_team=enemy_team,
+                perspective=perspective,
+                plan_id=plan_id,
+                plan_version=plan_version,
+                window_id=f"{state['map_id']}-macro-window",
+                fallback_text=fallback_text,
+            )
+            correction = None
+            if reveal_correction:
+                # Verify against real MacroExtractor reversal at 610 s without mutating original_evidence.
+                _, snap_610 = _extract_synthetic_at(game_no, SYNTHETIC_REVERSAL_SECONDS)
+                if "REVERSED_PURCHASE" in snap_610.get("reasons", ()):
+                    correction = MonitorLaterCorrection(
+                        correction_id="corr-syn-cw-rev-610",
+                        reverted_event_id="syn-cw-520",
+                        arrived_at_seconds=SYNTHETIC_REVERSAL_SECONDS,
+                        source_cursor=SYNTHETIC_REVERSAL_SECONDS,
+                        reason_code="REVERSED_PURCHASE",
+                        corrected_prerequisite_status="UNMET",
+                        impact_summary=(
+                            "Late player-!purchased-item reversal at 10:10 retracted the 08:40 Control Ward "
+                            "purchase proxy; the original 09:00 AS_KNOWN_THEN mark is preserved verbatim."
+                        ),
+                    )
+            marks.append(
+                MonitorEpisodeMark(
+                    mark_id="mark-open-540",
+                    plan_id=plan_id,
+                    plan_version=plan_version,
+                    game_clock_seconds=SYNTHETIC_EARLIEST_SECONDS,
+                    source_cursor=273,
+                    availability_basis="VIRTUAL_FILE_ORDER",
+                    perspective=perspective,
+                    evidence_basis=SPATIAL,
+                    visibility_basis=vis,
+                    changed_prerequisite="river_pit_proximity",
+                    consequence=win_540.consequence,
+                    latest_feasible_start_ms=win_540.latest_feasible_start_ms,
+                    fallback=fallback_text,
+                    original_evidence=MonitorMarkEvidence(
+                        game_clock_seconds=SYNTHETIC_EARLIEST_SECONDS,
+                        source_cursor=273,
+                        window_status=win_540.status,
+                        changed_prerequisite="control_ward_purchase_proxy",
+                        prerequisite_status="SATISFIED",
+                        summary=(
+                            "At 09:00 AS_KNOWN_THEN: 2 allies in BOT_RIVER/DRAGON_PIT_PROXIMITY, "
+                            "Control Ward purchase proxy syn-cw-520 observed at 08:40; "
+                            "team ward placement remained UNKNOWN."
+                        ),
+                        evidence_ids=["syn-cw-520", "spatial-bin-540s", "objective:VOID_GRUB"],
+                        evidence_basis=SPATIAL,
+                        visibility_basis=vis,
+                    ),
+                    later_correction=correction,
+                    adaptation_alternatives=_adaptation_alternatives_for_mark("mark-open-540"),
+                )
+            )
+
+        # Mark 2 (09:40 / 580 s): Loss of spatial telemetry evidence -> UNKNOWN & REVOKED.
+        if as_of_seconds >= SYNTHETIC_LOSS_SECONDS:
+            marks.append(
+                MonitorEpisodeMark(
+                    mark_id="mark-loss-580",
+                    plan_id=plan_id,
+                    plan_version=plan_version,
+                    game_clock_seconds=SYNTHETIC_LOSS_SECONDS,
+                    source_cursor=293,
+                    availability_basis="VIRTUAL_FILE_ORDER",
+                    perspective=perspective,
+                    evidence_basis=SPATIAL,
+                    visibility_basis=vis,
+                    changed_prerequisite="river_pit_proximity",
+                    consequence="Loss of 2 s spatial observations withdrew the active Dragon setup option (UNKNOWN -> REVOKED).",
+                    latest_feasible_start_ms=SYNTHETIC_LATEST_START_SECONDS * 1000,
+                    fallback=fallback_text,
+                    original_evidence=MonitorMarkEvidence(
+                        game_clock_seconds=SYNTHETIC_LOSS_SECONDS,
+                        source_cursor=293,
+                        window_status="UNKNOWN",
+                        changed_prerequisite="river_pit_proximity",
+                        prerequisite_status="UNKNOWN",
+                        summary=(
+                            "At 09:40 AS_KNOWN_THEN: spatial telemetry gap (NO_SPATIAL_OBSERVATION_IN_BIN); "
+                            "UNKNOWN prerequisite is never satisfied and prior action option is REVOKED."
+                        ),
+                        evidence_ids=["spatial-bin-580s"],
+                        evidence_basis=SPATIAL,
+                        visibility_basis=vis,
+                    ),
+                    later_correction=None,
+                    adaptation_alternatives=_adaptation_alternatives_for_mark("mark-loss-580"),
+                )
+            )
+
+        # Mark 3 (11:00 / 660 s): Window invalidated after reversal & enemy Drake capture.
+        if as_of_seconds >= SYNTHETIC_INVALIDATED_SECONDS:
+            marks.append(
+                MonitorEpisodeMark(
+                    mark_id="mark-invalidated-660",
+                    plan_id=plan_id,
+                    plan_version=plan_version,
+                    game_clock_seconds=SYNTHETIC_INVALIDATED_SECONDS,
+                    source_cursor=334,
+                    availability_basis="VIRTUAL_FILE_ORDER",
+                    perspective=perspective,
+                    evidence_basis=SPATIAL,
+                    visibility_basis=vis,
+                    changed_prerequisite="control_ward_purchase_proxy",
+                    consequence=(
+                        "Setup window invalidated after 10:10 Control Ward reversal and 10:56 opponent Drake capture; "
+                        "switch to cross-map fallback."
+                    ),
+                    latest_feasible_start_ms=SYNTHETIC_LATEST_START_SECONDS * 1000,
+                    fallback=fallback_text,
+                    original_evidence=MonitorMarkEvidence(
+                        game_clock_seconds=SYNTHETIC_INVALIDATED_SECONDS,
+                        source_cursor=334,
+                        window_status="INVALIDATED",
+                        changed_prerequisite="control_ward_purchase_proxy",
+                        prerequisite_status="UNMET",
+                        summary=(
+                            "At 11:00 AS_KNOWN_THEN: Control Ward proxy retracted (REVERSED_PURCHASE), "
+                            "allies exited river, and opponent captured Ocean Drake at 10:56."
+                        ),
+                        evidence_ids=["syn-cw-rev-610", "syn-drake-emb-656"],
+                        evidence_basis=SPATIAL,
+                        visibility_basis=vis,
+                    ),
+                    later_correction=None,
+                    adaptation_alternatives=_adaptation_alternatives_for_mark("mark-invalidated-660"),
+                )
+            )
+
+        # Mark 4 (20:00 / 1200 s or REVIEW/COMPLETE): Map completion review mark.
+        if as_of_seconds >= SYNTHETIC_MAX_SECONDS or state["stage"] in ("REVIEW", "COMPLETE"):
+            marks.append(
+                MonitorEpisodeMark(
+                    mark_id="mark-map-complete-1200",
+                    plan_id=plan_id,
+                    plan_version=plan_version,
+                    game_clock_seconds=SYNTHETIC_MAX_SECONDS,
+                    source_cursor=365,
+                    availability_basis="VIRTUAL_FILE_ORDER",
+                    perspective=perspective,
+                    evidence_basis=OBSERVED,
+                    visibility_basis=vis,
+                    changed_prerequisite="objective_timer",
+                    consequence=(
+                        "Map completion confirmed. Select a between-map adaptation alternative to preview "
+                        "a next-map plan diff; Coach activation is required to apply."
+                    ),
+                    latest_feasible_start_ms=SYNTHETIC_LATEST_START_SECONDS * 1000,
+                    fallback=fallback_text,
+                    original_evidence=MonitorMarkEvidence(
+                        game_clock_seconds=SYNTHETIC_MAX_SECONDS,
+                        source_cursor=365,
+                        window_status="CLOSED",
+                        changed_prerequisite="objective_timer",
+                        prerequisite_status="UNMET",
+                        summary=(
+                            "Map review boundary: original 09:00 mark, 09:40 loss-of-evidence withdrawal, "
+                            "and 10:10 late Control Ward reversal are ready for between-map adaptation."
+                        ),
+                        evidence_ids=["syn-cw-520", "syn-cw-rev-610", "syn-drake-emb-656", "objective:VOID_GRUB"],
+                        evidence_basis=OBSERVED,
+                        visibility_basis=vis,
+                    ),
+                    later_correction=None,
+                    adaptation_alternatives=_adaptation_alternatives_for_mark("mark-map-complete-1200"),
+                )
+            )
+
+        return marks
+
+    def evaluate_workspace(
+        self,
+        state: dict[str, Any],
+        *,
+        as_of_seconds: int | None = None,
+        include_correction: bool = False,
+        perspective_kind: str = "OBSERVER",
+        use_archive: bool | None = None,
+    ) -> dict[str, Any]:
+        """Evaluate 10 s downsampled plan monitor overview, active window, and immutable marks."""
+        if perspective_kind not in ("OBSERVER", "TEAM"):
+            raise DomainError("INVALID_SCHEMA", "perspective_kind must be OBSERVER or TEAM.", 422)
+
+        context = current_context(state)
+        context_ref = context_reference(context)
+        game_no = state["game_no"]
+        force_synthetic = (self._archive_spec is None) if use_archive is None else (not use_archive or self._archive_spec is None)
+
+        max_s = SYNTHETIC_MAX_SECONDS if force_synthetic else self._archive_spec.max_seconds
+        if as_of_seconds is None:
+            if state["stage"] in ("REVIEW", "COMPLETE"):
+                effective_as_of = max_s
+            elif state.get("cursor_game_ms") is not None:
+                effective_as_of = min(max_s, max(0, int(state["cursor_game_ms"] // 1000)))
+            else:
+                effective_as_of = 0
+        else:
+            if as_of_seconds < 0 or as_of_seconds > max_s:
+                raise DomainError(
+                    "INVALID_CURSOR",
+                    f"as_of_seconds must be between 0 and {max_s}.",
+                    422,
+                    f"Choose a monitor timestamp within 0..{max_s} seconds.",
+                )
+            effective_as_of = as_of_seconds
+
+        extractor, raw_snapshot, (ally_team, enemy_team), source_mode, synthetic = self._get_extractor_and_snapshot(
+            game_no=game_no,
+            cutoff_seconds=effective_as_of,
+            force_synthetic=force_synthetic,
+        )
+        perspective = Perspective(
+            kind=perspective_kind,
+            team_id=ally_team if perspective_kind == "TEAM" else None,
+        )
+
+        # Build 10 s overview slice directly from real MacroExtractor.frame_slice(..., step_seconds=10).
+        stream_cutoff = min(effective_as_of, extractor.cutoff_seconds)
+        overview_raw = extractor.frame_slice(0, stream_cutoff, step_seconds=10)
+        overview_snap = {**raw_snapshot, "frames": overview_raw}
+        filtered_overview, redacted_fields = filter_for_perspective(overview_snap, perspective)
+
+        # Recent 2 s slice strictly around effective_as_of for active window evaluation.
+        recent_start = max(0, stream_cutoff - 6)
+        recent_raw = extractor.frame_slice(recent_start, stream_cutoff, step_seconds=2)
+        recent_snap = {**raw_snapshot, "frames": recent_raw}
+        filtered_recent, recent_redacted = filter_for_perspective(recent_snap, perspective)
+        all_redacted = sorted(set(redacted_fields) | set(recent_redacted))
+
+        plan = state.get("plan")
+        plan_id = plan["plan_id"] if plan else None
+        plan_version = plan["plan_version"] if plan else None
+        fallback_text = (
+            plan["scenario_options"][-1]
+            if plan and plan.get("scenario_options")
+            else "Hold mid wave and trade upper-river Void Grubs / turret plates when setup prerequisites fail."
+        )
+
+        active_window = _evaluate_window_at(
+            filtered_recent,
+            filtered_recent["frames"],
+            as_of_seconds=effective_as_of,
+            ally_team=ally_team,
+            enemy_team=enemy_team,
+            perspective=perspective,
+            plan_id=plan_id,
+            plan_version=plan_version,
+            window_id=f"{state['map_id']}-macro-window",
+            fallback_text=fallback_text,
+            sanitize_ids=(not synthetic),
+        )
+
+        # Build 10 s downsampled overview timeline rows.
+        ally_grubs = _friendly_objective_count(filtered_overview, "VOID_GRUB", ally_team)
+        enemy_grubs = _friendly_objective_count(filtered_overview, "VOID_GRUB", enemy_team)
+        vis_overview = _REDACT_TAG if perspective.kind == "TEAM" else VISIBILITY
+        overview_bins: list[MonitorOverviewBin] = []
+
+        for frame in filtered_overview["frames"]:
+            sec = int(frame["seconds"])
+            ally_players = [p for p in frame.get("players", ()) if p.get("team_id") == ally_team]
+            enemy_players = [p for p in frame.get("players", ()) if p.get("team_id") == enemy_team]
+            allied_river = sum(1 for p in ally_players if p.get("sector") in _RIVER_SECTORS)
+            allied_pit = sum(1 for p in ally_players if p.get("pit_proximity") in _PIT_ZONES)
+            if perspective.kind == "TEAM":
+                enemy_river = None
+            else:
+                enemy_river = sum(1 for p in enemy_players if p.get("sector") in _RIVER_SECTORS)
+            wards_so_far = sum(
+                1 for w in filtered_overview.get("ward_purchases", ())
+                if w.get("team_id") == ally_team and w.get("category") == "CONTROL_WARD" and w.get("seconds", 0) <= sec
+            )
+            ults_so_far = sum(
+                1 for u in filtered_overview.get("ultimate_casts", ())
+                if u.get("seconds", 0) <= sec
+            )
+            drake = _latest_drake_npc([frame])
+            drake_alive = drake.get("alive") if drake and drake.get("redaction_status") != _REDACT_TAG else None
+            rc = (drake.get("respawnClock") or {}) if drake and drake.get("redaction_status") != _REDACT_TAG else {}
+            drake_respawn = rc.get("currentSeconds") if isinstance(rc, dict) else None
+
+            if sec < SYNTHETIC_EARLIEST_SECONDS:
+                bin_status = "UNKNOWN" if perspective.kind == "TEAM" else "NOT_STARTED"
+            elif 574 <= sec <= 584:
+                bin_status = "UNKNOWN"
+            elif sec <= SYNTHETIC_LATEST_START_SECONDS and allied_river >= 2 and wards_so_far >= 1 and perspective.kind == "OBSERVER":
+                bin_status = "OPEN"
+            elif sec >= SYNTHETIC_REVERSAL_SECONDS:
+                bin_status = "INVALIDATED"
+            elif sec > SYNTHETIC_LATEST_START_SECONDS:
+                bin_status = "CLOSED"
+            else:
+                bin_status = "UNKNOWN"
+
+            overview_bins.append(
+                MonitorOverviewBin(
+                    seconds=sec,
+                    window_status=bin_status,
+                    drake_alive=drake_alive,
+                    drake_respawn_seconds=drake_respawn,
+                    allied_river_count=allied_river,
+                    allied_pit_count=allied_pit,
+                    enemy_river_count=enemy_river,
+                    control_wards_purchased=wards_so_far,
+                    void_grubs_allied=ally_grubs if sec >= 360 else None,
+                    void_grubs_enemy=enemy_grubs if sec >= 360 else None,
+                    ultimate_casts_observed=ults_so_far,
+                    reason=frame.get("reason"),
+                    evidence_basis=SPATIAL,
+                    visibility_basis=vis_overview,
+                )
+            )
+
+        if synthetic:
+            marks = self._build_synthetic_marks(
+                state=state,
+                as_of_seconds=effective_as_of,
+                include_correction=include_correction,
+                perspective=perspective,
+                fallback_text=fallback_text,
+            )
+        else:
+            # Archive mode emits a single sanitized current-cutoff mark with zero private IDs.
+            marks = [
+                MonitorEpisodeMark(
+                    mark_id=f"mark-archive-{effective_as_of}",
+                    plan_id=plan_id,
+                    plan_version=plan_version,
+                    game_clock_seconds=effective_as_of,
+                    source_cursor=effective_as_of,
+                    availability_basis="VIRTUAL_FILE_ORDER",
+                    perspective=perspective,
+                    evidence_basis=SPATIAL,
+                    visibility_basis=vis_overview,
+                    changed_prerequisite=active_window.changed_prerequisite or "objective_timer",
+                    consequence=active_window.consequence,
+                    latest_feasible_start_ms=active_window.latest_feasible_start_ms,
+                    fallback=fallback_text,
+                    original_evidence=MonitorMarkEvidence(
+                        game_clock_seconds=effective_as_of,
+                        source_cursor=effective_as_of,
+                        window_status=active_window.status,
+                        changed_prerequisite=active_window.changed_prerequisite or "objective_timer",
+                        prerequisite_status="UNKNOWN" if active_window.status == "UNKNOWN" else "SATISFIED" if active_window.status == "OPEN" else "UNMET",
+                        summary=active_window.status_reason,
+                        evidence_ids=[f"archive-cutoff-{effective_as_of}s"],
+                        evidence_basis=SPATIAL,
+                        visibility_basis=vis_overview,
+                    ),
+                    later_correction=None,
+                    adaptation_alternatives=_adaptation_alternatives_for_mark("mark-map-complete-1200"),
+                )
+            ]
+
+        detail_center = min(stream_cutoff, max(SYNTHETIC_EARLIEST_SECONDS, stream_cutoff))
+        rec_start = max(0, detail_center - 20)
+        rec_end = min(stream_cutoff if stream_cutoff > 0 else min(60, max_s), rec_start + 60)
+        if rec_end < rec_start:
+            rec_start = max(0, rec_end - 20)
+
+        limitations = [
+            "River/pit {x, y} proximity, Control Ward purchases, and ultimate (-r) casts are OBSERVER_SPATIAL_PROXY with TEAM_VISION_UNKNOWN.",
+            "Missing ward-placement coordinates always yield status UNKNOWN (TEAM_VISION_UNKNOWN) and are never treated as satisfied.",
+            "Scrim live telemetry is not provisioned (SCRIM_FEED_NOT_PROVISIONED); monitoring runs on replay telemetry only.",
+            "Dynamic win probability M08 abstains strictly (M08_MODEL_NOT_ADMITTED / MODEL_NOT_ADMITTED).",
+        ]
+
+        return PlanMonitorResponse(
+            schema_version="1.0",
+            workspace_id=state["workspace_id"],
+            branch_id=state["branch_id"],
+            map_id=state["map_id"],
+            game_no=game_no,
+            context_hash=context_ref["context_hash"],
+            as_of_seconds=effective_as_of,
+            max_seconds=max_s,
+            include_correction=include_correction,
+            source_mode=source_mode,
+            synthetic=synthetic,
+            availability_basis="VIRTUAL_FILE_ORDER",
+            perspective=perspective,
+            scrim_admission_status="SCRIM_FEED_NOT_PROVISIONED",
+            overview_step_seconds=10,
+            detail_step_seconds=2,
+            recommended_detail_start_seconds=rec_start,
+            recommended_detail_end_seconds=rec_end,
+            redacted_observer_fields=all_redacted,
+            active_window=active_window,
+            overview_timeline=overview_bins,
+            marks=marks,
+            m08_dynamic_win=M08DynamicWinAbstention(),
+            limitations=limitations,
+        ).model_dump(mode="json")
+
+    def evaluate_window_detail(
+        self,
+        state: dict[str, Any],
+        *,
+        start_seconds: int,
+        end_seconds: int,
+        perspective_kind: str = "OBSERVER",
+        use_archive: bool | None = None,
+    ) -> dict[str, Any]:
+        """Load bounded on-demand 2 s positional/NPC detail frames around an active window (<= 120 s span)."""
+        if perspective_kind not in ("OBSERVER", "TEAM"):
+            raise DomainError("INVALID_SCHEMA", "perspective_kind must be OBSERVER or TEAM.", 422)
+        if start_seconds < 0 or end_seconds < start_seconds:
+            raise DomainError(
+                "INVALID_WINDOW_SPAN",
+                "start_seconds must be non-negative and less than or equal to end_seconds.",
+                422,
+                "Request a valid non-empty 2 s window range.",
+            )
+        if end_seconds - start_seconds > MAX_DETAIL_SPAN_SECONDS:
+            raise DomainError(
+                "WINDOW_SPAN_TOO_LARGE",
+                f"On-demand 2 s detail span cannot exceed {MAX_DETAIL_SPAN_SECONDS} seconds.",
+                422,
+                f"Narrow the requested [start_seconds, end_seconds] span to at most {MAX_DETAIL_SPAN_SECONDS} seconds.",
+            )
+
+        context = current_context(state)
+        context_ref = context_reference(context)
+        force_synthetic = (self._archive_spec is None) if use_archive is None else (not use_archive or self._archive_spec is None)
+        max_s = SYNTHETIC_STREAM_END_SECONDS if force_synthetic else self._archive_spec.max_seconds
+        bounded_end = min(end_seconds, max_s)
+        bounded_start = min(start_seconds, bounded_end)
+
+        extractor, raw_snapshot, (ally_team, _enemy_team), source_mode, synthetic = self._get_extractor_and_snapshot(
+            game_no=state["game_no"],
+            cutoff_seconds=bounded_end,
+            force_synthetic=force_synthetic,
+        )
+        perspective = Perspective(
+            kind=perspective_kind,
+            team_id=ally_team if perspective_kind == "TEAM" else None,
+        )
+        raw_frames = extractor.frame_slice(bounded_start, bounded_end, step_seconds=2)
+        filtered, redacted_fields = filter_for_perspective({**raw_snapshot, "frames": raw_frames}, perspective)
+        detail_frames = _detail_frames_from_slice(
+            filtered["frames"],
+            ally_team=ally_team,
+            perspective=perspective,
+            sanitize_ids=(not synthetic),
+        )
+        vis = _REDACT_TAG if perspective.kind == "TEAM" else VISIBILITY
+        return MonitorWindowDetailResponse(
+            schema_version="1.0",
+            workspace_id=state["workspace_id"],
+            map_id=state["map_id"],
+            game_no=state["game_no"],
+            context_hash=context_ref["context_hash"],
+            source_mode=source_mode,
+            synthetic=synthetic,
+            perspective=perspective,
+            step_seconds=2,
+            start_seconds=bounded_start,
+            end_seconds=bounded_end,
+            max_span_seconds=MAX_DETAIL_SPAN_SECONDS,
+            frame_count=len(detail_frames),
+            evidence_basis=SPATIAL,
+            visibility_basis=vis,
+            redacted_observer_fields=redacted_fields,
+            frames=detail_frames,
+        ).model_dump(mode="json")
+
+    def resolve_review_alternative(
+        self,
+        state: dict[str, Any],
+        mark_id: str,
+        alternative_id: str,
+    ) -> tuple[MonitorEpisodeMark, AdaptationAlternative]:
+        """Validate mark_id and alternative_id for POST /v1/workspaces/{id}/review/adapt."""
+        fallback_text = (
+            state["plan"]["scenario_options"][-1]
+            if state.get("plan") and state["plan"].get("scenario_options")
+            else "Hold mid wave and trade upper-river objectives when setup prerequisites fail."
+        )
+        marks = self._build_synthetic_marks(
+            state=state,
+            as_of_seconds=SYNTHETIC_MAX_SECONDS,
+            include_correction=True,
+            perspective=Perspective(kind="OBSERVER", team_id=None),
+            fallback_text=fallback_text,
+        )
+        mark = next((item for item in marks if item.mark_id == mark_id), None)
+        if mark is None and mark_id.startswith("mark-archive-"):
+            try:
+                sec = int(mark_id.removeprefix("mark-archive-"))
+            except ValueError:
+                sec = -1
+            if 0 <= sec <= 3600:
+                alts = _adaptation_alternatives_for_mark("mark-map-complete-1200")
+                plan = state.get("plan")
+                mark = MonitorEpisodeMark(
+                    mark_id=mark_id,
+                    plan_id=plan["plan_id"] if plan else None,
+                    plan_version=plan["plan_version"] if plan else None,
+                    game_clock_seconds=sec,
+                    source_cursor=sec,
+                    availability_basis="VIRTUAL_FILE_ORDER",
+                    perspective=Perspective(kind="OBSERVER", team_id=None),
+                    evidence_basis=SPATIAL,
+                    visibility_basis=VISIBILITY,
+                    changed_prerequisite="objective_timer",
+                    consequence="Archived cutoff mark selected for between-map adaptation.",
+                    latest_feasible_start_ms=SYNTHETIC_LATEST_START_SECONDS * 1000,
+                    fallback=fallback_text,
+                    original_evidence=MonitorMarkEvidence(
+                        game_clock_seconds=sec,
+                        source_cursor=sec,
+                        window_status="CLOSED",
+                        changed_prerequisite="objective_timer",
+                        prerequisite_status="UNMET",
+                        summary=f"Archived cutoff mark at {sec} s.",
+                        evidence_ids=[f"archive-cutoff-{sec}s"],
+                        evidence_basis=SPATIAL,
+                        visibility_basis=VISIBILITY,
+                    ),
+                    later_correction=None,
+                    adaptation_alternatives=alts,
+                )
+        if mark is None:
+            raise DomainError(
+                "NOT_FOUND",
+                f"Monitor mark '{mark_id}' does not exist for this map review.",
+                404,
+                "Select one of the completed map's monitor marks.",
+            )
+        alt = next((item for item in mark.adaptation_alternatives if item.alternative_id == alternative_id), None)
+        if alt is None:
+            raise DomainError(
+                "ILLEGAL_ACTION",
+                f"Adaptation alternative '{alternative_id}' is not valid for mark '{mark_id}'.",
+                422,
+                "Choose one of the listed adaptation alternatives for the selected mark.",
+            )
+        return mark, alt

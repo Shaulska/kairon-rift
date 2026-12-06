@@ -89,6 +89,75 @@
       "title": "ActivationRecord",
       "type": "object"
     },
+    "AdaptationAlternative": {
+      "additionalProperties": false,
+      "properties": {
+        "alternative_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Alternative Id",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "label": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "proposed_fallback": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Proposed Fallback",
+          "type": "string"
+        },
+        "proposed_objective_focus": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Proposed Objective Focus",
+          "type": "string"
+        },
+        "proposed_prerequisite_threshold": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Proposed Prerequisite Threshold",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alternative_id",
+        "label",
+        "rationale",
+        "proposed_objective_focus",
+        "proposed_prerequisite_threshold",
+        "proposed_fallback",
+        "evidence_basis",
+        "evidence_ids"
+      ],
+      "title": "AdaptationAlternative",
+      "type": "object"
+    },
     "AssessPlanRequest": {
       "additionalProperties": false,
       "properties": {
@@ -2829,6 +2898,199 @@
       "title": "M01MapWinAbstention",
       "type": "object"
     },
+    "M08DynamicWinAbstention": {
+      "additionalProperties": false,
+      "properties": {
+        "estimate": {
+          "default": null,
+          "title": "Estimate",
+          "type": "null"
+        },
+        "message": {
+          "default": "Dynamic win probability unavailable (M08_MODEL_NOT_ADMITTED — no dynamic win model has passed G0–G8 admission).",
+          "title": "Message",
+          "type": "string"
+        },
+        "reason_code": {
+          "const": "M08_MODEL_NOT_ADMITTED",
+          "default": "M08_MODEL_NOT_ADMITTED",
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "serving_admission": {
+          "const": "MODEL_NOT_ADMITTED",
+          "default": "MODEL_NOT_ADMITTED",
+          "title": "Serving Admission",
+          "type": "string"
+        },
+        "status": {
+          "const": "ABSTAIN",
+          "default": "ABSTAIN",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "M08DynamicWinAbstention",
+      "type": "object"
+    },
+    "MacroTimingWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "changed_prerequisite": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Changed Prerequisite"
+        },
+        "consequence": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Consequence",
+          "type": "string"
+        },
+        "earliest_game_ms": {
+          "minimum": 0,
+          "title": "Earliest Game Ms",
+          "type": "integer"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "fallback": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Fallback",
+          "type": "string"
+        },
+        "latest_feasible_start_ms": {
+          "minimum": 0,
+          "title": "Latest Feasible Start Ms",
+          "type": "integer"
+        },
+        "objective_name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Objective Name",
+          "type": "string"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Id"
+        },
+        "plan_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Version"
+        },
+        "preparation_lead_time_ms": {
+          "minimum": 0,
+          "title": "Preparation Lead Time Ms",
+          "type": "integer"
+        },
+        "prerequisites": {
+          "items": {
+            "$ref": "#/$defs/MonitorPrerequisite"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "ready_deadline_ms": {
+          "minimum": 0,
+          "title": "Ready Deadline Ms",
+          "type": "integer"
+        },
+        "recommendation_lifecycle": {
+          "enum": [
+            "ACTIVE",
+            "REVOKED",
+            "SUPERSEDED",
+            "EXPIRED"
+          ],
+          "title": "Recommendation Lifecycle",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "NOT_STARTED",
+            "OPEN",
+            "CLOSED",
+            "INVALIDATED",
+            "UNKNOWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "status_reason": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Status Reason",
+          "type": "string"
+        },
+        "visibility_basis": {
+          "enum": [
+            "TEAM_VISION_UNKNOWN",
+            "OBSERVER_ONLY_REDACTED"
+          ],
+          "title": "Visibility Basis",
+          "type": "string"
+        },
+        "window_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Window Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "window_id",
+        "plan_id",
+        "plan_version",
+        "objective_name",
+        "status",
+        "recommendation_lifecycle",
+        "earliest_game_ms",
+        "latest_feasible_start_ms",
+        "ready_deadline_ms",
+        "preparation_lead_time_ms",
+        "changed_prerequisite",
+        "consequence",
+        "fallback",
+        "status_reason",
+        "evidence_basis",
+        "visibility_basis",
+        "prerequisites"
+      ],
+      "title": "MacroTimingWindow",
+      "type": "object"
+    },
     "MapCohort": {
       "additionalProperties": false,
       "properties": {
@@ -3247,6 +3509,916 @@
         "message"
       ],
       "title": "ModelResultView",
+      "type": "object"
+    },
+    "MonitorDetailFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "npcs": {
+          "items": {
+            "$ref": "#/$defs/MonitorDetailNpc"
+          },
+          "title": "Npcs",
+          "type": "array"
+        },
+        "players": {
+          "items": {
+            "$ref": "#/$defs/MonitorDetailPlayer"
+          },
+          "title": "Players",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "seconds": {
+          "minimum": 0,
+          "title": "Seconds",
+          "type": "integer"
+        },
+        "visibility_basis": {
+          "enum": [
+            "TEAM_VISION_UNKNOWN",
+            "OBSERVER_ONLY_REDACTED"
+          ],
+          "title": "Visibility Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seconds",
+        "players",
+        "npcs",
+        "evidence_basis",
+        "visibility_basis"
+      ],
+      "title": "MonitorDetailFrame",
+      "type": "object"
+    },
+    "MonitorDetailNpc": {
+      "additionalProperties": false,
+      "properties": {
+        "alive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alive"
+        },
+        "npc_id": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Npc Id",
+          "type": "string"
+        },
+        "redaction_status": {
+          "anyOf": [
+            {
+              "const": "OBSERVER_ONLY_REDACTED",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Redaction Status"
+        },
+        "respawn_seconds": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Respawn Seconds"
+        },
+        "x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "X"
+        },
+        "y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Y"
+        }
+      },
+      "required": [
+        "npc_id"
+      ],
+      "title": "MonitorDetailNpc",
+      "type": "object"
+    },
+    "MonitorDetailPlayer": {
+      "additionalProperties": false,
+      "properties": {
+        "pit_proximity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pit Proximity"
+        },
+        "player_label": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Player Label",
+          "type": "string"
+        },
+        "redaction_status": {
+          "anyOf": [
+            {
+              "const": "OBSERVER_ONLY_REDACTED",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Redaction Status"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "sector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sector"
+        },
+        "team_side": {
+          "enum": [
+            "ALLY",
+            "ENEMY"
+          ],
+          "title": "Team Side",
+          "type": "string"
+        },
+        "vision_score": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vision Score"
+        },
+        "x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "X"
+        },
+        "y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Y"
+        }
+      },
+      "required": [
+        "player_label",
+        "team_side"
+      ],
+      "title": "MonitorDetailPlayer",
+      "type": "object"
+    },
+    "MonitorEpisodeMark": {
+      "additionalProperties": false,
+      "properties": {
+        "adaptation_alternatives": {
+          "items": {
+            "$ref": "#/$defs/AdaptationAlternative"
+          },
+          "title": "Adaptation Alternatives",
+          "type": "array"
+        },
+        "availability_basis": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Availability Basis",
+          "type": "string"
+        },
+        "changed_prerequisite": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Changed Prerequisite",
+          "type": "string"
+        },
+        "consequence": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Consequence",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "fallback": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Fallback",
+          "type": "string"
+        },
+        "game_clock_seconds": {
+          "minimum": 0,
+          "title": "Game Clock Seconds",
+          "type": "integer"
+        },
+        "later_correction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MonitorLaterCorrection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "latest_feasible_start_ms": {
+          "minimum": 0,
+          "title": "Latest Feasible Start Ms",
+          "type": "integer"
+        },
+        "mark_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Mark Id",
+          "type": "string"
+        },
+        "original_evidence": {
+          "$ref": "#/$defs/MonitorMarkEvidence"
+        },
+        "perspective": {
+          "$ref": "#/$defs/Perspective"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Id"
+        },
+        "plan_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Version"
+        },
+        "source_cursor": {
+          "minimum": 0,
+          "title": "Source Cursor",
+          "type": "integer"
+        },
+        "visibility_basis": {
+          "enum": [
+            "TEAM_VISION_UNKNOWN",
+            "OBSERVER_ONLY_REDACTED"
+          ],
+          "title": "Visibility Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mark_id",
+        "plan_id",
+        "plan_version",
+        "game_clock_seconds",
+        "source_cursor",
+        "availability_basis",
+        "perspective",
+        "evidence_basis",
+        "visibility_basis",
+        "changed_prerequisite",
+        "consequence",
+        "latest_feasible_start_ms",
+        "fallback",
+        "original_evidence"
+      ],
+      "title": "MonitorEpisodeMark",
+      "type": "object"
+    },
+    "MonitorLaterCorrection": {
+      "additionalProperties": false,
+      "properties": {
+        "arrived_at_seconds": {
+          "minimum": 0,
+          "title": "Arrived At Seconds",
+          "type": "integer"
+        },
+        "corrected_prerequisite_status": {
+          "enum": [
+            "SATISFIED",
+            "UNMET",
+            "UNKNOWN"
+          ],
+          "title": "Corrected Prerequisite Status",
+          "type": "string"
+        },
+        "correction_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Correction Id",
+          "type": "string"
+        },
+        "impact_summary": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Impact Summary",
+          "type": "string"
+        },
+        "reason_code": {
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "reverted_event_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Reverted Event Id",
+          "type": "string"
+        },
+        "source_cursor": {
+          "minimum": 0,
+          "title": "Source Cursor",
+          "type": "integer"
+        },
+        "view_kind": {
+          "const": "CORRECTED_RECONSTRUCTION",
+          "default": "CORRECTED_RECONSTRUCTION",
+          "title": "View Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "correction_id",
+        "reverted_event_id",
+        "arrived_at_seconds",
+        "source_cursor",
+        "reason_code",
+        "corrected_prerequisite_status",
+        "impact_summary"
+      ],
+      "title": "MonitorLaterCorrection",
+      "type": "object"
+    },
+    "MonitorMarkEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "changed_prerequisite": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Changed Prerequisite",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "game_clock_seconds": {
+          "minimum": 0,
+          "title": "Game Clock Seconds",
+          "type": "integer"
+        },
+        "prerequisite_status": {
+          "enum": [
+            "SATISFIED",
+            "UNMET",
+            "UNKNOWN"
+          ],
+          "title": "Prerequisite Status",
+          "type": "string"
+        },
+        "source_cursor": {
+          "minimum": 0,
+          "title": "Source Cursor",
+          "type": "integer"
+        },
+        "summary": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "view_kind": {
+          "const": "AS_KNOWN_THEN",
+          "default": "AS_KNOWN_THEN",
+          "title": "View Kind",
+          "type": "string"
+        },
+        "visibility_basis": {
+          "enum": [
+            "TEAM_VISION_UNKNOWN",
+            "OBSERVER_ONLY_REDACTED"
+          ],
+          "title": "Visibility Basis",
+          "type": "string"
+        },
+        "window_status": {
+          "enum": [
+            "NOT_STARTED",
+            "OPEN",
+            "CLOSED",
+            "INVALIDATED",
+            "UNKNOWN"
+          ],
+          "title": "Window Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_clock_seconds",
+        "source_cursor",
+        "window_status",
+        "changed_prerequisite",
+        "prerequisite_status",
+        "summary",
+        "evidence_ids",
+        "evidence_basis",
+        "visibility_basis"
+      ],
+      "title": "MonitorMarkEvidence",
+      "type": "object"
+    },
+    "MonitorOverviewBin": {
+      "additionalProperties": false,
+      "properties": {
+        "allied_pit_count": {
+          "minimum": 0,
+          "title": "Allied Pit Count",
+          "type": "integer"
+        },
+        "allied_river_count": {
+          "minimum": 0,
+          "title": "Allied River Count",
+          "type": "integer"
+        },
+        "control_wards_purchased": {
+          "minimum": 0,
+          "title": "Control Wards Purchased",
+          "type": "integer"
+        },
+        "drake_alive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drake Alive"
+        },
+        "drake_respawn_seconds": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drake Respawn Seconds"
+        },
+        "enemy_river_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enemy River Count"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "seconds": {
+          "minimum": 0,
+          "title": "Seconds",
+          "type": "integer"
+        },
+        "ultimate_casts_observed": {
+          "minimum": 0,
+          "title": "Ultimate Casts Observed",
+          "type": "integer"
+        },
+        "visibility_basis": {
+          "enum": [
+            "TEAM_VISION_UNKNOWN",
+            "OBSERVER_ONLY_REDACTED"
+          ],
+          "title": "Visibility Basis",
+          "type": "string"
+        },
+        "void_grubs_allied": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Void Grubs Allied"
+        },
+        "void_grubs_enemy": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Void Grubs Enemy"
+        },
+        "window_status": {
+          "enum": [
+            "NOT_STARTED",
+            "OPEN",
+            "CLOSED",
+            "INVALIDATED",
+            "UNKNOWN"
+          ],
+          "title": "Window Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seconds",
+        "window_status",
+        "allied_river_count",
+        "allied_pit_count",
+        "control_wards_purchased",
+        "ultimate_casts_observed",
+        "evidence_basis",
+        "visibility_basis"
+      ],
+      "title": "MonitorOverviewBin",
+      "type": "object"
+    },
+    "MonitorPrerequisite": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "label": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "observed_at_seconds": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed At Seconds"
+        },
+        "prerequisite_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Prerequisite Id",
+          "type": "string"
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z][A-Z0-9_]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason Code"
+        },
+        "required_for_window": {
+          "title": "Required For Window",
+          "type": "boolean"
+        },
+        "satisfied": {
+          "title": "Satisfied",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "SATISFIED",
+            "UNMET",
+            "UNKNOWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "visibility_basis": {
+          "enum": [
+            "TEAM_VISION_UNKNOWN",
+            "OBSERVER_ONLY_REDACTED"
+          ],
+          "title": "Visibility Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prerequisite_id",
+        "label",
+        "status",
+        "satisfied",
+        "required_for_window",
+        "evidence_basis",
+        "visibility_basis",
+        "detail"
+      ],
+      "title": "MonitorPrerequisite",
+      "type": "object"
+    },
+    "MonitorWindowDetailResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "end_seconds": {
+          "minimum": 0,
+          "title": "End Seconds",
+          "type": "integer"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "frame_count": {
+          "minimum": 0,
+          "title": "Frame Count",
+          "type": "integer"
+        },
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/MonitorDetailFrame"
+          },
+          "title": "Frames",
+          "type": "array"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "map_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Map Id",
+          "type": "string"
+        },
+        "max_span_seconds": {
+          "const": 120,
+          "default": 120,
+          "title": "Max Span Seconds",
+          "type": "integer"
+        },
+        "perspective": {
+          "$ref": "#/$defs/Perspective"
+        },
+        "redacted_observer_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Redacted Observer Fields",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_mode": {
+          "enum": [
+            "SYNTHETIC_FIXTURE",
+            "LOCAL_GRID_ARCHIVE"
+          ],
+          "title": "Source Mode",
+          "type": "string"
+        },
+        "start_seconds": {
+          "minimum": 0,
+          "title": "Start Seconds",
+          "type": "integer"
+        },
+        "step_seconds": {
+          "const": 2,
+          "default": 2,
+          "title": "Step Seconds",
+          "type": "integer"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "visibility_basis": {
+          "enum": [
+            "TEAM_VISION_UNKNOWN",
+            "OBSERVER_ONLY_REDACTED"
+          ],
+          "title": "Visibility Basis",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "map_id",
+        "game_no",
+        "context_hash",
+        "source_mode",
+        "synthetic",
+        "perspective",
+        "start_seconds",
+        "end_seconds",
+        "frame_count",
+        "evidence_basis",
+        "visibility_basis",
+        "frames"
+      ],
+      "title": "MonitorWindowDetailResponse",
       "type": "object"
     },
     "NextCheck": {
@@ -4102,6 +5274,232 @@
         "team_id"
       ],
       "title": "Perspective",
+      "type": "object"
+    },
+    "PlanDiffEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "After",
+          "type": "string"
+        },
+        "before": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Before",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "field": {
+          "enum": [
+            "objective_focus",
+            "prerequisite_threshold",
+            "fallback"
+          ],
+          "title": "Field",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "label",
+        "before",
+        "after",
+        "reason",
+        "evidence_basis",
+        "evidence_ids"
+      ],
+      "title": "PlanDiffEntry",
+      "type": "object"
+    },
+    "PlanMonitorResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "active_window": {
+          "$ref": "#/$defs/MacroTimingWindow"
+        },
+        "as_of_seconds": {
+          "minimum": 0,
+          "title": "As Of Seconds",
+          "type": "integer"
+        },
+        "availability_basis": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Availability Basis",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "detail_step_seconds": {
+          "const": 2,
+          "default": 2,
+          "title": "Detail Step Seconds",
+          "type": "integer"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "include_correction": {
+          "title": "Include Correction",
+          "type": "boolean"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "m08_dynamic_win": {
+          "$ref": "#/$defs/M08DynamicWinAbstention"
+        },
+        "map_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Map Id",
+          "type": "string"
+        },
+        "marks": {
+          "items": {
+            "$ref": "#/$defs/MonitorEpisodeMark"
+          },
+          "title": "Marks",
+          "type": "array"
+        },
+        "max_seconds": {
+          "minimum": 0,
+          "title": "Max Seconds",
+          "type": "integer"
+        },
+        "overview_step_seconds": {
+          "const": 10,
+          "default": 10,
+          "title": "Overview Step Seconds",
+          "type": "integer"
+        },
+        "overview_timeline": {
+          "items": {
+            "$ref": "#/$defs/MonitorOverviewBin"
+          },
+          "title": "Overview Timeline",
+          "type": "array"
+        },
+        "perspective": {
+          "$ref": "#/$defs/Perspective"
+        },
+        "recommended_detail_end_seconds": {
+          "minimum": 0,
+          "title": "Recommended Detail End Seconds",
+          "type": "integer"
+        },
+        "recommended_detail_start_seconds": {
+          "minimum": 0,
+          "title": "Recommended Detail Start Seconds",
+          "type": "integer"
+        },
+        "redacted_observer_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Redacted Observer Fields",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scrim_admission_status": {
+          "const": "SCRIM_FEED_NOT_PROVISIONED",
+          "default": "SCRIM_FEED_NOT_PROVISIONED",
+          "title": "Scrim Admission Status",
+          "type": "string"
+        },
+        "source_mode": {
+          "enum": [
+            "SYNTHETIC_FIXTURE",
+            "LOCAL_GRID_ARCHIVE"
+          ],
+          "title": "Source Mode",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "branch_id",
+        "map_id",
+        "game_no",
+        "context_hash",
+        "as_of_seconds",
+        "max_seconds",
+        "include_correction",
+        "source_mode",
+        "synthetic",
+        "availability_basis",
+        "perspective",
+        "recommended_detail_start_seconds",
+        "recommended_detail_end_seconds",
+        "active_window",
+        "overview_timeline",
+        "marks",
+        "m08_dynamic_win",
+        "limitations"
+      ],
+      "title": "PlanMonitorResponse",
       "type": "object"
     },
     "PlanRevision": {
@@ -5682,6 +7080,244 @@
         "label"
       ],
       "title": "RevealedEventView",
+      "type": "object"
+    },
+    "ReviewAdaptRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "alternative_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Alternative Id",
+          "type": "string"
+        },
+        "coach_note": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coach Note"
+        },
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "mark_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Mark Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key",
+        "mark_id",
+        "alternative_id"
+      ],
+      "title": "ReviewAdaptRequest",
+      "type": "object"
+    },
+    "ReviewAdaptationView": {
+      "additionalProperties": false,
+      "properties": {
+        "activated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Activated At"
+        },
+        "activated_by_actor_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Activated By Actor Id"
+        },
+        "adaptation_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Adaptation Id",
+          "type": "string"
+        },
+        "alternative_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Alternative Id",
+          "type": "string"
+        },
+        "alternative_label": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Alternative Label",
+          "type": "string"
+        },
+        "alternative_rationale": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Alternative Rationale",
+          "type": "string"
+        },
+        "coach_note": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coach Note"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "mark_game_clock_seconds": {
+          "minimum": 0,
+          "title": "Mark Game Clock Seconds",
+          "type": "integer"
+        },
+        "mark_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Mark Id",
+          "type": "string"
+        },
+        "plan_diff": {
+          "items": {
+            "$ref": "#/$defs/PlanDiffEntry"
+          },
+          "title": "Plan Diff",
+          "type": "array"
+        },
+        "plan_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "prior_plan_version": {
+          "minimum": 1,
+          "title": "Prior Plan Version",
+          "type": "integer"
+        },
+        "proposed_by_actor_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Proposed By Actor Id",
+          "type": "string"
+        },
+        "proposed_plan_version": {
+          "minimum": 1,
+          "title": "Proposed Plan Version",
+          "type": "integer"
+        },
+        "source_game_no": {
+          "minimum": 1,
+          "title": "Source Game No",
+          "type": "integer"
+        },
+        "source_map_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Source Map Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "PROPOSED",
+            "ACTIVATED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "target_game_no": {
+          "minimum": 1,
+          "title": "Target Game No",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "adaptation_id",
+        "source_map_id",
+        "source_game_no",
+        "target_game_no",
+        "mark_id",
+        "mark_game_clock_seconds",
+        "alternative_id",
+        "alternative_label",
+        "alternative_rationale",
+        "plan_id",
+        "prior_plan_version",
+        "proposed_plan_version",
+        "status",
+        "proposed_by_actor_id",
+        "evidence_ids",
+        "plan_diff"
+      ],
+      "title": "ReviewAdaptationView",
       "type": "object"
     },
     "ReviewView": {
@@ -7647,6 +9283,17 @@
           "title": "Attached Scouting Findings",
           "type": "array"
         },
+        "carried_adaptation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewAdaptationView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "context": {
           "$ref": "#/$defs/DecisionContext"
         },
@@ -7710,6 +9357,17 @@
               "type": "null"
             }
           ]
+        },
+        "review_adaptation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewAdaptationView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "revision_comparison": {
           "anyOf": [
@@ -7815,6 +9473,9 @@
       "$ref": "#/$defs/AssessPlanRequest"
     },
     {
+      "$ref": "#/$defs/ReviewAdaptRequest"
+    },
+    {
       "$ref": "#/$defs/DraftActionRequest"
     },
     {
@@ -7870,6 +9531,15 @@
     },
     {
       "$ref": "#/$defs/DraftRangeResponse"
+    },
+    {
+      "$ref": "#/$defs/PlanMonitorResponse"
+    },
+    {
+      "$ref": "#/$defs/MonitorWindowDetailResponse"
+    },
+    {
+      "$ref": "#/$defs/ReviewAdaptationView"
     },
     {
       "$ref": "#/$defs/AuthSessionRequest"
