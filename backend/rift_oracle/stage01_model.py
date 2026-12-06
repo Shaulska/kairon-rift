@@ -1,4 +1,10 @@
-"""Context-bound local M01 research scorer. Serving remains gated."""
+"""ARCHIVAL_SUPERSEDED: legacy kr-grid-01-v1 (elo-k24-v1) context-bound research scorer.
+
+Retained strictly for `/v1/retrospective/map-strength` backward compatibility and
+`scripts/check_stage01_integration.py` regression. Superseded by KR-GRID-02
+(`M02_L2_cond` shadow draft-range) and KR-GRID-03 (`M01-v3`, awaiting sealed holdout).
+Active Stage 2-3 coach workflows must never consume `kr-grid-01-v1`.
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -11,6 +17,8 @@ from .domain import context_reference, digest
 MODEL = "elo-k24-v1"
 FEATURES = "pre-draft-v1"
 POLICY = "local-m01-research"
+LIFECYCLE_STATUS: Literal["ARCHIVAL_SUPERSEDED"] = "ARCHIVAL_SUPERSEDED"
+SUPERSEDED_BY: tuple[str, ...] = ("KR-GRID-02:M02_L2_cond", "KR-GRID-03:M01-v3")
 
 
 class Versions(Contract):
@@ -41,6 +49,11 @@ def frozen_context(series, map_id, game_no, as_of, history_cutoff, snapshot_hash
 
 
 class Stage01Scorer:
+    """ARCHIVAL_SUPERSEDED kr-grid-01-v1 scorer (retrospective regression compatibility only)."""
+
+    lifecycle_status: Literal["ARCHIVAL_SUPERSEDED"] = LIFECYCLE_STATUS
+    superseded_by: tuple[str, ...] = SUPERSEDED_BY
+
     def __init__(self, weights: Path | None = None):
         self.weights = weights
 
@@ -96,6 +109,8 @@ class Stage01Scorer:
             support={"unit": "series", "n": None, "effective_n": None, "cutoff": None, "coverage": None,
                      "support_groups": [], "missing_reasons": {field: reason for field in
                          ("n", "effective_n", "cutoff", "coverage")}},
-            evidence_ids=[], evidence_class=None, assumptions=[], reason_codes=[reason],
+            evidence_ids=[], evidence_class=None,
+            assumptions=["ARCHIVAL_SUPERSEDED: kr-grid-01-v1 retained for /v1/retrospective/map-strength regression only; excluded from active Stage 2-3 coach workflows."],
+            reason_codes=[reason],
             validity={"clock_basis": "CONTEXT", "valid_until": None, "condition": "NOT_ADMITTED",
                       "state_dependency_ids": [], "model_use_gate": "NOT_ADMITTED"})

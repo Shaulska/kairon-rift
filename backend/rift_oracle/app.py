@@ -24,11 +24,14 @@ from .catalog_routes import catalog_routes
 from .retrospective import observer_routes
 from .timed_replay import ReplayObserver
 from .domain import DomainError, require_resource
+from .draft_range import DraftRangeService
 from .fixture import FIXTURE, disclosed_events
 from .http_models import (
     ActivatePlanRequest, AssessPlanRequest, CoachResponseRequest, CreateWorkspaceRequest, DelayedSeriesView, DraftActionRequest,
-    DraftLockRequest, FixtureMetadata, NextMapRequest, ReplayCommandRequest, WorkspaceCommand, WorkspaceSnapshot,
+    DraftLockRequest, DraftRangeResponse, FixtureMetadata, NextMapRequest, ReplayCommandRequest, ScoutingProfileResponse,
+    ScoutingTeamsResponse, WorkspaceCommand, WorkspaceSnapshot,
 )
+from .scouting import ScoutingService
 from .store import Store
 from .stage01_model import Stage01Scorer
 
@@ -43,7 +46,10 @@ class CoachingApp(FastAPI):
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         # Wrap the framework's error middleware as well as the loopback guard.
         path = scope.get("path", "")
-        if scope["type"] != "http" or not (path + "/").startswith(("/v1/retrospective/", "/v1/catalog/", "/v1/delayed-analysis/")):
+        is_no_store_route = (path + "/").startswith(
+            ("/v1/retrospective/", "/v1/catalog/", "/v1/delayed-analysis/", "/v1/scouting/")
+        ) or path.endswith("/draft-range")
+        if scope["type"] != "http" or not is_no_store_route:
             return await super().__call__(scope, receive, send)
 
         async def send_response(message: Message) -> None:
@@ -60,7 +66,9 @@ class CoachingApp(FastAPI):
 def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_CACHE, scenario: CoachingScenario | None = None,
                unavailable_reason: str = "Start with --source-coaching to load the verified local scenario.",
                delayed_series: SeriesStateObserver | None = None, replay_observer: ReplayObserver | None = None,
-               stage01_scorer: Stage01Scorer | None = None) -> FastAPI:
+               stage01_scorer: Stage01Scorer | None = None, scouting_db_path: Path | None = None,
+               scouting_service: ScoutingService | None = None, m02_frozen_dir: Path | None = None,
+               draft_range_service: DraftRangeService | None = None) -> FastAPI:
     url = database_url or os.environ.get("RIFT_DATABASE_URL")
     if not url:
         raise RuntimeError("RIFT_DATABASE_URL is required. Start the documented local PostgreSQL workflow.")
@@ -69,6 +77,12 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
 
     playback = replay_observer or ReplayObserver()
     scorer = stage01_scorer or Stage01Scorer()
+    scouting = scouting_service if scouting_service is not None else ScoutingService(scouting_db_path)
+    draft_range = (
+        draft_range_service
+        if draft_range_service is not None
+        else DraftRangeService(scouting, frozen_dir=m02_frozen_dir, catalog_path=catalog_path)
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -78,6 +92,7 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
             yield
         finally:
             playback.close()
+            scouting.close()
             if poller is not None:
                 poller.cancel()
                 with suppress(asyncio.CancelledError):
@@ -85,9 +100,31 @@ def create_app(database_url: str | None = None, *, catalog_path: Path = DEFAULT_
 
     app = CoachingApp(title="Kairon Rift — synthetic local workflow", version="0.1.0", lifespan=lifespan)
     app.state.store = store
+    app.state.scouting = scouting
+    app.state.draft_range = draft_range
     app.include_router(catalog_routes(catalog_path))
     app.include_router(playback.routes())
     app.include_router(observer_routes(store, scenario, unavailable_reason))
+
+    @app.get("/v1/scouting/teams", response_model=ScoutingTeamsResponse)
+    def list_scouting_teams():
+        return scouting.list_teams()
+
+    @app.get("/v1/scouting/profile", response_model=ScoutingProfileResponse)
+    def read_scouting_profile(team_id: str, as_of: str, patch: str | None = None):
+        return scouting.build_profile(team_id, as_of, patch=patch)
+
+    @app.get("/v1/workspaces/{workspace_id}/draft-range", response_model=DraftRangeResponse)
+    def read_draft_range(workspace_id: str, top_k: int = 5):
+        if not 1 <= top_k <= 10:
+            raise DomainError(
+                "INVALID_SCHEMA",
+                "top_k must be between 1 and 10.",
+                422,
+                "Request between 1 and 10 shadow candidates (default 5).",
+            )
+        state = store.read_state(workspace_id)
+        return draft_range.evaluate_workspace(state, top_k=top_k)
 
     @app.post("/v1/retrospective/map-strength", response_model=ModelResult)
     def map_strength(context: DecisionContext):

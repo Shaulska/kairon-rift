@@ -1,0 +1,653 @@
+"""Stage 3 pure-Python shadow M02_L2_cond draft-range scorer and 5! flex service.
+
+Uses Python stdlib `math` only (zero numpy/scipy/catboost runtime dependency).
+Strictly normalizes over the server-validated legal pool C_i, enforces +24 h
+AS_KNOWN_THEN embargo on SQLite counts/priors, preserves MODEL_NOT_ADMITTED,
+and never auto-picks or auto-locks coach actions.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime, timedelta
+import hashlib
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+from rift_contracts.models import PoolBasis
+
+from . import domain, fixture
+from .adapters.grid.roles import EMBARGO, ROLES, resolve_flex
+from .adapters.riot_catalog import DEFAULT_CACHE, read_catalog
+from .draft_range_models import DraftRangeResponse, M01MapWinAbstention
+from .scouting import ScoutingService, format_utc_sortable, format_utc_wire, parse_utc
+
+MODEL_ID = "M02_L2_cond"
+SERVING_ADMISSION = "MODEL_NOT_ADMITTED"
+SHADOW_STATUS = "OFFLINE_PROSPECTIVE_CANDIDATE_PENDING_G0_G8"
+
+# Deterministic, self-contained synthetic 10-weight profiles for portable/CI/judge runs.
+# Not derived from restricted GRID archives.
+SYNTHETIC_M02_WEIGHTS: dict[str, tuple[float, ...]] = {
+    "pick": (0.35, 0.25, 0.60, 0.45, 0.10, 0.15, 0.40, 0.55, 0.20, 0.50),
+    "ban": (0.25, 0.20, 0.55, 0.35, 0.50, 0.20, 0.45, 0.40, 0.25, 0.60),
+}
+
+_PHASE_SQL: dict[str, str] = {
+    "BAN_1": "turn <= 6",
+    "BAN_2": "turn > 6",
+    "PICK_B1": "turn = 7",
+    "PICK_R1_R2": "turn IN (8, 9)",
+    "PICK_B2_B3": "turn IN (10, 11)",
+    "PICK_R3": "turn = 12",
+    "PICK_R4": "turn = 17",
+    "PICK_B4_B5": "turn IN (18, 19)",
+    "PICK_R5": "turn NOT IN (7, 8, 9, 10, 11, 12, 17, 18, 19)",
+}
+
+
+def pool_basis_metadata(official_verified: bool = False) -> tuple[PoolBasis, list[str]]:
+    """Return dual pool_basis provenance and caveats."""
+    if official_verified:
+        return "OFFICIAL_VERIFIED", []
+    return "PATCH_POOL_MINUS_FEARLESS", ["DISABLEMENTS_UNVERIFIED"]
+
+
+def draft_phase(turn: int, kind: str) -> str:
+    """Exact phase mapping matching scripts/stage01_kr_grid_02.py:draft_phase."""
+    kind_lc = kind.lower()
+    if kind_lc == "ban":
+        return "BAN_1" if turn <= 6 else "BAN_2"
+    if turn == 7:
+        return "PICK_B1"
+    if turn in (8, 9):
+        return "PICK_R1_R2"
+    if turn in (10, 11):
+        return "PICK_B2_B3"
+    if turn == 12:
+        return "PICK_R3"
+    if turn == 17:
+        return "PICK_R4"
+    if turn in (18, 19):
+        return "PICK_B4_B5"
+    return "PICK_R5"
+
+
+def role_need_scores(
+    legal_pool: list[str],
+    team_picks_so_far: list[str],
+    priors: Mapping[str, Any],
+) -> list[float]:
+    """Point-in-time role fit log-score for each legal champion (stdlib math only)."""
+    k = len(legal_pool)
+    if k == 0:
+        return []
+    filled = {r: 0.0 for r in ROLES}
+    if team_picks_so_far:
+        flex = resolve_flex([(None, c) for c in team_picks_so_far], priors)
+        for marginal in flex.marginals:
+            for r, prob in marginal.items():
+                filled[r] = min(1.0, filled[r] + prob)
+    unfilled = {r: max(0.0, 1.0 - filled[r]) for r in ROLES}
+    champ_priors = priors.get("champion") or {}
+    scores: list[float] = []
+    for champ in legal_pool:
+        tab = champ_priors.get(champ)
+        if not tab:
+            raw = 0.2
+        else:
+            tot = sum(tab.values()) + 0.5 * len(tab)
+            raw = sum(unfilled[r] * ((tab[r] + 0.5) / tot) for r in tab)
+        clamped = min(1.0, max(1e-4, raw))
+        scores.append(math.log(clamped))
+    return scores
+
+
+def build_m02_features(
+    legal_pool: list[str],
+    *,
+    kind: str,
+    global_counts: Mapping[str, int],
+    global_total: int,
+    patch_counts: Mapping[str, int],
+    patch_total: int,
+    recent_counts: Mapping[str, int],
+    recent_total: int,
+    team_counts: Mapping[str, int],
+    team_total: int,
+    opp_pick_counts: Mapping[str, int],
+    opp_pick_total: int,
+    side_counts: Mapping[str, int],
+    side_total: int,
+    phase_counts: Mapping[str, int],
+    phase_total: int,
+    priors: Mapping[str, Any],
+    acting_picks_so_far: list[str],
+    opponent_picks_so_far: list[str],
+) -> list[list[float]]:
+    """Build (|C_i|, 10) candidate feature matrix matching stage01_kr_grid_02.py exactly."""
+    k = len(legal_pool)
+    if k == 0:
+        return []
+    kind_lc = kind.lower()
+    target_picks = acting_picks_so_far if kind_lc == "pick" else opponent_picks_so_far
+    r_need = role_need_scores(legal_pool, target_picks, priors)
+    rows: list[list[float]] = []
+    half_k = 0.5 * k
+    quarter_k = 0.25 * k
+    for i, c in enumerate(legal_pool):
+        g_c = global_counts.get(c, 0)
+        p_c = patch_counts.get(c, 0)
+        r_c = recent_counts.get(c, 0)
+        t_c = team_counts.get(c, 0)
+        opp_c = opp_pick_counts.get(c, 0)
+        s_c = side_counts.get(c, 0)
+        ph_c = phase_counts.get(c, 0)
+        rows.append([
+            math.log((g_c + 0.5) / (global_total + half_k)),
+            math.log((p_c + 0.5) / (patch_total + half_k)),
+            math.log((r_c + 0.5) / (recent_total + half_k)),
+            math.log((t_c + 0.25) / (team_total + quarter_k)),
+            math.log((opp_c + 0.25) / (opp_pick_total + quarter_k)),
+            math.log((s_c + 0.5) / (side_total + half_k)),
+            math.log((ph_c + 0.5) / (phase_total + half_k)),
+            r_need[i],
+            1.0 if (t_c > 0 if kind_lc == "pick" else opp_c > 0) else 0.0,
+            1.0 if g_c > 0 else 0.0,
+        ])
+    return rows
+
+
+def score_m02_step(features: list[list[float]], weights: list[float] | tuple[float, ...]) -> list[float]:
+    """Conditional multinomial logit softmax strictly normalized over C_i (stdlib math only)."""
+    if not features:
+        return []
+    if len(weights) != 10 or any(not math.isfinite(w) for w in weights):
+        raise ValueError("M02_L2_cond requires exactly 10 finite weights.")
+    scores: list[float] = []
+    for row in features:
+        if len(row) != 10:
+            raise ValueError("Each M02_L2_cond feature row must have exactly 10 elements.")
+        val = sum(x * w for x, w in zip(row, weights))
+        if not math.isfinite(val):
+            raise ValueError("Non-finite M02_L2_cond score encountered.")
+        scores.append(val)
+    max_s = max(scores)
+    lse = max_s + math.log(sum(math.exp(s - max_s) for s in scores))
+    raw = [math.exp(s - lse) for s in scores]
+    total = sum(raw)
+    probs = [p / total for p in raw]
+    if abs(sum(probs) - 1.0) > 1e-12:
+        raise ValueError("M02_L2_cond probability normalization error exceeded 1e-12.")
+    return probs
+
+
+def _weights_digest(weights: Mapping[str, tuple[float, ...]]) -> str:
+    encoded = json.dumps(
+        {k: list(v) for k, v in sorted(weights.items())},
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return "sha256:" + hashlib.sha256(encoded).hexdigest()
+
+
+def load_frozen_m02_weights(frozen_dir: Path) -> tuple[dict[str, tuple[float, ...]], str]:
+    """Load frozen starter M02_L2_cond pick/ban weights from kr-grid-02-frozen/frozen_manifest.json."""
+    manifest_path = Path(frozen_dir).resolve() / "frozen_manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"Frozen M02 manifest not found: {manifest_path}")
+    raw = manifest_path.read_bytes()
+    manifest = json.loads(raw.decode("utf-8"))
+    if manifest.get("model_admission") != SERVING_ADMISSION:
+        raise ValueError("Frozen M02 manifest must preserve MODEL_NOT_ADMITTED.")
+    m02 = manifest.get("m02") or {}
+    pick_w = (m02.get("picks") or {}).get("l2_weights")
+    ban_w = (m02.get("bans") or {}).get("l2_weights")
+    if (
+        not isinstance(pick_w, list)
+        or not isinstance(ban_w, list)
+        or len(pick_w) != 10
+        or len(ban_w) != 10
+        or any(not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) for x in (*pick_w, *ban_w))
+    ):
+        raise ValueError("Frozen M02 manifest contains invalid 10-weight pick/ban vectors.")
+    weights = {
+        "pick": tuple(float(x) for x in pick_w),
+        "ban": tuple(float(x) for x in ban_w),
+    }
+    return weights, "sha256:" + hashlib.sha256(raw).hexdigest()
+
+
+def _flex_assignment_view(
+    team_id: str,
+    team_name: str,
+    side: str,
+    picks: list[tuple[str, str]],
+    priors: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Resolve 5! exact flex role marginals, entropy_bits, and unassigned_mass for one team."""
+    champ_names = [champ_key for champ_key, _ in picks]
+    flex = resolve_flex([(None, key) for key in champ_names], priors)
+    pick_views: list[dict[str, Any]] = []
+    for (champ_id, display_name), marginal, basis in zip(picks, flex.marginals, flex.basis):
+        ordered_marginals = {r: float(marginal[r]) for r in ROLES if r in marginal}
+        if len(ordered_marginals) == 1:
+            resolved_role: str | None = next(iter(ordered_marginals))
+            p_status = "RESOLVED"
+        elif len(ordered_marginals) > 1:
+            resolved_role = None
+            p_status = "FLEX_AMBIGUOUS"
+        else:
+            resolved_role = None
+            p_status = "UNKNOWN"
+        pick_views.append({
+            "champion_id": champ_id,
+            "champion_name": display_name,
+            "status": p_status,
+            "resolved_role": resolved_role,
+            "basis": basis,
+            "role_marginals": ordered_marginals,
+        })
+    return {
+        "team_id": team_id,
+        "team_name": team_name,
+        "side": side,
+        "status": flex.status,
+        "entropy_bits": float(flex.entropy_bits),
+        "unassigned_mass": float(flex.unassigned_mass),
+        "assignment_count": int(flex.assignment_count),
+        "top_assignment_probability": float(flex.top_assignment_probability) if flex.top_assignment_probability is not None else None,
+        "picks": pick_views,
+    }
+
+
+class DraftRangeService:
+    """Shadow M02_L2_cond draft-range & 5! flex service (SYNTHETIC_FIXTURE or LOCAL_GRID_ARCHIVE)."""
+
+    def __init__(
+        self,
+        scouting: ScoutingService,
+        *,
+        frozen_dir: Path | None = None,
+        catalog_path: Path = DEFAULT_CACHE,
+    ):
+        self._scouting = scouting
+        self._catalog_path = catalog_path
+        if frozen_dir is not None:
+            self._weights, self._weights_sha256 = load_frozen_m02_weights(frozen_dir)
+            self._has_frozen_weights = True
+        else:
+            self._weights = dict(SYNTHETIC_M02_WEIGHTS)
+            self._weights_sha256 = _weights_digest(self._weights)
+            self._has_frozen_weights = False
+
+        if self._has_frozen_weights and scouting.source_mode == "LOCAL_GRID_ARCHIVE":
+            self.source_mode = "LOCAL_GRID_ARCHIVE"
+            self.synthetic = False
+        else:
+            self.source_mode = "SYNTHETIC_FIXTURE"
+            self.synthetic = True
+
+    def _catalog_images_by_name(self) -> dict[str, str]:
+        """Map lowercased champion display names/IDs to local cached Riot portrait paths."""
+        try:
+            view = read_catalog(self._catalog_path, scope="current")
+        except Exception:
+            return {}
+        status = view.get("status") if isinstance(view, Mapping) else getattr(view, "status", None)
+        if status not in ("ready", "stale"):
+            return {}
+        champions = view.get("champions") if isinstance(view, Mapping) else getattr(view, "champions", ())
+        mapping: dict[str, str] = {}
+        for row in champions or ():
+            url = row.get("image_url") if isinstance(row, Mapping) else getattr(row, "image_url", None)
+            if not isinstance(url, str) or not url.startswith("/v1/catalog/images/"):
+                continue
+            name = row.get("name") if isinstance(row, Mapping) else getattr(row, "name", None)
+            cid = row.get("id") if isinstance(row, Mapping) else getattr(row, "id", None)
+            for key in (name, cid):
+                if isinstance(key, str) and key.strip():
+                    mapping[key.strip().casefold()] = url
+        return mapping
+
+    def _query_embargoed_counts_and_priors(
+        self,
+        *,
+        kind: str,
+        patch: str,
+        acting_team: str,
+        opponent_team: str,
+        side: str,
+        phase: str,
+        as_of_dt: datetime,
+    ) -> dict[str, Any]:
+        """Query strictly +24 h embargoed draft counts and P1 role priors from read-only SQLite."""
+        cutoff_dt = as_of_dt - EMBARGO
+        recent_lo_dt = as_of_dt - timedelta(days=30)
+        cutoff_iso = format_utc_sortable(cutoff_dt)
+        recent_lo_iso = format_utc_sortable(recent_lo_dt)
+        kind_lc = kind.lower()
+        side_lc = side.lower()
+        phase_cond = _PHASE_SQL[phase]
+
+        global_counts: dict[str, int] = {}
+        patch_counts: dict[str, int] = {}
+        recent_counts: dict[str, int] = {}
+        team_counts: dict[str, int] = {}
+        side_counts: dict[str, int] = {}
+        phase_counts: dict[str, int] = {}
+        opp_pick_counts: dict[str, int] = {}
+        champ_priors: dict[str, dict[str, int]] = {}
+
+        with self._scouting._connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT
+                    champion_name,
+                    COUNT(*) AS g_cnt,
+                    SUM(CASE WHEN patch = ? THEN 1 ELSE 0 END) AS p_cnt,
+                    SUM(CASE WHEN released_at >= ? THEN 1 ELSE 0 END) AS r_cnt,
+                    SUM(CASE WHEN team_id = ? THEN 1 ELSE 0 END) AS t_cnt,
+                    SUM(CASE WHEN side = ? THEN 1 ELSE 0 END) AS s_cnt,
+                    SUM(CASE WHEN {phase_cond} THEN 1 ELSE 0 END) AS ph_cnt
+                FROM draft_actions
+                WHERE action_type = ? AND released_at < ?
+                GROUP BY champion_name
+                """,
+                (patch, recent_lo_iso, acting_team, side_lc, kind_lc, cutoff_iso),
+            ).fetchall()
+            for r in rows:
+                name = str(r["champion_name"])
+                global_counts[name] = int(r["g_cnt"])
+                if r["p_cnt"]:
+                    patch_counts[name] = int(r["p_cnt"])
+                if r["r_cnt"]:
+                    recent_counts[name] = int(r["r_cnt"])
+                if r["t_cnt"]:
+                    team_counts[name] = int(r["t_cnt"])
+                if r["s_cnt"]:
+                    side_counts[name] = int(r["s_cnt"])
+                if r["ph_cnt"]:
+                    phase_counts[name] = int(r["ph_cnt"])
+
+            opp_rows = conn.execute(
+                """
+                SELECT champion_name, COUNT(*) AS cnt
+                FROM draft_actions
+                WHERE action_type = 'pick' AND team_id = ? AND released_at < ?
+                GROUP BY champion_name
+                """,
+                (opponent_team, cutoff_iso),
+            ).fetchall()
+            for r in opp_rows:
+                opp_pick_counts[str(r["champion_name"])] = int(r["cnt"])
+
+            role_rows = conn.execute(
+                """
+                SELECT champion_name, p1_role, COUNT(*) AS cnt
+                FROM role_picks
+                WHERE released_at < ? AND quarantined = 0
+                  AND p1_role IN ('TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'SUPPORT')
+                GROUP BY champion_name, p1_role
+                """,
+                (cutoff_iso,),
+            ).fetchall()
+            for r in role_rows:
+                champ_priors.setdefault(str(r["champion_name"]), {})[str(r["p1_role"])] = int(r["cnt"])
+
+        return {
+            "global_counts": global_counts,
+            "global_total": sum(global_counts.values()),
+            "patch_counts": patch_counts,
+            "patch_total": sum(patch_counts.values()),
+            "recent_counts": recent_counts,
+            "recent_total": sum(recent_counts.values()),
+            "team_counts": team_counts,
+            "team_total": sum(team_counts.values()),
+            "opp_pick_counts": opp_pick_counts,
+            "opp_pick_total": sum(opp_pick_counts.values()),
+            "side_counts": side_counts,
+            "side_total": sum(side_counts.values()),
+            "phase_counts": phase_counts,
+            "phase_total": sum(phase_counts.values()),
+            "priors": {"pair": {}, "player": {}, "champion": champ_priors},
+        }
+
+    def query_priors(self, as_of_dt: datetime) -> dict[str, Any]:
+        """Query strictly +24 h embargoed P1 role priors for 5! flex resolution."""
+        cutoff_iso = format_utc_sortable(as_of_dt - EMBARGO)
+        champ_priors: dict[str, dict[str, int]] = {}
+        with self._scouting._connection() as conn:
+            role_rows = conn.execute(
+                """
+                SELECT champion_name, p1_role, COUNT(*) AS cnt
+                FROM role_picks
+                WHERE released_at < ? AND quarantined = 0
+                  AND p1_role IN ('TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'SUPPORT')
+                GROUP BY champion_name, p1_role
+                """,
+                (cutoff_iso,),
+            ).fetchall()
+            for r in role_rows:
+                champ_priors.setdefault(str(r["champion_name"]), {})[str(r["p1_role"])] = int(r["cnt"])
+        return {"pair": {}, "player": {}, "champion": champ_priors}
+
+    def score_legal_pool(
+        self,
+        legal_pool: list[str],
+        *,
+        kind: str,
+        turn: int,
+        patch: str,
+        acting_team_id: str,
+        opponent_team_id: str,
+        side: str,
+        as_of: str | datetime,
+        acting_picks_so_far: list[str],
+        opponent_picks_so_far: list[str],
+        top_k: int = 5,
+    ) -> dict[str, Any]:
+        """Score a server-validated legal pool C_i using embargoed SQLite counts and M02_L2_cond."""
+        as_of_dt = parse_utc(as_of) if isinstance(as_of, str) else as_of
+        kind_lc = kind.lower()
+        if kind_lc not in ("pick", "ban"):
+            raise ValueError(f"Unsupported draft action kind: {kind}")
+        phase = draft_phase(turn, kind_lc)
+        # Preserve caller's legal pool strictly; never silently expand C_i.
+        ordered_pool = list(dict.fromkeys(legal_pool))
+        counts = self._query_embargoed_counts_and_priors(
+            kind=kind_lc,
+            patch=patch,
+            acting_team=acting_team_id,
+            opponent_team=opponent_team_id,
+            side=side,
+            phase=phase,
+            as_of_dt=as_of_dt,
+        )
+        features = build_m02_features(
+            ordered_pool,
+            kind=kind_lc,
+            global_counts=counts["global_counts"],
+            global_total=counts["global_total"],
+            patch_counts=counts["patch_counts"],
+            patch_total=counts["patch_total"],
+            recent_counts=counts["recent_counts"],
+            recent_total=counts["recent_total"],
+            team_counts=counts["team_counts"],
+            team_total=counts["team_total"],
+            opp_pick_counts=counts["opp_pick_counts"],
+            opp_pick_total=counts["opp_pick_total"],
+            side_counts=counts["side_counts"],
+            side_total=counts["side_total"],
+            phase_counts=counts["phase_counts"],
+            phase_total=counts["phase_total"],
+            priors=counts["priors"],
+            acting_picks_so_far=acting_picks_so_far,
+            opponent_picks_so_far=opponent_picks_so_far,
+        )
+        probs = score_m02_step(features, self._weights[kind_lc])
+        ranked = sorted(
+            zip(ordered_pool, probs),
+            key=lambda item: (-item[1], item[0]),
+        )
+        top_slice = ranked[:top_k]
+        top_mass = sum(p for _, p in top_slice)
+        other_mass = max(0.0, 1.0 - top_mass) if ordered_pool else None
+        return {
+            "phase": phase,
+            "legal_pool_size": len(ordered_pool),
+            "all_probs": dict(zip(ordered_pool, probs)),
+            "top_candidates": top_slice,
+            "other_mass": other_mass,
+            "other_count": max(0, len(ordered_pool) - len(top_slice)),
+            "probability_sum": sum(probs) if ordered_pool else None,
+            "priors": counts["priors"],
+        }
+
+    def evaluate_workspace(self, state: dict[str, Any], *, top_k: int = 5) -> dict[str, Any]:
+        """Compute Stage 3 shadow draft-range and 5! flex summary for a persisted workspace state."""
+        as_of_dt = parse_utc(state["history_cutoff"])
+        cutoff_dt = as_of_dt - EMBARGO
+        as_of_wire = format_utc_wire(as_of_dt)
+        cutoff_wire = format_utc_wire(cutoff_dt)
+
+        ctx = domain.current_context(state)
+        ctx_ref = domain.context_reference(ctx)
+        selection = fixture.map_selection(state)
+        pool_entries = domain.pool(state)
+        available_entries = [entry for entry in pool_entries if entry["available"]]
+        legal_pool = [entry["champion_id"] for entry in available_entries]
+        name_by_id = {entry["champion_id"]: entry["name"] for entry in pool_entries}
+        team_name_by_id = {team["team_id"]: team["name"] for team in fixture.FIXTURE["teams"]}
+
+        picks_by_team, _ = domain.picks_and_bans(state)
+        actions = state["draft"]["actions"]
+        order = fixture.draft_order_for(state)
+        next_step = (
+            order[len(actions)]
+            if order and not state["draft"]["locked"] and len(actions) < len(order)
+            else None
+        )
+        assessment_view = state.get("assessment")
+        patch_id = (
+            assessment_view.get("patch_id")
+            if isinstance(assessment_view, Mapping) and assessment_view.get("patch_id")
+            else "26.23"
+        )
+        pool_basis, pool_basis_caveats = pool_basis_metadata(official_verified=False)
+
+        images_by_name = self._catalog_images_by_name()
+
+        if next_step is not None and legal_pool:
+            status = "ACTIVE_TURN"
+            turn: int | None = len(actions) + 1
+            acting_team_id: str | None = next_step.team_id
+            acting_team_name: str | None = team_name_by_id.get(acting_team_id, acting_team_id)
+            opponent_team_id = next(t for t in fixture.TEAM_IDS if t != acting_team_id)
+            action_kind: str | None = next_step.kind
+            raw_side = selection.side_for(acting_team_id)
+            side_arg = "red" if raw_side == "RED" else "blue"
+
+            scored = self.score_legal_pool(
+                legal_pool,
+                kind=action_kind.lower(),
+                turn=turn,
+                patch=patch_id,
+                acting_team_id=acting_team_id,
+                opponent_team_id=opponent_team_id,
+                side=side_arg,
+                as_of=as_of_dt,
+                acting_picks_so_far=list(picks_by_team.get(acting_team_id, ())),
+                opponent_picks_so_far=list(picks_by_team.get(opponent_team_id, ())),
+                top_k=top_k,
+            )
+            priors = scored["priors"]
+            phase: str | None = scored["phase"]
+            candidates = [
+                {
+                    "rank": idx,
+                    "champion_id": cid,
+                    "champion_name": name_by_id.get(cid, cid),
+                    "probability": float(prob),
+                    "riot_catalog_image_url": images_by_name.get(name_by_id.get(cid, cid).casefold())
+                    or images_by_name.get(cid.casefold()),
+                }
+                for idx, (cid, prob) in enumerate(scored["top_candidates"], 1)
+            ]
+            other_mass = float(scored["other_mass"]) if scored["other_mass"] is not None else None
+            other_count = int(scored["other_count"])
+            probability_sum = float(scored["probability_sum"]) if scored["probability_sum"] is not None else None
+        else:
+            status = "PRIORITY_UNRESOLVED" if selection.missing_reason == "DRAFT_PRIORITY_UNRESOLVED" else "DRAFT_COMPLETE"
+            turn = None
+            acting_team_id = None
+            acting_team_name = None
+            action_kind = None
+            phase = None
+            candidates = []
+            other_mass = None
+            other_count = len(legal_pool)
+            probability_sum = None
+            priors = self.query_priors(as_of_dt)
+
+        flex_by_team = [
+            _flex_assignment_view(
+                tid,
+                team_name_by_id.get(tid, tid),
+                selection.side_for(tid),
+                [(cid, name_by_id.get(cid, cid)) for cid in picks_by_team.get(tid, ())],
+                priors,
+            )
+            for tid in fixture.TEAM_IDS
+        ]
+
+        limitations = [
+            "MODEL_NOT_ADMITTED: M02_L2_cond is an offline prospective shadow candidate pending G0-G8 admission; it never auto-picks or auto-locks.",
+            "PATCH_POOL_MINUS_FEARLESS (DISABLEMENTS_UNVERIFIED): legal pool excludes confirmed Fearless picks and current-map actions, without official tournament disablement verification.",
+            f"Strict AS_KNOWN_THEN counts: only series with released_at + 24h < {as_of_wire} (released before {cutoff_wire}) inform M02 features and 5! flex priors.",
+            "M01 map win forecast is explicitly ABSTAIN (MODEL_NOT_ADMITTED — KR-GRID-03 awaiting sealed holdout).",
+        ]
+        if self.synthetic:
+            limitations.insert(
+                0,
+                "SYNTHETIC_FIXTURE: Deterministic synthetic M02 weights and fictional pool/scouting counts for offline rehearsal.",
+            )
+
+        return DraftRangeResponse.model_validate({
+            "schema_version": "1.0",
+            "workspace_id": state["workspace_id"],
+            "branch_id": state["branch_id"],
+            "game_no": state["game_no"],
+            "draft_id": state["draft"]["draft_id"],
+            "draft_version": state["draft"]["draft_version"],
+            "context_hash": ctx_ref["context_hash"],
+            "as_of": as_of_wire,
+            "embargo_hours": 24,
+            "effective_release_cutoff": cutoff_wire,
+            "status": status,
+            "turn": turn,
+            "acting_team_id": acting_team_id,
+            "acting_team_name": acting_team_name,
+            "action_kind": action_kind,
+            "phase": phase,
+            "patch_id": patch_id,
+            "legal_pool_size": len(legal_pool),
+            "pool_basis": pool_basis,
+            "pool_basis_caveats": pool_basis_caveats,
+            "source_mode": self.source_mode,
+            "synthetic": self.synthetic,
+            "top_k": top_k,
+            "candidates": candidates,
+            "other_mass": other_mass,
+            "other_count": other_count,
+            "probability_sum": probability_sum,
+            "model_id": MODEL_ID,
+            "model_weights_sha256": self._weights_sha256,
+            "serving_admission": SERVING_ADMISSION,
+            "shadow_status": SHADOW_STATUS,
+            "flex_by_team": flex_by_team,
+            "m01_map_win": M01MapWinAbstention().model_dump(mode="json"),
+            "limitations": limitations,
+        }).model_dump(mode="json")

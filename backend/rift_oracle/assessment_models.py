@@ -3,7 +3,9 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
-from rift_contracts.models import Contract, Identifier, NonNegativeInt, PositiveInt, Timestamp
+from rift_contracts.models import Contract, Identifier, NonNegativeInt, PoolBasis, PositiveInt, Timestamp
+
+from .scouting_models import AttachedScoutingFinding
 
 CoachText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
 BranchId = Literal["primary", "substitute"]
@@ -27,14 +29,22 @@ class CoachIntent(Contract):
 
 
 class AssessmentOperation(Contract):
-    operation: Literal["ASSESS", "SELECT", "MANUAL_DRAFT"]
+    operation: Literal["ASSESS", "SELECT", "MANUAL_DRAFT", "ATTACH_SCOUTING"]
     intent: CoachIntent | None = None
     branch_id: BranchId | None = None
+    scouting_finding: AttachedScoutingFinding | None = None
+    attached_scouting_findings: list[AttachedScoutingFinding] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def operation_payload(self):
-        if (self.operation == "ASSESS") != (self.intent is not None) or (self.operation == "SELECT") != (self.branch_id is not None):
-            raise ValueError("ASSESS takes an intent. SELECT takes one compared branch.")
+        if (
+            (self.operation == "ASSESS") != (self.intent is not None)
+            or (self.operation == "SELECT") != (self.branch_id is not None)
+            or (self.operation == "ATTACH_SCOUTING") != (self.scouting_finding is not None)
+        ):
+            raise ValueError("ASSESS takes an intent. SELECT takes one compared branch. ATTACH_SCOUTING takes a scouting_finding.")
+        if self.attached_scouting_findings and self.operation != "ASSESS":
+            raise ValueError("attached_scouting_findings is only accepted on ASSESS; use ATTACH_SCOUTING for single attachments.")
         return self
 
 
@@ -85,6 +95,9 @@ class AssessedBranch(Contract):
 
 class AssessmentView(Contract):
     manual_draft: bool = False
+    attached_scouting_findings: list[AttachedScoutingFinding] = Field(default_factory=list)
+    pool_basis: PoolBasis = "PATCH_POOL_MINUS_FEARLESS"
+    pool_basis_caveats: list[str] = Field(default_factory=lambda: ["DISABLEMENTS_UNVERIFIED"])
     game_no: PositiveInt
     author_kind: Literal["HUMAN", "SYSTEM"]
     intent: CoachIntent

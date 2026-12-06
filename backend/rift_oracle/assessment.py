@@ -108,6 +108,39 @@ def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, e
     }
 
 
+def _merge_scouting_findings(state: dict, incoming: list[dict]) -> None:
+    from datetime import timezone
+    from .scouting_models import AttachedScoutingFinding
+
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    existing = list(state.get("attached_scouting_findings") or [])
+    by_id = {item["finding_id"]: idx for idx, item in enumerate(existing)}
+    for raw in incoming:
+        validated = AttachedScoutingFinding.model_validate(raw).model_dump(mode="json")
+        if validated["attached_at"] is None:
+            validated["attached_at"] = now
+        fid = validated["finding_id"]
+        if fid in by_id:
+            existing[by_id[fid]] = validated
+        else:
+            by_id[fid] = len(existing)
+            existing.append(validated)
+    state["attached_scouting_findings"] = existing
+
+
+def scouting_plan_assumptions(state: dict) -> tuple[list[str], list[str]]:
+    assumptions: list[str] = []
+    evidence_ids: list[str] = []
+    for item in state.get("attached_scouting_findings") or []:
+        assumptions.append(
+            f"[{item['decision_effect']}] {item['target_assumption']} — {item['summary']} "
+            f"(as of {item['as_of']}, n={item['denominator']}, {item['evidence_basis']}, {item['visibility']})."
+        )
+        if item["finding_id"] not in evidence_ids:
+            evidence_ids.append(item["finding_id"])
+    return assumptions, evidence_ids
+
+
 def _assessment(state: dict, intent: dict, author_kind: str) -> dict:
     from .domain import DomainError
 
@@ -129,7 +162,13 @@ def _assessment(state: dict, intent: dict, author_kind: str) -> dict:
     evidence_ids = [rules.ruleset_id, patch.source_id]
     if tendency["denominator"] is not None:
         evidence_ids.append(tendency["source_id"])
+    from .draft_range import pool_basis_metadata
+
+    pool_basis, pool_basis_caveats = pool_basis_metadata(official_verified=False)
     return AssessmentView.model_validate({
+        "attached_scouting_findings": list(state.get("attached_scouting_findings") or []),
+        "pool_basis": pool_basis,
+        "pool_basis_caveats": pool_basis_caveats,
         "game_no": state["game_no"], "author_kind": author_kind, "intent": intent, "selected_branch_id": None,
         "cutoff": state["history_cutoff"],
         "ruleset_id": rules.ruleset_id, "patch_id": match_patch,
@@ -150,9 +189,25 @@ def assess(state: dict, target: str, body: dict) -> None:
     from . import domain
 
     domain.require_resource(state["workspace_id"], target)
+    if body["operation"] == "ATTACH_SCOUTING":
+        if state["stage"] not in ("DRAFT", "PLAN"):
+            raise domain.DomainError(
+                "ILLEGAL_ACTION",
+                "Scouting findings can only be attached during draft or pre-activation plan preparation; confirmed history is immutable.",
+            )
+        _merge_scouting_findings(state, [body["scouting_finding"]])
+        current = state.get("assessment")
+        if current is not None and current["game_no"] == state["game_no"]:
+            current["attached_scouting_findings"] = list(state["attached_scouting_findings"])
+        domain.bump(state)
+        if state["stage"] == "PLAN" or (state["plan"] is not None and state["plan"]["lifecycle"] == "PROPOSED"):
+            domain.propose_plan(state, "The coach attached a dated scouting finding to a plan assumption; explicit activation remains required.")
+        return
     if state["stage"] != "DRAFT" or state["draft"]["locked"] or state["draft"]["actions"]:
         raise domain.DomainError("ILLEGAL_ACTION", "Compare and choose alternatives before committing an actual draft action.")
     if body["operation"] == "ASSESS":
+        if body.get("attached_scouting_findings"):
+            _merge_scouting_findings(state, body["attached_scouting_findings"])
         intent = CoachIntent.model_validate(body["intent"]).model_dump()
         state["assessment"] = _assessment(state, intent, "HUMAN")
         comparison = state.get("revision_comparison")
@@ -211,7 +266,7 @@ def authored_plan_fields(state: dict) -> dict:
         evidence_ids.insert(0, assessment["tendency"]["source_id"])
     assumptions = []
     if chosen:
-        evidence_ids = chosen["evidence_ids"]
+        evidence_ids = list(chosen["evidence_ids"])
         assumptions.append(chosen["assumption"])
         if intent["window"] == "RIVER_09" and chosen["pick_id"] == assessment["patch"]["champion_id"]:
             assumptions.append(chosen["patch_effect"])

@@ -1,0 +1,120 @@
+/** Playwright and Visual QA checks for the Stage 2 Opponent Scouting panel. */
+import assert from 'node:assert/strict';
+import path from 'node:path';
+
+export async function checkScoutingUi({ browser, base, expect, artifacts, checks }) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  try {
+    const page = await context.newPage();
+    const scriptErrors = [];
+    page.on('pageerror', error => scriptErrors.push(error.message));
+
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Create synthetic series', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Fill legal fixture draft', exact: true })).toBeVisible();
+    const workspaceId = await page.evaluate(() => localStorage.getItem('rift-oracle.workspace.v1'));
+    assert.ok(workspaceId);
+
+    async function snapshot() {
+      const response = await fetch(`${base}/v1/workspaces/${workspaceId}/snapshot`);
+      assert.equal(response.status, 200);
+      return response.json();
+    }
+
+    await page.getByRole('button', { name: 'Opponent scouting', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Opponent scouting' });
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('SYNTHETIC FIXTURE');
+    await expect(panel).toContainText('MODEL_NOT_ADMITTED');
+    await expect(panel).toContainText('OBSERVED_OBJECTIVE');
+    await expect(panel).toContainText('OBSERVER_SPATIAL_PROXY');
+    await expect(panel).toContainText('TEAM_VISION_UNKNOWN');
+
+    // Switch to Ember Five at 2026-11-27 cutoff (excludes future embargoed series syn-ser-08-future).
+    const opponentSelect = panel.getByLabel('Opponent');
+    const dateInput = panel.getByLabel('As-of cutoff (UTC date)');
+    const patchSelect = panel.getByLabel('Patch filter');
+
+    await opponentSelect.selectOption('team-ember');
+    await dateInput.fill('2026-11-27');
+    await expect(panel).toContainText('Eligible: 6 series · 6 maps');
+    await expect(panel).toContainText('Joint observed: Both 1 · FD only 3 · Grubs only 1 · Neither 0');
+    await expect(panel).not.toContainText('SPARSE SUPPORT');
+
+    // Expand traceable episodes and verify no future embargoed series leaked.
+    const episodesDetails = panel.locator('details', { hasText: 'Traceable episodes' });
+    await episodesDetails.locator('summary').click();
+    await expect(episodesDetails).toContainText('syn-ser-06');
+    await expect(episodesDetails).not.toContainText('syn-ser-08-future');
+
+    // Switch to Aurora and confirm sparse support badge appears (n = 2 < 5).
+    await opponentSelect.selectOption('team-aurora');
+    await expect(panel).toContainText('SPARSE SUPPORT');
+    await expect(panel).toContainText('Eligible: 2 series · 2 maps');
+
+    // Switch back to Ember, verify patch filter narrows cohort cleanly, then reset.
+    await opponentSelect.selectOption('team-ember');
+    await expect(panel).toContainText('Eligible: 6 series · 6 maps');
+    await patchSelect.selectOption('26.22');
+    await expect(panel).toContainText('Matched patches: 26.22');
+    await patchSelect.selectOption('');
+    await expect(panel).toContainText('Eligible: 6 series · 6 maps');
+
+    // Attach a dated scouting finding to a plan assumption and verify coach authority (never auto-activates).
+    const firstFinding = panel.locator('article.scouting-finding').first();
+    await firstFinding.getByLabel('Decision effect').selectOption('REOPENS');
+    await firstFinding.getByLabel('Plan assumption').fill('Re-evaluate bot-river contest vs Ember Five 0-10m Dragon setup');
+    await firstFinding.getByRole('button', { name: 'Attach to plan assumption', exact: true }).click();
+    await expect(panel.getByRole('region', { name: 'Attached scouting findings' })).toBeVisible();
+    await expect(panel).toContainText('Reopens · Re-evaluate bot-river contest vs Ember Five 0-10m Dragon setup');
+
+    const afterAttach = await snapshot();
+    assert.equal(afterAttach.stage, 'DRAFT');
+    assert.equal(afterAttach.context.plan_id, null);
+    assert.equal(afterAttach.attached_scouting_findings.length, 1);
+    assert.equal(afterAttach.attached_scouting_findings[0].decision_effect, 'REOPENS');
+
+    // Capture light desktop screenshot and verify zero horizontal overflow.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(artifacts, 'scouting-desktop-light.png'), fullPage: true });
+    let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 1440px light, got ${overflow}px`);
+
+    // Toggle dark theme and capture dark desktop screenshot.
+    await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(artifacts, 'scouting-desktop-dark.png'), fullPage: true });
+
+    // Toggle back to light, verify strategy plan displays attached scouting assumption.
+    await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
+    await panel.getByRole('button', { name: 'Review in strategy plan', exact: true }).click();
+    const strategyAttached = page.getByRole('region', { name: 'Attached scouting assumptions' });
+    await expect(strategyAttached).toBeVisible();
+    await expect(strategyAttached).toContainText('REOPENS · Re-evaluate bot-river contest vs Ember Five 0-10m Dragon setup');
+
+    // Reload page and confirm persistence, then test mobile 360px & 200%-zoom 720px layout + keyboard focus.
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Opponent scouting', exact: true }).click();
+    await expect(panel.getByRole('region', { name: 'Attached scouting findings' })).toBeVisible();
+
+    await opponentSelect.focus();
+    const focusedLabel = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    assert.equal(focusedLabel, 'Opponent');
+
+    await page.setViewportSize({ width: 720, height: 500 });
+    overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 720px (200% zoom), got ${overflow}px`);
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 360px mobile, got ${overflow}px`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(artifacts, 'scouting-mobile-light.png'), fullPage: true });
+
+    assert.deepEqual(scriptErrors, []);
+    checks.push('Stage 2 Opponent Scouting UI: provenance, AS_KNOWN_THEN filtering, plan attachment without auto-activation, dark/light/mobile/zoom Visual QA');
+  } finally {
+    await context.close();
+  }
+}

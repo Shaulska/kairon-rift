@@ -10,8 +10,9 @@ import type { WorkspaceSnapshot } from "./types";
 import { DraftWorkspace } from "./DraftWorkspace";
 import { PlanAssessment, PlanRevisionComparison } from "./PlanAssessment";
 import { SeriesPlanning } from "./SeriesPlanning";
+import { ScoutingPanel } from "./ScoutingPanel";
 
-type View = "draft" | "strategy" | "replay" | "review";
+type View = "draft" | "scouting" | "strategy" | "replay" | "review";
 type Notice = {
   title: string;
   message: string;
@@ -43,6 +44,12 @@ const navigation: {
     label: "Draft workspace",
     icon: "draft",
     caption: "Build the composition",
+  },
+  {
+    id: "scouting",
+    label: "Opponent scouting",
+    icon: "shield",
+    caption: "Dated opponent profile",
   },
   {
     id: "strategy",
@@ -669,6 +676,20 @@ export default function App() {
                       }
                     /></div>
                   )}
+                  {view === "scouting" && (
+                    <ScoutingPanel
+                      state={state}
+                      disabled={disabled}
+                      onAttach={(finding) =>
+                        void command(
+                          "Attaching scouting finding",
+                          `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`,
+                          { operation: "ATTACH_SCOUTING", scouting_finding: finding },
+                        )
+                      }
+                      onStrategy={() => setView("strategy")}
+                    />
+                  )}
                   {view === "strategy" && (
                     <>
                     {(state.plan || state.draft.actions.length > 0) && !(state.assessment && state.stage === "DRAFT") && (
@@ -692,6 +713,38 @@ export default function App() {
                       onDraft={() => setView("draft")}
                       onReplay={() => setView("replay")}
                     />
+                    )}
+                    {(state.attached_scouting_findings?.length ?? 0) > 0 && (
+                      <section className="panel scouting-panel" aria-label="Attached scouting assumptions">
+                        <div className="scouting-card-head">
+                          <div>
+                            <p className="section-kicker">DATED SCOUTING EVIDENCE · ATTACHED TO PLAN</p>
+                            <h2>Attached opponent assumptions ({state.attached_scouting_findings?.length})</h2>
+                          </div>
+                          <Button variant="secondary" onClick={() => setView("scouting")}>
+                            Open opponent scouting
+                          </Button>
+                        </div>
+                        <ul className="scouting-attached-list">
+                          {state.attached_scouting_findings?.map((item) => (
+                            <li key={item.finding_id} className="scouting-attached-item">
+                              <div className="scouting-card-head">
+                                <strong>{item.decision_effect} · {item.target_assumption}</strong>
+                                <div className="scouting-badges">
+                                  <Badge tone={item.decision_effect === "CONFIRMS" ? "positive" : "warning"}>
+                                    {item.decision_effect}
+                                  </Badge>
+                                  <Badge tone="muted">{item.evidence_basis}</Badge>
+                                  <Badge tone="muted">n={item.denominator}</Badge>
+                                </div>
+                              </div>
+                              <p className="body-muted">
+                                {item.team_name} · as of {item.as_of} · {item.summary}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
                     )}
                     <PlanAssessment key={state.draft.draft_id} state={state} disabled={disabled} championFor={championFor} nameFor={nameFor}
                       submit={(fields) => void command("Saving plan assessment", `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`, fields, fields.operation === "MANUAL_DRAFT" ? "draft" : undefined)}
