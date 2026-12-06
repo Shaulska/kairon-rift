@@ -44,3 +44,17 @@ def test_objective_attribution_is_bound_to_game_team_and_current_clock():
     assert not target_dragon_event(event, "g", "opponent", 577)
     assert not target_dragon_event(event, "g", "a", 574)
     assert not target_dragon_event({**event, "type": "player-!completed-slayDragon"}, "g", "a", 577)
+
+
+def test_v3_http_oracle_accepts_late_full_only_for_the_unique_valid_started_game():
+    from types import SimpleNamespace
+    from scripts.check_stage01_integration import raw_absence_witness
+    mark = SimpleNamespace(game="g", teams=("a", "b"), team="a")
+    game = {"id": "g", "clock": {"currentSeconds": 760}, "started": True,
+            "teams": [{"id": "a", "objectives": []}, {"id": "b", "objectives": []}]}
+    def witness(*games):
+        return raw_absence_witness([{"includesFullState": True, "seriesState": {"valid": True, "games": games}}],
+                                   mark, 760)
+    assert witness(game)
+    assert not witness(game, game)
+    assert not witness(dict(game, started=False))

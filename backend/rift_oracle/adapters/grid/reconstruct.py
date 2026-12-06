@@ -39,6 +39,10 @@ class ReconstructionLimits:
 
 
 EventID = tuple[str, str | int]
+_OBJECTIVE_COLLECTIONS = {
+    ("teams", "objectives"), ("teams", "players", "objectives"),
+    ("games", "teams", "objectives"), ("games", "teams", "players", "objectives"),
+}
 
 
 def _identity(value: Any, code: str = "ENTITY_ID_REQUIRED") -> EventID:
@@ -69,7 +73,7 @@ def _copy(value: Any) -> Any:
 
 
 def _observe_entities(previous: list, incoming: list, full: bool, warnings: set[str],
-                      depth: int, limits: ReconstructionLimits) -> list:
+                      depth: int, limits: ReconstructionLimits, path: tuple[str, ...]) -> list:
     # Previous state is validated and owned by this reducer. Index only siblings
     # of this touched collection. Full observations consult it solely for ID diagnostics.
     positions = {_identity(item["id"]): index for index, item in enumerate(previous)}
@@ -88,7 +92,7 @@ def _observe_entities(previous: list, incoming: list, full: bool, warnings: set[
             warnings.add("STATE_ENTITY_ID_REPRESENTATION_CHANGED")
         index = positions.get(key)
         old_item = previous[index] if index is not None else None
-        observation = _observe(old_item, item, full, warnings, depth + 1, limits)
+        observation = _observe(old_item, item, full, warnings, depth + 1, limits, path, entity_item=True)
         if full or index is None:
             result.append(observation)
         else:
@@ -97,24 +101,27 @@ def _observe_entities(previous: list, incoming: list, full: bool, warnings: set[
 
 
 def _observe(previous: Any, incoming: Any, full: bool, warnings: set[str],
-             depth: int, limits: ReconstructionLimits, field: str | None = None) -> Any:
+             depth: int, limits: ReconstructionLimits, path: tuple[str, ...] = (),
+             *, entity_item: bool = False) -> Any:
     """Validate all supplied subtrees and copy only touched container paths."""
     if depth > limits.max_entity_depth:
         raise ReconstructionError("STATE_DEPTH_LIMIT")
-    if field in ("games", "teams", "players") and incoming is not None:
+    keyed = bool(path) and (path[-1] in ("games", "teams", "players") or path in _OBJECTIVE_COLLECTIONS)
+    if keyed and not entity_item and incoming is not None:
         if not isinstance(incoming, list):
             raise ReconstructionError("STATE_ENTITY_SHAPE_CONFLICT")
         siblings = previous if isinstance(previous, list) else []
-        return _observe_entities(siblings, incoming, full, warnings, depth, limits)
+        return _observe_entities(siblings, incoming, full, warnings, depth, limits, path)
     if isinstance(incoming, dict):
         old = previous if isinstance(previous, dict) else {}
         result = {} if full else old.copy()
         for key, child in incoming.items():
-            result[key] = _observe(old.get(key), child, full, warnings, depth + 1, limits, key)
+            result[key] = _observe(old.get(key), child, full, warnings, depth + 1, limits, (*path, key))
         return result
     if isinstance(incoming, list):
         # A nonentity array replaces the prior observation, including nested objects.
-        return [_observe(None, child, True, warnings, depth + 1, limits) for child in incoming]
+        return [_observe(None, child, True, warnings, depth + 1, limits, path, entity_item=True)
+                for child in incoming]
     return incoming
 
 

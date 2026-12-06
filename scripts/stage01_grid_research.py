@@ -277,7 +277,10 @@ def coverage(series):
                 turns_with_pool_field=sum(s["pool_field_turns"] for s in series),
                 incomplete_order={k:raw[k]-ordered[k] for k in raw},
                 prefix_team_name_maps=sum(m["prefix_names"] for s in series for m in s["maps"]),
-                legal_turns=0, legal_series=0, ranking_metrics=None, reason="NO_VERIFIED_EVENT_POOL_AND_DISABLEMENTS")
+                legal_turns=(sum(s["legal_turns"] for s in series) if all("legal_turns" in s for s in series) else None),
+                legal_series=(sum(s["legal_turns"] > 0 for s in series)
+                              if all("legal_turns" in s for s in series) else None),
+                ranking_metrics=None, reason="SEE_REGISTERED_LEAGUE_SEASON_POOL_PILOT")
 
 
 def inputs():

@@ -2270,6 +2270,23 @@
           "title": "Estimate Kind",
           "type": "string"
         },
+        "evidence_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "OBSERVED_OBJECTIVE",
+                "OBSERVER_SPATIAL_PROXY",
+                "MODEL_ESTIMATE"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Basis"
+        },
         "evidence_class": {
           "anyOf": [
             {
@@ -4412,7 +4429,11 @@
             "Opening draft",
             "Completed draft",
             "In game",
-            "Map review"
+            "Map review",
+            "Blue side dragon by 10:00 — unknown",
+            "Red side dragon by 10:00 — unknown",
+            "Blue side dragon by 10:00 — absence confirmed",
+            "Red side dragon by 10:00 — absence confirmed"
           ],
           "title": "Checkpoint",
           "type": "string"

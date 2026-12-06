@@ -100,6 +100,8 @@ export type HistoryEligibility = 'CONFIRMED_COMPLETED';
 export type HistoryPickScope = 'NONE' | 'OWN_TEAM' | 'BOTH_TEAMS';
 export type Label = string;
 export type MaxGames = number;
+export type PoolBasis = ('OFFICIAL_VERIFIED' | 'PATCH_POOL_MINUS_FEARLESS') | null;
+export type PoolBasisCaveats = string[];
 export type Provenance = 'OFFICIAL_SOURCE' | 'CUSTOM_SIMULATION' | 'SYNTHETIC_FIXTURE';
 export type RulesetId1 = string;
 export type SchemaVersion2 = '1.0';
@@ -209,6 +211,8 @@ export type Unit1 = string;
 export type Value3 = number;
 export type EstimateKind =
   'PROBABILITY' | 'CATEGORICAL_DISTRIBUTION' | 'TIME_QUANTILE' | 'DESCRIPTIVE_VALUE';
+export type EvidenceBasis =
+  ('OBSERVED_OBJECTIVE' | 'OBSERVER_SPATIAL_PROXY' | 'MODEL_ESTIMATE') | null;
 export type EvidenceClass = ('OBSERVED' | 'MODEL_ESTIMATE' | 'CAUSAL_EVIDENCE') | null;
 export type EvidenceIds4 = string[];
 export type ModelId = string;
@@ -338,6 +342,8 @@ export interface Ruleset {
   history_pick_scope: HistoryPickScope;
   label: Label;
   max_games: MaxGames;
+  pool_basis?: PoolBasis;
+  pool_basis_caveats?: PoolBasisCaveats;
   provenance: Provenance;
   ruleset_id: RulesetId1;
   schema_version: SchemaVersion2;
@@ -468,6 +474,7 @@ export interface ModelResult {
   context_ref?: ContextReference | null;
   estimate: Estimate;
   estimate_kind: EstimateKind;
+  evidence_basis?: EvidenceBasis;
   evidence_class: EvidenceClass;
   evidence_ids: EvidenceIds4;
   model_id: ModelId;

@@ -245,6 +245,8 @@ export type Unit1 = string;
 export type Value2 = number;
 export type EstimateKind =
   'PROBABILITY' | 'CATEGORICAL_DISTRIBUTION' | 'TIME_QUANTILE' | 'DESCRIPTIVE_VALUE';
+export type EvidenceBasis =
+  ('OBSERVED_OBJECTIVE' | 'OBSERVER_SPATIAL_PROXY' | 'MODEL_ESTIMATE') | null;
 export type EvidenceClass = ('OBSERVED' | 'MODEL_ESTIMATE' | 'CAUSAL_EVIDENCE') | null;
 export type EvidenceIds2 = string[];
 export type Message = string;
@@ -525,7 +527,15 @@ export type CheckpointCount = number;
 export type ContextHash2 = string;
 export type Cursor = number;
 export type Checkpoint =
-  'Draft in progress' | 'Opening draft' | 'Completed draft' | 'In game' | 'Map review';
+  | 'Draft in progress'
+  | 'Opening draft'
+  | 'Completed draft'
+  | 'In game'
+  | 'Map review'
+  | 'Blue side dragon by 10:00 — unknown'
+  | 'Red side dragon by 10:00 — unknown'
+  | 'Blue side dragon by 10:00 — absence confirmed'
+  | 'Red side dragon by 10:00 — absence confirmed';
 export type ClockSeconds = number | null;
 export type Champion = string;
 export type Kind11 = 'pick' | 'ban';
@@ -901,6 +911,7 @@ export interface ModelResultView {
   context_ref?: ContextReference | null;
   estimate: Estimate;
   estimate_kind: EstimateKind;
+  evidence_basis?: EvidenceBasis;
   evidence_class: EvidenceClass;
   evidence_ids: EvidenceIds2;
   message: Message;

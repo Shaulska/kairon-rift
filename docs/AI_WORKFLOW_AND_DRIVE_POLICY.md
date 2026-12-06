@@ -18,7 +18,7 @@ Project folder: https://drive.google.com/drive/folders/1F1v6h34iSVIAIfFYP3QhzXWo
 
 Owner-designated durable artifact destination: `Rift Oracle/PycharmProjects/` — https://drive.google.com/drive/folders/1w7IsgeX2ECiZdjhJ7QYKanIZL-dw8vDg
 
-Repository mirror / handoff folder: `Rift Oracle/PycharmProjects/rift-oracle/` — https://drive.google.com/drive/folders/1zfSvKbiskF1ADkIq5PNUWQ74gPXULZY8
+Repository mirror / handoff folder: `Rift Oracle/PycharmProjects/rift-oracle/` (Drive folder name retained) — https://drive.google.com/drive/folders/1zfSvKbiskF1ADkIq5PNUWQ74gPXULZY8. The local Mac checkout is `~/PycharmProjects/kairon-rift` (renamed from `rift-oracle` on 2026-12-04).
 
 Authoritative working journal mirror: https://docs.google.com/document/d/11Yq2sIIMCWH2TVUisJWkIXZGqhRjvlC0/edit (root convenience copy: https://docs.google.com/document/d/1a1vNc0ZB_z9-PkGkmBforvVjr0CAxXI-/edit).
 

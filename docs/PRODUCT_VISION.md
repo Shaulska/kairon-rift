@@ -155,7 +155,7 @@ Series context, map, mode, data time, perspective and active-plan version remain
 | Timeliness | Window accounts for preparation, freshness and cancellation when prerequisites change | Specification requirement |
 | Draft correctness | Invalid action rejected under a verified ruleset | Requirement; target accepted-invalid-action count is 0 |
 | Reproducibility | Source and context reproduce the metric used | Specification requirement |
-| Predictive quality | Baseline, temporal holdout, calibration and coverage for the specified task | Research not performed |
+| Predictive quality | Baseline, temporal holdout, calibration and coverage for the specified task | KR-GRID-01 v1 evaluated M01 on 297 maps from 107 series. The Elo comparison interval includes zero. Model admission remains open. [Research report](audits/GRID_STAGE01_RESEARCH.md) |
 | Routine review effort | Time and manual searches needed to locate a comparable episode, collect its evidence and prepare a next-map proposal | Secondary measure. No measurement yet |
 | Decision contribution versus usual preparation | Paired eligible decisions at the same cutoff, scored for improvement, regressions, evidence errors and justified abstention | H06 comparison pending |
 
