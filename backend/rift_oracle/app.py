@@ -40,13 +40,17 @@ from .http_models import (
     DraftLockRequest,
     DraftRangeResponse,
     FixtureMetadata,
+    MonitorWindowDetailResponse,
     NextMapRequest,
+    PlanMonitorResponse,
     ReplayCommandRequest,
+    ReviewAdaptRequest,
     ScoutingProfileResponse,
     ScoutingTeamsResponse,
     WorkspaceCommand,
     WorkspaceSnapshot,
 )
+from .plan_monitor import PlanMonitorService
 from .retrospective import observer_routes
 from .scouting import ScoutingService
 from .stage01_model import Stage01Scorer
@@ -112,6 +116,8 @@ def create_app(
     scouting_service: ScoutingService | None = None,
     m02_frozen_dir: Path | None = None,
     draft_range_service: DraftRangeService | None = None,
+    plan_monitor_service: PlanMonitorService | None = None,
+    monitor_source_root: Path | None = None,
     staff_auth: StaffAuthenticator | dict | Path | None = None,
 ) -> FastAPI:
     url = database_url or os.environ.get("RIFT_DATABASE_URL")
@@ -128,6 +134,11 @@ def create_app(
         draft_range_service
         if draft_range_service is not None
         else DraftRangeService(scouting, frozen_dir=m02_frozen_dir, catalog_path=catalog_path)
+    )
+    plan_monitor = (
+        plan_monitor_service
+        if plan_monitor_service is not None
+        else PlanMonitorService(source_root=monitor_source_root)
     )
 
     @asynccontextmanager
@@ -149,6 +160,7 @@ def create_app(
     app.state.store = store
     app.state.scouting = scouting
     app.state.draft_range = draft_range
+    app.state.plan_monitor = plan_monitor
     app.state.staff_auth = authenticator
     app.include_router(catalog_routes(catalog_path))
     app.include_router(playback.routes())
@@ -223,6 +235,40 @@ def create_app(
             )
         state = store.read_state(workspace_id, principal=principal)
         return draft_range.evaluate_workspace(state, top_k=top_k)
+
+    @app.get("/v1/workspaces/{workspace_id}/monitor", response_model=PlanMonitorResponse)
+    def read_plan_monitor(
+        workspace_id: str,
+        request: Request,
+        as_of_seconds: int | None = None,
+        include_correction: bool = False,
+        perspective_kind: str = "OBSERVER",
+    ):
+        principal = authenticator.require_principal(request)
+        state = store.read_state(workspace_id, principal=principal)
+        return plan_monitor.evaluate_workspace(
+            state,
+            as_of_seconds=as_of_seconds,
+            include_correction=include_correction,
+            perspective_kind=perspective_kind,
+        )
+
+    @app.get("/v1/workspaces/{workspace_id}/monitor/window-detail", response_model=MonitorWindowDetailResponse)
+    def read_plan_monitor_window_detail(
+        workspace_id: str,
+        start_seconds: int,
+        end_seconds: int,
+        request: Request,
+        perspective_kind: str = "OBSERVER",
+    ):
+        principal = authenticator.require_principal(request)
+        state = store.read_state(workspace_id, principal=principal)
+        return plan_monitor.evaluate_window_detail(
+            state,
+            start_seconds=start_seconds,
+            end_seconds=end_seconds,
+            perspective_kind=perspective_kind,
+        )
 
     @app.post("/v1/retrospective/map-strength", response_model=ModelResult)
     def map_strength(context: DecisionContext, request: Request):
@@ -442,6 +488,15 @@ def create_app(
     def review_map(map_id: str, body: WorkspaceCommand, request: Request):
         principal = authenticator.require_principal(request)
         return store.mutate("map.review", map_id, body.model_dump(mode="json"), principal=principal)
+
+    @app.post("/v1/workspaces/{workspace_id}/review/adapt", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
+    def review_adapt(workspace_id: str, body: ReviewAdaptRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        if workspace_id != body.workspace_id:
+            if principal.auth_mode == "SHARED_STAFF":
+                store.read_state(workspace_id, principal=principal)
+            raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
+        return store.mutate("workspace.review_adapt", workspace_id, body.model_dump(mode="json", exclude_none=True), principal=principal)
 
     @app.post("/v1/workspaces/{workspace_id}/next-map", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
     def next_map(workspace_id: str, body: NextMapRequest, request: Request):

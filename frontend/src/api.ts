@@ -2,6 +2,7 @@ import type {
   AuthStatusResponse,
   StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
   ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
+  PlanMonitorResponse, MonitorWindowDetailResponse,
 } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 
@@ -114,6 +115,52 @@ export const replayApi = {
 export type CreateSeriesBody = { schema_version: "1.0"; idempotency_key: string; fixture_id: string };
 
 export const api = {
+  planMonitor: (
+    workspaceId: string,
+    options: {
+      asOfSeconds?: number | null;
+      includeCorrection?: boolean;
+      perspectiveKind?: "OBSERVER" | "TEAM";
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<PlanMonitorResponse> => {
+    const params = new URLSearchParams();
+    if (typeof options.asOfSeconds === "number") {
+      params.set("as_of_seconds", String(options.asOfSeconds));
+    }
+    if (options.includeCorrection) {
+      params.set("include_correction", "true");
+    }
+    if (options.perspectiveKind && options.perspectiveKind !== "OBSERVER") {
+      params.set("perspective_kind", options.perspectiveKind);
+    }
+    const qs = params.toString();
+    return requestData(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/monitor${qs ? `?${qs}` : ""}`,
+      undefined,
+      signal,
+    );
+  },
+  monitorWindowDetail: (
+    workspaceId: string,
+    startSeconds: number,
+    endSeconds: number,
+    perspectiveKind: "OBSERVER" | "TEAM" = "OBSERVER",
+    signal?: AbortSignal,
+  ): Promise<MonitorWindowDetailResponse> => {
+    const params = new URLSearchParams({
+      start_seconds: String(startSeconds),
+      end_seconds: String(endSeconds),
+    });
+    if (perspectiveKind !== "OBSERVER") {
+      params.set("perspective_kind", perspectiveKind);
+    }
+    return requestData(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/monitor/window-detail?${params}`,
+      undefined,
+      signal,
+    );
+  },
   draftRange: (
     workspaceId: string,
     topK = 5,

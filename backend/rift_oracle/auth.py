@@ -56,6 +56,7 @@ ROLE_OPERATIONS: dict[StaffRole, tuple[str, ...]] = {
         "replay.command",
         "recommendation.response",
         "map.review",
+        "workspace.review_adapt",
         "workspace.next-map",
     ),
     "ANALYST": (
@@ -64,6 +65,7 @@ ROLE_OPERATIONS: dict[StaffRole, tuple[str, ...]] = {
         "draft.validate",
         "workspace.assess",
         "workspace.attach_scouting",
+        "workspace.review_adapt",
     ),
     "VIEWER": (
         "workspace.read",

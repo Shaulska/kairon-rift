@@ -13,6 +13,11 @@ from rift_contracts.models import (
 from .assessment_models import AssessmentOperation, AssessmentView, RevisionComparison
 from .draft_range_models import DraftRangeResponse
 from .patch_crosswalk import PatchLookup
+from .plan_monitor_models import (
+    MonitorWindowDetailResponse,
+    PlanMonitorResponse,
+    ReviewAdaptationView,
+)
 from .scouting_models import AttachedScoutingFinding, ScoutingProfileResponse, ScoutingTeamsResponse
 from .series_projection_models import LaterMapMeta, SeriesProjection
 
@@ -37,6 +42,12 @@ class NextMapRequest(WorkspaceCommand):
 
 class AssessPlanRequest(WorkspaceCommand, AssessmentOperation):
     pass
+
+
+class ReviewAdaptRequest(WorkspaceCommand):
+    mark_id: Identifier
+    alternative_id: Identifier
+    coach_note: str | None = Field(default=None, max_length=300)
 
 
 class DraftActionInput(Contract):
@@ -250,6 +261,8 @@ class WorkspaceSnapshot(Contract):
     assessment: AssessmentView | None = None
     attached_scouting_findings: list[AttachedScoutingFinding] = Field(default_factory=list)
     revision_comparison: RevisionComparison | None = None
+    review_adaptation: ReviewAdaptationView | None = None
+    carried_adaptation: ReviewAdaptationView | None = None
     active_series_plan: PlanRevision | None = None
     schema_version: Literal["1.0"]
     workspace_id: Identifier
@@ -446,10 +459,11 @@ class AuthStatusResponse(Contract):
 
 
 HTTP_CONTRACTS = {model.__name__: model for model in (
-    CreateWorkspaceRequest, WorkspaceCommand, NextMapRequest, AssessPlanRequest, DraftActionRequest, DraftLockRequest,
+    CreateWorkspaceRequest, WorkspaceCommand, NextMapRequest, AssessPlanRequest, ReviewAdaptRequest, DraftActionRequest, DraftLockRequest,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
     WorkspaceSnapshot, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,
     AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
+    PlanMonitorResponse, MonitorWindowDetailResponse, ReviewAdaptationView,
     AuthSessionRequest, AuthStatusResponse,
 )}
