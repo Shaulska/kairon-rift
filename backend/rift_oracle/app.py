@@ -45,6 +45,7 @@ from .http_models import (
     FixtureMetadata,
     MonitorWindowDetailResponse,
     NextMapRequest,
+    OpsHealthResponse,
     PlanMonitorResponse,
     ReplayCommandRequest,
     ReviewAdaptRequest,
@@ -53,6 +54,7 @@ from .http_models import (
     WorkspaceCommand,
     WorkspaceSnapshot,
 )
+from .ops_runner import OpsRunner, default_unconfigured_ops_health
 from .plan_monitor import PlanMonitorService
 from .retrospective import observer_routes
 from .scouting import ScoutingService
@@ -124,6 +126,8 @@ def create_app(
     monitor_source_root: Path | None = None,
     strategic_agent_service: StrategicAgentService | None = None,
     language_rephraser: LanguageRephraser | None = None,
+    ops_state_dir: Path | None = None,
+    ops_runner: OpsRunner | None = None,
     staff_auth: StaffAuthenticator | dict | Path | None = None,
 ) -> FastAPI:
     url = database_url or os.environ.get("RIFT_DATABASE_URL")
@@ -156,6 +160,14 @@ def create_app(
             rephraser=language_rephraser,
         )
     )
+    resolved_ops_dir = ops_state_dir
+    if resolved_ops_dir is None and ops_runner is None:
+        env_ops_dir = os.environ.get("RIFT_OPS_STATE_DIR", "").strip()
+        if env_ops_dir:
+            resolved_ops_dir = Path(env_ops_dir)
+    active_ops_runner = ops_runner if ops_runner is not None else (
+        OpsRunner(resolved_ops_dir) if resolved_ops_dir is not None else None
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -178,6 +190,7 @@ def create_app(
     app.state.draft_range = draft_range
     app.state.plan_monitor = plan_monitor
     app.state.strategic_agent = strategic_agent
+    app.state.ops_runner = active_ops_runner
     app.state.staff_auth = authenticator
     app.include_router(catalog_routes(catalog_path))
     app.include_router(playback.routes())
@@ -303,6 +316,14 @@ def create_app(
     async def read_delayed_series(request: Request):
         authenticator.require_principal(request)
         return series_observer.view()
+
+    @app.get("/v1/ops/health", response_model=OpsHealthResponse)
+    def read_ops_health(request: Request):
+        principal = authenticator.require_principal(request)
+        require_operation(principal, "workspace.read")
+        if active_ops_runner is not None:
+            return active_ops_runner.build_health_response()
+        return default_unconfigured_ops_health()
 
     @app.middleware("http")
     async def local_and_json_guard(request: Request, call_next):

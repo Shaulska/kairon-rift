@@ -12,6 +12,7 @@ from rift_contracts.models import (
 
 from .assessment_models import AssessmentOperation, AssessmentView, RevisionComparison
 from .draft_range_models import DraftRangeResponse
+from .ops_models import OpsHealthResponse
 from .patch_crosswalk import PatchLookup
 from .plan_monitor_models import (
     MonitorWindowDetailResponse,
@@ -468,4 +469,5 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     PlanMonitorResponse, MonitorWindowDetailResponse, ReviewAdaptationView,
     AuthSessionRequest, AuthStatusResponse,
     AgentAskRequest, AgentAnswerResponse,
+    OpsHealthResponse,
 )}
