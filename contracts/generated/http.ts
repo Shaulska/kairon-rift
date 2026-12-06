@@ -23,7 +23,9 @@ export type RiftOracleHttpContract =
   | AttachedScoutingFinding
   | ScoutingTeamsResponse
   | ScoutingProfileResponse
-  | DraftRangeResponse;
+  | DraftRangeResponse
+  | AuthSessionRequest
+  | AuthStatusResponse;
 export type FixtureId = string;
 export type IdempotencyKey = string;
 export type SchemaVersion = '1.0';
@@ -801,6 +803,15 @@ export type Synthetic5 = boolean;
 export type TopK = number;
 export type Turn = number | null;
 export type WorkspaceId12 = string;
+export type Token = string;
+export type AllowedOperations = string[];
+export type AuthMode = 'LOCAL_LOOPBACK' | 'SHARED_STAFF';
+export type Authenticated = boolean;
+export type ActorId1 = string;
+export type DisplayName = string;
+export type Role1 = 'COACH' | 'ANALYST' | 'VIEWER';
+export type TeamId7 = string | null;
+export type SchemaVersion23 = '1.0';
 
 export interface CreateWorkspaceRequest {
   fixture_id?: FixtureId;
@@ -1867,4 +1878,20 @@ export interface M01MapWinAbstention {
   reason_code?: ReasonCode;
   serving_admission?: ServingAdmission;
   status?: Status8;
+}
+export interface AuthSessionRequest {
+  token: Token;
+}
+export interface AuthStatusResponse {
+  allowed_operations: AllowedOperations;
+  auth_mode: AuthMode;
+  authenticated: Authenticated;
+  principal: StaffPrincipalView | null;
+  schema_version: SchemaVersion23;
+}
+export interface StaffPrincipalView {
+  actor_id: ActorId1;
+  display_name: DisplayName;
+  role: Role1;
+  team_id: TeamId7;
 }

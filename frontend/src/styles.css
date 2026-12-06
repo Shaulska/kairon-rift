@@ -201,3 +201,46 @@ button { scroll-margin-block: 84px; }
 .clock-decision { border-inline-start: 4px solid var(--ro-interactive); padding-inline-start: 12px; margin-bottom: 16px; }
 .clock-decision h3, .clock-decision p { margin: 0 0 4px; }
 .clock-decision .recommendation-actions { margin-top: 8px; }
+
+.page-heading { flex-wrap: wrap; }
+.page-heading-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.copy-feedback { font-size: var(--ro-type-caption-size); font-weight: 600; color: var(--ro-color-success); }
+[data-theme="dark"] .copy-feedback { color: #6ee7b7; }
+.topbar-tools { flex-wrap: wrap; justify-content: flex-end; }
+.staff-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border: 1px solid var(--ro-border); border-radius: var(--ro-radius-badge);
+  background: var(--ro-background); color: var(--ro-text); font-size: var(--ro-type-caption-size);
+  max-width: 100%; flex-wrap: wrap;
+}
+.staff-pill strong { font-weight: 600; color: var(--ro-text); }
+.staff-pill span {
+  font-family: var(--ro-font-mono); font-size: 11px; color: var(--ro-text-secondary);
+  padding-left: 6px; border-left: 1px solid var(--ro-border);
+}
+.staff-signout {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
+  padding: 6px 12px; border: 1px solid var(--ro-control); border-radius: var(--ro-radius-control);
+  background: var(--ro-surface); color: var(--ro-text); font-weight: 600; font-size: var(--ro-type-caption-size);
+}
+.staff-signout:not(:disabled):hover { background: var(--ro-selected); color: var(--ro-selection-text); }
+.auth-panel { display: grid; gap: 12px; max-width: 560px; }
+.auth-form { display: grid; gap: 12px; }
+.auth-form input[type="password"] {
+  min-height: 44px; padding: 8px 12px; border: 1px solid var(--ro-control);
+  border-radius: var(--ro-radius-control); background: var(--ro-surface); color: var(--ro-text);
+  width: 100%;
+}
+.role-action-group { display: grid; gap: 6px; justify-items: start; }
+.role-authority-hint {
+  font-size: var(--ro-type-caption-size); font-weight: 600;
+  color: var(--ro-text-secondary);
+}
+@media (max-width: 768px) {
+  .topbar { flex-wrap: wrap; }
+  .topbar-tools { justify-content: flex-start; }
+}
+@media (max-width: 520px) {
+  .page-heading-actions { width: 100%; }
+  .staff-signout { min-height: 44px; }
+}

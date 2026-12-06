@@ -175,11 +175,13 @@ function FindingAttachCard({
 export function ScoutingPanel({
   state,
   disabled,
+  canAttachScouting = true,
   onAttach,
   onStrategy,
 }: {
   state: WorkspaceSnapshot;
   disabled: boolean;
+  canAttachScouting?: boolean;
   onAttach: (finding: AttachedScoutingFinding) => void;
   onStrategy: () => void;
 }) {
@@ -289,7 +291,7 @@ export function ScoutingPanel({
     return () => controller.abort();
   }, [teamId, effectiveAsOf, patch, reloadNonce]);
 
-  const canAttach = state.stage === "DRAFT" || state.stage === "PLAN";
+  const canAttach = canAttachScouting && (state.stage === "DRAFT" || state.stage === "PLAN");
   const attachedFindings = state.attached_scouting_findings ?? [];
 
   if (teamsError) {

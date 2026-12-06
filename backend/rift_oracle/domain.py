@@ -474,7 +474,7 @@ def require_draft_order(state: dict):
     return order
 
 
-def draft_action(state: dict, target: str, body: dict) -> None:
+def draft_action(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     draft = state["draft"]
     require_resource(draft["draft_id"], target)
     if body["expected_draft_version"] != draft["draft_version"]:
@@ -498,7 +498,7 @@ def draft_action(state: dict, target: str, body: dict) -> None:
     bump(state)
 
 
-def lock_draft(state: dict, target: str, body: dict) -> None:
+def lock_draft(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     draft = state["draft"]
     require_resource(draft["draft_id"], target)
     if body["expected_draft_version"] != draft["draft_version"]:
@@ -516,7 +516,7 @@ def lock_draft(state: dict, target: str, body: dict) -> None:
     propose_plan(state, "Draft locked; the coach must activate the proposed map plan." if state["game_no"] == 1 else "Previous map review and reduced champion pool informed this next-map proposal; the new draft is now locked.")
 
 
-def activate_plan(state: dict, target: str, body: dict) -> None:
+def activate_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     plan = state["plan"]
     require_resource(plan["plan_id"] if plan else None, target)
     if state["stage"] != "PLAN" or not state["draft"]["locked"] or plan["lifecycle"] != "PROPOSED":
@@ -530,7 +530,7 @@ def activate_plan(state: dict, target: str, body: dict) -> None:
     if previous is not None:
         state["plan_history"].append({**previous, "lifecycle": "SUPERSEDED"})
     plan["lifecycle"] = "ACTIVE"
-    plan["activation"] = {"actor_id": ACTOR_ID, "activated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "context_hash": origin}
+    plan["activation"] = {"actor_id": actor_id, "activated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "context_hash": origin}
     PlanRevision.model_validate(plan)
     state["replay_session_id"] = f"{state['workspace_id']}-replay-{state['game_no']}"
     state["cursor_game_ms"] = 0
@@ -539,7 +539,7 @@ def activate_plan(state: dict, target: str, body: dict) -> None:
     refresh_advice(state)
 
 
-def replay_command(state: dict, target: str, body: dict) -> None:
+def replay_command(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     require_resource(state["replay_session_id"], target)
     if state["stage"] != "REPLAY":
         raise DomainError("ILLEGAL_ACTION", "Replay commands are available only before map review.")
@@ -557,7 +557,7 @@ def replay_command(state: dict, target: str, body: dict) -> None:
     refresh_advice(state)
 
 
-def coach_response(state: dict, target: str, body: dict) -> None:
+def coach_response(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     item = next((item for item in state["recommendations"] if item["record"]["recommendation_id"] == target), None)
     if item is None:
         raise DomainError("NOT_FOUND", "Recommendation is not part of this workspace.", 404)
@@ -574,12 +574,12 @@ def coach_response(state: dict, target: str, body: dict) -> None:
         raise DomainError("VERSION_CONFLICT", "The coach response changed. Refresh and review the current decision.", 409)
     item["coach_response"] = body["response"]
     state["coach_responses"].append({"response_id": "response-" + uuid4().hex, "recommendation_id": target,
-        "revision": record["revision"], "response": body["response"], "actor_id": ACTOR_ID,
+        "revision": record["revision"], "response": body["response"], "actor_id": actor_id,
         "responded_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "context_ref": record["context_ref"], "observed_execution": None})
 
 
-def review_map(state: dict, target: str, body: dict) -> None:
+def review_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     require_resource(state["map_id"], target)
     winner = disclosed_outcome(state)
     if state["stage"] != "REPLAY" or winner is None:
@@ -613,7 +613,7 @@ def review_map(state: dict, target: str, body: dict) -> None:
     refresh_advice(state)
 
 
-def next_map(state: dict, target: str, body: dict) -> None:
+def next_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     require_resource(state["workspace_id"], target)
     if state["stage"] != "REVIEW" or any(score >= rules_for(state).wins_required for score in state["scores"].values()):
         raise DomainError("ILLEGAL_ACTION", "A nonterminal confirmed map review is required before the next map.")
@@ -637,7 +637,7 @@ def next_map(state: dict, target: str, body: dict) -> None:
     propose_plan(state, "The confirmed previous map and reduced pool produced this proposed next-map plan; coach activation remains required after the draft.")
 
 
-def assess_plan(state: dict, target: str, body: dict) -> None:
+def assess_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     assessment.assess(state, target, body)
 
 

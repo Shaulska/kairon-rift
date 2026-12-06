@@ -1,4 +1,5 @@
 import type {
+  AuthStatusResponse,
   StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
   ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
 } from "../../contracts/generated/http";
@@ -28,6 +29,7 @@ async function requestData(
       method: body ? "POST" : "GET",
       headers: { "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
+      credentials: "same-origin",
       signal: signal
         ? AbortSignal.any([signal, controller.signal])
         : controller.signal,
@@ -59,8 +61,9 @@ async function requestData(
 async function request(
   path: string,
   body?: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<WorkspaceSnapshot> {
-  const data = await requestData(path, body);
+  const data = await requestData(path, body, signal);
   if (
     !data ||
     data.synthetic !== true ||
@@ -89,6 +92,15 @@ function commandBody(
     ...fields,
   };
 }
+
+export const authApi = {
+  me: (signal?: AbortSignal): Promise<AuthStatusResponse> =>
+    requestData("/v1/auth/me", undefined, signal),
+  signIn: (token: string): Promise<AuthStatusResponse> =>
+    requestData("/v1/auth/session", { token }),
+  signOut: (): Promise<AuthStatusResponse> =>
+    requestData("/v1/auth/logout", {}),
+};
 
 const replayPath = "/v1/retrospective/replay";
 export const replayApi = {
@@ -137,8 +149,8 @@ export const api = {
   },
   review: (workspace: string, map: string) =>
     request(`/v1/workspaces/${encodeURIComponent(workspace)}/reviews/${encodeURIComponent(map)}`),
-  load: (id: string) =>
-    request(`/v1/workspaces/${encodeURIComponent(id)}/snapshot`),
+  load: (id: string, signal?: AbortSignal) =>
+    request(`/v1/workspaces/${encodeURIComponent(id)}/snapshot`, undefined, signal),
   create: (body: CreateSeriesBody) => request("/v1/workspaces", body),
   command: (
     state: WorkspaceSnapshot,

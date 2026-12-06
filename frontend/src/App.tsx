@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { FormEvent, ReactNode } from "react";
+import type { AuthStatusResponse } from "../../contracts/generated/http";
 import { readStorage, writeStorage } from "./storage";
-import { api, ApiError, type CreateSeriesBody } from "./api";
+import { api, ApiError, authApi, type CreateSeriesBody } from "./api";
 import { Icon } from "./Icons";
 import { Brand, ThemeToggle, LegalNotice } from "./Design";
 import { DraftSlot } from "./Champion";
@@ -19,9 +20,39 @@ type Notice = {
   hint?: string | null;
   offline: boolean;
   stale: boolean;
+  forbidden?: boolean;
 };
 const STORAGE_KEY = "rift-oracle.workspace.v1";
 const PENDING_CREATE_KEY = "rift-oracle.pending-create.v1";
+const RESERVED_WORKSPACES = new Set(["delayed-analysis", "timed-replay", "retrospective"]);
+const SYNC_INTERVAL_MS = 3000;
+
+function readWorkspaceIdFromUrl(): string | null {
+  try {
+    const raw = new URLSearchParams(window.location.search).get("workspace")?.trim() ?? "";
+    if (!raw || RESERVED_WORKSPACES.has(raw)) return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+function writeWorkspaceIdToUrl(workspaceId: string | null): void {
+  try {
+    const url = new URL(window.location.href);
+    const current = url.searchParams.get("workspace");
+    if (workspaceId) {
+      if (current === workspaceId) return;
+      url.searchParams.set("workspace", workspaceId);
+    } else {
+      if (!current || RESERVED_WORKSPACES.has(current)) return;
+      url.searchParams.delete("workspace");
+    }
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  } catch {
+    // Ignore history restrictions in sandboxed browsing contexts.
+  }
+}
 
 function restoreCreation(): CreateSeriesBody | null {
   try {
@@ -123,17 +154,20 @@ function Button({
   icon,
   className = "",
   title,
+  type = "button",
 }: {
   children: ReactNode;
-  onClick: () => void;
+  onClick?: () => void;
   disabled?: boolean;
   variant?: "primary" | "secondary" | "ghost";
   icon?: IconName;
   className?: string;
   title?: string;
+  type?: "button" | "submit";
 }) {
   return (
     <button
+      type={type}
       className={`button button-${variant} ${className}`}
       onClick={onClick}
       disabled={disabled}
@@ -165,12 +199,86 @@ function EmptyPanel({
   );
 }
 
+function StaffSignIn({
+  busy,
+  error,
+  requestedWorkspace,
+  onSignIn,
+}: {
+  busy: boolean;
+  error: string | null;
+  requestedWorkspace: string | null;
+  onSignIn: (token: string) => Promise<void>;
+}) {
+  const [token, setToken] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleaned = token.trim();
+    if (!cleaned || busy) return;
+    setToken("");
+    await onSignIn(cleaned);
+  }
+
+  return (
+    <section className="panel auth-panel" aria-label="Staff sign-in">
+      <div className="section-kicker">SHARED STAFF WORKSPACE</div>
+      <h2>Sign in to Kairon Rift</h2>
+      <p className="body-muted">
+        Authorized private or club deployment. Sessions use an HttpOnly server
+        cookie; staff tokens are never stored in browser storage.
+      </p>
+      {requestedWorkspace && (
+        <p className="microcopy">
+          After signing in, you will open shared workspace{" "}
+          <code>{requestedWorkspace}</code> if authorized for your team.
+        </p>
+      )}
+      {error && (
+        <div className="notice" role="alert">
+          <Icon name="info" size={20} />
+          <div>
+            <strong>Sign-in failed</strong>
+            <p>{error}</p>
+          </div>
+        </div>
+      )}
+      <form className="auth-form" onSubmit={(event) => void submit(event)}>
+        <label className="planning-field">
+          Staff access token
+          <input
+            name="staff_token"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            required
+            placeholder="Paste your team staff token"
+            value={token}
+            onChange={(event) => setToken(event.target.value)}
+            disabled={busy}
+          />
+        </label>
+        <div className="recommendation-actions">
+          <Button type="submit" disabled={busy || !token.trim()} icon="lock">
+            {busy ? "Verifying…" : "Sign in"}
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
 export default function App() {
+  const [auth, setAuth] = useState<AuthStatusResponse | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [state, setState] = useState<WorkspaceSnapshot | null>(null);
   const [view, setView] = useState<View>("draft");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [lastVerified, setLastVerified] = useState<string | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [contextOpen, setContextOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [choosingScenario, setChoosingScenario] = useState(false);
@@ -178,11 +286,25 @@ export default function App() {
   const requestSequence = useRef(0);
   const commandInFlight = useRef(false);
   const stateRef = useRef<WorkspaceSnapshot | null>(null);
+  const noticeRef = useRef<Notice | null>(null);
+  const busyRef = useRef<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
-  const accept = useCallback((snapshot: WorkspaceSnapshot) => {
-    stateRef.current = snapshot;
-    setState(snapshot);
-    writeStorage("localStorage", STORAGE_KEY, snapshot.workspace_id);
+  useEffect(() => {
+    noticeRef.current = notice;
+  }, [notice]);
+
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const markVerifiedNow = useCallback(() => {
     setLastVerified(
       new Date().toLocaleTimeString([], {
         hour: "2-digit",
@@ -191,6 +313,17 @@ export default function App() {
       }),
     );
   }, []);
+
+  const accept = useCallback(
+    (snapshot: WorkspaceSnapshot) => {
+      stateRef.current = snapshot;
+      setState(snapshot);
+      writeStorage("localStorage", STORAGE_KEY, snapshot.workspace_id);
+      writeWorkspaceIdToUrl(snapshot.workspace_id);
+      markVerifiedNow();
+    },
+    [markVerifiedNow],
+  );
 
   const report = useCallback((error: unknown) => {
     const failure =
@@ -201,13 +334,35 @@ export default function App() {
             "UNEXPECTED_ERROR",
             0,
           );
+    if (failure.status === 401) {
+      stateRef.current = null;
+      setState(null);
+      setAuth((prev) =>
+        prev
+          ? { ...prev, authenticated: false, principal: null, allowed_operations: [] }
+          : prev,
+      );
+      setAuthError(failure.message);
+      setNotice(null);
+      return;
+    }
+    const isForbiddenTeam = failure.status === 403 && failure.code === "FORBIDDEN_TEAM";
+    const isForbiddenRole = failure.status === 403 && failure.code === "FORBIDDEN_ROLE";
+    if (isForbiddenTeam) {
+      stateRef.current = null;
+      setState(null);
+    }
     setNotice({
       title:
         failure.status === 409
           ? "This workspace changed"
-          : failure.status === 0
-            ? "Connection needs attention"
-            : "Action could not be completed",
+          : isForbiddenTeam
+            ? "Team access denied"
+            : isForbiddenRole
+              ? "Coach authority required"
+              : failure.status === 0
+                ? "Connection needs attention"
+                : "Action could not be completed",
       message: failure.message,
       hint:
         failure.recoveryHint ??
@@ -216,14 +371,37 @@ export default function App() {
           : null),
       offline: failure.status === 0,
       stale: failure.status === 0 || failure.status === 409,
+      forbidden: isForbiddenTeam || isForbiddenRole,
     });
   }, []);
 
   useEffect(() => {
-    const saved = readStorage("localStorage", STORAGE_KEY);
+    const controller = new AbortController();
+    setAuthLoading(true);
+    setAuthError(null);
+    authApi
+      .me(controller.signal)
+      .then((status) => {
+        if (!controller.signal.aborted) setAuth(status);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) report(error);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAuthLoading(false);
+      });
+    return () => controller.abort();
+  }, [report]);
+
+  useEffect(() => {
+    if (!auth?.authenticated) return;
+    const urlWorkspaceId = readWorkspaceIdFromUrl();
+    const saved = urlWorkspaceId ?? readStorage("localStorage", STORAGE_KEY);
     if (!saved) return;
+    if (stateRef.current?.workspace_id === saved) return;
     const sequence = ++requestSequence.current;
     setBusy("Restoring workspace");
+    setNotice(null);
     api
       .load(saved)
       .then((snapshot) => {
@@ -232,7 +410,17 @@ export default function App() {
         setView(stageView(snapshot.stage));
       })
       .catch((error) => {
-        if (sequence === requestSequence.current) report(error);
+        if (sequence !== requestSequence.current) return;
+        if (
+          !urlWorkspaceId &&
+          auth.auth_mode === "SHARED_STAFF" &&
+          error instanceof ApiError &&
+          (error.status === 403 || error.status === 404)
+        ) {
+          writeStorage("localStorage", STORAGE_KEY, "");
+          return;
+        }
+        report(error);
       })
       .finally(() => {
         if (sequence === requestSequence.current) setBusy(null);
@@ -240,7 +428,150 @@ export default function App() {
     return () => {
       requestSequence.current += 1;
     };
-  }, [accept, report]);
+  }, [auth?.authenticated, auth?.auth_mode, auth?.principal?.actor_id, accept, report]);
+
+  const syncLatest = useCallback(
+    async (options?: { force?: boolean; silent?: boolean }) => {
+      const id =
+        stateRef.current?.workspace_id ??
+        readWorkspaceIdFromUrl() ??
+        readStorage("localStorage", STORAGE_KEY);
+      if (!id || !auth?.authenticated || commandInFlight.current) return;
+      const force = Boolean(options?.force);
+      const silent = Boolean(options?.silent);
+      try {
+        const incoming = await api.load(id);
+        const current = stateRef.current;
+        if (
+          force ||
+          !current ||
+          incoming.workspace_id !== current.workspace_id ||
+          incoming.context.state_version > current.context.state_version ||
+          incoming.context_ref.context_hash !== current.context_ref.context_hash
+        ) {
+          accept(incoming);
+        } else {
+          markVerifiedNow();
+        }
+        if (force || noticeRef.current?.offline) {
+          setNotice(null);
+        }
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          report(error);
+        } else if (!silent) {
+          report(error);
+        }
+      }
+    },
+    [auth?.authenticated, accept, markVerifiedNow, report],
+  );
+
+  useEffect(() => {
+    if (!auth?.authenticated || !state?.workspace_id) return;
+
+    const handleOnline = () => {
+      void syncLatest({ force: true, silent: false });
+    };
+    const handleOffline = () => {
+      setNotice({
+        title: "Connection needs attention",
+        message: "Browser connection went offline. Saved state may be stale until reconnected.",
+        hint: "Reconnect to the network or click Refresh to restore confirmed state.",
+        offline: true,
+        stale: true,
+      });
+    };
+    const handleVisibility = () => {
+      if (
+        document.visibilityState === "visible" &&
+        !noticeRef.current?.stale &&
+        !busyRef.current &&
+        !commandInFlight.current
+      ) {
+        void syncLatest({ force: false, silent: true });
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    let timer: number | null = null;
+    if (auth.auth_mode === "SHARED_STAFF") {
+      timer = window.setInterval(() => {
+        if (
+          document.visibilityState === "visible" &&
+          !noticeRef.current?.stale &&
+          !busyRef.current &&
+          !commandInFlight.current
+        ) {
+          void syncLatest({ force: false, silent: true });
+        }
+      }, SYNC_INTERVAL_MS);
+    }
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (timer !== null) window.clearInterval(timer);
+    };
+  }, [auth?.authenticated, auth?.auth_mode, state?.workspace_id, syncLatest]);
+
+  async function handleSignIn(token: string) {
+    setAuthBusy(true);
+    setAuthError(null);
+    setNotice(null);
+    try {
+      const status = await authApi.signIn(token);
+      setAuth(status);
+    } catch (error) {
+      setAuthError(
+        error instanceof ApiError
+          ? error.message
+          : "Could not verify staff credentials.",
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleSignOut() {
+    setAuthBusy(true);
+    try {
+      const status = await authApi.signOut();
+      stateRef.current = null;
+      setState(null);
+      setNotice(null);
+      setChoosingScenario(false);
+      writeStorage("localStorage", STORAGE_KEY, "");
+      setAuth(status);
+    } catch (error) {
+      report(error);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function copyWorkspaceLink() {
+    if (!state) return;
+    const shareUrl = `${window.location.origin}${window.location.pathname}?workspace=${encodeURIComponent(state.workspace_id)}`;
+    writeWorkspaceIdToUrl(state.workspace_id);
+    let label = "Link copied";
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        label = "URL ready in address bar";
+      }
+    } catch {
+      label = "URL ready in address bar";
+    }
+    setCopyFeedback(label);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopyFeedback(null), 2600);
+  }
 
   async function create(fixtureId: string) {
     if (commandInFlight.current) return;
@@ -270,7 +601,9 @@ export default function App() {
 
   async function refresh() {
     const id =
-      stateRef.current?.workspace_id ?? readStorage("localStorage", STORAGE_KEY);
+      stateRef.current?.workspace_id ??
+      readWorkspaceIdFromUrl() ??
+      readStorage("localStorage", STORAGE_KEY);
     if (!id) return;
     const sequence = ++requestSequence.current;
     setBusy("Refreshing workspace");
@@ -355,6 +688,22 @@ export default function App() {
     }
   }
 
+  const allowed = new Set(auth?.allowed_operations ?? []);
+  const isSharedMode = auth?.auth_mode === "SHARED_STAFF";
+  const needsSignIn = isSharedMode && !auth?.authenticated;
+  const canCreate = !auth || allowed.has("workspace.create");
+  const canValidate = !auth || allowed.has("draft.validate");
+  const canAssess = !auth || allowed.has("workspace.assess");
+  const canAttachScouting = !auth || allowed.has("workspace.attach_scouting");
+  const canSelectBranch = !auth || allowed.has("workspace.select_branch");
+  const canCommitDraft = !auth || allowed.has("draft.action");
+  const canLockDraft = !auth || allowed.has("draft.lock");
+  const canActivatePlan = !auth || allowed.has("plan.activate");
+  const canControlReplay = !auth || allowed.has("replay.command");
+  const canRespond = !auth || allowed.has("recommendation.response");
+  const canConfirmReview = !auth || allowed.has("map.review");
+  const canNextMap = !auth || allowed.has("workspace.next-map");
+
   const disabled = Boolean(busy || notice?.stale);
   const nameFor = (id: string) =>
     state?.series.teams.find((team) => team.team_id === id)?.name ?? id;
@@ -381,7 +730,7 @@ export default function App() {
         </button>
         <div className="sidebar-section-label">Coach workspace</div>
         <nav id="workspace-sections" className={menuOpen ? "is-open" : ""} aria-label="Workspace sections">
-          {state && navigation.map((item) => (
+          {state && !needsSignIn && navigation.map((item) => (
             <button
               key={item.id}
               className={`nav-item ${view === item.id ? "is-active" : ""}`}
@@ -396,18 +745,24 @@ export default function App() {
           ))}
           <a className="nav-item" href="?workspace=timed-replay"><Icon name="eye" size={19} /><span>Timed replay</span></a>
           <a className="nav-item" href="?workspace=retrospective"><Icon name="eye" size={19} /><span>Source-backed review</span></a>
-          {state && <button className="nav-item" disabled={Boolean(busy)} onClick={() => { setChoosingScenario(true); setMenuOpen(false); }}><Icon name="branch" size={19} />Choose rehearsal</button>}
+          {state && !needsSignIn && canCreate && (
+            <button className="nav-item" disabled={Boolean(busy)} onClick={() => { setChoosingScenario(true); setMenuOpen(false); }}>
+              <Icon name="branch" size={19} />Choose rehearsal
+            </button>
+          )}
         </nav>
         <div className="sidebar-series">
           <span className="sidebar-section-label">YOUR SERIES</span>
           <div className="series-sidebar-icon">
             <Icon name="branch" />
             <span>
-              {state ? "Synthetic rehearsal" : "No active series"}
+              {needsSignIn ? "Sign in required" : state ? "Synthetic rehearsal" : "No active series"}
               <small>
-                {state
-                  ? `Map ${state.series.game_no} · ${words(state.stage)}`
-                  : "Create a workspace to begin"}
+                {needsSignIn
+                  ? "Authorized team access"
+                  : state
+                    ? `Map ${state.series.game_no} · ${words(state.stage)}`
+                    : "Create a workspace to begin"}
               </small>
             </span>
           </div>
@@ -417,7 +772,7 @@ export default function App() {
             <span
               className={`status-dot ${notice?.offline ? "dot-warning" : ""}`}
             />
-            Local development
+            {isSharedMode ? "Shared staff workspace" : "Local development"}
           </div>
         </div>
       </aside>
@@ -426,9 +781,26 @@ export default function App() {
         <header className="topbar">
           <div className="breadcrumb">
             Workspace <Icon name="chevron" size={13} />
-            <span>{state ? "Synthetic series" : "Getting started"}</span>
+            <span>{needsSignIn ? "Staff sign-in" : state ? "Synthetic series" : "Getting started"}</span>
           </div>
           <div className="topbar-tools">
+            {isSharedMode && auth?.authenticated && auth.principal && (
+              <>
+                <span className="staff-pill" data-testid="staff-identity">
+                  <strong>{auth.principal.display_name}</strong>
+                  <span>{auth.principal.role}</span>
+                  {auth.principal.team_id && <span>{auth.principal.team_id}</span>}
+                </span>
+                <button
+                  type="button"
+                  className="staff-signout"
+                  onClick={() => void handleSignOut()}
+                  disabled={authBusy || Boolean(busy)}
+                >
+                  Sign out
+                </button>
+              </>
+            )}
             <ThemeToggle />
             <Badge tone="warning" dot>
               Synthetic fixture
@@ -438,7 +810,9 @@ export default function App() {
               className="icon-button"
               onClick={refresh}
               disabled={
-                Boolean(busy) || (!state && !readStorage("localStorage", STORAGE_KEY))
+                Boolean(busy) ||
+                needsSignIn ||
+                (!state && !readWorkspaceIdFromUrl() && !readStorage("localStorage", STORAGE_KEY))
               }
               aria-label="Refresh workspace"
               title="Refresh confirmed server state"
@@ -455,26 +829,42 @@ export default function App() {
           <div className="page-heading">
             <div>
               <h1>
-                {state && !choosingScenario
-                  ? navigation.find((item) => item.id === view)?.label
-                  : "Series preparation"}
+                {needsSignIn
+                  ? "Staff sign-in"
+                  : state && !choosingScenario
+                    ? navigation.find((item) => item.id === view)?.label
+                    : "Series preparation"}
               </h1>
-
             </div>
-            {state && !choosingScenario && (
-              <button
-                className={`context-button ${contextOpen ? "is-open" : ""}`}
-                onClick={() => setContextOpen(!contextOpen)}
-                aria-controls="workspace-evidence"
-                aria-expanded={contextOpen}
-              >
-                <Icon name="info" size={16} />
-                Evidence <Icon name="chevron" size={14} />
-              </button>
+            {state && !choosingScenario && !needsSignIn && (
+              <div className="page-heading-actions">
+                <button
+                  type="button"
+                  className="context-button copy-link-button"
+                  onClick={() => void copyWorkspaceLink()}
+                >
+                  <Icon name="branch" size={16} />
+                  Copy workspace link
+                </button>
+                {copyFeedback && (
+                  <span className="copy-feedback" role="status" aria-live="polite">
+                    {copyFeedback}
+                  </span>
+                )}
+                <button
+                  className={`context-button ${contextOpen ? "is-open" : ""}`}
+                  onClick={() => setContextOpen(!contextOpen)}
+                  aria-controls="workspace-evidence"
+                  aria-expanded={contextOpen}
+                >
+                  <Icon name="info" size={16} />
+                  Evidence <Icon name="chevron" size={14} />
+                </button>
+              </div>
             )}
           </div>
 
-          {notice && (
+          {notice && !needsSignIn && (
             <div
               className={`notice ${notice.offline ? "notice-offline" : ""}`}
               role="alert"
@@ -492,10 +882,25 @@ export default function App() {
                   </p>
                 )}
               </div>
-              {!pendingCreate && (state || readStorage("localStorage", STORAGE_KEY)) && (
-                <Button onClick={refresh} variant="secondary" disabled={Boolean(busy)} icon="refresh">
-                  Refresh
+              {notice.forbidden && !state ? (
+                <Button
+                  onClick={() => {
+                    writeWorkspaceIdToUrl(null);
+                    writeStorage("localStorage", STORAGE_KEY, "");
+                    setNotice(null);
+                  }}
+                  variant="secondary"
+                  disabled={Boolean(busy)}
+                >
+                  Open your team workspace
                 </Button>
+              ) : (
+                !pendingCreate &&
+                (state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY)) && (
+                  <Button onClick={refresh} variant="secondary" disabled={Boolean(busy)} icon="refresh">
+                    Refresh
+                  </Button>
+                )
               )}
             </div>
           )}
@@ -506,7 +911,26 @@ export default function App() {
             </div>
           )}
 
-          {pendingCreate && !busy ? (
+          {authLoading && !auth ? (
+            <div className="operation-status" role="status" aria-live="polite">
+              <span className="loading-dot" />
+              Checking staff session…
+            </div>
+          ) : needsSignIn ? (
+            <StaffSignIn
+              busy={authBusy}
+              error={authError}
+              requestedWorkspace={readWorkspaceIdFromUrl()}
+              onSignIn={handleSignIn}
+            />
+          ) : notice?.forbidden && !state && readWorkspaceIdFromUrl() ? (
+            <section className="panel" aria-label="Workspace access restricted">
+              <EmptyPanel icon="lock" title="Team isolation active">
+                This shared workspace belongs to another team. No draft, scouting,
+                or plan state is displayed outside the authorized team.
+              </EmptyPanel>
+            </section>
+          ) : pendingCreate && !busy ? (
             <section className="panel" aria-label="Pending series creation">
               <h2>Recover series creation</h2>
               <p>The creation request for {pendingCreate.fixture_id} has no confirmed reply.</p>
@@ -519,7 +943,12 @@ export default function App() {
               }}>Start a different series</Button>
             </section>
           ) : !state || choosingScenario ? (
-            <Welcome busy={Boolean(busy)} onCreate={create} onReturn={state ? () => setChoosingScenario(false) : undefined} />
+            <Welcome
+              busy={Boolean(busy)}
+              canCreate={canCreate}
+              onCreate={create}
+              onReturn={state ? () => setChoosingScenario(false) : undefined}
+            />
           ) : (
             <>
               <section
@@ -647,6 +1076,9 @@ export default function App() {
                       onStale={report}
                       busy={busy}
                       disabled={disabled}
+                      canValidate={canValidate}
+                      canCommitDraft={canCommitDraft}
+                      canLockDraft={canLockDraft}
                       nameFor={nameFor}
                       championFor={championFor}
                       onFill={completeDraft}
@@ -680,6 +1112,7 @@ export default function App() {
                     <ScoutingPanel
                       state={state}
                       disabled={disabled}
+                      canAttachScouting={canAttachScouting}
                       onAttach={(finding) =>
                         void command(
                           "Attaching scouting finding",
@@ -696,6 +1129,7 @@ export default function App() {
                     <StrategyPanel
                       state={state}
                       disabled={disabled}
+                      canActivate={canActivatePlan}
                       onActivate={() => {
                         if (state.plan)
                           void command(
@@ -746,7 +1180,14 @@ export default function App() {
                         </ul>
                       </section>
                     )}
-                    <PlanAssessment key={state.draft.draft_id} state={state} disabled={disabled} championFor={championFor} nameFor={nameFor}
+                    <PlanAssessment
+                      key={state.draft.draft_id}
+                      state={state}
+                      disabled={disabled}
+                      canAssess={canAssess}
+                      canSelectBranch={canSelectBranch}
+                      championFor={championFor}
+                      nameFor={nameFor}
                       submit={(fields) => void command("Saving plan assessment", `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`, fields, fields.operation === "MANUAL_DRAFT" ? "draft" : undefined)}
                     />
                     {state.revision_comparison && <PlanRevisionComparison state={state} championFor={championFor} />}
@@ -757,6 +1198,9 @@ export default function App() {
                     <ReplayPanel
                       state={state}
                       disabled={disabled}
+                      canControlReplay={canControlReplay}
+                      canRespond={canRespond}
+                      canConfirmReview={canConfirmReview}
                       onStep={() => {
                         if (state.replay)
                           void command(
@@ -803,6 +1247,8 @@ export default function App() {
                     <ReviewPanel key={state.context.map_id}
                       state={state}
                       disabled={disabled}
+                      canNextMap={canNextMap}
+                      canCreate={canCreate}
                       nameFor={nameFor}
                       championFor={championFor}
                       onReplay={() => setView("replay")}
@@ -842,7 +1288,17 @@ export default function App() {
   );
 }
 
-function Welcome({ busy, onCreate, onReturn }: { busy: boolean; onCreate: (fixtureId: string) => void; onReturn?: () => void }) {
+function Welcome({
+  busy,
+  canCreate = true,
+  onCreate,
+  onReturn,
+}: {
+  busy: boolean;
+  canCreate?: boolean;
+  onCreate: (fixtureId: string) => void;
+  onReturn?: () => void;
+}) {
   const [fixtureId, setFixtureId] = useState("connected-two-map-v1");
   return (
     <>
@@ -852,7 +1308,7 @@ function Welcome({ busy, onCreate, onReturn }: { busy: boolean; onCreate: (fixtu
           <h2>Aurora vs Ember</h2>
           <p>Choose a fictional series, compare draft plans and review each confirmed result.</p>
           <label className="planning-field">Rehearsal scenario
-            <select value={fixtureId} onChange={event => setFixtureId(event.target.value)}>
+            <select value={fixtureId} onChange={event => setFixtureId(event.target.value)} disabled={busy || !canCreate}>
               <option value="connected-two-map-v1">Original two-map rehearsal</option>
               <optgroup label="First Selection · Best of 3">
                 <option value="rehearsal-first-selection-bo3">First Selection · Red picks first</option>
@@ -866,9 +1322,21 @@ function Welcome({ busy, onCreate, onReturn }: { busy: boolean; onCreate: (fixtu
             </select>
           </label>
           <div className="recommendation-actions">
-            <Button onClick={() => onCreate(fixtureId)} disabled={busy} icon="arrow">Create synthetic series</Button>
+            <Button
+              onClick={() => onCreate(fixtureId)}
+              disabled={busy || !canCreate}
+              title={!canCreate ? "Coach or Analyst role required" : undefined}
+              icon="arrow"
+            >
+              Create synthetic series
+            </Button>
             {onReturn && <Button onClick={onReturn} disabled={busy} variant="ghost">Return to workspace</Button>}
           </div>
+          {!canCreate && (
+            <p className="role-authority-hint">
+              Read-only viewer role · open a shared workspace link from your team.
+            </p>
+          )}
         </div>
         <div className="prepare-maps" aria-label="Rehearsal maps">
           <div><span>Map 1</span><strong>Opening draft</strong><small>Compare two legal compositions or draft turn by turn</small></div>
@@ -887,12 +1355,14 @@ function Welcome({ busy, onCreate, onReturn }: { busy: boolean; onCreate: (fixtu
 function StrategyPanel({
   state,
   disabled,
+  canActivate = true,
   onActivate,
   onDraft,
   onReplay,
 }: {
   state: WorkspaceSnapshot;
   disabled: boolean;
+  canActivate?: boolean;
   onActivate: () => void;
   onDraft: () => void;
   onReplay: () => void;
@@ -913,6 +1383,7 @@ function StrategyPanel({
       </section>
     );
   const active = plan.lifecycle === "ACTIVE";
+  const activationBlocked = state.draft.locked && !canActivate;
   return (
     <section className="panel strategy-panel">
       <div className="panel-heading">
@@ -978,7 +1449,9 @@ function StrategyPanel({
               {active
                 ? "Follow the replay to see how its conditions change."
                 : state.draft.locked
-                  ? "Activate this revision to start the map replay."
+                  ? canActivate
+                    ? "Activate this revision to start the map replay."
+                    : "Coach authority required to activate strategic plans."
                   : "Complete and lock the current draft before activating this revision."}
             </span>
           </p>
@@ -988,13 +1461,19 @@ function StrategyPanel({
             Open map replay
           </Button>
         ) : (
-          <Button
-            onClick={state.draft.locked ? onActivate : onDraft}
-            disabled={disabled}
-            icon={state.draft.locked ? "check" : "arrow"}
-          >
-            {state.draft.locked ? "Activate plan" : "Complete the draft"}
-          </Button>
+          <div className="role-action-group">
+            <Button
+              onClick={state.draft.locked ? onActivate : onDraft}
+              disabled={disabled || activationBlocked}
+              title={activationBlocked ? "Coach authority required" : undefined}
+              icon={state.draft.locked ? "check" : "arrow"}
+            >
+              {state.draft.locked ? "Activate plan" : "Complete the draft"}
+            </Button>
+            {activationBlocked && (
+              <span className="role-authority-hint">Coach authority required</span>
+            )}
+          </div>
         )}
       </div>
     </section>
@@ -1004,6 +1483,9 @@ function StrategyPanel({
 function ReplayPanel({
   state,
   disabled,
+  canControlReplay = true,
+  canRespond = true,
+  canConfirmReview = true,
   onStep,
   onReset,
   onSeek,
@@ -1013,6 +1495,9 @@ function ReplayPanel({
 }: {
   state: WorkspaceSnapshot;
   disabled: boolean;
+  canControlReplay?: boolean;
+  canRespond?: boolean;
+  canConfirmReview?: boolean;
   onStep: () => void;
   onReset: () => void;
   onSeek: (cursor: number) => void;
@@ -1076,7 +1561,8 @@ function ReplayPanel({
                       onClick={() =>
                         onResponse(recommendation, "ACCEPTED")
                       }
-                      disabled={disabled || !active}
+                      disabled={disabled || !active || !canRespond}
+                      title={!canRespond ? "Coach authority required" : undefined}
                       icon="check"
                     >
                       Accept option
@@ -1085,7 +1571,8 @@ function ReplayPanel({
                       onClick={() =>
                         onResponse(recommendation, "DEFERRED")
                       }
-                      disabled={disabled || !active}
+                      disabled={disabled || !active || !canRespond}
+                      title={!canRespond ? "Coach authority required" : undefined}
                       variant="secondary"
                     >
                       Defer
@@ -1094,7 +1581,8 @@ function ReplayPanel({
                       onClick={() =>
                         onResponse(recommendation, "REJECTED")
                       }
-                      disabled={disabled || !active}
+                      disabled={disabled || !active || !canRespond}
+                      title={!canRespond ? "Coach authority required" : undefined}
                       variant="ghost"
                     >
                       Reject
@@ -1108,12 +1596,16 @@ function ReplayPanel({
                         "ACKNOWLEDGED",
                       )
                     }
-                    disabled={disabled || !active}
+                    disabled={disabled || !active || !canRespond}
+                    title={!canRespond ? "Coach authority required" : undefined}
                     variant="secondary"
                     icon="check"
                   >
                     Acknowledge check
                   </Button>
+                )}
+                {!canRespond && (
+                  <span className="role-authority-hint">Coach authority required</span>
                 )}
               </div>
             )}
@@ -1133,8 +1625,8 @@ function ReplayPanel({
                 key={checkpoint.game_ms}
                 onClick={() => onSeek(checkpoint.game_ms)}
                 className={`${checkpoint.game_ms <= replay.cursor_game_ms ? "is-revealed" : ""} ${checkpoint.game_ms === replay.cursor_game_ms ? "is-current" : ""}`}
-                disabled={disabled || !active}
-                title={checkpoint.label}
+                disabled={disabled || !active || !canControlReplay}
+                title={!canControlReplay ? "Coach authority required" : checkpoint.label}
                 aria-label={`Seek to ${time(checkpoint.game_ms)}`}
               >
                 <span />
@@ -1147,7 +1639,8 @@ function ReplayPanel({
           <Button
             variant="ghost"
             onClick={onReset}
-            disabled={disabled || !active || replay.cursor_game_ms === 0}
+            disabled={disabled || !active || !canControlReplay || replay.cursor_game_ms === 0}
+            title={!canControlReplay ? "Coach authority required" : undefined}
             icon="rewind"
           >
             Rewind
@@ -1155,12 +1648,16 @@ function ReplayPanel({
           <Button
             onClick={onStep}
             disabled={
-              disabled || !active || replay.cursor_game_ms >= replay.max_game_ms
+              disabled || !active || !canControlReplay || replay.cursor_game_ms >= replay.max_game_ms
             }
+            title={!canControlReplay ? "Coach authority required" : undefined}
             icon="play"
           >
             Next checkpoint
           </Button>
+          {!canControlReplay && active && (
+            <span className="role-authority-hint">Coach authority required</span>
+          )}
         </div>
         <div className="observations">
           <h3>Known conditions</h3>
@@ -1324,9 +1821,19 @@ function ReplayPanel({
               {" "}Event {preview.event_id} disclosed at {time(preview.available_game_ms)}. Confirm to record the score and Fearless picks.
             </p>
           </div>
-          <Button onClick={onReview} disabled={disabled} icon="arrow">
-            Confirm result & review
-          </Button>
+          <div className="role-action-group">
+            <Button
+              onClick={onReview}
+              disabled={disabled || !canConfirmReview}
+              title={!canConfirmReview ? "Coach authority required" : undefined}
+              icon="arrow"
+            >
+              Confirm result & review
+            </Button>
+            {!canConfirmReview && (
+              <span className="role-authority-hint">Coach authority required</span>
+            )}
+          </div>
         </section>
       )}
 
@@ -1411,6 +1918,8 @@ function SavedReviews({ state, onDraft, nameFor }: {
 function ReviewPanel({
   state,
   disabled,
+  canNextMap = true,
+  canCreate = true,
   nameFor,
   championFor,
   onDraft,
@@ -1420,6 +1929,8 @@ function ReviewPanel({
 }: {
   state: WorkspaceSnapshot;
   disabled: boolean;
+  canNextMap?: boolean;
+  canCreate?: boolean;
   nameFor: (id: string) => string;
   championFor: (id: string) => string;
   onReplay: () => void;
@@ -1543,25 +2054,40 @@ function ReviewPanel({
             </p>
           </div>
           {state.stage === "COMPLETE" ? (
-            <Button
-              onClick={onCreate}
-              disabled={disabled}
-              variant="secondary"
-              icon="arrow"
-            >
-              New synthetic series
-            </Button>
+            <div className="role-action-group">
+              <Button
+                onClick={onCreate}
+                disabled={disabled || !canCreate}
+                title={!canCreate ? "Coach or Analyst role required" : undefined}
+                variant="secondary"
+                icon="arrow"
+              >
+                New synthetic series
+              </Button>
+              {!canCreate && (
+                <span className="role-authority-hint">Coach or Analyst role required</span>
+              )}
+            </div>
           ) : (
-            <div>
+            <div className="role-action-group">
               {comparison && <label className="planning-field">Reserve for the next draft
-                <select value={reserve} onChange={event => setReserve(event.target.value)} disabled={disabled}>
+                <select value={reserve} onChange={event => setReserve(event.target.value)} disabled={disabled || !canNextMap}>
                   {comparison.next_pool.filter(id => id !== comparison.proposed_intent.required_pick).map(id =>
                     <option key={id} value={id}>{championFor(id)}</option>)}
                 </select><small>Preparing the map confirms this reserve in the proposed plan.</small>
               </label>}
-            <Button onClick={() => onNext(comparison ? reserve : undefined)} disabled={disabled} icon="arrow">
-              Prepare map {state.series.game_no + 1}
-            </Button></div>
+              <Button
+                onClick={() => onNext(comparison ? reserve : undefined)}
+                disabled={disabled || !canNextMap}
+                title={!canNextMap ? "Coach authority required" : undefined}
+                icon="arrow"
+              >
+                Prepare map {state.series.game_no + 1}
+              </Button>
+              {!canNextMap && (
+                <span className="role-authority-hint">Coach authority required</span>
+              )}
+            </div>
           )}
         </div>
       </section>

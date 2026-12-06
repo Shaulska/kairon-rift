@@ -812,8 +812,8 @@ class ScoutingService:
             conn.close()
 
     def close(self) -> None:
-        if self._mem_conn is not None:
-            with self._lock:
+        with self._lock:
+            if self._mem_conn is not None:
                 self._mem_conn.close()
                 self._mem_conn = None
 
