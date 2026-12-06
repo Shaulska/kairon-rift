@@ -3727,6 +3727,198 @@
       "title": "MapSelection",
       "type": "object"
     },
+    "ModelGateCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "gate_id": {
+          "enum": [
+            "G0",
+            "G1",
+            "G2",
+            "G3",
+            "G4",
+            "G5",
+            "G6",
+            "G7",
+            "G8"
+          ],
+          "title": "Gate Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "gate_id",
+        "name",
+        "passed",
+        "detail"
+      ],
+      "title": "ModelGateCheck",
+      "type": "object"
+    },
+    "ModelRegistryEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_cutoff_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "As Of Cutoff Utc",
+          "type": "string"
+        },
+        "dataset_version": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Dataset Version",
+          "type": "string"
+        },
+        "feature_version": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Feature Version",
+          "type": "string"
+        },
+        "frozen_parameters": {
+          "default": true,
+          "title": "Frozen Parameters",
+          "type": "boolean"
+        },
+        "gate_results": {
+          "items": {
+            "$ref": "#/$defs/ModelGateCheck"
+          },
+          "title": "Gate Results",
+          "type": "array"
+        },
+        "independent_review_completed": {
+          "default": false,
+          "title": "Independent Review Completed",
+          "type": "boolean"
+        },
+        "model_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "patch_domain": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Patch Domain",
+          "type": "string"
+        },
+        "prequential_last_refresh_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prequential Last Refresh Utc"
+        },
+        "prequential_updates_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Prequential Updates Count",
+          "type": "integer"
+        },
+        "promoted_at_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Promoted At Utc"
+        },
+        "registered_at_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Registered At Utc",
+          "type": "string"
+        },
+        "retired_at_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retired At Utc"
+        },
+        "status": {
+          "enum": [
+            "PROPOSED",
+            "EXPERIMENTAL",
+            "VALIDATED_FOR_SPECIFIC_USE",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "target_domain": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Target Domain",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        },
+        "weights_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Weights Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_id",
+        "version",
+        "target_domain",
+        "patch_domain",
+        "status",
+        "weights_sha256",
+        "dataset_version",
+        "feature_version",
+        "as_of_cutoff_utc",
+        "registered_at_utc"
+      ],
+      "title": "ModelRegistryEntry",
+      "type": "object"
+    },
     "ModelResultView": {
       "additionalProperties": false,
       "properties": {
@@ -5240,6 +5432,320 @@
       "title": "OpponentTendency",
       "type": "object"
     },
+    "OpsAlert": {
+      "additionalProperties": false,
+      "properties": {
+        "alert_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Alert Id",
+          "type": "string"
+        },
+        "code": {
+          "enum": [
+            "RATE_LIMITED_429",
+            "AUTH_EXPIRED_401",
+            "NETWORK_DROP",
+            "STALE_STATE",
+            "QUARANTINED_INPUT",
+            "UNKNOWN_TOURNAMENT_PATCH",
+            "LATE_DATA_DRAGON_RELEASE",
+            "GATE_REJECTED"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "created_at_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Created At Utc",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "resolved": {
+          "default": false,
+          "title": "Resolved",
+          "type": "boolean"
+        },
+        "severity": {
+          "enum": [
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "CRITICAL"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "source_name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Source Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alert_id",
+        "code",
+        "severity",
+        "source_name",
+        "message",
+        "created_at_utc"
+      ],
+      "title": "OpsAlert",
+      "type": "object"
+    },
+    "OpsFeedStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "admitted_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Admitted Count",
+          "type": "integer"
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cursor"
+        },
+        "duplicate_skipped_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Duplicate Skipped Count",
+          "type": "integer"
+        },
+        "entitlement_status": {
+          "default": "SYNTHETIC_LOCAL",
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Entitlement Status",
+          "type": "string"
+        },
+        "feed_kind": {
+          "enum": [
+            "GRID_CENTRAL_DATA",
+            "GRID_SERIES_STATE",
+            "RIOT_DATA_DRAGON",
+            "SYNTHETIC_FEED"
+          ],
+          "title": "Feed Kind",
+          "type": "string"
+        },
+        "freshness_age_seconds": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Freshness Age Seconds"
+        },
+        "last_error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Error Code"
+        },
+        "last_poll_at_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Poll At Utc"
+        },
+        "last_success_at_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Success At Utc"
+        },
+        "quarantined_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Quarantined Count",
+          "type": "integer"
+        },
+        "source_name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Source Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "HEALTHY",
+            "DEGRADED",
+            "STALE",
+            "UNCONFIGURED",
+            "AUTH_BLOCKED"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_name",
+        "feed_kind",
+        "status"
+      ],
+      "title": "OpsFeedStatus",
+      "type": "object"
+    },
+    "OpsHealthResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "active_alerts": {
+          "items": {
+            "$ref": "#/$defs/OpsAlert"
+          },
+          "title": "Active Alerts",
+          "type": "array"
+        },
+        "feeds": {
+          "items": {
+            "$ref": "#/$defs/OpsFeedStatus"
+          },
+          "title": "Feeds",
+          "type": "array"
+        },
+        "file_download_entitlement_status": {
+          "default": "HTTP_403_UNPROVISIONED",
+          "enum": [
+            "HTTP_403_UNPROVISIONED",
+            "SYNTHETIC_LOCAL",
+            "PROVISIONED"
+          ],
+          "title": "File Download Entitlement Status",
+          "type": "string"
+        },
+        "generated_at_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Generated At Utc",
+          "type": "string"
+        },
+        "m08_serving_admission": {
+          "const": "M08_MODEL_NOT_ADMITTED",
+          "default": "M08_MODEL_NOT_ADMITTED",
+          "title": "M08 Serving Admission",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "SYNTHETIC",
+            "CONFIGURED",
+            "UNCONFIGURED"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/ModelRegistryEntry"
+          },
+          "title": "Models",
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "patch_sync": {
+          "$ref": "#/$defs/PatchSyncStatus"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scrim_admission_status": {
+          "const": "SCRIM_FEED_NOT_PROVISIONED",
+          "default": "SCRIM_FEED_NOT_PROVISIONED",
+          "title": "Scrim Admission Status",
+          "type": "string"
+        },
+        "serving_admission_summary": {
+          "default": "MODEL_NOT_ADMITTED",
+          "enum": [
+            "MODEL_NOT_ADMITTED",
+            "PARTIALLY_ADMITTED"
+          ],
+          "title": "Serving Admission Summary",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "HEALTHY",
+            "DEGRADED",
+            "UNCONFIGURED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "unattended_24h_soak_status": {
+          "const": "PENDING_DEPLOYMENT",
+          "default": "PENDING_DEPLOYMENT",
+          "title": "Unattended 24H Soak Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "mode",
+        "generated_at_utc",
+        "patch_sync"
+      ],
+      "title": "OpsHealthResponse",
+      "type": "object"
+    },
     "OutcomePreview": {
       "additionalProperties": false,
       "properties": {
@@ -5689,6 +6195,81 @@
         "scope"
       ],
       "title": "PatchQuery",
+      "type": "object"
+    },
+    "PatchSyncStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "bound_series_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Bound Series Count",
+          "type": "integer"
+        },
+        "current_verified_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Current Verified Patch"
+        },
+        "last_checked_at_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Checked At Utc"
+        },
+        "late_ddragon_release_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Late Ddragon Release Count",
+          "type": "integer"
+        },
+        "latest_ddragon_build": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Ddragon Build"
+        },
+        "pending_hotfix_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Pending Hotfix Count",
+          "type": "integer"
+        },
+        "pending_series_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Pending Series Count",
+          "type": "integer"
+        },
+        "unknown_tournament_patch_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Unknown Tournament Patch Count",
+          "type": "integer"
+        }
+      },
+      "title": "PatchSyncStatus",
       "type": "object"
     },
     "Perspective": {
@@ -10000,6 +10581,9 @@
     },
     {
       "$ref": "#/$defs/AgentAnswerResponse"
+    },
+    {
+      "$ref": "#/$defs/OpsHealthResponse"
     }
   ],
   "title": "RiftOracleHttpContract"

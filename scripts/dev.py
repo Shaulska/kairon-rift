@@ -30,6 +30,7 @@ def main() -> None:
     parser.add_argument("--scouting-db", type=Path, default=None, help="Optional path to a precomputed local Stage 2 scouting SQLite store (defaults to SYNTHETIC_FIXTURE).")
     parser.add_argument("--m02-frozen-dir", type=Path, default=None, help="Optional path to frozen M02_L2_cond weights directory containing frozen_manifest.json (defaults to SYNTHETIC_FIXTURE).")
     parser.add_argument("--source-root", type=Path, default=None, help="Optional path to a pinned local GRID starter archive directory for Stage 5 plan monitoring (defaults to SYNTHETIC_FIXTURE).")
+    parser.add_argument("--ops-state-dir", type=Path, default=None, help="Optional directory containing Stage 7 ops_state.sqlite for /v1/ops/health (or set RIFT_OPS_STATE_DIR).")
     parser.add_argument("--shared-auth-config", type=Path, default=None, help="Optional path to JSON config enabling opt-in SHARED_STAFF authentication and team isolation.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (defaults to 127.0.0.1; non-loopback requires --shared-auth-config or RIFT_SHARED_AUTH_JSON).")
     args = parser.parse_args()
@@ -99,6 +100,12 @@ def main() -> None:
     if monitor_source_root is not None and not monitor_source_root.is_dir():
         parser.error(f"--source-root directory not found: {monitor_source_root}")
 
+    ops_state_dir = args.ops_state_dir
+    if ops_state_dir is None:
+        env_ops_dir = os.environ.get("RIFT_OPS_STATE_DIR", "").strip()
+        if env_ops_dir:
+            ops_state_dir = Path(env_ops_dir)
+
     with ExitStack() as stack:
         database_url = os.environ.get("RIFT_DATABASE_URL")
         from rift_oracle.timed_replay import ReplayObserver
@@ -131,6 +138,7 @@ def main() -> None:
                          replay_observer=ReplayObserver(historical), stage01_scorer=scorer,
                          scouting_db_path=scouting_db_path, m02_frozen_dir=m02_frozen_dir,
                          monitor_source_root=monitor_source_root,
+                         ops_state_dir=ops_state_dir,
                          staff_auth=staff_auth)
         if not args.api_only:
             app.mount("/", StaticFiles(directory=distribution, html=True), name="coach-client")

@@ -31,7 +31,8 @@ export type RiftOracleHttpContract =
   | AuthSessionRequest
   | AuthStatusResponse
   | AgentAskRequest
-  | AgentAnswerResponse;
+  | AgentAnswerResponse
+  | OpsHealthResponse;
 export type FixtureId = string;
 export type IdempotencyKey = string;
 export type SchemaVersion = '1.0';
@@ -1052,6 +1053,77 @@ export type Passed = boolean;
 export type RejectionReasons = string[];
 export type VerifiedNumbers = string[];
 export type WorkspaceId16 = string;
+export type AlertId = string;
+export type Code =
+  | 'RATE_LIMITED_429'
+  | 'AUTH_EXPIRED_401'
+  | 'NETWORK_DROP'
+  | 'STALE_STATE'
+  | 'QUARANTINED_INPUT'
+  | 'UNKNOWN_TOURNAMENT_PATCH'
+  | 'LATE_DATA_DRAGON_RELEASE'
+  | 'GATE_REJECTED';
+export type CreatedAtUtc = string;
+export type Message3 = string;
+export type Resolved = boolean;
+export type Severity = 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL';
+export type SourceName = string;
+export type ActiveAlerts = OpsAlert[];
+export type AdmittedCount = number;
+export type Cursor3 = string | null;
+export type DuplicateSkippedCount = number;
+export type EntitlementStatus = string;
+export type FeedKind =
+  'GRID_CENTRAL_DATA' | 'GRID_SERIES_STATE' | 'RIOT_DATA_DRAGON' | 'SYNTHETIC_FEED';
+export type FreshnessAgeSeconds = number | null;
+export type LastErrorCode = string | null;
+export type LastPollAtUtc = string | null;
+export type LastSuccessAtUtc = string | null;
+export type QuarantinedCount = number;
+export type SourceName1 = string;
+export type Status15 = 'HEALTHY' | 'DEGRADED' | 'STALE' | 'UNCONFIGURED' | 'AUTH_BLOCKED';
+export type Feeds = OpsFeedStatus[];
+export type FileDownloadEntitlementStatus =
+  'HTTP_403_UNPROVISIONED' | 'SYNTHETIC_LOCAL' | 'PROVISIONED';
+export type GeneratedAtUtc = string;
+export type M08ServingAdmission = 'M08_MODEL_NOT_ADMITTED';
+export type Mode5 = 'SYNTHETIC' | 'CONFIGURED' | 'UNCONFIGURED';
+export type AsOfCutoffUtc = string;
+export type DatasetVersion1 = string;
+export type FeatureVersion = string;
+export type FrozenParameters = boolean;
+export type Detail1 = string;
+export type GateId = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8';
+export type Name7 = string;
+export type Passed1 = boolean;
+export type GateResults = ModelGateCheck[];
+export type IndependentReviewCompleted = boolean;
+export type ModelId2 = string;
+export type PatchDomain = string;
+export type PrequentialLastRefreshUtc = string | null;
+export type PrequentialUpdatesCount = number;
+export type PromotedAtUtc = string | null;
+export type RegisteredAtUtc = string;
+export type RetiredAtUtc = string | null;
+export type Status16 = 'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
+export type TargetDomain = string;
+export type Version2 = string;
+export type WeightsSha256 = string;
+export type Models = ModelRegistryEntry[];
+export type Notes = string[];
+export type BoundSeriesCount = number;
+export type CurrentVerifiedPatch = string | null;
+export type LastCheckedAtUtc = string | null;
+export type LateDdragonReleaseCount = number;
+export type LatestDdragonBuild = string | null;
+export type PendingHotfixCount = number;
+export type PendingSeriesCount = number;
+export type UnknownTournamentPatchCount = number;
+export type SchemaVersion29 = '1.0';
+export type ScrimAdmissionStatus1 = 'SCRIM_FEED_NOT_PROVISIONED';
+export type ServingAdmissionSummary = 'MODEL_NOT_ADMITTED' | 'PARTIALLY_ADMITTED';
+export type Status17 = 'HEALTHY' | 'DEGRADED' | 'UNCONFIGURED';
+export type Unattended24HSoakStatus = 'PENDING_DEPLOYMENT';
 
 export interface CreateWorkspaceRequest {
   fixture_id?: FixtureId;
@@ -2418,4 +2490,82 @@ export interface ClaimVerificationResult {
   passed: Passed;
   rejection_reasons?: RejectionReasons;
   verified_numbers?: VerifiedNumbers;
+}
+export interface OpsHealthResponse {
+  active_alerts?: ActiveAlerts;
+  feeds?: Feeds;
+  file_download_entitlement_status?: FileDownloadEntitlementStatus;
+  generated_at_utc: GeneratedAtUtc;
+  m08_serving_admission?: M08ServingAdmission;
+  mode: Mode5;
+  models?: Models;
+  notes?: Notes;
+  patch_sync: PatchSyncStatus;
+  schema_version?: SchemaVersion29;
+  scrim_admission_status?: ScrimAdmissionStatus1;
+  serving_admission_summary?: ServingAdmissionSummary;
+  status: Status17;
+  unattended_24h_soak_status?: Unattended24HSoakStatus;
+}
+export interface OpsAlert {
+  alert_id: AlertId;
+  code: Code;
+  created_at_utc: CreatedAtUtc;
+  message: Message3;
+  metadata?: Metadata;
+  resolved?: Resolved;
+  severity: Severity;
+  source_name: SourceName;
+}
+export interface Metadata {
+  [k: string]: unknown;
+}
+export interface OpsFeedStatus {
+  admitted_count?: AdmittedCount;
+  cursor?: Cursor3;
+  duplicate_skipped_count?: DuplicateSkippedCount;
+  entitlement_status?: EntitlementStatus;
+  feed_kind: FeedKind;
+  freshness_age_seconds?: FreshnessAgeSeconds;
+  last_error_code?: LastErrorCode;
+  last_poll_at_utc?: LastPollAtUtc;
+  last_success_at_utc?: LastSuccessAtUtc;
+  quarantined_count?: QuarantinedCount;
+  source_name: SourceName1;
+  status: Status15;
+}
+export interface ModelRegistryEntry {
+  as_of_cutoff_utc: AsOfCutoffUtc;
+  dataset_version: DatasetVersion1;
+  feature_version: FeatureVersion;
+  frozen_parameters?: FrozenParameters;
+  gate_results?: GateResults;
+  independent_review_completed?: IndependentReviewCompleted;
+  model_id: ModelId2;
+  patch_domain: PatchDomain;
+  prequential_last_refresh_utc?: PrequentialLastRefreshUtc;
+  prequential_updates_count?: PrequentialUpdatesCount;
+  promoted_at_utc?: PromotedAtUtc;
+  registered_at_utc: RegisteredAtUtc;
+  retired_at_utc?: RetiredAtUtc;
+  status: Status16;
+  target_domain: TargetDomain;
+  version: Version2;
+  weights_sha256: WeightsSha256;
+}
+export interface ModelGateCheck {
+  detail: Detail1;
+  gate_id: GateId;
+  name: Name7;
+  passed: Passed1;
+}
+export interface PatchSyncStatus {
+  bound_series_count?: BoundSeriesCount;
+  current_verified_patch?: CurrentVerifiedPatch;
+  last_checked_at_utc?: LastCheckedAtUtc;
+  late_ddragon_release_count?: LateDdragonReleaseCount;
+  latest_ddragon_build?: LatestDdragonBuild;
+  pending_hotfix_count?: PendingHotfixCount;
+  pending_series_count?: PendingSeriesCount;
+  unknown_tournament_patch_count?: UnknownTournamentPatchCount;
 }
