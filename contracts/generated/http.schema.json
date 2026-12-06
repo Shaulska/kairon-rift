@@ -547,6 +547,70 @@
       "title": "AttachedScoutingFinding",
       "type": "object"
     },
+    "AuthSessionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "title": "AuthSessionRequest",
+      "type": "object"
+    },
+    "AuthStatusResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_operations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Operations",
+          "type": "array"
+        },
+        "auth_mode": {
+          "enum": [
+            "LOCAL_LOOPBACK",
+            "SHARED_STAFF"
+          ],
+          "title": "Auth Mode",
+          "type": "string"
+        },
+        "authenticated": {
+          "title": "Authenticated",
+          "type": "boolean"
+        },
+        "principal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StaffPrincipalView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "auth_mode",
+        "authenticated",
+        "principal",
+        "allowed_operations"
+      ],
+      "title": "AuthStatusResponse",
+      "type": "object"
+    },
     "BlindPickSummary": {
       "additionalProperties": false,
       "properties": {
@@ -6985,6 +7049,55 @@
       "title": "SpellSnapshot",
       "type": "object"
     },
+    "StaffPrincipalView": {
+      "additionalProperties": false,
+      "properties": {
+        "actor_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "display_name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Display Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "COACH",
+            "ANALYST",
+            "VIEWER"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Team Id"
+        }
+      },
+      "required": [
+        "actor_id",
+        "display_name",
+        "team_id",
+        "role"
+      ],
+      "title": "StaffPrincipalView",
+      "type": "object"
+    },
     "StartTimedReplay": {
       "additionalProperties": false,
       "properties": {
@@ -7757,6 +7870,12 @@
     },
     {
       "$ref": "#/$defs/DraftRangeResponse"
+    },
+    {
+      "$ref": "#/$defs/AuthSessionRequest"
+    },
+    {
+      "$ref": "#/$defs/AuthStatusResponse"
     }
   ],
   "title": "RiftOracleHttpContract"

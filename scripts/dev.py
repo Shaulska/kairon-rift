@@ -29,6 +29,8 @@ def main() -> None:
     parser.add_argument("--grid-series-id", help="Enable read-only GRID Series State for one approved series. Use 3 for LoL Loopfeed.")
     parser.add_argument("--scouting-db", type=Path, default=None, help="Optional path to a precomputed local Stage 2 scouting SQLite store (defaults to SYNTHETIC_FIXTURE).")
     parser.add_argument("--m02-frozen-dir", type=Path, default=None, help="Optional path to frozen M02_L2_cond weights directory containing frozen_manifest.json (defaults to SYNTHETIC_FIXTURE).")
+    parser.add_argument("--shared-auth-config", type=Path, default=None, help="Optional path to JSON config enabling opt-in SHARED_STAFF authentication and team isolation.")
+    parser.add_argument("--host", default="127.0.0.1", help="Bind address (defaults to 127.0.0.1; non-loopback requires --shared-auth-config or RIFT_SHARED_AUTH_JSON).")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
@@ -46,8 +48,24 @@ def main() -> None:
     from fastapi.staticfiles import StaticFiles
     from rift_oracle.adapters.grid.series_state import OPEN_ACCESS_KEY_ENV, SeriesStateObserver
     from rift_oracle.app import create_app
+    from rift_oracle.auth import SHARED_AUTH_ENV, StaffAuthenticator
     from rift_oracle.stage01_episode import load_episode
     from rift_oracle.stage01_model import Stage01Scorer
+
+    staff_auth = None
+    if args.shared_auth_config is not None:
+        try:
+            staff_auth = StaffAuthenticator.from_file(args.shared_auth_config)
+        except ValueError as exc:
+            parser.error(f"--shared-auth-config invalid: {exc}")
+    elif os.environ.get(SHARED_AUTH_ENV, "").strip():
+        try:
+            staff_auth = StaffAuthenticator.from_json(os.environ[SHARED_AUTH_ENV])
+        except ValueError as exc:
+            parser.error(f"{SHARED_AUTH_ENV} invalid: {exc}")
+
+    if staff_auth is None and args.host not in ("127.0.0.1", "localhost", "::1"):
+        parser.error("Non-loopback --host requires --shared-auth-config or RIFT_SHARED_AUTH_JSON.")
 
     delayed_series = None
     if args.grid_series_id is not None:
@@ -102,12 +120,16 @@ def main() -> None:
             database_url = database.get_uri()
         app = create_app(database_url, scenario=scenario, unavailable_reason=reason, delayed_series=delayed_series,
                          replay_observer=ReplayObserver(historical), stage01_scorer=scorer,
-                         scouting_db_path=scouting_db_path, m02_frozen_dir=m02_frozen_dir)
+                         scouting_db_path=scouting_db_path, m02_frozen_dir=m02_frozen_dir,
+                         staff_auth=staff_auth)
         if not args.api_only:
             app.mount("/", StaticFiles(directory=distribution, html=True), name="coach-client")
-        print(f"Kairon Rift synthetic workspace: http://127.0.0.1:{args.port}", flush=True)
-        print("Local single-user mode. PostgreSQL data persists when the server stops.", flush=True)
-        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
+        print(f"Kairon Rift synthetic workspace: http://{args.host}:{args.port}", flush=True)
+        if staff_auth is not None:
+            print("Shared staff mode enabled. Staff authentication, role permissions, and team isolation are active.", flush=True)
+        else:
+            print("Local single-user mode. PostgreSQL data persists when the server stops.", flush=True)
+        uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 
 if __name__ == "__main__":

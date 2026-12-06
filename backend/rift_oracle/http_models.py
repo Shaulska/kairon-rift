@@ -422,10 +422,34 @@ class DelayedSeriesView(Contract):
     snapshot: DelayedSeriesSnapshot | None
 
 
+StaffRole = Literal["COACH", "ANALYST", "VIEWER"]
+AuthMode = Literal["LOCAL_LOOPBACK", "SHARED_STAFF"]
+
+
+class StaffPrincipalView(Contract):
+    actor_id: Identifier
+    display_name: str = Field(min_length=1, max_length=160)
+    team_id: Identifier | None
+    role: StaffRole
+
+
+class AuthSessionRequest(Contract):
+    token: str = Field(min_length=1, max_length=512)
+
+
+class AuthStatusResponse(Contract):
+    schema_version: Literal["1.0"]
+    auth_mode: AuthMode
+    authenticated: bool = Field(strict=True)
+    principal: StaffPrincipalView | None
+    allowed_operations: list[str]
+
+
 HTTP_CONTRACTS = {model.__name__: model for model in (
     CreateWorkspaceRequest, WorkspaceCommand, NextMapRequest, AssessPlanRequest, DraftActionRequest, DraftLockRequest,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
     WorkspaceSnapshot, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,
     AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
+    AuthSessionRequest, AuthStatusResponse,
 )}

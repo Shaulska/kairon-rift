@@ -17,6 +17,9 @@ interface DraftWorkspaceProps {
   disabled: boolean;
   busy: string | null;
   stale: boolean;
+  canValidate?: boolean;
+  canCommitDraft?: boolean;
+  canLockDraft?: boolean;
   nameFor: (id: string) => string;
   championFor: (id: string) => string;
   onPick: (id: string) => void;
@@ -179,6 +182,7 @@ function PreparationCatalog() {
     async function read() {
       try {
         const response = await fetch("/v1/catalog/champions", {
+          credentials: "same-origin",
           signal: controller.signal,
           cache: "no-store",
           redirect: "error",
@@ -316,6 +320,9 @@ export function DraftWorkspace({
   disabled,
   busy,
   stale,
+  canValidate = true,
+  canCommitDraft = true,
+  canLockDraft = true,
   nameFor,
   championFor,
   onPick,
@@ -373,7 +380,7 @@ export function DraftWorkspace({
       : null;
 
   useEffect(() => {
-    if (!preview || !selection?.available || !next || disabled || needsBranch) return;
+    if (!preview || !selection?.available || !next || disabled || needsBranch || !canValidate) return;
     const controller = new AbortController();
     const current = { candidate: preview, snapshot: state };
     api
@@ -394,7 +401,7 @@ export function DraftWorkspace({
         });
       });
     return () => controller.abort();
-  }, [state, preview, selection, next, disabled, needsBranch, onStale]);
+  }, [state, preview, selection, next, disabled, needsBranch, canValidate, onStale]);
 
   const checked =
     validation?.candidate === preview && validation?.snapshot === state
@@ -410,13 +417,19 @@ export function DraftWorkspace({
     if (needsBranch) return "A plan assessment is ready. Choose its draft in Strategy plan.";
     if (draft.locked) return "The confirmed composition is locked.";
     if (draft.complete)
-      return "All 20 actions are confirmed. Lock the draft to create a proposed plan.";
+      return canLockDraft
+        ? "All 20 actions are confirmed. Lock the draft to create a proposed plan."
+        : "All 20 actions are confirmed. Coach authority required to lock the draft.";
     if (unresolved) return "This scenario has no confirmed first pick. Draft actions are paused.";
     if (!next) return "The server has not provided the next action.";
     if (!selection)
       return "Choose a card to inspect availability before confirming.";
+    if (!canValidate)
+      return "Read-only viewer role. Coach authority required to commit draft actions.";
     if (checked?.error) return checked.error;
     if (!validated) return "Checking candidate with the server…";
+    if (!canCommitDraft)
+      return `Server verified this ${next.kind.toLowerCase()} for ${nameFor(next.acting_team_id)}. Coach authority required to commit.`;
     return `Server verified this ${next.kind.toLowerCase()} for ${nameFor(next.acting_team_id)}.`;
   }
 
@@ -621,7 +634,8 @@ export function DraftWorkspace({
                 className="dw-primary"
                 type="button"
                 onClick={onLock}
-                disabled={disabled}
+                disabled={disabled || !canLockDraft}
+                title={!canLockDraft ? "Coach authority required" : undefined}
               >
                 Lock draft <Icon name="lock" size={16} />
               </button>
@@ -630,10 +644,11 @@ export function DraftWorkspace({
                 className="dw-primary"
                 type="button"
                 disabled={
-                  disabled || !selection?.available || !next || !validated
+                  disabled || !canCommitDraft || !selection?.available || !next || !validated
                 }
+                title={!canCommitDraft ? "Coach authority required" : undefined}
                 onClick={() => {
-                  if (validated && selection?.available && next) {
+                  if (canCommitDraft && validated && selection?.available && next) {
                     setValidation(null);
                     onPick(selection.champion_id);
                   }
@@ -642,6 +657,9 @@ export function DraftWorkspace({
                 Confirm {next?.kind.toLowerCase() ?? "action"}{" "}
                 <Icon name="check" size={16} />
               </button>
+            )}
+            {(!canCommitDraft || !canLockDraft) && !draft.locked && (
+              <p className="role-authority-hint">Coach authority required to commit or lock draft actions.</p>
             )}
             {selection && (
               <button
@@ -657,7 +675,8 @@ export function DraftWorkspace({
                 className="dw-control"
                 type="button"
                 onClick={onFill}
-                disabled={disabled || !next}
+                disabled={disabled || !canCommitDraft || !next}
+                title={!canCommitDraft ? "Coach authority required" : undefined}
               >
                 Fill legal fixture draft
               </button>

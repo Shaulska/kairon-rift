@@ -87,11 +87,25 @@ function IntentForm({ state, disabled, submit }: Props & { disabled: boolean; su
   </form>;
 }
 
-export function PlanAssessment({ state, disabled, submit, championFor, nameFor }: Props & {
-  disabled: boolean; submit: (fields: Record<string, unknown>) => void; nameFor: (id: string) => string;
+export function PlanAssessment({
+  state,
+  disabled,
+  canAssess: canAssessRole = true,
+  canSelectBranch = true,
+  submit,
+  championFor,
+  nameFor,
+}: Props & {
+  disabled: boolean;
+  canAssess?: boolean;
+  canSelectBranch?: boolean;
+  submit: (fields: Record<string, unknown>) => void;
+  nameFor: (id: string) => string;
 }) {
   const assessment = state.assessment;
   const canAssess = state.stage === "DRAFT" && !state.draft.actions.length;
+  const assessDisabled = disabled || !canAssessRole;
+  const selectDisabled = disabled || !canSelectBranch;
   if (!canAssess && !assessment) return null;
   if (!assessment && state.draft.selection?.missing_reason === "DRAFT_PRIORITY_UNRESOLVED") return (
     <section className="panel planning-panel" aria-label="Coach plan">
@@ -103,7 +117,8 @@ export function PlanAssessment({ state, disabled, submit, championFor, nameFor }
     <p className="section-kicker">Map {state.series.game_no} · Before the draft</p>
     <h2>Assess a series plan</h2>
     <p>Enter your intent for {nameFor(state.series.teams[0].team_id)}. Compare the required pick with a substitute before committing the draft.</p>
-    <IntentForm {...{ state, disabled, submit, championFor }} />
+    {!canAssessRole && <p className="role-authority-hint">Coach or Analyst role required to submit plan assessments.</p>}
+    <IntentForm {...{ state, disabled: assessDisabled, submit, championFor }} />
   </section>;
 
   const { tendency, patch } = assessment;
@@ -114,7 +129,8 @@ export function PlanAssessment({ state, disabled, submit, championFor, nameFor }
     <p className="body-muted">{assessment.author_kind === "HUMAN" ? "Submitted by the coach" : "Proposed from the confirmed map"}</p>
     {canAssess && <div>
       <p>Choosing a branch locks all 20 picks and bans. Activate the plan separately after reviewing it.</p>
-      <button type="button" className="button button-secondary" disabled={disabled}
+      <button type="button" className="button button-secondary" disabled={assessDisabled}
+        title={!canAssessRole ? "Coach or Analyst role required" : undefined}
         onClick={() => submit({ operation: "MANUAL_DRAFT" })}>Return to manual draft</button>
     </div>}
     <div className="plan-columns">{assessment.branches.map(branch =>
@@ -134,8 +150,20 @@ export function PlanAssessment({ state, disabled, submit, championFor, nameFor }
             : <p>This is the final reachable map.</p>}
           <p>Evidence · {branch.evidence_ids.join(", ")}</p>
         </details>
-        {canAssess && <button type="button" className="button button-secondary" disabled={disabled}
-          onClick={() => submit({ operation: "SELECT", branch_id: branch.branch_id })}>Lock all 20 actions</button>}
+        {canAssess && (
+          <>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={selectDisabled}
+              title={!canSelectBranch ? "Coach authority required" : undefined}
+              onClick={() => submit({ operation: "SELECT", branch_id: branch.branch_id })}
+            >
+              Lock all 20 actions
+            </button>
+            {!canSelectBranch && <p className="role-authority-hint">Coach authority required</p>}
+          </>
+        )}
       </article>)}</div>
     <div className="assessment-evidence">
       <div><h3>Opponent opening bans</h3>
@@ -155,7 +183,7 @@ export function PlanAssessment({ state, disabled, submit, championFor, nameFor }
       <ul>{tendency.games.map(game => <li key={game.game_id}>{game.game_id} · {game.available_at} · Opening bans {game.opening_bans.map(championFor).join(", ") || "None"}</li>)}</ul>
     </details>
     <details className="planning-details"><summary>{canAssess ? "Edit submitted intent" : "Submitted coach intent"}</summary>
-      {canAssess ? <IntentForm {...{ state, disabled, submit, championFor }} /> : <IntentEvidence intent={assessment.intent} championFor={championFor} />}
+      {canAssess ? <IntentForm {...{ state, disabled: assessDisabled, submit, championFor }} /> : <IntentEvidence intent={assessment.intent} championFor={championFor} />}
     </details>
   </section>;
   return canAssess ? comparison : <details className="panel planning-details"><summary>Submitted assessment for map {assessment.game_no}</summary>{comparison}</details>;
