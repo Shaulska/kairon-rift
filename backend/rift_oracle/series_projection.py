@@ -94,9 +94,16 @@ def project_series(state: dict, assessment: dict | None) -> dict | None:
     if max(confirmed) >= rules.wins_required or assessment["ruleset_id"] != rules.ruleset_id:
         return None
     fallback = assessment["intent"]["flexible_pick"]
+    pool_basis = assessment.get("pool_basis", "PATCH_POOL_MINUS_FEARLESS")
+    pool_basis_caveats = (
+        list(assessment["pool_basis_caveats"])
+        if "pool_basis_caveats" in assessment
+        else ([] if pool_basis == "OFFICIAL_VERIFIED" else ["DISABLEMENTS_UNVERIFIED"])
+    )
     return {
         "series_context_version": state["series_context_version"], "start_game_no": state["game_no"],
         "ruleset_id": rules.ruleset_id, "cutoff": assessment["cutoff"],
+        "pool_basis": pool_basis, "pool_basis_caveats": pool_basis_caveats,
         "confirmed_score": confirmed, "team_ids": list(fixture.TEAM_IDS), "max_games": rules.max_games,
         "wins_required": rules.wins_required, "fallback_pick_id": fallback, "role_feasibility": "UNKNOWN",
         "branches": [_project_branch(state, branch, rules, fallback, confirmed) for branch in assessment["branches"]],

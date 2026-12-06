@@ -11,7 +11,9 @@ from rift_contracts.models import (
 )
 
 from .assessment_models import AssessmentOperation, AssessmentView, RevisionComparison
+from .draft_range_models import DraftRangeResponse
 from .patch_crosswalk import PatchLookup
+from .scouting_models import AttachedScoutingFinding, ScoutingProfileResponse, ScoutingTeamsResponse
 from .series_projection_models import LaterMapMeta, SeriesProjection
 
 
@@ -246,6 +248,7 @@ class WorkspaceSnapshot(Contract):
     series_projection: SeriesProjection | None = None
     later_map_meta: LaterMapMeta | None = None
     assessment: AssessmentView | None = None
+    attached_scouting_findings: list[AttachedScoutingFinding] = Field(default_factory=list)
     revision_comparison: RevisionComparison | None = None
     active_series_plan: PlanRevision | None = None
     schema_version: Literal["1.0"]
@@ -424,4 +427,5 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
     WorkspaceSnapshot, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,
+    AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
 )}

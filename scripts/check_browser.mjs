@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { runDraftChecks } from './check_draft_ui.mjs';
 import { checkVisualWorkspace } from './check_visual_workspace.mjs';
 import { checkSeriesPlanning } from './check_series_planning.mjs';
+import { checkScoutingUi } from './check_scouting_ui.mjs';
+import { checkDraftRangeUi } from './check_draft_range_ui.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
@@ -160,6 +162,8 @@ try {
   });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   await checkSeriesPlanning({ browser, base, expect, artifacts, checks });
+  await checkScoutingUi({ browser, base, expect, artifacts, checks });
+  await checkDraftRangeUi({ browser, base, expect, artifacts, checks });
   const page = await context.newPage();
   async function capture(filename, fullPage = true, fromTop = true) {
     if (fromTop) await page.evaluate(() => window.scrollTo(0, 0));

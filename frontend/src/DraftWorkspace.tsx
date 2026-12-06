@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 import type { CatalogView, ChampionView } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 import { ChampionCard, ChampionPortrait, DraftSlot } from "./Champion";
+import { DraftRangePanel } from "./DraftRangePanel";
 import { PatchReference } from "./PatchReference";
 import { Icon } from "./Icons";
 import { api, ApiError } from "./api";
@@ -686,6 +687,19 @@ export function DraftWorkspace({
             </details>
           </section>
         </div>
+      )}
+
+      {mode === "pool" && (
+        <DraftRangePanel
+          state={state}
+          selectedChampionId={selection?.champion_id ?? null}
+          onPreviewCandidate={(championId) => {
+            const match = draft.pool.find(
+              (champion) => champion.champion_id === championId,
+            );
+            if (match) choose(match);
+          }}
+        />
       )}
     </div>
   );

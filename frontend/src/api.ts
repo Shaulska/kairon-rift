@@ -1,4 +1,7 @@
-import type { StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup } from "../../contracts/generated/http";
+import type {
+  StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
+  ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
+} from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 
 export class ApiError extends Error {
@@ -99,6 +102,30 @@ export const replayApi = {
 export type CreateSeriesBody = { schema_version: "1.0"; idempotency_key: string; fixture_id: string };
 
 export const api = {
+  draftRange: (
+    workspaceId: string,
+    topK = 5,
+    signal?: AbortSignal,
+  ): Promise<DraftRangeResponse> => {
+    const params = new URLSearchParams({ top_k: String(topK) });
+    return requestData(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/draft-range?${params}`,
+      undefined,
+      signal,
+    );
+  },
+  scoutingTeams: (signal?: AbortSignal): Promise<ScoutingTeamsResponse> =>
+    requestData("/v1/scouting/teams", undefined, signal),
+  scoutingProfile: (
+    teamId: string,
+    asOf: string,
+    patch?: string,
+    signal?: AbortSignal,
+  ): Promise<ScoutingProfileResponse> => {
+    const params = new URLSearchParams({ team_id: teamId, as_of: asOf });
+    if (patch) params.set("patch", patch);
+    return requestData(`/v1/scouting/profile?${params}`, undefined, signal);
+  },
   publicPatchEvidence: (signal: AbortSignal): Promise<PatchLookup> => {
     const params = new URLSearchParams({
       scope: "PUBLIC_PATCH", official_label: "26.23", source_build: "16.23.1",

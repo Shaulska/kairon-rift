@@ -1,0 +1,207 @@
+"""Typed wire models for Stage 2 point-in-time opponent scouting and plan attachment."""
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import Field, StringConstraints
+
+from rift_contracts.models import (
+    Contract, Identifier, NonNegativeInt, NonNegativeNumber, PositiveInt, Probability, Timestamp,
+)
+
+CoachNote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+ScoutingSourceMode = Literal["LOCAL_GRID_ARCHIVE", "SYNTHETIC_FIXTURE"]
+ScoutingAxis = Literal["ROLE_POOL_BLIND", "OBJECTIVE_TRADEOFF", "RIVER_ENTRY_PROXY"]
+ScoutingEvidenceBasis = Literal["OBSERVED_OBJECTIVE", "OBSERVER_SPATIAL_PROXY"]
+ScoutingVisibility = Literal["OBSERVER_OBJECTIVE", "TEAM_VISION_UNKNOWN"]
+DecisionEffect = Literal["CONFIRMS", "CHALLENGES", "REOPENS"]
+RoleName = Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"]
+TriStateOutcome = Literal["YES", "NO", "UNKNOWN"]
+
+
+class AttachedScoutingFinding(Contract):
+    finding_id: Identifier
+    team_id: Identifier
+    team_name: str = Field(min_length=1, max_length=160)
+    as_of: Timestamp
+    cutoff: Timestamp
+    axis: ScoutingAxis
+    evidence_basis: ScoutingEvidenceBasis
+    visibility: ScoutingVisibility
+    source_mode: ScoutingSourceMode
+    summary: CoachNote
+    target_assumption: CoachNote
+    decision_effect: DecisionEffect
+    denominator: NonNegativeInt
+    attached_at: Timestamp | None = None
+
+
+class ScoutingTeamSummary(Contract):
+    team_id: Identifier
+    name: str
+    map_count: NonNegativeInt
+    series_count: NonNegativeInt
+    patches: list[str]
+    earliest_release: Timestamp | None
+    latest_release: Timestamp | None
+
+
+class ScoutingTeamsResponse(Contract):
+    schema_version: Literal["1.0"]
+    source_mode: ScoutingSourceMode
+    synthetic: bool
+    model_admission: Literal["MODEL_NOT_ADMITTED"]
+    embargo_hours: Literal[24]
+    patches: list[str]
+    earliest_release: Timestamp | None
+    latest_release: Timestamp | None
+    default_as_of: Timestamp
+    teams: list[ScoutingTeamSummary]
+
+
+class ChampionFrequency(Contract):
+    champion_name: str
+    count: PositiveInt
+    share: Probability
+
+
+class RolePoolEntry(Contract):
+    role: RoleName
+    resolved_picks: NonNegativeInt
+    top_champions: list[ChampionFrequency]
+
+
+class RolePoolSummary(Contract):
+    evidence_basis: Literal["OBSERVED_OBJECTIVE"]
+    total_picks: NonNegativeInt
+    resolved_picks: NonNegativeInt
+    unresolved_picks: NonNegativeInt
+    quarantined_picks: NonNegativeInt
+    roles: list[RolePoolEntry]
+    top_team_bans: list[ChampionFrequency]
+    top_bans_against: list[ChampionFrequency]
+
+
+class BlindPickSummary(Contract):
+    total_draft_picks: NonNegativeInt
+    resolved_at_pick: NonNegativeInt
+    flex_ambiguous: NonNegativeInt
+    unknown_role: NonNegativeInt
+    blind_picks: NonNegativeInt
+    response_picks: NonNegativeInt
+    unclassifiable_picks: NonNegativeInt
+    blind_rate_among_resolved: Probability | None
+    blind_wilson_95: list[Probability] | None
+    censoring_bounds: list[Probability] | None
+
+
+class RateWithBounds(Contract):
+    yes: NonNegativeInt
+    no: NonNegativeInt
+    unknown: NonNegativeInt
+    known_denominator: NonNegativeInt
+    total_denominator: NonNegativeInt
+    known_rate: Probability | None
+    wilson_95: list[Probability] | None
+    censoring_bounds: list[Probability] | None
+
+
+class ObjectiveCohortStats(Contract):
+    team_maps: NonNegativeInt
+    first_dragon: RateWithBounds
+    void_grub: RateWithBounds
+    joint_counts: dict[str, NonNegativeInt]
+    grub_given_first_dragon_yes: RateWithBounds
+    grub_given_first_dragon_no: RateWithBounds
+
+
+class ObjectiveTradeoffSummary(Contract):
+    evidence_basis: Literal["OBSERVED_OBJECTIVE"]
+    cutoff_seconds: Literal[600]
+    team: ObjectiveCohortStats
+    matched_patch_peers: ObjectiveCohortStats
+
+
+class SpatialCohortStats(Contract):
+    team_maps: NonNegativeInt
+    observed_maps: NonNegativeInt
+    bot_river_2p_observed: NonNegativeInt
+    bot_river_2p_median_sec: NonNegativeNumber | None
+    top_river_2p_observed: NonNegativeInt
+    top_river_2p_median_sec: NonNegativeNumber | None
+    mean_bot_300_360: NonNegativeNumber | None
+    mean_top_300_360: NonNegativeNumber | None
+    mean_bot_480_540: NonNegativeNumber | None
+    mean_top_480_540: NonNegativeNumber | None
+
+
+class SpatialProxySummary(Contract):
+    evidence_basis: Literal["OBSERVER_SPATIAL_PROXY"]
+    visibility: Literal["TEAM_VISION_UNKNOWN"]
+    caveat: str
+    team: SpatialCohortStats
+    matched_patch_peers: SpatialCohortStats
+
+
+class ScoutingEpisodeRef(Contract):
+    episode_ref: str
+    series_id: str
+    session: PositiveInt
+    game_id: str
+    game_number: PositiveInt
+    released_at: Timestamp
+    patch: str | None
+    side: Literal["blue", "red"]
+    cutoff_seconds: Literal[600]
+    first_dragon: TriStateOutcome
+    void_grub: TriStateOutcome
+    spatial_observed_bins: NonNegativeInt | None
+
+
+class ScoutingExclusions(Contract):
+    sparse_support: bool
+    warnings: list[str]
+    missing_patch_maps: NonNegativeInt
+    incomplete_draft_maps: NonNegativeInt
+    invalid_outcome_maps: NonNegativeInt
+    unresolved_role_picks: NonNegativeInt
+    quarantined_role_picks: NonNegativeInt
+    unknown_first_dragon_maps: NonNegativeInt
+    unknown_void_grub_maps: NonNegativeInt
+
+
+class ScoutingFindingCandidate(Contract):
+    finding_id: Identifier
+    axis: ScoutingAxis
+    title: str
+    summary: CoachNote
+    evidence_basis: ScoutingEvidenceBasis
+    visibility: ScoutingVisibility
+    denominator: NonNegativeInt
+    cutoff: Timestamp
+    suggested_assumption: CoachNote
+    caveat: str
+
+
+class ScoutingProfileResponse(Contract):
+    schema_version: Literal["1.0"]
+    source_mode: ScoutingSourceMode
+    synthetic: bool
+    model_admission: Literal["MODEL_NOT_ADMITTED"]
+    team_id: Identifier
+    team_name: str
+    as_of: Timestamp
+    embargo_hours: Literal[24]
+    effective_release_cutoff: Timestamp
+    patch_filter: str | None
+    matched_patches: list[str]
+    eligible_series_count: NonNegativeInt
+    eligible_team_maps: NonNegativeInt
+    role_pools: RolePoolSummary
+    blind_picks: BlindPickSummary
+    objectives: ObjectiveTradeoffSummary
+    spatial: SpatialProxySummary
+    episodes: list[ScoutingEpisodeRef]
+    exclusions: ScoutingExclusions
+    decision_findings: list[ScoutingFindingCandidate]
+    limitations: list[str]

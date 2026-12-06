@@ -121,6 +121,9 @@ def current_context(state: dict) -> dict:
     assessment_view = state.get("assessment")
     if assessment_view:
         semantic["assessment"] = assessment_view
+    attached_scouting = state.get("attached_scouting_findings") or []
+    if attached_scouting:
+        semantic["attached_scouting_findings"] = attached_scouting
     prior = state.get("prior_active_plan")
     if prior:
         semantic["active_series_plan_version"] = prior["plan_version"]
@@ -184,6 +187,10 @@ def propose_plan(state: dict, change_reason: str) -> None:
         "activation": None,
     }
     plan.update(assessment.authored_plan_fields(state))
+    scouting_assumptions, scouting_evidence = assessment.scouting_plan_assumptions(state)
+    if scouting_assumptions:
+        plan["assumptions"] = [*plan["assumptions"], *scouting_assumptions]
+        plan["evidence_ids"] = [*plan["evidence_ids"], *(eid for eid in scouting_evidence if eid not in plan["evidence_ids"])]
     state["plan"] = PlanRevision.model_validate(plan).model_dump(mode="json")
 
 
@@ -442,7 +449,9 @@ def snapshot(state: dict) -> dict:
             "pool": pool(state), "picks": picks, "bans": bans},
         "series_projection": series_projection.project_series(state, state.get("assessment")),
         "later_map_meta": series_projection.later_map_meta(state, state.get("assessment")),
-        "assessment": state.get("assessment"), "revision_comparison": state.get("revision_comparison"),
+        "assessment": state.get("assessment"),
+        "attached_scouting_findings": state.get("attached_scouting_findings", []),
+        "revision_comparison": state.get("revision_comparison"),
         "active_series_plan": active_series_plan,
         "plan": {**state["plan"], "title": f"Map {state['game_no']} · objective preparation"} if state["plan"] else None,
         "replay": replay, "recommendations": recommendations, "timing_window": window,

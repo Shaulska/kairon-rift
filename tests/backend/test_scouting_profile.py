@@ -1,0 +1,378 @@
+"""Stage 2 opponent scouting store, AS_KNOWN_THEN temporal integrity, and plan-attachment tests."""
+from __future__ import annotations
+
+import copy
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import sqlite3
+import stat
+from uuid import uuid4
+
+import pytest
+
+from rift_oracle.scouting import ScoutingService, _synthetic_scouting_payload, rate_with_bounds, wilson_ci
+from scripts.build_stage02_scouting_store import build_scouting_store
+from test_connected_workflow import activate, command, fill_draft, lock, post
+
+
+def _write_corpus(tmp_path: Path, name: str, payload: dict) -> Path:
+    path = tmp_path / name
+    path.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
+    return path
+
+
+def test_sqlite_builder_determinism_permissions_and_readonly(tmp_path: Path):
+    payload = _synthetic_scouting_payload()
+    corpus_path = _write_corpus(tmp_path, "corpus.json", payload)
+    out_a = tmp_path / "a" / "scouting_stage02.sqlite"
+    out_b = tmp_path / "b" / "scouting_stage02.sqlite"
+
+    res_a = build_scouting_store(corpus_path, out_a, expected_commit="synthetic-stage02-v1")
+    res_b = build_scouting_store(corpus_path, out_b, expected_commit="synthetic-stage02-v1")
+
+    assert res_a["sqlite_sha256"] == res_b["sqlite_sha256"]
+    assert res_a["counts"] == res_b["counts"]
+    assert stat.S_IMODE(out_a.stat().st_mode) == 0o600
+    receipt = Path(res_a["receipt_path"])
+    assert receipt.is_file()
+    assert stat.S_IMODE(receipt.stat().st_mode) == 0o600
+    assert json.loads(receipt.read_text(encoding="utf-8"))["sqlite_sha256"] == res_a["sqlite_sha256"]
+
+    with pytest.raises(ValueError, match="source_commit mismatch"):
+        build_scouting_store(corpus_path, tmp_path / "bad.sqlite", expected_commit="deadbeef")
+
+    # Service opens external SQLite strictly read-only.
+    service = ScoutingService(out_a)
+    assert service.source_mode == "LOCAL_GRID_ARCHIVE"
+    assert service.synthetic is False
+    with service._connection() as conn:
+        with pytest.raises(sqlite3.OperationalError):
+            conn.execute("DELETE FROM team_maps")
+
+
+def test_strict_as_known_then_excludes_embargo_and_future_series(tmp_path: Path):
+    base_payload = _synthetic_scouting_payload()
+    # Keep only series released strictly before 2026-11-26T00:00:00Z for base DB.
+    as_of = "2026-11-27T00:00:00Z"  # effective release cutoff = 2026-11-26T00:00:00Z
+    past_only = {
+        **base_payload,
+        "series": [s for s in base_payload["series"] if s["released_at"] < "2026-11-26T00:00:00Z"],
+    }
+
+    # Build a second corpus adding three post-cutoff series for team-ember:
+    # 1) exact boundary released_at == as_of - 24h (MUST be excluded: strict <)
+    # 2) inside 24h embargo (released_at == as_of - 12h)
+    # 3) strictly after as_of
+    with_future = copy.deepcopy(past_only)
+    template = copy.deepcopy(base_payload["series"][-1])
+    for idx, (rel, map_as_of) in enumerate([
+        ("2026-11-26T00:00:00Z", "2026-11-25T22:00:00Z"),
+        ("2026-11-26T12:00:00Z", "2026-11-26T10:00:00Z"),
+        ("2026-12-03T12:00:00Z", "2026-12-03T10:00:00Z"),
+    ], 1):
+        extra = copy.deepcopy(template)
+        extra["series_id"] = f"future-leak-{idx}"
+        extra["released_at"] = rel
+        extra["scheduled_start"] = map_as_of
+        extra["maps"][0]["series_id"] = extra["series_id"]
+        extra["maps"][0]["game_id"] = f"future-leak-{idx}-g1"
+        extra["maps"][0]["as_of"] = map_as_of
+        with_future["series"].append(extra)
+
+    db_past = tmp_path / "past.sqlite"
+    db_future = tmp_path / "future.sqlite"
+    build_scouting_store(_write_corpus(tmp_path, "past.json", past_only), db_past, expected_commit="synthetic-stage02-v1")
+    build_scouting_store(_write_corpus(tmp_path, "future.json", with_future), db_future, expected_commit="synthetic-stage02-v1")
+
+    svc_past = ScoutingService(db_past)
+    svc_future = ScoutingService(db_future)
+
+    prof_past = svc_past.build_profile("team-ember", as_of)
+    prof_future = svc_future.build_profile("team-ember", as_of)
+    assert prof_past == prof_future
+    assert prof_past["eligible_team_maps"] == 6
+
+    # Advancing as_of by 1 second past the boundary makes the boundary series eligible.
+    later = svc_future.build_profile("team-ember", "2026-11-27T00:00:01Z")
+    assert later["eligible_team_maps"] == 7
+    assert any(ep["series_id"] == "future-leak-1" for ep in later["episodes"])
+    assert not any(ep["series_id"] == "future-leak-2" for ep in later["episodes"])
+
+
+def test_scouting_metrics_peers_sparse_support_and_null_honesty():
+    # Verify Wilson CI and censoring bounds directly.
+    bounds = rate_with_bounds(yes=4, no=1, unknown=2)
+    assert bounds["known_denominator"] == 5
+    assert bounds["total_denominator"] == 7
+    assert bounds["known_rate"] == 0.8
+    assert bounds["wilson_95"] == wilson_ci(4, 5)
+    assert bounds["censoring_bounds"] == [round(4 / 7, 4), round(6 / 7, 4)]
+
+    empty_bounds = rate_with_bounds(0, 0, 0)
+    assert empty_bounds["known_rate"] is None
+    assert empty_bounds["wilson_95"] is None
+    assert empty_bounds["censoring_bounds"] is None
+
+    service = ScoutingService()
+    assert service.source_mode == "SYNTHETIC_FIXTURE"
+    assert service.synthetic is True
+
+    # Full eligible Ember profile at default fixture cutoff (6 maps -> not sparse).
+    ember = service.build_profile("team-ember", "2026-11-30T11:59:59Z")
+    assert ember["model_admission"] == "MODEL_NOT_ADMITTED"
+    assert ember["eligible_team_maps"] == 6
+    assert ember["exclusions"]["sparse_support"] is False
+    assert ember["objectives"]["evidence_basis"] == "OBSERVED_OBJECTIVE"
+    assert ember["objectives"]["cutoff_seconds"] == 600
+    assert ember["spatial"]["evidence_basis"] == "OBSERVER_SPATIAL_PROXY"
+    assert ember["spatial"]["visibility"] == "TEAM_VISION_UNKNOWN"
+    # Ember had 1 unknown void grub map (syn-ser-04) so censoring bounds must be strictly wider than known rate.
+    vg = ember["objectives"]["team"]["void_grub"]
+    assert vg["unknown"] == 1
+    assert vg["censoring_bounds"][0] < vg["censoring_bounds"][1]
+    # Matched-patch peers must exclude team-ember completely: total 7 eligible series => 14 team-maps minus 6 Ember = 8 peer team-maps.
+    assert ember["objectives"]["matched_patch_peers"]["team_maps"] == 8
+    # Conditional trade-off rates present.
+    assert ember["objectives"]["team"]["grub_given_first_dragon_yes"]["total_denominator"] == ember["objectives"]["team"]["first_dragon"]["yes"]
+    assert ember["objectives"]["team"]["grub_given_first_dragon_no"]["total_denominator"] == ember["objectives"]["team"]["first_dragon"]["no"]
+
+    # Patch filter narrows both team and matched-patch peers, and triggers SPARSE_SUPPORT (< 5 maps).
+    ember_2622 = service.build_profile("team-ember", "2026-11-30T11:59:59Z", patch="26.22")
+    assert ember_2622["eligible_team_maps"] == 2
+    assert ember_2622["exclusions"]["sparse_support"] is True
+    assert "SPARSE_SUPPORT" in ember_2622["exclusions"]["warnings"]
+    assert ember_2622["objectives"]["matched_patch_peers"]["team_maps"] == 2
+
+    # Early cutoff before any series -> zero maps, null rates (never 0.0!).
+    empty = service.build_profile("team-ember", "2026-11-01T00:00:00Z")
+    assert empty["eligible_team_maps"] == 0
+    assert "NO_ELIGIBLE_MAPS" in empty["exclusions"]["warnings"]
+    assert empty["objectives"]["team"]["first_dragon"]["known_rate"] is None
+    assert empty["spatial"]["team"]["bot_river_2p_median_sec"] is None
+    assert empty["blind_picks"]["blind_rate_among_resolved"] is None
+    service.close()
+
+
+def test_scouting_api_endpoints_no_store_and_plan_attachment(client):
+    # 1. Read-only /v1/scouting/teams & /v1/scouting/profile carry Cache-Control: no-store.
+    teams_resp = client.get("/v1/scouting/teams")
+    assert teams_resp.status_code == 200
+    assert teams_resp.headers.get("cache-control") == "no-store"
+    teams = teams_resp.json()
+    assert teams["source_mode"] == "SYNTHETIC_FIXTURE"
+    assert teams["synthetic"] is True
+    assert teams["model_admission"] == "MODEL_NOT_ADMITTED"
+    assert any(t["team_id"] == "team-ember" for t in teams["teams"])
+
+    prof_resp = client.get("/v1/scouting/profile", params={"team_id": "team-ember", "as_of": "2026-11-30T11:59:59Z"})
+    assert prof_resp.status_code == 200
+    assert prof_resp.headers.get("cache-control") == "no-store"
+    profile = prof_resp.json()
+    assert profile["eligible_team_maps"] == 6
+    assert len(profile["decision_findings"]) >= 2
+
+    # Error responses also enforce Cache-Control: no-store and loopback policy.
+    missing = client.get("/v1/scouting/profile", params={"team_id": "unknown-team", "as_of": "2026-11-30T11:59:59Z"})
+    assert missing.status_code == 404
+    assert missing.headers.get("cache-control") == "no-store"
+    bad_date = client.get("/v1/scouting/profile", params={"team_id": "team-ember", "as_of": "not-a-date"})
+    assert bad_date.status_code == 422
+    assert bad_date.headers.get("cache-control") == "no-store"
+    foreign = client.get("/v1/scouting/teams", headers={"host": "evil.example"})
+    assert foreign.status_code == 403
+    assert foreign.headers.get("cache-control") == "no-store"
+
+    # 2. Create workspace and attach a dated scouting finding during DRAFT stage -> NEVER auto-activates plan.
+    created = client.post("/v1/workspaces", json={"schema_version": "1.0", "idempotency_key": uuid4().hex})
+    assert created.status_code == 201
+    ws = created.json()
+    ws_id = ws["workspace_id"]
+    candidate = profile["decision_findings"][0]
+    finding_payload = {
+        "finding_id": candidate["finding_id"],
+        "team_id": profile["team_id"],
+        "team_name": profile["team_name"],
+        "as_of": profile["as_of"],
+        "cutoff": candidate["cutoff"],
+        "axis": candidate["axis"],
+        "evidence_basis": candidate["evidence_basis"],
+        "visibility": candidate["visibility"],
+        "source_mode": profile["source_mode"],
+        "summary": candidate["summary"],
+        "target_assumption": "Contest first dragon at 06:00 rather than trading top Grubs.",
+        "decision_effect": "CHALLENGES",
+        "denominator": candidate["denominator"],
+    }
+
+    attached = post(
+        client,
+        f"/v1/workspaces/{ws_id}/assessment",
+        command(ws, operation="ATTACH_SCOUTING", scouting_finding=finding_payload),
+    )
+    assert attached["stage"] == "DRAFT"
+    assert attached["plan"] is None
+    assert attached["context"]["plan_id"] is None
+    assert len(attached["attached_scouting_findings"]) == 1
+    saved = attached["attached_scouting_findings"][0]
+    assert saved["finding_id"] == finding_payload["finding_id"]
+    assert saved["decision_effect"] == "CHALLENGES"
+    assert saved["evidence_basis"] == candidate["evidence_basis"]
+    assert saved["attached_at"] is not None
+
+    # Persists across snapshot reloads.
+    reloaded = client.get(f"/v1/workspaces/{ws_id}/snapshot").json()
+    assert reloaded["attached_scouting_findings"] == attached["attached_scouting_findings"]
+
+    # 3. Assess plan: attached finding carries into AssessmentView and proposed plan assumptions (still PROPOSED!).
+    intent = {
+        "objective": "Control early bot river against Ember",
+        "win_condition": "Secure mid priority before 06:00 dragon",
+        "priority": "Match Ember's early bot river entry",
+        "fallback": "Trade Void Grubs if bot lane lacks priority",
+        "required_pick": "C07",
+        "flexible_pick": "C21",
+        "pick_order": "FIRST",
+        "window": "RIVER_09",
+    }
+    assessed = post(
+        client,
+        f"/v1/workspaces/{ws_id}/assessment",
+        command(attached, operation="ASSESS", intent=intent),
+    )
+    assert assessed["plan"]["lifecycle"] == "PROPOSED"
+    assert assessed["context"]["plan_id"] is None
+    assert len(assessed["assessment"]["attached_scouting_findings"]) == 1
+    assert any("[CHALLENGES]" in line for line in assessed["plan"]["assumptions"])
+    assert finding_payload["finding_id"] in assessed["plan"]["evidence_ids"]
+
+    # 4. Select branch -> locks draft into PLAN stage; attaching a second finding in PLAN stage proposes a new revision without activating.
+    locked = post(
+        client,
+        f"/v1/workspaces/{ws_id}/assessment",
+        command(assessed, operation="SELECT", branch_id="primary"),
+    )
+    assert locked["stage"] == "PLAN"
+    assert locked["plan"]["lifecycle"] == "PROPOSED"
+    prev_plan_version = locked["plan"]["plan_version"]
+
+    spatial_candidate = next(f for f in profile["decision_findings"] if f["axis"] == "RIVER_ENTRY_PROXY")
+    spatial_payload = {
+        "finding_id": spatial_candidate["finding_id"],
+        "team_id": profile["team_id"],
+        "team_name": profile["team_name"],
+        "as_of": profile["as_of"],
+        "cutoff": spatial_candidate["cutoff"],
+        "axis": spatial_candidate["axis"],
+        "evidence_basis": "OBSERVER_SPATIAL_PROXY",
+        "visibility": "TEAM_VISION_UNKNOWN",
+        "source_mode": profile["source_mode"],
+        "summary": spatial_candidate["summary"],
+        "target_assumption": "Support arrives at bot river before 05:30; verify ward coverage in game.",
+        "decision_effect": "REOPENS",
+        "denominator": spatial_candidate["denominator"],
+    }
+    reproposed = post(
+        client,
+        f"/v1/workspaces/{ws_id}/assessment",
+        command(locked, operation="ATTACH_SCOUTING", scouting_finding=spatial_payload),
+    )
+    assert reproposed["stage"] == "PLAN"
+    assert reproposed["plan"]["lifecycle"] == "PROPOSED"
+    assert reproposed["context"]["plan_id"] is None
+    assert reproposed["plan"]["plan_version"] == prev_plan_version + 1
+    assert len(reproposed["attached_scouting_findings"]) == 2
+    assert any("OBSERVER_SPATIAL_PROXY" in line and "TEAM_VISION_UNKNOWN" in line for line in reproposed["plan"]["assumptions"])
+
+    # 5. Explicitly activate plan -> REPLAY stage; attaching scouting in REPLAY must be rejected (immutable history).
+    active = activate(client, reproposed)
+    assert active["stage"] == "REPLAY"
+    assert active["plan"]["lifecycle"] == "ACTIVE"
+    rejected = client.post(
+        f"/v1/workspaces/{ws_id}/assessment",
+        json=command(active, operation="ATTACH_SCOUTING", scouting_finding=finding_payload),
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "ILLEGAL_ACTION"
+
+
+def test_http_local_grid_archive_and_assess_inline_attachment(tmp_path: Path, postgres, client):
+    from fastapi.testclient import TestClient
+    from rift_oracle.app import create_app
+
+    # 1. External SQLite configured via create_app(..., scouting_db_path=...) serves LOCAL_GRID_ARCHIVE.
+    corpus_path = _write_corpus(tmp_path, "corpus.json", _synthetic_scouting_payload())
+    sqlite_path = tmp_path / "scouting_stage02.sqlite"
+    build_scouting_store(corpus_path, sqlite_path, expected_commit="synthetic-stage02-v1")
+
+    local_app = create_app(database_url=postgres.get_uri(), scouting_db_path=sqlite_path)
+    with TestClient(local_app, base_url="http://127.0.0.1") as local_client:
+        teams_res = local_client.get("/v1/scouting/teams")
+        assert teams_res.status_code == 200
+        assert teams_res.headers.get("cache-control") == "no-store"
+        teams = teams_res.json()
+        assert teams["source_mode"] == "LOCAL_GRID_ARCHIVE"
+        assert teams["synthetic"] is False
+        assert teams["model_admission"] == "MODEL_NOT_ADMITTED"
+
+        prof_res = local_client.get(
+            "/v1/scouting/profile",
+            params={"team_id": "team-aurora", "as_of": "2026-11-27T00:00:00Z"},
+        )
+        assert prof_res.status_code == 200
+        prof = prof_res.json()
+        assert prof["source_mode"] == "LOCAL_GRID_ARCHIVE"
+        assert prof["synthetic"] is False
+        assert prof["eligible_team_maps"] == 2
+        assert prof["exclusions"]["sparse_support"] is True
+
+    # 2. Inline attached_scouting_findings on ASSESS persists with coach intent and never auto-activates.
+    created = client.post("/v1/workspaces", json={"schema_version": "1.0", "idempotency_key": uuid4().hex})
+    assert created.status_code == 201
+    workspace = created.json()
+    ws_id = workspace["workspace_id"]
+    pool_ids = [c["champion_id"] for c in workspace["draft"]["pool"] if c["available"]]
+    prof_syn = client.get(
+        "/v1/scouting/profile",
+        params={"team_id": "team-aurora", "as_of": "2026-11-27T00:00:00Z"},
+    ).json()
+    cand = prof_syn["decision_findings"][0]
+    attached_inline = {
+        "finding_id": cand["finding_id"],
+        "team_id": prof_syn["team_id"],
+        "team_name": prof_syn["team_name"],
+        "as_of": prof_syn["as_of"],
+        "cutoff": cand["cutoff"],
+        "axis": cand["axis"],
+        "evidence_basis": cand["evidence_basis"],
+        "visibility": cand["visibility"],
+        "source_mode": prof_syn["source_mode"],
+        "summary": cand["summary"],
+        "target_assumption": "Respect Aurora First Dragon pressure on Map 1",
+        "decision_effect": "CONFIRMS",
+        "denominator": cand["denominator"],
+    }
+    assessed = post(
+        client,
+        f"/v1/workspaces/{ws_id}/assessment",
+        command(
+            workspace,
+            operation="ASSESS",
+            intent={
+                "objective": "Control early river setup around Map 1",
+                "win_condition": "Match bot-river tempo and contest first neutral",
+                "priority": "Secure comfort engage before second ban phase",
+                "fallback": "Trade opposite-side Void Grubs if bot priority slips",
+                "required_pick": pool_ids[0],
+                "flexible_pick": pool_ids[1],
+                "pick_order": "FIRST",
+                "window": "RIVER_09",
+            },
+            attached_scouting_findings=[attached_inline],
+        ),
+    )
+    assert assessed["stage"] == "DRAFT"
+    assert assessed["context"]["plan_id"] is None
+    assert len(assessed["attached_scouting_findings"]) == 1
+    assert assessed["attached_scouting_findings"][0]["decision_effect"] == "CONFIRMS"
+    assert len(assessed["assessment"]["attached_scouting_findings"]) == 1

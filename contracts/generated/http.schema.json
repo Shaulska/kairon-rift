@@ -92,6 +92,13 @@
     "AssessPlanRequest": {
       "additionalProperties": false,
       "properties": {
+        "attached_scouting_findings": {
+          "items": {
+            "$ref": "#/$defs/AttachedScoutingFinding"
+          },
+          "title": "Attached Scouting Findings",
+          "type": "array"
+        },
         "branch_id": {
           "anyOf": [
             {
@@ -138,7 +145,8 @@
           "enum": [
             "ASSESS",
             "SELECT",
-            "MANUAL_DRAFT"
+            "MANUAL_DRAFT",
+            "ATTACH_SCOUTING"
           ],
           "title": "Operation",
           "type": "string"
@@ -147,6 +155,17 @@
           "const": "1.0",
           "title": "Schema Version",
           "type": "string"
+        },
+        "scouting_finding": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttachedScoutingFinding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "workspace_id": {
           "maxLength": 160,
@@ -275,6 +294,13 @@
     "AssessmentView": {
       "additionalProperties": false,
       "properties": {
+        "attached_scouting_findings": {
+          "items": {
+            "$ref": "#/$defs/AttachedScoutingFinding"
+          },
+          "title": "Attached Scouting Findings",
+          "type": "array"
+        },
         "author_kind": {
           "enum": [
             "HUMAN",
@@ -326,6 +352,22 @@
           "title": "Patch Id",
           "type": "string"
         },
+        "pool_basis": {
+          "default": "PATCH_POOL_MINUS_FEARLESS",
+          "enum": [
+            "OFFICIAL_VERIFIED",
+            "PATCH_POOL_MINUS_FEARLESS"
+          ],
+          "title": "Pool Basis",
+          "type": "string"
+        },
+        "pool_basis_caveats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Pool Basis Caveats",
+          "type": "array"
+        },
         "ruleset_id": {
           "maxLength": 160,
           "minLength": 1,
@@ -376,6 +418,232 @@
         "limitations"
       ],
       "title": "AssessmentView",
+      "type": "object"
+    },
+    "AttachedScoutingFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "As Of",
+          "type": "string"
+        },
+        "attached_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attached At"
+        },
+        "axis": {
+          "enum": [
+            "ROLE_POOL_BLIND",
+            "OBJECTIVE_TRADEOFF",
+            "RIVER_ENTRY_PROXY"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "cutoff": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Cutoff",
+          "type": "string"
+        },
+        "decision_effect": {
+          "enum": [
+            "CONFIRMS",
+            "CHALLENGES",
+            "REOPENS"
+          ],
+          "title": "Decision Effect",
+          "type": "string"
+        },
+        "denominator": {
+          "minimum": 0,
+          "title": "Denominator",
+          "type": "integer"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "finding_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "source_mode": {
+          "enum": [
+            "LOCAL_GRID_ARCHIVE",
+            "SYNTHETIC_FIXTURE"
+          ],
+          "title": "Source Mode",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "target_assumption": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Target Assumption",
+          "type": "string"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        },
+        "team_name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Team Name",
+          "type": "string"
+        },
+        "visibility": {
+          "enum": [
+            "OBSERVER_OBJECTIVE",
+            "TEAM_VISION_UNKNOWN"
+          ],
+          "title": "Visibility",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_id",
+        "team_id",
+        "team_name",
+        "as_of",
+        "cutoff",
+        "axis",
+        "evidence_basis",
+        "visibility",
+        "source_mode",
+        "summary",
+        "target_assumption",
+        "decision_effect",
+        "denominator"
+      ],
+      "title": "AttachedScoutingFinding",
+      "type": "object"
+    },
+    "BlindPickSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "blind_picks": {
+          "minimum": 0,
+          "title": "Blind Picks",
+          "type": "integer"
+        },
+        "blind_rate_among_resolved": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Blind Rate Among Resolved"
+        },
+        "blind_wilson_95": {
+          "anyOf": [
+            {
+              "items": {
+                "ge": 0,
+                "le": 1,
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Blind Wilson 95"
+        },
+        "censoring_bounds": {
+          "anyOf": [
+            {
+              "items": {
+                "ge": 0,
+                "le": 1,
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Censoring Bounds"
+        },
+        "flex_ambiguous": {
+          "minimum": 0,
+          "title": "Flex Ambiguous",
+          "type": "integer"
+        },
+        "resolved_at_pick": {
+          "minimum": 0,
+          "title": "Resolved At Pick",
+          "type": "integer"
+        },
+        "response_picks": {
+          "minimum": 0,
+          "title": "Response Picks",
+          "type": "integer"
+        },
+        "total_draft_picks": {
+          "minimum": 0,
+          "title": "Total Draft Picks",
+          "type": "integer"
+        },
+        "unclassifiable_picks": {
+          "minimum": 0,
+          "title": "Unclassifiable Picks",
+          "type": "integer"
+        },
+        "unknown_role": {
+          "minimum": 0,
+          "title": "Unknown Role",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_draft_picks",
+        "resolved_at_pick",
+        "flex_ambiguous",
+        "unknown_role",
+        "blind_picks",
+        "response_picks",
+        "unclassifiable_picks",
+        "blind_rate_among_resolved",
+        "blind_wilson_95",
+        "censoring_bounds"
+      ],
+      "title": "BlindPickSummary",
       "type": "object"
     },
     "CandidateAction": {
@@ -629,6 +897,33 @@
         "probability"
       ],
       "title": "CategoryProbability",
+      "type": "object"
+    },
+    "ChampionFrequency": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_name": {
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "share": {
+          "ge": 0,
+          "le": 1,
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "champion_name",
+        "count",
+        "share"
+      ],
+      "title": "ChampionFrequency",
       "type": "object"
     },
     "ChampionView": {
@@ -1737,6 +2032,351 @@
       "title": "DraftNextAction",
       "type": "object"
     },
+    "DraftRangeCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "champion_name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "probability": {
+          "ge": 0,
+          "le": 1,
+          "title": "Probability",
+          "type": "number"
+        },
+        "rank": {
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "riot_catalog_image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Riot Catalog Image Url"
+        }
+      },
+      "required": [
+        "rank",
+        "champion_id",
+        "champion_name",
+        "probability"
+      ],
+      "title": "DraftRangeCandidate",
+      "type": "object"
+    },
+    "DraftRangeResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "acting_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Acting Team Id"
+        },
+        "acting_team_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Acting Team Name"
+        },
+        "action_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "PICK",
+                "BAN"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Action Kind"
+        },
+        "as_of": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "As Of",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/DraftRangeCandidate"
+          },
+          "title": "Candidates",
+          "type": "array"
+        },
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "draft_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Draft Id",
+          "type": "string"
+        },
+        "draft_version": {
+          "minimum": 0,
+          "title": "Draft Version",
+          "type": "integer"
+        },
+        "effective_release_cutoff": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Effective Release Cutoff",
+          "type": "string"
+        },
+        "embargo_hours": {
+          "const": 24,
+          "title": "Embargo Hours",
+          "type": "integer"
+        },
+        "flex_by_team": {
+          "items": {
+            "$ref": "#/$defs/TeamFlexAssignment"
+          },
+          "title": "Flex By Team",
+          "type": "array"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "legal_pool_size": {
+          "minimum": 0,
+          "title": "Legal Pool Size",
+          "type": "integer"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "m01_map_win": {
+          "$ref": "#/$defs/M01MapWinAbstention"
+        },
+        "model_id": {
+          "const": "M02_L2_cond",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "model_weights_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Model Weights Sha256",
+          "type": "string"
+        },
+        "other_count": {
+          "minimum": 0,
+          "title": "Other Count",
+          "type": "integer"
+        },
+        "other_mass": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Other Mass"
+        },
+        "patch_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Patch Id"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Phase"
+        },
+        "pool_basis": {
+          "enum": [
+            "OFFICIAL_VERIFIED",
+            "PATCH_POOL_MINUS_FEARLESS"
+          ],
+          "title": "Pool Basis",
+          "type": "string"
+        },
+        "pool_basis_caveats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Pool Basis Caveats",
+          "type": "array"
+        },
+        "probability_sum": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Probability Sum"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "serving_admission": {
+          "const": "MODEL_NOT_ADMITTED",
+          "title": "Serving Admission",
+          "type": "string"
+        },
+        "shadow_status": {
+          "const": "OFFLINE_PROSPECTIVE_CANDIDATE_PENDING_G0_G8",
+          "title": "Shadow Status",
+          "type": "string"
+        },
+        "source_mode": {
+          "enum": [
+            "LOCAL_GRID_ARCHIVE",
+            "SYNTHETIC_FIXTURE"
+          ],
+          "title": "Source Mode",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ACTIVE_TURN",
+            "DRAFT_COMPLETE",
+            "PRIORITY_UNRESOLVED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "top_k": {
+          "minimum": 1,
+          "title": "Top K",
+          "type": "integer"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Turn"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "branch_id",
+        "game_no",
+        "draft_id",
+        "draft_version",
+        "context_hash",
+        "as_of",
+        "embargo_hours",
+        "effective_release_cutoff",
+        "status",
+        "turn",
+        "acting_team_id",
+        "acting_team_name",
+        "action_kind",
+        "phase",
+        "patch_id",
+        "legal_pool_size",
+        "pool_basis",
+        "pool_basis_caveats",
+        "source_mode",
+        "synthetic",
+        "top_k",
+        "candidates",
+        "other_mass",
+        "other_count",
+        "probability_sum",
+        "model_id",
+        "model_weights_sha256",
+        "serving_admission",
+        "shadow_status",
+        "flex_by_team",
+        "m01_map_win",
+        "limitations"
+      ],
+      "title": "DraftRangeResponse",
+      "type": "object"
+    },
     "DraftView": {
       "additionalProperties": false,
       "properties": {
@@ -1944,6 +2584,89 @@
       "title": "FixtureMetadata",
       "type": "object"
     },
+    "FlexPickMarginal": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "enum": [
+            "PLAYER_CHAMPION",
+            "PLAYER",
+            "CHAMPION",
+            "UNKNOWN"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "champion_name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "resolved_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Role"
+        },
+        "role_marginals": {
+          "additionalProperties": {
+            "ge": 0,
+            "le": 1,
+            "type": "number"
+          },
+          "propertyNames": {
+            "enum": [
+              "TOP",
+              "JUNGLE",
+              "MIDDLE",
+              "BOTTOM",
+              "SUPPORT"
+            ]
+          },
+          "title": "Role Marginals",
+          "type": "object"
+        },
+        "status": {
+          "enum": [
+            "RESOLVED",
+            "FLEX_AMBIGUOUS",
+            "UNKNOWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "champion_id",
+        "champion_name",
+        "status",
+        "basis",
+        "role_marginals"
+      ],
+      "title": "FlexPickMarginal",
+      "type": "object"
+    },
     "LaterMapMeta": {
       "additionalProperties": false,
       "properties": {
@@ -2004,6 +2727,41 @@
         "cohorts"
       ],
       "title": "LaterMapMeta",
+      "type": "object"
+    },
+    "M01MapWinAbstention": {
+      "additionalProperties": false,
+      "properties": {
+        "estimate": {
+          "default": null,
+          "title": "Estimate",
+          "type": "null"
+        },
+        "message": {
+          "default": "Map win forecast unavailable (MODEL_NOT_ADMITTED — KR-GRID-03 awaiting sealed holdout).",
+          "title": "Message",
+          "type": "string"
+        },
+        "reason_code": {
+          "const": "KR_GRID_03_AWAITING_SEALED_HOLDOUT",
+          "default": "KR_GRID_03_AWAITING_SEALED_HOLDOUT",
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "serving_admission": {
+          "const": "MODEL_NOT_ADMITTED",
+          "default": "MODEL_NOT_ADMITTED",
+          "title": "Serving Admission",
+          "type": "string"
+        },
+        "status": {
+          "const": "ABSTAIN",
+          "default": "ABSTAIN",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "M01MapWinAbstention",
       "type": "object"
     },
     "MapCohort": {
@@ -2518,6 +3276,75 @@
         "idempotency_key"
       ],
       "title": "NextMapRequest",
+      "type": "object"
+    },
+    "ObjectiveCohortStats": {
+      "additionalProperties": false,
+      "properties": {
+        "first_dragon": {
+          "$ref": "#/$defs/RateWithBounds"
+        },
+        "grub_given_first_dragon_no": {
+          "$ref": "#/$defs/RateWithBounds"
+        },
+        "grub_given_first_dragon_yes": {
+          "$ref": "#/$defs/RateWithBounds"
+        },
+        "joint_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Joint Counts",
+          "type": "object"
+        },
+        "team_maps": {
+          "minimum": 0,
+          "title": "Team Maps",
+          "type": "integer"
+        },
+        "void_grub": {
+          "$ref": "#/$defs/RateWithBounds"
+        }
+      },
+      "required": [
+        "team_maps",
+        "first_dragon",
+        "void_grub",
+        "joint_counts",
+        "grub_given_first_dragon_yes",
+        "grub_given_first_dragon_no"
+      ],
+      "title": "ObjectiveCohortStats",
+      "type": "object"
+    },
+    "ObjectiveTradeoffSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "cutoff_seconds": {
+          "const": 600,
+          "title": "Cutoff Seconds",
+          "type": "integer"
+        },
+        "evidence_basis": {
+          "const": "OBSERVED_OBJECTIVE",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "matched_patch_peers": {
+          "$ref": "#/$defs/ObjectiveCohortStats"
+        },
+        "team": {
+          "$ref": "#/$defs/ObjectiveCohortStats"
+        }
+      },
+      "required": [
+        "evidence_basis",
+        "cutoff_seconds",
+        "team",
+        "matched_patch_peers"
+      ],
+      "title": "ObjectiveTradeoffSummary",
       "type": "object"
     },
     "ObservedBoolean": {
@@ -3674,6 +4501,93 @@
         "fallback_status"
       ],
       "title": "ProjectedGame",
+      "type": "object"
+    },
+    "RateWithBounds": {
+      "additionalProperties": false,
+      "properties": {
+        "censoring_bounds": {
+          "anyOf": [
+            {
+              "items": {
+                "ge": 0,
+                "le": 1,
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Censoring Bounds"
+        },
+        "known_denominator": {
+          "minimum": 0,
+          "title": "Known Denominator",
+          "type": "integer"
+        },
+        "known_rate": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Known Rate"
+        },
+        "no": {
+          "minimum": 0,
+          "title": "No",
+          "type": "integer"
+        },
+        "total_denominator": {
+          "minimum": 0,
+          "title": "Total Denominator",
+          "type": "integer"
+        },
+        "unknown": {
+          "minimum": 0,
+          "title": "Unknown",
+          "type": "integer"
+        },
+        "wilson_95": {
+          "anyOf": [
+            {
+              "items": {
+                "ge": 0,
+                "le": 1,
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wilson 95"
+        },
+        "yes": {
+          "minimum": 0,
+          "title": "Yes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "yes",
+        "no",
+        "unknown",
+        "known_denominator",
+        "total_denominator",
+        "known_rate",
+        "wilson_95",
+        "censoring_bounds"
+      ],
+      "title": "RateWithBounds",
       "type": "object"
     },
     "Recommendation": {
@@ -4926,6 +5840,104 @@
       "title": "RevisionComparison",
       "type": "object"
     },
+    "RolePoolEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "resolved_picks": {
+          "minimum": 0,
+          "title": "Resolved Picks",
+          "type": "integer"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "top_champions": {
+          "items": {
+            "$ref": "#/$defs/ChampionFrequency"
+          },
+          "title": "Top Champions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "role",
+        "resolved_picks",
+        "top_champions"
+      ],
+      "title": "RolePoolEntry",
+      "type": "object"
+    },
+    "RolePoolSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_basis": {
+          "const": "OBSERVED_OBJECTIVE",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "quarantined_picks": {
+          "minimum": 0,
+          "title": "Quarantined Picks",
+          "type": "integer"
+        },
+        "resolved_picks": {
+          "minimum": 0,
+          "title": "Resolved Picks",
+          "type": "integer"
+        },
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/RolePoolEntry"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "top_bans_against": {
+          "items": {
+            "$ref": "#/$defs/ChampionFrequency"
+          },
+          "title": "Top Bans Against",
+          "type": "array"
+        },
+        "top_team_bans": {
+          "items": {
+            "$ref": "#/$defs/ChampionFrequency"
+          },
+          "title": "Top Team Bans",
+          "type": "array"
+        },
+        "total_picks": {
+          "minimum": 0,
+          "title": "Total Picks",
+          "type": "integer"
+        },
+        "unresolved_picks": {
+          "minimum": 0,
+          "title": "Unresolved Picks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "evidence_basis",
+        "total_picks",
+        "resolved_picks",
+        "unresolved_picks",
+        "quarantined_picks",
+        "roles",
+        "top_team_bans",
+        "top_bans_against"
+      ],
+      "title": "RolePoolSummary",
+      "type": "object"
+    },
     "RulesetView": {
       "additionalProperties": false,
       "properties": {
@@ -4999,6 +6011,561 @@
         "opening_bans"
       ],
       "title": "ScoutGame",
+      "type": "object"
+    },
+    "ScoutingEpisodeRef": {
+      "additionalProperties": false,
+      "properties": {
+        "cutoff_seconds": {
+          "const": 600,
+          "title": "Cutoff Seconds",
+          "type": "integer"
+        },
+        "episode_ref": {
+          "title": "Episode Ref",
+          "type": "string"
+        },
+        "first_dragon": {
+          "enum": [
+            "YES",
+            "NO",
+            "UNKNOWN"
+          ],
+          "title": "First Dragon",
+          "type": "string"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "game_number": {
+          "minimum": 1,
+          "title": "Game Number",
+          "type": "integer"
+        },
+        "patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Patch"
+        },
+        "released_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Released At",
+          "type": "string"
+        },
+        "series_id": {
+          "title": "Series Id",
+          "type": "string"
+        },
+        "session": {
+          "minimum": 1,
+          "title": "Session",
+          "type": "integer"
+        },
+        "side": {
+          "enum": [
+            "blue",
+            "red"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "spatial_observed_bins": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Spatial Observed Bins"
+        },
+        "void_grub": {
+          "enum": [
+            "YES",
+            "NO",
+            "UNKNOWN"
+          ],
+          "title": "Void Grub",
+          "type": "string"
+        }
+      },
+      "required": [
+        "episode_ref",
+        "series_id",
+        "session",
+        "game_id",
+        "game_number",
+        "released_at",
+        "patch",
+        "side",
+        "cutoff_seconds",
+        "first_dragon",
+        "void_grub",
+        "spatial_observed_bins"
+      ],
+      "title": "ScoutingEpisodeRef",
+      "type": "object"
+    },
+    "ScoutingExclusions": {
+      "additionalProperties": false,
+      "properties": {
+        "incomplete_draft_maps": {
+          "minimum": 0,
+          "title": "Incomplete Draft Maps",
+          "type": "integer"
+        },
+        "invalid_outcome_maps": {
+          "minimum": 0,
+          "title": "Invalid Outcome Maps",
+          "type": "integer"
+        },
+        "missing_patch_maps": {
+          "minimum": 0,
+          "title": "Missing Patch Maps",
+          "type": "integer"
+        },
+        "quarantined_role_picks": {
+          "minimum": 0,
+          "title": "Quarantined Role Picks",
+          "type": "integer"
+        },
+        "sparse_support": {
+          "title": "Sparse Support",
+          "type": "boolean"
+        },
+        "unknown_first_dragon_maps": {
+          "minimum": 0,
+          "title": "Unknown First Dragon Maps",
+          "type": "integer"
+        },
+        "unknown_void_grub_maps": {
+          "minimum": 0,
+          "title": "Unknown Void Grub Maps",
+          "type": "integer"
+        },
+        "unresolved_role_picks": {
+          "minimum": 0,
+          "title": "Unresolved Role Picks",
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "sparse_support",
+        "warnings",
+        "missing_patch_maps",
+        "incomplete_draft_maps",
+        "invalid_outcome_maps",
+        "unresolved_role_picks",
+        "quarantined_role_picks",
+        "unknown_first_dragon_maps",
+        "unknown_void_grub_maps"
+      ],
+      "title": "ScoutingExclusions",
+      "type": "object"
+    },
+    "ScoutingFindingCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "enum": [
+            "ROLE_POOL_BLIND",
+            "OBJECTIVE_TRADEOFF",
+            "RIVER_ENTRY_PROXY"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "caveat": {
+          "title": "Caveat",
+          "type": "string"
+        },
+        "cutoff": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Cutoff",
+          "type": "string"
+        },
+        "denominator": {
+          "minimum": 0,
+          "title": "Denominator",
+          "type": "integer"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "finding_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "suggested_assumption": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Suggested Assumption",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "visibility": {
+          "enum": [
+            "OBSERVER_OBJECTIVE",
+            "TEAM_VISION_UNKNOWN"
+          ],
+          "title": "Visibility",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_id",
+        "axis",
+        "title",
+        "summary",
+        "evidence_basis",
+        "visibility",
+        "denominator",
+        "cutoff",
+        "suggested_assumption",
+        "caveat"
+      ],
+      "title": "ScoutingFindingCandidate",
+      "type": "object"
+    },
+    "ScoutingProfileResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "As Of",
+          "type": "string"
+        },
+        "blind_picks": {
+          "$ref": "#/$defs/BlindPickSummary"
+        },
+        "decision_findings": {
+          "items": {
+            "$ref": "#/$defs/ScoutingFindingCandidate"
+          },
+          "title": "Decision Findings",
+          "type": "array"
+        },
+        "effective_release_cutoff": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Effective Release Cutoff",
+          "type": "string"
+        },
+        "eligible_series_count": {
+          "minimum": 0,
+          "title": "Eligible Series Count",
+          "type": "integer"
+        },
+        "eligible_team_maps": {
+          "minimum": 0,
+          "title": "Eligible Team Maps",
+          "type": "integer"
+        },
+        "embargo_hours": {
+          "const": 24,
+          "title": "Embargo Hours",
+          "type": "integer"
+        },
+        "episodes": {
+          "items": {
+            "$ref": "#/$defs/ScoutingEpisodeRef"
+          },
+          "title": "Episodes",
+          "type": "array"
+        },
+        "exclusions": {
+          "$ref": "#/$defs/ScoutingExclusions"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "matched_patches": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matched Patches",
+          "type": "array"
+        },
+        "model_admission": {
+          "const": "MODEL_NOT_ADMITTED",
+          "title": "Model Admission",
+          "type": "string"
+        },
+        "objectives": {
+          "$ref": "#/$defs/ObjectiveTradeoffSummary"
+        },
+        "patch_filter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Patch Filter"
+        },
+        "role_pools": {
+          "$ref": "#/$defs/RolePoolSummary"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_mode": {
+          "enum": [
+            "LOCAL_GRID_ARCHIVE",
+            "SYNTHETIC_FIXTURE"
+          ],
+          "title": "Source Mode",
+          "type": "string"
+        },
+        "spatial": {
+          "$ref": "#/$defs/SpatialProxySummary"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        },
+        "team_name": {
+          "title": "Team Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source_mode",
+        "synthetic",
+        "model_admission",
+        "team_id",
+        "team_name",
+        "as_of",
+        "embargo_hours",
+        "effective_release_cutoff",
+        "patch_filter",
+        "matched_patches",
+        "eligible_series_count",
+        "eligible_team_maps",
+        "role_pools",
+        "blind_picks",
+        "objectives",
+        "spatial",
+        "episodes",
+        "exclusions",
+        "decision_findings",
+        "limitations"
+      ],
+      "title": "ScoutingProfileResponse",
+      "type": "object"
+    },
+    "ScoutingTeamSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "earliest_release": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Earliest Release"
+        },
+        "latest_release": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latest Release"
+        },
+        "map_count": {
+          "minimum": 0,
+          "title": "Map Count",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "patches": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Patches",
+          "type": "array"
+        },
+        "series_count": {
+          "minimum": 0,
+          "title": "Series Count",
+          "type": "integer"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "name",
+        "map_count",
+        "series_count",
+        "patches",
+        "earliest_release",
+        "latest_release"
+      ],
+      "title": "ScoutingTeamSummary",
+      "type": "object"
+    },
+    "ScoutingTeamsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "default_as_of": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Default As Of",
+          "type": "string"
+        },
+        "earliest_release": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Earliest Release"
+        },
+        "embargo_hours": {
+          "const": 24,
+          "title": "Embargo Hours",
+          "type": "integer"
+        },
+        "latest_release": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latest Release"
+        },
+        "model_admission": {
+          "const": "MODEL_NOT_ADMITTED",
+          "title": "Model Admission",
+          "type": "string"
+        },
+        "patches": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Patches",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_mode": {
+          "enum": [
+            "LOCAL_GRID_ARCHIVE",
+            "SYNTHETIC_FIXTURE"
+          ],
+          "title": "Source Mode",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/ScoutingTeamSummary"
+          },
+          "title": "Teams",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source_mode",
+        "synthetic",
+        "model_admission",
+        "embargo_hours",
+        "patches",
+        "earliest_release",
+        "latest_release",
+        "default_as_of",
+        "teams"
+      ],
+      "title": "ScoutingTeamsResponse",
       "type": "object"
     },
     "SeriesBranch": {
@@ -5077,6 +6644,22 @@
           "minimum": 1,
           "title": "Max Games",
           "type": "integer"
+        },
+        "pool_basis": {
+          "default": "PATCH_POOL_MINUS_FEARLESS",
+          "enum": [
+            "OFFICIAL_VERIFIED",
+            "PATCH_POOL_MINUS_FEARLESS"
+          ],
+          "title": "Pool Basis",
+          "type": "string"
+        },
+        "pool_basis_caveats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Pool Basis Caveats",
+          "type": "array"
         },
         "role_feasibility": {
           "const": "UNKNOWN",
@@ -5208,6 +6791,151 @@
         "completed_maps"
       ],
       "title": "SeriesView",
+      "type": "object"
+    },
+    "SpatialCohortStats": {
+      "additionalProperties": false,
+      "properties": {
+        "bot_river_2p_median_sec": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bot River 2P Median Sec"
+        },
+        "bot_river_2p_observed": {
+          "minimum": 0,
+          "title": "Bot River 2P Observed",
+          "type": "integer"
+        },
+        "mean_bot_300_360": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mean Bot 300 360"
+        },
+        "mean_bot_480_540": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mean Bot 480 540"
+        },
+        "mean_top_300_360": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mean Top 300 360"
+        },
+        "mean_top_480_540": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mean Top 480 540"
+        },
+        "observed_maps": {
+          "minimum": 0,
+          "title": "Observed Maps",
+          "type": "integer"
+        },
+        "team_maps": {
+          "minimum": 0,
+          "title": "Team Maps",
+          "type": "integer"
+        },
+        "top_river_2p_median_sec": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Top River 2P Median Sec"
+        },
+        "top_river_2p_observed": {
+          "minimum": 0,
+          "title": "Top River 2P Observed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "team_maps",
+        "observed_maps",
+        "bot_river_2p_observed",
+        "bot_river_2p_median_sec",
+        "top_river_2p_observed",
+        "top_river_2p_median_sec",
+        "mean_bot_300_360",
+        "mean_top_300_360",
+        "mean_bot_480_540",
+        "mean_top_480_540"
+      ],
+      "title": "SpatialCohortStats",
+      "type": "object"
+    },
+    "SpatialProxySummary": {
+      "additionalProperties": false,
+      "properties": {
+        "caveat": {
+          "title": "Caveat",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "const": "OBSERVER_SPATIAL_PROXY",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "matched_patch_peers": {
+          "$ref": "#/$defs/SpatialCohortStats"
+        },
+        "team": {
+          "$ref": "#/$defs/SpatialCohortStats"
+        },
+        "visibility": {
+          "const": "TEAM_VISION_UNKNOWN",
+          "title": "Visibility",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_basis",
+        "visibility",
+        "caveat",
+        "team",
+        "matched_patch_peers"
+      ],
+      "title": "SpatialProxySummary",
       "type": "object"
     },
     "SpellSnapshot": {
@@ -5359,6 +7087,91 @@
         "missing_reasons"
       ],
       "title": "Support",
+      "type": "object"
+    },
+    "TeamFlexAssignment": {
+      "additionalProperties": false,
+      "properties": {
+        "assignment_count": {
+          "minimum": 0,
+          "title": "Assignment Count",
+          "type": "integer"
+        },
+        "entropy_bits": {
+          "ge": 0,
+          "title": "Entropy Bits",
+          "type": "number"
+        },
+        "picks": {
+          "items": {
+            "$ref": "#/$defs/FlexPickMarginal"
+          },
+          "title": "Picks",
+          "type": "array"
+        },
+        "side": {
+          "enum": [
+            "BLUE",
+            "RED",
+            "UNKNOWN"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "RESOLVED",
+            "FLEX_AMBIGUOUS",
+            "UNKNOWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        },
+        "team_name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Team Name",
+          "type": "string"
+        },
+        "top_assignment_probability": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Top Assignment Probability"
+        },
+        "unassigned_mass": {
+          "ge": 0,
+          "le": 1,
+          "title": "Unassigned Mass",
+          "type": "number"
+        }
+      },
+      "required": [
+        "team_id",
+        "team_name",
+        "side",
+        "status",
+        "entropy_bits",
+        "unassigned_mass",
+        "assignment_count",
+        "picks"
+      ],
+      "title": "TeamFlexAssignment",
       "type": "object"
     },
     "TeamView": {
@@ -5713,6 +7526,13 @@
           ],
           "default": null
         },
+        "attached_scouting_findings": {
+          "items": {
+            "$ref": "#/$defs/AttachedScoutingFinding"
+          },
+          "title": "Attached Scouting Findings",
+          "type": "array"
+        },
         "context": {
           "$ref": "#/$defs/DecisionContext"
         },
@@ -5924,6 +7744,18 @@
     },
     {
       "$ref": "#/$defs/TimedReplayView"
+    },
+    {
+      "$ref": "#/$defs/AttachedScoutingFinding"
+    },
+    {
+      "$ref": "#/$defs/ScoutingTeamsResponse"
+    },
+    {
+      "$ref": "#/$defs/ScoutingProfileResponse"
+    },
+    {
+      "$ref": "#/$defs/DraftRangeResponse"
     }
   ],
   "title": "RiftOracleHttpContract"

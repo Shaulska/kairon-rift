@@ -27,6 +27,8 @@ def main() -> None:
     stage.add_argument("--stage01-window", action="store_true", help="Review the registered Stage 1 post-cutoff absence witness.")
     stage.add_argument("--stage01", action="store_true", help="Enable the registered Stage 1 objective episode and local M01 context.")
     parser.add_argument("--grid-series-id", help="Enable read-only GRID Series State for one approved series. Use 3 for LoL Loopfeed.")
+    parser.add_argument("--scouting-db", type=Path, default=None, help="Optional path to a precomputed local Stage 2 scouting SQLite store (defaults to SYNTHETIC_FIXTURE).")
+    parser.add_argument("--m02-frozen-dir", type=Path, default=None, help="Optional path to frozen M02_L2_cond weights directory containing frozen_manifest.json (defaults to SYNTHETIC_FIXTURE).")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
@@ -53,6 +55,22 @@ def main() -> None:
             delayed_series = SeriesStateObserver.open_access(args.grid_series_id, os.environ.get(OPEN_ACCESS_KEY_ENV))
         except ValueError as exc:
             parser.error(str(exc))
+
+    scouting_db_path = args.scouting_db
+    if scouting_db_path is None:
+        env_scouting_db = os.environ.get("RIFT_SCOUTING_DB_PATH")
+        if env_scouting_db:
+            scouting_db_path = Path(env_scouting_db)
+    if scouting_db_path is not None and not scouting_db_path.is_file():
+        parser.error(f"--scouting-db file not found: {scouting_db_path}")
+
+    m02_frozen_dir = args.m02_frozen_dir
+    if m02_frozen_dir is None:
+        env_m02_dir = os.environ.get("RIFT_M02_FROZEN_DIR")
+        if env_m02_dir:
+            m02_frozen_dir = Path(env_m02_dir)
+    if m02_frozen_dir is not None and not (m02_frozen_dir / "frozen_manifest.json").is_file():
+        parser.error(f"--m02-frozen-dir manifest not found: {m02_frozen_dir / 'frozen_manifest.json'}")
 
     with ExitStack() as stack:
         database_url = os.environ.get("RIFT_DATABASE_URL")
@@ -83,7 +101,8 @@ def main() -> None:
             database = stack.enter_context(LocalPostgres(args.data_dir))
             database_url = database.get_uri()
         app = create_app(database_url, scenario=scenario, unavailable_reason=reason, delayed_series=delayed_series,
-                         replay_observer=ReplayObserver(historical), stage01_scorer=scorer)
+                         replay_observer=ReplayObserver(historical), stage01_scorer=scorer,
+                         scouting_db_path=scouting_db_path, m02_frozen_dir=m02_frozen_dir)
         if not args.api_only:
             app.mount("/", StaticFiles(directory=distribution, html=True), name="coach-client")
         print(f"Kairon Rift synthetic workspace: http://127.0.0.1:{args.port}", flush=True)

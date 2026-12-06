@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 
 from pydantic import Field
-from rift_contracts.models import Contract, Identifier, MapSelection, NonNegativeInt, PositiveInt, Timestamp
+from rift_contracts.models import Contract, Identifier, MapSelection, NonNegativeInt, PoolBasis, PositiveInt, Timestamp
 
 from .assessment_models import BranchId
 
@@ -30,6 +30,8 @@ class SeriesBranch(Contract):
 class SeriesProjection(Contract):
     ruleset_id: Identifier | None = None
     cutoff: Timestamp | None = None
+    pool_basis: PoolBasis = "PATCH_POOL_MINUS_FEARLESS"
+    pool_basis_caveats: list[str] = Field(default_factory=lambda: ["DISABLEMENTS_UNVERIFIED"])
     series_context_version: PositiveInt
     start_game_no: PositiveInt
     confirmed_score: Score
