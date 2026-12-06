@@ -272,4 +272,4 @@ def development():
 
 
 if __name__ == "__main__":
-    development()
+    raise SystemExit("KR-GRID-01 v1 is frozen; use python -m scripts.stage01_draft_early for the registered v2 scan.")

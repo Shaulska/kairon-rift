@@ -15,11 +15,13 @@ from pydantic import ValidationError
 from .adapters.grid import GridArchiveReader
 from .adapters.grid.coaching import AdmissionError, DraftHistory, observed_game, project_frame, require
 from .adapters.grid.envelopes import GridReadError
+from .adapters.grid.dragon_window import DragonWindow
 from .adapters.grid.reconstruct import GridStateReducer, ReconstructionError
 from .domain import DomainError
 from .http_models import (ControlTimedReplay, PlaybackCommand, ReplaySourceMode, RetrospectiveFrame,
                           StartTimedReplay, TimedReplayView)
-from .stage01_episode import ObjectiveMark, objective_observation
+from .stage01_episode import ObjectiveMark, WindowMark, objective_observation
+from .stage01_identity import PredraftTeams
 
 
 @dataclass(frozen=True)
@@ -32,7 +34,7 @@ class ReplaySource:
     series: str
     lines_per_second: int
     admitted: dict[int, RetrospectiveFrame] | None = None
-    objective: ObjectiveMark | None = None
+    objective: ObjectiveMark | WindowMark | None = None
 
 
 _FIXTURE = "fixtures/synthetic/timed_replay.jsonl"
@@ -48,6 +50,9 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
     reader = GridArchiveReader(source.path, source.revision, source.logical_path)
     reducer = GridStateReducer(source.series, source.revision, source.logical_path)
     history = DraftHistory()
+    identity = PredraftTeams()
+    mark = source.objective
+    window = DragonWindow(mark.game, mark.teams) if isinstance(mark, WindowMark) else None
     frame = None
     segment = 0
     with closing(reader.iter_envelopes()) as stream:
@@ -62,7 +67,12 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
                 if kind == "grid-started-feed":
                     segment += 1
                     history = DraftHistory()
+                    identity = PredraftTeams()
                     frame = None
+                if segment == 1 and isinstance(mark, ObjectiveMark):
+                    identity.observe(event, envelope.data["occurredAt"][:10])
+                if segment == 1 and window is not None:
+                    window.observe(event, line)
                 if segment == 1 and kind in ("team-picked-character", "team-banned-character"):
                     history.observe(event)
                 if kind == "series-ended-game" and event.get("includesFullState") is True:
@@ -72,7 +82,6 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
 
             witness = source.admitted.get(line) if source.admitted is not None else None
             fictional_update = source.mode == "SYNTHETIC" and bool(history.games) and bool(events)
-            mark = source.objective
             objective = mark if mark is not None and line in mark.cutoffs else None
             if segment == 1 and (witness is not None or fictional_update or objective is not None):
                 if objective is not None:
@@ -96,9 +105,24 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
                 else:
                     label = "In game" if game.get("started") else "Draft in progress"
                 candidate = project_frame(snapshot, history, number, label, line, confirmed_winner=winner_id)
-                if objective is not None:
-                    observation = objective_observation(objective, snapshot, history, candidate, events)
-                    candidate = candidate.model_copy(update={"dragon_observation": observation})
+                if isinstance(objective, WindowMark):
+                    team = next((t for t in game["teams"] if t["id"] == objective.team), None)
+                    require(team is not None and team.get("side") in ("blue", "red") and game["id"] == objective.game
+                            and {t["id"] for t in game["teams"]} == set(objective.teams)
+                            and candidate.phase == "IN_GAME", "OBJECTIVE_TEAM_OR_MAP_UNVERIFIED")
+                    result = window.result(objective.team)
+                    if line == objective.earlier_line:
+                        require(candidate.clock_seconds <= 600 and result.label == "UNKNOWN", "CUTOFF_PREFIX_MISMATCH")
+                        detail = "unknown"
+                    else:
+                        require(candidate.clock_seconds > 600 and result.label == "NO" and result.available_line == line
+                                and result.witness_seconds == candidate.clock_seconds == objective.witness_seconds,
+                                "NEGATIVE_WITNESS_MISMATCH")
+                        detail = "absence confirmed"
+                    candidate.checkpoint = f"{team['side'].title()} side dragon by 10:00 — {detail}"
+                elif objective is not None:
+                    observation = objective_observation(objective, snapshot, history, candidate, events, identity)
+                    candidate.dragon_observation = observation
                 if witness:
                     require(candidate == witness, "ADMITTED_FRAME_MISMATCH")
                 frame = candidate

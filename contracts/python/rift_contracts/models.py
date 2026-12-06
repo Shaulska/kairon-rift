@@ -51,6 +51,8 @@ FiniteNumber = Annotated[float, BeforeValidator(finite_number), Field(allow_inf_
 NonNegativeNumber = Annotated[FiniteNumber, Field(ge=0)]
 Probability = Annotated[FiniteNumber, Field(ge=0, le=1)]
 MissingReason = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]*$")]
+PoolBasis = Literal["OFFICIAL_VERIFIED", "PATCH_POOL_MINUS_FEARLESS"]
+EvidenceBasis = Literal["OBSERVED_OBJECTIVE", "OBSERVER_SPATIAL_PROXY", "MODEL_ESTIMATE"]
 
 
 class Contract(BaseModel):
@@ -277,6 +279,8 @@ class Ruleset(Contract):
     history_pick_scope: Literal["NONE", "OWN_TEAM", "BOTH_TEAMS"]
     history_ban_scope: Literal["NONE", "OWN_TEAM", "BOTH_TEAMS"]
     history_eligibility: Literal["CONFIRMED_COMPLETED"]
+    pool_basis: PoolBasis | None = None
+    pool_basis_caveats: list[MissingReason] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_rules(self) -> Self:
@@ -288,6 +292,10 @@ class Ruleset(Contract):
             raise ValueError("max_games cannot be smaller than wins_required")
         if self.verification_status == "VERIFIED" and (self.provenance != "OFFICIAL_SOURCE" or not self.source_references):
             raise ValueError("VERIFIED requires an official source and retained references")
+        if len(set(self.pool_basis_caveats)) != len(self.pool_basis_caveats):
+            raise ValueError("pool_basis_caveats must contain unique reason codes")
+        if self.pool_basis == "PATCH_POOL_MINUS_FEARLESS" and "DISABLEMENTS_UNVERIFIED" not in self.pool_basis_caveats:
+            raise ValueError("PATCH_POOL_MINUS_FEARLESS requires DISABLEMENTS_UNVERIFIED in pool_basis_caveats")
         return self
 
 
@@ -523,6 +531,7 @@ class ModelResult(ContextBound):
     support: Support
     evidence_ids: list[Identifier]
     evidence_class: Literal["OBSERVED", "MODEL_ESTIMATE", "CAUSAL_EVIDENCE"] | None
+    evidence_basis: EvidenceBasis | None = None
     assumptions: list[Text]
     reason_codes: list[MissingReason]
     validity: Validity
@@ -540,6 +549,10 @@ class ModelResult(ContextBound):
             raise ValueError("DESCRIPTIVE_ONLY cannot advertise a probability or time forecast")
         if self.status == "OK" and self.validity.model_use_gate == "NOT_ADMITTED":
             raise ValueError("an OK estimate cannot declare itself unadmitted")
+        if self.evidence_basis == "OBSERVER_SPATIAL_PROXY" and self.evidence_class == "CAUSAL_EVIDENCE":
+            raise ValueError("OBSERVER_SPATIAL_PROXY cannot claim CAUSAL_EVIDENCE")
+        if self.evidence_basis == "MODEL_ESTIMATE" and self.evidence_class is not None and self.evidence_class != "MODEL_ESTIMATE":
+            raise ValueError("evidence_basis MODEL_ESTIMATE requires evidence_class MODEL_ESTIMATE when set")
         return self
 
 

@@ -2,7 +2,7 @@
 
 **Kairon Rift — Competitive Strategy Intelligence** · v0.17 · 2026-12-05
 
-**Status:** approved product direction and proposed delivery sequence. The initial Mac corpus run completed across 745 pinned LoL archives (WF-076–WF-079). Version v0.17 preserves every stage's product outcome and function while updating the Stage 1 telemetry, role-inference, legal-pool and walk-forward methodology (`ADR-012`, `KR-GRID-02`) and aligning downstream Stages 2–8 accordingly. Later stages remain ordered by the evidence and dependencies described below.
+**Status:** approved product direction and proposed delivery sequence. The initial Mac corpus run completed across 745 pinned LoL archives (WF-076–WF-079). Version v0.17 preserves every stage's product outcome and function while updating the Stage 1 telemetry, role-inference, legal-pool and walk-forward methodology (`ADR-012`, `KR-GRID-02`) and aligning downstream Stages 2–8 accordingly. Later stages remain ordered by the evidence and dependencies described below. Stage 1A and 1B retain their independent confirmation, repeat audit and owner-decision gates for Stage 2.
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [API_CONTRACTS.md](API_CONTRACTS.md), [DATA_AUDIT.md](DATA_AUDIT.md), [RESEARCH_PROTOCOL.md](RESEARCH_PROTOCOL.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md), [ENGINEERING_DECISIONS.md](ENGINEERING_DECISIONS.md), [DEVELOPMENT_BACKLOG.md](DEVELOPMENT_BACKLOG.md).
 

@@ -314,7 +314,9 @@ class ObservedTeam(Contract):
 
 class RetrospectiveFrame(Contract):
     map_number: PositiveInt
-    checkpoint: Literal["Draft in progress", "Opening draft", "Completed draft", "In game", "Map review"]
+    checkpoint: Literal["Draft in progress", "Opening draft", "Completed draft", "In game", "Map review",
+                        "Blue side dragon by 10:00 — unknown", "Red side dragon by 10:00 — unknown",
+                        "Blue side dragon by 10:00 — absence confirmed", "Red side dragon by 10:00 — absence confirmed"]
     file_line: PositiveInt
     clock_seconds: int | None
     phase: Literal["PREGAME", "IN_GAME", "FINISHED", "UNKNOWN"]

@@ -85,6 +85,70 @@ def test_full_state_replaces_previous_state_and_preserves_input_immutability():
     assert first.data["events"][0]["seriesState"]["games"][0]["teams"][0]["players"][0]["inventory"] == ("fictional-old",)
 
 
+def objective_state(*teams):
+    return {"id": SERIES, "games": [{"id": "map", "teams": list(teams)}]}
+
+
+def test_objective_delta_preserves_dragon_per_team_and_full_state_replaces_membership():
+    reducer = boot()
+    dragon = {"id": 7, "type": "slayDragon", "completionCount": 1}
+    enemy = {"id": "opponent", "objectives": [{**dragon, "completionCount": 2}]}
+    first = objective_state({"id": "team", "objectives": [dragon]}, enemy)
+    reducer.apply(staged(2, [event("baseline", full=True, seriesState=first)]))
+    tower = {"id": "7", "type": "destroyTower", "completionCount": 1}
+    patch = objective_state({"id": "team", "objectives": [tower]})
+    reducer.apply(staged(3, [event("another-objective", seriesState=patch)]))
+    reducer.apply(staged(4, [event("patch-count", seriesState=objective_state(
+        {"id": "team", "objectives": [{"id": 7, "completionCount": 3}]},
+        {"id": "opponent", "objectives": []}))]))
+    snapshot = reducer.snapshot()
+    assert snapshot["observed_state"] == objective_state(
+        {"id": "team", "objectives": [{**dragon, "completionCount": 3}, tower]}, enemy)
+    assert "STATE_ENTITY_ID_REPRESENTATION_CHANGED" in snapshot["warnings"]
+    reducer.apply(staged(5, [event("replace", full=True, seriesState=patch)]))
+    assert reducer.snapshot()["observed_state"] == patch
+    reducer.apply(staged(6, [event("restart", "grid-started-feed", seriesState=first)]))
+    assert reducer.snapshot()["observed_state"] == first
+    assert reducer.snapshot(1)["observed_state"] == patch
+
+
+@pytest.mark.parametrize("full", [False, True])
+@pytest.mark.parametrize(("items", "error"), [
+    ([{"id": "same"}, {"id": "same"}], "DUPLICATE_STATE_ENTITY"),
+    ([{"type": "slayDragon", "completionCount": 1}], "UNKEYED_STATE_ENTITY"),
+    ({"id": "wrong-shape"}, "STATE_ENTITY_SHAPE_CONFLICT"),
+])
+def test_invalid_game_team_objective_rejects_entire_envelope(full, items, error):
+    reducer = boot()
+    before = reducer.snapshot()
+    state = objective_state({"id": "team", "objectives": items})
+    assert_reject(error, lambda: reducer.apply(staged(2, [event("patch", full=full, seriesState=state)])))
+    assert reducer.snapshot() == before
+
+
+def test_unverified_nested_objectives_field_retains_plain_array_semantics():
+    reducer = boot()
+    for line, value in enumerate((["a"], ["b"]), 2):
+        reducer.apply(staged(line, [event(line, seriesState={"extension": {"objectives": value}})]))
+    assert reducer.snapshot()["observed_state"]["extension"]["objectives"] == ["b"]
+
+
+@pytest.mark.parametrize("scope", ["series_team", "series_player", "game_player"])
+def test_confirmed_series_and_player_objectives_merge_only_with_siblings(scope):
+    def state(objectives):
+        team = {"id": "team", "objectives": objectives}
+        if scope.endswith("player"):
+            team = {"id": "team", "players": [{"id": "player", "objectives": objectives}]}
+        return objective_state(team) if scope == "game_player" else {"teams": [team]}
+
+    reducer = boot()
+    initial_objectives = [{"id": "dragon", "completionCount": 1}]
+    delta = [{"id": "tower", "completionCount": 2}]
+    reducer.apply(staged(2, [event("baseline", full=True, seriesState=state(initial_objectives))]))
+    reducer.apply(staged(3, [event("patch", seriesState=state(delta))]))
+    assert reducer.snapshot()["observed_state"] == state(initial_objectives + delta)
+
+
 def test_feed_boundaries_flagged_full_without_state_preserve_only_their_segment():
     reducer = GridStateReducer(SERIES, COMMIT, PATH)
     reducer.apply(staged(1, [event("open", "grid-started-feed", full=True)]))

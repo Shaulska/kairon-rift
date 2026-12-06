@@ -129,6 +129,35 @@ class ContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "unadmitted"):
             ModelResult.model_validate(original)
 
+    def test_ruleset_pool_basis_and_disablements_unverified_caveat(self) -> None:
+        from rift_contracts.models import Ruleset
+        base = self.fixture("Ruleset")
+        self.assertIsNone(Ruleset.model_validate(base).pool_basis)
+        self.assertEqual(Ruleset.model_validate(base).pool_basis_caveats, [])
+        patch_pool = {**base, "pool_basis": "PATCH_POOL_MINUS_FEARLESS", "pool_basis_caveats": ["DISABLEMENTS_UNVERIFIED"]}
+        parsed = Ruleset.model_validate(patch_pool)
+        self.assertEqual(parsed.pool_basis, "PATCH_POOL_MINUS_FEARLESS")
+        self.assertEqual(parsed.pool_basis_caveats, ["DISABLEMENTS_UNVERIFIED"])
+        with self.assertRaisesRegex(ValidationError, "DISABLEMENTS_UNVERIFIED"):
+            Ruleset.model_validate({**base, "pool_basis": "PATCH_POOL_MINUS_FEARLESS", "pool_basis_caveats": []})
+        with self.assertRaisesRegex(ValidationError, "unique"):
+            Ruleset.model_validate({**base, "pool_basis": "PATCH_POOL_MINUS_FEARLESS",
+                                    "pool_basis_caveats": ["DISABLEMENTS_UNVERIFIED", "DISABLEMENTS_UNVERIFIED"]})
+        official = Ruleset.model_validate({**base, "pool_basis": "OFFICIAL_VERIFIED"})
+        self.assertEqual(official.pool_basis, "OFFICIAL_VERIFIED")
+
+    def test_model_result_evidence_basis_enforces_class_compatibility(self) -> None:
+        base = self.fixture("ModelResult")
+        self.assertIsNone(ModelResult.model_validate(base).evidence_basis)
+        proxy_ok = ModelResult.model_validate({**base, "evidence_class": "OBSERVED", "evidence_basis": "OBSERVER_SPATIAL_PROXY"})
+        self.assertEqual(proxy_ok.evidence_basis, "OBSERVER_SPATIAL_PROXY")
+        model_ok = ModelResult.model_validate({**base, "evidence_class": "MODEL_ESTIMATE", "evidence_basis": "MODEL_ESTIMATE"})
+        self.assertEqual(model_ok.evidence_basis, "MODEL_ESTIMATE")
+        with self.assertRaisesRegex(ValidationError, "OBSERVER_SPATIAL_PROXY cannot claim CAUSAL_EVIDENCE"):
+            ModelResult.model_validate({**base, "evidence_class": "CAUSAL_EVIDENCE", "evidence_basis": "OBSERVER_SPATIAL_PROXY"})
+        with self.assertRaisesRegex(ValidationError, "requires evidence_class MODEL_ESTIMATE"):
+            ModelResult.model_validate({**base, "evidence_class": "OBSERVED", "evidence_basis": "MODEL_ESTIMATE"})
+
     def test_generated_schema_files_match_canonical_models(self) -> None:
         result = subprocess.run([sys.executable, str(ROOT / "scripts/generate_contracts.py"), "--check"], cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

@@ -1073,6 +1073,23 @@
           "title": "Estimate Kind",
           "type": "string"
         },
+        "evidence_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "OBSERVED_OBJECTIVE",
+                "OBSERVER_SPATIAL_PROXY",
+                "MODEL_ESTIMATE"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Basis"
+        },
         "evidence_class": {
           "anyOf": [
             {
@@ -1830,6 +1847,30 @@
           "minimum": 1,
           "title": "Max Games",
           "type": "integer"
+        },
+        "pool_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "OFFICIAL_VERIFIED",
+                "PATCH_POOL_MINUS_FEARLESS"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pool Basis"
+        },
+        "pool_basis_caveats": {
+          "items": {
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Pool Basis Caveats",
+          "type": "array"
         },
         "provenance": {
           "enum": [

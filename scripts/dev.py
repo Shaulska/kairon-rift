@@ -23,7 +23,9 @@ def main() -> None:
     parser.add_argument("--build", action="store_true", help="Build the installed frontend dependencies before starting.")
     parser.add_argument("--api-only", action="store_true", help="Run only the API, for use with the Vite development server.")
     parser.add_argument("--source-coaching", action="store_true", help="Authenticate the local GRID sample and enable retrospective coaching.")
-    parser.add_argument("--stage01", action="store_true", help="Enable the registered Stage 1 objective episode and local M01 context.")
+    stage = parser.add_mutually_exclusive_group()
+    stage.add_argument("--stage01-window", action="store_true", help="Review the registered Stage 1 post-cutoff absence witness.")
+    stage.add_argument("--stage01", action="store_true", help="Enable the registered Stage 1 objective episode and local M01 context.")
     parser.add_argument("--grid-series-id", help="Enable read-only GRID Series State for one approved series. Use 3 for LoL Loopfeed.")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
@@ -71,11 +73,11 @@ def main() -> None:
                 code = str(exc) if isinstance(exc, AdmissionError) else getattr(exc, "code", "SOURCE_UNAVAILABLE")
                 reason = f"Local scenario admission failed ({code})."
                 print(reason, flush=True)
-        if args.stage01:
+        if args.stage01 or args.stage01_window:
             if database_url:
                 parser.error("--stage01 requires the managed local database")
             source = ROOT.parent / "stl-hackathon-2026-grid-starter"
-            historical = load_episode(source)
+            historical = load_episode(source, window=args.stage01_window)
             scorer = Stage01Scorer(source / "kairon-stage01-v016/kr-grid-01-v1/m01-integration.json")
         if not database_url:
             database = stack.enter_context(LocalPostgres(args.data_dir))

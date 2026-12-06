@@ -781,6 +781,23 @@
       "title": "Estimate Kind",
       "type": "string"
     },
+    "evidence_basis": {
+      "anyOf": [
+        {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY",
+            "MODEL_ESTIMATE"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Evidence Basis"
+    },
     "evidence_class": {
       "anyOf": [
         {

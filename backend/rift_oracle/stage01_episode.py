@@ -12,24 +12,38 @@ from rift_contracts.models import Contract, Identifier, PositiveInt
 from .adapters.grid import acquire
 from .adapters.grid.coaching import observed_game, require
 
-class ObjectiveMark(Contract):
+
+class ArchiveMark(Contract):
     source: str
     source_commit: Literal["af2355877299e99b27e247951415e6fb5a40fc82"]
     archive_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     session: Literal[1]
     game: Identifier
     game_number: PositiveInt
-    seconds: int = Field(strict=True, ge=0, le=600)
     cursor: int = Field(strict=True, ge=2, le=10_000)
     perspective: Literal["OBSERVER"]
     basis: Literal["VIRTUAL_FILE_ORDER"]
     historical_receipt: None
-    target: Literal["Cloud9 dragon by 10:00"]
     cutoff_seconds: Literal[600]
+
+class ObjectiveMark(ArchiveMark):
+    target: Literal["Cloud9 dragon by 10:00"]
+    seconds: int = Field(strict=True, ge=0, le=600)
 
     @property
     def cutoffs(self):
         return self.cursor - 1, self.cursor
+
+
+class WindowMark(ArchiveMark):
+    witness_seconds: float = Field(gt=600, allow_inf_nan=False)
+    earlier_line: int = Field(strict=True, ge=1)
+    teams: tuple[Identifier, Identifier]
+    team: Identifier
+
+    @property
+    def cutoffs(self):
+        return self.earlier_line, self.cursor
 
 
 def dragon_count(team):
@@ -48,10 +62,13 @@ def target_dragon_event(event, game_id, team_id, seconds):
             and (event.get("actor", {}).get("state") or {}).get("teamId") == team_id)
 
 
-def objective_observation(mark, snapshot, history, frame, events):
+def objective_observation(mark, snapshot, history, frame, events, identity):
     game = observed_game(snapshot, history, mark.game_number)
     require(game["id"] == mark.game and frame.phase == "IN_GAME", "OBJECTIVE_MAP_MISMATCH")
-    teams = [team for team in game["teams"] if (team.get("name") or "").casefold().split()[:1] == ["cloud9"]]
+    roster = tuple(team.get("id") for team in game["teams"])
+    require(identity.pair(roster) is not None, "OBJECTIVE_TEAM_PAIR_UNVERIFIED")
+    team_id = identity.cloud9_id()
+    teams = [team for team in game["teams"] if team.get("id") == team_id]
     require(len(teams) == 1, "OBJECTIVE_TEAM_UNVERIFIED")
     team = teams[0]
     count = dragon_count(team)
@@ -65,11 +82,16 @@ def objective_observation(mark, snapshot, history, frame, events):
     return "CONFIRMED"
 
 
-def load_episode(source_root: Path):
+def load_episode(source_root: Path, *, window=False):
     from .timed_replay import ReplaySource
 
     folder = source_root / "kairon-stage01-v016"
-    mark = ObjectiveMark.model_validate_json((folder / "kr-grid-01-v1/objective-episode.json").read_bytes())
+    if window:
+        mark = WindowMark.model_validate_json((folder / "kr-grid-01-v3/negative-episode.json").read_bytes())
+        require(mark.team in mark.teams and len(set(mark.teams)) == 2 and mark.earlier_line < mark.cursor,
+                "OBJECTIVE_WINDOW_MARK_INVALID")
+    else:
+        mark = ObjectiveMark.model_validate_json((folder / "kr-grid-01-v1/objective-episode.json").read_bytes())
     match = re.fullmatch(r"lol/events_([0-9]{1,16})_grid\.jsonl\.zst", mark.source)
     require(match is not None, "OBJECTIVE_SOURCE_PATH_INVALID")
     series = match.group(1)
