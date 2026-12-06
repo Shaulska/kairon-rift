@@ -3,6 +3,7 @@ import type {
   StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
   ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
   PlanMonitorResponse, MonitorWindowDetailResponse,
+  AgentAskRequest, AgentAnswerResponse,
 } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 
@@ -115,6 +116,21 @@ export const replayApi = {
 export type CreateSeriesBody = { schema_version: "1.0"; idempotency_key: string; fixture_id: string };
 
 export const api = {
+  askAgent: (
+    state: WorkspaceSnapshot,
+    body: Omit<AgentAskRequest, "schema_version" | "expected_state_version" | "context_ref">,
+    signal?: AbortSignal,
+  ): Promise<AgentAnswerResponse> =>
+    requestData(
+      `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/agent/ask`,
+      {
+        schema_version: "1.0",
+        expected_state_version: state.context.state_version,
+        context_ref: state.context_ref,
+        ...body,
+      },
+      signal,
+    ),
   planMonitor: (
     workspaceId: string,
     options: {

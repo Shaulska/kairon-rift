@@ -1,0 +1,445 @@
+/* Stage 6 Grounded Strategic Agent Q&A Panel (Tactical Clarity v0.4 + Dark Companion) */
+
+.sa-panel {
+  display: grid;
+  gap: var(--ro-space-16);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 96px;
+}
+
+.sa-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ro-space-12);
+}
+
+.sa-header-title h2 {
+  margin: 2px 0 0;
+}
+
+.sa-header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ro-space-8);
+}
+
+.sa-body {
+  display: grid;
+  gap: var(--ro-space-16);
+  min-width: 0;
+}
+
+.sa-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ro-space-8);
+  align-items: center;
+}
+
+.sa-chip {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--ro-radius-control);
+  border: 1px solid var(--ro-control);
+  background: var(--ro-background);
+  color: var(--ro-text);
+  font: 500 var(--ro-type-caption-size)/1.3 var(--ro-font-body);
+  cursor: pointer;
+  text-align: left;
+  max-width: 100%;
+  transition: border-color var(--ro-motion-normal), background-color var(--ro-motion-normal);
+}
+
+.sa-chip:hover:not(:disabled) {
+  border-color: var(--ro-interactive);
+  background: var(--ro-selected);
+  color: var(--ro-selection-text);
+}
+
+.sa-chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sa-form {
+  display: grid;
+  gap: var(--ro-space-8);
+}
+
+.sa-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ro-space-8);
+  align-items: stretch;
+}
+
+.sa-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--ro-control);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-surface);
+  color: var(--ro-text);
+  font: 400 14px/1.4 var(--ro-font-body);
+}
+
+.sa-input:focus-visible {
+  outline: 2px solid var(--ro-interactive);
+  outline-offset: 2px;
+}
+
+.sa-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ro-space-12);
+  font-size: var(--ro-type-caption-size);
+  color: var(--ro-text-secondary);
+}
+
+.sa-options-row select {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--ro-control);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-surface);
+  color: var(--ro-text);
+  font: 500 var(--ro-type-caption-size)/1.2 var(--ro-font-body);
+}
+
+.sa-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--ro-radius-badge);
+  font-size: var(--ro-type-caption-size);
+  font-weight: 600;
+  line-height: 1.3;
+  border: 1px solid transparent;
+  max-width: 100%;
+}
+
+.sa-pill-answered {
+  background: var(--ro-color-success-bg);
+  color: var(--ro-color-success);
+  border-color: #86efac;
+}
+
+.sa-pill-abstain {
+  background: var(--ro-color-warning-bg);
+  color: var(--ro-color-warning);
+  border-color: #fcd34d;
+}
+
+.sa-pill-stale {
+  background: var(--ro-color-danger-bg);
+  color: var(--ro-color-danger);
+  border-color: #fca5a5;
+}
+
+.sa-pill-info {
+  background: var(--ro-selected);
+  color: var(--ro-selection-text);
+  border-color: #bae6fd;
+}
+
+.sa-pill-neutral {
+  background: var(--ro-color-neutral-bg);
+  color: var(--ro-text-secondary);
+  border-color: var(--ro-border);
+}
+
+.sa-stale-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ro-space-12);
+  padding: var(--ro-space-12) var(--ro-space-16);
+  border: 1px solid #f59e0b;
+  border-inline-start: 4px solid #d97706;
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-color-warning-bg);
+  color: var(--ro-color-warning);
+}
+
+.sa-stale-banner strong,
+.sa-stale-banner p {
+  margin: 0;
+}
+
+.sa-answer-card {
+  display: grid;
+  gap: var(--ro-space-16);
+  padding: var(--ro-space-16);
+  border: 1px solid var(--ro-border);
+  border-inline-start: 4px solid var(--ro-interactive);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-background);
+  min-width: 0;
+}
+
+.sa-answer-card.status-abstain {
+  border-inline-start-color: #d97706;
+}
+
+.sa-answer-card.is-superseded {
+  opacity: 0.78;
+  border-inline-start-color: #b91c1c;
+}
+
+.sa-answer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ro-space-8);
+}
+
+.sa-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ro-space-8);
+}
+
+.sa-question-echo {
+  margin: 0;
+  font-size: var(--ro-type-caption-size);
+  color: var(--ro-text-secondary);
+}
+
+.sa-summary {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ro-text);
+}
+
+.sa-sections-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ro-space-12);
+}
+
+.sa-section-box {
+  padding: var(--ro-space-12);
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-surface);
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+
+.sa-section-box h3 {
+  margin: 0;
+  font: 600 var(--ro-type-caption-size)/1.3 var(--ro-font-analysis);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ro-text-secondary);
+}
+
+.sa-section-box p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ro-text);
+}
+
+.sa-authority-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ro-space-8);
+  padding: var(--ro-space-8) var(--ro-space-12);
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-surface);
+  font-size: var(--ro-type-caption-size);
+  font-weight: 600;
+  color: var(--ro-text-secondary);
+}
+
+.sa-citations-details,
+.sa-trace-details {
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-surface);
+  padding: var(--ro-space-8) var(--ro-space-12);
+  min-width: 0;
+}
+
+.sa-citations-details summary,
+.sa-trace-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ro-text);
+  padding: 4px 0;
+}
+
+.sa-citations-list {
+  list-style: none;
+  margin: var(--ro-space-8) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--ro-space-8);
+}
+
+.sa-citation-item {
+  padding: var(--ro-space-12);
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-background);
+  display: grid;
+  gap: var(--ro-space-8);
+  min-width: 0;
+}
+
+.sa-citation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ro-space-8);
+}
+
+.sa-citation-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ro-text);
+}
+
+.sa-kv-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sa-kv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--ro-radius-badge);
+  border: 1px solid var(--ro-border);
+  background: var(--ro-surface);
+  font: 500 11px/1.35 var(--ro-font-mono);
+  color: var(--ro-text);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.sa-trace-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ro-space-8) var(--ro-space-16);
+  margin: var(--ro-space-8) 0 0;
+}
+
+.sa-trace-grid dt {
+  font: 600 11px/1.3 var(--ro-font-analysis);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ro-text-secondary);
+}
+
+.sa-trace-grid dd {
+  margin: 2px 0 0;
+  font: 500 12px/1.4 var(--ro-font-mono);
+  color: var(--ro-text);
+  overflow-wrap: anywhere;
+}
+
+.sa-error-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ro-space-12);
+  padding: var(--ro-space-12);
+  border: 1px solid #fca5a5;
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-color-danger-bg);
+  color: var(--ro-color-danger);
+  font-size: 13px;
+}
+
+/* Dark companion overrides — crisp high-contrast pills, stale banners, and traces */
+[data-theme="dark"] .sa-pill-answered {
+  background: rgba(22, 101, 52, 0.34);
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.45);
+}
+
+[data-theme="dark"] .sa-pill-abstain {
+  background: rgba(146, 64, 14, 0.4);
+  color: #fde68a;
+  border-color: rgba(253, 230, 138, 0.45);
+}
+
+[data-theme="dark"] .sa-pill-stale {
+  background: rgba(185, 28, 28, 0.38);
+  color: #fca5a5;
+  border-color: rgba(252, 165, 165, 0.45);
+}
+
+[data-theme="dark"] .sa-pill-info {
+  background: rgba(0, 174, 239, 0.2);
+  color: #7dd3fc;
+  border-color: rgba(125, 211, 252, 0.42);
+}
+
+[data-theme="dark"] .sa-pill-neutral {
+  background: rgba(129, 148, 165, 0.24);
+  color: #d6e1ea;
+  border-color: rgba(129, 148, 165, 0.42);
+}
+
+[data-theme="dark"] .sa-stale-banner {
+  background: rgba(146, 64, 14, 0.36);
+  border-color: rgba(251, 191, 36, 0.55);
+  border-inline-start-color: #fbbf24;
+  color: #fef3c7;
+}
+
+[data-theme="dark"] .sa-error-box {
+  background: rgba(185, 28, 28, 0.32);
+  border-color: rgba(252, 165, 165, 0.5);
+  color: #fecaca;
+}
+
+[data-theme="dark"] .sa-answer-card.status-abstain {
+  border-inline-start-color: #fbbf24;
+}
+
+[data-theme="dark"] .sa-answer-card.is-superseded {
+  border-inline-start-color: #f87171;
+}
+
+@media (max-width: 820px) {
+  .sa-sections-grid,
+  .sa-trace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .sa-form-row {
+    flex-direction: column;
+  }
+  .sa-form-row .button {
+    width: 100%;
+  }
+}

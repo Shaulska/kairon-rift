@@ -158,6 +158,411 @@
       "title": "AdaptationAlternative",
       "type": "object"
     },
+    "AgentAnswerResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "abstain_reason_codes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Abstain Reason Codes",
+          "type": "array"
+        },
+        "action_basis": {
+          "enum": [
+            "PLAN_DERIVED",
+            "DETERMINISTIC_RULE",
+            "NONE"
+          ],
+          "title": "Action Basis",
+          "type": "string"
+        },
+        "answer_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Answer Id",
+          "type": "string"
+        },
+        "branch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/AgentCitation"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
+        "coach_authority_notice": {
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Coach Authority Notice",
+          "type": "string"
+        },
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "generation_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Generation Id",
+          "type": "string"
+        },
+        "intent": {
+          "enum": [
+            "DRAFT_BRANCH",
+            "TIMING_WINDOW",
+            "SCOUTING",
+            "REVIEW_ADAPTATION",
+            "UNSUPPORTED_FORECAST",
+            "UNSUPPORTED_ACTION",
+            "PROMPT_INJECTION"
+          ],
+          "title": "Intent",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "pool_basis": {
+          "enum": [
+            "OFFICIAL_VERIFIED",
+            "PATCH_POOL_MINUS_FEARLESS"
+          ],
+          "title": "Pool Basis",
+          "type": "string"
+        },
+        "pool_basis_caveats": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Pool Basis Caveats",
+          "type": "array"
+        },
+        "question": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sections": {
+          "$ref": "#/$defs/AgentAnswerSections"
+        },
+        "serving_admission": {
+          "const": "MODEL_NOT_ADMITTED",
+          "default": "MODEL_NOT_ADMITTED",
+          "title": "Serving Admission",
+          "type": "string"
+        },
+        "stage": {
+          "enum": [
+            "DRAFT",
+            "PLAN",
+            "REPLAY",
+            "REVIEW",
+            "COMPLETE"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "state_version": {
+          "minimum": 0,
+          "title": "State Version",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "ANSWERED",
+            "ABSTAIN_UNSUPPORTED",
+            "ABSTAIN_STALE_CONTEXT",
+            "ABSTAIN_MISSING_EVIDENCE"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 1200,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "verification": {
+          "$ref": "#/$defs/ClaimVerificationResult"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer_id",
+        "workspace_id",
+        "branch_id",
+        "game_no",
+        "stage",
+        "state_version",
+        "generation_id",
+        "context_ref",
+        "question",
+        "intent",
+        "status",
+        "action_basis",
+        "summary",
+        "sections",
+        "citations",
+        "evidence_ids",
+        "pool_basis",
+        "pool_basis_caveats",
+        "verification",
+        "coach_authority_notice"
+      ],
+      "title": "AgentAnswerResponse",
+      "type": "object"
+    },
+    "AgentAnswerSections": {
+      "additionalProperties": false,
+      "properties": {
+        "alternative": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Alternative",
+          "type": "string"
+        },
+        "available_option": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Available Option",
+          "type": "string"
+        },
+        "condition_or_deadline": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Condition Or Deadline",
+          "type": "string"
+        },
+        "plan_impact": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Plan Impact",
+          "type": "string"
+        },
+        "unknowns_and_limitations": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "Unknowns And Limitations",
+          "type": "string"
+        },
+        "what_changed": {
+          "maxLength": 800,
+          "minLength": 1,
+          "title": "What Changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "what_changed",
+        "plan_impact",
+        "available_option",
+        "condition_or_deadline",
+        "alternative",
+        "unknowns_and_limitations"
+      ],
+      "title": "AgentAnswerSections",
+      "type": "object"
+    },
+    "AgentAskRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_seconds": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "As Of Seconds"
+        },
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "focus": {
+          "default": "AUTO",
+          "enum": [
+            "AUTO",
+            "DRAFT_BRANCH",
+            "TIMING_WINDOW",
+            "SCOUTING",
+            "REVIEW_ADAPTATION"
+          ],
+          "title": "Focus",
+          "type": "string"
+        },
+        "include_correction": {
+          "default": false,
+          "title": "Include Correction",
+          "type": "boolean"
+        },
+        "perspective": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Perspective"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "question": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "expected_state_version",
+        "context_ref"
+      ],
+      "title": "AgentAskRequest",
+      "type": "object"
+    },
+    "AgentCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "As Of",
+          "type": "string"
+        },
+        "citation_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Citation Id",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVER_SPATIAL_PROXY",
+            "MODEL_ESTIMATE",
+            "PLAN_FACT"
+          ],
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "evidence_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "immutable_values": {
+          "additionalProperties": true,
+          "title": "Immutable Values",
+          "type": "object"
+        },
+        "pool_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "OFFICIAL_VERIFIED",
+                "PATCH_POOL_MINUS_FEARLESS"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pool Basis"
+        },
+        "source_module": {
+          "enum": [
+            "DRAFT_RANGE",
+            "SCOUTING",
+            "PLAN_MONITOR",
+            "ASSESSMENT",
+            "WORKSPACE"
+          ],
+          "title": "Source Module",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "visibility_basis": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Visibility Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "citation_id",
+        "evidence_id",
+        "source_module",
+        "evidence_basis",
+        "visibility_basis",
+        "as_of",
+        "summary"
+      ],
+      "title": "AgentCitation",
+      "type": "object"
+    },
     "AssessPlanRequest": {
       "additionalProperties": false,
       "properties": {
@@ -1092,6 +1497,49 @@
         "reasons"
       ],
       "title": "ChampionView",
+      "type": "object"
+    },
+    "ClaimVerificationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "fallback_used": {
+          "title": "Fallback Used",
+          "type": "boolean"
+        },
+        "language_mode": {
+          "enum": [
+            "DETERMINISTIC_TEMPLATE",
+            "REPHRASED_VERIFIED",
+            "DETERMINISTIC_FALLBACK"
+          ],
+          "title": "Language Mode",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "rejection_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rejection Reasons",
+          "type": "array"
+        },
+        "verified_numbers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Verified Numbers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "passed",
+        "language_mode",
+        "fallback_used"
+      ],
+      "title": "ClaimVerificationResult",
       "type": "object"
     },
     "CoachIntent": {
@@ -9546,6 +9994,12 @@
     },
     {
       "$ref": "#/$defs/AuthStatusResponse"
+    },
+    {
+      "$ref": "#/$defs/AgentAskRequest"
+    },
+    {
+      "$ref": "#/$defs/AgentAnswerResponse"
     }
   ],
   "title": "RiftOracleHttpContract"

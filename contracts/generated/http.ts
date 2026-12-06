@@ -29,7 +29,9 @@ export type RiftOracleHttpContract =
   | MonitorWindowDetailResponse
   | ReviewAdaptationView
   | AuthSessionRequest
-  | AuthStatusResponse;
+  | AuthStatusResponse
+  | AgentAskRequest
+  | AgentAnswerResponse;
 export type FixtureId = string;
 export type IdempotencyKey = string;
 export type SchemaVersion = '1.0';
@@ -994,6 +996,62 @@ export type DisplayName = string;
 export type Role2 = 'COACH' | 'ANALYST' | 'VIEWER';
 export type TeamId7 = string | null;
 export type SchemaVersion26 = '1.0';
+export type AsOfSeconds1 = number | null;
+export type ExpectedStateVersion9 = number;
+export type Focus = 'AUTO' | 'DRAFT_BRANCH' | 'TIMING_WINDOW' | 'SCOUTING' | 'REVIEW_ADAPTATION';
+export type IncludeCorrection1 = boolean;
+export type Question = string;
+export type SchemaVersion27 = '1.0';
+export type AbstainReasonCodes = string[];
+export type ActionBasis2 = 'PLAN_DERIVED' | 'DETERMINISTIC_RULE' | 'NONE';
+export type AnswerId = string;
+export type BranchId8 = string;
+export type AsOf4 = string;
+export type CitationId = string;
+export type EvidenceBasis15 =
+  'OBSERVED_OBJECTIVE' | 'OBSERVER_SPATIAL_PROXY' | 'MODEL_ESTIMATE' | 'PLAN_FACT';
+export type EvidenceId1 = string;
+export type PoolBasis3 = ('OFFICIAL_VERIFIED' | 'PATCH_POOL_MINUS_FEARLESS') | null;
+export type SourceModule = 'DRAFT_RANGE' | 'SCOUTING' | 'PLAN_MONITOR' | 'ASSESSMENT' | 'WORKSPACE';
+export type Summary4 = string;
+export type VisibilityBasis7 = string;
+export type Citations = AgentCitation[];
+export type CoachAuthorityNotice = string;
+export type EvidenceIds13 = string[];
+export type GameNo12 = number;
+export type GenerationId1 = string;
+export type Intent =
+  | 'DRAFT_BRANCH'
+  | 'TIMING_WINDOW'
+  | 'SCOUTING'
+  | 'REVIEW_ADAPTATION'
+  | 'UNSUPPORTED_FORECAST'
+  | 'UNSUPPORTED_ACTION'
+  | 'PROMPT_INJECTION';
+export type Limitations6 = string[];
+export type PoolBasis4 = 'OFFICIAL_VERIFIED' | 'PATCH_POOL_MINUS_FEARLESS';
+export type PoolBasisCaveats3 = string[];
+export type Question1 = string;
+export type SchemaVersion28 = '1.0';
+export type Alternative = string;
+export type AvailableOption = string;
+export type ConditionOrDeadline = string;
+export type PlanImpact = string;
+export type UnknownsAndLimitations = string;
+export type WhatChanged = string;
+export type ServingAdmission3 = 'MODEL_NOT_ADMITTED';
+export type Stage1 = 'DRAFT' | 'PLAN' | 'REPLAY' | 'REVIEW' | 'COMPLETE';
+export type StateVersion1 = number;
+export type Status14 =
+  'ANSWERED' | 'ABSTAIN_UNSUPPORTED' | 'ABSTAIN_STALE_CONTEXT' | 'ABSTAIN_MISSING_EVIDENCE';
+export type Summary5 = string;
+export type FallbackUsed = boolean;
+export type LanguageMode =
+  'DETERMINISTIC_TEMPLATE' | 'REPHRASED_VERIFIED' | 'DETERMINISTIC_FALLBACK';
+export type Passed = boolean;
+export type RejectionReasons = string[];
+export type VerifiedNumbers = string[];
+export type WorkspaceId16 = string;
 
 export interface CreateWorkspaceRequest {
   fixture_id?: FixtureId;
@@ -2295,4 +2353,69 @@ export interface StaffPrincipalView {
   display_name: DisplayName;
   role: Role2;
   team_id: TeamId7;
+}
+export interface AgentAskRequest {
+  as_of_seconds?: AsOfSeconds1;
+  context_ref: ContextReference;
+  expected_state_version: ExpectedStateVersion9;
+  focus?: Focus;
+  include_correction?: IncludeCorrection1;
+  perspective?: Perspective | null;
+  question: Question;
+  schema_version?: SchemaVersion27;
+}
+export interface AgentAnswerResponse {
+  abstain_reason_codes?: AbstainReasonCodes;
+  action_basis: ActionBasis2;
+  answer_id: AnswerId;
+  branch_id: BranchId8;
+  citations: Citations;
+  coach_authority_notice: CoachAuthorityNotice;
+  context_ref: ContextReference;
+  evidence_ids: EvidenceIds13;
+  game_no: GameNo12;
+  generation_id: GenerationId1;
+  intent: Intent;
+  limitations?: Limitations6;
+  pool_basis: PoolBasis4;
+  pool_basis_caveats: PoolBasisCaveats3;
+  question: Question1;
+  schema_version?: SchemaVersion28;
+  sections: AgentAnswerSections;
+  serving_admission?: ServingAdmission3;
+  stage: Stage1;
+  state_version: StateVersion1;
+  status: Status14;
+  summary: Summary5;
+  verification: ClaimVerificationResult;
+  workspace_id: WorkspaceId16;
+}
+export interface AgentCitation {
+  as_of: AsOf4;
+  citation_id: CitationId;
+  evidence_basis: EvidenceBasis15;
+  evidence_id: EvidenceId1;
+  immutable_values?: ImmutableValues;
+  pool_basis?: PoolBasis3;
+  source_module: SourceModule;
+  summary: Summary4;
+  visibility_basis: VisibilityBasis7;
+}
+export interface ImmutableValues {
+  [k: string]: unknown;
+}
+export interface AgentAnswerSections {
+  alternative: Alternative;
+  available_option: AvailableOption;
+  condition_or_deadline: ConditionOrDeadline;
+  plan_impact: PlanImpact;
+  unknowns_and_limitations: UnknownsAndLimitations;
+  what_changed: WhatChanged;
+}
+export interface ClaimVerificationResult {
+  fallback_used: FallbackUsed;
+  language_mode: LanguageMode;
+  passed: Passed;
+  rejection_reasons?: RejectionReasons;
+  verified_numbers?: VerifiedNumbers;
 }
