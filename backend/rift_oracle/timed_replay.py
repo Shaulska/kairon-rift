@@ -9,7 +9,7 @@ from threading import Lock
 import time
 from uuid import uuid4
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import ValidationError
 
 from .adapters.grid import GridArchiveReader
@@ -17,6 +17,7 @@ from .adapters.grid.coaching import AdmissionError, DraftHistory, observed_game,
 from .adapters.grid.envelopes import GridReadError
 from .adapters.grid.dragon_window import DragonWindow
 from .adapters.grid.reconstruct import GridStateReducer, ReconstructionError
+from .auth import StaffAuthenticator, StaffPrincipal, require_operation, require_team_access
 from .domain import DomainError
 from .http_models import (ControlTimedReplay, PlaybackCommand, ReplaySourceMode, RetrospectiveFrame,
                           StartTimedReplay, TimedReplayView)
@@ -204,45 +205,65 @@ class TimedReplay:
 
 
 class ReplayObserver:
-    """The loopback workspace owns one active reader. A fresh session supersedes it."""
+    """Each loopback workspace or staff team owns one active reader. A fresh session supersedes only its team's reader."""
     def __init__(self, historical: ReplaySource | None = None, clock: Callable[[], float] = time.monotonic):
         self.historical = historical
         self.clock = clock
-        self.active: TimedReplay | None = None
+        self._active_by_team: dict[str | None, TimedReplay] = {}
+        self._session_owners: dict[str, str | None] = {}
         self.lock = Lock()
 
     def close(self):
         with self.lock:
-            if self.active:
-                self.active.close()
-                self.active = None
+            for active in self._active_by_team.values():
+                active.close()
+            self._active_by_team.clear()
+            self._session_owners.clear()
 
-    def routes(self):
+    def routes(self, authenticator: StaffAuthenticator | None = None):
+        auth = authenticator or StaffAuthenticator.local_loopback()
         router = APIRouter(prefix="/v1/retrospective/replay")
 
+        def team_key(principal: StaffPrincipal) -> str | None:
+            return principal.team_id if principal.auth_mode == "SHARED_STAFF" else None
+
         @router.post("", status_code=201, response_model=TimedReplayView)
-        def start(body: StartTimedReplay):
+        def start(body: StartTimedReplay, request: Request):
+            principal = auth.require_principal(request)
+            require_operation(principal, "workspace.retrospective_write")
             source = FICTION if body.source == "SYNTHETIC" else self.historical
             if source is None:
                 raise DomainError("SOURCE_UNAVAILABLE", "Start the admitted local source-coaching server.", 503)
+            owner = team_key(principal)
             with self.lock:
-                if self.active:
-                    self.active.close()
-                self.active = TimedReplay(source, self.clock)
-                return self.active.read()
+                existing = self._active_by_team.get(owner)
+                if existing is not None:
+                    existing.close()
+                replay = TimedReplay(source, self.clock)
+                self._active_by_team[owner] = replay
+                self._session_owners[replay.view.session_id] = owner
+                return replay.read()
 
-        def current(session: str, command: PlaybackCommand | None = None):
+        def current(session: str, principal: StaffPrincipal, command: PlaybackCommand | None = None):
+            owner = team_key(principal)
             with self.lock:
-                if self.active is None or session != self.active.view.session_id:
+                if session in self._session_owners:
+                    require_team_access(principal, self._session_owners[session])
+                active = self._active_by_team.get(owner)
+                if active is None or session != active.view.session_id:
                     raise DomainError("SESSION_REPLACED", "Open a new replay session.", 409)
-                return self.active.read(command)
+                return active.read(command)
 
         @router.get("/{session}", response_model=TimedReplayView)
-        def read(session: str):
-            return current(session)
+        def read(session: str, request: Request):
+            principal = auth.require_principal(request)
+            require_operation(principal, "workspace.read")
+            return current(session, principal)
 
         @router.post("/{session}", response_model=TimedReplayView)
-        def control(session: str, body: ControlTimedReplay):
-            return current(session, body.command)
+        def control(session: str, body: ControlTimedReplay, request: Request):
+            principal = auth.require_principal(request)
+            require_operation(principal, "workspace.retrospective_write")
+            return current(session, principal, body.command)
 
         return router

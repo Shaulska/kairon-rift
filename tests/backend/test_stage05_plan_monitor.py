@@ -132,6 +132,21 @@ def _advance_to_replay(client: TestClient, headers: dict[str, str] | None = None
     return activated.json()
 
 
+def _seek_replay(
+    client: TestClient,
+    state: dict,
+    cursor_game_ms: int,
+    headers: dict[str, str] | None = None,
+) -> dict:
+    resp = client.post(
+        f"/v1/replay/sessions/{state['replay']['session_id']}/commands",
+        json=_cmd(state, command="seek", cursor_game_ms=cursor_game_ms),
+        headers=headers or {},
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
 def _advance_to_review(client: TestClient, state: dict, headers: dict[str, str] | None = None) -> dict:
     hdrs = headers or {}
     seek = client.post(
@@ -287,8 +302,15 @@ def test_synthetic_plan_monitor_four_cases_and_review_carryover(pg_dsn: str) -> 
         assert loss_river["satisfied"] is False
         assert loss_river["reason_code"] == "NO_SPATIAL_OBSERVATION_IN_BIN"
 
-        # Case 3 (10:10 / 610 s & include_correction=true): Late !-reversal attached separately; original preserved verbatim.
-        corr_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=540&include_correction=true")
+        # Case 3 (AS_KNOWN_THEN gate + 10:10 / 610 s late !-reversal):
+        # At 540 s even with include_correction=true, the 610 s reversal must NOT leak into the past.
+        no_leak_540 = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=540&include_correction=true")
+        assert no_leak_540.status_code == 200, no_leak_540.text
+        mark_540_no_leak = next(m for m in no_leak_540.json()["marks"] if m["mark_id"] == "mark-open-540")
+        assert mark_540_no_leak["later_correction"] is None
+
+        # At 610 s with include_correction=true, late !-reversal is attached separately; original preserved verbatim.
+        corr_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=610&include_correction=true")
         assert corr_resp.status_code == 200, corr_resp.text
         mark_540_after = next(m for m in corr_resp.json()["marks"] if m["mark_id"] == "mark-open-540")
         assert mark_540_after["original_evidence"] == original_540
@@ -404,6 +426,7 @@ def test_10s_overview_vs_bounded_on_demand_2s_detail_and_span_limit(pg_dsn: str)
     app = create_app(pg_dsn)
     with TestClient(app) as client:
         state = _advance_to_replay(client)
+        state = _seek_replay(client, state, 600_000)
         ws_id = state["workspace_id"]
 
         overview = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=590")
@@ -498,6 +521,7 @@ def test_pa37_perspective_isolation_redacts_observer_only_fields(pg_dsn: str) ->
     app = create_app(pg_dsn)
     with TestClient(app) as client:
         state = _advance_to_replay(client)
+        state = _seek_replay(client, state, 600_000)
         ws_id = state["workspace_id"]
 
         mon = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=540&perspective_kind=TEAM")
@@ -645,6 +669,7 @@ def test_local_real_grid_archive_parity_and_privacy(pg_dsn: str) -> None:
     app = create_app(pg_dsn, plan_monitor_service=service)
     with TestClient(app) as client:
         state = _advance_to_replay(client)
+        state = _seek_replay(client, state, 600_000)
         ws_id = state["workspace_id"]
 
         mon = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=600")
@@ -700,3 +725,377 @@ def test_local_real_grid_archive_parity_and_privacy(pg_dsn: str) -> None:
         for frame in det_body["frames"]:
             for player in frame["players"]:
                 assert player["player_label"].startswith(("ally-p", "enemy-p"))
+
+
+def test_wf099_f1_review_adapt_preserves_revision_comparison_coach_intent(pg_dsn: str) -> None:
+    """F1: POST /v1/workspaces/{id}/review/adapt must not HTTP 500 when revision_comparison already exists."""
+    app = create_app(pg_dsn)
+    with TestClient(app) as client:
+        snap = client.post(
+            "/v1/workspaces",
+            json={"schema_version": "1.0", "idempotency_key": uuid4().hex},
+        ).json()
+        ws_id = snap["workspace_id"]
+        avail = [item["champion_id"] for item in snap["draft"]["pool"] if item["available"]]
+
+        # Create revision_comparison via ASSESS, then switch back to MANUAL_DRAFT to complete Map 1.
+        assess = client.post(
+            f"/v1/workspaces/{ws_id}/assessment",
+            json=_cmd(
+                snap,
+                operation="ASSESS",
+                intent={
+                    "objective": "Establish early Dragon setup",
+                    "win_condition": "Secure mid priority before river entry",
+                    "priority": "Protect first rotation mid-jungle",
+                    "fallback": "Trade opposite quadrant if mid loses push",
+                    "required_pick": avail[0],
+                    "flexible_pick": avail[1],
+                    "pick_order": "FIRST",
+                    "window": "RIVER_09",
+                },
+            ),
+        )
+        assert assess.status_code == 200, assess.text
+        snap = assess.json()
+        assert snap["assessment"] is not None
+
+        branch_id = snap["assessment"]["branches"][0]["branch_id"]
+        select_resp = client.post(
+            f"/v1/workspaces/{ws_id}/assessment",
+            json=_cmd(snap, operation="SELECT", branch_id=branch_id),
+        )
+        assert select_resp.status_code == 200, select_resp.text
+        snap = select_resp.json()
+        while snap["draft"]["next_action"] is not None:
+            nxt = snap["draft"]["next_action"]
+            champ = next(item for item in snap["draft"]["pool"] if item["available"])
+            act = client.post(
+                f"/v1/drafts/{snap['draft']['draft_id']}/actions",
+                json=_cmd(
+                    snap,
+                    expected_draft_version=snap["draft"]["draft_version"],
+                    action={**nxt, "champion_id": champ["champion_id"]},
+                ),
+            )
+            assert act.status_code == 200, act.text
+            snap = act.json()
+        if snap["stage"] == "DRAFT":
+            lock_resp = client.post(
+                f"/v1/drafts/{snap['draft']['draft_id']}/lock",
+                json=_cmd(snap, expected_draft_version=snap["draft"]["draft_version"]),
+            )
+            assert lock_resp.status_code == 200, lock_resp.text
+            snap = lock_resp.json()
+        act_plan = client.post(
+            f"/v1/plans/{snap['plan']['plan_id']}/activate",
+            json=_cmd(
+                snap,
+                expected_plan_version=snap["plan"]["plan_version"],
+                selected_revision=snap["plan"]["plan_version"],
+                originating_context_hash=snap["plan"]["originating_context_ref"]["context_hash"],
+            ),
+        )
+        assert act_plan.status_code == 200, act_plan.text
+        snap = act_plan.json()
+        review_state = _advance_to_review(client, snap)
+        assert review_state["revision_comparison"] is not None
+
+        adapt = client.post(
+            f"/v1/workspaces/{ws_id}/review/adapt",
+            json=_cmd(
+                review_state,
+                mark_id="mark-open-540",
+                alternative_id="alt-early-ward-buffer",
+                coach_note="Keep CoachIntent intact.",
+            ),
+        )
+        assert adapt.status_code == 200, adapt.text
+        adapted = adapt.json()
+        proposed_intent = adapted["revision_comparison"]["proposed_intent"]
+        assert isinstance(proposed_intent, dict)
+        assert proposed_intent["window"] == "RIVER_09"
+        assert "objective" in proposed_intent and isinstance(proposed_intent["objective"], str)
+
+
+def test_wf099_f3_local_archive_team_mode_sanitizes_team_id(pg_dsn: str) -> None:
+    """F3: LOCAL_GRID_ARCHIVE TEAM perspective emits sanitized 'team-ally' and never leaks raw GRID team_id."""
+    if not STARTER_ROOT.is_dir():
+        pytest.skip("Optional external pinned GRID starter corpus not present.")
+    spec = load_local_grid_archive_spec(STARTER_ROOT)
+    service = PlanMonitorService(archive_spec=spec)
+    app = create_app(pg_dsn, plan_monitor_service=service)
+    with TestClient(app) as client:
+        state = _advance_to_replay(client)
+        state = _seek_replay(client, state, 600_000)
+        ws_id = state["workspace_id"]
+
+        mon = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=600&perspective_kind=TEAM")
+        assert mon.status_code == 200, mon.text
+        mon_body = mon.json()
+        assert mon_body["perspective"] == {"kind": "TEAM", "team_id": "team-ally"}
+
+        det = client.get(
+            f"/v1/workspaces/{ws_id}/monitor/window-detail?start_seconds=540&end_seconds=600&perspective_kind=TEAM"
+        )
+        assert det.status_code == 200, det.text
+        det_body = det.json()
+        assert det_body["perspective"] == {"kind": "TEAM", "team_id": "team-ally"}
+
+        def _string_leaves(obj: object) -> list[str]:
+            if isinstance(obj, str):
+                return [obj]
+            if isinstance(obj, dict):
+                out: list[str] = []
+                for k, v in obj.items():
+                    out.append(str(k))
+                    out.extend(_string_leaves(v))
+                return out
+            if isinstance(obj, list):
+                out = []
+                for item in obj:
+                    out.extend(_string_leaves(item))
+                return out
+            return []
+
+        leaves = _string_leaves(mon_body) + _string_leaves(det_body)
+        for raw_team_id in spec.team_ids:
+            assert all(leaf != raw_team_id for leaf in leaves)
+        assert spec.game_id not in (json.dumps(mon_body) + json.dumps(det_body))
+
+
+def test_wf099_f4_as_known_then_cutoff_window_detail_bounds_and_overview_monotonicity(pg_dsn: str) -> None:
+    """F4: Zero future leakage at 540s/560s, strict window-detail stage/cursor/422 bounds, monotonic overview bins."""
+    app = create_app(pg_dsn)
+    with TestClient(app) as client:
+        # 1. DRAFT and PLAN stages reject /monitor/window-detail with 409 WINDOW_NOT_AVAILABLE.
+        ws_draft = client.post("/v1/workspaces", json={"schema_version": "1.0", "idempotency_key": uuid4().hex}).json()
+        ws_id = ws_draft["workspace_id"]
+        draft_det = client.get(f"/v1/workspaces/{ws_id}/monitor/window-detail?start_seconds=530&end_seconds=540")
+        assert draft_det.status_code == 409
+        assert draft_det.json()["error"]["code"] == "WINDOW_NOT_AVAILABLE"
+
+        while ws_draft["draft"]["next_action"] is not None:
+            nxt = ws_draft["draft"]["next_action"]
+            champ = next(item for item in ws_draft["draft"]["pool"] if item["available"])
+            ws_draft = client.post(
+                f"/v1/drafts/{ws_draft['draft']['draft_id']}/actions",
+                json=_cmd(
+                    ws_draft,
+                    expected_draft_version=ws_draft["draft"]["draft_version"],
+                    action={**nxt, "champion_id": champ["champion_id"]},
+                ),
+            ).json()
+        ws_plan = client.post(
+            f"/v1/drafts/{ws_draft['draft']['draft_id']}/lock",
+            json=_cmd(ws_draft, expected_draft_version=ws_draft["draft"]["draft_version"]),
+        ).json()
+        assert ws_plan["stage"] == "PLAN"
+        plan_det = client.get(f"/v1/workspaces/{ws_id}/monitor/window-detail?start_seconds=530&end_seconds=540")
+        assert plan_det.status_code == 409
+        assert plan_det.json()["error"]["code"] == "WINDOW_NOT_AVAILABLE"
+
+        # 2. REPLAY cursor at 540s: future start_seconds (>540) returns 409; crossing span caps end_seconds <= 540; start > max_s returns 422.
+        ws_rep = client.post(
+            f"/v1/plans/{ws_plan['plan']['plan_id']}/activate",
+            json=_cmd(
+                ws_plan,
+                expected_plan_version=ws_plan["plan"]["plan_version"],
+                selected_revision=ws_plan["plan"]["plan_version"],
+                originating_context_hash=ws_plan["plan"]["originating_context_ref"]["context_hash"],
+            ),
+        ).json()
+        ws_rep = _seek_replay(client, ws_rep, 540_000)
+
+        future_det = client.get(f"/v1/workspaces/{ws_id}/monitor/window-detail?start_seconds=560&end_seconds=590")
+        assert future_det.status_code == 409
+        assert future_det.json()["error"]["code"] == "WINDOW_NOT_AVAILABLE"
+
+        clamped_det = client.get(f"/v1/workspaces/{ws_id}/monitor/window-detail?start_seconds=520&end_seconds=580")
+        assert clamped_det.status_code == 200, clamped_det.text
+        clamped_body = clamped_det.json()
+        assert clamped_body["end_seconds"] <= 540
+        assert all(f["seconds"] <= 540 for f in clamped_body["frames"])
+
+        # Advance to review so max_s check (not cursor) triggers 422 on out-of-range start_seconds=900..960.
+        _advance_to_review(client, ws_rep)
+        oob_det = client.get(f"/v1/workspaces/{ws_id}/monitor/window-detail?start_seconds=900&end_seconds=960")
+        assert oob_det.status_code == 422
+
+        # 3. AS_KNOWN_THEN at 540s and 560s leaks zero 610s reversal text or later_correction.
+        ws_rep2 = _advance_to_replay(client)
+        ws_id2 = ws_rep2["workspace_id"]
+        for cutoff in (540, 560):
+            m_resp = client.get(f"/v1/workspaces/{ws_id2}/monitor?as_of_seconds={cutoff}&include_correction=true")
+            assert m_resp.status_code == 200
+            m_json = m_resp.json()
+            serialized = json.dumps(m_json)
+            assert "syn-cw-rev-610" not in serialized
+            mark_540 = next(m for m in m_json["marks"] if m["mark_id"] == "mark-open-540")
+            assert mark_540["later_correction"] is None
+            for alt in mark_540["adaptation_alternatives"]:
+                assert "610" not in alt["rationale"]
+                assert "revers" not in alt["rationale"].lower()
+
+        # 4. Overview timeline Void Grubs are monotonic per-bin (t <= sec) and 540..570s bins stay OPEN under AS_KNOWN_THEN.
+        ov_660 = client.get(f"/v1/workspaces/{ws_id2}/monitor?as_of_seconds=660&include_correction=false").json()
+        timeline = ov_660["overview_timeline"]
+        early_bin = next(b for b in timeline if b["seconds"] <= 300)
+        late_bin = next(b for b in timeline if b["seconds"] == 540)
+        assert early_bin["void_grubs_allied"] is None
+        assert late_bin["void_grubs_allied"] is not None and late_bin["void_grubs_allied"] >= 1
+        for sec in (540, 550, 560, 570):
+            b = next(item for item in timeline if item["seconds"] == sec)
+            assert b["window_status"] == "OPEN", f"Bin {sec}s flipped retroactively to {b['window_status']}"
+
+
+def test_wf099_f16_perspective_observed_at_redaction_enemy_reversal_and_team_bins(pg_dsn: str) -> None:
+    """F16: Strip observed_at on redacted entities, scope REVERSED_PURCHASE to ally team, keep TEAM bins UNKNOWN."""
+    raw_snapshot = {
+        "frames": [
+            {
+                "seconds": 540,
+                "players": [
+                    {
+                        "player_id": "ally-1",
+                        "team_id": "team-aurora",
+                        "position": {"x": 9200, "y": 4600},
+                        "observed_at": "2026-01-01T00:09:00Z",
+                    },
+                    {
+                        "player_id": "enemy-1",
+                        "team_id": "team-ember",
+                        "position": {"x": 9600, "y": 4800},
+                        "observed_at": "2026-01-01T00:09:00Z",
+                    },
+                ],
+                "npcs": [
+                    {
+                        "npc_id": "oceanDrake",
+                        "alive": False,
+                        "respawnClock": {"ticking": True, "currentSeconds": 60},
+                        "observed_at": "2026-01-01T00:09:00Z",
+                    }
+                ],
+            }
+        ],
+        "ward_purchases": [],
+        "ultimate_casts": [],
+    }
+    filtered, _ = filter_for_perspective(raw_snapshot, Perspective(kind="TEAM", team_id="team-aurora"))
+    ally_row = next(p for p in filtered["frames"][0]["players"] if p["team_id"] == "team-aurora")
+    enemy_row = next(p for p in filtered["frames"][0]["players"] if p["team_id"] == "team-ember")
+    assert ally_row["observed_at"] == "2026-01-01T00:09:00Z"
+    assert enemy_row["observed_at"] is None
+    assert filtered["frames"][0]["npcs"][0]["observed_at"] is None
+
+    # Enemy purchase reversal must NOT invalidate allied control_ward_purchase_proxy.
+    from rift_oracle.adapters.grid.macro_extract import MacroExtractor
+
+    def _state(sec: int) -> dict[str, object]:
+        return {
+            "valid": True,
+            "games": [
+                {
+                    "id": "g-f16",
+                    "valid": True,
+                    "started": True,
+                    "clock": {"currentSeconds": sec},
+                    "teams": [
+                        {"id": "team-aurora", "objectives": []},
+                        {"id": "team-ember", "objectives": []},
+                    ],
+                }
+            ],
+        }
+
+    ext = MacroExtractor(game_id="g-f16", team_ids=("team-aurora", "team-ember"))
+    ext.observe(
+        {
+            "id": "e-ally-cw",
+            "type": "player-purchased-item",
+            "includesFullState": False,
+            "actor": {"type": "player", "id": "a1", "state": {"teamId": "team-aurora"}},
+            "target": {"type": "item", "id": "2055", "state": {"name": "Control Ward"}},
+            "seriesState": _state(520),
+        },
+        1,
+    )
+    ext.observe(
+        {
+            "id": "e-enemy-cw",
+            "type": "player-purchased-item",
+            "includesFullState": False,
+            "actor": {"type": "player", "id": "e1", "state": {"teamId": "team-ember"}},
+            "target": {"type": "item", "id": "2055", "state": {"name": "Control Ward"}},
+            "seriesState": _state(522),
+        },
+        2,
+    )
+    ext.observe(
+        {
+            "id": "e-enemy-rev",
+            "type": "player-!purchased-item",
+            "includesFullState": False,
+            "actor": {"type": "player", "id": "e1", "state": {"teamId": "team-ember"}},
+            "target": {"type": "item", "id": "2055", "state": {"name": "Control Ward"}},
+            "revertedEventId": "e-enemy-cw",
+            "seriesState": _state(540),
+        },
+        3,
+    )
+    snap = ext.snapshot()
+    assert "team-ember" in snap["reversed_purchase_teams"]
+    assert "team-aurora" not in snap["reversed_purchase_teams"]
+
+    # TEAM perspective keeps overview_timeline window_status == UNKNOWN when Drake timers are redacted.
+    app = create_app(pg_dsn)
+    with TestClient(app) as client:
+        state = _advance_to_replay(client)
+        mon = client.get(f"/v1/workspaces/{state['workspace_id']}/monitor?as_of_seconds=560&perspective_kind=TEAM").json()
+        assert all(b["window_status"] == "UNKNOWN" for b in mon["overview_timeline"])
+
+
+def test_wf099_f19_plan_history_dedup_archive_mark_rejection_and_gap_bin_nulls(pg_dsn: str) -> None:
+    """F19: Deduplicate plan_history, reject mark-archive-* on synthetic workspaces, emit None on gap bins."""
+    app = create_app(pg_dsn)
+    with TestClient(app) as client:
+        state = _advance_to_replay(client)
+        state = _seek_replay(client, state, 600_000)
+        ws_id = state["workspace_id"]
+
+        # Spatial gap bin (580s in 574..584s) emits None (not 0) for allied_river_count & allied_pit_count.
+        mon = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=590").json()
+        gap_bin = next(b for b in mon["overview_timeline"] if b["seconds"] == 580)
+        assert gap_bin["allied_river_count"] is None
+        assert gap_bin["allied_pit_count"] is None
+
+        det = client.get(f"/v1/workspaces/{ws_id}/monitor/window-detail?start_seconds=570&end_seconds=590").json()
+        gap_frame = next(f for f in det["frames"] if f["seconds"] == 580)
+        assert gap_frame["reason"] == "NO_PLAYER_OBSERVATION_IN_BIN"
+
+        # Review stage checks: reject mark-archive-* on synthetic workspace and deduplicate plan_history.
+        review_state = _advance_to_review(client, state)
+        bad_mark = client.post(
+            f"/v1/workspaces/{ws_id}/review/adapt",
+            json=_cmd(review_state, mark_id="mark-archive-600", alternative_id="alt-archive-reposition-early"),
+        )
+        assert bad_mark.status_code == 404
+
+        adapted = client.post(
+            f"/v1/workspaces/{ws_id}/review/adapt",
+            json=_cmd(review_state, mark_id="mark-open-540", alternative_id="alt-early-ward-buffer"),
+        ).json()
+        act_resp = client.post(
+            f"/v1/plans/{adapted['plan']['plan_id']}/activate",
+            json=_cmd(
+                adapted,
+                expected_plan_version=adapted["plan"]["plan_version"],
+                selected_revision=adapted["plan"]["plan_version"],
+                originating_context_hash=adapted["plan"]["originating_context_ref"]["context_hash"],
+            ),
+        )
+        assert act_resp.status_code == 200, act_resp.text
+        stored = app.state.store.read_state(ws_id)
+        versions = [item["plan_version"] for item in stored["plan_history"]]
+        assert len(versions) == len(set(versions)), f"Duplicate plan_version in plan_history: {versions}"

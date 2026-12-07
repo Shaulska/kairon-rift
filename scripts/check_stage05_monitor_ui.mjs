@@ -193,8 +193,9 @@ try {
   await activateBtn.waitFor({ state: 'visible', timeout: 15000 });
   await activateBtn.click();
 
-  // 2. Replay view: seek to 09:00 OPEN window and verify Plan Monitor.
+  // 2. Replay view: advance replay cursor to 10:00 (600 s) so 09:00–10:00 is within AS_KNOWN_THEN, then inspect Plan Monitor.
   await coachPage.getByTestId('plan-monitor-panel').waitFor({ state: 'visible', timeout: 15000 });
+  await coachPage.getByRole('button', { name: 'Seek to 10:00' }).click();
   await coachPage.getByTestId('monitor-preset-540').click();
   await coachPage.waitForFunction(
     () => document.querySelector('[data-testid="monitor-window-status"]')?.textContent?.includes('OPEN'),
@@ -237,7 +238,7 @@ try {
     { timeout: 10000 },
   );
 
-  // Late correction toggle at 09:00 preserves original evidence and adds separate correction card.
+  // AS_KNOWN_THEN gate: at 09:00 (540 s), enabling late correction must NOT leak the future 10:10 (610 s) reversal.
   await coachPage.getByTestId('monitor-preset-540').click();
   await coachPage.waitForFunction(
     () => document.querySelector('[data-testid="monitor-window-status"]')?.textContent?.includes('OPEN'),
@@ -245,6 +246,15 @@ try {
   );
   assert.equal(await coachPage.getByTestId('mark-correction-mark-open-540').count(), 0);
   await coachPage.getByTestId('monitor-include-correction').check();
+  await coachPage.waitForTimeout(300);
+  assert.equal(
+    await coachPage.getByTestId('mark-correction-mark-open-540').count(),
+    0,
+    'Future 610 s reversal must NOT leak at 540 s cutoff',
+  );
+
+  // At 10:10 (610 s) preset with include_correction checked, late reversal attaches separately while original is preserved.
+  await coachPage.getByTestId('monitor-preset-610').click();
   await coachPage.getByTestId('mark-correction-mark-open-540').waitFor({ state: 'visible', timeout: 10000 });
   const origText = await coachPage.getByTestId('mark-original-mark-open-540').innerText();
   const corrText = await coachPage.getByTestId('mark-correction-mark-open-540').innerText();
@@ -252,6 +262,7 @@ try {
   assert.ok(corrText.includes('REVERSED_PURCHASE'), 'Correction card missing REVERSED_PURCHASE');
 
   // PA37 perspective isolation: TEAM perspective switches window to UNKNOWN & redacts observer-only data.
+  await coachPage.getByTestId('monitor-preset-540').click();
   await coachPage.getByTestId('monitor-perspective-select').selectOption('TEAM');
   await coachPage.waitForFunction(
     () => document.querySelector('[data-testid="monitor-window-status"]')?.textContent?.includes('UNKNOWN'),

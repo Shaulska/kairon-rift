@@ -156,8 +156,8 @@ class MonitorOverviewBin(Contract):
     window_status: MonitorWindowStatus
     drake_alive: bool | None = None
     drake_respawn_seconds: NonNegativeNumber | None = None
-    allied_river_count: NonNegativeInt
-    allied_pit_count: NonNegativeInt
+    allied_river_count: NonNegativeInt | None = None
+    allied_pit_count: NonNegativeInt | None = None
     enemy_river_count: NonNegativeInt | None = None
     control_wards_purchased: NonNegativeInt
     void_grubs_allied: NonNegativeInt | None = None

@@ -3,13 +3,14 @@ import type { DraftRangeResponse, FlexPickMarginal } from "../../contracts/gener
 import type { WorkspaceSnapshot } from "./types";
 import { ChampionPortrait } from "./Champion";
 import { Icon } from "./Icons";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import "./draft-range.css";
 
 interface DraftRangePanelProps {
   state: WorkspaceSnapshot;
   selectedChampionId: string | null;
   onPreviewCandidate: (championId: string) => void;
+  onAuthError?: (error: ApiError) => void;
 }
 
 function formatPct(value: number): string {
@@ -49,6 +50,7 @@ export function DraftRangePanel({
   state,
   selectedChampionId,
   onPreviewCandidate,
+  onAuthError,
 }: DraftRangePanelProps) {
   const [topK, setTopK] = useState<5 | 10>(5);
   const [attempt, setAttempt] = useState(0);
@@ -77,6 +79,12 @@ export function DraftRangePanel({
       })
       .catch((err: unknown) => {
         if (!active || controller.signal.aborted) return;
+        if (
+          err instanceof ApiError &&
+          (err.status === 401 || (err.status === 403 && err.code === "FORBIDDEN_TEAM"))
+        ) {
+          onAuthError?.(err);
+        }
         setData(null);
         setError(
           err instanceof Error
@@ -89,7 +97,7 @@ export function DraftRangePanel({
       active = false;
       controller.abort();
     };
-  }, [workspaceId, branchId, gameNo, draftVersion, contextId, contextHash, topK, attempt]);
+  }, [workspaceId, branchId, gameNo, draftVersion, contextId, contextHash, topK, attempt, onAuthError]);
 
   const currentData = data && data.context_hash === contextHash ? data : null;
 

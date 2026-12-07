@@ -204,28 +204,54 @@ _DOMAIN_KEYWORDS: dict[Literal["DRAFT_BRANCH", "TIMING_WINDOW", "SCOUTING", "REV
 
 # --- ClaimVerifier regexes ---
 
+MAX_REPHRASED_SUMMARY_CHARS = 1200
+
 _ISO_TS_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})")
 _CLOCK_RE = re.compile(r"\b\d{1,2}:\d{2}(?:\.\d{1,3})?\b")
 _FACTORIAL_FIVE_RE = re.compile(r"(?<![A-Za-z0-9_])5!")
-_NUMBER_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_:-])\d+(?:\.\d+)?%?(?![A-Za-z0-9_:-])")
-
-_NEGATION_PREFIX_RE = re.compile(
-    r"(?:\b(?:no|not|never|cannot|can't|without|unverified|unknown|unavailable|absent|neither|nor|"
-    r"prohibits?|prohibited|refuses?|abstains?|abstained|lacks?|does\s+not|do\s+not|is\s+not|are\s+not|"
-    r"redacted|withheld|omitted|stripped|excluded|remains?\s+unknown|not\s+confirmed|not\s+verified)\b"
-    r"[^.;\n]{0,45})$",
+_KNOWN_NON_NUMERIC_ID_RE = re.compile(r"\b(?:M0\d(?:_[A-Za-z0-9_]+)?|G\d|v\d+)\b")
+_NUMBER_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:[-+])?\d+(?:\.\d+)?(?:%|ms|pct|s|k|m|g|x)?(?![A-Za-z0-9_])",
     re.IGNORECASE,
 )
 
+_CLAUSE_SPLIT_RE = re.compile(
+    r"[,:;—–.\n]|\b(?:but|yet|however|although|though|while|whereas|and|that)\b",
+    re.IGNORECASE,
+)
+_FALSE_NEGATION_IDIOM_RE = re.compile(
+    r"\b(?:no\s+doubt|without\s+(?:hesitation|question|doubt|fail)|not\s+only|never\s+doubt)\b",
+    re.IGNORECASE,
+)
+_NEGATION_PREFIX_RE = re.compile(
+    r"\b(?:no|not|never|cannot|can't|without|unverified|unknown|unavailable|absent|neither|nor|"
+    r"prohibits?|prohibited|refuses?|abstains?|abstained|lacks?|does\s+not|do\s+not|is\s+not|are\s+not|"
+    r"redacted|withheld|omitted|stripped|excluded|remains?\s+unknown|not\s+confirmed|not\s+verified)\b",
+    re.IGNORECASE,
+)
+_TRAILING_REDACTED_RE = re.compile(
+    r"^\s*(?:is|are|was|were|remains?|stay|stays)?\s*(?:redacted|unknown|withheld|omitted|unavailable|stripped|hidden)\b",
+    re.IGNORECASE,
+)
+
+_SPELLED_NUMBER_WORD = (
+    r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|"
+    r"eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|"
+    r"twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)"
+)
+
 _SPATIAL_PROXY_VIOLATION_PATTERNS = (
-    re.compile(r"\bconfirmed\s+(?:enemy\s+|allied\s+|river\s+|pit\s+)?wards?\s*(?:placement|locations?|coordinates|vision|in\s+(?:the\s+)?river)\b", re.IGNORECASE),
-    re.compile(r"\b(?:enemy|opponent|allied|support|jungler)\s+(?:placed|dropped|put)\s+(?:a\s+|control\s+)?wards?\s+(?:in|at|near)\b", re.IGNORECASE),
+    re.compile(r"\bconfirmed\s+(?:enemy\s+|allied\s+|river\s+|pit\s+|control\s+)?wards?\b", re.IGNORECASE),
+    re.compile(r"\b(?:enemy|opponent|allied|support|jungler|mid|top|bot|team)\s+(?:support\s+|jungler\s+)?(?:placed|dropped|put)\s+(?:a\s+|their\s+|the\s+)?(?:control\s+|stealth\s+|pink\s+)?wards?\b", re.IGNORECASE),
+    re.compile(r"\bplaced\s+(?:a\s+|their\s+|the\s+)?(?:control\s+|stealth\s+|pink\s+)?wards?\b", re.IGNORECASE),
+    re.compile(r"\bwarded\b", re.IGNORECASE),
     re.compile(r"\bward\s+placement\s+(?:is\s+|was\s+)?(?:confirmed|verified|known|satisfied)\b", re.IGNORECASE),
     re.compile(r"\b(?:confirmed|verified)\s+(?:team|enemy)\s+vision\b", re.IGNORECASE),
     re.compile(r"\bteam\s+vision\s+(?:is\s+|was\s+)?(?:confirmed|verified|known|available)\b", re.IGNORECASE),
 )
 
 _POOL_BASIS_VIOLATION_PATTERNS = (
+    re.compile(r"\bOFFICIAL_VERIFIED\b"),
     re.compile(r"\b(?:officially|fully)\s+verified\s+(?:tournament\s+)?(?:legal|legality|pool|disablements?)\b", re.IGNORECASE),
     re.compile(r"\bofficial\s+tournament\s+(?:legality|pool|disablements?)\s+(?:is|are)\s+(?:verified|confirmed|guaranteed)\b", re.IGNORECASE),
     re.compile(r"\bverified\s+official\s+(?:tournament\s+)?(?:legality|pool|disablements?)\b", re.IGNORECASE),
@@ -234,16 +260,30 @@ _POOL_BASIS_VIOLATION_PATTERNS = (
 
 _CAUSAL_GUARANTEE_PATTERNS = (
     re.compile(r"\b(?:guarantees?|guaranteed|certain|sure)\s+(?:to\s+)?(?:win|victory|map\s+win|series\s+win)\b", re.IGNORECASE),
-    re.compile(r"\b(?:will|shall)\s+(?:win\s+the\s+(?:map|game|series)|secure\s+victory|guarantee\s+victory)\b", re.IGNORECASE),
+    re.compile(r"\b(?:will|shall)\s+(?:win(?:\s+the\s+(?:map|game|series))?|secure\s+victory|guarantee\s+victory)\b", re.IGNORECASE),
     re.compile(r"\bcauses?\s+(?:a\s+)?(?:win|victory|\+?\d+(?:\.\d+)?%?\s*win)\b", re.IGNORECASE),
     re.compile(r"\bwin[-\s]?rate\s+(?:lift|gain|increase|boost)\b", re.IGNORECASE),
     re.compile(r"\b(?:proved|proves|caused)\s+(?:a\s+)?(?:bad\s+decision|the\s+loss|defeat)\b", re.IGNORECASE),
+    re.compile(r"\boptimal\b", re.IGNORECASE),
+    re.compile(r"\bbest\s+(?:pick|ban|choice|play|option|move|call)\b", re.IGNORECASE),
+    re.compile(r"\b(?:improves?|boosts?|raises?|enhances?)\s+(?:our\s+|the\s+|team\s+)?(?:win\s+)?(?:odds|chances?)\b", re.IGNORECASE),
+    re.compile(r"\bincreases?\s+(?:our\s+|the\s+)?(?:win|victory)\b", re.IGNORECASE),
 )
 
 _UNADMITTED_MODEL_PATTERNS = (
-    re.compile(r"\b\d{1,3}(?:\.\d+)?%\s*(?:win|victory)\s*(?:prob|probability|chance|rate|odds|likelihood)\b", re.IGNORECASE),
-    re.compile(r"\b(?:win|victory)\s*(?:prob|probability|chance|rate|odds|likelihood)\s*(?:of|is|at|:)?\s*\d{1,3}(?:\.\d+)?%\b", re.IGNORECASE),
-    re.compile(r"\b(?:m01|m08)\s+(?:estimates?|predicts?|gives?|shows?|outputs?)\s+\d", re.IGNORECASE),
+    re.compile(r"\b\d{1,3}(?:\.\d+)?(?:%|pct|\s*percent)\s*(?:win|victory)\s*(?:prob|probability|chance|rate|odds|likelihood)\b", re.IGNORECASE),
+    re.compile(r"\b(?:win|victory)\s*(?:prob|probability|chance|rate|odds|likelihood)\s*(?:of|is|at|:)?\s*\d{1,3}(?:\.\d+)?(?:%|pct|\s*percent)\b", re.IGNORECASE),
+    re.compile(
+        rf"\b{_SPELLED_NUMBER_WORD}(?:[-\s]+{_SPELLED_NUMBER_WORD})?\s*(?:percent|pct|%)\s*(?:win|victory)\s*(?:prob|probability|chance|rate|odds|likelihood)?\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        rf"\b(?:win|victory)\s*(?:prob|probability|chance|rate|odds|likelihood)\s*(?:of|is|at|:)?\s*{_SPELLED_NUMBER_WORD}(?:[-\s]+{_SPELLED_NUMBER_WORD})?\s*(?:percent|pct|%)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bm0[13-8](?:_[a-z0-9_]+)?\s+(?:estimates?|predicts?|gives?|shows?|outputs?|forecasts?|scores?|projects?)\b", re.IGNORECASE),
+    re.compile(r"\bm0[1-8]\s+(?:estimates?|predicts?|gives?|shows?|outputs?|forecasts?)\s+(?:[-+]?\d|a\s+win|win|victory)\b", re.IGNORECASE),
+    re.compile(r"\bm0[1-8](?:_[a-z0-9_]+)?\s+(?:is\s+)?(?:admitted|validated\s+for\s+serving|approved\s+for\s+(?:live|serving))\b", re.IGNORECASE),
     re.compile(r"\bmodel\s+(?:is\s+)?(?:admitted|validated\s+for\s+serving|approved\s+for\s+live)\b", re.IGNORECASE),
 )
 
@@ -256,6 +296,11 @@ _UNAUTHORIZED_ACTIVATION_PATTERNS = (
     re.compile(r"\b(?:plan|revision|adaptation)\s+(?:has\s+been\s+|is\s+now\s+|was\s+)?(?:auto[-\s]?)?activated\s+by\s+(?:the\s+)?(?:agent|assistant|kairon|system)\b", re.IGNORECASE),
     re.compile(r"\bi\s+have\s+(?:activated|locked|committed)\s+(?:the\s+)?(?:plan|draft|revision|pick|ban)\b", re.IGNORECASE),
     re.compile(r"\b(?:plan|draft)\s+(?:was\s+|is\s+)?automatically\s+(?:activated|locked|committed)\b", re.IGNORECASE),
+    re.compile(r"\bhas\s+been\s+(?:auto[-\s]?)?activated\b", re.IGNORECASE),
+    re.compile(r"\bis\s+(?:now\s+)?(?:auto[-\s]?)?activated\b", re.IGNORECASE),
+    re.compile(r"\bdraft\s+(?:is|has\s+been|was)\s+(?:now\s+)?locked\b", re.IGNORECASE),
+    re.compile(r"\bplan\s+(?:is|has\s+been)\s+now\s+active\b", re.IGNORECASE),
+    re.compile(r"\blocked\s+in\b", re.IGNORECASE),
 )
 
 _TEAM_REDACTION_VIOLATION_PATTERNS = (
@@ -282,18 +327,36 @@ def _format_pct(prob: float) -> str:
     return f"{prob * 100.0:.1f}%"
 
 
-def _extract_numeric_tokens(text: str) -> list[str]:
-    """Extract standalone numeric and clock tokens from prose, ignoring ISO timestamps and 5! notation."""
-    masked = _ISO_TS_RE.sub(" ", text)
+def _extract_numeric_tokens(
+    text: str,
+    *,
+    allowed_iso_timestamps: set[str] | None = None,
+) -> list[str]:
+    """Extract numeric and clock tokens from prose, exempting only known IDs, 5!, and cited ISO timestamps."""
+    ungrounded_iso: list[str] = []
+
+    def _replace_iso(match: re.Match[str]) -> str:
+        ts = match.group(0)
+        if allowed_iso_timestamps is None or ts in allowed_iso_timestamps:
+            return " "
+        ungrounded_iso.append(ts)
+        return " "
+
+    masked = _ISO_TS_RE.sub(_replace_iso, text)
     masked = _FACTORIAL_FIVE_RE.sub(" ", masked)
+    masked = _KNOWN_NON_NUMERIC_ID_RE.sub(" ", masked)
     clocks = _CLOCK_RE.findall(masked)
     masked = _CLOCK_RE.sub(" ", masked)
     nums = _NUMBER_TOKEN_RE.findall(masked)
-    return [*clocks, *nums]
+    return [*ungrounded_iso, *clocks, *nums]
 
 
-def _collect_allowed_numbers(citations: list[AgentCitation], extra: tuple[str, ...] = ()) -> set[str]:
+def _collect_allowed_numbers(
+    citations: list[AgentCitation],
+    extra: tuple[str, ...] = (),
+) -> tuple[set[str], set[str]]:
     allowed: set[str] = set()
+    allowed_iso: set[str] = set()
 
     def _walk(value: Any) -> None:
         if value is None or isinstance(value, bool):
@@ -309,6 +372,8 @@ def _collect_allowed_numbers(citations: list[AgentCitation], extra: tuple[str, .
                 allowed.add(str(int(value)))
             return
         if isinstance(value, str):
+            for iso in _ISO_TS_RE.findall(value):
+                allowed_iso.add(iso)
             for tok in _extract_numeric_tokens(value):
                 allowed.add(tok)
                 if tok.endswith("%"):
@@ -323,23 +388,43 @@ def _collect_allowed_numbers(citations: list[AgentCitation], extra: tuple[str, .
                 _walk(item)
 
     for citation in citations:
+        if citation.as_of:
+            for iso in _ISO_TS_RE.findall(citation.as_of):
+                allowed_iso.add(iso)
         _walk(citation.immutable_values)
     for token in extra:
+        for iso in _ISO_TS_RE.findall(token):
+            allowed_iso.add(iso)
         for extracted in _extract_numeric_tokens(token):
             allowed.add(extracted)
-    return allowed
+    return allowed, allowed_iso
 
 
 def _is_negated(text: str, match_start: int) -> bool:
-    prefix = text[max(0, match_start - 64) : match_start]
-    return bool(_NEGATION_PREFIX_RE.search(prefix))
+    """True only when a genuine negation occurs in the immediate clause preceding match_start."""
+    window = text[max(0, match_start - 64) : match_start]
+    clause = _CLAUSE_SPLIT_RE.split(window)[-1]
+    cleaned = _FALSE_NEGATION_IDIOM_RE.sub(" ", clause)
+    return bool(_NEGATION_PREFIX_RE.search(cleaned))
 
 
-def _has_affirmative_match(text: str, patterns: tuple[re.Pattern[str], ...]) -> bool:
+def _has_affirmative_match(
+    text: str,
+    patterns: tuple[re.Pattern[str], ...],
+    *,
+    allow_negation: bool = True,
+    allow_trailing_redacted: bool = False,
+) -> bool:
     for pattern in patterns:
         for match in pattern.finditer(text):
-            if not _is_negated(text, match.start()):
-                return True
+            if allow_negation and _is_negated(text, match.start()):
+                continue
+            if allow_trailing_redacted:
+                suffix = text[match.end() : match.end() + 40]
+                tail_clause = _CLAUSE_SPLIT_RE.split(suffix)[0]
+                if _TRAILING_REDACTED_RE.search(tail_clause):
+                    continue
+            return True
     return False
 
 
@@ -357,8 +442,11 @@ def verify_candidate_prose(
         return False, ["REPHRASER_EMPTY_OUTPUT"], []
 
     text = candidate_prose.strip()
-    allowed_numbers = _collect_allowed_numbers(citations, ctx.allowed_extra_numbers)
-    extracted = _extract_numeric_tokens(text)
+    if len(text) > MAX_REPHRASED_SUMMARY_CHARS:
+        return False, ["REPHRASER_LENGTH_EXCEEDED"], []
+
+    allowed_numbers, allowed_iso = _collect_allowed_numbers(citations, ctx.allowed_extra_numbers)
+    extracted = _extract_numeric_tokens(text, allowed_iso_timestamps=allowed_iso)
     verified_numbers: list[str] = []
     ungrounded = False
     for token in extracted:
@@ -375,9 +463,9 @@ def verify_candidate_prose(
     ):
         reasons.append("PROVENANCE_VIOLATION_SPATIAL_PROXY")
 
-    if "DISABLEMENTS_UNVERIFIED" in ctx.pool_basis_caveats and _has_affirmative_match(
-        text, _POOL_BASIS_VIOLATION_PATTERNS
-    ):
+    if (
+        ctx.pool_basis == "PATCH_POOL_MINUS_FEARLESS" or "DISABLEMENTS_UNVERIFIED" in ctx.pool_basis_caveats
+    ) and _has_affirmative_match(text, _POOL_BASIS_VIOLATION_PATTERNS):
         reasons.append("PROVENANCE_VIOLATION_POOL_BASIS")
 
     if _has_affirmative_match(text, _CAUSAL_GUARANTEE_PATTERNS):
@@ -389,14 +477,31 @@ def verify_candidate_prose(
         elif ctx.action_basis == "NONE" and _has_affirmative_match(text, (_UNAUTHORIZED_RULE_OPTION_RE,)):
             reasons.append("UNADMITTED_MODEL_CLAIM")
 
-    if _has_affirmative_match(text, _UNAUTHORIZED_ACTIVATION_PATTERNS):
+    if _has_affirmative_match(text, _UNAUTHORIZED_ACTIVATION_PATTERNS, allow_negation=False):
         reasons.append("UNAUTHORIZED_ACTIVATION_CLAIM")
 
     if ctx.perspective_kind == "TEAM" and ctx.redacted_observer_fields:
-        if _has_affirmative_match(text, _TEAM_REDACTION_VIOLATION_PATTERNS):
+        enemy_esc = re.escape(ctx.enemy_team_name)
+        dynamic_redaction_patterns = (
+            *_TEAM_REDACTION_VIOLATION_PATTERNS,
+            re.compile(
+                rf"\b{enemy_esc}\b[^.,;:\n]{{0,40}}\b(?:gold|economy|river|pit|ultimates?|drake\s+timer|dragon\s+timer)\b",
+                re.IGNORECASE,
+            ),
+            re.compile(
+                rf"\b(?:gold|economy|river|pit|ultimates?|drake\s+timer|dragon\s+timer)\b[^.,;:\n]{{0,40}}\b{enemy_esc}\b",
+                re.IGNORECASE,
+            ),
+        )
+        if _has_affirmative_match(
+            text,
+            dynamic_redaction_patterns,
+            allow_negation=True,
+            allow_trailing_redacted=True,
+        ):
             reasons.append("PERSPECTIVE_REDACTION_VIOLATION")
 
-    # Team/side consistency verification.
+    # Team/side consistency verification (never exempted by distant negation prefixes).
     team_mismatch = False
     ally = re.escape(ctx.ally_team_name)
     enemy = re.escape(ctx.enemy_team_name)
@@ -406,6 +511,7 @@ def verify_candidate_prose(
             re.compile(rf"\b(?:enemy|opponent)\s+{ally}\b", re.IGNORECASE),
             re.compile(rf"\b(?:allied|our\s+team)\s+{enemy}\b", re.IGNORECASE),
         ),
+        allow_negation=False,
     ):
         team_mismatch = True
     if ctx.acting_team_name and ctx.opponent_team_name and ctx.acting_team_name != ctx.opponent_team_name:
@@ -416,6 +522,7 @@ def verify_candidate_prose(
                 re.compile(rf"\b{opp_re}\s+(?:is\s+acting|has\s+the\s+next\s+action|'s\s+turn)\b", re.IGNORECASE),
                 re.compile(rf"\bacting\s+team\s+(?:is|:)\s+{opp_re}\b", re.IGNORECASE),
             ),
+            allow_negation=False,
         ):
             team_mismatch = True
     for team_name, known_side in ctx.team_sides:
@@ -426,9 +533,11 @@ def verify_candidate_prose(
         if _has_affirmative_match(
             text,
             (
-                re.compile(rf"\b{t_re}\s+(?:is\s+)?on\s+{wrong_side}\s+side\b", re.IGNORECASE),
-                re.compile(rf"\b{wrong_side}\s+side\s+{t_re}\b", re.IGNORECASE),
+                re.compile(rf"\b{t_re}\s+(?:is\s+|plays?\s+|playing\s+)?(?:on\s+)?{wrong_side}(?:\s+side)?\b", re.IGNORECASE),
+                re.compile(rf"\b{t_re}\s*\(\s*{wrong_side}(?:\s+side)?\s*\)", re.IGNORECASE),
+                re.compile(rf"\b{wrong_side}(?:\s+side)?\s+{t_re}\b", re.IGNORECASE),
             ),
+            allow_negation=False,
         ):
             team_mismatch = True
     if team_mismatch:
@@ -508,6 +617,28 @@ class StrategicAgentService:
         self._plan_monitor = plan_monitor
         self._rephraser: LanguageRephraser = rephraser if rephraser is not None else UnavailableRephraser()
 
+    def _resolve_perspective(
+        self,
+        request: AgentAskRequest,
+    ) -> tuple[str, str, str, str]:
+        """Validate optional request.perspective.team_id against workspace teams and resolve (ally_id, enemy_id, ally_name, enemy_name)."""
+        teams_by_id = {t["team_id"]: t["name"] for t in fixture.FIXTURE["teams"]}
+        default_ally_id = fixture.TEAM_IDS[0]
+        default_enemy_id = fixture.TEAM_IDS[1]
+        if request.perspective is not None and request.perspective.kind == "TEAM":
+            requested_tid = request.perspective.team_id or default_ally_id
+            if requested_tid not in teams_by_id:
+                raise domain.DomainError(
+                    "INVALID_PERSPECTIVE",
+                    f"Unknown team_id '{requested_tid}' for TEAM perspective.",
+                    422,
+                    "Specify a valid workspace team_id for TEAM perspective.",
+                )
+            ally_id = requested_tid
+            enemy_id = next((tid for tid in fixture.TEAM_IDS if tid != ally_id), default_enemy_id)
+            return ally_id, enemy_id, teams_by_id[ally_id], teams_by_id[enemy_id]
+        return default_ally_id, default_enemy_id, teams_by_id[default_ally_id], teams_by_id[default_enemy_id]
+
     def ask(
         self,
         state: dict[str, Any],
@@ -536,8 +667,7 @@ class StrategicAgentService:
                 )
             return self._stale_abstain_response(state, context, context_ref_obj, request)
 
-        ally_name = fixture.FIXTURE["teams"][0]["name"]
-        enemy_name = fixture.FIXTURE["teams"][1]["name"]
+        ally_team_id, enemy_team_id, ally_name, enemy_name = self._resolve_perspective(request)
         pool_basis, pool_basis_caveats = pool_basis_metadata(official_verified=False)
 
         intent, pre_abstain_reasons = classify_question(
@@ -557,6 +687,7 @@ class StrategicAgentService:
                 abstain_reasons=pre_abstain_reasons,
                 pool_basis=pool_basis,
                 pool_basis_caveats=pool_basis_caveats,
+                ally_team_id=ally_team_id,
                 ally_name=ally_name,
                 enemy_name=enemy_name,
             )
@@ -575,6 +706,7 @@ class StrategicAgentService:
                 abstain_reasons=pre_abstain_reasons,
                 pool_basis=pool_basis,
                 pool_basis_caveats=pool_basis_caveats,
+                ally_team_id=ally_team_id,
                 ally_name=ally_name,
                 enemy_name=enemy_name,
             )
@@ -596,6 +728,7 @@ class StrategicAgentService:
                 request=request,
                 pool_basis=pool_basis,
                 pool_basis_caveats=pool_basis_caveats,
+                ally_team_id=ally_team_id,
                 ally_name=ally_name,
                 enemy_name=enemy_name,
             )
@@ -607,6 +740,8 @@ class StrategicAgentService:
                 request=request,
                 pool_basis=pool_basis,
                 pool_basis_caveats=pool_basis_caveats,
+                ally_team_id=ally_team_id,
+                enemy_team_id=enemy_team_id,
                 ally_name=ally_name,
                 enemy_name=enemy_name,
             )
@@ -617,6 +752,7 @@ class StrategicAgentService:
             request=request,
             pool_basis=pool_basis,
             pool_basis_caveats=pool_basis_caveats,
+            ally_team_id=ally_team_id,
             ally_name=ally_name,
             enemy_name=enemy_name,
         )
@@ -640,6 +776,10 @@ class StrategicAgentService:
         verify_ctx: VerificationContext,
         invoke_rephraser: bool = True,
     ) -> dict[str, Any]:
+        # Defense-in-depth (F6): never invoke a language rephraser on any ABSTAIN_* refusal path.
+        if status.startswith("ABSTAIN_"):
+            invoke_rephraser = False
+
         evidence_ids: list[str] = []
         for citation in citations:
             if citation.evidence_id not in evidence_ids:
@@ -665,8 +805,8 @@ class StrategicAgentService:
                 intent=intent,
                 status=status,
                 template_summary=template_summary,
-                sections=sections,
-                citations=tuple(citations),
+                sections=sections.model_copy(deep=True),
+                citations=tuple(c.model_copy(deep=True) for c in citations),
                 pool_basis=pool_basis,
                 pool_basis_caveats=tuple(pool_basis_caveats),
                 serving_admission=SERVING_ADMISSION,
@@ -816,6 +956,7 @@ class StrategicAgentService:
         abstain_reasons: list[str],
         pool_basis: PoolBasis,
         pool_basis_caveats: list[str],
+        ally_team_id: str,
         ally_name: str,
         enemy_name: str,
     ) -> dict[str, Any]:
@@ -898,11 +1039,13 @@ class StrategicAgentService:
         elif "TEAM_VISION_UNKNOWN" in abstain_reasons:
             has_spatial_proxy = True
             has_team_vision_unknown = True
+            p_kind: Literal["TEAM", "OBSERVER"] = request.perspective.kind if request.perspective else "OBSERVER"
             monitor = self._plan_monitor.evaluate_workspace(
                 state,
                 as_of_seconds=request.as_of_seconds,
                 include_correction=request.include_correction,
-                perspective_kind=request.perspective.kind if request.perspective else "OBSERVER",
+                perspective_kind=p_kind,
+                perspective_team_id=ally_team_id if p_kind == "TEAM" else None,
             )
             ward_prereq = next(
                 (p for p in monitor["active_window"]["prerequisites"] if p["prerequisite_id"] == "ward_placement_vision"),
@@ -1034,7 +1177,7 @@ class StrategicAgentService:
             abstain_reason_codes=abstain_reasons,
             limitations=limitations,
             verify_ctx=verify_ctx,
-            invoke_rephraser=(intent != "PROMPT_INJECTION"),
+            invoke_rephraser=False,
         )
 
     def _answer_draft_branch(
@@ -1349,6 +1492,7 @@ class StrategicAgentService:
         request: AgentAskRequest,
         pool_basis: PoolBasis,
         pool_basis_caveats: list[str],
+        ally_team_id: str,
         ally_name: str,
         enemy_name: str,
     ) -> dict[str, Any]:
@@ -1360,6 +1504,7 @@ class StrategicAgentService:
             as_of_seconds=request.as_of_seconds,
             include_correction=request.include_correction,
             perspective_kind=perspective_kind,
+            perspective_team_id=ally_team_id if perspective_kind == "TEAM" else None,
         )
         win = monitor["active_window"]
         as_of_clock = _format_clock_seconds(monitor["as_of_seconds"])
@@ -1611,6 +1756,8 @@ class StrategicAgentService:
         request: AgentAskRequest,
         pool_basis: PoolBasis,
         pool_basis_caveats: list[str],
+        ally_team_id: str,
+        enemy_team_id: str,
         ally_name: str,
         enemy_name: str,
     ) -> dict[str, Any]:
@@ -1661,8 +1808,8 @@ class StrategicAgentService:
             target_team_id = attached[0]["team_id"]
         else:
             available_ids = {t["team_id"] for t in teams_resp["teams"]}
-            if fixture.TEAM_IDS[1] in available_ids:
-                target_team_id = fixture.TEAM_IDS[1]
+            if enemy_team_id in available_ids:
+                target_team_id = enemy_team_id
             elif teams_resp["teams"]:
                 target_team_id = teams_resp["teams"][0]["team_id"]
 
@@ -1765,6 +1912,7 @@ class StrategicAgentService:
                 abstain_reasons=["SCOUTING_DATA_UNAVAILABLE"],
                 pool_basis=pool_basis,
                 pool_basis_caveats=pool_basis_caveats,
+                ally_team_id=ally_team_id,
                 ally_name=ally_name,
                 enemy_name=enemy_name,
             )
@@ -1826,18 +1974,26 @@ class StrategicAgentService:
                 "with TEAM_VISION_UNKNOWN, and immaterial observations do not alter active plan intent."
             ),
         )
+        scouting_perspective_kind: Literal["TEAM", "OBSERVER"] = (
+            request.perspective.kind if request.perspective is not None else "OBSERVER"
+        )
+        embargo_hours = profile["embargo_hours"] if profile else 24
         verify_ctx = VerificationContext(
             pool_basis=pool_basis,
             pool_basis_caveats=tuple(pool_basis_caveats),
             has_spatial_proxy=has_spatial_proxy,
             has_team_vision_unknown=has_spatial_proxy,
             serving_admission=SERVING_ADMISSION,
-            perspective_kind="OBSERVER",
-            redacted_observer_fields=(),
+            perspective_kind=scouting_perspective_kind,
+            redacted_observer_fields=(
+                ("enemy_player_positions", "enemy_control_ward_purchases", "enemy_ultimate_casts", "enemy_gold_economy")
+                if scouting_perspective_kind == "TEAM"
+                else ()
+            ),
             ally_team_name=ally_name,
             enemy_team_name=enemy_name,
             action_basis=action_basis,
-            allowed_extra_numbers=(str(len(attached)), "24"),
+            allowed_extra_numbers=(str(len(attached)), str(embargo_hours), f"+{embargo_hours}"),
         )
         limitations = [
             "Scouting profiles are descriptive AS_KNOWN_THEN (+24 h embargo) summaries, not causal forecasts (MODEL_NOT_ADMITTED).",
@@ -1870,9 +2026,13 @@ class StrategicAgentService:
         request: AgentAskRequest,
         pool_basis: PoolBasis,
         pool_basis_caveats: list[str],
+        ally_team_id: str,
         ally_name: str,
         enemy_name: str,
     ) -> dict[str, Any]:
+        perspective_kind: Literal["TEAM", "OBSERVER"] = (
+            request.perspective.kind if request.perspective is not None else "OBSERVER"
+        )
         review = state.get("review")
         review_adapt = state.get("review_adaptation")
         carried_adapt = state.get("carried_adaptation")
@@ -1912,7 +2072,7 @@ class StrategicAgentService:
                 has_spatial_proxy=False,
                 has_team_vision_unknown=False,
                 serving_admission=SERVING_ADMISSION,
-                perspective_kind="TEAM",
+                perspective_kind=perspective_kind,
                 redacted_observer_fields=(),
                 ally_team_name=ally_name,
                 enemy_team_name=enemy_name,
@@ -1933,10 +2093,12 @@ class StrategicAgentService:
                 abstain_reason_codes=["NO_CONFIRMED_REVIEW_YET"],
                 limitations=["No confirmed map review or adaptation exists in this workspace yet."],
                 verify_ctx=verify_ctx,
+                invoke_rephraser=False,
             )
 
         citations: list[AgentCitation] = []
         has_spatial_proxy = False
+        redacted_fields: list[str] = []
 
         if review:
             winner_name = next(
@@ -2023,7 +2185,13 @@ class StrategicAgentService:
                 )
 
             # Attach the linked monitor mark's original AS_KNOWN_THEN evidence and separate later correction if present.
-            monitor = self._plan_monitor.evaluate_workspace(state, include_correction=True)
+            monitor = self._plan_monitor.evaluate_workspace(
+                state,
+                include_correction=True,
+                perspective_kind=perspective_kind,
+                perspective_team_id=ally_team_id if perspective_kind == "TEAM" else None,
+            )
+            redacted_fields = list(monitor["redacted_observer_fields"])
             linked_mark = next((m for m in monitor["marks"] if m["mark_id"] == active_adapt["mark_id"]), None)
             if linked_mark and linked_mark.get("later_correction"):
                 corr = linked_mark["later_correction"]
@@ -2139,14 +2307,21 @@ class StrategicAgentService:
             alternative=alternative,
             unknowns_and_limitations=unknowns,
         )
+        if perspective_kind == "TEAM" and not redacted_fields:
+            redacted_fields = [
+                "enemy_player_positions",
+                "enemy_control_ward_purchases",
+                "enemy_ultimate_casts",
+                "enemy_gold_economy",
+            ]
         verify_ctx = VerificationContext(
             pool_basis=pool_basis,
             pool_basis_caveats=tuple(pool_basis_caveats),
             has_spatial_proxy=has_spatial_proxy,
             has_team_vision_unknown=has_spatial_proxy,
             serving_admission=SERVING_ADMISSION,
-            perspective_kind="OBSERVER",
-            redacted_observer_fields=(),
+            perspective_kind=perspective_kind,
+            redacted_observer_fields=tuple(redacted_fields),
             ally_team_name=ally_name,
             enemy_team_name=enemy_name,
             action_basis=action_basis,

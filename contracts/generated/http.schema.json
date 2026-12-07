@@ -4694,14 +4694,30 @@
       "additionalProperties": false,
       "properties": {
         "allied_pit_count": {
-          "minimum": 0,
-          "title": "Allied Pit Count",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Allied Pit Count"
         },
         "allied_river_count": {
-          "minimum": 0,
-          "title": "Allied River Count",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Allied River Count"
         },
         "control_wards_purchased": {
           "minimum": 0,
@@ -4825,8 +4841,6 @@
       "required": [
         "seconds",
         "window_status",
-        "allied_river_count",
-        "allied_pit_count",
         "control_wards_purchased",
         "ultimate_casts_observed",
         "evidence_basis",

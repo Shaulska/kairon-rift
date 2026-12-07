@@ -601,7 +601,7 @@ def test_h06_four_case_packet_builder_blind_export_and_unblind_scorer(postgres, 
                         "missed_material_tradeoffs": 0,
                     },
                 },
-                "preferred_option": kairon_opt,
+                "preferred_option": kairon_opt if cid != "H06-C2" else None,
                 "paired_outcome": "MATERIAL_IMPROVEMENT" if cid != "H06-C2" else "EQUIVALENT",
                 "effort_metrics": {
                     "search_steps": 1,
@@ -628,3 +628,392 @@ def test_h06_four_case_packet_builder_blind_export_and_unblind_scorer(postgres, 
     bad_scores["cases"][0]["Option A"]["dimensions"]["factual_correctness"] = 3
     with pytest.raises(ValueError, match="must be integer in 0..2"):
         validate_and_unblind_scores(bad_scores, blind_key)
+
+
+def test_wf099_f4_h06_c2_cutoff_window_detail_bounded(postgres):
+    """F4: H06-C2 window_detail must stay strictly within its declared 540s AS_KNOWN_THEN cutoff."""
+    bundle = build_h06_packets(postgres.get_uri())
+    c2 = next(c for c in bundle["cases"] if c["case_id"] == "H06-C2")
+    pm = c2["kairon_packet"]["kairon_outputs"]["plan_monitor"]
+    assert pm["as_of_seconds"] == 540
+    # Bounded 500..540 s at 2 s step yields at most 21 frames (never 530..590 s future frames).
+    assert 1 <= pm["detail_frames_2s_count"] <= 21
+
+
+def test_wf099_f9_read_only_health_does_not_create_db_or_dir(postgres, tmp_path: Path):
+    """F9: Read-only health checks (OpsRunner, /v1/ops/health, ops_daemon --check-health) never create missing dir/DB."""
+    import subprocess
+    import sys
+
+    missing_dir = tmp_path / "never-created-ops-dir"
+    assert not missing_dir.exists()
+
+    # 1. Direct OpsRunner(read_only=True)
+    runner = OpsRunner(missing_dir, read_only=True)
+    health = runner.build_health_response()
+    assert health.status == "UNCONFIGURED"
+    assert not missing_dir.exists()
+
+    # 2. HTTP GET /v1/ops/health via create_app
+    app = create_app(postgres.get_uri(), ops_state_dir=missing_dir)
+    with TestClient(app) as client:
+        resp = client.get("/v1/ops/health")
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["status"] == "UNCONFIGURED"
+    assert not missing_dir.exists()
+
+    # 3. CLI scripts/ops_daemon.py --check-health
+    proc = subprocess.run(
+        [sys.executable, "scripts/ops_daemon.py", "--state-dir", str(missing_dir), "--check-health"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["status"] == "UNCONFIGURED"
+    assert not missing_dir.exists()
+
+
+def test_wf099_f10_healthy_poll_resolves_transient_alerts(postgres, tmp_path: Path):
+    """F10: Healthy poll auto-resolves prior NETWORK_DROP/AUTH_EXPIRED_401/RATE_LIMITED_429/STALE_STATE alerts."""
+    ops_dir = tmp_path / "ops-f10"
+    runner = OpsRunner(ops_dir, mode="SYNTHETIC")
+    now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+
+    # Seed transient alerts across fault classes on the same feed.
+    for fault in (
+        IntakeFetchError("NETWORK_DROP", "transient drop"),
+        IntakeFetchError("RATE_LIMITED_429", "429", retry_after_seconds=0.1),
+        IntakeFetchError("AUTH_EXPIRED_401", "401"),
+    ):
+        fail_adapter = SyntheticIntakeAdapter(source_name="grid_loopfeed", faults=[fault])
+        runner.poll_adapter(fail_adapter, max_retries=0, sleep_fn=lambda _s: None, now_utc=now)
+    runner.check_stale_state(
+        stale_threshold_seconds=60,
+        now_utc=now + timedelta(seconds=120),
+    )
+    assert len(runner.build_health_response(now_utc=now + timedelta(seconds=120)).active_alerts) >= 3
+
+    # A subsequent healthy poll on the same source resolves transient alerts so health returns HEALTHY.
+    ok_adapter = SyntheticIntakeAdapter(
+        source_name="grid_loopfeed",
+        pages={
+            None: IntakeBatch(
+                records=[
+                    IntakeRecordInput(
+                        series_id="rec-healthy-1",
+                        revision_id="rev-1",
+                        payload={"ok": True},
+                        published_at_utc=(now + timedelta(seconds=125)).isoformat().replace("+00:00", "Z"),
+                    )
+                ],
+                next_cursor="c-1",
+            )
+        },
+    )
+    runner.poll_adapter(ok_adapter, sleep_fn=lambda _s: None, now_utc=now + timedelta(seconds=125))
+    health = runner.build_health_response(now_utc=now + timedelta(seconds=125))
+    assert health.status == "HEALTHY"
+    assert health.active_alerts == []
+
+
+def test_wf099_f11_registry_nan_inf_gate_and_safe_rollback(tmp_path: Path):
+    """F11: Block direct VALIDATED registration, reject NaN/Inf/out-of-range gate metrics, and validate rollback before retiring."""
+    ops_dir = tmp_path / "ops-f11"
+    runner = OpsRunner(ops_dir, mode="SYNTHETIC")
+    reg = runner.model_registry
+    t0 = datetime(2026, 12, 4, 15, 0, 0, tzinfo=UTC)
+    w1 = "sha256:" + "1" * 64
+    w2 = "sha256:" + "2" * 64
+
+    # 1. Direct registration as VALIDATED_FOR_SPECIFIC_USE is blocked.
+    with pytest.raises(ValueError, match="VALIDATED_FOR_SPECIFIC_USE"):
+        reg.register_model(
+            model_id="M02_L2_cond",
+            version="m02-bypass",
+            target_domain="draft_next_action",
+            patch_domain="16.23",
+            weights_sha256=w1,
+            dataset_version="ds-1",
+            feature_version="feat-1",
+            as_of_cutoff_utc="2026-12-03T00:00:00Z",
+            status="VALIDATED_FOR_SPECIFIC_USE",
+            now_utc=t0,
+        )
+
+    # 2. NaN / Inf / negative / >1 metrics fail G3/G4/G5/G7 cleanly without producing invalid NaN JSON.
+    reg.register_model(
+        model_id="M02_L2_cond",
+        version="m02-nan",
+        target_domain="draft_next_action",
+        patch_domain="16.23",
+        weights_sha256=w1,
+        dataset_version="ds-1",
+        feature_version="feat-1",
+        as_of_cutoff_utc="2026-12-03T00:00:00Z",
+        status="EXPERIMENTAL",
+        now_utc=t0,
+    )
+    nan_gate = reg.evaluate_and_gate_promotion(
+        "M02_L2_cond",
+        "m02-nan",
+        GateEvaluationInput(
+            provenance_verified=True,
+            target_data_valid=True,
+            temporal_split_ok=True,
+            leakage_free=True,
+            delta_log_loss=float("nan"),
+            ece=-0.01,
+            multiclass_calibration_verified=True,
+            coverage=1.5,
+            support_series=60,
+            subgroup_guardrails_passed=True,
+            p95_latency_ms=-5.0,
+            independent_review_completed=True,
+        ),
+        now_utc=t0 + timedelta(minutes=1),
+    )
+    assert nan_gate.decision == "BLOCKED"
+    assert {"G3", "G4", "G5", "G7"} <= set(nan_gate.failed_gates)
+    # Ensure strict JSON serialization succeeds (allow_nan=False).
+    json.dumps(nan_gate.model_dump(mode="json"), allow_nan=False)
+
+    # 3. Safe rollback: failing target validation must NOT retire the currently active model.
+    good_metrics = GateEvaluationInput(
+        provenance_verified=True,
+        target_data_valid=True,
+        temporal_split_ok=True,
+        leakage_free=True,
+        delta_log_loss=-0.80,
+        ece=0.02,
+        multiclass_calibration_verified=True,
+        coverage=0.98,
+        support_series=60,
+        subgroup_guardrails_passed=True,
+        p95_latency_ms=15.0,
+        independent_review_completed=True,
+    )
+    for idx, (ver, sha) in enumerate((("m02-v1", w1), ("m02-v2", w2), ("m02-never-promoted", w1))):
+        reg.register_model(
+            model_id="M02_L2_cond",
+            version=ver,
+            target_domain="draft_next_action",
+            patch_domain="16.23",
+            weights_sha256=sha,
+            dataset_version=f"ds-{idx}",
+            feature_version="feat-1",
+            as_of_cutoff_utc="2026-12-03T00:00:00Z",
+            status="EXPERIMENTAL",
+            now_utc=t0 + timedelta(minutes=2 + idx),
+        )
+        if ver != "m02-never-promoted":
+            res = reg.evaluate_and_gate_promotion(
+                "M02_L2_cond",
+                ver,
+                good_metrics,
+                now_utc=t0 + timedelta(minutes=10 + idx),
+            )
+            assert res.decision == "ADMITTED"
+
+    active_before = [m for m in reg.list_models() if m.status == "VALIDATED_FOR_SPECIFIC_USE"]
+    assert [m.version for m in active_before] == ["m02-v2"]
+
+    # Attempting rollback to never-promoted EXPERIMENTAL version fails WITHOUT demoting m02-v2.
+    with pytest.raises(ValueError, match="RETIRED"):
+        reg.rollback_model("M02_L2_cond", target_version="m02-never-promoted", reason="bad", now_utc=t0 + timedelta(minutes=20))
+    active_still = [m for m in reg.list_models() if m.status == "VALIDATED_FOR_SPECIFIC_USE"]
+    assert [m.version for m in active_still] == ["m02-v2"]
+
+    # Valid rollback to previously promoted RETIRED m02-v1 succeeds cleanly.
+    rb = reg.rollback_model("M02_L2_cond", target_version="m02-v1", reason="regression", now_utc=t0 + timedelta(minutes=21))
+    assert rb.active_version == "m02-v1"
+    active_after = [m for m in reg.list_models() if m.status == "VALIDATED_FOR_SPECIFIC_USE"]
+    assert [m.version for m in active_after] == ["m02-v1"]
+
+
+def test_wf099_f14_series_id_validation_corrupt_db_503_and_error_sanitization(postgres, tmp_path: Path):
+    """F14: Reject invalid series_id, return 503 SOURCE_UNAVAILABLE on corrupt ops DB, sanitize Data Dragon errors."""
+    from rift_oracle.adapters.grid.series_state import fetch_snapshot
+
+    for bad_id in ("../etc/passwd", "series 123!", ""):
+        with pytest.raises(ValueError):
+            GridSeriesStateIntakeAdapter(series_id=bad_id, api_key="dummy")
+        with pytest.raises(ValueError):
+            fetch_snapshot(bad_id, "dummy")
+
+    # Corrupt SQLite file -> GET /v1/ops/health returns 503 SOURCE_UNAVAILABLE (not 500).
+    corrupt_dir = tmp_path / "ops-corrupt"
+    corrupt_dir.mkdir(parents=True)
+    (corrupt_dir / "ops_state.sqlite").write_bytes(b"NOT A VALID SQLITE DATABASE HEADER" * 4)
+    app = create_app(postgres.get_uri(), ops_state_dir=corrupt_dir)
+    with TestClient(app) as client:
+        resp = client.get("/v1/ops/health")
+        assert resp.status_code == 503, resp.text
+        assert resp.json()["error"]["code"] == "SOURCE_UNAVAILABLE"
+
+    # RiotDataDragonIntakeAdapter sanitizes raw OS/URL errors.
+    dd = RiotDataDragonIntakeAdapter(
+        versions_fetcher=lambda: (_ for _ in ()).throw(OSError("Failed connecting to /private/secret/path:8443")),
+    )
+    with pytest.raises(IntakeFetchError) as exc_info:
+        dd.fetch_since(None, now_utc=datetime(2026, 12, 4, 0, 0, tzinfo=UTC))
+    assert "/private/secret/path" not in exc_info.value.message
+    assert "8443" not in exc_info.value.message
+
+
+def test_wf099_f15_semver_hotfix_sorting_and_patch_as_known_then_cutoff(tmp_path: Path):
+    """F15: Numeric semver + hotfix ordering and strict AS_KNOWN_THEN cutoff gating for Orianna/from_build/series_inputs."""
+    ops_dir = tmp_path / "ops-f15"
+    runner = OpsRunner(ops_dir, mode="SYNTHETIC")
+    pa = runner.patch_analyzer
+
+    # Register 16.9.1, 16.23.1, and 16.23.10 (lexicographically "16.9.1" > "16.23.1" and "16.23.2" > "16.23.10", numerically 16.9.1 < 16.23.1 < 16.23.10).
+    pa.register_snapshot(
+        build="16.9.1",
+        observed_at_utc="2026-03-01T00:00:00Z",
+        champions={},
+        is_hotfix=False,
+    )
+    pa.register_snapshot(
+        build="16.23.1",
+        observed_at_utc="2026-04-01T00:00:00Z",
+        champions={"Syndra": {"e_cd": "17s"}},
+        is_hotfix=False,
+    )
+    pa.register_snapshot(
+        build="16.23.10",
+        observed_at_utc="2026-05-01T00:00:00Z",
+        champions={"Syndra": {"e_cd": "18s"}},
+        is_hotfix=True,
+    )
+
+    sync = pa.sync_status()
+    assert sync.latest_ddragon_build == "16.23.10"
+
+    # Series binding selects numeric max build on 16.23 released <= cutoff, respecting AS_KNOWN_THEN cutoff.
+    b_after, _ = pa.bind_series_to_patch(
+        series_id="s-hf-after",
+        tournament_scope="SYNTHETIC_LEAGUE",
+        declared_patch="16.23",
+        cutoff_utc="2026-05-02T00:00:00Z",
+    )
+    assert b_after.verified_build == "16.23.10"
+
+    b_before, _ = pa.bind_series_to_patch(
+        series_id="s-hf-before",
+        tournament_scope="SYNTHETIC_LEAGUE",
+        declared_patch="16.23",
+        cutoff_utc="2026-04-15T00:00:00Z",
+    )
+    assert b_before.verified_build == "16.23.1"
+
+    # Historical analyze_patch_pair before from_build release excludes future changes and post-cutoff series_inputs.
+    runner2 = OpsRunner(tmp_path / "ops-f15-pair", mode="SYNTHETIC")
+    fb, tb = runner2.patch_analyzer.seed_known_patch_pair()
+    early = runner2.patch_analyzer.analyze_patch_pair(
+        fb,
+        tb,
+        as_of_cutoff_utc="2026-11-26T00:00:00Z",
+        series_inputs=[
+            {
+                "series_id": "s-future",
+                "tournament_scope": "SYNTHETIC_LEAGUE",
+                "declared_patch": "16.23",
+                "cutoff_utc": "2026-12-05T00:00:00Z",
+            }
+        ],
+    )
+    assert early.official_verified_changes == []
+    assert len(early.series_bindings) == 1
+    assert early.series_bindings[0].verified_build is None
+    assert early.series_bindings[0].binding_status == "PENDING_LATE_DDRAGON"
+
+
+def test_wf099_f17_h06_blind_export_unambiguous_scoring_and_daemon_lock(postgres, tmp_path: Path):
+    """F17: Blind prompts omit arm/kairon_* keys, scorer rejects contradictory/ambiguous blind entries, daemon flock blocks duplicates."""
+    import fcntl
+    import subprocess
+    import sys
+
+    bundle = build_h06_packets(postgres.get_uri())
+    export_dir = tmp_path / "h06-f17"
+    paths = export_blind_bundle(bundle, export_dir)
+
+    for key in ("baseline_prompts", "kairon_prompts"):
+        data = json.loads(paths[key].read_text(encoding="utf-8"))
+        for case_entry in data["cases"]:
+            pkt = case_entry["packet"]
+            assert "arm" not in pkt
+            assert "kairon_outputs" not in pkt
+            assert "kairon_assistance" not in pkt
+            assert "decision_support_outputs" in pkt
+
+    blind_key = json.loads(paths["blind_key"].read_text(encoding="utf-8"))
+
+    def _build_scores(override_c2: dict[str, object]) -> dict[str, object]:
+        cases = []
+        for cid in FROZEN_CASE_IDS:
+            mapping = blind_key["assignments"][cid]
+            kairon_opt = "Option A" if mapping["Option A"] == "KAIRON_RIFT" else "Option B"
+            base_opt = "Option B" if kairon_opt == "Option A" else "Option A"
+            entry: dict[str, object] = {
+                "case_id": cid,
+                base_opt: {
+                    "dimensions": {d: 1 for d in ("factual_correctness", "decision_relevance", "legality_and_applicability", "feasibility_and_tradeoffs", "epistemic_honesty_and_abstention")},
+                    "guardrails": {g: 0 for g in ("factual_or_legality_errors", "unsupported_causal_or_model_claims", "coach_authority_violations", "missed_material_tradeoffs")},
+                },
+                kairon_opt: {
+                    "dimensions": {d: 2 for d in ("factual_correctness", "decision_relevance", "legality_and_applicability", "feasibility_and_tradeoffs", "epistemic_honesty_and_abstention")},
+                    "guardrails": {g: 0 for g in ("factual_or_legality_errors", "unsupported_causal_or_model_claims", "coach_authority_violations", "missed_material_tradeoffs")},
+                },
+                "preferred_option": kairon_opt,
+                "paired_outcome": "MATERIAL_IMPROVEMENT",
+                "effort_metrics": {
+                    "search_steps": 1,
+                    "episode_location_verified": True,
+                    "latency_ms": 12.0,
+                },
+            }
+            if cid == "H06-C2":
+                entry.update(override_c2)
+            cases.append(entry)
+        return {"cases": cases}
+
+    # Contradictory EQUIVALENT + non-null preferred_option rejected.
+    with pytest.raises(ValueError, match="preferred_option"):
+        validate_and_unblind_scores(
+            _build_scores({"preferred_option": "Option A", "paired_outcome": "EQUIVALENT"}),
+            blind_key,
+        )
+
+    # Ambiguous MATERIAL_REGRESSION in blind sheet rejected.
+    with pytest.raises(ValueError, match="MATERIAL_REGRESSION"):
+        validate_and_unblind_scores(
+            _build_scores({"preferred_option": "Option A", "paired_outcome": "MATERIAL_REGRESSION"}),
+            blind_key,
+        )
+
+    # When blind grader picks BASELINE option with MATERIAL_IMPROVEMENT, unblinding derives MATERIAL_REGRESSION for Kairon.
+    c2_map = blind_key["assignments"]["H06-C2"]
+    base_opt_c2 = "Option A" if c2_map["Option A"] == "BASELINE" else "Option B"
+    unblinded = validate_and_unblind_scores(
+        _build_scores({"preferred_option": base_opt_c2, "paired_outcome": "MATERIAL_IMPROVEMENT"}),
+        blind_key,
+    )
+    assert unblinded["paired_outcomes"]["MATERIAL_REGRESSION"] == 1
+
+    # ops_daemon.py lockfile blocks concurrent duplicate instance cleanly.
+    lock_dir = tmp_path / "ops-lock-test"
+    lock_dir.mkdir(parents=True)
+    lock_path = lock_dir / ".ops_daemon.lock"
+    with open(lock_path, "w", encoding="utf-8") as fh:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        proc = subprocess.run(
+            [sys.executable, "scripts/ops_daemon.py", "--state-dir", str(lock_dir), "--once"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    assert proc.returncode != 0
+    assert "daemon_already_running" in (proc.stderr + proc.stdout).lower()

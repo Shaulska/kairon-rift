@@ -12,6 +12,7 @@ import base64
 from dataclasses import dataclass
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -40,6 +41,8 @@ LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "testserver"})
 LOOPBACK_ORIGIN_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 _SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+_SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_HOSTNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$")
 _VALID_ROLES = frozenset({"COACH", "ANALYST", "VIEWER"})
 
 ROLE_OPERATIONS: dict[StaffRole, tuple[str, ...]] = {
@@ -58,6 +61,7 @@ ROLE_OPERATIONS: dict[StaffRole, tuple[str, ...]] = {
         "map.review",
         "workspace.review_adapt",
         "workspace.next-map",
+        "workspace.retrospective_write",
     ),
     "ANALYST": (
         "workspace.read",
@@ -66,6 +70,7 @@ ROLE_OPERATIONS: dict[StaffRole, tuple[str, ...]] = {
         "workspace.assess",
         "workspace.attach_scouting",
         "workspace.review_adapt",
+        "workspace.retrospective_write",
     ),
     "VIEWER": (
         "workspace.read",
@@ -149,16 +154,56 @@ def _parse_csv_env(name: str) -> list[str]:
 
 
 def _normalize_host(raw: str) -> str:
+    if not isinstance(raw, str):
+        raise ValueError("Host entry must be a string.")
     host = raw.strip().lower()
     if not host or "*" in host:
         raise ValueError("Allowed hosts cannot be empty or contain wildcards.")
-    if "://" in host or "/" in host or " " in host:
-        raise ValueError(f"Invalid allowed host entry: {raw!r}")
-    # Allow IPv6 literals like ::1 or hostnames without ports.
-    parsed = urlparse("http://" + host).hostname
-    if not parsed:
-        raise ValueError(f"Invalid allowed host entry: {raw!r}")
-    return parsed.lower()
+    if any(ch.isspace() for ch in host) or any(ch in host for ch in ("@", "/", "\\", "?", "#")):
+        raise ValueError(f"Invalid host entry: {raw!r}")
+    if "://" in host:
+        raise ValueError(f"Invalid host entry: {raw!r}")
+
+    # Bracketed IPv6 literal with optional port: [::1] or [::1]:8000
+    if host.startswith("["):
+        closing = host.find("]")
+        if closing == -1:
+            raise ValueError(f"Malformed IPv6 host entry: {raw!r}")
+        addr_part = host[1:closing]
+        rest = host[closing + 1 :]
+        if rest:
+            if not rest.startswith(":"):
+                raise ValueError(f"Malformed IPv6 host port: {raw!r}")
+            port_str = rest[1:]
+            if not port_str.isdigit() or not (1 <= int(port_str) <= 65535):
+                raise ValueError(f"Invalid host port: {raw!r}")
+        try:
+            return ipaddress.ip_address(addr_part).compressed
+        except ValueError as exc:
+            raise ValueError(f"Invalid IPv6 host entry: {raw!r}") from exc
+
+    # Unbracketed IPv6 literal without port (e.g. ::1)
+    if host.count(":") >= 2:
+        try:
+            return ipaddress.ip_address(host).compressed
+        except ValueError as exc:
+            raise ValueError(f"Invalid IPv6 host entry: {raw!r}") from exc
+
+    # Hostname or IPv4 with optional :port
+    name_part = host
+    if ":" in host:
+        name_part, port_str = host.split(":", 1)
+        if not name_part or not port_str.isdigit() or not (1 <= int(port_str) <= 65535):
+            raise ValueError(f"Invalid host or port: {raw!r}")
+
+    try:
+        return ipaddress.ip_address(name_part).compressed
+    except ValueError:
+        pass
+
+    if not _HOSTNAME_RE.fullmatch(name_part):
+        raise ValueError(f"Invalid host entry: {raw!r}")
+    return name_part
 
 
 def _normalize_origin(raw: str) -> str:
@@ -188,6 +233,7 @@ class StaffAuthenticator:
         self.mode: AuthMode = mode
         self._token_entries: tuple[tuple[str, StaffPrincipal], ...] = accounts
         self._by_actor: dict[str, StaffPrincipal] = {principal.actor_id: principal for _, principal in accounts}
+        self._digest_by_actor: dict[str, str] = {principal.actor_id: digest for digest, principal in accounts}
         self._session_secret: bytes = session_secret if session_secret is not None else secrets.token_bytes(32)
         self.session_ttl_seconds: int = session_ttl_seconds
         self.cookie_secure: bool = cookie_secure
@@ -212,18 +258,27 @@ class StaffAuthenticator:
         for idx, entry in enumerate(raw_accounts):
             if not isinstance(entry, dict):
                 raise ValueError(f"Account entry {idx} must be an object.")
-            actor_id = str(entry.get("actor_id", "")).strip()
-            display_name = str(entry.get("display_name", "")).strip()
-            team_id = str(entry.get("team_id", "")).strip()
+            raw_actor = entry.get("actor_id")
+            raw_display = entry.get("display_name")
+            raw_team = entry.get("team_id")
             role = entry.get("role")
-            if not actor_id:
-                raise ValueError(f"Account entry {idx} is missing a non-empty actor_id.")
+            if not isinstance(raw_actor, str) or not raw_actor.strip():
+                raise ValueError(f"Account entry {idx} must define a non-empty string actor_id.")
+            actor_id = raw_actor.strip()
+            if not _SAFE_ID_RE.fullmatch(actor_id):
+                raise ValueError(f"Account entry {idx} has invalid actor_id format: {actor_id!r}")
             if actor_id in seen_actors:
                 raise ValueError(f"Duplicate actor_id in shared staff auth config: {actor_id}")
-            if not display_name:
-                raise ValueError(f"Account {actor_id} is missing a non-empty display_name.")
-            if not team_id:
-                raise ValueError(f"Account {actor_id} is missing a non-empty team_id.")
+            if not isinstance(raw_display, str) or not raw_display.strip():
+                raise ValueError(f"Account {actor_id} must define a non-empty string display_name.")
+            display_name = raw_display.strip()
+            if len(display_name) > 120 or any(ord(ch) < 32 for ch in display_name):
+                raise ValueError(f"Account {actor_id} has invalid display_name.")
+            if not isinstance(raw_team, str) or not raw_team.strip():
+                raise ValueError(f"Account {actor_id} must define a non-empty string team_id.")
+            team_id = raw_team.strip()
+            if not _SAFE_ID_RE.fullmatch(team_id):
+                raise ValueError(f"Account {actor_id} has invalid team_id format: {team_id!r}")
             if role not in _VALID_ROLES:
                 raise ValueError(f"Account {actor_id} has invalid role: {role!r}")
 
@@ -330,10 +385,12 @@ class StaffAuthenticator:
         return matched
 
     def issue_session_cookie(self, principal: StaffPrincipal) -> str:
+        token_fp = self._digest_by_actor.get(principal.actor_id, "")[:16]
         payload = {
             "actor_id": principal.actor_id,
             "team_id": principal.team_id,
             "role": principal.role,
+            "tfp": token_fp,
             "exp": int(time.time()) + self.session_ttl_seconds,
         }
         raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -342,19 +399,24 @@ class StaffAuthenticator:
         return f"{encoded}.{signature}"
 
     def verify_session_cookie(self, cookie_value: str | None) -> StaffPrincipal | None:
-        if self.mode != "SHARED_STAFF" or not cookie_value or "." not in cookie_value:
+        if self.mode != "SHARED_STAFF" or not isinstance(cookie_value, str) or not cookie_value or "." not in cookie_value:
             return None
         parts = cookie_value.split(".")
         if len(parts) != 2:
             return None
         encoded, signature = parts
-        expected = hmac.new(self._session_secret, encoded.encode("ascii"), hashlib.sha256).hexdigest()
+        try:
+            encoded_bytes = encoded.encode("ascii")
+            signature.encode("ascii")
+        except (UnicodeEncodeError, ValueError):
+            return None
+        expected = hmac.new(self._session_secret, encoded_bytes, hashlib.sha256).hexdigest()
         if not secrets.compare_digest(signature, expected):
             return None
         padding = "=" * (-len(encoded) % 4)
         try:
             payload = json.loads(base64.urlsafe_b64decode(encoded + padding).decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, TypeError):
             return None
         if not isinstance(payload, dict):
             return None
@@ -368,6 +430,10 @@ class StaffAuthenticator:
         if principal is None:
             return None
         if payload.get("team_id") != principal.team_id or payload.get("role") != principal.role:
+            return None
+        expected_fp = self._digest_by_actor.get(actor_id, "")[:16]
+        presented_fp = payload.get("tfp")
+        if not isinstance(presented_fp, str) or not expected_fp or not secrets.compare_digest(presented_fp, expected_fp):
             return None
         return principal
 
@@ -417,14 +483,22 @@ class StaffAuthenticator:
         """Validate peer/host/origin policy. Returns (ok, allowed_cors_origin)."""
         peer = request.client.host if request.client else None
         raw_host = request.headers.get("host", "")
-        host = (urlparse("http://" + raw_host).hostname or "").lower()
+        try:
+            host = _normalize_host(raw_host)
+        except ValueError:
+            return False, None
         origin = request.headers.get("origin")
 
         if self.mode == "LOCAL_LOOPBACK":
             if peer not in LOOPBACK_PEERS or host not in LOOPBACK_HOSTS:
                 return False, None
-            if origin and (urlparse(origin).hostname or "").lower() not in LOOPBACK_ORIGIN_HOSTS:
-                return False, None
+            if origin:
+                try:
+                    normalized_origin = _normalize_origin(origin)
+                except ValueError:
+                    return False, None
+                if (urlparse(normalized_origin).hostname or "").lower() not in LOOPBACK_ORIGIN_HOSTS:
+                    return False, None
             return True, None
 
         # SHARED_STAFF mode: enforce strict host and origin allowlists (no wildcards).
@@ -439,7 +513,7 @@ class StaffAuthenticator:
             return False, None
 
         parsed_origin = urlparse(normalized_origin)
-        same_origin = f"{request.url.scheme.lower()}://{raw_host.lower()}"
+        same_origin = f"{request.url.scheme.lower()}://{raw_host.strip().lower()}"
         if normalized_origin == same_origin:
             return True, None
         if normalized_origin in self.allowed_origins:

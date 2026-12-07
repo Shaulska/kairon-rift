@@ -198,7 +198,7 @@ curl -sS http://127.0.0.1:8000/v1/ops/health
 | `RATE_LIMITED_429` | Upstream returned HTTP 429; runner backed off and retried. | Increase `--poll-interval-seconds` if persistent; no manual backfill needed. |
 | `AUTH_EXPIRED_401` | Upstream rejected credentials (`401`/`403`) or env key missing. Feed marked `AUTH_BLOCKED`. | Rotate/re-provision `RIFT_GRID_OPEN_ACCESS_KEY` (see §6) and restart daemon; cursor is preserved. |
 | `NETWORK_DROP` | Transport socket/TLS drop during polling. | Runner retries automatically and resumes from persisted cursor once connectivity returns. |
-| `STALE_STATE` | Feed exceeded freshness threshold without a successful sync. | Inspect network/auth alerts and run `ops_daemon.py --once` to confirm catch-up. |
+| `STALE_STATE` | Feed exceeded freshness threshold without a successful sync. | Inspect network/auth alerts and run `ops_daemon.py --state-dir /var/lib/kairon-rift/ops --mode configured --once` to confirm catch-up. |
 | `QUARANTINED_INPUT` | Partial, schema-invalid, or unauthorized payload quarantined. | Inspect `intake_records` metadata in `ops_state.sqlite`; original SHA-256 is preserved without polluting admitted data. |
 | `UNKNOWN_TOURNAMENT_PATCH` | Competition patch missing or unverified for a series. | Keep binding pending until verified from official tournament evidence; never guess latest patch. |
 | `LATE_DATA_DRAGON_RELEASE` | Tournament patch has no Data Dragon build at cutoff. | Re-run catalog refresh once Riot publishes the build; prior cutoffs remain intact. |
@@ -212,7 +212,7 @@ curl -sS http://127.0.0.1:8000/v1/ops/health
 
 1. Store the new key in your OS secret store / `0o600` service environment file.
 2. Restart `scripts/ops_daemon.py` and `scripts/dev.py` (when `--grid-series-id` is active).
-3. Run `scripts/ops_daemon.py --once` and confirm `GET /v1/ops/health` shows the GRID feed returning to `HEALTHY` with no new `AUTH_EXPIRED_401` alerts.
+3. Run `uv run python scripts/ops_daemon.py --state-dir /var/lib/kairon-rift/ops --mode configured --once` and confirm `GET /v1/ops/health` shows the GRID feed returning to `HEALTHY` with no new `AUTH_EXPIRED_401` alerts.
 
 ### 6.2 Rotating `SHARED_STAFF` Staff Tokens & `session_secret`
 
@@ -228,9 +228,10 @@ Run these commands from the repository root. This procedure is verified end-to-e
 
 ### 7.1 Backup (`pg_dump --format=custom`)
 
-While the managed instance (or external PostgreSQL) is running, export a consistent custom-format archive (`0o600` permissions, password passed via `PGPASSWORD` environment variable rather than CLI args):
+While the managed instance (or external PostgreSQL) is running, export a consistent custom-format archive (`umask 077` so the dump is created with `0o600` permissions from birth, password passed via `PGPASSWORD` environment variable rather than CLI args):
 
 ```bash
+umask 077
 uv run python - <<'PY'
 import json
 import os
@@ -238,6 +239,7 @@ import subprocess
 from pathlib import Path
 from scripts.local_postgres import LocalPostgres
 
+os.umask(0o077)
 pg_dump = LocalPostgres._binary("pg_dump")
 cfg = json.loads(Path(".local/pg-primary/connection.json").read_text(encoding="utf-8"))
 backup_file = Path(".local/kairon-backup.dump")

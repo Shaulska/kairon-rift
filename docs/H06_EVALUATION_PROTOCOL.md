@@ -16,7 +16,7 @@
 ### Paired Arms (Identical Cutoff & Admissible Data)
 
 1. **`BASELINE`:** Raw permitted context and cutoff (completed map history, legal pool, ruleset, replay facts, explicit perspective and model-admission limits) with **zero** Kairon Rift scouting, draft-range, plan-monitor, review-adaptation, or strategic-agent outputs.
-2. **`KAIRON_RIFT`:** Identical raw context and cutoff, augmented with live grounded outputs from Kairon Rift's read-only API surfaces (`GET /v1/scouting/profile`, `GET /v1/workspaces/{id}/draft-range`, `GET /v1/workspaces/{id}/monitor`, `GET /v1/workspaces/{id}/monitor/window-detail`, `POST /v1/workspaces/{id}/review/adapt`, and `POST /v1/workspaces/{id}/agent/ask`).
+2. **`KAIRON_RIFT`:** Identical raw context and cutoff, augmented with live grounded outputs from Kairon Rift's read-only analytical API surfaces (`GET /v1/scouting/profile`, `GET /v1/workspaces/{id}/draft-range`, `GET /v1/workspaces/{id}/monitor`, `GET /v1/workspaces/{id}/monitor/window-detail`, and `POST /v1/workspaces/{id}/agent/ask`) plus the non-activating, state-proposing adaptation endpoint (`POST /v1/workspaces/{id}/review/adapt`, which persists a `PROPOSED` Map 2 diff without activating coach intent).
 
 ### Blinding & Separation
 

@@ -69,6 +69,8 @@ def parse_snapshot(body: bytes, series_id: str) -> DelayedSeriesSnapshot:
 
 
 def fetch_snapshot(series_id: str, api_key: str) -> DelayedSeriesSnapshot:
+    if not isinstance(series_id, str) or not SERIES_ID.fullmatch(series_id):
+        raise ValueError("A numeric GRID series ID is required.")
     query = f'''query {{
       seriesState(id: "{series_id}") {{
         id started finished teams {{ id name score kills }} games {{ id }}

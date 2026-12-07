@@ -344,7 +344,13 @@ export default function App() {
       setAuth((prev) =>
         prev
           ? { ...prev, authenticated: false, principal: null, allowed_operations: [] }
-          : prev,
+          : {
+              schema_version: "1.0",
+              auth_mode: "SHARED_STAFF",
+              authenticated: false,
+              principal: null,
+              allowed_operations: [],
+            },
       );
       setAuthError(failure.message);
       setNotice(null);
@@ -446,12 +452,17 @@ export default function App() {
       try {
         const incoming = await api.load(id);
         const current = stateRef.current;
+        const recKey = (snap: WorkspaceSnapshot) =>
+          snap.recommendations
+            .map((r) => `${r.recommendation_id}:${r.lifecycle}:${r.coach_response}:${r.latest_response_id ?? ""}`)
+            .join("|");
         if (
           force ||
           !current ||
           incoming.workspace_id !== current.workspace_id ||
           incoming.context.state_version > current.context.state_version ||
-          incoming.context_ref.context_hash !== current.context_ref.context_hash
+          incoming.context_ref.context_hash !== current.context_ref.context_hash ||
+          recKey(incoming) !== recKey(current)
         ) {
           accept(incoming);
         } else {
@@ -549,6 +560,8 @@ export default function App() {
       setState(null);
       setNotice(null);
       setChoosingScenario(false);
+      setPendingCreate(null);
+      writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
       writeStorage("localStorage", STORAGE_KEY, "");
       setAuth(status);
     } catch (error) {
@@ -1147,6 +1160,7 @@ export default function App() {
                         )
                       }
                       onStrategy={() => setView("strategy")}
+                      onAuthError={report}
                     />
                   )}
                   {view === "strategy" && (
@@ -1267,6 +1281,7 @@ export default function App() {
                           { response, expected_response_id: recommendation.latest_response_id ?? null },
                         )
                       }
+                      onAuthError={report}
                     />
                   )}
                   {view === "review" && (
@@ -1314,6 +1329,7 @@ export default function App() {
                         )
                       }
                       onCreate={() => setChoosingScenario(true)}
+                      onAuthError={report}
                     />
                   )}
                   <StrategicAgentPanel
@@ -1322,6 +1338,7 @@ export default function App() {
                     expanded={agentOpen}
                     onToggleExpanded={() => setAgentOpen((open) => !open)}
                     inputRef={agentInputRef}
+                    onAuthError={report}
                   />
                 </div>
 
@@ -1551,6 +1568,7 @@ function ReplayPanel({
   onReview,
   onPlan,
   onResponse,
+  onAuthError,
 }: {
   state: WorkspaceSnapshot;
   disabled: boolean;
@@ -1563,6 +1581,7 @@ function ReplayPanel({
   onReview: () => void;
   onPlan: () => void;
   onResponse: (recommendation: WorkspaceSnapshot["recommendations"][number], response: string) => void;
+  onAuthError?: (error: unknown) => void;
 }) {
   const replay = state.replay;
   if (!replay)
@@ -1767,7 +1786,7 @@ function ReplayPanel({
         </div>
       </section>
 
-      <PlanMonitorPanel state={state} mode="replay" disabled={disabled} />
+      <PlanMonitorPanel state={state} mode="replay" disabled={disabled} onAuthError={onAuthError} />
 
       <section className="panel recommendations-panel">
         <div className="panel-heading">
@@ -1991,6 +2010,7 @@ function ReviewPanel({
   onActivatePlan,
   onNext,
   onCreate,
+  onAuthError,
 }: {
   state: WorkspaceSnapshot;
   disabled: boolean;
@@ -2006,6 +2026,7 @@ function ReviewPanel({
   onNext: (reserve?: string) => void;
   onDraft: () => void;
   onCreate: () => void;
+  onAuthError?: (error: unknown) => void;
 }) {
   const comparison = state.revision_comparison;
   const [reserve, setReserve] = useState(comparison?.proposed_intent.flexible_pick ?? "");
@@ -2117,6 +2138,7 @@ function ReviewPanel({
           canActivatePlan={canActivatePlan}
           onAdaptReview={onAdaptReview}
           onActivatePlan={onActivatePlan}
+          onAuthError={onAuthError}
         />
         <div className="review-next">
           <div>

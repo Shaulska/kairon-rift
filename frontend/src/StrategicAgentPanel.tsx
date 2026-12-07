@@ -134,7 +134,7 @@ function statusBadge(status: AgentAnswerResponse["status"]): { label: string; to
 
 function verificationBadge(mode: AgentAnswerResponse["verification"]["language_mode"]): string {
   if (mode === "REPHRASED_VERIFIED") return "Verified rephrase";
-  if (mode === "DETERMINISTIC_FALLBACK") return "Verified fallback";
+  if (mode === "DETERMINISTIC_FALLBACK") return "Deterministic fallback (rephrase rejected)";
   return "Deterministic template";
 }
 
@@ -151,12 +151,14 @@ export default function StrategicAgentPanel({
   expanded,
   onToggleExpanded,
   inputRef,
+  onAuthError,
 }: {
   state: WorkspaceSnapshot;
   activeView: StageView;
   expanded: boolean;
   onToggleExpanded: () => void;
   inputRef?: RefObject<HTMLInputElement | null>;
+  onAuthError?: (error: unknown) => void;
 }) {
   const [question, setQuestion] = useState("");
   const [perspectiveKind, setPerspectiveKind] = useState<"OBSERVER" | "TEAM">("OBSERVER");
@@ -169,16 +171,30 @@ export default function StrategicAgentPanel({
 
   const abortRef = useRef<AbortController | null>(null);
   const lastWorkspaceIdRef = useRef<string>(state.workspace_id);
+  const answerPerspectiveRef = useRef<"OBSERVER" | "TEAM">("OBSERVER");
 
   useEffect(() => {
     if (lastWorkspaceIdRef.current !== state.workspace_id) {
       lastWorkspaceIdRef.current = state.workspace_id;
       abortRef.current?.abort();
+      abortRef.current = null;
+      setLoading(false);
       setAnswer(null);
       setError(null);
       setLastRequest(null);
     }
   }, [state.workspace_id]);
+
+  useEffect(() => {
+    if (perspectiveKind === "TEAM") {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      setLoading(false);
+      if (answerPerspectiveRef.current !== "TEAM") {
+        setAnswer(null);
+      }
+    }
+  }, [perspectiveKind]);
 
   useEffect(() => {
     return () => {
@@ -202,10 +218,17 @@ export default function StrategicAgentPanel({
     try {
       const response = await api.askAgent(state, payload, controller.signal);
       if (!controller.signal.aborted) {
+        answerPerspectiveRef.current = payload.perspective?.kind === "TEAM" ? "TEAM" : "OBSERVER";
         setAnswer(response);
       }
     } catch (err) {
       if (controller.signal.aborted) return;
+      if (
+        err instanceof ApiError &&
+        (err.status === 401 || (err.status === 403 && err.code === "FORBIDDEN_TEAM"))
+      ) {
+        onAuthError?.(err);
+      }
       if (err instanceof ApiError) {
         setError({
           message: err.message,
@@ -219,7 +242,7 @@ export default function StrategicAgentPanel({
         });
       }
     } finally {
-      if (!controller.signal.aborted) {
+      if (abortRef.current === controller) {
         setLoading(false);
       }
     }

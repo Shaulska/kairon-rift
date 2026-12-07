@@ -928,8 +928,8 @@ export type VisibilityBasis3 = 'TEAM_VISION_UNKNOWN' | 'OBSERVER_ONLY_REDACTED';
 export type Marks = MonitorEpisodeMark[];
 export type MaxSeconds = number;
 export type OverviewStepSeconds = 10;
-export type AlliedPitCount = number;
-export type AlliedRiverCount = number;
+export type AlliedPitCount = number | null;
+export type AlliedRiverCount = number | null;
 export type ControlWardsPurchased = number;
 export type DrakeAlive = boolean | null;
 export type DrakeRespawnSeconds = number | null;
@@ -2349,8 +2349,8 @@ export interface MonitorMarkEvidence {
   window_status: WindowStatus;
 }
 export interface MonitorOverviewBin {
-  allied_pit_count: AlliedPitCount;
-  allied_river_count: AlliedRiverCount;
+  allied_pit_count?: AlliedPitCount;
+  allied_river_count?: AlliedRiverCount;
   control_wards_purchased: ControlWardsPurchased;
   drake_alive?: DrakeAlive;
   drake_respawn_seconds?: DrakeRespawnSeconds;
