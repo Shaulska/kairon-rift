@@ -178,12 +178,14 @@ export function ScoutingPanel({
   canAttachScouting = true,
   onAttach,
   onStrategy,
+  onAuthError,
 }: {
   state: WorkspaceSnapshot;
   disabled: boolean;
   canAttachScouting?: boolean;
   onAttach: (finding: AttachedScoutingFinding) => void;
   onStrategy: () => void;
+  onAuthError?: (error: unknown) => void;
 }) {
   const [teamsData, setTeamsData] = useState<ScoutingTeamsResponse | null>(null);
   const [teamsError, setTeamsError] = useState<string | null>(null);
@@ -212,6 +214,12 @@ export function ScoutingPanel({
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
+        if (
+          error instanceof ApiError &&
+          (error.status === 401 || (error.status === 403 && error.code === "FORBIDDEN_TEAM"))
+        ) {
+          onAuthError?.(error);
+        }
         setTeamsError(
           error instanceof ApiError
             ? error.message
@@ -219,7 +227,7 @@ export function ScoutingPanel({
         );
       });
     return () => controller.abort();
-  }, [defaultAsOf, reloadNonce]);
+  }, [defaultAsOf, reloadNonce, onAuthError]);
 
   const effectiveAsOf =
     defaultAsOf && asOfDate === defaultAsOf.slice(0, 10)
@@ -247,6 +255,12 @@ export function ScoutingPanel({
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
+        if (
+          error instanceof ApiError &&
+          (error.status === 401 || (error.status === 403 && error.code === "FORBIDDEN_TEAM"))
+        ) {
+          onAuthError?.(error);
+        }
         setTeamsError(
           error instanceof ApiError
             ? error.message
@@ -254,7 +268,7 @@ export function ScoutingPanel({
         );
       });
     return () => controller.abort();
-  }, [effectiveAsOf, opponentTeamId, reloadNonce]);
+  }, [effectiveAsOf, opponentTeamId, reloadNonce, onAuthError]);
 
   const selectedTeam = teamsData?.teams.find((t) => t.team_id === teamId) ?? null;
 
@@ -279,6 +293,12 @@ export function ScoutingPanel({
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
+        if (
+          error instanceof ApiError &&
+          (error.status === 401 || (error.status === 403 && error.code === "FORBIDDEN_TEAM"))
+        ) {
+          onAuthError?.(error);
+        }
         setProfileError(
           error instanceof ApiError
             ? error.message
@@ -289,7 +309,7 @@ export function ScoutingPanel({
         if (!controller.signal.aborted) setLoadingProfile(false);
       });
     return () => controller.abort();
-  }, [teamId, effectiveAsOf, patch, reloadNonce]);
+  }, [teamId, effectiveAsOf, patch, reloadNonce, onAuthError]);
 
   const canAttach = canAttachScouting && (state.stage === "DRAFT" || state.stage === "PLAN");
   const attachedFindings = state.attached_scouting_findings ?? [];

@@ -22,15 +22,25 @@ class Store:
         with self.connect() as connection:
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS rift_observer_sessions (
-                    id TEXT PRIMARY KEY, admission TEXT NOT NULL, creation_key TEXT NOT NULL,
-                    UNIQUE (admission, creation_key)
+                    id TEXT PRIMARY KEY,
+                    admission TEXT NOT NULL,
+                    creation_key TEXT NOT NULL,
+                    owner_team_id TEXT,
+                    actor_id TEXT
                 );
+                ALTER TABLE rift_observer_sessions ADD COLUMN IF NOT EXISTS owner_team_id TEXT;
+                ALTER TABLE rift_observer_sessions ADD COLUMN IF NOT EXISTS actor_id TEXT;
+                ALTER TABLE rift_observer_sessions DROP CONSTRAINT IF EXISTS rift_observer_sessions_admission_creation_key_key;
+                CREATE UNIQUE INDEX IF NOT EXISTS rift_observer_sessions_team_creation
+                    ON rift_observer_sessions (admission, COALESCE(owner_team_id, ''), creation_key);
                 CREATE TABLE IF NOT EXISTS rift_observer_commands (
                     session_id TEXT NOT NULL REFERENCES rift_observer_sessions(id),
                     version INTEGER NOT NULL, generation INTEGER NOT NULL, cursor INTEGER NOT NULL,
                     command_key TEXT NOT NULL, request_hash TEXT NOT NULL,
+                    actor_id TEXT,
                     PRIMARY KEY (session_id, version), UNIQUE (session_id, command_key)
                 );
+                ALTER TABLE rift_observer_commands ADD COLUMN IF NOT EXISTS actor_id TEXT;
                 CREATE TABLE IF NOT EXISTS rift_workspaces (
                     workspace_id TEXT PRIMARY KEY,
                     state JSONB NOT NULL,
@@ -131,11 +141,12 @@ class Store:
         require_operation(principal, "workspace.create")
         request_hash = digest(body)
         owner_team_id = principal.team_id if principal.auth_mode == "SHARED_STAFF" else None
+        creation_scope = f"creation:{owner_team_id}" if owner_team_id else "creation"
         with self.connect() as connection:
             previous = self._lookup_command(
                 connection,
                 "workspace.create",
-                "creation",
+                creation_scope,
                 body["idempotency_key"],
                 request_hash,
                 actor_id=principal.actor_id,
@@ -153,7 +164,7 @@ class Store:
             self._save_command(
                 connection,
                 "workspace.create",
-                "creation",
+                creation_scope,
                 body["idempotency_key"],
                 request_hash,
                 response,
@@ -263,6 +274,18 @@ class Store:
                 raise DomainError("NOT_FOUND", "Workspace does not exist.", 404)
             require_team_access(principal, row[1])
             state = restore_open_replay(row[0])
+            if (
+                operation == "workspace.review_adapt"
+                and isinstance(state.get("review_adaptation"), dict)
+                and state["review_adaptation"].get("status") == "ACTIVATED"
+                and principal.role != "COACH"
+            ):
+                raise DomainError(
+                    "FORBIDDEN_ROLE",
+                    "Coach authority required to supersede an activated adaptation.",
+                    403,
+                    "Ask an authorized Coach on your team to revise an already-activated adaptation.",
+                )
             self._check_context(connection, state, body)
             TRANSITIONS[operation](state, target, body, actor_id=principal.actor_id)
             response = snapshot(state)

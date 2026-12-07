@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager, suppress
 import json
 import os
 from pathlib import Path
+import sqlite3
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
@@ -166,7 +167,7 @@ def create_app(
         if env_ops_dir:
             resolved_ops_dir = Path(env_ops_dir)
     active_ops_runner = ops_runner if ops_runner is not None else (
-        OpsRunner(resolved_ops_dir) if resolved_ops_dir is not None else None
+        OpsRunner(resolved_ops_dir, read_only=True) if resolved_ops_dir is not None else None
     )
 
     @asynccontextmanager
@@ -193,8 +194,8 @@ def create_app(
     app.state.ops_runner = active_ops_runner
     app.state.staff_auth = authenticator
     app.include_router(catalog_routes(catalog_path))
-    app.include_router(playback.routes())
-    app.include_router(observer_routes(store, scenario, unavailable_reason))
+    app.include_router(playback.routes(authenticator))
+    app.include_router(observer_routes(store, scenario, unavailable_reason, authenticator=authenticator))
 
     @app.get("/v1/auth/me", response_model=AuthStatusResponse)
     def auth_me(request: Request):
@@ -322,8 +323,23 @@ def create_app(
         principal = authenticator.require_principal(request)
         require_operation(principal, "workspace.read")
         if active_ops_runner is not None:
-            return active_ops_runner.build_health_response()
+            try:
+                return active_ops_runner.build_health_response()
+            except (sqlite3.Error, OSError) as exc:
+                raise DomainError(
+                    "SOURCE_UNAVAILABLE",
+                    "Operational state store is unavailable.",
+                    503,
+                    "Verify the ops state directory permissions and SQLite database integrity.",
+                ) from exc
         return default_unconfigured_ops_health()
+
+    def _with_cors(resp: Response, cors_origin: str | None) -> Response:
+        if cors_origin:
+            resp.headers["Access-Control-Allow-Origin"] = cors_origin
+            resp.headers["Access-Control-Allow-Credentials"] = "true"
+            resp.headers["Vary"] = "Origin"
+        return resp
 
     @app.middleware("http")
     async def local_and_json_guard(request: Request, call_next):
@@ -351,53 +367,54 @@ def create_app(
         path = request.url.path
         if authenticator.mode == "SHARED_STAFF" and path.startswith("/v1/") and path not in _PUBLIC_AUTH_PATHS:
             if authenticator.authenticate_request(request) is None:
-                resp = error_response(
-                    "UNAUTHENTICATED",
-                    "Authentication is required to access this shared workspace.",
-                    401,
-                    "Sign in with your authorized staff token or send an Authorization: Bearer header.",
+                return _with_cors(
+                    error_response(
+                        "UNAUTHENTICATED",
+                        "Authentication is required to access this shared workspace.",
+                        401,
+                        "Sign in with your authorized staff token or send an Authorization: Bearer header.",
+                    ),
+                    cors_origin,
                 )
-                if cors_origin:
-                    resp.headers["Access-Control-Allow-Origin"] = cors_origin
-                    resp.headers["Access-Control-Allow-Credentials"] = "true"
-                    resp.headers["Vary"] = "Origin"
-                return resp
 
         if request.method in ("POST", "PUT", "PATCH"):
             raw = await request.body()
-            allow_empty_logout = path == "/v1/auth/logout" and len(raw) == 0
-            if not allow_empty_logout:
-                if request.headers.get("content-type", "").split(";", 1)[0].strip() != "application/json":
-                    return error_response("INVALID_SCHEMA", "A JSON request body is required.", 422)
-                if len(raw) > 131072:
-                    return error_response("INVALID_SCHEMA", "The local command exceeds the supported size.", 422)
+            if request.headers.get("content-type", "").split(";", 1)[0].strip() != "application/json":
+                return _with_cors(
+                    error_response("INVALID_SCHEMA", "A JSON request body is required.", 422),
+                    cors_origin,
+                )
+            if len(raw) > 131072:
+                return _with_cors(
+                    error_response("INVALID_SCHEMA", "The local command exceeds the supported size.", 422),
+                    cors_origin,
+                )
 
-                def unique_pairs(pairs):
-                    value = {}
-                    for key, item in pairs:
-                        if key in value:
-                            raise ValueError("Duplicate JSON keys are not allowed.")
-                        value[key] = item
-                    return value
+            def unique_pairs(pairs):
+                value = {}
+                for key, item in pairs:
+                    if key in value:
+                        raise ValueError("Duplicate JSON keys are not allowed.")
+                    value[key] = item
+                return value
 
-                def reject_constant(value):
-                    raise ValueError("Non-finite JSON numbers are not allowed.")
+            def reject_constant(value):
+                raise ValueError("Non-finite JSON numbers are not allowed.")
 
-                try:
-                    json.loads(raw, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
-                except (ValueError, UnicodeDecodeError):
-                    return error_response(
+            try:
+                json.loads(raw, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
+            except (ValueError, UnicodeDecodeError):
+                return _with_cors(
+                    error_response(
                         "INVALID_SCHEMA",
                         "Malformed JSON, duplicate keys, or non-finite numbers are not accepted.",
                         422,
-                    )
+                    ),
+                    cors_origin,
+                )
 
         response = await call_next(request)
-        if cors_origin:
-            response.headers["Access-Control-Allow-Origin"] = cors_origin
-            response.headers["Access-Control-Allow-Credentials"] = "true"
-            response.headers["Vary"] = "Origin"
-        return response
+        return _with_cors(response, cors_origin)
 
     @app.exception_handler(DomainError)
     async def handle_domain(request: Request, exc: DomainError):

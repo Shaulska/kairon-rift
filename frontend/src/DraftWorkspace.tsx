@@ -718,6 +718,7 @@ export function DraftWorkspace({
             );
             if (match) choose(match);
           }}
+          onAuthError={onStale}
         />
       )}
     </div>

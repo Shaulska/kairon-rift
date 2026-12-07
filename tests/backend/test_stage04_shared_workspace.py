@@ -314,7 +314,7 @@ def test_shared_auth_bearer_cookie_and_host_origin_guards(pg_dsn: str) -> None:
         assert _err_code(evil_origin) == "POLICY_DENIED"
 
         # Logout clears cookie and returns unauthenticated status.
-        logout = client.post("/v1/auth/logout")
+        logout = client.post("/v1/auth/logout", json={})
         assert logout.status_code == 200
         assert logout.headers["cache-control"] == "no-store"
         assert logout.json()["authenticated"] is False
@@ -705,3 +705,304 @@ def test_per_actor_idempotency_namespace_and_concurrent_conflict_isolation(pg_ds
                 ).fetchall()
             ]
         assert versions == list(range(len(versions)))
+
+
+def test_wf099_f2_retrospective_and_replay_rbac_and_team_isolation(pg_dsn: str) -> None:
+    """F2: /v1/retrospective/sessions* and /v1/retrospective/replay* enforce auth, RBAC, and team isolation."""
+    from rift_oracle.adapters.grid.coaching import CoachingScenario
+    from rift_oracle.http_models import RetrospectiveFrame
+
+    frames = tuple(
+        RetrospectiveFrame(
+            map_number=1,
+            checkpoint=name,
+            file_line=i + 1,
+            clock_seconds=None,
+            phase="UNKNOWN",
+            teams=[],
+            draft=[],
+            previous_map_draft=[],
+            winner="Fictional winner" if name == "Map review" else None,
+        )
+        for i, name in enumerate(("Opening draft", "In game", "Map review"))
+    )
+    scenario = CoachingScenario("wf099-f2-rev", "b" * 64, frames)
+    tokens = _ephemeral_tokens()
+    app = create_app(pg_dsn, scenario=scenario, staff_auth=_shared_config(tokens))
+    h_coach_a = _bearer(tokens["coach_a"])
+    h_analyst_a = _bearer(tokens["analyst_a"])
+    h_viewer_a = _bearer(tokens["viewer_a"])
+    h_coach_b = _bearer(tokens["coach_b"])
+
+    with TestClient(app) as client:
+        # Unauthenticated calls fail with 401.
+        assert client.post("/v1/retrospective/sessions", json={"schema_version": "1.0", "idempotency_key": uuid4().hex}).status_code == 401
+        assert client.post("/v1/retrospective/replay", json={"source": "SYNTHETIC"}).status_code == 401
+
+        # VIEWER is blocked from POST (403 FORBIDDEN_ROLE) on both observer sessions and timed replay.
+        v_sess = client.post(
+            "/v1/retrospective/sessions",
+            json={"schema_version": "1.0", "idempotency_key": uuid4().hex},
+            headers=h_viewer_a,
+        )
+        assert v_sess.status_code == 403 and _err_code(v_sess) == "FORBIDDEN_ROLE"
+
+        v_rep = client.post(
+            "/v1/retrospective/replay",
+            json={"source": "SYNTHETIC"},
+            headers=h_viewer_a,
+        )
+        assert v_rep.status_code == 403 and _err_code(v_rep) == "FORBIDDEN_ROLE"
+
+        # ANALYST A creates an observer session; VIEWER A can read it; Team B Coach gets 403 FORBIDDEN_TEAM.
+        shared_key = f"obs-key-{uuid4().hex}"
+        s_a = client.post(
+            "/v1/retrospective/sessions",
+            json={"schema_version": "1.0", "idempotency_key": shared_key},
+            headers=h_analyst_a,
+        )
+        assert s_a.status_code == 201, s_a.text
+        sess_a = s_a.json()
+        sid_a = sess_a["session_id"]
+
+        assert client.get(f"/v1/retrospective/sessions/{sid_a}", headers=h_viewer_a).status_code == 200
+        b_read = client.get(f"/v1/retrospective/sessions/{sid_a}", headers=h_coach_b)
+        assert b_read.status_code == 403 and _err_code(b_read) == "FORBIDDEN_TEAM"
+
+        seek_payload = {
+            "schema_version": "1.0",
+            "expected_version": sess_a["version"],
+            "context_hash": sess_a["context_hash"],
+            "idempotency_key": uuid4().hex,
+            "cursor": 1,
+            "command": "seek",
+        }
+        v_seek = client.post(f"/v1/retrospective/sessions/{sid_a}", json=seek_payload, headers=h_viewer_a)
+        assert v_seek.status_code == 403 and _err_code(v_seek) == "FORBIDDEN_ROLE"
+        b_seek = client.post(f"/v1/retrospective/sessions/{sid_a}", json=seek_payload, headers=h_coach_b)
+        assert b_seek.status_code == 403 and _err_code(b_seek) == "FORBIDDEN_TEAM"
+
+        # Same creation_key for Team B yields an isolated Team B session (not Team A's session).
+        s_b = client.post(
+            "/v1/retrospective/sessions",
+            json={"schema_version": "1.0", "idempotency_key": shared_key},
+            headers=h_coach_b,
+        )
+        assert s_b.status_code == 201, s_b.text
+        assert s_b.json()["session_id"] != sid_a
+
+        # Timed ReplayObserver sessions are isolated per team.
+        rep_a = client.post(
+            "/v1/retrospective/replay",
+            json={"source": "SYNTHETIC"},
+            headers=h_coach_a,
+        )
+        assert rep_a.status_code == 201, rep_a.text
+        rid_a = rep_a.json()["session_id"]
+
+        # VIEWER A can read Team A's replay, cannot send control command.
+        assert client.get(f"/v1/retrospective/replay/{rid_a}", headers=h_viewer_a).status_code == 200
+        v_ctrl = client.post(
+            f"/v1/retrospective/replay/{rid_a}",
+            json={"command": "play"},
+            headers=h_viewer_a,
+        )
+        assert v_ctrl.status_code == 403 and _err_code(v_ctrl) == "FORBIDDEN_ROLE"
+
+        # Team B Coach cannot read or command Team A's replay, and starting Team B's replay does not replace Team A's.
+        b_rep_get = client.get(f"/v1/retrospective/replay/{rid_a}", headers=h_coach_b)
+        assert b_rep_get.status_code == 403 and _err_code(b_rep_get) == "FORBIDDEN_TEAM"
+        b_rep_ctrl = client.post(
+            f"/v1/retrospective/replay/{rid_a}",
+            json={"command": "play"},
+            headers=h_coach_b,
+        )
+        assert b_rep_ctrl.status_code == 403 and _err_code(b_rep_ctrl) == "FORBIDDEN_TEAM"
+
+        rep_b = client.post(
+            "/v1/retrospective/replay",
+            json={"source": "SYNTHETIC"},
+            headers=h_coach_b,
+        )
+        assert rep_b.status_code == 201
+        assert rep_b.json()["session_id"] != rid_a
+        # Team A's replay session remains active and intact.
+        assert client.get(f"/v1/retrospective/replay/{rid_a}", headers=h_coach_a).status_code == 200
+
+
+def test_wf099_f12_analyst_cannot_clobber_coach_activated_adaptation(pg_dsn: str) -> None:
+    """F12: Once Coach activates a Stage 5 review adaptation, ANALYST cannot overwrite it with review/adapt."""
+    tokens = _ephemeral_tokens()
+    app = create_app(pg_dsn, staff_auth=_shared_config(tokens))
+    h_coach_a = _bearer(tokens["coach_a"])
+    h_analyst_a = _bearer(tokens["analyst_a"])
+
+    with TestClient(app) as client:
+        snap = _create_workspace(client, h_coach_a)
+        ws_id = snap["workspace_id"]
+        snap = _fill_draft(client, snap, h_coach_a)
+        snap = client.post(
+            f"/v1/drafts/{snap['draft']['draft_id']}/lock",
+            json=_cmd(snap, expected_draft_version=snap["draft"]["draft_version"]),
+            headers=h_coach_a,
+        ).json()
+        snap = client.post(
+            f"/v1/plans/{snap['plan']['plan_id']}/activate",
+            json=_cmd(
+                snap,
+                expected_plan_version=snap["plan"]["plan_version"],
+                selected_revision=snap["plan"]["plan_version"],
+                originating_context_hash=snap["plan"]["originating_context_ref"]["context_hash"],
+            ),
+            headers=h_coach_a,
+        ).json()
+        snap = client.post(
+            f"/v1/replay/sessions/{snap['replay']['session_id']}/commands",
+            json=_cmd(snap, command="seek", cursor_game_ms=snap["replay"]["max_game_ms"]),
+            headers=h_coach_a,
+        ).json()
+        snap = client.post(
+            f"/v1/maps/{snap['context']['map_id']}/review",
+            json=_cmd(snap),
+            headers=h_coach_a,
+        ).json()
+
+        # Analyst proposes adaptation, Coach activates it.
+        prop = client.post(
+            f"/v1/workspaces/{ws_id}/review/adapt",
+            json=_cmd(snap, mark_id="mark-open-540", alternative_id="alt-early-ward-buffer"),
+            headers=h_analyst_a,
+        )
+        assert prop.status_code == 200, prop.text
+        snap = prop.json()
+        act = client.post(
+            f"/v1/plans/{snap['plan']['plan_id']}/activate",
+            json=_cmd(
+                snap,
+                expected_plan_version=snap["plan"]["plan_version"],
+                selected_revision=snap["plan"]["plan_version"],
+                originating_context_hash=snap["plan"]["originating_context_ref"]["context_hash"],
+            ),
+            headers=h_coach_a,
+        )
+        assert act.status_code == 200, act.text
+        snap = act.json()
+        assert snap["review_adaptation"]["status"] == "ACTIVATED"
+
+        # Analyst trying to supersede activated adaptation is rejected with 403 FORBIDDEN_ROLE.
+        clobber = client.post(
+            f"/v1/workspaces/{ws_id}/review/adapt",
+            json=_cmd(snap, mark_id="mark-open-540", alternative_id="alt-grubs-crossmap-trade"),
+            headers=h_analyst_a,
+        )
+        assert clobber.status_code == 403, clobber.text
+        assert _err_code(clobber) == "FORBIDDEN_ROLE"
+
+        # Coach retains authority to supersede activated adaptation.
+        coach_supersede = client.post(
+            f"/v1/workspaces/{ws_id}/review/adapt",
+            json=_cmd(snap, mark_id="mark-open-540", alternative_id="alt-grubs-crossmap-trade"),
+            headers=h_coach_a,
+        )
+        assert coach_supersede.status_code == 200, coach_supersede.text
+        assert coach_supersede.json()["review_adaptation"]["alternative_id"] == "alt-grubs-crossmap-trade"
+
+
+def test_wf099_f13_auth_host_cookie_rotation_logout_cors_and_idempotency(pg_dsn: str) -> None:
+    """F13: Non-ASCII cookies, strict Host/IPv6 validation, typed config, token rotation, logout JSON+CORS, team-scoped idempotency."""
+    tokens = _ephemeral_tokens()
+    cfg = _shared_config(
+        tokens,
+        allowed_hosts=["staff.kairon.local", "testserver", "::1"],
+        allowed_origins=["https://staff.kairon.local"],
+    )
+
+    # 1. StaffAuthenticator.from_dict rejects None/non-string actor_id, team_id, display_name.
+    for bad_field in ("actor_id", "team_id", "display_name"):
+        bad_cfg = _shared_config(tokens)
+        bad_cfg["accounts"][0][bad_field] = None  # type: ignore[index]
+        with pytest.raises(ValueError):
+            StaffAuthenticator.from_dict(bad_cfg)
+
+    bad_id_cfg = _shared_config(tokens)
+    bad_id_cfg["accounts"][0]["actor_id"] = "bad actor/id"  # type: ignore[index]
+    with pytest.raises(ValueError):
+        StaffAuthenticator.from_dict(bad_id_cfg)
+
+    # 2. Non-ASCII session cookie fails closed as None (never raises UnicodeEncodeError / 500).
+    auth = StaffAuthenticator.from_dict(cfg)
+    assert auth.verify_session_cookie("bad-cookie-é-π") is None
+    assert auth.verify_session_cookie("a.b-é-π") is None
+
+    app = create_app(pg_dsn, staff_auth=cfg)
+    with TestClient(app) as client:
+        bad_cookie = client.post(
+            "/v1/workspaces",
+            json={"schema_version": "1.0", "idempotency_key": uuid4().hex},
+            headers={"Cookie": "kairon_staff_session=bad.cookie.value"},
+        )
+        assert bad_cookie.status_code == 401
+
+        # 3. Malformed Host headers fail with 403; normalized IPv6 [::1]:8000 is allowed when ::1 is in allowed_hosts.
+        for bad_host in ("user@staff.kairon.local", "staff.kairon.local/evil", "staff.kairon.local evil"):
+            resp = client.get("/v1/auth/me", headers={"Host": bad_host})
+            assert resp.status_code == 403, (bad_host, resp.status_code)
+            assert _err_code(resp) == "POLICY_DENIED"
+        ipv6_ok = client.get("/v1/auth/me", headers={"Host": "[::1]:8000"})
+        assert ipv6_ok.status_code == 200
+
+        # 4. Logout without Content-Type: application/json returns 422 AND carries CORS headers when origin matches.
+        bad_logout = client.post(
+            "/v1/auth/logout",
+            headers={"Host": "staff.kairon.local", "Origin": "https://staff.kairon.local"},
+        )
+        assert bad_logout.status_code == 422
+        assert bad_logout.headers.get("access-control-allow-origin") == "https://staff.kairon.local"
+        assert bad_logout.headers.get("access-control-allow-credentials") == "true"
+
+        # 5. Rotating a user's token immediately invalidates existing HMAC session cookies.
+        login = client.post("/v1/auth/session", json={"token": tokens["coach_a"]})
+        assert login.status_code == 200
+        cookie_val = client.cookies.get("kairon_staff_session")
+        assert cookie_val
+        assert client.get("/v1/auth/me").json()["authenticated"] is True
+
+        rotated_tokens = {**tokens, "coach_a": secrets.token_urlsafe(24)}
+        rotated_cfg = _shared_config(
+            rotated_tokens,
+            allowed_hosts=["staff.kairon.local", "testserver", "::1"],
+            allowed_origins=["https://staff.kairon.local"],
+        )
+        rotated_app = create_app(pg_dsn, staff_auth=rotated_cfg)
+        with TestClient(rotated_app) as rotated_client:
+            rotated_client.cookies.set("kairon_staff_session", cookie_val)
+            stale_me = rotated_client.get("/v1/auth/me")
+            assert stale_me.status_code == 200
+            assert stale_me.json()["authenticated"] is False
+            stale_ws = rotated_client.post(
+                "/v1/workspaces",
+                json={"schema_version": "1.0", "idempotency_key": uuid4().hex},
+            )
+            assert stale_ws.status_code == 401
+
+    # 6. create_workspace idempotency is scoped by (actor_id, owner_team_id, idempotency_key).
+    shared_idem = f"team-switch-{uuid4().hex}"
+    with TestClient(create_app(pg_dsn, staff_auth=_shared_config(tokens))) as client_a:
+        ws_a = client_a.post(
+            "/v1/workspaces",
+            json={"schema_version": "1.0", "idempotency_key": shared_idem},
+            headers=_bearer(tokens["coach_a"]),
+        )
+        assert ws_a.status_code == 201
+        ws_a_id = ws_a.json()["workspace_id"]
+
+    moved_cfg = _shared_config(tokens)
+    moved_cfg["accounts"][0]["team_id"] = "team-ember"  # type: ignore[index]
+    with TestClient(create_app(pg_dsn, staff_auth=moved_cfg)) as client_moved:
+        ws_b = client_moved.post(
+            "/v1/workspaces",
+            json={"schema_version": "1.0", "idempotency_key": shared_idem},
+            headers=_bearer(tokens["coach_a"]),
+        )
+        assert ws_b.status_code == 201
+        assert ws_b.json()["workspace_id"] != ws_a_id

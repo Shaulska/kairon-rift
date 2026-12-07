@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -22,6 +23,7 @@ from uuid import uuid4
 from .adapters.grid.series_state import (
     LOOPFEED_SERIES_ID,
     OPEN_ACCESS_KEY_ENV,
+    SERIES_ID,
     SERIES_STATE_URL,
     SeriesStateError,
     fetch_snapshot,
@@ -58,6 +60,18 @@ DEFAULT_EMBARGO_HOURS = 24
 DEFAULT_STALE_THRESHOLD_SECONDS = 3600
 DEFAULT_TREND_MIN_SAMPLE = 20
 _SAFE_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+_ALL_REQUIRED_GATES: frozenset[str] = frozenset({"G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"})
+
+
+def _build_sort_key(build: str) -> tuple[int, ...]:
+    """Numeric semver sort key for Data Dragon build strings (e.g., 16.23.10 > 16.23.2)."""
+    parts: list[int] = []
+    for part in build.split("."):
+        try:
+            parts.append(int(part))
+        except ValueError:
+            parts.append(-1)
+    return tuple(parts)
 
 
 def _utc_now(now_utc: datetime | None = None) -> datetime:
@@ -246,10 +260,10 @@ class RiotDataDragonIntakeAdapter:
             try:
                 raw_versions = self._versions_fetcher()
                 build = newest_build(raw_versions, None)
-            except CatalogError as exc:
-                raise IntakeFetchError("UNAVAILABLE", f"Data Dragon index invalid: {exc}") from None
-            except OSError as exc:
-                raise IntakeFetchError("NETWORK_DROP", f"Data Dragon connection failed: {exc}") from None
+            except CatalogError:
+                raise IntakeFetchError("UNAVAILABLE", "Data Dragon version index is invalid.") from None
+            except OSError:
+                raise IntakeFetchError("NETWORK_DROP", "Data Dragon connection dropped.") from None
             if self._auto_refresh and self._catalog_fetcher is not None:
                 try:
                     refresh_catalog(
@@ -258,8 +272,8 @@ class RiotDataDragonIntakeAdapter:
                         fetch=self._catalog_fetcher,
                         now=now_utc,
                     )
-                except CatalogError as exc:
-                    raise IntakeFetchError("UNAVAILABLE", f"Data Dragon snapshot refresh failed: {exc}") from None
+                except CatalogError:
+                    raise IntakeFetchError("UNAVAILABLE", "Data Dragon snapshot refresh failed.") from None
             patch = build.rsplit(".", 1)[0]
             record = IntakeRecordInput(
                 series_id=f"ddragon-build-{build}",
@@ -307,6 +321,8 @@ class GridSeriesStateIntakeAdapter:
         snapshot_fetcher: Callable[[str, str], Any] | None = None,
         tournament_scope: str = "GRID_OPEN_ACCESS_LOOPFEED",
     ) -> None:
+        if not isinstance(series_id, str) or not SERIES_ID.fullmatch(series_id):
+            raise ValueError("A numeric GRID series ID is required.")
         self.source_name = source_name
         self.feed_kind: FeedKind = "GRID_SERIES_STATE"
         self.entitlement_status = "OPEN_ACCESS_SERIES_STATE"
@@ -479,6 +495,13 @@ CREATE TABLE IF NOT EXISTS ops_metadata (
 
 def _connect_ops_db(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.chmod(db_path.parent, 0o700)
+    except OSError:
+        pass
+    # F17: Atomically pre-create SQLite file with 0o600 permissions before sqlite3 opens it.
+    fd = os.open(db_path, os.O_CREAT | os.O_RDWR, 0o600)
+    os.close(fd)
     conn = sqlite3.connect(db_path, timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.executescript(_OPS_SCHEMA)
@@ -486,6 +509,14 @@ def _connect_ops_db(db_path: Path) -> sqlite3.Connection:
         os.chmod(db_path, 0o600)
     except OSError:
         pass
+    return conn
+
+
+def _connect_ops_db_ro(db_path: Path) -> sqlite3.Connection:
+    """Open an existing ops SQLite database strictly read-only without creating files or running DDL (F9)."""
+    uri = db_path.resolve().as_uri() + "?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, timeout=5.0)
+    conn.row_factory = sqlite3.Row
     return conn
 
 
@@ -512,10 +543,12 @@ def _validate_record(record: IntakeRecordInput) -> str | None:
 class PatchAnalyzer:
     """Versioned patch snapshot comparator and series-to-patch binder."""
 
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, *, read_only: bool = False) -> None:
         self._db_path = db_path
-        with closing(_connect_ops_db(self._db_path)):
-            pass
+        self._read_only = read_only
+        if not read_only:
+            with closing(_connect_ops_db(self._db_path)):
+                pass
 
     def register_snapshot(
         self,
@@ -624,10 +657,14 @@ class PatchAnalyzer:
                 )
             else:
                 rows = conn.execute(
-                    "SELECT build, observed_at_utc, is_hotfix FROM patch_snapshots WHERE patch = ? ORDER BY build DESC",
+                    "SELECT build, observed_at_utc, is_hotfix FROM patch_snapshots WHERE patch = ?",
                     (declared_patch,),
                 ).fetchall()
-                available = [r for r in rows if _parse_iso(r["observed_at_utc"]) <= cutoff_dt]
+                available = sorted(
+                    [r for r in rows if _parse_iso(r["observed_at_utc"]) <= cutoff_dt],
+                    key=lambda r: _build_sort_key(str(r["build"])),
+                    reverse=True,
+                )
                 if not available:
                     binding_status = "PENDING_LATE_DDRAGON"
                     reason = (
@@ -643,13 +680,22 @@ class PatchAnalyzer:
                         created_at_utc=cutoff_utc,
                         metadata={"series_id": series_id, "declared_patch": declared_patch},
                     )
-                elif hotfix_active and not any(bool(r["is_hotfix"]) for r in available):
-                    binding_status = "PENDING_HOTFIX"
-                    verified_build = str(available[0]["build"])
-                    reason = (
-                        f"Mid-patch hotfix flagged on patch {declared_patch} without a verified "
-                        f"post-hotfix snapshot at cutoff {cutoff_utc}; mechanic diff held pending."
-                    )
+                elif hotfix_active:
+                    hotfix_rows = [r for r in available if bool(r["is_hotfix"])]
+                    if not hotfix_rows:
+                        binding_status = "PENDING_HOTFIX"
+                        verified_build = str(available[0]["build"])
+                        reason = (
+                            f"Mid-patch hotfix flagged on patch {declared_patch} without a verified "
+                            f"post-hotfix snapshot at cutoff {cutoff_utc}; mechanic diff held pending."
+                        )
+                    else:
+                        binding_status = "VERIFIED"
+                        verified_build = str(hotfix_rows[0]["build"])
+                        reason = (
+                            f"Bound series {series_id} to verified hotfix Data Dragon build {verified_build} "
+                            f"matching competition patch {declared_patch} as of {cutoff_utc}."
+                        )
                 else:
                     binding_status = "VERIFIED"
                     verified_build = str(available[0]["build"])
@@ -710,18 +756,24 @@ class PatchAnalyzer:
             row_to = conn.execute("SELECT * FROM patch_snapshots WHERE build = ?", (to_build,)).fetchone()
             if row_from is None or row_to is None:
                 raise ValueError(f"Patch snapshots {from_build} and {to_build} must be registered before diffing.")
+            from_observed_utc = str(row_from["observed_at_utc"])
+            from_observed_dt = _parse_iso(from_observed_utc)
+            if cutoff_dt < from_observed_dt:
+                raise ValueError(
+                    f"as_of_cutoff_utc ({as_of_cutoff_utc}) precedes from_build {from_build} observation ({from_observed_utc})."
+                )
             from_data = json.loads(row_from["payload_json"])
-            to_data = json.loads(row_to["payload_json"])
             to_observed_utc = str(row_to["observed_at_utc"])
             to_observed_dt = _parse_iso(to_observed_utc)
+            post_cutoff_visible = cutoff_dt >= to_observed_dt
+            # F15 AS_KNOWN_THEN: never read target build payload when cutoff precedes to_build observation.
+            to_data = json.loads(row_to["payload_json"]) if post_cutoff_visible else None
 
         official_changes: list[PatchChangeItem] = []
         early_hypotheses: list[PatchChangeItem] = []
         plan_checks: list[PlanWindowImpactCheck] = []
 
-        # Respect AS_KNOWN_THEN: if cutoff precedes to_build observation, post-cutoff patch changes remain unavailable.
-        post_cutoff_visible = cutoff_dt >= to_observed_dt
-        if post_cutoff_visible:
+        if post_cutoff_visible and to_data is not None:
             for champ_id in sorted(set(from_data.keys()) | set(to_data.keys())):
                 before_spells = (from_data.get(champ_id) or {}).get("spells") or {}
                 after_spells = (to_data.get(champ_id) or {}).get("spells") or {}
@@ -792,20 +844,33 @@ class PatchAnalyzer:
                             )
                         )
 
-        # Always include one explicit unaffected comparison so coaches see both changed and unchanged lines.
+        # Always include one explicit unaffected comparison strictly honoring AS_KNOWN_THEN cutoff.
         ori_before = ((from_data.get("Orianna") or {}).get("spells") or {}).get("OrianaIzunaCommand", {}).get("cooldown_rank1_s", 6)
-        ori_after = ((to_data.get("Orianna") or {}).get("spells") or {}).get("OrianaIzunaCommand", {}).get("cooldown_rank1_s", 6)
+        if post_cutoff_visible and to_data is not None:
+            ori_after = ((to_data.get("Orianna") or {}).get("spells") or {}).get("OrianaIzunaCommand", {}).get("cooldown_rank1_s", 6)
+            ori_changed = ori_before != ori_after
+            ori_reason = (
+                f"Orianna Q rank-1 cooldown ({ori_before}s -> {ori_after}s) changed between {from_build} and {to_build} as of {as_of_cutoff_utc}."
+                if ori_changed
+                else f"Orianna Q rank-1 cooldown ({ori_before}s -> {ori_after}s) and mid ward-hold fallback "
+                f"are unchanged between {from_build} and {to_build} as of {as_of_cutoff_utc}."
+            )
+            ori_after_cond = f"Orianna Q rank-1 cooldown = {ori_after}s; hold mid ward"
+        else:
+            ori_changed = False
+            ori_reason = (
+                f"Orianna Q rank-1 cooldown is {ori_before}s in {from_build}; target build {to_build} "
+                f"is not yet observed as of {as_of_cutoff_utc} (AS_KNOWN_THEN)."
+            )
+            ori_after_cond = f"Pending {to_build} observation after {as_of_cutoff_utc} (AS_KNOWN_THEN)"
         plan_checks.append(
             PlanWindowImpactCheck(
                 check_id="impact-orianna-control-unaffected",
                 plan_or_window_ref="plan:mid_vision_hold_alternative",
-                affected=bool(post_cutoff_visible and ori_before != ori_after),
-                reason=(
-                    f"Orianna Q rank-1 cooldown ({ori_before}s -> {ori_after}s) and mid ward-hold fallback "
-                    f"are unchanged between {from_build} and {to_build} as of {as_of_cutoff_utc}."
-                ),
+                affected=ori_changed,
+                reason=ori_reason,
                 before_condition=f"Orianna Q rank-1 cooldown = {ori_before}s; hold mid ward",
-                after_condition=f"Orianna Q rank-1 cooldown = {ori_after}s; hold mid ward",
+                after_condition=ori_after_cond,
                 unaffected_alternative="Retain existing mid-ward control line without altering prerequisite timing.",
             )
         )
@@ -841,11 +906,14 @@ class PatchAnalyzer:
 
         bindings: list[SeriesPatchBinding] = []
         for entry in series_inputs or ():
+            raw_entry_cutoff = str(entry.get("cutoff_utc", as_of_cutoff_utc))
+            # F15: Clamp series_input cutoff to report as_of_cutoff_utc so bindings cannot peek into the future.
+            effective_entry_cutoff = raw_entry_cutoff if _parse_iso(raw_entry_cutoff) <= cutoff_dt else as_of_cutoff_utc
             binding, _ = self.bind_series_to_patch(
                 series_id=str(entry["series_id"]),
                 tournament_scope=str(entry.get("tournament_scope", "SYNTHETIC_CUP")),
                 declared_patch=entry.get("declared_patch"),
-                cutoff_utc=str(entry.get("cutoff_utc", as_of_cutoff_utc)),
+                cutoff_utc=effective_entry_cutoff,
                 hotfix_active=bool(entry.get("hotfix_active", False)),
                 tournament_patch_verified=bool(entry.get("tournament_patch_verified", True)),
             )
@@ -886,10 +954,14 @@ class PatchAnalyzer:
         return report
 
     def sync_status(self, *, now_utc: datetime | None = None) -> PatchSyncStatus:
-        with closing(_connect_ops_db(self._db_path)) as conn:
-            snap_row = conn.execute(
-                "SELECT build, patch, observed_at_utc FROM patch_snapshots ORDER BY build DESC LIMIT 1"
-            ).fetchone()
+        if self._read_only and not self._db_path.is_file():
+            return PatchSyncStatus()
+        connector = _connect_ops_db_ro if self._read_only else _connect_ops_db
+        with closing(connector(self._db_path)) as conn:
+            snap_rows = conn.execute(
+                "SELECT build, patch, observed_at_utc FROM patch_snapshots"
+            ).fetchall()
+            snap_row = max(snap_rows, key=lambda r: _build_sort_key(str(r["build"]))) if snap_rows else None
             counts = conn.execute(
                 """
                 SELECT
@@ -975,13 +1047,22 @@ class GateEvaluationInput:
     diagnostic_notes: dict[str, Any] = field(default_factory=dict)
 
 
+_ALL_REQUIRED_GATES = frozenset({"G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"})
+
+
+def _safe_metric_float(value: float) -> float | str:
+    return value if math.isfinite(value) else str(value)
+
+
 class ModelRegistryService:
     """Versioned model registry separating frozen prequential refresh from G0-G8 gated promotion."""
 
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, *, read_only: bool = False) -> None:
         self._db_path = db_path
-        with closing(_connect_ops_db(self._db_path)):
-            pass
+        self._read_only = read_only
+        if not self._read_only:
+            with closing(_connect_ops_db(self._db_path)):
+                pass
 
     def register_model(
         self,
@@ -998,6 +1079,11 @@ class ModelRegistryService:
         independent_review_completed: bool = False,
         now_utc: datetime | None = None,
     ) -> ModelRegistryEntry:
+        if status == "VALIDATED_FOR_SPECIFIC_USE":
+            raise ValueError(
+                "Models cannot be registered directly as VALIDATED_FOR_SPECIFIC_USE; "
+                "register as PROPOSED/EXPERIMENTAL and pass evaluate_and_gate_promotion (G0-G8)."
+            )
         now_iso = _iso_utc(_utc_now(now_utc))
         entry = ModelRegistryEntry(
             model_id=model_id,
@@ -1010,7 +1096,7 @@ class ModelRegistryService:
             feature_version=feature_version,
             as_of_cutoff_utc=as_of_cutoff_utc,
             registered_at_utc=now_iso,
-            promoted_at_utc=now_iso if status == "VALIDATED_FOR_SPECIFIC_USE" else None,
+            promoted_at_utc=None,
             retired_at_utc=now_iso if status == "RETIRED" else None,
             prequential_updates_count=0,
             prequential_last_refresh_utc=None,
@@ -1115,6 +1201,34 @@ class ModelRegistryService:
     ) -> ModelPromotionDecision:
         """Run the G0-G8 admission checklist; block promotion on any failure and preserve diagnostic artifacts."""
         now_iso = _iso_utc(_utc_now(now_utc))
+        g3_passed = bool(
+            math.isfinite(metrics.delta_log_loss)
+            and math.isfinite(metrics.max_delta_log_loss)
+            and metrics.delta_log_loss <= metrics.max_delta_log_loss
+        )
+        g4_passed = bool(
+            metrics.multiclass_calibration_verified
+            and math.isfinite(metrics.ece)
+            and math.isfinite(metrics.max_ece)
+            and 0.0 <= metrics.ece <= 1.0
+            and metrics.ece <= metrics.max_ece
+        )
+        g5_passed = bool(
+            math.isfinite(metrics.coverage)
+            and math.isfinite(metrics.min_coverage)
+            and 0.0 <= metrics.coverage <= 1.0
+            and metrics.coverage >= metrics.min_coverage
+            and isinstance(metrics.support_series, int)
+            and not isinstance(metrics.support_series, bool)
+            and metrics.support_series >= 0
+            and metrics.support_series >= metrics.min_support_series
+        )
+        g7_passed = bool(
+            math.isfinite(metrics.p95_latency_ms)
+            and math.isfinite(metrics.latency_budget_ms)
+            and metrics.p95_latency_ms >= 0.0
+            and metrics.p95_latency_ms <= metrics.latency_budget_ms
+        )
         checks: list[ModelGateCheck] = [
             ModelGateCheck(
                 gate_id="G0",
@@ -1137,20 +1251,20 @@ class ModelRegistryService:
             ModelGateCheck(
                 gate_id="G3",
                 name="Proper scoring utility vs baseline",
-                passed=metrics.delta_log_loss <= metrics.max_delta_log_loss,
+                passed=g3_passed,
                 detail=f"delta_log_loss={metrics.delta_log_loss:.4f} (threshold <= {metrics.max_delta_log_loss:.4f}).",
             ),
             ModelGateCheck(
                 gate_id="G4",
                 name="Calibration & uncertainty",
-                passed=bool(metrics.multiclass_calibration_verified and metrics.ece <= metrics.max_ece),
-                detail=f"ECE={metrics.ece:.4f} (max {metrics.max_ece:.4f}), calibration_verified={metrics.multiclass_calibration_verified}.",
+                passed=g4_passed,
+                detail=f"ECE={metrics.ece:.4f} (valid 0..1, max {metrics.max_ece:.4f}), calibration_verified={metrics.multiclass_calibration_verified}.",
             ),
             ModelGateCheck(
                 gate_id="G5",
                 name="Minimum coverage & support",
-                passed=bool(metrics.coverage >= metrics.min_coverage and metrics.support_series >= metrics.min_support_series),
-                detail=f"coverage={metrics.coverage:.2%} (min {metrics.min_coverage:.2%}), series={metrics.support_series} (min {metrics.min_support_series}).",
+                passed=g5_passed,
+                detail=f"coverage={metrics.coverage:.2%} (valid 0..1, min {metrics.min_coverage:.2%}), series={metrics.support_series} (min {metrics.min_support_series}).",
             ),
             ModelGateCheck(
                 gate_id="G6",
@@ -1161,8 +1275,8 @@ class ModelRegistryService:
             ModelGateCheck(
                 gate_id="G7",
                 name="Serving latency budget",
-                passed=metrics.p95_latency_ms <= metrics.latency_budget_ms,
-                detail=f"p95_latency_ms={metrics.p95_latency_ms:.2f} (budget <= {metrics.latency_budget_ms:.2f}).",
+                passed=g7_passed,
+                detail=f"p95_latency_ms={metrics.p95_latency_ms:.2f} (valid >=0, budget <= {metrics.latency_budget_ms:.2f}).",
             ),
             ModelGateCheck(
                 gate_id="G8",
@@ -1294,11 +1408,11 @@ class ModelRegistryService:
                 "weights_sha256": candidate["weights_sha256"],
                 "failed_gates": failed_gates,
                 "metrics": {
-                    "delta_log_loss": metrics.delta_log_loss,
-                    "ece": metrics.ece,
-                    "coverage": metrics.coverage,
+                    "delta_log_loss": _safe_metric_float(metrics.delta_log_loss),
+                    "ece": _safe_metric_float(metrics.ece),
+                    "coverage": _safe_metric_float(metrics.coverage),
                     "support_series": metrics.support_series,
-                    "p95_latency_ms": metrics.p95_latency_ms,
+                    "p95_latency_ms": _safe_metric_float(metrics.p95_latency_ms),
                 },
                 "notes": metrics.diagnostic_notes,
             }
@@ -1324,7 +1438,7 @@ class ModelRegistryService:
                     json.dumps(decision.failed_gates),
                     json.dumps([c.model_dump(mode="json") for c in checks], sort_keys=True),
                     decision.diagnostic_artifact_id,
-                    json.dumps(diagnostic_payload, ensure_ascii=False, sort_keys=True),
+                    json.dumps(diagnostic_payload, ensure_ascii=False, sort_keys=True, allow_nan=False),
                     decision.decided_at_utc,
                     decision.reason,
                 ),
@@ -1340,25 +1454,58 @@ class ModelRegistryService:
         reason: str = "Operator rollback requested.",
         now_utc: datetime | None = None,
     ) -> ModelPromotionDecision:
-        """Deterministically retire active model and revert to target_version or DESCRIPTIVE_PLAN_ONLY."""
+        """Deterministically retire active model(s) and revert to a previously admitted RETIRED version or DESCRIPTIVE_PLAN_ONLY."""
         now_iso = _iso_utc(_utc_now(now_utc))
         decision_id = _new_id("rollback")
         artifact_id = _new_id("diag")
 
         with closing(_connect_ops_db(self._db_path)) as conn:
-            current = conn.execute(
+            # Validate target_version BEFORE mutating any active rows.
+            if target_version is not None:
+                target_row = conn.execute(
+                    "SELECT * FROM model_registry WHERE model_id = ? AND version = ?",
+                    (model_id, target_version),
+                ).fetchone()
+                if target_row is None:
+                    raise KeyError(f"Rollback target {model_id}@{target_version} not found.")
+                if target_row["status"] != "RETIRED":
+                    raise ValueError(
+                        f"Cannot roll back to {model_id}@{target_version} with status {target_row['status']}; "
+                        "rollback target must be a previously admitted RETIRED version."
+                    )
+                if target_row["promoted_at_utc"] is None:
+                    raise ValueError(
+                        f"Cannot roll back to unadmitted version {model_id}@{target_version}; use descriptive fallback."
+                    )
+                try:
+                    raw_gates = json.loads(target_row["gate_results_json"] or "[]")
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"Rollback target {model_id}@{target_version} has invalid gate_results_json."
+                    ) from exc
+                passed_gates = {
+                    str(g.get("gate_id"))
+                    for g in raw_gates
+                    if isinstance(g, dict) and g.get("passed") is True
+                }
+                if not _ALL_REQUIRED_GATES.issubset(passed_gates):
+                    raise ValueError(
+                        f"Cannot roll back to {model_id}@{target_version}: missing passing G0-G8 gate evidence."
+                    )
+
+            active_rows = conn.execute(
                 """
                 SELECT * FROM model_registry
                 WHERE model_id = ? AND status = 'VALIDATED_FOR_SPECIFIC_USE'
-                ORDER BY promoted_at_utc DESC LIMIT 1
+                ORDER BY promoted_at_utc DESC
                 """,
                 (model_id,),
-            ).fetchone()
-            retired_version = str(current["version"]) if current is not None else "none"
-            if current is not None:
+            ).fetchall()
+            retired_version = str(active_rows[0]["version"]) if active_rows else "none"
+            if active_rows:
                 conn.execute(
-                    "UPDATE model_registry SET status = 'RETIRED', retired_at_utc = ? WHERE model_id = ? AND version = ?",
-                    (now_iso, model_id, retired_version),
+                    "UPDATE model_registry SET status = 'RETIRED', retired_at_utc = ? WHERE model_id = ? AND status = 'VALIDATED_FOR_SPECIFIC_USE'",
+                    (now_iso, model_id),
                 )
 
             active_version: str | None = None
@@ -1367,16 +1514,6 @@ class ModelRegistryService:
             serving_admission: Literal["ADMITTED_FOR_DOMAIN", "MODEL_NOT_ADMITTED"] = "MODEL_NOT_ADMITTED"
 
             if target_version is not None:
-                target_row = conn.execute(
-                    "SELECT * FROM model_registry WHERE model_id = ? AND version = ?",
-                    (model_id, target_version),
-                ).fetchone()
-                if target_row is None:
-                    raise KeyError(f"Rollback target {model_id}@{target_version} not found.")
-                if target_row["promoted_at_utc"] is None:
-                    raise ValueError(
-                        f"Cannot roll back to unadmitted version {model_id}@{target_version}; use descriptive fallback."
-                    )
                 conn.execute(
                     """
                     UPDATE model_registry
@@ -1483,7 +1620,10 @@ class ModelRegistryService:
         }
 
     def list_models(self) -> list[ModelRegistryEntry]:
-        with closing(_connect_ops_db(self._db_path)) as conn:
+        if self._read_only and not self._db_path.is_file():
+            return []
+        conn_ctx = _connect_ops_db_ro(self._db_path) if self._read_only else _connect_ops_db(self._db_path)
+        with closing(conn_ctx) as conn:
             rows = conn.execute(
                 "SELECT * FROM model_registry ORDER BY model_id ASC, registered_at_utc ASC"
             ).fetchall()
@@ -1550,19 +1690,22 @@ class OpsRunner:
         *,
         mode: Literal["SYNTHETIC", "CONFIGURED"] = "SYNTHETIC",
         stale_threshold_seconds: int = DEFAULT_STALE_THRESHOLD_SECONDS,
+        read_only: bool = False,
     ) -> None:
         self._state_dir = Path(state_dir).resolve()
         self._db_path = self._state_dir / OPS_DB_FILENAME
         self._mode: Literal["SYNTHETIC", "CONFIGURED"] = mode
         self._stale_threshold_seconds = stale_threshold_seconds
-        with closing(_connect_ops_db(self._db_path)) as conn:
-            conn.execute(
-                "INSERT OR REPLACE INTO ops_metadata (key, value) VALUES ('mode', ?)",
-                (mode,),
-            )
-            conn.commit()
-        self.patch_analyzer = PatchAnalyzer(self._db_path)
-        self.model_registry = ModelRegistryService(self._db_path)
+        self._read_only = read_only
+        if not self._read_only:
+            with closing(_connect_ops_db(self._db_path)) as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO ops_metadata (key, value) VALUES ('mode', ?)",
+                    (mode,),
+                )
+                conn.commit()
+        self.patch_analyzer = PatchAnalyzer(self._db_path, read_only=read_only)
+        self.model_registry = ModelRegistryService(self._db_path, read_only=read_only)
 
     @property
     def db_path(self) -> Path:
@@ -1807,6 +1950,15 @@ class OpsRunner:
                     adapter.source_name,
                 ),
             )
+            conn.execute(
+                """
+                UPDATE ops_alerts
+                SET resolved = 1
+                WHERE source_name = ? AND resolved = 0
+                  AND code IN ('NETWORK_DROP', 'AUTH_EXPIRED_401', 'RATE_LIMITED_429', 'STALE_STATE')
+                """,
+                (adapter.source_name,),
+            )
             conn.commit()
 
         return {
@@ -1937,7 +2089,10 @@ class OpsRunner:
     def build_health_response(self, *, now_utc: datetime | None = None) -> OpsHealthResponse:
         now = _utc_now(now_utc)
         now_iso = _iso_utc(now)
-        with closing(_connect_ops_db(self._db_path)) as conn:
+        if self._read_only and not self._db_path.is_file():
+            return default_unconfigured_ops_health(now_utc=now)
+        conn_ctx = _connect_ops_db_ro(self._db_path) if self._read_only else _connect_ops_db(self._db_path)
+        with closing(conn_ctx) as conn:
             mode_row = conn.execute("SELECT value FROM ops_metadata WHERE key = 'mode'").fetchone()
             mode: Literal["SYNTHETIC", "CONFIGURED", "UNCONFIGURED"] = (
                 str(mode_row["value"]) if mode_row and mode_row["value"] in ("SYNTHETIC", "CONFIGURED") else self._mode

@@ -362,7 +362,7 @@ def _build_case_c2(client: TestClient) -> dict[str, Any]:
 
     detail_resp = client.get(
         f"/v1/workspaces/{snap['workspace_id']}/monitor/window-detail",
-        params={"start_seconds": 530, "end_seconds": 570, "perspective_kind": "OBSERVER"},
+        params={"start_seconds": 500, "end_seconds": 540, "perspective_kind": "OBSERVER"},
     )
     assert detail_resp.status_code == 200, detail_resp.text
     detail_data = detail_resp.json()
@@ -673,6 +673,15 @@ def _deterministic_option_assignment(case_id: str) -> dict[str, str]:
     return {"Option A": "KAIRON_RIFT", "Option B": "BASELINE"}
 
 
+def _blind_packet(packet: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of a case packet with arm-identifying keys removed for blind evaluation."""
+    return {
+        "information_cutoff": packet["information_cutoff"],
+        "raw_context": packet["raw_context"],
+        "decision_support_outputs": packet.get("kairon_outputs", packet.get("kairon_assistance")),
+    }
+
+
 def export_blind_bundle(bundle: dict[str, Any], out_dir: Path) -> dict[str, Path]:
     """Write baseline_prompts.json, kairon_prompts.json, rubric.json, and blind_key.json."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -682,7 +691,6 @@ def export_blind_bundle(bundle: dict[str, Any], out_dir: Path) -> dict[str, Path
         "protocol_version": H06_PROTOCOL_VERSION,
         "study_mode": H06_STUDY_MODE,
         "human_coach_validation": H06_HUMAN_VALIDATION,
-        "arm": "BASELINE",
         "cases": [
             {
                 "case_id": c["case_id"],
@@ -691,7 +699,7 @@ def export_blind_bundle(bundle: dict[str, Any], out_dir: Path) -> dict[str, Path
                 "information_cutoff": c["information_cutoff"],
                 "admissible_data_scope": c["admissible_data_scope"],
                 "coach_prompt": c["coach_prompt"],
-                "packet": c["baseline_packet"],
+                "packet": _blind_packet(c["baseline_packet"]),
             }
             for c in cases
         ],
@@ -701,7 +709,6 @@ def export_blind_bundle(bundle: dict[str, Any], out_dir: Path) -> dict[str, Path
         "protocol_version": H06_PROTOCOL_VERSION,
         "study_mode": H06_STUDY_MODE,
         "human_coach_validation": H06_HUMAN_VALIDATION,
-        "arm": "KAIRON_RIFT",
         "cases": [
             {
                 "case_id": c["case_id"],
@@ -710,7 +717,7 @@ def export_blind_bundle(bundle: dict[str, Any], out_dir: Path) -> dict[str, Path
                 "information_cutoff": c["information_cutoff"],
                 "admissible_data_scope": c["admissible_data_scope"],
                 "coach_prompt": c["coach_prompt"],
-                "packet": c["kairon_packet"],
+                "packet": _blind_packet(c["kairon_packet"]),
             }
             for c in cases
         ],
@@ -813,21 +820,30 @@ def validate_and_unblind_scores(
             for g in GUARDRAIL_COUNTERS:
                 arm_guardrails[arm][g] += unblinded[arm]["guardrails"][g]
 
-        # Interpret grader's paired outcome relative to Kairon vs Baseline.
+        # Interpret grader's blind paired outcome unambiguously relative to Kairon vs Baseline.
         raw_winner = item.get("preferred_option")
         raw_outcome = item.get("paired_outcome")
         if raw_outcome not in VALID_PAIRED_OUTCOMES:
             raise ValueError(f"{cid}.paired_outcome must be in {sorted(VALID_PAIRED_OUTCOMES)}, got {raw_outcome!r}.")
         if raw_outcome == "EQUIVALENT":
+            if raw_winner not in (None, "NONE", "TIE"):
+                raise ValueError(
+                    f"{cid}.preferred_option must be null/'NONE'/'TIE' when paired_outcome == 'EQUIVALENT', got {raw_winner!r}."
+                )
             kairon_outcome = "EQUIVALENT"
-        else:
+        elif raw_outcome == "MATERIAL_IMPROVEMENT":
             if raw_winner not in ("Option A", "Option B"):
-                raise ValueError(f"{cid}.preferred_option must be 'Option A' or 'Option B' when paired_outcome != EQUIVALENT.")
+                raise ValueError(
+                    f"{cid}.preferred_option must be 'Option A' or 'Option B' when paired_outcome == 'MATERIAL_IMPROVEMENT'."
+                )
             winning_arm = mapping[raw_winner]
-            if raw_outcome == "MATERIAL_IMPROVEMENT":
-                kairon_outcome = "MATERIAL_IMPROVEMENT" if winning_arm == "KAIRON_RIFT" else "MATERIAL_REGRESSION"
-            else:
-                kairon_outcome = "MATERIAL_REGRESSION" if winning_arm == "KAIRON_RIFT" else "MATERIAL_IMPROVEMENT"
+            kairon_outcome = "MATERIAL_IMPROVEMENT" if winning_arm == "KAIRON_RIFT" else "MATERIAL_REGRESSION"
+        else:
+            raise ValueError(
+                f"{cid}.paired_outcome='MATERIAL_REGRESSION' is ambiguous in blind grading; "
+                "record the superior blind option in preferred_option with paired_outcome='MATERIAL_IMPROVEMENT' "
+                "so unblinding derives Kairon MATERIAL_IMPROVEMENT vs MATERIAL_REGRESSION unambiguously."
+            )
         outcome_counts[kairon_outcome] += 1
 
         effort = item.get("effort_metrics")

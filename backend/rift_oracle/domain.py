@@ -172,11 +172,19 @@ def bump(state: dict) -> None:
     state["state_version"] += 1
 
 
+def _append_plan_history(state: dict, entry: dict) -> None:
+    version = entry.get("plan_version")
+    state["plan_history"] = [
+        item for item in state["plan_history"] if item.get("plan_version") != version
+    ]
+    state["plan_history"].append(entry)
+
+
 def propose_plan(state: dict, change_reason: str) -> None:
     if state["plan"] is not None:
         previous = copy.deepcopy(state["plan"])
         previous["lifecycle"] = "ARCHIVED" if previous["lifecycle"] == "PROPOSED" else "SUPERSEDED"
-        state["plan_history"].append(previous)
+        _append_plan_history(state, previous)
         state["plan"] = None
     parent_version = state["last_plan_version"] or None
     state["last_plan_version"] += 1
@@ -569,7 +577,7 @@ def activate_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR
         raise DomainError("STALE_CONTEXT", "The plan was proposed under another context.", 409)
     previous = state.pop("prior_active_plan", None)
     if previous is not None:
-        state["plan_history"].append({**previous, "lifecycle": "SUPERSEDED"})
+        _append_plan_history(state, {**previous, "lifecycle": "SUPERSEDED"})
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     plan["lifecycle"] = "ACTIVE"
     plan["activation"] = {"actor_id": actor_id, "activated_at": now, "context_hash": origin}
@@ -749,9 +757,19 @@ def review_adapt(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_
 
     state["review_adaptation"] = adaptation
     if state.get("revision_comparison") is not None:
+        existing_intent = state["revision_comparison"].get("proposed_intent")
+        if isinstance(existing_intent, dict):
+            updated_intent = {**existing_intent, "objective": alt.proposed_objective_focus}
+        else:
+            updated_intent = {
+                "objective": alt.proposed_objective_focus,
+                "setup_window": f"{mark_mm:02d}:{mark_ss:02d}",
+                "fallbacks": [alt.proposed_fallback],
+                "note": body.get("coach_note"),
+            }
         state["revision_comparison"] = {
             **state["revision_comparison"],
-            "proposed_intent": alt.proposed_objective_focus,
+            "proposed_intent": updated_intent,
         }
     bump(state)
     propose_plan(

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   MonitorWindowDetailResponse,
   PlanMonitorResponse,
@@ -133,6 +133,7 @@ export default function PlanMonitorPanel({
   canActivatePlan = false,
   onAdaptReview,
   onActivatePlan,
+  onAuthError,
 }: {
   state: WorkspaceSnapshot;
   mode: "replay" | "review";
@@ -141,6 +142,7 @@ export default function PlanMonitorPanel({
   canActivatePlan?: boolean;
   onAdaptReview?: (markId: string, alternativeId: string, coachNote?: string) => void;
   onActivatePlan?: () => void;
+  onAuthError?: (error: unknown) => void;
 }) {
   const cursorSeconds = state.replay ? Math.floor(state.replay.cursor_game_ms / 1000) : null;
   const [inspectSeconds, setInspectSeconds] = useState<number | null>(null);
@@ -153,6 +155,8 @@ export default function PlanMonitorPanel({
   const [detail, setDetail] = useState<MonitorWindowDetailResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [showAllDetailFrames, setShowAllDetailFrames] = useState<boolean>(false);
+  const detailAbortRef = useRef<AbortController | null>(null);
 
   const [selectedMarkId, setSelectedMarkId] = useState<string>("");
   const [selectedAltId, setSelectedAltId] = useState<string>("");
@@ -165,15 +169,29 @@ export default function PlanMonitorPanel({
       : cursorSeconds;
 
   useEffect(() => {
+    detailAbortRef.current?.abort();
+    detailAbortRef.current = null;
     setInspectSeconds(null);
     setDetail(null);
     setDetailError(null);
-  }, [state.context.map_id, mode]);
+    setDetailLoading(false);
+    setShowAllDetailFrames(false);
+  }, [state.workspace_id, state.context.map_id, mode]);
 
   useEffect(() => {
+    detailAbortRef.current?.abort();
+    detailAbortRef.current = null;
     setDetail(null);
     setDetailError(null);
+    setDetailLoading(false);
+    setShowAllDetailFrames(false);
   }, [perspectiveKind, effectiveAsOf]);
+
+  useEffect(() => {
+    return () => {
+      detailAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -196,6 +214,12 @@ export default function PlanMonitorPanel({
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
+          if (
+            err instanceof ApiError &&
+            (err.status === 401 || (err.status === 403 && err.code === "FORBIDDEN_TEAM"))
+          ) {
+            onAuthError?.(err);
+          }
           setError(
             err instanceof ApiError
               ? err.message
@@ -215,6 +239,7 @@ export default function PlanMonitorPanel({
     effectiveAsOf,
     includeCorrection,
     perspectiveKind,
+    onAuthError,
   ]);
 
   const marks = monitor?.marks ?? [];
@@ -236,8 +261,12 @@ export default function PlanMonitorPanel({
 
   async function handleLoadWindowDetail() {
     if (!monitor) return;
+    detailAbortRef.current?.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
     setDetailLoading(true);
     setDetailError(null);
+    setShowAllDetailFrames(false);
     try {
       const start = monitor.recommended_detail_start_seconds;
       const end = Math.max(start, monitor.recommended_detail_end_seconds);
@@ -246,16 +275,28 @@ export default function PlanMonitorPanel({
         start,
         end,
         perspectiveKind,
+        controller.signal,
       );
-      setDetail(data);
+      if (!controller.signal.aborted) {
+        setDetail(data);
+      }
     } catch (err) {
+      if (controller.signal.aborted) return;
+      if (
+        err instanceof ApiError &&
+        (err.status === 401 || (err.status === 403 && err.code === "FORBIDDEN_TEAM"))
+      ) {
+        onAuthError?.(err);
+      }
       setDetailError(
         err instanceof ApiError
           ? err.message
           : "Could not load 2 s spatial detail frames.",
       );
     } finally {
-      setDetailLoading(false);
+      if (detailAbortRef.current === controller) {
+        setDetailLoading(false);
+      }
     }
   }
 
@@ -286,6 +327,12 @@ export default function PlanMonitorPanel({
     if (bins.length <= 16) return bins;
     return bins.slice(bins.length - 16);
   }, [monitor?.overview_timeline]);
+
+  const visibleDetailFrames = useMemo(() => {
+    if (!detail) return [];
+    if (showAllDetailFrames || detail.frames.length <= 16) return detail.frames;
+    return detail.frames.slice(0, 16);
+  }, [detail, showAllDetailFrames]);
 
   return (
     <section
@@ -332,6 +379,7 @@ export default function PlanMonitorPanel({
             <button
               type="button"
               className={`pm-preset-btn ${inspectSeconds === null ? "is-active" : ""}`}
+              aria-pressed={inspectSeconds === null}
               onClick={() => setInspectSeconds(null)}
             >
               Follow replay ({formatClock(cursorSeconds)})
@@ -341,6 +389,7 @@ export default function PlanMonitorPanel({
                 key={preset.seconds}
                 type="button"
                 className={`pm-preset-btn ${inspectSeconds === preset.seconds ? "is-active" : ""}`}
+                aria-pressed={inspectSeconds === preset.seconds}
                 onClick={() => setInspectSeconds(preset.seconds)}
                 data-testid={`monitor-preset-${preset.seconds}`}
               >
@@ -517,7 +566,7 @@ export default function PlanMonitorPanel({
               </button>
             </div>
 
-            <div className="pm-table-scroll">
+            <div className="pm-table-scroll" tabIndex={0}>
               <table className="pm-table">
                 <thead>
                   <tr>
@@ -563,11 +612,18 @@ export default function PlanMonitorPanel({
                             : "Unknown"}
                       </td>
                       <td>
-                        {bin.allied_river_count} / {bin.allied_pit_count}
+                        {bin.allied_river_count === null ||
+                        bin.allied_river_count === undefined ||
+                        bin.allied_pit_count === null ||
+                        bin.allied_pit_count === undefined
+                          ? "Not observed"
+                          : `${bin.allied_river_count} / ${bin.allied_pit_count}`}
                       </td>
                       <td>
                         {bin.enemy_river_count === null || bin.enemy_river_count === undefined
-                          ? "Redacted"
+                          ? bin.allied_river_count === null || bin.allied_river_count === undefined
+                            ? "Not observed"
+                            : "Redacted"
                           : bin.enemy_river_count}
                       </td>
                       <td>{bin.control_wards_purchased}</td>
@@ -591,11 +647,25 @@ export default function PlanMonitorPanel({
               <div className="pm-detail-box" data-testid="monitor-2s-detail">
                 <div className="pm-subsection-head">
                   <strong>
-                    On-demand 2 s spatial detail · {formatClock(detail.start_seconds)}–{formatClock(detail.end_seconds)} ({detail.frame_count} frames, max {detail.max_span_seconds} s)
+                    On-demand 2 s spatial detail · {formatClock(detail.start_seconds)}–{formatClock(detail.end_seconds)} (showing {visibleDetailFrames.length} of {detail.frame_count} frames, max {detail.max_span_seconds} s)
                   </strong>
-                  <span className="pm-pill pm-pill-info">{detail.visibility_basis}</span>
+                  <div className="pm-header-meta">
+                    {detail.frames.length > 16 && (
+                      <button
+                        type="button"
+                        className="pm-preset-btn"
+                        onClick={() => setShowAllDetailFrames((prev) => !prev)}
+                        data-testid="toggle-all-2s-frames"
+                      >
+                        {showAllDetailFrames
+                          ? "Show first 16 frames"
+                          : `Show all ${detail.frames.length} frames`}
+                      </button>
+                    )}
+                    <span className="pm-pill pm-pill-info">{detail.visibility_basis}</span>
+                  </div>
                 </div>
-                <div className="pm-table-scroll">
+                <div className="pm-table-scroll" tabIndex={0}>
                   <table className="pm-table">
                     <thead>
                       <tr>
@@ -607,16 +677,21 @@ export default function PlanMonitorPanel({
                       </tr>
                     </thead>
                     <tbody>
-                      {detail.frames.slice(0, 16).map((frame) => {
+                      {visibleDetailFrames.map((frame) => {
                         const allies = frame.players.filter((p) => p.team_side === "ALLY");
                         const enemies = frame.players.filter((p) => p.team_side === "ENEMY");
-                        const allyText = allies
-                          .filter((p) => p.sector === "BOT_RIVER" || p.sector === "TOP_RIVER" || p.pit_proximity)
-                          .map((p) => `${p.player_label}(${p.x ?? "?"},${p.y ?? "?"})`)
-                          .join(", ") || `${allies.length} tracked`;
-                        const enemyText = enemies.some((p) => p.redaction_status === "OBSERVER_ONLY_REDACTED")
-                          ? "OBSERVER_ONLY_REDACTED"
-                          : `${enemies.filter((p) => p.sector === "BOT_RIVER" || p.sector === "TOP_RIVER").length} in river`;
+                        const isGap = frame.reason === "NO_PLAYER_OBSERVATION_IN_BIN" || frame.players.length === 0;
+                        const allyText = isGap
+                          ? "Not observed"
+                          : allies
+                              .filter((p) => p.sector === "BOT_RIVER" || p.sector === "TOP_RIVER" || p.pit_proximity)
+                              .map((p) => `${p.player_label}(${p.x ?? "?"},${p.y ?? "?"})`)
+                              .join(", ") || `${allies.length} tracked`;
+                        const enemyText = isGap
+                          ? "Not observed"
+                          : enemies.some((p) => p.redaction_status === "OBSERVER_ONLY_REDACTED")
+                            ? "OBSERVER_ONLY_REDACTED"
+                            : `${enemies.filter((p) => p.sector === "BOT_RIVER" || p.sector === "TOP_RIVER").length} in river`;
                         const drake = frame.npcs.find((n) => n.npc_id.toLowerCase().includes("drake"));
                         const drakeText = !drake
                           ? "—"
