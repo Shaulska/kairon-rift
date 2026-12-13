@@ -1,5 +1,5 @@
 import type {
-  AuthStatusResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
+  AuthStatusResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
   StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
   ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
   PlanMonitorResponse, MonitorWindowDetailResponse,
@@ -116,6 +116,8 @@ export const replayApi = {
 export type CreateSeriesBody = { schema_version: "1.0"; idempotency_key: string; fixture_id: string };
 
 export const api = {
+  patchRegimes: (signal: AbortSignal): Promise<PatchRegimesResponse> =>
+    requestData("/v1/patch-regimes", undefined, signal),
   researchRuns: (signal: AbortSignal): Promise<ResearchRunsResponse> =>
     requestData("/v1/research/runs", undefined, signal),
   exportBrief: (id: string, body: WorkspaceExportRequest, signal: AbortSignal): Promise<WorkspaceExportResponse> =>
@@ -181,17 +183,22 @@ export const api = {
       signal,
     );
   },
-  draftRange: (
+  draftRange: async (
     workspaceId: string,
     topK = 5,
     signal?: AbortSignal,
   ): Promise<DraftRangeResponse> => {
     const params = new URLSearchParams({ top_k: String(topK) });
-    return requestData(
+    const range: DraftRangeResponse = await requestData(
       `/v1/workspaces/${encodeURIComponent(workspaceId)}/draft-range?${params}`,
       undefined,
       signal,
     );
+    // Use the panel's unavailable state so an abstention never looks like a completed draft.
+    if (range.regime_admission_status === "MODEL_NOT_ADMITTED_NEW_REGIME") {
+      throw new Error("MODEL_NOT_ADMITTED_NEW_REGIME · Earlier draft scores and role priors are withheld. Use the legal pool for manual choices.");
+    }
+    return range;
   },
   scoutingTeams: (asOf?: string, signal?: AbortSignal): Promise<ScoutingTeamsResponse> => {
     const query = asOf ? `?${new URLSearchParams({ as_of: asOf })}` : "";
@@ -202,9 +209,11 @@ export const api = {
     asOf: string,
     patch?: string,
     signal?: AbortSignal,
+    fromPatch?: string,
   ): Promise<ScoutingProfileResponse> => {
     const params = new URLSearchParams({ team_id: teamId, as_of: asOf });
     if (patch) params.set("patch", patch);
+    if (fromPatch) params.set("from_patch", fromPatch);
     return requestData(`/v1/scouting/profile?${params}`, undefined, signal);
   },
   publicPatchEvidence: (signal: AbortSignal): Promise<PatchLookup> => {

@@ -2858,6 +2858,15 @@
           ],
           "title": "Probability Sum"
         },
+        "regime_admission_status": {
+          "default": "SAME_REGIME",
+          "enum": [
+            "SAME_REGIME",
+            "MODEL_NOT_ADMITTED_NEW_REGIME"
+          ],
+          "title": "Regime Admission Status",
+          "type": "string"
+        },
         "schema_version": {
           "const": "1.0",
           "title": "Schema Version",
@@ -2886,7 +2895,8 @@
             "ACTIVE_TURN",
             "DRAFT_COMPLETE",
             "PRIORITY_UNRESOLVED",
-            "EMPTY_LEGAL_POOL"
+            "EMPTY_LEGAL_POOL",
+            "REGIME_WITHHELD"
           ],
           "title": "Status",
           "type": "string"
@@ -5584,7 +5594,8 @@
             "QUARANTINED_INPUT",
             "UNKNOWN_TOURNAMENT_PATCH",
             "LATE_DATA_DRAGON_RELEASE",
-            "GATE_REJECTED"
+            "GATE_REJECTED",
+            "MAJOR_REGIME_RESET_OPENED"
           ],
           "title": "Code",
           "type": "string"
@@ -5777,6 +5788,17 @@
           },
           "title": "Active Alerts",
           "type": "array"
+        },
+        "active_regime": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PatchRegimeRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "feeds": {
           "items": {
@@ -6328,6 +6350,223 @@
         "scope"
       ],
       "title": "PatchQuery",
+      "type": "object"
+    },
+    "PatchRegimeContext": {
+      "additionalProperties": false,
+      "properties": {
+        "active_era_maps": {
+          "minimum": 0,
+          "title": "Active Era Maps",
+          "type": "integer"
+        },
+        "active_reset_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Reset Patch"
+        },
+        "crosses_regime_reset_boundary": {
+          "title": "Crosses Regime Reset Boundary",
+          "type": "boolean"
+        },
+        "effective_from_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effective From Patch"
+        },
+        "pre_reset_excluded_maps": {
+          "minimum": 0,
+          "title": "Pre Reset Excluded Maps",
+          "type": "integer"
+        },
+        "pre_reset_maps": {
+          "minimum": 0,
+          "title": "Pre Reset Maps",
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "enum": [
+              "CROSSES_REGIME_RESET_BOUNDARY",
+              "PRE_RESET_ARCHIVAL"
+            ],
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "active_reset_patch",
+        "effective_from_patch",
+        "pre_reset_excluded_maps",
+        "pre_reset_maps",
+        "active_era_maps",
+        "crosses_regime_reset_boundary",
+        "warnings"
+      ],
+      "title": "PatchRegimeContext",
+      "type": "object"
+    },
+    "PatchRegimeRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "applies_as_default_floor": {
+          "title": "Applies As Default Floor",
+          "type": "boolean"
+        },
+        "ddragon_build": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ddragon Build"
+        },
+        "detected_at_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Detected At Utc",
+          "type": "string"
+        },
+        "era_id": {
+          "title": "Era Id",
+          "type": "string"
+        },
+        "notes": {
+          "title": "Notes",
+          "type": "string"
+        },
+        "regime_class": {
+          "enum": [
+            "MINOR_BALANCE",
+            "MID_SEASON_SHIFT",
+            "MAJOR_REGIME_RESET"
+          ],
+          "title": "Regime Class",
+          "type": "string"
+        },
+        "reset_patch": {
+          "title": "Reset Patch",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ACTIVE",
+            "ARCHIVED",
+            "RECORDED"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "era_id",
+        "reset_patch",
+        "ddragon_build",
+        "regime_class",
+        "detected_at_utc",
+        "applies_as_default_floor",
+        "status",
+        "notes"
+      ],
+      "title": "PatchRegimeRecord",
+      "type": "object"
+    },
+    "PatchRegimesResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "active_regime": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PatchRegimeRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "configured": {
+          "title": "Configured",
+          "type": "boolean"
+        },
+        "default_floor_policy": {
+          "const": "LATEST_MAJOR_REGIME_RESET",
+          "default": "LATEST_MAJOR_REGIME_RESET",
+          "title": "Default Floor Policy",
+          "type": "string"
+        },
+        "default_from_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Default From Patch"
+        },
+        "model_regime_status": {
+          "additionalProperties": {
+            "enum": [
+              "SAME_REGIME",
+              "MODEL_NOT_ADMITTED_NEW_REGIME"
+            ],
+            "type": "string"
+          },
+          "title": "Model Regime Status",
+          "type": "object"
+        },
+        "pre_reset_status": {
+          "const": "PRE_RESET_ARCHIVAL",
+          "default": "PRE_RESET_ARCHIVAL",
+          "title": "Pre Reset Status",
+          "type": "string"
+        },
+        "regimes": {
+          "items": {
+            "$ref": "#/$defs/PatchRegimeRecord"
+          },
+          "title": "Regimes",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "serving_admission": {
+          "const": "MODEL_NOT_ADMITTED",
+          "default": "MODEL_NOT_ADMITTED",
+          "title": "Serving Admission",
+          "type": "string"
+        }
+      },
+      "required": [
+        "configured",
+        "active_regime",
+        "regimes",
+        "default_from_patch",
+        "model_regime_status"
+      ],
+      "title": "PatchRegimesResponse",
       "type": "object"
     },
     "PatchSyncStatus": {
@@ -9076,6 +9315,15 @@
     "ScoutingEpisodeRef": {
       "additionalProperties": false,
       "properties": {
+        "archival_status": {
+          "default": "ACTIVE_ERA",
+          "enum": [
+            "ACTIVE_ERA",
+            "PRE_RESET_ARCHIVAL"
+          ],
+          "title": "Archival Status",
+          "type": "string"
+        },
         "cutoff_seconds": {
           "const": 600,
           "title": "Cutoff Seconds",
@@ -9405,6 +9653,9 @@
           ],
           "title": "Patch Filter"
         },
+        "regime": {
+          "$ref": "#/$defs/PatchRegimeContext"
+        },
         "role_pools": {
           "$ref": "#/$defs/RolePoolSummary"
         },
@@ -9441,6 +9692,7 @@
         }
       },
       "required": [
+        "regime",
         "schema_version",
         "source_mode",
         "synthetic",
@@ -11032,6 +11284,9 @@
     },
     {
       "$ref": "#/$defs/OpsHealthResponse"
+    },
+    {
+      "$ref": "#/$defs/PatchRegimesResponse"
     },
     {
       "$ref": "#/$defs/ResearchRunsResponse"

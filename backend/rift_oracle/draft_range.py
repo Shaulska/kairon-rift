@@ -7,7 +7,7 @@ and never auto-picks or auto-locks coach actions.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 import hashlib
 import json
@@ -20,10 +20,12 @@ from rift_contracts.models import PoolBasis
 from . import domain, fixture
 from .adapters.grid.roles import EMBARGO, ROLES, resolve_flex
 from .adapters.riot_catalog import DEFAULT_CACHE, read_catalog
+from .patch_regimes import evaluate_model_regime_status
 from .draft_range_models import DraftRangeResponse, M01MapWinAbstention
 from .scouting import ScoutingService, format_utc_sortable, format_utc_wire, parse_utc
 
 MODEL_ID = "M02_L2_cond"
+MODEL_PATCH_DOMAIN = "15.1-16.17"  # WF-088 frozen starter coverage
 SERVING_ADMISSION = "MODEL_NOT_ADMITTED"
 SHADOW_STATUS = "OFFLINE_PROSPECTIVE_CANDIDATE_PENDING_G0_G8"
 
@@ -325,6 +327,7 @@ class DraftRangeService:
         catalog_path: Path = DEFAULT_CACHE,
     ):
         self._scouting = scouting
+        self.active_reset_patch: Callable[[], str | None] = lambda: scouting.active_reset_patch()
         self._synthetic_scouting: ScoutingService | None = None
         self._catalog_path = catalog_path
         if frozen_dir is not None:
@@ -654,18 +657,30 @@ class DraftRangeService:
             if order and not state["draft"]["locked"] and len(actions) < len(order)
             else None
         )
-        assessment_view = state.get("assessment")
-        patch_id = (
-            assessment_view.get("patch_id")
-            if isinstance(assessment_view, Mapping) and assessment_view.get("patch_id")
-            else "26.23"
+        pinned = ctx.get("patch_id") or state.get("patch_id")
+        # Fixture labels and the legacy scoring fallback are not numeric workspace pins.
+        workspace_patch = None if pinned and pinned.startswith("fixture-") else pinned
+        regime_status = evaluate_model_regime_status(
+            MODEL_PATCH_DOMAIN, self.active_reset_patch(), workspace_patch,
         )
+        patch_id = pinned or ("26.23" if regime_status == "SAME_REGIME" else None)
         pool_basis, pool_basis_caveats = pool_basis_metadata(official_verified=False)
 
         images_by_name = self._catalog_images_by_name()
         scoring_limitations: list[str] = []
 
-        if next_step is not None and legal_pool:
+        if regime_status == "MODEL_NOT_ADMITTED_NEW_REGIME":
+            status = "REGIME_WITHHELD"
+            turn = len(actions) + 1 if next_step else None
+            acting_team_id = next_step.team_id if next_step else None
+            acting_team_name = team_name_by_id.get(acting_team_id) if acting_team_id else None
+            action_kind = next_step.kind if next_step else None
+            phase = draft_phase(turn, action_kind.lower()) if turn and action_kind else None
+            candidates = []
+            other_mass = probability_sum = None
+            other_count = len(legal_pool)
+            priors = {"pair": {}, "player": {}, "champion": {}}
+        elif next_step is not None and legal_pool:
             status = "ACTIVE_TURN"
             turn: int | None = len(actions) + 1
             acting_team_id: str | None = next_step.team_id
@@ -750,12 +765,14 @@ class DraftRangeService:
             f"Strict AS_KNOWN_THEN counts: only series with released_at + 24h < {as_of_wire} (released before {cutoff_wire}) inform M02 features and 5! flex priors.",
             "M01 map win forecast is explicitly ABSTAIN (MODEL_NOT_ADMITTED — KR-GRID-03 awaiting sealed holdout).",
         ]
-        if effective_synthetic:
+        if regime_status == "MODEL_NOT_ADMITTED_NEW_REGIME":
+            limitations.insert(0, "MODEL_NOT_ADMITTED_NEW_REGIME: pre-reset scores and role priors withheld.")
+        elif effective_synthetic:
             limitations.insert(
                 0,
                 "SYNTHETIC_FIXTURE: Deterministic synthetic M02 weights and fictional pool/scouting counts for offline rehearsal.",
             )
-        if synthetic_override_limitation is not None:
+        if synthetic_override_limitation is not None and regime_status == "SAME_REGIME":
             limitations.insert(1, synthetic_override_limitation)
         limitations.extend(scoring_limitations)
 
@@ -790,6 +807,7 @@ class DraftRangeService:
             "model_id": MODEL_ID,
             "model_weights_sha256": active_weights_sha256,
             "serving_admission": SERVING_ADMISSION,
+            "regime_admission_status": regime_status,
             "shadow_status": SHADOW_STATUS,
             "flex_by_team": flex_by_team,
             "m01_map_win": M01MapWinAbstention().model_dump(mode="json"),

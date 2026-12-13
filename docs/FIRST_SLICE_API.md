@@ -186,9 +186,9 @@ Both operations require an authenticated principal with `workspace.read`. They u
 
 ### GET /v1/research/runs
 
-`ResearchRunsResponse` separates curated `runs` from the local `registry_models` and `promotion_decisions`. Each archive row identifies its source, split, dataset, features, baseline, calibration, coverage, limits and reason for withholding serving. The WF-092 shadow row uses that audit's G0–G8 checklist. Other rows use the research protocol. `PASS_OFFLINE` and `FAIL_OFFLINE` describe the named experiment only. `NOT_REPORTED` leaves an unreported gate undecided. The M08 row documents runtime abstention. It has no experiment results.
+`ResearchRunsResponse` separates curated `runs` from the local `registry_models` and `promotion_decisions`. Each archive row identifies its source, split, dataset, features, baseline, calibration, coverage, limits and reason for withholding serving. The WF-092 and WF-102 rows use the WF-092 shadow G0–G8 checklist. Other rows use the research protocol. `PASS_OFFLINE` and `FAIL_OFFLINE` describe the named experiment only. `NOT_REPORTED` leaves an unreported gate undecided. The M08 row documents runtime abstention. It has no experiment results.
 
-A coach can check the prospective draft comparison while keeping WF-092 F3 calibration and subgroup evidence open. Workspace serving stays locked at `MODEL_NOT_ADMITTED` and `M08_MODEL_NOT_ADMITTED` regardless of registry history. The archive requires a code update when new evidence is accepted. Without an ops runner, `registry_status` is `UNCONFIGURED` with empty lists. A configured runner with no database returns `CONFIGURED` with empty lists. Registry reads use SQLite read-only connections and omit diagnostic payloads. A read failure returns `503 SOURCE_UNAVAILABLE`.
+The historical WF-092 row preserves its original open findings. The [WF-102 audit](audits/GRID_M02_G4_G6_AUDIT.md) records G4 FAIL_OFFLINE on bans and G6 PASS_OFFLINE on the opened WF-088 data. G8 stays OPEN pending H06 and owner sign-off. Workspace serving stays locked at `MODEL_NOT_ADMITTED` and `M08_MODEL_NOT_ADMITTED` regardless of registry history. The archive requires a code update when new evidence is accepted. Without an ops runner, `registry_status` is `UNCONFIGURED` with empty lists. A configured runner with no database returns `CONFIGURED` with empty lists. Registry reads use SQLite read-only connections and omit diagnostic payloads. A read failure returns `503 SOURCE_UNAVAILABLE`.
 
 ### POST /v1/workspaces/{workspace_id}/export
 
@@ -204,3 +204,37 @@ An authorized coach, analyst or viewer can request a staff brief from the curren
 - `include_monitor` defaults to true. Optional nonnegative integer `as_of_seconds` applies only to the monitor. The default follows the replay cursor or review boundary. Invalid values return 422. The export separately labels the current workspace state, plan lifecycle, active series version, decision receipts and confirmed results. An earlier monitor cutoff does not rewind the workspace. `include_correction` defaults to false. When enabled, corrections disclosed by the monitor cutoff appear in a separate addendum. Omitting the monitor also omits its cutoff and addendum.
 
 Verification uses `tests/backend/test_phase_a1_research_and_export.py` and `node scripts/check_phase_a1_ui.mjs` after the frontend build. These checks exercise technical behavior on synthetic workspaces. Coach effectiveness and causal benefit remain unmeasured.
+
+## Phase A2 patch horizons and optional language transport
+
+### GET /v1/patch-regimes
+
+Requires `workspace.read` and returns `Cache-Control: no-store`. The service reads the same local ops database as `GET /v1/ops/health`. Both expose `active_regime`. With no database, the regime endpoint returns `configured=false`, empty `regimes`, and null active regime and default floor. An unreadable store returns `503 SOURCE_UNAVAILABLE`.
+
+The response includes `regimes` in descending numeric order, `default_floor_policy=LATEST_MAJOR_REGIME_RESET`, `default_from_patch`, `pre_reset_status=PRE_RESET_ARCHIVAL` and `model_regime_status` for the frozen M02 starter domain and registered model versions. A compatibility flag cannot admit a model. Serving remains `MODEL_NOT_ADMITTED`.
+
+The writer classifies each registered snapshot as `MINOR_BALANCE` by default. Season launches ending in `.1` or `.01` open a `MAJOR_REGIME_RESET` unless overridden at registration. For example, registering build `27.01.1` opens `2027-S1`, selects floor `27.01` and emits a `MAJOR_REGIME_RESET_OPENED` warning. This is a registration rule, independent of calendar date. An operator can classify a mid-season patch via `PatchAnalyzer.register_patch_regime`. A `MID_SEASON_SHIFT` retains the existing floor. A major overhaul opens a new boundary. Repeated builds and late historical snapshots cannot roll back the active floor.
+
+### GET /v1/scouting/profile and draft range
+
+`from_patch` is an optional inclusive numeric lower bound, applied together with optional exact `patch` and the strict `released_at + 24h < as_of` embargo. Malformed patch inputs return `422 INVALID_SCHEMA`. With no explicit horizon the active reset is the lower bound. Without a reset all previously eligible patches remain available. Teams and patch choices stay discoverable at the selected cutoff.
+
+For example, with `27.01` active, selecting `from_patch=16.22` sets `regime.crosses_regime_reset_boundary` and adds `CROSSES_REGIME_RESET_BOUNDARY` to `regime.warnings`. Read `effective_from_patch`, `pre_reset_maps`, `active_era_maps` and `pre_reset_excluded_maps` before comparing tendencies. Counts refer to the selected team. Earlier episodes carry `archival_status=PRE_RESET_ARCHIVAL`. The same horizon constrains role pools, bans, objective and spatial comparisons. An empty cohort produces no findings. Horizon-specific findings keep separate identities and preserve scope in their summaries when attached to a plan.
+
+`GET /v1/workspaces/{workspace_id}/draft-range` adds `regime_admission_status`. For an unpinned or current-era query with a pre-reset model, `MODEL_NOT_ADMITTED_NEW_REGIME` yields `status=REGIME_WITHHELD`, no candidates, null probability totals and no historical role priors. The legal pool remains available for manual decisions. A historical numeric pin before the floor retains its existing shadow behavior. Synthetic fixture labels do not establish a numeric patch pin. Reset registration never rewrites saved workspaces, replays or `AS_KNOWN_THEN` cutoffs.
+
+### Optional language rephrasing for agent questions
+
+The server resolves configuration when creating the app. An explicit `language_rephraser` takes precedence. Leave this disabled unless the selected provider is authorized to receive the coaching evidence.
+
+| Server variable | Behavior |
+|---|---|
+| `RIFT_LLM_PROVIDER` | Unset, empty, `none` or `disabled` uses the offline `DETERMINISTIC_TEMPLATE`. Supported opt-ins are `openai_compatible` and `gemini`. |
+| `RIFT_LLM_BASE_URL` | Defaults to `https://api.openai.com/v1` or `https://generativelanguage.googleapis.com` respectively. HTTP is allowed only on localhost, 127.0.0.1 or ::1. Embedded credentials, redirects, query strings and fragments are rejected. |
+| `RIFT_LLM_MODEL` | Required when enabled. Use the model name without the Gemini `models/` prefix. |
+| `RIFT_LLM_API_KEY` | Required remotely, optional on loopback. Sent only in the Authorization Bearer header or Gemini x-goog-api-key header. Keep it in the server environment. |
+| `RIFT_LLM_TIMEOUT_SECONDS` | Default 5 seconds, clamped to 0.5–15 seconds per socket operation. |
+
+Only the grounded template, sections, citation summaries and immutable values, pool basis, perspective and admission status are sent. The raw question is omitted. TEAM redaction precedes transport. Abstentions skip transport. The client reads at most 32 KiB and rejects a saturated buffer. Invalid configuration, transport errors, invalid output or ClaimVerifier rejection preserve the structured card with `DETERMINISTIC_FALLBACK` and `fallback_used=true`. Automated checks cover known claim patterns. Coach review remains essential for free-form language.
+
+Verification uses `tests/backend/test_phase_a2_llm_rephraser.py` (loopback only), `tests/backend/test_phase_a2_patch_regimes.py` and `node scripts/check_phase_a2_ui.mjs` (synthetic reset and staff sessions). These checks establish technical behavior for PA20, AG09, AG18 and PA41. PA24–PA27 and H06 coaching effectiveness remain separate evaluation gates.

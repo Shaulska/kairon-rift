@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ResearchRun, ResearchRunsResponse } from "../../contracts/generated/http";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { Button } from "./WorkspaceUi";
 import "./research-lab.css";
 
@@ -66,7 +66,7 @@ function Registry({ data }: { data: ResearchRunsResponse }) {
   </section>;
 }
 
-export function ResearchLabPanel() {
+export function ResearchLabPanel({ onAuthError }: { onAuthError: (error: unknown) => void }) {
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<ResearchRunsResponse | null>(null);
   const [failed, setFailed] = useState(false);
@@ -76,9 +76,13 @@ export function ResearchLabPanel() {
     setFailed(false);
     api.researchRuns(controller.signal)
       .then(value => { if (!controller.signal.aborted) setData(value); })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ApiError && error.status === 401) onAuthError(error);
+        else setFailed(true);
+      });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, onAuthError]);
 
   const runs = data?.runs.filter(run => !model || run.model_id === model) ?? [];
   return <div className="research-lab">

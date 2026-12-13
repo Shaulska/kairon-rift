@@ -502,7 +502,7 @@ export default function App() {
           canRefresh={Boolean(state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY))}
           onExport={() => setExportOpen(true)} />
         {state && !needsSignIn && exportOpen && (
-          <ExportModal key={state.workspace_id} state={state} view={view} close={() => setExportOpen(false)} />
+          <ExportModal onAuthError={report} key={state.workspace_id} state={state} view={view} close={() => setExportOpen(false)} />
         )}
         <main id="main-content" tabIndex={-1} className="main-content">
           <WorkspaceHeading state={choosingScenario ? null : state} needsSignIn={needsSignIn} view={view}

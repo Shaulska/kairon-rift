@@ -49,8 +49,8 @@ export function WorkspaceViews({
     state.draft.pool.find((champion) => champion.champion_id === id)?.name ??
     id;
 
-  if (view === "research") return <ResearchLabPanel />;
-  if (view === "meta") return <MetaPatchesPanel state={state} nameFor={nameFor} championFor={championFor} />;
+  if (view === "research") return <ResearchLabPanel onAuthError={report} />;
+  if (view === "meta") return <MetaPatchesPanel onAuthError={report} state={state} nameFor={nameFor} championFor={championFor} />;
   return <>
     {(view === "draft" || (view === "review" && state.stage === "DRAFT")) && (
       <div hidden={view !== "draft"}>

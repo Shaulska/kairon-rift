@@ -29,7 +29,7 @@ from .adapters.grid.series_state import (
     fetch_snapshot,
 )
 from .adapters.riot_catalog import DEFAULT_CACHE, read_catalog, refresh_catalog
-from .adapters.riot_static import BUILD, PATCH, CatalogError, newest_build
+from .adapters.riot_static import CatalogError, newest_build
 from .ops_models import (
     AdmissionStatus,
     FeedHealthState,
@@ -45,6 +45,8 @@ from .ops_models import (
     OpsCycleSummary,
     OpsFeedStatus,
     PatchBindingStatus,
+    PatchRegimeRecord,
+    PatchRegimeClass,
     PatchChangeItem,
     PatchImpactReport,
     PatchSyncStatus,
@@ -52,6 +54,7 @@ from .ops_models import (
     SeriesPatchBinding,
     OpsHealthResponse,
 )
+from .patch_regimes import classify_patch, parse_patch_version
 from .patch_crosswalk import PatchQuery, lookup_patch
 
 
@@ -59,6 +62,7 @@ OPS_DB_FILENAME = "ops_state.sqlite"
 DEFAULT_EMBARGO_HOURS = 24
 DEFAULT_STALE_THRESHOLD_SECONDS = 3600
 DEFAULT_TREND_MIN_SAMPLE = 20
+_PATCH_BUILD = re.compile(r"[1-9][0-9]?\.(?:0?[1-9]|[1-9][0-9])\.(?:0|[1-9][0-9]{0,9})")
 _SAFE_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _ALL_REQUIRED_GATES: frozenset[str] = frozenset({"G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"})
 
@@ -475,6 +479,17 @@ CREATE TABLE IF NOT EXISTS calculation_snapshots (
     output_json TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS patch_regimes (
+    era_id TEXT NOT NULL,
+    reset_patch TEXT PRIMARY KEY,
+    ddragon_build TEXT,
+    regime_class TEXT NOT NULL,
+    detected_at_utc TEXT NOT NULL,
+    applies_as_default_floor INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    notes TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS ops_alerts (
     alert_id TEXT PRIMARY KEY,
     code TEXT NOT NULL,
@@ -550,6 +565,91 @@ class PatchAnalyzer:
             with closing(_connect_ops_db(self._db_path)):
                 pass
 
+    @staticmethod
+    def _regime_record(row: sqlite3.Row) -> PatchRegimeRecord:
+        return PatchRegimeRecord(**{**dict(row), "applies_as_default_floor": bool(row["applies_as_default_floor"])})
+
+    def list_regimes(self) -> list[PatchRegimeRecord]:
+        if self._read_only and not self._db_path.exists():
+            return []
+        connector = _connect_ops_db_ro if self._read_only else _connect_ops_db
+        with closing(connector(self._db_path)) as conn:
+            # Existing read-only Stage 7 databases may predate this table.
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='patch_regimes'").fetchone():
+                return []
+            rows = conn.execute("SELECT * FROM patch_regimes").fetchall()
+        records = [self._regime_record(row) for row in rows]
+        return sorted(records, key=lambda r: parse_patch_version(r.reset_patch), reverse=True)
+
+    def get_active_regime(self) -> PatchRegimeRecord | None:
+        return next((r for r in self.list_regimes() if r.status == "ACTIVE"), None)
+
+    def register_patch_regime(
+        self, *, reset_patch: str, regime_class: PatchRegimeClass, detected_at_utc: str,
+        ddragon_build: str | None = None, notes: str = "",
+    ) -> PatchRegimeRecord:
+        if self._read_only:
+            raise PermissionError("Read-only ops store")
+        with closing(_connect_ops_db(self._db_path)) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            record = self._record_regime(conn, reset_patch, ddragon_build, detected_at_utc, regime_class, notes)
+            conn.commit()
+            return record
+
+    def _record_regime(
+        self, conn: sqlite3.Connection, patch: str, build: str | None, detected: str,
+        override: PatchRegimeClass | None, notes: str,
+    ) -> PatchRegimeRecord:
+        major, minor = parse_patch_version(patch)
+        patch = f"{major}.{minor:02d}"
+        if build is not None and (
+            not _PATCH_BUILD.fullmatch(build)
+            or parse_patch_version(build.rsplit(".", 1)[0]) != (major, minor)
+        ):
+            raise ValueError("Patch and build disagree")
+        kind = classify_patch(patch, override)
+        previous = conn.execute("SELECT * FROM patch_regimes WHERE reset_patch=?", (patch,)).fetchone()
+        if previous and (override is None or previous["regime_class"] == kind):
+            return self._regime_record(previous)
+        if previous and build is None:
+            build = previous["ddragon_build"]
+        if previous and previous["regime_class"] == "MAJOR_REGIME_RESET":
+            raise ValueError("Cannot erase a recorded reset")
+        reset = kind == "MAJOR_REGIME_RESET"
+        current = conn.execute("SELECT reset_patch FROM patch_regimes WHERE status='ACTIVE'").fetchone()
+        opens = reset and (not current or (major, minor) > parse_patch_version(current[0]))
+        era = f"20{major:02d}-S1" if minor == 1 else f"20{major:02d}-P{minor:02d}"
+        if not reset:
+            eras = conn.execute("SELECT reset_patch, era_id FROM patch_regimes WHERE regime_class='MAJOR_REGIME_RESET'")
+            era = max(((parse_patch_version(r[0]), r[1]) for r in eras if parse_patch_version(r[0]) < (major, minor)),
+                      default=((0, 0), "UNASSIGNED"))[1]
+        record = PatchRegimeRecord(
+            era_id=era, reset_patch=patch, ddragon_build=build, regime_class=kind,
+            detected_at_utc=detected, applies_as_default_floor=opens,
+            status="ACTIVE" if opens else "ARCHIVED" if reset else "RECORDED", notes=notes,
+        )
+        if reset:
+            # Late snapshots can precede already recorded minor patches. Rebind only
+            # until the next reset, without changing any historical workspace.
+            later = conn.execute("SELECT reset_patch, regime_class FROM patch_regimes").fetchall()
+            for row in sorted(later, key=lambda r: parse_patch_version(r[0])):
+                if parse_patch_version(row[0]) <= (major, minor):
+                    continue
+                if row[1] == "MAJOR_REGIME_RESET":
+                    break
+                conn.execute("UPDATE patch_regimes SET era_id=? WHERE reset_patch=?", (era, row[0]))
+        if opens:
+            conn.execute("UPDATE patch_regimes SET status='ARCHIVED', applies_as_default_floor=0 WHERE status='ACTIVE'")
+            self._insert_alert(conn, code="MAJOR_REGIME_RESET_OPENED", severity="WARNING",
+                               source_name="PatchAnalyzer", created_at_utc=detected,
+                               message=f"{era} opens at {patch}. Earlier priors are archival.",
+                               metadata={"era_id": era, "reset_patch": patch})
+        conn.execute("""INSERT OR REPLACE INTO patch_regimes
+            (era_id, reset_patch, ddragon_build, regime_class, detected_at_utc, applies_as_default_floor, status, notes)
+            VALUES (:era_id, :reset_patch, :ddragon_build, :regime_class, :detected_at_utc, :applies_as_default_floor, :status, :notes)""",
+                     record.model_dump())
+        return record
+
     def register_snapshot(
         self,
         *,
@@ -558,10 +658,13 @@ class PatchAnalyzer:
         observed_at_utc: str,
         champions: dict[str, dict[str, Any]],
         is_hotfix: bool = False,
+        regime_class: PatchRegimeClass | None = None,
     ) -> str:
-        if not BUILD.fullmatch(build):
-            raise ValueError(f"Invalid Data Dragon build identifier: {build}")
+        if self._read_only:
+            raise PermissionError("Read-only ops store")
         patch = build.rsplit(".", 1)[0]
+        if not _PATCH_BUILD.fullmatch(build):
+            raise ValueError("Invalid Data Dragon build identifier")
         digest = _canonical_sha256({"build": build, "locale": locale, "champions": champions, "is_hotfix": is_hotfix})
         with closing(_connect_ops_db(self._db_path)) as conn:
             conn.execute(
@@ -584,6 +687,7 @@ class PatchAnalyzer:
                     json.dumps(champions, ensure_ascii=False, sort_keys=True),
                 ),
             )
+            self._record_regime(conn, patch, build, observed_at_utc, regime_class, "")
             conn.commit()
         return digest
 
@@ -2190,6 +2294,7 @@ class OpsRunner:
             patch_sync=patch_sync,
             models=models,
             active_alerts=active_alerts,
+            active_regime=self.patch_analyzer.get_active_regime(),
             serving_admission_summary="PARTIALLY_ADMITTED" if any_admitted else "MODEL_NOT_ADMITTED",
             scrim_admission_status="SCRIM_FEED_NOT_PROVISIONED",
             m08_serving_admission="M08_MODEL_NOT_ADMITTED",

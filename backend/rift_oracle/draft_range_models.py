@@ -9,9 +9,10 @@ from rift_contracts.models import (
     Contract, Digest, Identifier, NonNegativeInt, NonNegativeNumber, PoolBasis, PositiveInt, Probability, Timestamp,
 )
 
+from .ops_models import RegimeAdmissionStatus
 from .scouting_models import RoleName, ScoutingSourceMode
 
-DraftRangeStatus = Literal["ACTIVE_TURN", "DRAFT_COMPLETE", "PRIORITY_UNRESOLVED", "EMPTY_LEGAL_POOL"]
+DraftRangeStatus = Literal["ACTIVE_TURN", "DRAFT_COMPLETE", "PRIORITY_UNRESOLVED", "EMPTY_LEGAL_POOL", "REGIME_WITHHELD"]
 FlexStatus = Literal["RESOLVED", "FLEX_AMBIGUOUS", "UNKNOWN"]
 FlexBasis = Literal["PLAYER_CHAMPION", "PLAYER", "CHAMPION", "UNKNOWN"]
 DraftSide = Literal["BLUE", "RED", "UNKNOWN"]
@@ -55,6 +56,7 @@ class M01MapWinAbstention(Contract):
 
 
 class DraftRangeResponse(Contract):
+    regime_admission_status: RegimeAdmissionStatus = "SAME_REGIME"
     schema_version: Literal["1.0"]
     workspace_id: Identifier
     branch_id: Identifier

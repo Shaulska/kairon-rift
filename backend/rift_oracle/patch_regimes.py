@@ -1,0 +1,75 @@
+"""Numeric patch horizons shared by archive, scouting and shadow draft queries."""
+from dataclasses import dataclass
+import re
+from typing import Iterable
+
+from .domain import DomainError
+from .ops_models import PatchRegimeClass, RegimeAdmissionStatus
+
+
+def parse_patch_version(patch: str) -> tuple[int, int]:
+    if not isinstance(patch, str) or not re.fullmatch(r"[1-9][0-9]?\.(?:0?[1-9]|[1-9][0-9])", patch):
+        raise DomainError("INVALID_SCHEMA", "Expected a numeric patch such as 27.01.", 422)
+    major, minor = patch.split(".")
+    return int(major), int(minor)
+
+
+def classify_patch(patch: str, override: PatchRegimeClass | None = None) -> PatchRegimeClass:
+    _, minor = parse_patch_version(patch)
+    if override is not None:
+        if override not in ("MINOR_BALANCE", "MID_SEASON_SHIFT", "MAJOR_REGIME_RESET"):
+            raise DomainError("INVALID_SCHEMA", "Unsupported patch classification.", 422)
+        return override
+    return "MAJOR_REGIME_RESET" if minor == 1 else "MINOR_BALANCE"
+
+
+@dataclass(frozen=True)
+class PatchHorizon:
+    effective_from_patch: str | None
+    pre_reset_excluded_count: int
+    crosses_regime_reset_boundary: bool
+    regime_warnings: tuple[str, ...]
+    pre_reset_maps: int
+    active_era_maps: int
+
+
+def evaluate_patch_horizon(
+    available_patches: Iterable[str | None], active_reset_patch: str | None, requested_from_patch: str | None,
+) -> PatchHorizon:
+    reset = parse_patch_version(active_reset_patch) if active_reset_patch is not None else None
+    floor = parse_patch_version(requested_from_patch) if requested_from_patch is not None else reset
+    crosses = bool(reset and floor and floor < reset)
+    excluded = archival = active = 0
+    for patch in available_patches:
+        if patch is None:
+            continue
+        version = parse_patch_version(patch)
+        if reset and version < reset:
+            if floor and version < floor:
+                excluded += 1
+            else:
+                archival += 1
+        elif not floor or version >= floor:
+            active += 1
+    warnings = []
+    if crosses:
+        warnings.append("CROSSES_REGIME_RESET_BOUNDARY")
+    if excluded or archival:
+        warnings.append("PRE_RESET_ARCHIVAL")
+    return PatchHorizon(requested_from_patch or active_reset_patch, excluded, crosses,
+                        tuple(warnings), archival, active)
+
+
+def evaluate_model_regime_status(
+    model_patch_domain: str, active_reset_patch: str | None, workspace_patch: str | None,
+) -> RegimeAdmissionStatus:
+    if active_reset_patch is None:
+        return "SAME_REGIME"
+    reset = parse_patch_version(active_reset_patch)
+    if workspace_patch is not None and parse_patch_version(workspace_patch) < reset:
+        return "SAME_REGIME"
+    # Registry domains can include a range. Unknown domains cannot establish compatibility.
+    versions = re.findall(r"\b[1-9][0-9]?\.(?:0?[1-9]|[1-9][0-9])\b", model_patch_domain)
+    if not versions or max(map(parse_patch_version, versions)) < reset:
+        return "MODEL_NOT_ADMITTED_NEW_REGIME"
+    return "SAME_REGIME"

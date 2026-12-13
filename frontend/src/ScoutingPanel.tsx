@@ -192,6 +192,7 @@ export function ScoutingPanel({
   const [defaultAsOf, setDefaultAsOf] = useState<string>("");
   const [teamId, setTeamId] = useState<string>("");
   const [asOfDate, setAsOfDate] = useState<string>("");
+  const [fromPatch, setFromPatch] = useState("");
   const [patch, setPatch] = useState<string>("");
   const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -273,9 +274,10 @@ export function ScoutingPanel({
   const selectedTeam = teamsData?.teams.find((t) => t.team_id === teamId) ?? null;
 
   useEffect(() => {
-    if (!patch || !selectedTeam) return;
-    if (!selectedTeam.patches.includes(patch)) setPatch("");
-  }, [patch, selectedTeam]);
+    if (!selectedTeam) return;
+    if (patch && !selectedTeam.patches.includes(patch)) setPatch("");
+    if (fromPatch && !selectedTeam.patches.includes(fromPatch)) setFromPatch("");
+  }, [patch, fromPatch, selectedTeam]);
 
   useEffect(() => {
     if (!teamId || !effectiveAsOf) {
@@ -284,12 +286,13 @@ export function ScoutingPanel({
       return;
     }
     const controller = new AbortController();
+    setProfile(null);
     setLoadingProfile(true);
     setProfileError(null);
     api
-      .scoutingProfile(teamId, effectiveAsOf, patch || undefined, controller.signal)
+      .scoutingProfile(teamId, effectiveAsOf, patch || undefined, controller.signal, fromPatch || undefined)
       .then((data) => {
-        setProfile(data);
+        if (!controller.signal.aborted) setProfile(data);
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -309,7 +312,7 @@ export function ScoutingPanel({
         if (!controller.signal.aborted) setLoadingProfile(false);
       });
     return () => controller.abort();
-  }, [teamId, effectiveAsOf, patch, reloadNonce, onAuthError]);
+  }, [teamId, effectiveAsOf, patch, fromPatch, reloadNonce, onAuthError]);
 
   const canAttach = canAttachScouting && (state.stage === "DRAFT" || state.stage === "PLAN");
   const attachedFindings = state.attached_scouting_findings ?? [];
@@ -378,6 +381,7 @@ export function ScoutingPanel({
             onChange={(event) => {
               setTeamId(event.target.value);
               setPatch("");
+              setFromPatch("");
             }}
           >
             {teamsData.teams.length === 0 ? (
@@ -399,6 +403,15 @@ export function ScoutingPanel({
             value={asOfDate}
             onChange={(event) => setAsOfDate(event.target.value)}
           />
+        </label>
+        <label className="scouting-control">
+          From patch
+          <select aria-label="From patch" value={fromPatch} onChange={event => setFromPatch(event.target.value)}>
+            <option value="">Active era default</option>
+            {(selectedTeam?.patches ?? teamsData.patches).map(code => (
+              <option key={code} value={code}>{code}</option>
+            ))}
+          </select>
         </label>
         <label className="scouting-control">
           Patch filter
@@ -448,8 +461,23 @@ export function ScoutingPanel({
 
       {profile && (
         <>
+          {profile.regime.warnings.length > 0 && (
+            <div className="scouting-caveat regime-warning" role="status">
+              {profile.regime.crosses_regime_reset_boundary ? (
+                <strong>Earlier maps included in the search · CROSSES_REGIME_RESET_BOUNDARY</strong>
+              ) : (
+                <strong>Earlier maps excluded · PRE_RESET_ARCHIVAL</strong>
+              )}
+              <p>Reset at {profile.regime.active_reset_patch} · {profile.regime.active_era_maps} active maps ·{" "}
+                {profile.regime.pre_reset_maps} archival maps included · {profile.regime.pre_reset_excluded_maps} archival maps excluded.</p>
+              {profile.regime.crosses_regime_reset_boundary
+                ? "Treat earlier tendencies as historical. Choose Active era default to isolate current play."
+                : "Choose an earlier From patch to inspect historical play."}
+            </div>
+          )}
           <div className="scouting-strip" aria-label="Point-in-time cohort summary">
             <span>Team: {profile.team_name}</span>
+            <span>From patch: {profile.regime.effective_from_patch ?? "All available"}</span>
             <span>As-of: {profile.as_of}</span>
             <span>Released before: {profile.effective_release_cutoff}</span>
             <span>
@@ -734,7 +762,7 @@ export function ScoutingPanel({
                       {profile.episodes.map((ep) => (
                         <tr key={ep.episode_ref}>
                           <td>{ep.episode_ref}</td>
-                          <td>{ep.patch ?? "UNKNOWN"}</td>
+                          <td>{ep.patch ?? "UNKNOWN"}{ep.archival_status === "PRE_RESET_ARCHIVAL" && " · Archival"}</td>
                           <td>{ep.side}</td>
                           <td>{ep.released_at.slice(0, 10)}</td>
                           <td>{ep.first_dragon}</td>

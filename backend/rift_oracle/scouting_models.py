@@ -144,6 +144,7 @@ class SpatialProxySummary(Contract):
 
 
 class ScoutingEpisodeRef(Contract):
+    archival_status: Literal["ACTIVE_ERA", "PRE_RESET_ARCHIVAL"] = "ACTIVE_ERA"
     episode_ref: str
     series_id: str
     session: PositiveInt
@@ -183,7 +184,18 @@ class ScoutingFindingCandidate(Contract):
     caveat: str
 
 
+class PatchRegimeContext(Contract):
+    active_reset_patch: str | None
+    effective_from_patch: str | None
+    pre_reset_excluded_maps: NonNegativeInt
+    pre_reset_maps: NonNegativeInt
+    active_era_maps: NonNegativeInt
+    crosses_regime_reset_boundary: bool
+    warnings: list[Literal["CROSSES_REGIME_RESET_BOUNDARY", "PRE_RESET_ARCHIVAL"]]
+
+
 class ScoutingProfileResponse(Contract):
+    regime: PatchRegimeContext
     schema_version: Literal["1.0"]
     source_mode: ScoutingSourceMode
     synthetic: bool
