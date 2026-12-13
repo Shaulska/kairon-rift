@@ -210,6 +210,7 @@ export function ScoutingPanel({
     api
       .scoutingTeams(undefined, controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) return;
         setDefaultAsOf(data.default_as_of);
         setAsOfDate((current) => current || data.default_as_of.slice(0, 10));
       })
@@ -245,6 +246,7 @@ export function ScoutingPanel({
     api
       .scoutingTeams(effectiveAsOf, controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) return;
         setTeamsData(data);
         const preferred =
           data.teams.find((t) => t.team_id === opponentTeamId)?.team_id ??

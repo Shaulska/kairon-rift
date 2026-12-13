@@ -67,7 +67,8 @@ export function ExportModal({ state, view, close, onAuthError }: {
       }, controller.signal);
       if (!controller.signal.aborted) setResult(brief);
     } catch (reason) {
-      if (!controller.signal.aborted && reason instanceof ApiError && reason.status === 401) {
+      if (!controller.signal.aborted && reason instanceof ApiError &&
+          (reason.status === 401 || (reason.status === 403 && reason.code === "FORBIDDEN_TEAM"))) {
         onAuthError(reason);
         return;
       }

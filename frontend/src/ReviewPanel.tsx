@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { Icon } from "./Icons";
 import { DraftSlot } from "./Champion";
 import type { WorkspaceSnapshot } from "./types";
@@ -7,7 +7,8 @@ import { PlanRevisionComparison } from "./PlanAssessment";
 import PlanMonitorPanel from "./PlanMonitorPanel";
 import { time, words, Badge, Button, EmptyPanel } from "./WorkspaceUi";
 
-function SavedReviews({ state, onDraft, nameFor }: {
+function SavedReviews({ state, onDraft, nameFor, onAuthError }: {
+  onAuthError?: (error: unknown) => void;
   state: WorkspaceSnapshot; onDraft: () => void; nameFor: (id: string) => string;
 }) {
   const [map, setMap] = useState("");
@@ -15,14 +16,20 @@ function SavedReviews({ state, onDraft, nameFor }: {
   const [error, setError] = useState("");
   useEffect(() => {
     if (!map) return;
-    let current = true;
-    api.review(state.workspace_id, map).then(result => {
-      if (current) setSaved(result);
-    }).catch(() => {
-      if (current) setError("Could not load the saved review. Select the map again to retry.");
+    const controller = new AbortController();
+    api.review(state.workspace_id, map, controller.signal).then(result => {
+      if (!controller.signal.aborted) setSaved(result);
+    }).catch((reason: unknown) => {
+      if (controller.signal.aborted) return;
+      if (reason instanceof ApiError &&
+          (reason.status === 401 || (reason.status === 403 && reason.code === "FORBIDDEN_TEAM"))) {
+        onAuthError?.(reason);
+        return;
+      }
+      setError("Could not load the saved review. Select the map again to retry.");
     });
-    return () => { current = false; };
-  }, [state.workspace_id, map]);
+    return () => controller.abort();
+  }, [state.workspace_id, map, onAuthError]);
   const responses = new Map<string, WorkspaceSnapshot["recommendations"][number]>();
   for (const row of saved?.recommendations ?? []) {
     const responseId = row.latest_response_id ?? row.recommendation_id;
@@ -89,10 +96,12 @@ export function ReviewPanel({
   onAuthError?: (error: unknown) => void;
 }) {
   const comparison = state.revision_comparison;
-  const [reserve, setReserve] = useState(comparison?.proposed_intent.flexible_pick ?? "");
+  const proposedReserve = comparison?.proposed_intent.flexible_pick ?? "";
+  const [reserve, setReserve] = useState(proposedReserve);
+  useEffect(() => setReserve(proposedReserve), [proposedReserve]);
   const review = state.review;
   if (!review)
-    return state.series.completed_maps.length ? <SavedReviews state={state} onDraft={onDraft} nameFor={nameFor} /> : (
+    return state.series.completed_maps.length ? <SavedReviews onAuthError={onAuthError} state={state} onDraft={onDraft} nameFor={nameFor} /> : (
       <section className="panel">
         <EmptyPanel icon="review" title="The review follows the evidence">
           Complete the replay and confirm the disclosed map result. The series

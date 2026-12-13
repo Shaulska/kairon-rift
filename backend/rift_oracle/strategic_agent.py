@@ -59,6 +59,7 @@ class RephraseBundle:
     pool_basis_caveats: tuple[str, ...]
     serving_admission: Literal["MODEL_NOT_ADMITTED"]
     perspective_kind: Literal["TEAM", "OBSERVER"]
+    has_local_grid_archive: bool = False
 
 
 class LanguageRephraser(Protocol):
@@ -251,6 +252,8 @@ _SPATIAL_PROXY_VIOLATION_PATTERNS = (
 )
 
 _POOL_BASIS_VIOLATION_PATTERNS = (
+    re.compile(r"\btournament[-\s]?verified\b", re.IGNORECASE),
+    re.compile(r"\bverified\s+for\s+official\s+(?:tournament\s+)?play\b", re.IGNORECASE),
     re.compile(r"\bOFFICIAL_VERIFIED\b"),
     re.compile(r"\b(?:officially|fully)\s+verified\s+(?:tournament\s+)?(?:legal|legality|pool|disablements?)\b", re.IGNORECASE),
     re.compile(r"\bofficial\s+tournament\s+(?:legality|pool|disablements?)\s+(?:is|are)\s+(?:verified|confirmed|guaranteed)\b", re.IGNORECASE),
@@ -271,6 +274,11 @@ _CAUSAL_GUARANTEE_PATTERNS = (
 )
 
 _UNADMITTED_MODEL_PATTERNS = (
+    re.compile(
+        rf"\b(?:\d+(?:\.\d+)?|{_SPELLED_NUMBER_WORD}(?:[-\s]+{_SPELLED_NUMBER_WORD})?)"
+        r"\s*(?:%|percent|pct)\s*(?:chance|probability|odds|likelihood)\s+of\s+winning\b",
+        re.IGNORECASE,
+    ),
     re.compile(r"\b\d{1,3}(?:\.\d+)?(?:%|pct|\s*percent)\s*(?:win|victory)\s*(?:prob|probability|chance|rate|odds|likelihood)\b", re.IGNORECASE),
     re.compile(r"\b(?:win|victory)\s*(?:prob|probability|chance|rate|odds|likelihood)\s*(?:of|is|at|:)?\s*\d{1,3}(?:\.\d+)?(?:%|pct|\s*percent)\b", re.IGNORECASE),
     re.compile(
@@ -294,7 +302,7 @@ _UNAUTHORIZED_RULE_OPTION_RE = re.compile(
 
 _UNAUTHORIZED_ACTIVATION_PATTERNS = (
     re.compile(r"\b(?:plan|revision|adaptation)\s+(?:has\s+been\s+|is\s+now\s+|was\s+)?(?:auto[-\s]?)?activated\s+by\s+(?:the\s+)?(?:agent|assistant|kairon|system)\b", re.IGNORECASE),
-    re.compile(r"\bi\s+have\s+(?:activated|locked|committed)\s+(?:the\s+)?(?:plan|draft|revision|pick|ban)\b", re.IGNORECASE),
+    re.compile(r"\bi\s+(?:have\s+)?(?:activated|locked|committed)\s+(?:the\s+)?(?:plan|draft|revision|pick|ban)\b", re.IGNORECASE),
     re.compile(r"\b(?:plan|draft)\s+(?:was\s+|is\s+)?automatically\s+(?:activated|locked|committed)\b", re.IGNORECASE),
     re.compile(r"\bhas\s+been\s+(?:auto[-\s]?)?activated\b", re.IGNORECASE),
     re.compile(r"\bis\s+(?:now\s+)?(?:auto[-\s]?)?activated\b", re.IGNORECASE),
@@ -775,6 +783,7 @@ class StrategicAgentService:
         limitations: list[str],
         verify_ctx: VerificationContext,
         invoke_rephraser: bool = True,
+        has_local_grid_archive: bool = False,
     ) -> dict[str, Any]:
         # Defense-in-depth (F6): never invoke a language rephraser on any ABSTAIN_* refusal path.
         if status.startswith("ABSTAIN_"):
@@ -811,6 +820,10 @@ class StrategicAgentService:
                 pool_basis_caveats=tuple(pool_basis_caveats),
                 serving_admission=SERVING_ADMISSION,
                 perspective_kind=verify_ctx.perspective_kind,
+                has_local_grid_archive=has_local_grid_archive or any(
+                    service.source_mode == "LOCAL_GRID_ARCHIVE"
+                    for service in (self._scouting, self._draft_range, self._plan_monitor)
+                ),
             )
             try:
                 candidate = self._rephraser.rephrase(bundle)
@@ -1230,7 +1243,10 @@ class StrategicAgentService:
         )
 
         # Citation 2: Shadow draft range (M02_L2_cond) & 5! flex resolution.
-        top_cand = dr["candidates"][0] if dr["candidates"] else None
+        withheld = (dr["status"] == "REGIME_WITHHELD"
+                    or dr.get("regime_admission_status") == "MODEL_NOT_ADMITTED_NEW_REGIME")
+        notice = "MODEL_NOT_ADMITTED_NEW_REGIME: shadow M02 scores and 5! flex priors are withheld."
+        top_cand = dr["candidates"][0] if dr["candidates"] and not withheld else None
         flex_entries = dr["flex_by_team"]
         raw_entropy = max((float(item["entropy_bits"]) for item in flex_entries), default=0.0)
         raw_unassigned = max((float(item["unassigned_mass"]) for item in flex_entries), default=0.0)
@@ -1241,13 +1257,14 @@ class StrategicAgentService:
         dr_values: dict[str, Any] = {
             "model_id": dr["model_id"],
             "status": dr["status"],
+            "regime_admission_status": dr.get("regime_admission_status", "SAME_REGIME"),
             "turn": dr["turn"],
             "acting_team_name": dr["acting_team_name"],
             "action_kind": dr["action_kind"],
             "legal_pool_size": dr["legal_pool_size"],
             "other_count": dr["other_count"],
-            "flex_entropy_bits": f"{max_entropy:.2f}",
-            "unassigned_mass_pct": _format_pct(max_unassigned),
+            "flex_entropy_bits": None if withheld else f"{max_entropy:.2f}",
+            "unassigned_mass_pct": None if withheld else _format_pct(max_unassigned),
             "m01_status": dr["m01_map_win"]["status"],
             "serving_admission": dr["serving_admission"],
         }
@@ -1257,7 +1274,9 @@ class StrategicAgentService:
         if dr["other_mass"] is not None:
             dr_values["other_mass_pct"] = _format_pct(float(dr["other_mass"]))
 
-        if dr["status"] == "ACTIVE_TURN" and top_cand is not None:
+        if withheld:
+            dr_summary = notice
+        elif dr["status"] == "ACTIVE_TURN" and top_cand is not None:
             dr_summary = (
                 f"Shadow range (M02_L2_cond, MODEL_NOT_ADMITTED) for turn {dr['turn']} "
                 f"({dr['acting_team_name']} {dr['action_kind']}): top candidate {top_cand['champion_name']} "
@@ -1377,8 +1396,8 @@ class StrategicAgentService:
             available_option = (
                 f"Preview {top_cand['champion_name']} ({_format_pct(float(top_cand['probability']))} shadow share) "
                 f"or select the preferred branch for manual Coach confirmation."
-                if top_cand is not None
-                else "Lock the completed draft or review both compared branches before Coach plan activation."
+                if dr["turn"] is not None and top_cand is not None
+                else "Review both compared branches before Coach plan activation."
             )
             alternative = (
                 f"Pivot to reserve {assessment['intent']['flexible_pick']} if {assessment['intent']['required_pick']} "
@@ -1391,6 +1410,8 @@ class StrategicAgentService:
                 f"remaining ({len(state['draft']['actions'])} actions committed, {len(fearless_spent)} Fearless picks spent)."
             )
             plan_impact = (
+                "Role flexibility is unknown. No coach-authored branch assessment is attached yet."
+                if withheld else
                 f"Max 5! flex entropy is {max_entropy:.2f} bits with {_format_pct(max_unassigned)} unassigned role mass; "
                 f"no coach-authored branch assessment is attached yet."
             )
@@ -1404,16 +1425,29 @@ class StrategicAgentService:
             alternative = "Run a two-branch coach assessment in Strategy Plan to compare Fearless reserves before locking."
             action_basis = "PLAN_DERIVED" if state.get("plan") else "DETERMINISTIC_RULE"
 
-        condition_or_deadline = (
-            f"Manual Coach confirmation is required on turn {dr['turn']} before the draft locks."
-            if dr["status"] == "ACTIVE_TURN" and dr["turn"] is not None
-            else "Manual Coach activation is required after locking the draft."
-        )
+        if dr["turn"] is not None:
+            condition_or_deadline = f"Manual Coach confirmation is required on turn {dr['turn']} before the draft locks."
+            if not dr["legal_pool_size"]:
+                available_option = "Check the draft constraints before continuing. The legal pool is empty."
+            elif withheld:
+                available_option = (
+                    f"Continue manual drafting on turn {dr['turn']} using the legal pool. "
+                    "Use Strategy Plan to compare branches before confirming."
+                )
+        elif domain.draft_order_for(state) is None:
+            available_option = "Resolve draft priority before selecting a champion."
+            condition_or_deadline = "Confirm the draft order before the next turn."
+        else:
+            available_option = ("Review the locked draft in Strategy Plan." if state["draft"]["locked"]
+                                else "Lock the completed draft or review it before Coach plan activation.")
+            condition_or_deadline = "Manual Coach activation is required after locking the draft."
         unknowns = (
             f"Pool uses {pool_basis} ({', '.join(pool_basis_caveats) or 'verified'}) — official tournament disablements "
             f"are unverified. M01 map-win probability is ABSTAIN (MODEL_NOT_ADMITTED), and shadow M02_L2_cond is "
             f"not admitted for serving."
         )
+        if withheld:
+            unknowns = f"{notice} {unknowns}"
         sections = AgentAnswerSections(
             what_changed=what_changed,
             plan_impact=plan_impact,
@@ -1423,7 +1457,9 @@ class StrategicAgentService:
             unknowns_and_limitations=unknowns,
         )
 
-        if dr["status"] == "ACTIVE_TURN" and top_cand is not None:
+        if withheld:
+            summary = f"{notice} {available_option} {condition_or_deadline} M01 map-win remains ABSTAIN."
+        elif dr["status"] == "ACTIVE_TURN" and top_cand is not None:
             summary = (
                 f"Map {state['game_no']} (draft v{dr['draft_version']}) has {dr['legal_pool_size']} legal champions "
                 f"({len(fearless_spent)} removed by Fearless carryover). On turn {dr['turn']} ({dr['acting_team_name']} "
@@ -1466,6 +1502,8 @@ class StrategicAgentService:
             "M01 map-win probability abstains (KR_GRID_03_AWAITING_SEALED_HOLDOUT).",
             f"Legal pool uses {pool_basis} ({', '.join(pool_basis_caveats) or 'none'}): tournament disablements are unverified.",
         ]
+        if withheld:
+            limitations.insert(0, notice)
         return self._finalize_response(
             state=state,
             context_ref=context_ref,
@@ -1480,6 +1518,8 @@ class StrategicAgentService:
             pool_basis_caveats=pool_basis_caveats,
             abstain_reason_codes=[],
             limitations=limitations,
+            invoke_rephraser=not withheld,
+            has_local_grid_archive=dr["source_mode"] == "LOCAL_GRID_ARCHIVE",
             verify_ctx=verify_ctx,
         )
 
@@ -1744,6 +1784,7 @@ class StrategicAgentService:
             pool_basis_caveats=pool_basis_caveats,
             abstain_reason_codes=[],
             limitations=limitations,
+            has_local_grid_archive=monitor["source_mode"] == "LOCAL_GRID_ARCHIVE",
             verify_ctx=verify_ctx,
         )
 
@@ -1820,7 +1861,24 @@ class StrategicAgentService:
             except domain.DomainError:
                 profile = None
 
-        if profile is not None:
+        regime = profile["regime"] if profile else {}
+        empty_profile = profile is not None and not profile["eligible_team_maps"]
+        archival = empty_profile and regime["pre_reset_excluded_maps"] > 0
+        if empty_profile:
+            coverage = (
+                f"{profile['team_name']} has no eligible active-era maps. "
+                f"{regime['pre_reset_excluded_maps']} maps before {regime['active_reset_patch']} "
+                "are excluded as PRE_RESET_ARCHIVAL."
+                if archival else f"{profile['team_name']} has no eligible maps at this cutoff."
+            )
+            citations.append(AgentCitation(
+                citation_id="cit-scouting-coverage",
+                evidence_id=f"scouting-coverage-{profile['team_id']}-{profile['effective_release_cutoff']}",
+                source_module="SCOUTING", evidence_basis="OBSERVED_OBJECTIVE",
+                visibility_basis="OBSERVER_OBJECTIVE", as_of=profile["as_of"], summary=coverage,
+                immutable_values={**regime, "team_name": profile["team_name"], "eligible_team_maps": 0},
+            ))
+        elif profile is not None:
             obj = profile["objectives"]
             team_fd = obj["team"]["first_dragon"]
             team_vg = obj["team"]["void_grub"]
@@ -1842,6 +1900,7 @@ class StrategicAgentService:
                         f"(matched-patch peers First Dragon {peer_fd['yes']}/{peer_fd['known_denominator']})."
                     ),
                     immutable_values={
+                        **regime,
                         "team_name": profile["team_name"],
                         "eligible_team_maps": profile["eligible_team_maps"],
                         "eligible_series_count": profile["eligible_series_count"],
@@ -1873,6 +1932,7 @@ class StrategicAgentService:
                         f"TEAM vision and ward placement remain unknown."
                     ),
                     immutable_values={
+                        **regime,
                         "observed_maps": spatial["team"]["observed_maps"],
                         "bot_river_2p_observed": spatial["team"]["bot_river_2p_observed"],
                         "top_river_2p_observed": spatial["team"]["top_river_2p_observed"],
@@ -1940,7 +2000,21 @@ class StrategicAgentService:
                 "until a Coach or Analyst attaches a finding to a specific plan assumption (AG19)."
             )
 
-        if profile:
+        abstain = empty_profile and not attached
+        if empty_profile:
+            summary = f"{coverage} {what_changed}" if attached else coverage
+            available_option = (
+                "Widen from_patch in Opponent Scouting only for archival comparison "
+                "(CROSSES_REGIME_RESET_BOUNDARY)."
+                if archival else "Check the scouting cutoff and wait for eligible evidence."
+            )
+            if attached:
+                available_option = "Review dated attachments separately in Strategy Plan. " + available_option
+            else:
+                action_basis = "NONE"
+                what_changed = coverage
+                plan_impact = "No current scouting evidence supports revising the plan."
+        elif profile:
             obj = profile["objectives"]
             team_fd = obj["team"]["first_dragon"]
             team_vg = obj["team"]["void_grub"]
@@ -1954,7 +2028,8 @@ class StrategicAgentService:
             )
             available_option = (
                 "Review attached assumptions in Strategy Plan or attach an eligible First Dragon / Void Grubs "
-                "finding from Opponent Scouting."
+                "finding from Opponent Scouting." if profile["decision_findings"]
+                else "Review the sample limitations in Opponent Scouting."
             )
         else:
             summary = (
@@ -2005,14 +2080,18 @@ class StrategicAgentService:
             context_ref=context_ref,
             request=request,
             intent="SCOUTING",
-            status="ANSWERED",
+            status="ABSTAIN_MISSING_EVIDENCE" if abstain else "ANSWERED",
             action_basis=action_basis,
             template_summary=summary,
             sections=sections,
             citations=citations,
             pool_basis=pool_basis,
             pool_basis_caveats=pool_basis_caveats,
-            abstain_reason_codes=[],
+            abstain_reason_codes=["PRE_RESET_ARCHIVAL" if archival else "NO_ELIGIBLE_MAPS"] if abstain else [],
+            invoke_rephraser=not empty_profile,
+            has_local_grid_archive=any(
+                item.get("source_mode") == "LOCAL_GRID_ARCHIVE" for item in [*attached, profile or {}]
+            ),
             limitations=limitations,
             verify_ctx=verify_ctx,
         )
@@ -2038,6 +2117,7 @@ class StrategicAgentService:
         carried_adapt = state.get("carried_adaptation")
         revision_comp = state.get("revision_comparison")
         active_adapt = review_adapt or carried_adapt
+        monitor = None
 
         if not review and not active_adapt and not revision_comp:
             citation = AgentCitation(
@@ -2345,5 +2425,6 @@ class StrategicAgentService:
             pool_basis_caveats=pool_basis_caveats,
             abstain_reason_codes=[],
             limitations=limitations,
+            has_local_grid_archive=monitor is not None and monitor["source_mode"] == "LOCAL_GRID_ARCHIVE",
             verify_ctx=verify_ctx,
         )

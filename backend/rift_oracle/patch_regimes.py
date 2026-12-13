@@ -14,6 +14,19 @@ def parse_patch_version(patch: str) -> tuple[int, int]:
     return int(major), int(minor)
 
 
+def canonical_patch(patch: str) -> str:
+    major, minor = parse_patch_version(patch)
+    return f"{major}.{minor:02d}"
+
+
+def strip_patch_build(raw: str) -> str:
+    if raw.count(".") == 2:
+        patch, build = raw.rsplit(".", 1)
+        if re.fullmatch(r"0|[1-9][0-9]{0,9}", build):
+            return canonical_patch(patch)
+    return canonical_patch(raw)
+
+
 def classify_patch(patch: str, override: PatchRegimeClass | None = None) -> PatchRegimeClass:
     _, minor = parse_patch_version(patch)
     if override is not None:

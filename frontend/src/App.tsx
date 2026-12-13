@@ -126,6 +126,8 @@ export default function App() {
             0,
           );
     if (failure.status === 401) {
+      requestSequence.current += 1;
+      setBusy(null);
       setExportOpen(false);
       stateRef.current = null;
       setState(null);
@@ -147,6 +149,8 @@ export default function App() {
     const isForbiddenTeam = failure.status === 403 && failure.code === "FORBIDDEN_TEAM";
     const isForbiddenRole = failure.status === 403 && failure.code === "FORBIDDEN_ROLE";
     if (isForbiddenTeam) {
+      requestSequence.current += 1;
+      setBusy(null);
       setExportOpen(false);
       stateRef.current = null;
       setState(null);
@@ -345,6 +349,7 @@ export default function App() {
   }
 
   async function handleSignOut() {
+    requestSequence.current += 1;
     setExportOpen(false);
     setAuthBusy(true);
     try {

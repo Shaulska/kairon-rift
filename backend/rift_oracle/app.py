@@ -62,7 +62,7 @@ from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
 from .export_service import export_brief
 from .research_lab import research_runs
 from .research_lab_models import ResearchRunsResponse
-from .ops_runner import OpsRunner, default_unconfigured_ops_health
+from .ops_runner import ModelRegistryService, OpsRunner, PatchAnalyzer, default_unconfigured_ops_health
 from .plan_monitor import PlanMonitorService
 from .retrospective import observer_routes
 from .scouting import ScoutingService
@@ -254,8 +254,8 @@ def create_app(
     def current_reset_patch() -> str | None:
         runner = app.state.ops_runner
         try:
-            active = runner.patch_analyzer.get_active_regime() if runner else None
-        except (sqlite3.Error, OSError) as exc:
+            active = PatchAnalyzer(runner.db_path, read_only=True).get_active_regime() if runner else None
+        except (sqlite3.Error, OSError, ValueError, KeyError, DomainError) as exc:
             raise DomainError("SOURCE_UNAVAILABLE", "Patch regime store unavailable.", 503) from exc
         return active.reset_patch if active else None
 
@@ -269,20 +269,20 @@ def create_app(
         require_operation(principal, "workspace.read")
         runner = app.state.ops_runner
         try:
-            regimes = runner.patch_analyzer.list_regimes() if runner else []
-            models = runner.model_registry.list_models() if runner else []
-        except (sqlite3.Error, OSError) as exc:
+            regimes = PatchAnalyzer(runner.db_path, read_only=True).list_regimes() if runner else []
+            models = ModelRegistryService(runner.db_path, read_only=True).list_models() if runner else []
+            active = next((r for r in regimes if r.status == "ACTIVE"), None)
+            floor = active.reset_patch if active else None
+            domains = {MODEL_ID: MODEL_PATCH_DOMAIN}
+            domains.update({f"{m.model_id}@{m.version}": m.patch_domain for m in models})
+            return PatchRegimesResponse(
+                configured=bool(runner and runner.db_path.is_file()), active_regime=active, regimes=regimes,
+                default_from_patch=floor, model_regime_status={
+                    key: evaluate_model_regime_status(domain, floor, None) for key, domain in domains.items()
+                },
+            )
+        except (sqlite3.Error, OSError, ValueError, KeyError, DomainError) as exc:
             raise DomainError("SOURCE_UNAVAILABLE", "Patch regime store unavailable.", 503) from exc
-        active = next((r for r in regimes if r.status == "ACTIVE"), None)
-        floor = active.reset_patch if active else None
-        domains = {MODEL_ID: MODEL_PATCH_DOMAIN}
-        domains.update({f"{m.model_id}@{m.version}": m.patch_domain for m in models})
-        return PatchRegimesResponse(
-            configured=bool(runner and runner.db_path.is_file()), active_regime=active, regimes=regimes,
-            default_from_patch=floor, model_regime_status={
-                key: evaluate_model_regime_status(domain, floor, None) for key, domain in domains.items()
-            },
-        )
 
     @app.get("/v1/scouting/teams", response_model=ScoutingTeamsResponse)
     def list_scouting_teams(request: Request, as_of: str | None = None):
@@ -377,10 +377,11 @@ def create_app(
     def read_ops_health(request: Request):
         principal = authenticator.require_principal(request)
         require_operation(principal, "workspace.read")
-        if active_ops_runner is not None:
+        runner = app.state.ops_runner
+        if runner is not None:
             try:
-                return active_ops_runner.build_health_response()
-            except (sqlite3.Error, OSError) as exc:
+                return OpsRunner(runner.db_path.parent, read_only=True).build_health_response()
+            except (sqlite3.Error, OSError, ValueError, KeyError, DomainError) as exc:
                 raise DomainError(
                     "SOURCE_UNAVAILABLE",
                     "Operational state store is unavailable.",
