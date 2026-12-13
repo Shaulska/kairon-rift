@@ -21,6 +21,86 @@ class Store:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS rift_users (
+                    user_id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL,
+                    email_verified BOOLEAN NOT NULL DEFAULT FALSE, google_sub TEXT UNIQUE,
+                    password_hash TEXT, display_name TEXT NOT NULL,
+                    created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(), status TEXT NOT NULL DEFAULT 'ACTIVE'
+                );
+                CREATE TABLE IF NOT EXISTS rift_team_memberships (
+                    team_id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES rift_users,
+                    role TEXT NOT NULL CHECK (role IN ('COACH','ANALYST','VIEWER')),
+                    joined_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(), status TEXT NOT NULL DEFAULT 'ACTIVE',
+                    PRIMARY KEY (user_id, team_id)
+                );
+                -- Apply the same checks to existing Phase B1 databases and new installations.
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'rift_users'::regclass
+                                   AND conname = 'rift_users_status_check') THEN
+                        ALTER TABLE rift_users ADD CONSTRAINT rift_users_status_check
+                            CHECK (status IN ('ACTIVE', 'DISABLED'));
+                    END IF;
+                    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'rift_team_memberships'::regclass
+                                   AND conname = 'rift_team_memberships_status_check') THEN
+                        ALTER TABLE rift_team_memberships ADD CONSTRAINT rift_team_memberships_status_check
+                            CHECK (status IN ('ACTIVE', 'DISABLED'));
+                    END IF;
+                END $$;
+                CREATE TABLE IF NOT EXISTS rift_auth_oidc_states (
+                    state TEXT PRIMARY KEY, nonce TEXT NOT NULL, code_verifier TEXT NOT NULL,
+                    return_to TEXT NOT NULL, expires_at_utc TIMESTAMPTZ NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS rift_oidc_expiry ON rift_auth_oidc_states(expires_at_utc);
+                CREATE TABLE IF NOT EXISTS rift_roster_comfort_overrides (
+                    override_id TEXT PRIMARY KEY, auth_mode TEXT NOT NULL,
+                    scope TEXT NOT NULL CHECK (scope IN ('PERSONAL','TEAM')),
+                    owner_user_id TEXT NOT NULL, owner_team_id TEXT,
+                    CHECK ((scope='PERSONAL' AND owner_team_id IS NULL) OR
+                           (scope='TEAM' AND owner_team_id IS NOT NULL)),
+                    player_slot TEXT NOT NULL CHECK (player_slot IN ('TOP','JUNGLE','MIDDLE','BOTTOM','SUPPORT')),
+                    player_label TEXT NOT NULL DEFAULT '', champion_id TEXT NOT NULL,
+                    comfort_tier TEXT NOT NULL CHECK (comfort_tier IN ('SIGNATURE','COMFORT','PRACTICING','AVOID')),
+                    coach_weight_delta REAL NOT NULL CHECK (coach_weight_delta BETWEEN -1.0 AND 1.0),
+                    note TEXT NOT NULL DEFAULT '', author_user_id TEXT NOT NULL, author_display_name TEXT NOT NULL,
+                    updated_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS rift_comfort_personal ON rift_roster_comfort_overrides
+                    (auth_mode,owner_user_id,player_slot,champion_id) WHERE scope='PERSONAL';
+                CREATE UNIQUE INDEX IF NOT EXISTS rift_comfort_team ON rift_roster_comfort_overrides
+                    (auth_mode,owner_team_id,player_slot,champion_id) WHERE scope='TEAM';
+                CREATE TABLE IF NOT EXISTS rift_scrim_match_metadata (
+                    scrim_id TEXT PRIMARY KEY, auth_mode TEXT NOT NULL, owner_team_id TEXT NOT NULL,
+                    source_format TEXT NOT NULL CHECK (source_format IN ('ROFL_HEADER','LCU_JSON','GRID_SCRIM')),
+                    ally_side TEXT NOT NULL CHECK (ally_side IN ('BLUE','RED')), opponent_label TEXT NOT NULL,
+                    note TEXT NOT NULL, patch_id TEXT NOT NULL, played_at_utc TIMESTAMPTZ, duration_s INTEGER,
+                    outcome TEXT NOT NULL CHECK (outcome IN ('WIN','LOSS')),
+                    ally_picks_json JSONB NOT NULL, enemy_picks_json JSONB NOT NULL,
+                    file_sha256 TEXT NOT NULL, ingested_by_user_id TEXT NOT NULL, author_display_name TEXT NOT NULL,
+                    ingested_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    UNIQUE (auth_mode,owner_team_id,file_sha256)
+                );
+                CREATE INDEX IF NOT EXISTS rift_scrim_team ON rift_scrim_match_metadata
+                    (auth_mode,owner_team_id,played_at_utc DESC NULLS LAST,ingested_at_utc DESC);
+                CREATE TABLE IF NOT EXISTS rift_playbook_blueprints (
+                    blueprint_id TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 1,
+                    auth_mode TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('PERSONAL','TEAM')),
+                    owner_user_id TEXT NOT NULL, owner_team_id TEXT,
+                    CHECK ((scope='PERSONAL' AND owner_team_id IS NULL) OR
+                           (scope='TEAM' AND owner_team_id IS NOT NULL)),
+                    status TEXT NOT NULL CHECK (status IN ('DRAFT','PROPOSED','APPROVED','ARCHIVED')),
+                    author_user_id TEXT NOT NULL, author_display_name TEXT NOT NULL,
+                    source_blueprint_id TEXT, source_version INTEGER,
+                    title TEXT NOT NULL, patch_id TEXT NOT NULL, era_id TEXT, league_cohort TEXT NOT NULL,
+                    from_patch TEXT, ally_slots_json JSONB NOT NULL, opponent_frame_json JSONB,
+                    win_condition TEXT NOT NULL, fallback_plan TEXT NOT NULL, structural_passport_json JSONB,
+                    linked_workspace_id TEXT, created_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    updated_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                CREATE INDEX IF NOT EXISTS rift_blueprint_personal ON rift_playbook_blueprints(owner_user_id)
+                    WHERE scope='PERSONAL';
+                CREATE INDEX IF NOT EXISTS rift_blueprint_team ON rift_playbook_blueprints(owner_team_id)
+                    WHERE scope='TEAM';
                 CREATE TABLE IF NOT EXISTS rift_observer_sessions (
                     id TEXT PRIMARY KEY,
                     admission TEXT NOT NULL,
@@ -140,7 +220,7 @@ class Store:
     def create_workspace(self, body: dict, *, principal: StaffPrincipal = LOCAL_PRINCIPAL) -> dict:
         require_operation(principal, "workspace.create")
         request_hash = digest(body)
-        owner_team_id = principal.team_id if principal.auth_mode == "SHARED_STAFF" else None
+        owner_team_id = principal.team_id if principal.auth_mode != "LOCAL_LOOPBACK" else None
         creation_scope = f"creation:{owner_team_id}" if owner_team_id else "creation"
         with self.connect() as connection:
             previous = self._lookup_command(
@@ -192,7 +272,7 @@ class Store:
 
     def read_review(self, workspace_id: str, map_id: str, *, principal: StaffPrincipal = LOCAL_PRINCIPAL) -> dict:
         with self.connect() as connection:
-            if principal.auth_mode == "SHARED_STAFF":
+            if principal.auth_mode != "LOCAL_LOOPBACK":
                 self._authorize_workspace_row(connection, workspace_id, principal)
             row = connection.execute(
                 "SELECT snapshot FROM rift_decision_ledger WHERE workspace_id=%s AND operation='map.review' "
@@ -205,7 +285,7 @@ class Store:
 
     def read_context(self, workspace_id: str, context_id: str, *, principal: StaffPrincipal = LOCAL_PRINCIPAL) -> dict:
         with self.connect() as connection:
-            if principal.auth_mode == "SHARED_STAFF":
+            if principal.auth_mode != "LOCAL_LOOPBACK":
                 self._authorize_workspace_row(connection, workspace_id, principal)
             row = connection.execute(
                 "SELECT context,context_hash FROM rift_contexts WHERE workspace_id=%s AND context_id=%s",
@@ -248,11 +328,15 @@ class Store:
         *,
         principal: StaffPrincipal = LOCAL_PRINCIPAL,
     ) -> dict:
+        with self.connect() as connection:
+            return self.mutate_in_transaction(connection, operation, target, body, principal=principal)
+
+    def mutate_in_transaction(self, connection, operation: str, target: str, body: dict, *, principal: StaffPrincipal) -> dict:
         workspace_id = body["workspace_id"]
         permission = self._permission_for_mutation(operation, body)
         request_hash = digest({"target": target, "body": body})
-        with self.connect() as connection:
-            if principal.auth_mode == "SHARED_STAFF":
+        with connection.transaction():
+            if principal.auth_mode != "LOCAL_LOOPBACK":
                 # Check workspace team ownership before touching idempotency or role details.
                 self._authorize_workspace_row(connection, workspace_id, principal)
             require_operation(principal, permission)

@@ -126,7 +126,7 @@ export function PlanAssessment({
     <p className="section-kicker">Map {assessment.game_no} · Fictional assessment</p>
     <h2>Compare draft branches</h2>
     <p className="assessment-objective">{assessment.intent.objective}</p>
-    <p className="body-muted">{assessment.author_kind === "HUMAN" ? "Submitted by the coach" : "Proposed from the confirmed map"}</p>
+    <p className="body-muted">{assessment.author_kind === "HUMAN" ? "Submitted for coach review" : "Proposed from the confirmed map"}</p>
     {canAssess && <div>
       <p>Choosing a branch locks all 20 picks and bans. Activate the plan separately after reviewing it.</p>
       <button type="button" className="button button-secondary" disabled={assessDisabled}

@@ -26,7 +26,7 @@ from fastapi import Request
 
 from .domain import ACTOR_ID, DomainError
 
-AuthMode = Literal["LOCAL_LOOPBACK", "SHARED_STAFF"]
+AuthMode = Literal["LOCAL_LOOPBACK", "SHARED_STAFF", "ACCOUNTS_OIDC_EMAIL"]
 StaffRole = Literal["COACH", "ANALYST", "VIEWER"]
 
 SESSION_COOKIE_NAME = "kairon_staff_session"
@@ -85,6 +85,10 @@ class StaffPrincipal:
     team_id: str | None
     role: StaffRole
     auth_mode: AuthMode
+    user_id: str | None = None
+    email: str | None = None
+    memberships: tuple[tuple[str, StaffRole], ...] = ()
+    credential_fingerprint: str = ""
 
     def to_view(self) -> dict[str, object]:
         return {
@@ -314,6 +318,14 @@ class StaffAuthenticator:
                 ),
             ))
 
+        return cls(mode="SHARED_STAFF", accounts=tuple(entries), **cls.session_options(data))
+
+    @property
+    def requires_authentication(self) -> bool:
+        return self.mode != "LOCAL_LOOPBACK"
+
+    @staticmethod
+    def session_options(data: dict) -> dict:
         raw_secret = data.get("session_secret")
         if raw_secret is not None:
             if not isinstance(raw_secret, str) or len(raw_secret.strip()) < MIN_TOKEN_LENGTH:
@@ -348,9 +360,7 @@ class StaffAuthenticator:
                 raise ValueError("allowed_origins entries must be strings.")
             origin_set.add(_normalize_origin(item))
 
-        return cls(
-            mode="SHARED_STAFF",
-            accounts=tuple(entries),
+        return dict(
             session_secret=secret_bytes,
             session_ttl_seconds=ttl,
             cookie_secure=cookie_secure,
@@ -385,7 +395,7 @@ class StaffAuthenticator:
         return matched
 
     def issue_session_cookie(self, principal: StaffPrincipal) -> str:
-        token_fp = self._digest_by_actor.get(principal.actor_id, "")[:16]
+        token_fp = self._fingerprint(principal)
         payload = {
             "actor_id": principal.actor_id,
             "team_id": principal.team_id,
@@ -398,8 +408,14 @@ class StaffAuthenticator:
         signature = hmac.new(self._session_secret, encoded.encode("ascii"), hashlib.sha256).hexdigest()
         return f"{encoded}.{signature}"
 
+    def _fingerprint(self, principal: StaffPrincipal) -> str:
+        return principal.credential_fingerprint or self._digest_by_actor.get(principal.actor_id, "")[:16]
+
+    def _session_principal(self, actor_id: str, team_id: str | None) -> StaffPrincipal | None:
+        return self._by_actor.get(actor_id)
+
     def verify_session_cookie(self, cookie_value: str | None) -> StaffPrincipal | None:
-        if self.mode != "SHARED_STAFF" or not isinstance(cookie_value, str) or not cookie_value or "." not in cookie_value:
+        if not self.requires_authentication or not isinstance(cookie_value, str) or not cookie_value or "." not in cookie_value:
             return None
         parts = cookie_value.split(".")
         if len(parts) != 2:
@@ -426,12 +442,12 @@ class StaffAuthenticator:
         actor_id = payload.get("actor_id")
         if not isinstance(actor_id, str):
             return None
-        principal = self._by_actor.get(actor_id)
+        principal = self._session_principal(actor_id, payload.get("team_id"))
         if principal is None:
             return None
         if payload.get("team_id") != principal.team_id or payload.get("role") != principal.role:
             return None
-        expected_fp = self._digest_by_actor.get(actor_id, "")[:16]
+        expected_fp = self._fingerprint(principal)
         presented_fp = payload.get("tfp")
         if not isinstance(presented_fp, str) or not expected_fp or not secrets.compare_digest(presented_fp, expected_fp):
             return None
@@ -452,7 +468,7 @@ class StaffAuthenticator:
         return None
 
     def require_principal(self, request: Request) -> StaffPrincipal:
-        principal = self.authenticate_request(request)
+        principal = getattr(request.state, "staff_principal", None) or self.authenticate_request(request)
         if principal is None:
             raise DomainError(
                 "UNAUTHENTICATED",
@@ -501,7 +517,7 @@ class StaffAuthenticator:
                     return False, None
             return True, None
 
-        # SHARED_STAFF mode: enforce strict host and origin allowlists (no wildcards).
+        # Authenticated modes: enforce strict host and origin allowlists (no wildcards).
         if not host or host not in self.allowed_hosts:
             return False, None
         if not origin:

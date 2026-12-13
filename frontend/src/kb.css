@@ -1,0 +1,33 @@
+.kb {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ro-text);
+  font: var(--ro-type-body-size)/var(--ro-type-body-line) var(--ro-font-body);
+}
+.kb h2 { color: var(--ro-section-title-high-contrast); }
+.kb-line { display: flex; flex-wrap: wrap; gap: var(--ro-space-8) var(--ro-space-16); align-items: center; }
+.kb-line .champ-portrait { width: var(--ro-target); }
+.kb-line button { margin-inline-start: auto; }
+.kb-tag, .kb-sparse, .kb-warning {
+  border-radius: var(--ro-radius-badge);
+  padding: var(--ro-space-4) var(--ro-space-8);
+}
+.kb-tag { justify-self: start; background: var(--ro-selected); color: var(--ro-selection-text); }
+.kb-warning, .kb-sparse { background: var(--ro-color-warning-bg); color: var(--ro-color-warning); }
+.kb-warning { padding: var(--ro-space-12); border-inline-start: var(--ro-space-4) solid var(--ro-color-warning); }
+.kb-code, .kb-sparse, .kb-tag { font: var(--ro-type-caption-size)/var(--ro-type-caption-line) var(--ro-font-mono); }
+.kb-filters, .kb-pairs { display: grid; gap: var(--ro-space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.kb-pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); background: var(--ro-background); padding: var(--ro-space-12); }
+.kb label { display: grid; gap: var(--ro-space-4); font-weight: 600; }
+.kb summary, .kb button, .kb input, .kb select { min-height: var(--ro-target); }
+.kb summary { padding-block: var(--ro-space-12); cursor: pointer; color: var(--ro-interactive); }
+.kb input, .kb select {
+  width: 100%; min-width: 0; padding: var(--ro-space-8);
+  border: var(--ro-border-width) solid var(--ro-control); border-radius: var(--ro-radius-control);
+  color: var(--ro-text); background: var(--ro-surface); font: inherit;
+}
+.kb-entry, .kb-pair { display: grid; gap: var(--ro-space-8); border-top: var(--ro-border-width) solid var(--ro-border); padding-block-start: var(--ro-space-12); }
+.kb-pair { margin-block-start: var(--ro-space-12); }
+.kb-record { font-family: var(--ro-font-analysis); font-variant-numeric: tabular-nums; }
+.kb-structure { color: var(--ro-text-secondary); }
+.kb :focus-visible { outline: var(--ro-focus-width) solid var(--ro-focus); outline-offset: var(--ro-focus-offset); }

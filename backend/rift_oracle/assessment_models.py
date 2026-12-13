@@ -7,7 +7,7 @@ from rift_contracts.models import Contract, Identifier, NonNegativeInt, PoolBasi
 
 from .scouting_models import AttachedScoutingFinding
 
-CoachText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+CoachText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400, pattern=r"^[^\x00]*$")]
 BranchId = Literal["primary", "substitute"]
 
 

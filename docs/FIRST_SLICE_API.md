@@ -6,7 +6,7 @@ The optional observer session has its own typed routes, admission gate and file-
 
 ## Local transport
 
-The backend listens on loopback. All API requests use JSON. `POST /v1/workspaces` accepts `{"schema_version":"1.0","idempotency_key":"<client UUID>"}` and creates a workspace with the fixed local coach actor. `GET /v1/workspaces/{id}/snapshot` returns the current state. `GET /v1/demo/fixture` returns public synthetic catalog metadata only, never undisclosed future events or outcomes.
+The backend listens on loopback. All API requests use JSON. For POST, PUT and PATCH under `/v1/`, the server stops reading at the first chunk that takes the body over 131,072 bytes and returns `422 INVALID_SCHEMA` with `Cache-Control: no-store`. `POST /v1/workspaces` accepts `{"schema_version":"1.0","idempotency_key":"<client UUID>"}` and creates a workspace with the fixed local coach actor. `GET /v1/workspaces/{id}/snapshot` returns the current state. `GET /v1/demo/fixture` returns public synthetic catalog metadata only, never undisclosed future events or outcomes.
 
 Every successful mutation returns the complete workspace snapshot. Every state-changing request after creation includes `schema_version`, `workspace_id`, `context_ref`, `expected_state_version`, and `idempotency_key`. The server resolves actor and permission; the client cannot supply them.
 
@@ -238,3 +238,216 @@ The server resolves configuration when creating the app. An explicit `language_r
 Only the grounded template, sections, citation summaries and immutable values, pool basis, perspective and admission status are sent. The raw question is omitted. TEAM redaction precedes transport. Abstentions skip transport. The client reads at most 32 KiB and rejects a saturated buffer. Invalid configuration, transport errors, invalid output or ClaimVerifier rejection preserve the structured card with `DETERMINISTIC_FALLBACK` and `fallback_used=true`. Automated checks cover known claim patterns. Coach review remains essential for free-form language.
 
 Verification uses `tests/backend/test_phase_a2_llm_rephraser.py` (loopback only), `tests/backend/test_phase_a2_patch_regimes.py` and `node scripts/check_phase_a2_ui.mjs` (synthetic reset and staff sessions). These checks establish technical behavior for PA20, AG09, AG18 and PA41. PA24–PA27 and H06 coaching effectiveness remain separate evaluation gates.
+
+## Phase B1 account sessions and Playbook spaces (WF-105, PA44)
+
+### Mode and provisioning
+
+Use `create_app(database_url, accounts_auth=config)` or set `RIFT_ACCOUNTS_AUTH_JSON` to a JSON object in the server environment. Defining both staff and account authentication raises `ValueError`. With neither configured, the default remains `LOCAL_LOOPBACK`. The existing token exchange stays exclusive to `SHARED_STAFF`. The development runner remains loopback-only for accounts. Use a separate database for local rehearsal and private club deployment. Local mode trusts its single operator.
+
+- Account settings reuse `session_secret` (at least 16 characters, random per process if omitted), `session_ttl_seconds` (default 28800), `cookie_secure` (default false, always secure on HTTPS), `allowed_hosts` and `allowed_origins`. Use a stable high-entropy server secret across workers. Use TLS for club access, configure trusted origins explicitly, redact callback query strings in access logs and keep credentials out of source control.
+- `allow_email_registration` defaults to true. Optional `bootstrap_users` is an array of objects with `email`, optional stable `user_id`, `display_name`, `email_verified` (default false), `status` (default ACTIVE) and at most one of `password_hash` or `password`. Prefer a precomputed salted scrypt hash. Omit both credentials for Google-only users and verify the address before provisioning a linkable identity.
+- Optional `bootstrap_memberships` contains `user_id`, `team_id`, `role` (COACH, ANALYST or VIEWER) and optional `status` (default ACTIVE). Email-only lookup requires an existing verified email. Use explicit IDs for unverified accounts. Provisioning inserts missing rows and preserves existing credentials, roles and revocations. Manage later changes in PostgreSQL. Both status fields accept only `ACTIVE` or `DISABLED`. Initialization validates existing rows without changing them. Only ACTIVE users and memberships can authenticate in that team.
+- Optional `google_oidc` requires `client_id`, `client_secret` and the registered absolute `redirect_uri` for `/v1/auth/oidc/google/callback`. The defaults for `authorization_endpoint`, `token_endpoint`, `jwks_uri` and `issuer` are Google's. Endpoint overrides are trusted operator configuration. Test providers use explicit loopback URLs. Token exchange and key retrieval disable redirects and proxies, pin checked addresses, allow HTTP only on loopback, cap each response at 64 KiB and share an eight-second caller deadline.
+
+### Account HTTP contract
+
+Responses use `Cache-Control: no-store`. Send JSON on POST, including `{}` for logout. Unauthenticated protected routes under `/v1/` return `401 UNAUTHENTICATED`. The public routes are me, session, logout, register, login and Google start/callback. Disabled providers return `403 POLICY_DENIED` for valid requests.
+
+| Route | Request and result |
+|---|---|
+| GET /v1/auth/me | AuthStatusResponse with principal, allowed operations, user_id, email, memberships, google_oidc_enabled and email_registration_enabled. |
+| POST /v1/auth/register | Email and password in fields `email` and `password`, optional `display_name`. Returns 201 and signs in an unverified personal account. Duplicate normalized email returns 409 EMAIL_ALREADY_REGISTERED, disclosing registration. |
+| POST /v1/auth/login | Same credentials without display_name. Returns 200 and selects the first active membership by join time then team ID, or personal-only context. Invalid credentials return 401. |
+| POST /v1/auth/team-switch | Authenticated. Supply `team_id` or explicit null. Reissues the cookie for that active membership or personal-only VIEWER. Other teams return 403 FORBIDDEN_TEAM. Personal writing remains available. |
+| GET /v1/auth/oidc/google/start | Optional `return_to` defaults to /. Only local absolute paths are accepted. Unsafe paths return 422 INVALID_SCHEMA. Returns authorization_url and state, or 302 with `redirect=true`. Sets a ten-minute HttpOnly browser binding for the latest sign-in. |
+| GET /v1/auth/oidc/google/callback | Requires code, state and browser binding. Consumes state before exchange. Success sets the session and redirects with 303. Expired, replayed or invalid grants return 401. |
+| POST /v1/auth/logout | Clears browser cookies and returns signed-out status. A separately copied session remains valid until expiry or credential, account or membership revocation. |
+
+Email normalization trims and lowercases printable addresses up to 254 characters. Passwords require 12–128 characters. Storage uses `scrypt$16384$8$1$<base64 salt>$<base64 key>` with 16 random salt bytes and 32 output bytes. Missing credentials still run scrypt. Login and registration share three sliding 60-second limits per worker. Failed and pending attempts count toward 10 per client IP and normalized email pair, 30 per IP and 20 per normalized email. Success releases that attempt from all three counts. Each table holds up to 4,096 live keys. Exceeding a limit or needing a new key in a full table returns `429 RATE_LIMITED` with `Retry-After: 60`. Live entries remain in place.
+
+Google sign-in uses S256 PKCE, single-use state and nonce, RSA signature verification (RS256, 2048–8192 bits), issuer, audience, authorized party, expiry, issue time, subject and strict verified-email checks. JWKS entries expire after five minutes and an unknown key prompts a fresh lookup. A known Google subject selects its account. A new subject can link only to an already verified, unlinked address. An unverified or conflicting address fails closed with 401. A new address creates a verified account. Email registration policy is independent of Google sign-in.
+
+The HMAC-signed HttpOnly SameSite=Lax session is checked against current user status, a credential fingerprint covering password hash and Google subject, and the selected membership and role on each protected request. Account workspaces and observer sessions use Stage 4 team ownership. Switching teams clears the client workspace selection. Playbook requests from the browser also carry X-Playbook-Actor and X-Playbook-Team as stale-tab checks. They grant no access.
+
+### Preparation decisions and transitions
+
+Use Personal Sandbox to compare a win condition and fallback privately before sharing. Team Playbook records staff proposals separately from coach approval. The local coach maps to `local-team` for Playbook operations. The Playbook separates authentication modes. Another user's private ID returns 404 NOT_FOUND. Another team's ID returns 403 FORBIDDEN_TEAM. Role violations return 403 FORBIDDEN_ROLE.
+
+Use `/v1/playbooks/blueprints` as the base path. GET accepts `scope=ALL|PERSONAL|TEAM` (default ALL) and returns `blueprints` in descending update order. POST creates a record at version 1 (201). GET `/{blueprint_id}` returns one record. Supply title, patch_id, win_condition and fallback_plan. Optional fields include scope (default PERSONAL), from_patch, era_id, league_cohort (ALL_TIER1 by default, or LCK, LPL, LEC, LCP, LCS) and ally_slots. Use up to five distinct champions and roles (TOP, JUNGLE, MIDDLE, BOTTOM, SUPPORT), each with role, champion_id and optional note. Patch and cohort are preparation labels. No empirical score, champion legality or patch applicability follows from these labels.
+
+POST each suffix below after `/{blueprint_id}`. Updates to source rows require integer `expected_version`, increment version and return the updated blueprint. A stale version returns 409 VERSION_CONFLICT. Copies accept an optional expected_version and leave the source unchanged. The UI supplies the version for both.
+
+| Suffix | Decision and authority |
+|---|---|
+| update | Partial edit of non-archived preparation fields. Personal owner, team Coach or Analyst on a PROPOSED team record. Clears the workspace link on edit. |
+| publish | Copies a personal DRAFT to the active team, preserving author and source ID/version. Analyst and Coach create PROPOSED by default. Only a Coach can set `approve=true` for APPROVED. Direct team creation follows the same rule. |
+| fork | Any authorized reader can copy a team record or their own private record to a new private DRAFT with source ID/version. The new author owns the fork. |
+| approve | Coach only, TEAM PROPOSED to APPROVED. This does not activate a plan. |
+| archive | Personal owner or team Coach. Archived records remain visible and read-only. The owner or team Coach receives `422 ILLEGAL_ACTION` on update. Fork to edit a new private draft. |
+| send-to-workspace | Coach or Analyst, non-archived record and accessible workspace_id. The UI sends expected_state_version and context_ref. If omitted, the server resolves them under lock. Returns blueprint and workspace together. |
+
+Send explicitly shares title, patch/version context, win condition, fallback and the first two ordered picks with the target series, including when sent from a private draft. The blueprint itself retains its scope. The existing fictional ASSESS transition compares the required pick with a flexible substitute at the first team pick, with manual reassessment. Both must be available before any draft action. Extra slots and notes stay in Playbook. A failed assessment rolls back the link. Success stores linked_workspace_id and a PROPOSED revision in one transaction. Review the alternatives in Strategy plan. Only a Coach can select and lock a branch and separately activate the resulting plan.
+
+[Account tests](../tests/backend/test_phase_b1_auth_v2.py), [PA44 tests](../tests/backend/test_phase_b1_playbook_spaces.py) and [browser walkthrough](../scripts/check_phase_b1_ui.mjs) verify synthetic decisions, authorization and transitions. Real provider interoperability, human benefit and causal victory effects remain unmeasured.
+
+## Phase B2 · Tier-1 Pro Knowledge Base (PA42)
+
+In **Meta & patches**, compare a candidate's presence, observed blind picks and role-specific pairs across leagues before deciding which picks to rehearse. Widen the patch window explicitly to inspect archival alternatives. This independent, descriptive preparation and post-match snapshot has no replay cutoff. Never use it as historical `AS_KNOWN_THEN` input, during official stage play, for tournament legality or to activate intent. No model admission, forecast or causal effect follows from these records.
+
+### Offline build and source boundaries
+
+Run from this checkout in the existing development environment. Keep each input, the output and its companion receipt outside Git in private storage.
+
+```bash
+.venv/bin/python scripts/build_tier1_kb.py \
+  --ddragon /private/data/16.9.1/champion.json \
+  --ddragon /private/data/27.1.1/champion.json \
+  --oracles-elixir /private/data/authorized.csv \
+  --output /private/data/tier1.sqlite
+.venv/bin/python scripts/dev.py --kb-db /private/data/tier1.sqlite
+```
+
+The example paths and versions illustrate the input format. Use only verified editions and authorized, disjoint source cohorts. The operator verifies applicability, attribution, allowed audience and expiry before enabling the store for all authorized workspace readers. Disable serving on revocation. A license tag grants no rights. No provider calls or external image requests are required.
+
+- Repeat `--ddragon` once per canonical patch with a local official `champion.json` or `championFull.json` containing version, IDs, names, keys, tags, info and stats. Match identities must resolve in that edition by Riot ID, key or exact case-insensitive name. Supply only editions to build a structural-only store. Add `--synthetic` for fictional bundles. Serve real and synthetic inputs separately.
+- Repeat `--oracles-elixir` for local CSV files. Each game must be complete within one file. A count pass supports interleaved rows. Ten distinct picks, one player per role per side, consistent results, teams, date and patch are required. Naive source dates are interpreted as UTC. Unknown release times remain null. Oracle's Elixir carries `NON_COMMERCIAL_RESEARCH_ONLY`.
+- `--grid /private/data/extracted_corpus.json --tournament-to-league /private/data/mapping.json` uses only authorized Stage 1/2 series. The mapping is a JSON object from series or tournament IDs to exact admitted leagues. Missing, conflicting or excluded bindings yield `UNMAPPED_OR_NON_TIER1_LEAGUE`. Regression, incomplete, unreleased and unresolved maps stay out. Ordered draft actions and resolved roles from compact P1 telemetry (inferred) or an explicit champion-to-role mapping stay local. `GRID_AUTHORIZED_LOCAL` is subject to [GRID source admission](GRID_SOURCE_ADMISSION.md). No player or series identifiers are served.
+- `--leaguepedia /private/data/cargo.json` accepts a local array or Cargo `cargoquery[].title` join. Alias fields to `GameId`, `League`, `Patch`, `DateTime_UTC`, `Winner` (1 or 2), `Team1` (Blue), `Team2` (Red), `Team1Pick1` through `Team2Pick5`, matching `Role` columns with canonical roles and optional `Ban`, `FirstPickSide` and `GameNumber`. Retain source links, revision and attribution to Leaguepedia contributors with the local export. Adapted aggregates carry `CC_BY_SA_3_0`. There is no fetch helper.
+- Side-relative slots alone leave global step order unknown. Provide verified `first_pick_side` or consistent side-specific `firstpick` flags for Oracle's Elixir. Blind classification additionally requires explicit turn-time evidence (`pickrole1..5` in an enriched CSV or GRID `prefix_role`). Only prior opposing picks enter the comparison. Missing evidence yields `UNKNOWN`. Never populate these columns from final positions. Final positions describe the played matchup.
+- Identical provider IDs with identical data count once. Conflicting copies fail the build. Matching ten-pick sets across providers on the same league, patch and UTC day are withheld as ambiguous. This conservative check cannot resolve all overlapping feeds. Operators must reconcile identities before combining sources.
+
+The [builder](../scripts/build_tier1_kb.py) sorts normalized input, precomputes directed pairs and publishes each closed SQLite file and `.sha256.json` receipt via atomic replacement with mode `0600`. Reproduce checksums with the same inputs and SQLite runtime. The API uses `--kb-db` or `RIFT_KB_DB_PATH`, verifies the receipt on generation changes, requires a rollback-journal header and opens with `mode=ro&immutable=1`. Publish by replacement only. A WAL header is rejected even after a clean close. Missing, damaged, mismatched or partially published generations fail with `503 SOURCE_UNAVAILABLE`. Rebuild to recover.
+
+### Read endpoints
+
+All reads require `workspace.read` under the configured authentication mode and return `Cache-Control: no-store`. Every successful response identifies `TIER1_MAJOR_ONLY`, the admitted leagues, selected cohort, `NON_TIER1_AND_ACADEMY_EXCLUDED`, `DESCRIPTIVE_PRO_COHORT`, synthetic flag, snapshot digest, match license tags, league counts and store-wide quarantine counts. Choose `league=ALL_TIER1` (default), `LCK`, `LPL`, `LEC`, `LCP` or `LCS`. Other cohorts return `422 INVALID_SCHEMA`. Academy and Tier-2 competitions, other leagues and invalid matches are quarantined separately.
+
+| GET path | Result |
+|---|---|
+| `/v1/kb/status` | Full inventory, available editions, distinct structural champion count, active reset and cohort totals before horizon filtering. Without configuration this returns 200 with `configured=false`, null digest and empty counts. |
+| `/v1/kb/champions` | Observed picks, bans, presence, blind and response counts, win records and profiles. Zero cohort matches returns structural profiles across roles from the latest edition inside the window, if available. |
+| `/v1/kb/champions/{champion_id}/relations` | Riot ID, structural profile, same-team synergies and opposing matchups by partner role. Wins refer to the focal champion. The UI previews up to six per group by observed games. |
+
+Both champion paths accept inclusive `from_patch`, `to_patch`, `role=ALL|TOP|JUNGLE|MIDDLE|BOTTOM|SUPPORT` and `limit=1..250` (default 200). Numeric versions treat `27.1` and `27.01` identically. The active major reset supplies the default floor. An omitted ceiling allows the latest available edition. Inverted ranges fail with 422. The horizon reports excluded and included archival matches and active-era counts separately, with `PRE_RESET_ARCHIVAL`, `CROSSES_REGIME_RESET_BOUNDARY` and `NEW_REGIME_INSUFFICIENT_PRO_SAMPLE` as applicable. A wholly archival window does not cross the reset.
+
+Role filters constrain the focal pick. Bans have no observed role. Presence divides observed picks plus bans by selected matches and can undercount incomplete ban coverage. Blind rate uses only classified picks. Lane gold at 15 minutes is averaged over observed values only, with an explicit denominator, and is attributed only to direct same-role matchups. Raw wins and games accompany shrinkage `(wins + 5) / (games + 10)`, a Wilson 95% interval and `sparse_support` below five games. Zero games yields null rate and interval.
+
+`DDRAGON_DETERMINISTIC_STRUCTURAL` describes a versioned heuristic. AD/AP normalizes attack and magic ratings (neutral split for two zero ratings). Defense and class tags weight engage and peel. Attack range thresholds are 250, 500 and 600. Class tags proxy waveclear and scaling. These proxies do not measure actual damage, ability reliability or win probability. Cosmetic portraits come from the local catalog independently of historical evidence.
+
+[Adapter tests](../tests/adapters/test_phase_b2_kb_adapters.py), [serving checks](../tests/backend/test_phase_b2_kb_serving.py) and the [browser walkthrough](../scripts/check_phase_b2_ui.mjs) exercise PA42 offline with synthetic inputs. They verify cohort and reset boundaries, uncertainty, permissions and the ability to compare alternatives for PA24. Real-feed coverage, coaching effectiveness under H06 and causal victory effects remain unmeasured.
+
+## Phase B3 Draft Forge (WF-107, P12, PA40 and PA44)
+
+Use **Prepare & Scout → Draft Forge** before a series or during rehearsal to compare an opening pick, a five-role blueprint and possible replacements for later maps. Both branches live in the current editor. The first visit to B copies A. Undo removes the last selection in pick order. Save a branch before leaving. Switching branches compares the last evaluated alternative under the same filters, opponent, workspace context, reset and KB generation.
+
+### Evaluation
+
+`POST /v1/draft-forge/evaluate` requires `workspace.read`. It returns a preparation view with `Cache-Control: no-store` and changes no workspace, draft or plan. The following request compares jungle candidates against a manual top pick.
+
+```json
+{
+  "league": "LCK",
+  "from_patch": "27.01",
+  "ally_slots": [{"role": "TOP", "champion_id": "C01"}],
+  "next_role": "JUNGLE",
+  "unavailable_champions": ["C07"],
+  "opponent_frame": {"mode": "MANUAL_DRAFT", "slots": [{"role": "TOP", "champion_id": "C06"}]},
+  "sort_by": "SYNERGY",
+  "override_scope": "ALL",
+  "limit": 40
+}
+```
+
+The IDs above are fictional. Choose distinct roles and champion IDs per side. Supply an open `next_role` until all five slots are occupied, then omit it or send null. Picks on either side and unavailable IDs cannot overlap. Invalid combinations, cohorts and inverted numeric patch ranges return 422. The B2 league and inclusive horizon rules apply. A live reset supplies the default floor. Deliberately widening the floor exposes archival and active counts and the boundary warning. Search precedes the limit (1–100, default 40).
+
+The four evidence layers support different decisions.
+
+1. **Tier-1 observations.** One verified, read-only KB generation supplies role-specific pick records, directed ally pairs and matchups from the ally perspective. Each displays wins/games, a shrunk rate with prior weight 10, Wilson 95% interval, sparse status below five games, and observed lane gold delta at 15 minutes with its own denominator. One win in one game gives 6/11 and a Wilson interval of approximately 20.7–100%. Zero games gives null rate and interval. Unresolved enemy roles pool counterpart roles. The selected sort is presence, blind rate, mean observed shrunk synergy, structural gaps closed or roster comfort. Ties use mean observed synergy and matchup rates, structural fit, presence, games and stable champion ID. Unknown pair rates and fit sort after measured or covered alternatives. These orderings do not predict victory.
+2. **Structural passport.** The latest in-window Data Dragon edition supplies tag/stat proxies even on Day 1 with zero games. Coverage identifies missing profiles. A mean damage share of at least 70% flags concentration. Engage below 0.65, peel below 0.50 and no HIGH waveclear flag gaps. Partial drafts show provisional hints. For Maps 2–5, a sole initiator, high waveclear source or majority AD/AP threat requires at least two fully covered slots. Up to three eligible alternatives prioritize retained anchor functions, then proximity in damage, engage, peel, range, waveclear and scaling. Recheck role suitability, event restrictions and confirmed history before committing.
+3. **M04 admission.** `M04_factorized_comp` returns null estimate and `MODEL_NOT_ADMITTED` or `MODEL_NOT_ADMITTED_NEW_REGIME` for horizons reaching an active reset. G0–G8 remain mandatory.
+4. **Coach judgment.** `COACH_OVERRIDE` attaches the writer, timestamp, tier and weight separately. With `ALL`, personal takes precedence over team for the same slot and champion. Choose `TEAM`, `PERSONAL` or `NONE` to isolate the effect. Only roster ordering uses SIGNATURE +2, COMFORT +1, PRACTICING −1 or AVOID −2 plus the bounded delta. Unannotated picks have zero priority adjustment. Counts, intervals and structural metrics remain unchanged.
+
+Without an in-window universe, the editor can use an authorized `pool_workspace_id`, the local cosmetic catalog or the explicitly synthetic rehearsal pool. These fallbacks provide identities only. Missing profiles produce `MISSING_STRUCTURAL_DATA`. An unconfigured KB reports `kb_configured=false`. A broken configured generation fails closed with 503. Neither portraits nor stage presence establish eligibility.
+
+`opponent_frame.mode` accepts `NONE`, `MANUAL_DRAFT` or `WORKSPACE_SCOUTING`. The last requires `workspace_id` and reads the authorized series state. It restricts the pool to the series and excludes confirmed Fearless history, current picks and bans. Stage 2 fictional opponent role leaders use the workspace history cutoff and embargo when source identities match. Stage 3 reports the acting team's shadow range with admission and regime status. Only opponent PICK turns contribute hypothetical M02 threats. A predicted pick never consumes a champion. A withheld range remains empty. Cross-team reads return 403.
+
+### Roster storage and proposal handoff
+
+All routes below use the signed-in principal or local coach and return `Cache-Control: no-store`. Browser requests use the B1 actor/team headers to reject stale tabs with 401.
+
+| Method and path | Effect |
+|---|---|
+| GET `/v1/draft-forge/roster-overrides?scope=ALL` | List accessible personal and active team rows, optionally filter by PERSONAL or TEAM. |
+| GET `/v1/draft-forge/roster-overrides/{override_id}` | Read one authorized row including attribution. |
+| POST `/v1/draft-forge/roster-overrides` | Atomically insert or revise by auth mode, scope owner, player_slot and champion_id. Supply comfort_tier, optional player_label, note and coach_weight_delta in [−1, 1]. |
+| DELETE `/v1/draft-forge/roster-overrides/{override_id}` | Remove the authorized record and return it. |
+
+Personal rows are owner-only, including for coaches (404 for other users). Active team members may read team rows. Team writes require `workspace.assess` (Coach or Analyst), with 403 for other teams or insufficient role. Loopback uses `local-team`.
+
+B1 create, update and read payloads accept nullable `opponent_frame` and `structural_passport`. The saved passport is an editor snapshot, never model input or proof of current applicability. Changing slots or patch context clears it unless replaced. Publishing explicitly copies a personal draft as a team proposal without sharing personal comfort rows. Sending uses the B1 versioned assessment and the first two picks in selection order. The linked plan is `PROPOSED` with null activation. Review the required and flexible alternatives in Strategy plan. Coach activation remains separate.
+
+[PostgreSQL tests](../tests/backend/test_phase_b3_draft_forge.py) and the [Chromium walkthrough](../scripts/check_phase_b3_ui.mjs) use offline synthetic inputs for PA40 and PA44. They check evidence separation, sparse and zero-support decisions, scope, exclusions and proposal lifecycle. Real-world roster fitness, H06 decision quality and causal benefit remain unmeasured.
+
+## Phase B4 · Pro SoloQ and private scrims (WF-108, PA43)
+
+Open **Prepare & Scout → Pro SoloQ & Scrims** with or without an active series. A coach can check whether an opponent's practice merits preparing a response and compare the club's prior experience on a proposed pick. Draft Forge shows separate practice and private-history cards alongside unchanged stage evidence. Neither input changes stage counts, candidate ordering, model admission, plan activation or PA37 exports. In the synthetic PA43 case, 12 verified practice games on 27.01 coexist with zero stage matches. Practice volume alone cannot establish a competitive pick, player readiness or victory benefit.
+
+### Offline roster and Match-V5 admission
+
+Use authorized private files outside the checkout and cloud sync. The B2 builder accepts two additional flags together. Omitting both preserves the B2 build. Stage sources remain optional.
+
+```bash
+.venv/bin/python scripts/build_tier1_kb.py --output /private/path/tier1.sqlite \
+  --ddragon /private/path/champion.json --soloq-roster /private/path/roster.json \
+  --soloq-matches /private/path/matches.json
+```
+
+- Supply JSON arrays or objects containing `accounts` and `matches` arrays respectively. Each roster entry supplies `pro_player_id`, `player_name`, `team_id`, `league`, `role`, `provider_puuid`, `region`, `link_status`, `verification_source` and an offset-aware `verified_at_utc` for verified links. The operator must establish current Tier-1 status, region, account provenance and high-elo scope. Queue 420 alone establishes no rank. Ambiguous IDs or account links among Tier-1 candidates are quarantined. Excluded leagues do not participate in duplicate or public-label checks. Never put provider identifiers into public labels or verification notes.
+- Match-V5 records use `metadata.matchId` and `info` with `gameVersion`, `gameStartTimestamp` or `gameCreation` in milliseconds, `queueId=420` and `participants`. The adapter resolves Riot IDs, names or keys against the supplied patch edition. Provide matching patch numbering. Unresolvable editions, leagues outside LCK/LPL/LEC/LCP/LCS, academy records, invalid results, other queues and untracked participants contribute no games. The unit is one tracked player in one match. Identical repeats count once. Conflicting player-game identities fail publication.
+- Only the offline builder writes `kb_pro_player_accounts` and `kb_pro_soloq_matches`. Both reside in the external mode-0600 snapshot. The reader verifies the receipt and opens SQLite with `mode=ro&immutable=1`. SoloQ quarantine counts appear separately in the build receipt. No provider PUUID is selected for HTTP output.
+- **CI03** remains `NOT_VERIFIED_PRODUCTION_KEY_REQUIRED`. The [Riot client](../backend/rift_oracle/adapters/kb/riot_soloq.py) requires an explicit credential or operator-provisioned `RIFT_RIOT_API_KEY`. No app startup, build or UI action polls Riot. Automated production polling requires product approval. The client restricts regional routes, pins validated addresses, disables proxies and redirects, caps bodies at 256 KiB and uses one deadline across retries. A 429 sleeps for the supplied integer delay up to five seconds. Longer waits, exhausted retries or inadequate deadline fail closed. Loopback overrides serve local fixtures only.
+
+### GET /v1/soloq/signals
+
+Requires `workspace.read`. All four B4 endpoints use `Cache-Control: no-store`. Both GET routes reject duplicate and unknown parameters. Numeric `from_patch` and `to_patch` are inclusive. An omitted floor uses the active reset, if registered. The horizon reports active, archival and excluded counts with `PRE_RESET_ARCHIVAL` and `CROSSES_REGIME_RESET_BOUNDARY` as applicable.
+
+Use `league` (default `ALL_TIER1`), `role` (played position, default `ALL`), exact `team_id`, `champion_id`, optional offset-aware `as_of_utc`, and `limit` (1–100, default 50 per list). Tracked account counts reflect the selected league and team. By default only `VERIFIED_PRO_ACCOUNT` contributes. Opting into `include_unverified_aliases=true` adds `UNVERIFIED_ALIAS` with an explicit warning and split counts. `RETIRED` always stays excluded. The roster is a snapshot. A play-time cutoff does not reconstruct historical verification knowledge.
+
+The reference defaults to the latest admitted play in the filtered window. The last seven days exclude the lower endpoint and include the reference. Later games are excluded. `first_seen_on_patch` gives the earliest observed UTC play in the selected window. Champion order uses games, seven-day games and champion ID. Player/champion/role alerts require five games overall or four within seven days. Top items and runes report the five most observed positive IDs with numeric tie breaks. The empty state returns 200 with `configured=false` for no KB and `true` for a valid B2-only KB. A damaged configured store returns `503 SOURCE_UNAVAILABLE`.
+
+### Historical club metadata and CI06
+
+Only import authorized club material on the club server. Club consent and live telemetry remain separate gates. The API reports `PRIVATE_CLUB_SCRIM`, `TEAM_PRIVATE` and `SCRIM_FEED_NOT_PROVISIONED`. It never contacts external services for a scrim. The session supplies the partition (auth mode and selected team, or `local-team` for loopback). The client sends `X-Playbook-Actor` and `X-Playbook-Team` on scrim requests. Stale identity returns 401.
+
+| Method and path | Behavior |
+|---|---|
+| GET `/v1/scrims` | Team history and ally-only champion summaries for the patch range. Viewers may read. Personal-only sessions receive an empty list with `team_required=true`. |
+| POST `/v1/scrims/import` | Coach or Analyst with `workspace.assess`. Supply `source_format`, `ally_side` (BLUE or RED), optional `opponent_label` and `note`, and one metadata input. Returns the authored record. |
+| DELETE `/v1/scrims/{scrim_id}` | Same write authority. Removes only a matching row in the active partition. Missing and foreign records both return `403 FORBIDDEN_TEAM`. |
+
+A team is mandatory for writes (403 `FORBIDDEN_TEAM`). Team viewers receive 403 `FORBIDDEN_ROLE`. PostgreSQL stores normalized metadata and attribution in `rift_scrim_match_metadata`. SHA-256 covers canonical UTF-8 metadata with sorted object keys and parsed ROFL stats, excluding annotations, side selection and binary padding. A repeated digest in one partition returns 409 `DUPLICATE_SCRIM`. Another team may independently import that input. Malformed fields, inconsistent outcomes, duplicate champions, repeated known roles on one side and oversized metadata return 422 `INVALID_SCHEMA`.
+
+For all three formats, null, blank, `INVALID` and `NONE` positions (case-insensitive) leave the role unknown unless a fallback position is available. Other unrecognized roles return `422 INVALID_SCHEMA`. Explicit null timestamps remain unknown.
+
+- `ROFL_HEADER` accepts `rofl_header_base64` for at most the first 65,536 bytes or a `payload` object. The parser checks ROFL1 magic and little-endian size, offset and length at byte 262. The complete unencrypted JSON block must fit the prefix. It reads `gameVersion`, `gameLength` in milliseconds and `statsJson` (array or embedded JSON) using TEAM, SKIN, WIN and available position. Missing creation time remains null. No replay chunks are decoded or stored.
+- `LCU_JSON` accepts `payload` with `gameVersion`, `gameCreation` in milliseconds, `gameDuration` in seconds and participants with teamId, championName or championId, position and boolean win. Team 100 is BLUE and 200 is RED. Numeric-only champion IDs remain literal. Use consistent IDs for cross-file comparison.
+- `GRID_SCRIM` is a local club summary. Picks are IDs or objects with `champion_id` and optional `role`. Each side allows up to five picks and at least one ally is required.
+
+```json
+{
+  "source_format": "GRID_SCRIM",
+  "ally_side": "BLUE",
+  "opponent_label": "Fictional Moon",
+  "payload": {
+    "patch_id": "27.01",
+    "played_at_utc": "2027-01-12T12:00:00Z",
+    "ally_picks": [{"champion_id": "C1", "role": "TOP"}],
+    "enemy_picks": ["C2"],
+    "outcome": "WIN",
+    "duration_s": 1500
+  }
+}
+```
+
+Both practice summaries show wins and games, shrinkage `(wins + 5) / (games + 10)`, the Wilson 95% interval on observed results and `SPARSE_SUPPORT` below five games. The [parser and transport tests](../tests/adapters/test_phase_b4_soloq_and_scrim_parsers.py), [PostgreSQL and export checks](../tests/backend/test_phase_b4_soloq_and_scrims.py) and [browser walkthrough](../scripts/check_phase_b4_ui.mjs) use synthetic data and loopback only. Real account verification, production entitlement, club consent, live feed admission and H06 human decision effectiveness remain unverified.

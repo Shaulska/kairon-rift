@@ -7,13 +7,15 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+from typing import Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 import psycopg
 from rift_contracts.models import DecisionContext, ModelResult
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 from starlette.types import Message, Receive, Scope, Send
 
@@ -24,11 +26,23 @@ from .auth import (
     SESSION_COOKIE_NAME,
     StaffAuthenticator,
     require_operation,
-    resolve_authenticator,
+)
+from .accounts_auth import AccountsAuthenticator, STATE_COOKIE, resolve_accounts
+from .playbook_store import PlaybookStore
+from .playbook_models import (
+    BlueprintListResponse, BlueprintVersion, CreateBlueprintRequest, EmailLoginRequest, EmailRegisterRequest,
+    ForkBlueprintRequest, OidcStartResponse, PlaybookBlueprintView, PublishBlueprintRequest,
+    SendToWorkspaceRequest, TeamSwitchRequest, UpdateBlueprintRequest,
 )
 from .catalog_routes import catalog_routes
 from .domain import DomainError, require_resource
 from .llm_rephraser import resolve_rephraser
+from .draft_forge_models import (
+    DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
+    RosterComfortOverrides, RosterComfortOverrideView,
+)
+from .draft_forge import evaluate_forge
+from .draft_forge_store import DraftForgeStore
 from .draft_range import DraftRangeService, MODEL_ID, MODEL_PATCH_DOMAIN
 from .patch_regimes import evaluate_model_regime_status
 from .fixture import FIXTURE, disclosed_events
@@ -57,11 +71,17 @@ from .http_models import (
     ScoutingTeamsResponse,
     WorkspaceCommand,
     WorkspaceSnapshot,
+    SendToWorkspaceResponse,
 )
 from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
 from .export_service import export_brief
 from .research_lab import research_runs
 from .research_lab_models import ResearchRunsResponse
+from .kb_models import Cohort, KbQuery, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse
+from .scrim_models import ScrimQuery, ScrimImportRequest, ScrimListResponse, ScrimMetadata, ScrimDeleteResponse
+from .soloq_models import SoloqQuery, SoloqSignalsResponse
+from .scrim_store import ScrimStore
+from .kb_service import KbService
 from .ops_runner import ModelRegistryService, OpsRunner, PatchAnalyzer, default_unconfigured_ops_health
 from .plan_monitor import PlanMonitorService
 from .retrospective import observer_routes
@@ -71,7 +91,11 @@ from .store import Store
 from .strategic_agent import LanguageRephraser, StrategicAgentService
 from .timed_replay import ReplayObserver
 
-_PUBLIC_AUTH_PATHS = frozenset({"/v1/auth/me", "/v1/auth/session", "/v1/auth/logout"})
+_COMMAND_BYTES = 131072
+_PUBLIC_AUTH_PATHS = frozenset({
+    "/v1/auth/me", "/v1/auth/session", "/v1/auth/logout", "/v1/auth/register", "/v1/auth/login",
+    "/v1/auth/oidc/google/start", "/v1/auth/oidc/google/callback",
+})
 
 
 def error_response(
@@ -114,6 +138,19 @@ class CoachingApp(FastAPI):
                     headers["Cache-Control"] = "no-store"
             await send(message)
 
+        if scope.get("method") in ("POST", "PUT", "PATCH"):
+            # Bound chunked requests before Starlette buffers the JSON command.
+            remaining = _COMMAND_BYTES
+
+            async def bounded_receive() -> Message:
+                nonlocal remaining
+                message = await receive()
+                remaining -= len(message.get("body", b""))
+                if remaining < 0:
+                    raise DomainError("INVALID_SCHEMA", "The local command exceeds the supported size.")
+                return message
+
+            return await super().__call__(scope, bounded_receive, send_response)
         await super().__call__(scope, receive, send_response)
 
 
@@ -126,6 +163,8 @@ def create_app(
     delayed_series: SeriesStateObserver | None = None,
     replay_observer: ReplayObserver | None = None,
     stage01_scorer: Stage01Scorer | None = None,
+    kb_db_path: Path | None = None,
+    kb_service: KbService | None = None,
     scouting_db_path: Path | None = None,
     scouting_service: ScoutingService | None = None,
     m02_frozen_dir: Path | None = None,
@@ -136,13 +175,15 @@ def create_app(
     language_rephraser: LanguageRephraser | None = None,
     ops_state_dir: Path | None = None,
     ops_runner: OpsRunner | None = None,
+    accounts_auth: dict | None = None,
     staff_auth: StaffAuthenticator | dict | Path | None = None,
 ) -> FastAPI:
     url = database_url or os.environ.get("RIFT_DATABASE_URL")
     if not url:
         raise RuntimeError("RIFT_DATABASE_URL is required. Start the documented local PostgreSQL workflow.")
-    authenticator = resolve_authenticator(staff_auth)
     store = Store(url)
+    authenticator = resolve_accounts(store, staff_auth, accounts_auth)
+    books = PlaybookStore(store)
     series_observer = delayed_series if delayed_series is not None else SeriesStateObserver()
 
     playback = replay_observer or ReplayObserver()
@@ -180,6 +221,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         store.initialize()
+        if isinstance(authenticator, AccountsAuthenticator):
+            authenticator.initialize()
         poller = asyncio.create_task(series_observer.poll()) if series_observer.configured else None
         try:
             yield
@@ -214,7 +257,7 @@ def create_app(
         if authenticator.mode != "SHARED_STAFF":
             raise DomainError(
                 "POLICY_DENIED",
-                "Shared staff authentication is not enabled in local loopback mode.",
+                "Staff token authentication is disabled in this mode.",
                 403,
                 "Use the default local workspace without signing in, or start the server with shared staff auth.",
             )
@@ -226,6 +269,9 @@ def create_app(
                 401,
                 "Verify your authorized staff token and try signing in again.",
             )
+        return sign_in(request, response, principal)
+
+    def sign_in(request, response, principal):
         cookie_value = authenticator.issue_session_cookie(principal)
         response.set_cookie(
             key=SESSION_COOKIE_NAME,
@@ -238,8 +284,49 @@ def create_app(
         )
         return authenticator.status_payload(principal)
 
+    def accounts() -> AccountsAuthenticator:
+        if not isinstance(authenticator, AccountsAuthenticator):
+            raise DomainError("POLICY_DENIED", "Account sign-in is disabled.", 403)
+        return authenticator
+
+    @app.post("/v1/auth/register", response_model=AuthStatusResponse, status_code=201)
+    def register(body: EmailRegisterRequest, request: Request, response: Response):
+        return sign_in(request, response, accounts().email_session(request, body))
+
+    @app.post("/v1/auth/login", response_model=AuthStatusResponse)
+    def login(body: EmailLoginRequest, request: Request, response: Response):
+        return sign_in(request, response, accounts().email_session(request, body))
+
+    @app.post("/v1/auth/team-switch", response_model=AuthStatusResponse)
+    def team_switch(body: TeamSwitchRequest, request: Request, response: Response):
+        principal = accounts().switch(authenticator.require_principal(request), body.team_id)
+        return sign_in(request, response, principal)
+
+    @app.get("/v1/auth/oidc/google/start", response_model=OidcStartResponse)
+    def google_start(request: Request, return_to: str = "/", redirect: bool = False):
+        auth = accounts()
+        result = auth.start(return_to)
+        response = RedirectResponse(result["authorization_url"], 302) if redirect else JSONResponse(result)
+        response.set_cookie(STATE_COOKIE, auth.binding(result["state"]), max_age=600, httponly=True,
+                            secure=auth.cookie_secure or request.url.scheme == "https", samesite="lax")
+        return response
+
+    def clear_oidc_state(request: Request, response: Response):
+        response.delete_cookie(STATE_COOKIE, path="/", httponly=True, samesite="lax",
+                               secure=authenticator.cookie_secure or request.url.scheme == "https")
+
+    @app.get("/v1/auth/oidc/google/callback")
+    def google_callback(request: Request, code: str, state: str):
+        principal, path = accounts().callback(code, state, request.cookies.get(STATE_COOKIE, ""))
+        response = RedirectResponse(path, 303, headers={"Referrer-Policy": "no-referrer"})
+        clear_oidc_state(request, response)
+        sign_in(request, response, principal)
+        return response
+
     @app.post("/v1/auth/logout", response_model=AuthStatusResponse)
     def auth_logout(request: Request, response: Response):
+        if isinstance(authenticator, AccountsAuthenticator):
+            clear_oidc_state(request, response)
         response.delete_cookie(
             key=SESSION_COOKIE_NAME,
             path="/",
@@ -250,6 +337,45 @@ def create_app(
         if authenticator.mode == "LOCAL_LOOPBACK":
             return authenticator.status_payload(authenticator.authenticate_request(request))
         return authenticator.status_payload(None)
+
+    blueprints = "/v1/playbooks/blueprints"
+    item = blueprints + "/{blueprint_id}"
+
+    @app.get(blueprints, response_model=BlueprintListResponse)
+    def list_blueprints(request: Request, scope: Literal["ALL", "PERSONAL", "TEAM"] = "ALL"):
+        return books.list(authenticator.require_principal(request), scope)
+
+    @app.post(blueprints, response_model=PlaybookBlueprintView, status_code=201)
+    def create_blueprint(request: Request, body: CreateBlueprintRequest):
+        return books.create(authenticator.require_principal(request), body)
+
+    @app.get(item, response_model=PlaybookBlueprintView)
+    def read_blueprint(request: Request, blueprint_id: str):
+        return books.read(authenticator.require_principal(request), blueprint_id)
+
+    @app.post(item + "/publish", response_model=PlaybookBlueprintView)
+    def publish_blueprint(request: Request, blueprint_id: str, body: PublishBlueprintRequest):
+        return books.change(authenticator.require_principal(request), blueprint_id, "publish", body)
+
+    @app.post(item + "/fork", response_model=PlaybookBlueprintView)
+    def fork_blueprint(request: Request, blueprint_id: str, body: ForkBlueprintRequest):
+        return books.change(authenticator.require_principal(request), blueprint_id, "fork", body)
+
+    @app.post(item + "/approve", response_model=PlaybookBlueprintView)
+    def approve_blueprint(request: Request, blueprint_id: str, body: BlueprintVersion):
+        return books.change(authenticator.require_principal(request), blueprint_id, "approve", body)
+
+    @app.post(item + "/archive", response_model=PlaybookBlueprintView)
+    def archive_blueprint(request: Request, blueprint_id: str, body: BlueprintVersion):
+        return books.change(authenticator.require_principal(request), blueprint_id, "archive", body)
+
+    @app.post(item + "/update", response_model=PlaybookBlueprintView)
+    def update_blueprint(request: Request, blueprint_id: str, body: UpdateBlueprintRequest):
+        return books.change(authenticator.require_principal(request), blueprint_id, "update", body)
+
+    @app.post(item + "/send-to-workspace", response_model=SendToWorkspaceResponse)
+    def send_to_workspace_blueprint(request: Request, blueprint_id: str, body: SendToWorkspaceRequest):
+        return books.change(authenticator.require_principal(request), blueprint_id, "send-to-workspace", body)
 
     def current_reset_patch() -> str | None:
         runner = app.state.ops_runner
@@ -262,6 +388,71 @@ def create_app(
     # Agent queries use the same live floor as direct scouting and draft requests.
     scouting.active_reset_patch = current_reset_patch
     draft_range.active_reset_patch = current_reset_patch
+
+    env_kb = os.environ.get("RIFT_KB_DB_PATH", "").strip()
+    kb = kb_service or KbService(kb_db_path or (Path(env_kb) if env_kb else None))
+    app.state.kb_service = kb
+
+    comfort = DraftForgeStore(store)
+    overrides = "/v1/draft-forge/roster-overrides"
+
+    @app.get(overrides, response_model=RosterComfortOverrides)
+    def list_comfort(request: Request, scope: Literal["ALL", "PERSONAL", "TEAM"] = "ALL"):
+        return {"overrides": comfort.list(authenticator.require_principal(request), scope)}
+
+    @app.get(overrides + "/{override_id}", response_model=RosterComfortOverrideView)
+    def read_comfort(request: Request, override_id: str):
+        return comfort.read(authenticator.require_principal(request), override_id)
+
+    @app.post(overrides, response_model=RosterComfortOverrideView)
+    def save_comfort(request: Request, body: RosterComfortOverrideRequest):
+        return comfort.save(authenticator.require_principal(request), body)
+
+    @app.delete(overrides + "/{override_id}", response_model=RosterComfortOverrideView)
+    def remove_comfort(request: Request, override_id: str):
+        return comfort.read(authenticator.require_principal(request), override_id, delete=True)
+
+    @app.post("/v1/draft-forge/evaluate", response_model=DraftForgeEvaluateResponse)
+    def draft_forge(request: Request, body: DraftForgeEvaluateRequest):
+        actor = authenticator.require_principal(request)
+        require_operation(actor, "workspace.read")
+        return evaluate_forge(body, actor, comfort, kb, current_reset_patch(), catalog_path, draft_range, scouting)
+
+    def kb_reset(request: Request):
+        require_operation(authenticator.require_principal(request), "workspace.read")
+        if any(len(request.query_params.getlist(k)) != 1 for k in request.query_params):
+            raise DomainError("INVALID_SCHEMA", "Supply each KB filter once.")
+        return current_reset_patch()
+
+    scrims = ScrimStore(store)
+
+    @app.get("/v1/soloq/signals", response_model=SoloqSignalsResponse)
+    def soloq_signals(request: Request, query: SoloqQuery = Query()):
+        return kb.soloq_signals(query, kb_reset(request))
+
+    @app.get("/v1/scrims", response_model=ScrimListResponse)
+    def list_scrims(request: Request, query: ScrimQuery = Query()):
+        return scrims.list(authenticator.require_principal(request), query, kb_reset(request))
+
+    @app.post("/v1/scrims/import", response_model=ScrimMetadata)
+    def import_scrim(request: Request, body: ScrimImportRequest):
+        return scrims.add(authenticator.require_principal(request), body)
+
+    @app.delete("/v1/scrims/{scrim_id}", response_model=ScrimDeleteResponse)
+    def delete_scrim(request: Request, scrim_id: str):
+        return scrims.delete(authenticator.require_principal(request), scrim_id)
+
+    @app.get("/v1/kb/status", response_model=KbStatusResponse)
+    def kb_status(request: Request, league: Cohort = "ALL_TIER1"):
+        return kb.status(league, kb_reset(request))
+
+    @app.get("/v1/kb/champions", response_model=KbChampionsResponse)
+    def kb_champions(request: Request, query: KbQuery = Query()):
+        return kb.champions(query, kb_reset(request))
+
+    @app.get("/v1/kb/champions/{champion_id}/relations", response_model=KbChampionRelationsResponse)
+    def kb_relations(request: Request, champion_id: str, query: KbQuery = Query()):
+        return kb.relations(champion_id, query, kb_reset(request))
 
     @app.get("/v1/patch-regimes", response_model=PatchRegimesResponse)
     def read_patch_regimes(request: Request):
@@ -414,33 +605,51 @@ def create_app(
                 headers={
                     "Access-Control-Allow-Origin": cors_origin,
                     "Access-Control-Allow-Credentials": "true",
-                    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-                    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Playbook-Actor, X-Playbook-Team",
+                    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
                     "Vary": "Origin",
                 },
             )
 
         path = request.url.path
-        if authenticator.mode == "SHARED_STAFF" and path.startswith("/v1/") and path not in _PUBLIC_AUTH_PATHS:
-            if authenticator.authenticate_request(request) is None:
+        if authenticator.requires_authentication and path.startswith("/v1/") and path not in _PUBLIC_AUTH_PATHS:
+            try:
+                principal = await run_in_threadpool(authenticator.authenticate_request, request)
+            except psycopg.Error as exc:
+                return _with_cors(await handle_database(request, exc), cors_origin)
+            if principal is None:
                 return _with_cors(
                     error_response(
                         "UNAUTHENTICATED",
                         "Authentication is required to access this shared workspace.",
                         401,
-                        "Sign in with your authorized staff token or send an Authorization: Bearer header.",
+                        "Sign in again." if authenticator.mode == "ACCOUNTS_OIDC_EMAIL"
+                        else "Sign in with your authorized staff token or send an Authorization: Bearer header.",
                     ),
                     cors_origin,
                 )
+            request.state.staff_principal = principal
+            # A session cookie is shared across tabs. A stale editor must not publish to
+            # a different team or create drafts under a different signed-in user.
+            if (path + "/").startswith(("/v1/playbooks/", "/v1/draft-forge/", "/v1/scrims/")) and (
+                request.headers.get("X-Playbook-Actor", principal.actor_id) != principal.actor_id
+                or request.headers.get("X-Playbook-Team", principal.team_id or "") != (principal.team_id or "")
+            ):
+                return _with_cors(error_response(
+                    "UNAUTHENTICATED", "Account or team changed. Reload this tab to continue.", 401,
+                ), cors_origin)
 
         if request.method in ("POST", "PUT", "PATCH"):
-            raw = await request.body()
+            try:
+                raw = await request.body()
+            except DomainError as exc:
+                return _with_cors(error_response(exc.code, exc.message, exc.status), cors_origin)
             if request.headers.get("content-type", "").split(";", 1)[0].strip() != "application/json":
                 return _with_cors(
                     error_response("INVALID_SCHEMA", "A JSON request body is required.", 422),
                     cors_origin,
                 )
-            if len(raw) > 131072:
+            if len(raw) > _COMMAND_BYTES:
                 return _with_cors(
                     error_response("INVALID_SCHEMA", "The local command exceeds the supported size.", 422),
                     cors_origin,
@@ -459,7 +668,7 @@ def create_app(
 
             try:
                 json.loads(raw, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
-            except (ValueError, UnicodeDecodeError):
+            except (ValueError, UnicodeDecodeError, RecursionError):
                 return _with_cors(
                     error_response(
                         "INVALID_SCHEMA",
@@ -474,7 +683,10 @@ def create_app(
 
     @app.exception_handler(DomainError)
     async def handle_domain(request: Request, exc: DomainError):
-        return error_response(exc.code, exc.message, exc.status, exc.recovery_hint)
+        response = error_response(exc.code, exc.message, exc.status, exc.recovery_hint)
+        if exc.code == "RATE_LIMITED":
+            response.headers["Retry-After"] = "60"
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation(request: Request, exc: RequestValidationError):
@@ -500,7 +712,7 @@ def create_app(
             connection.execute("SELECT 1")
         return {
             "status": "ok",
-            "profile": "shared-staff" if authenticator.mode == "SHARED_STAFF" else "local-synthetic",
+            "profile": "shared-staff" if authenticator.requires_authentication else "local-synthetic",
             "auth_mode": authenticator.mode,
             "database": "postgresql",
         }
@@ -549,7 +761,7 @@ def create_app(
     def assess_plan(workspace_id: str, body: AssessPlanRequest, request: Request):
         principal = authenticator.require_principal(request)
         if workspace_id != body.workspace_id:
-            if principal.auth_mode == "SHARED_STAFF":
+            if principal.auth_mode != "LOCAL_LOOPBACK":
                 store.read_state(workspace_id, principal=principal)
             raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
         return store.mutate("workspace.assess", workspace_id, body.model_dump(mode="json"), principal=principal)
@@ -611,7 +823,7 @@ def create_app(
     def review_adapt(workspace_id: str, body: ReviewAdaptRequest, request: Request):
         principal = authenticator.require_principal(request)
         if workspace_id != body.workspace_id:
-            if principal.auth_mode == "SHARED_STAFF":
+            if principal.auth_mode != "LOCAL_LOOPBACK":
                 store.read_state(workspace_id, principal=principal)
             raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
         return store.mutate("workspace.review_adapt", workspace_id, body.model_dump(mode="json", exclude_none=True), principal=principal)
@@ -620,7 +832,7 @@ def create_app(
     def next_map(workspace_id: str, body: NextMapRequest, request: Request):
         principal = authenticator.require_principal(request)
         if workspace_id != body.workspace_id:
-            if principal.auth_mode == "SHARED_STAFF":
+            if principal.auth_mode != "LOCAL_LOOPBACK":
                 store.read_state(workspace_id, principal=principal)
             raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
         return store.mutate("workspace.next-map", workspace_id, body.model_dump(mode="json", exclude_none=True), principal=principal)

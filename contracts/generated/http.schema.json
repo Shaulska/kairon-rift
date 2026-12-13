@@ -1050,7 +1050,8 @@
         "auth_mode": {
           "enum": [
             "LOCAL_LOOPBACK",
-            "SHARED_STAFF"
+            "SHARED_STAFF",
+            "ACCOUNTS_OIDC_EMAIL"
           ],
           "title": "Auth Mode",
           "type": "string"
@@ -1058,6 +1059,35 @@
         "authenticated": {
           "title": "Authenticated",
           "type": "boolean"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Email"
+        },
+        "email_registration_enabled": {
+          "default": false,
+          "title": "Email Registration Enabled",
+          "type": "boolean"
+        },
+        "google_oidc_enabled": {
+          "default": false,
+          "title": "Google Oidc Enabled",
+          "type": "boolean"
+        },
+        "memberships": {
+          "items": {
+            "$ref": "#/$defs/TeamMembershipView"
+          },
+          "title": "Memberships",
+          "type": "array"
         },
         "principal": {
           "anyOf": [
@@ -1073,6 +1103,21 @@
           "const": "1.0",
           "title": "Schema Version",
           "type": "string"
+        },
+        "user_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "User Id"
         }
       },
       "required": [
@@ -1182,6 +1227,74 @@
         "censoring_bounds"
       ],
       "title": "BlindPickSummary",
+      "type": "object"
+    },
+    "BlueprintListResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "blueprints": {
+          "items": {
+            "$ref": "#/$defs/PlaybookBlueprintView"
+          },
+          "title": "Blueprints",
+          "type": "array"
+        }
+      },
+      "required": [
+        "blueprints"
+      ],
+      "title": "BlueprintListResponse",
+      "type": "object"
+    },
+    "BlueprintSlot": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 400,
+          "pattern": "^[^\\x00]*$",
+          "title": "Note",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "champion_id"
+      ],
+      "title": "BlueprintSlot",
+      "type": "object"
+    },
+    "BlueprintVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_version": {
+          "minimum": 1,
+          "title": "Expected Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "expected_version"
+      ],
+      "title": "BlueprintVersion",
       "type": "object"
     },
     "CandidateAction": {
@@ -1548,6 +1661,7 @@
         "fallback": {
           "maxLength": 400,
           "minLength": 1,
+          "pattern": "^[^\\x00]*$",
           "title": "Fallback",
           "type": "string"
         },
@@ -1561,6 +1675,7 @@
         "objective": {
           "maxLength": 400,
           "minLength": 1,
+          "pattern": "^[^\\x00]*$",
           "title": "Objective",
           "type": "string"
         },
@@ -1575,6 +1690,7 @@
         "priority": {
           "maxLength": 400,
           "minLength": 1,
+          "pattern": "^[^\\x00]*$",
           "title": "Priority",
           "type": "string"
         },
@@ -1588,6 +1704,7 @@
         "win_condition": {
           "maxLength": 400,
           "minLength": 1,
+          "pattern": "^[^\\x00]*$",
           "title": "Win Condition",
           "type": "string"
         },
@@ -1748,6 +1865,40 @@
       "title": "CompletedMapView",
       "type": "object"
     },
+    "CompositionAdmission": {
+      "additionalProperties": false,
+      "properties": {
+        "admission_status": {
+          "enum": [
+            "MODEL_NOT_ADMITTED",
+            "MODEL_NOT_ADMITTED_NEW_REGIME"
+          ],
+          "title": "Admission Status",
+          "type": "string"
+        },
+        "estimate": {
+          "title": "Estimate",
+          "type": "null"
+        },
+        "model_id": {
+          "const": "M04_factorized_comp",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_id",
+        "admission_status",
+        "estimate",
+        "reason"
+      ],
+      "title": "CompositionAdmission",
+      "type": "object"
+    },
     "Condition": {
       "additionalProperties": false,
       "properties": {
@@ -1819,6 +1970,134 @@
         "command"
       ],
       "title": "ControlTimedReplay",
+      "type": "object"
+    },
+    "CreateBlueprintRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_slots": {
+          "items": {
+            "$ref": "#/$defs/BlueprintSlot"
+          },
+          "maxItems": 5,
+          "title": "Ally Slots",
+          "type": "array"
+        },
+        "approve": {
+          "default": false,
+          "title": "Approve",
+          "type": "boolean"
+        },
+        "era_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Era Id"
+        },
+        "fallback_plan": {
+          "maxLength": 400,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Fallback Plan",
+          "type": "string"
+        },
+        "from_patch": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
+        "league_cohort": {
+          "default": "ALL_TIER1",
+          "enum": [
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS",
+            "ALL_TIER1"
+          ],
+          "title": "League Cohort",
+          "type": "string"
+        },
+        "opponent_frame": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpponentFrame"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "patch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "scope": {
+          "default": "PERSONAL",
+          "enum": [
+            "PERSONAL",
+            "TEAM"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "structural_passport": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructuralPassport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Title",
+          "type": "string"
+        },
+        "win_condition": {
+          "maxLength": 400,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Win Condition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "patch_id",
+        "win_condition",
+        "fallback_plan"
+      ],
+      "title": "CreateBlueprintRequest",
       "type": "object"
     },
     "CreateWorkspaceRequest": {
@@ -2540,6 +2819,350 @@
       "title": "DraftActionView",
       "type": "object"
     },
+    "DraftForgeEvaluateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_slots": {
+          "items": {
+            "$ref": "#/$defs/BlueprintSlot"
+          },
+          "maxItems": 5,
+          "title": "Ally Slots",
+          "type": "array"
+        },
+        "from_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
+        "league": {
+          "default": "ALL_TIER1",
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "League",
+          "type": "string"
+        },
+        "limit": {
+          "default": 40,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "next_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Role"
+        },
+        "opponent_frame": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpponentFrame"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "override_scope": {
+          "default": "ALL",
+          "enum": [
+            "ALL",
+            "PERSONAL",
+            "TEAM",
+            "NONE"
+          ],
+          "title": "Override Scope",
+          "type": "string"
+        },
+        "pool_workspace_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pool Workspace Id"
+        },
+        "search": {
+          "default": "",
+          "maxLength": 160,
+          "title": "Search",
+          "type": "string"
+        },
+        "sort_by": {
+          "default": "PRESENCE",
+          "enum": [
+            "PRESENCE",
+            "BLIND_PICK",
+            "SYNERGY",
+            "STRUCTURAL_FIT",
+            "COACH_COMFORT"
+          ],
+          "title": "Sort By",
+          "type": "string"
+        },
+        "to_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Patch"
+        },
+        "unavailable_champions": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 500,
+          "title": "Unavailable Champions",
+          "type": "array"
+        }
+      },
+      "title": "DraftForgeEvaluateRequest",
+      "type": "object"
+    },
+    "DraftForgeEvaluateResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "admitted_leagues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Admitted Leagues",
+          "type": "array"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/ForgeCandidate"
+          },
+          "title": "Candidates",
+          "type": "array"
+        },
+        "cohort_exclusion_policy": {
+          "const": "TIER1_MAJOR_ONLY",
+          "title": "Cohort Exclusion Policy",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "const": "DESCRIPTIVE_PRO_COHORT",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "excluded_scope": {
+          "const": "NON_TIER1_AND_ACADEMY_EXCLUDED",
+          "title": "Excluded Scope",
+          "type": "string"
+        },
+        "fearless_resilience": {
+          "items": {
+            "$ref": "#/$defs/FearlessResilience"
+          },
+          "title": "Fearless Resilience",
+          "type": "array"
+        },
+        "horizon": {
+          "$ref": "#/$defs/KbHorizon"
+        },
+        "kb_configured": {
+          "title": "Kb Configured",
+          "type": "boolean"
+        },
+        "league_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "League Counts",
+          "type": "object"
+        },
+        "license_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "License Tags",
+          "type": "array"
+        },
+        "locked": {
+          "items": {
+            "$ref": "#/$defs/ForgePick"
+          },
+          "title": "Locked",
+          "type": "array"
+        },
+        "m04_composition_model": {
+          "$ref": "#/$defs/CompositionAdmission"
+        },
+        "matchups": {
+          "items": {
+            "$ref": "#/$defs/ForgePair"
+          },
+          "title": "Matchups",
+          "type": "array"
+        },
+        "pool_basis": {
+          "enum": [
+            "KB_EDITION",
+            "LOCAL_CATALOG",
+            "WORKSPACE_POOL",
+            "SYNTHETIC_FIXTURE"
+          ],
+          "title": "Pool Basis",
+          "type": "string"
+        },
+        "quarantine_summary": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Quarantine Summary",
+          "type": "object"
+        },
+        "scouting_picks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scouting Picks",
+          "type": "array"
+        },
+        "selected_cohort": {
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "Selected Cohort",
+          "type": "string"
+        },
+        "sqlite_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sqlite Sha256"
+        },
+        "structural_passport": {
+          "$ref": "#/$defs/StructuralPassport"
+        },
+        "synergies": {
+          "items": {
+            "$ref": "#/$defs/ForgePair"
+          },
+          "title": "Synergies",
+          "type": "array"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "total_matches": {
+          "minimum": 0,
+          "title": "Total Matches",
+          "type": "integer"
+        },
+        "unavailable_champions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unavailable Champions",
+          "type": "array"
+        },
+        "universe": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Universe",
+          "type": "array"
+        },
+        "workspace_range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DraftRangeResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "cohort_exclusion_policy",
+        "admitted_leagues",
+        "selected_cohort",
+        "excluded_scope",
+        "license_tags",
+        "evidence_basis",
+        "league_counts",
+        "quarantine_summary",
+        "total_matches",
+        "sqlite_sha256",
+        "synthetic",
+        "pool_basis",
+        "kb_configured",
+        "horizon",
+        "universe",
+        "unavailable_champions",
+        "candidates",
+        "locked",
+        "synergies",
+        "matchups",
+        "workspace_range",
+        "scouting_picks",
+        "structural_passport",
+        "m04_composition_model",
+        "fearless_resilience"
+      ],
+      "title": "DraftForgeEvaluateResponse",
+      "type": "object"
+    },
     "DraftLockRequest": {
       "additionalProperties": false,
       "properties": {
@@ -3059,6 +3682,103 @@
       "title": "DraftView",
       "type": "object"
     },
+    "EmailLoginRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "maxLength": 320,
+          "title": "Email",
+          "type": "string"
+        },
+        "password": {
+          "maxLength": 128,
+          "minLength": 12,
+          "title": "Password",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "password"
+      ],
+      "title": "EmailLoginRequest",
+      "type": "object"
+    },
+    "EmailRegisterRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
+        },
+        "email": {
+          "maxLength": 320,
+          "title": "Email",
+          "type": "string"
+        },
+        "password": {
+          "maxLength": 128,
+          "minLength": 12,
+          "title": "Password",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "password"
+      ],
+      "title": "EmailRegisterRequest",
+      "type": "object"
+    },
+    "FearlessResilience": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Anchor Reasons",
+          "type": "array"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "single_point_of_failure": {
+          "title": "Single Point Of Failure",
+          "type": "boolean"
+        },
+        "substitutes": {
+          "items": {
+            "$ref": "#/$defs/ForgePick"
+          },
+          "title": "Substitutes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "champion_id",
+        "single_point_of_failure",
+        "anchor_reasons",
+        "substitutes"
+      ],
+      "title": "FearlessResilience",
+      "type": "object"
+    },
     "FictionalPlanCase": {
       "additionalProperties": false,
       "properties": {
@@ -3257,6 +3977,1158 @@
         "role_marginals"
       ],
       "title": "FlexPickMarginal",
+      "type": "object"
+    },
+    "ForgeCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "bans": {
+          "minimum": 0,
+          "title": "Bans",
+          "type": "integer"
+        },
+        "blind_picks": {
+          "minimum": 0,
+          "title": "Blind Picks",
+          "type": "integer"
+        },
+        "blind_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Blind Rate"
+        },
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "coach_override": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RosterComfortOverrideView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "lane_delta_15m_avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lane Delta 15M Avg"
+        },
+        "lane_delta_15m_n": {
+          "minimum": 0,
+          "title": "Lane Delta 15M N",
+          "type": "integer"
+        },
+        "matchups": {
+          "items": {
+            "$ref": "#/$defs/ForgePair"
+          },
+          "title": "Matchups",
+          "type": "array"
+        },
+        "objective_score_basis": {
+          "title": "Objective Score Basis",
+          "type": "string"
+        },
+        "presence_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Presence Rate"
+        },
+        "prior_weight_m": {
+          "title": "Prior Weight M",
+          "type": "number"
+        },
+        "response_picks": {
+          "minimum": 0,
+          "title": "Response Picks",
+          "type": "integer"
+        },
+        "shrunk_win_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Shrunk Win Rate"
+        },
+        "sparse_support": {
+          "title": "Sparse Support",
+          "type": "boolean"
+        },
+        "structural_fit": {
+          "title": "Structural Fit",
+          "type": "integer"
+        },
+        "structural_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KbStructural"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "synergies": {
+          "items": {
+            "$ref": "#/$defs/ForgePair"
+          },
+          "title": "Synergies",
+          "type": "array"
+        },
+        "wilson_95": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wilson 95"
+        },
+        "wins": {
+          "minimum": 0,
+          "title": "Wins",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion_id",
+        "games",
+        "wins",
+        "prior_weight_m",
+        "shrunk_win_rate",
+        "wilson_95",
+        "sparse_support",
+        "lane_delta_15m_avg",
+        "lane_delta_15m_n",
+        "bans",
+        "presence_rate",
+        "blind_picks",
+        "response_picks",
+        "blind_rate",
+        "structural_profile",
+        "synergies",
+        "matchups",
+        "structural_fit",
+        "objective_score_basis",
+        "coach_override"
+      ],
+      "title": "ForgeCandidate",
+      "type": "object"
+    },
+    "ForgePair": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Ally Id",
+          "type": "string"
+        },
+        "ally_role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Ally Role",
+          "type": "string"
+        },
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "lane_delta_15m_avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lane Delta 15M Avg"
+        },
+        "lane_delta_15m_n": {
+          "minimum": 0,
+          "title": "Lane Delta 15M N",
+          "type": "integer"
+        },
+        "other_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Other Role"
+        },
+        "prior_weight_m": {
+          "title": "Prior Weight M",
+          "type": "number"
+        },
+        "shrunk_win_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Shrunk Win Rate"
+        },
+        "sparse_support": {
+          "title": "Sparse Support",
+          "type": "boolean"
+        },
+        "wilson_95": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wilson 95"
+        },
+        "wins": {
+          "minimum": 0,
+          "title": "Wins",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion_id",
+        "games",
+        "wins",
+        "prior_weight_m",
+        "shrunk_win_rate",
+        "wilson_95",
+        "sparse_support",
+        "lane_delta_15m_avg",
+        "lane_delta_15m_n",
+        "ally_id",
+        "ally_role",
+        "other_role"
+      ],
+      "title": "ForgePair",
+      "type": "object"
+    },
+    "ForgePick": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "coach_override": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RosterComfortOverrideView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "structural_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KbStructural"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "champion_id",
+        "role",
+        "structural_profile",
+        "coach_override"
+      ],
+      "title": "ForgePick",
+      "type": "object"
+    },
+    "ForkBlueprintRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Version"
+        }
+      },
+      "title": "ForkBlueprintRequest",
+      "type": "object"
+    },
+    "KbChampion": {
+      "additionalProperties": false,
+      "properties": {
+        "bans": {
+          "minimum": 0,
+          "title": "Bans",
+          "type": "integer"
+        },
+        "blind_picks": {
+          "minimum": 0,
+          "title": "Blind Picks",
+          "type": "integer"
+        },
+        "blind_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Blind Rate"
+        },
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "lane_delta_15m_avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lane Delta 15M Avg"
+        },
+        "lane_delta_15m_n": {
+          "minimum": 0,
+          "title": "Lane Delta 15M N",
+          "type": "integer"
+        },
+        "presence_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Presence Rate"
+        },
+        "prior_weight_m": {
+          "title": "Prior Weight M",
+          "type": "number"
+        },
+        "response_picks": {
+          "minimum": 0,
+          "title": "Response Picks",
+          "type": "integer"
+        },
+        "shrunk_win_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Shrunk Win Rate"
+        },
+        "sparse_support": {
+          "title": "Sparse Support",
+          "type": "boolean"
+        },
+        "structural_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KbStructural"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wilson_95": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wilson 95"
+        },
+        "wins": {
+          "minimum": 0,
+          "title": "Wins",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion_id",
+        "games",
+        "wins",
+        "prior_weight_m",
+        "shrunk_win_rate",
+        "wilson_95",
+        "sparse_support",
+        "lane_delta_15m_avg",
+        "lane_delta_15m_n",
+        "bans",
+        "presence_rate",
+        "blind_picks",
+        "response_picks",
+        "blind_rate",
+        "structural_profile"
+      ],
+      "title": "KbChampion",
+      "type": "object"
+    },
+    "KbChampionRelationsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "admitted_leagues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Admitted Leagues",
+          "type": "array"
+        },
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "cohort_exclusion_policy": {
+          "const": "TIER1_MAJOR_ONLY",
+          "title": "Cohort Exclusion Policy",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "const": "DESCRIPTIVE_PRO_COHORT",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "excluded_scope": {
+          "const": "NON_TIER1_AND_ACADEMY_EXCLUDED",
+          "title": "Excluded Scope",
+          "type": "string"
+        },
+        "horizon": {
+          "$ref": "#/$defs/KbHorizon"
+        },
+        "league_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "League Counts",
+          "type": "object"
+        },
+        "license_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "License Tags",
+          "type": "array"
+        },
+        "matchups": {
+          "items": {
+            "$ref": "#/$defs/KbRelation"
+          },
+          "title": "Matchups",
+          "type": "array"
+        },
+        "quarantine_summary": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Quarantine Summary",
+          "type": "object"
+        },
+        "role": {
+          "enum": [
+            "ALL",
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "selected_cohort": {
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "Selected Cohort",
+          "type": "string"
+        },
+        "sqlite_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sqlite Sha256"
+        },
+        "structural_profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KbStructural"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "synergies": {
+          "items": {
+            "$ref": "#/$defs/KbRelation"
+          },
+          "title": "Synergies",
+          "type": "array"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "total_matches": {
+          "minimum": 0,
+          "title": "Total Matches",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cohort_exclusion_policy",
+        "admitted_leagues",
+        "selected_cohort",
+        "excluded_scope",
+        "license_tags",
+        "evidence_basis",
+        "league_counts",
+        "quarantine_summary",
+        "total_matches",
+        "sqlite_sha256",
+        "synthetic",
+        "horizon",
+        "role",
+        "champion_id",
+        "structural_profile",
+        "synergies",
+        "matchups"
+      ],
+      "title": "KbChampionRelationsResponse",
+      "type": "object"
+    },
+    "KbChampionsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "admitted_leagues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Admitted Leagues",
+          "type": "array"
+        },
+        "champions": {
+          "items": {
+            "$ref": "#/$defs/KbChampion"
+          },
+          "title": "Champions",
+          "type": "array"
+        },
+        "cohort_exclusion_policy": {
+          "const": "TIER1_MAJOR_ONLY",
+          "title": "Cohort Exclusion Policy",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "const": "DESCRIPTIVE_PRO_COHORT",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "excluded_scope": {
+          "const": "NON_TIER1_AND_ACADEMY_EXCLUDED",
+          "title": "Excluded Scope",
+          "type": "string"
+        },
+        "horizon": {
+          "$ref": "#/$defs/KbHorizon"
+        },
+        "league_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "League Counts",
+          "type": "object"
+        },
+        "license_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "License Tags",
+          "type": "array"
+        },
+        "quarantine_summary": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Quarantine Summary",
+          "type": "object"
+        },
+        "role": {
+          "enum": [
+            "ALL",
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "selected_cohort": {
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "Selected Cohort",
+          "type": "string"
+        },
+        "sqlite_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sqlite Sha256"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "total_matches": {
+          "minimum": 0,
+          "title": "Total Matches",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cohort_exclusion_policy",
+        "admitted_leagues",
+        "selected_cohort",
+        "excluded_scope",
+        "license_tags",
+        "evidence_basis",
+        "league_counts",
+        "quarantine_summary",
+        "total_matches",
+        "sqlite_sha256",
+        "synthetic",
+        "horizon",
+        "role",
+        "champions"
+      ],
+      "title": "KbChampionsResponse",
+      "type": "object"
+    },
+    "KbHorizon": {
+      "additionalProperties": false,
+      "properties": {
+        "active_era_matches": {
+          "minimum": 0,
+          "title": "Active Era Matches",
+          "type": "integer"
+        },
+        "active_reset_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Reset Patch"
+        },
+        "crosses_regime_reset_boundary": {
+          "title": "Crosses Regime Reset Boundary",
+          "type": "boolean"
+        },
+        "effective_from_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effective From Patch"
+        },
+        "pre_reset_excluded_matches": {
+          "minimum": 0,
+          "title": "Pre Reset Excluded Matches",
+          "type": "integer"
+        },
+        "pre_reset_matches": {
+          "minimum": 0,
+          "title": "Pre Reset Matches",
+          "type": "integer"
+        },
+        "to_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "To Patch"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "effective_from_patch",
+        "to_patch",
+        "active_reset_patch",
+        "crosses_regime_reset_boundary",
+        "pre_reset_matches",
+        "active_era_matches",
+        "pre_reset_excluded_matches",
+        "warnings"
+      ],
+      "title": "KbHorizon",
+      "type": "object"
+    },
+    "KbRelation": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "lane_delta_15m_avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lane Delta 15M Avg"
+        },
+        "lane_delta_15m_n": {
+          "minimum": 0,
+          "title": "Lane Delta 15M N",
+          "type": "integer"
+        },
+        "prior_weight_m": {
+          "title": "Prior Weight M",
+          "type": "number"
+        },
+        "role": {
+          "enum": [
+            "ALL",
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "shrunk_win_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Shrunk Win Rate"
+        },
+        "sparse_support": {
+          "title": "Sparse Support",
+          "type": "boolean"
+        },
+        "wilson_95": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wilson 95"
+        },
+        "wins": {
+          "minimum": 0,
+          "title": "Wins",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion_id",
+        "games",
+        "wins",
+        "prior_weight_m",
+        "shrunk_win_rate",
+        "wilson_95",
+        "sparse_support",
+        "lane_delta_15m_avg",
+        "lane_delta_15m_n",
+        "role"
+      ],
+      "title": "KbRelation",
+      "type": "object"
+    },
+    "KbStatusResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "active_reset_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Reset Patch"
+        },
+        "admitted_leagues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Admitted Leagues",
+          "type": "array"
+        },
+        "available_patches": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Available Patches",
+          "type": "array"
+        },
+        "cohort_exclusion_policy": {
+          "const": "TIER1_MAJOR_ONLY",
+          "title": "Cohort Exclusion Policy",
+          "type": "string"
+        },
+        "configured": {
+          "title": "Configured",
+          "type": "boolean"
+        },
+        "evidence_basis": {
+          "const": "DESCRIPTIVE_PRO_COHORT",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "excluded_scope": {
+          "const": "NON_TIER1_AND_ACADEMY_EXCLUDED",
+          "title": "Excluded Scope",
+          "type": "string"
+        },
+        "league_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "League Counts",
+          "type": "object"
+        },
+        "license_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "License Tags",
+          "type": "array"
+        },
+        "quarantine_summary": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Quarantine Summary",
+          "type": "object"
+        },
+        "selected_cohort": {
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "Selected Cohort",
+          "type": "string"
+        },
+        "sqlite_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sqlite Sha256"
+        },
+        "structural_champions_count": {
+          "minimum": 0,
+          "title": "Structural Champions Count",
+          "type": "integer"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "total_matches": {
+          "minimum": 0,
+          "title": "Total Matches",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cohort_exclusion_policy",
+        "admitted_leagues",
+        "selected_cohort",
+        "excluded_scope",
+        "license_tags",
+        "evidence_basis",
+        "league_counts",
+        "quarantine_summary",
+        "total_matches",
+        "sqlite_sha256",
+        "synthetic",
+        "configured",
+        "available_patches",
+        "active_reset_patch",
+        "structural_champions_count"
+      ],
+      "title": "KbStatusResponse",
+      "type": "object"
+    },
+    "KbStructural": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "damage_ad_pct": {
+          "title": "Damage Ad Pct",
+          "type": "integer"
+        },
+        "damage_ap_pct": {
+          "title": "Damage Ap Pct",
+          "type": "integer"
+        },
+        "ddragon_build": {
+          "title": "Ddragon Build",
+          "type": "string"
+        },
+        "disengage_score": {
+          "title": "Disengage Score",
+          "type": "number"
+        },
+        "engage_score": {
+          "title": "Engage Score",
+          "type": "number"
+        },
+        "patch_id": {
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "profile_basis": {
+          "const": "DDRAGON_DETERMINISTIC_STRUCTURAL",
+          "title": "Profile Basis",
+          "type": "string"
+        },
+        "range_band": {
+          "enum": [
+            "MELEE",
+            "SHORT",
+            "MEDIUM",
+            "LONG"
+          ],
+          "title": "Range Band",
+          "type": "string"
+        },
+        "scaling_profile": {
+          "enum": [
+            "EARLY",
+            "MID",
+            "LATE",
+            "BALANCED"
+          ],
+          "title": "Scaling Profile",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "waveclear_band": {
+          "enum": [
+            "LOW",
+            "MEDIUM",
+            "HIGH"
+          ],
+          "title": "Waveclear Band",
+          "type": "string"
+        }
+      },
+      "required": [
+        "champion_id",
+        "patch_id",
+        "ddragon_build",
+        "damage_ad_pct",
+        "damage_ap_pct",
+        "engage_score",
+        "disengage_score",
+        "range_band",
+        "waveclear_band",
+        "scaling_profile",
+        "tags",
+        "profile_basis"
+      ],
+      "title": "KbStructural",
       "type": "object"
     },
     "LaterMapMeta": {
@@ -5493,6 +7365,65 @@
       "title": "ObservedTeam",
       "type": "object"
     },
+    "OidcStartResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "authorization_url": {
+          "title": "Authorization Url",
+          "type": "string"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "authorization_url",
+        "state"
+      ],
+      "title": "OidcStartResponse",
+      "type": "object"
+    },
+    "OpponentFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "default": "NONE",
+          "enum": [
+            "NONE",
+            "MANUAL_DRAFT",
+            "WORKSPACE_SCOUTING"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "slots": {
+          "items": {
+            "$ref": "#/$defs/BlueprintSlot"
+          },
+          "maxItems": 5,
+          "title": "Slots",
+          "type": "array"
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workspace Id"
+        }
+      },
+      "title": "OpponentFrame",
+      "type": "object"
+    },
     "OpponentTendency": {
       "additionalProperties": false,
       "properties": {
@@ -7236,6 +9167,416 @@
       "title": "PlanView",
       "type": "object"
     },
+    "PlaybookBlueprintView": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_slots": {
+          "items": {
+            "$ref": "#/$defs/BlueprintSlot"
+          },
+          "maxItems": 5,
+          "title": "Ally Slots",
+          "type": "array"
+        },
+        "author_display_name": {
+          "title": "Author Display Name",
+          "type": "string"
+        },
+        "author_user_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Author User Id",
+          "type": "string"
+        },
+        "blueprint_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Blueprint Id",
+          "type": "string"
+        },
+        "created_at_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Created At Utc",
+          "type": "string"
+        },
+        "era_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Era Id"
+        },
+        "fallback_plan": {
+          "maxLength": 400,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Fallback Plan",
+          "type": "string"
+        },
+        "from_patch": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
+        "league_cohort": {
+          "default": "ALL_TIER1",
+          "enum": [
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS",
+            "ALL_TIER1"
+          ],
+          "title": "League Cohort",
+          "type": "string"
+        },
+        "linked_workspace_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Linked Workspace Id"
+        },
+        "opponent_frame": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpponentFrame"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "owner_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Owner Team Id"
+        },
+        "owner_user_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Owner User Id",
+          "type": "string"
+        },
+        "patch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "PERSONAL",
+            "TEAM"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "source_blueprint_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Blueprint Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Version"
+        },
+        "status": {
+          "enum": [
+            "DRAFT",
+            "PROPOSED",
+            "APPROVED",
+            "ARCHIVED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "structural_passport": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructuralPassport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Updated At Utc",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "win_condition": {
+          "maxLength": 400,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Win Condition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "patch_id",
+        "win_condition",
+        "fallback_plan",
+        "blueprint_id",
+        "version",
+        "scope",
+        "status",
+        "owner_user_id",
+        "owner_team_id",
+        "author_user_id",
+        "author_display_name",
+        "source_blueprint_id",
+        "source_version",
+        "linked_workspace_id",
+        "created_at_utc",
+        "updated_at_utc"
+      ],
+      "title": "PlaybookBlueprintView",
+      "type": "object"
+    },
+    "PocketPickAlert": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "first_seen_on_patch": {
+          "title": "First Seen On Patch",
+          "type": "string"
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "last_7d_games": {
+          "minimum": 0,
+          "title": "Last 7D Games",
+          "type": "integer"
+        },
+        "league": {
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "League",
+          "type": "string"
+        },
+        "link_status": {
+          "enum": [
+            "VERIFIED_PRO_ACCOUNT",
+            "UNVERIFIED_ALIAS"
+          ],
+          "title": "Link Status",
+          "type": "string"
+        },
+        "player_name": {
+          "title": "Player Name",
+          "type": "string"
+        },
+        "pro_player_id": {
+          "title": "Pro Player Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "ALL",
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "team_id": {
+          "title": "Team Id",
+          "type": "string"
+        },
+        "top_items": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Top Items",
+          "type": "array"
+        },
+        "top_runes": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Top Runes",
+          "type": "array"
+        },
+        "verification_source": {
+          "title": "Verification Source",
+          "type": "string"
+        },
+        "verified_at_utc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Verified At Utc"
+        },
+        "wins": {
+          "minimum": 0,
+          "title": "Wins",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pro_player_id",
+        "player_name",
+        "team_id",
+        "league",
+        "role",
+        "champion_id",
+        "games",
+        "wins",
+        "last_7d_games",
+        "first_seen_on_patch",
+        "link_status",
+        "verified_at_utc",
+        "verification_source",
+        "top_items",
+        "top_runes"
+      ],
+      "title": "PocketPickAlert",
+      "type": "object"
+    },
+    "PracticeSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "prior_weight_m": {
+          "title": "Prior Weight M",
+          "type": "number"
+        },
+        "shrunk_win_rate": {
+          "title": "Shrunk Win Rate",
+          "type": "number"
+        },
+        "sparse_support": {
+          "title": "Sparse Support",
+          "type": "boolean"
+        },
+        "wilson_95": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Wilson 95",
+          "type": "array"
+        },
+        "wins": {
+          "minimum": 0,
+          "title": "Wins",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion_id",
+        "games",
+        "wins",
+        "prior_weight_m",
+        "shrunk_win_rate",
+        "wilson_95",
+        "sparse_support"
+      ],
+      "title": "PracticeSummary",
+      "type": "object"
+    },
     "ProbabilityEstimate": {
       "additionalProperties": false,
       "properties": {
@@ -7365,6 +9706,31 @@
         "fallback_status"
       ],
       "title": "ProjectedGame",
+      "type": "object"
+    },
+    "PublishBlueprintRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "approve": {
+          "default": false,
+          "title": "Approve",
+          "type": "boolean"
+        },
+        "expected_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Version"
+        }
+      },
+      "title": "PublishBlueprintRequest",
       "type": "object"
     },
     "RateWithBounds": {
@@ -9237,6 +11603,220 @@
       "title": "RolePoolSummary",
       "type": "object"
     },
+    "RosterComfortOverrideRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "coach_weight_delta": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Coach Weight Delta",
+          "type": "number"
+        },
+        "comfort_tier": {
+          "enum": [
+            "SIGNATURE",
+            "COMFORT",
+            "PRACTICING",
+            "AVOID"
+          ],
+          "title": "Comfort Tier",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 400,
+          "pattern": "^[^\\x00]*$",
+          "title": "Note",
+          "type": "string"
+        },
+        "player_label": {
+          "default": "",
+          "maxLength": 120,
+          "pattern": "^[^\\x00]*$",
+          "title": "Player Label",
+          "type": "string"
+        },
+        "player_slot": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Player Slot",
+          "type": "string"
+        },
+        "scope": {
+          "default": "PERSONAL",
+          "enum": [
+            "PERSONAL",
+            "TEAM"
+          ],
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player_slot",
+        "champion_id",
+        "comfort_tier"
+      ],
+      "title": "RosterComfortOverrideRequest",
+      "type": "object"
+    },
+    "RosterComfortOverrideView": {
+      "additionalProperties": false,
+      "properties": {
+        "author_display_name": {
+          "title": "Author Display Name",
+          "type": "string"
+        },
+        "author_user_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Author User Id",
+          "type": "string"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "coach_weight_delta": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Coach Weight Delta",
+          "type": "number"
+        },
+        "comfort_tier": {
+          "enum": [
+            "SIGNATURE",
+            "COMFORT",
+            "PRACTICING",
+            "AVOID"
+          ],
+          "title": "Comfort Tier",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 400,
+          "pattern": "^[^\\x00]*$",
+          "title": "Note",
+          "type": "string"
+        },
+        "override_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Override Id",
+          "type": "string"
+        },
+        "owner_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Owner Team Id"
+        },
+        "owner_user_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Owner User Id",
+          "type": "string"
+        },
+        "player_label": {
+          "default": "",
+          "maxLength": 120,
+          "pattern": "^[^\\x00]*$",
+          "title": "Player Label",
+          "type": "string"
+        },
+        "player_slot": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Player Slot",
+          "type": "string"
+        },
+        "scope": {
+          "default": "PERSONAL",
+          "enum": [
+            "PERSONAL",
+            "TEAM"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "source": {
+          "const": "COACH_OVERRIDE",
+          "title": "Source",
+          "type": "string"
+        },
+        "updated_at_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Updated At Utc",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player_slot",
+        "champion_id",
+        "comfort_tier",
+        "override_id",
+        "source",
+        "owner_user_id",
+        "owner_team_id",
+        "author_user_id",
+        "author_display_name",
+        "updated_at_utc"
+      ],
+      "title": "RosterComfortOverrideView",
+      "type": "object"
+    },
+    "RosterComfortOverrides": {
+      "additionalProperties": false,
+      "properties": {
+        "overrides": {
+          "items": {
+            "$ref": "#/$defs/RosterComfortOverrideView"
+          },
+          "title": "Overrides",
+          "type": "array"
+        }
+      },
+      "required": [
+        "overrides"
+      ],
+      "title": "RosterComfortOverrides",
+      "type": "object"
+    },
     "RulesetView": {
       "additionalProperties": false,
       "properties": {
@@ -9880,6 +12460,408 @@
       "title": "ScoutingTeamsResponse",
       "type": "object"
     },
+    "ScrimDeleteResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "deleted": {
+          "title": "Deleted",
+          "type": "boolean"
+        },
+        "live_scrim_telemetry_status": {
+          "const": "SCRIM_FEED_NOT_PROVISIONED",
+          "title": "Live Scrim Telemetry Status",
+          "type": "string"
+        },
+        "scrim_id": {
+          "title": "Scrim Id",
+          "type": "string"
+        },
+        "source_cohort": {
+          "const": "PRIVATE_CLUB_SCRIM",
+          "title": "Source Cohort",
+          "type": "string"
+        },
+        "visibility": {
+          "const": "TEAM_PRIVATE",
+          "title": "Visibility",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_cohort",
+        "visibility",
+        "live_scrim_telemetry_status",
+        "scrim_id",
+        "deleted"
+      ],
+      "title": "ScrimDeleteResponse",
+      "type": "object"
+    },
+    "ScrimImportRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_side": {
+          "enum": [
+            "BLUE",
+            "RED"
+          ],
+          "title": "Ally Side",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 2000,
+          "pattern": "^[^\\x00]*$",
+          "title": "Note",
+          "type": "string"
+        },
+        "opponent_label": {
+          "default": "",
+          "maxLength": 160,
+          "pattern": "^[^\\x00]*$",
+          "title": "Opponent Label",
+          "type": "string"
+        },
+        "payload": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Payload"
+        },
+        "rofl_header_base64": {
+          "anyOf": [
+            {
+              "maxLength": 87384,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rofl Header Base64"
+        },
+        "source_format": {
+          "enum": [
+            "ROFL_HEADER",
+            "LCU_JSON",
+            "GRID_SCRIM"
+          ],
+          "title": "Source Format",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_format",
+        "ally_side"
+      ],
+      "title": "ScrimImportRequest",
+      "type": "object"
+    },
+    "ScrimListResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_summary": {
+          "items": {
+            "$ref": "#/$defs/PracticeSummary"
+          },
+          "title": "Champion Summary",
+          "type": "array"
+        },
+        "horizon": {
+          "$ref": "#/$defs/KbHorizon"
+        },
+        "live_scrim_telemetry_status": {
+          "const": "SCRIM_FEED_NOT_PROVISIONED",
+          "title": "Live Scrim Telemetry Status",
+          "type": "string"
+        },
+        "owner_team_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Owner Team Id"
+        },
+        "scrims": {
+          "items": {
+            "$ref": "#/$defs/ScrimMetadata"
+          },
+          "title": "Scrims",
+          "type": "array"
+        },
+        "source_cohort": {
+          "const": "PRIVATE_CLUB_SCRIM",
+          "title": "Source Cohort",
+          "type": "string"
+        },
+        "team_required": {
+          "title": "Team Required",
+          "type": "boolean"
+        },
+        "visibility": {
+          "const": "TEAM_PRIVATE",
+          "title": "Visibility",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_cohort",
+        "visibility",
+        "live_scrim_telemetry_status",
+        "team_required",
+        "owner_team_id",
+        "horizon",
+        "champion_summary",
+        "scrims"
+      ],
+      "title": "ScrimListResponse",
+      "type": "object"
+    },
+    "ScrimMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_picks": {
+          "items": {
+            "$ref": "#/$defs/ScrimPick"
+          },
+          "title": "Ally Picks",
+          "type": "array"
+        },
+        "ally_side": {
+          "enum": [
+            "BLUE",
+            "RED"
+          ],
+          "title": "Ally Side",
+          "type": "string"
+        },
+        "author_display_name": {
+          "title": "Author Display Name",
+          "type": "string"
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Duration S"
+        },
+        "enemy_picks": {
+          "items": {
+            "$ref": "#/$defs/ScrimPick"
+          },
+          "title": "Enemy Picks",
+          "type": "array"
+        },
+        "file_sha256": {
+          "title": "File Sha256",
+          "type": "string"
+        },
+        "ingested_by_user_id": {
+          "title": "Ingested By User Id",
+          "type": "string"
+        },
+        "live_scrim_telemetry_status": {
+          "const": "SCRIM_FEED_NOT_PROVISIONED",
+          "title": "Live Scrim Telemetry Status",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "opponent_label": {
+          "title": "Opponent Label",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "WIN",
+            "LOSS"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "owner_team_id": {
+          "title": "Owner Team Id",
+          "type": "string"
+        },
+        "patch_id": {
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "played_at_utc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Played At Utc"
+        },
+        "scrim_id": {
+          "title": "Scrim Id",
+          "type": "string"
+        },
+        "source_cohort": {
+          "const": "PRIVATE_CLUB_SCRIM",
+          "title": "Source Cohort",
+          "type": "string"
+        },
+        "source_format": {
+          "enum": [
+            "ROFL_HEADER",
+            "LCU_JSON",
+            "GRID_SCRIM"
+          ],
+          "title": "Source Format",
+          "type": "string"
+        },
+        "visibility": {
+          "const": "TEAM_PRIVATE",
+          "title": "Visibility",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_cohort",
+        "visibility",
+        "live_scrim_telemetry_status",
+        "scrim_id",
+        "owner_team_id",
+        "source_format",
+        "ally_side",
+        "opponent_label",
+        "note",
+        "patch_id",
+        "played_at_utc",
+        "duration_s",
+        "outcome",
+        "ally_picks",
+        "enemy_picks",
+        "file_sha256",
+        "ingested_by_user_id",
+        "author_display_name"
+      ],
+      "title": "ScrimMetadata",
+      "type": "object"
+    },
+    "ScrimPick": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "pattern": "^[A-Za-z0-9_]{1,64}$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Role"
+        }
+      },
+      "required": [
+        "champion_id",
+        "role"
+      ],
+      "title": "ScrimPick",
+      "type": "object"
+    },
+    "SendToWorkspaceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "expected_state_version": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected State Version"
+        },
+        "expected_version": {
+          "minimum": 1,
+          "title": "Expected Version",
+          "type": "integer"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expected_version",
+        "workspace_id"
+      ],
+      "title": "SendToWorkspaceRequest",
+      "type": "object"
+    },
+    "SendToWorkspaceResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "blueprint": {
+          "$ref": "#/$defs/PlaybookBlueprintView"
+        },
+        "workspace": {
+          "$ref": "#/$defs/WorkspaceSnapshot"
+        }
+      },
+      "required": [
+        "blueprint",
+        "workspace"
+      ],
+      "title": "SendToWorkspaceResponse",
+      "type": "object"
+    },
     "SeriesBranch": {
       "additionalProperties": false,
       "properties": {
@@ -10103,6 +13085,249 @@
         "completed_maps"
       ],
       "title": "SeriesView",
+      "type": "object"
+    },
+    "SoloqChampion": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "distinct_pros": {
+          "minimum": 0,
+          "title": "Distinct Pros",
+          "type": "integer"
+        },
+        "first_seen_on_patch": {
+          "title": "First Seen On Patch",
+          "type": "string"
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "last_7d_games": {
+          "minimum": 0,
+          "title": "Last 7D Games",
+          "type": "integer"
+        },
+        "prior_weight_m": {
+          "title": "Prior Weight M",
+          "type": "number"
+        },
+        "shrunk_win_rate": {
+          "title": "Shrunk Win Rate",
+          "type": "number"
+        },
+        "sparse_support": {
+          "title": "Sparse Support",
+          "type": "boolean"
+        },
+        "top_items": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Top Items",
+          "type": "array"
+        },
+        "top_runes": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Top Runes",
+          "type": "array"
+        },
+        "unverified_alias_games": {
+          "minimum": 0,
+          "title": "Unverified Alias Games",
+          "type": "integer"
+        },
+        "verified_games": {
+          "minimum": 0,
+          "title": "Verified Games",
+          "type": "integer"
+        },
+        "wilson_95": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Wilson 95",
+          "type": "array"
+        },
+        "wins": {
+          "minimum": 0,
+          "title": "Wins",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion_id",
+        "games",
+        "wins",
+        "prior_weight_m",
+        "shrunk_win_rate",
+        "wilson_95",
+        "sparse_support",
+        "distinct_pros",
+        "last_7d_games",
+        "first_seen_on_patch",
+        "top_items",
+        "top_runes",
+        "verified_games",
+        "unverified_alias_games"
+      ],
+      "title": "SoloqChampion",
+      "type": "object"
+    },
+    "SoloqSignalsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "admitted_leagues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Admitted Leagues",
+          "type": "array"
+        },
+        "as_of_reference_utc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "As Of Reference Utc"
+        },
+        "champions": {
+          "items": {
+            "$ref": "#/$defs/SoloqChampion"
+          },
+          "title": "Champions",
+          "type": "array"
+        },
+        "cohort_exclusion_policy": {
+          "const": "TIER1_MAJOR_ONLY",
+          "title": "Cohort Exclusion Policy",
+          "type": "string"
+        },
+        "configured": {
+          "title": "Configured",
+          "type": "boolean"
+        },
+        "evidence_basis": {
+          "const": "SOLOQ_EARLY_SIGNAL",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "excluded_retired_games": {
+          "minimum": 0,
+          "title": "Excluded Retired Games",
+          "type": "integer"
+        },
+        "excluded_scope": {
+          "const": "NON_TIER1_AND_ACADEMY_EXCLUDED",
+          "title": "Excluded Scope",
+          "type": "string"
+        },
+        "excluded_unverified_alias_games": {
+          "minimum": 0,
+          "title": "Excluded Unverified Alias Games",
+          "type": "integer"
+        },
+        "horizon": {
+          "$ref": "#/$defs/KbHorizon"
+        },
+        "include_unverified_aliases": {
+          "title": "Include Unverified Aliases",
+          "type": "boolean"
+        },
+        "pocket_pick_alerts": {
+          "items": {
+            "$ref": "#/$defs/PocketPickAlert"
+          },
+          "title": "Pocket Pick Alerts",
+          "type": "array"
+        },
+        "riot_product_registration_status": {
+          "const": "NOT_VERIFIED_PRODUCTION_KEY_REQUIRED",
+          "title": "Riot Product Registration Status",
+          "type": "string"
+        },
+        "selected_cohort": {
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "Selected Cohort",
+          "type": "string"
+        },
+        "source_cohort": {
+          "const": "PRO_PLAYER_SOLOQ",
+          "title": "Source Cohort",
+          "type": "string"
+        },
+        "sqlite_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sqlite Sha256"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "total_soloq_games": {
+          "minimum": 0,
+          "title": "Total Soloq Games",
+          "type": "integer"
+        },
+        "tracked_unverified_accounts": {
+          "minimum": 0,
+          "title": "Tracked Unverified Accounts",
+          "type": "integer"
+        },
+        "tracked_verified_accounts": {
+          "minimum": 0,
+          "title": "Tracked Verified Accounts",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "configured",
+        "source_cohort",
+        "evidence_basis",
+        "riot_product_registration_status",
+        "cohort_exclusion_policy",
+        "admitted_leagues",
+        "selected_cohort",
+        "excluded_scope",
+        "include_unverified_aliases",
+        "tracked_verified_accounts",
+        "tracked_unverified_accounts",
+        "excluded_unverified_alias_games",
+        "excluded_retired_games",
+        "total_soloq_games",
+        "as_of_reference_utc",
+        "sqlite_sha256",
+        "synthetic",
+        "horizon",
+        "champions",
+        "pocket_pick_alerts"
+      ],
+      "title": "SoloqSignalsResponse",
       "type": "object"
     },
     "SpatialCohortStats": {
@@ -10363,6 +13588,194 @@
       "title": "StartTimedReplay",
       "type": "object"
     },
+    "StructuralGap": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "NO_RELIABLE_ENGAGE",
+            "SINGLE_DAMAGE_PROFILE_HEAVY_AP",
+            "SINGLE_DAMAGE_PROFILE_HEAVY_AD",
+            "LOW_WAVECLEAR_DEFENSE",
+            "LOW_DISENGAGE_PEEL",
+            "MISSING_STRUCTURAL_DATA"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "remediation_hint": {
+          "title": "Remediation Hint",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "INFO",
+            "WARNING"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "summary",
+        "remediation_hint"
+      ],
+      "title": "StructuralGap",
+      "type": "object"
+    },
+    "StructuralPassport": {
+      "additionalProperties": false,
+      "properties": {
+        "damage_ad_avg_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Damage Ad Avg Pct"
+        },
+        "damage_ap_avg_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Damage Ap Avg Pct"
+        },
+        "damage_profile_label": {
+          "enum": [
+            "BALANCED",
+            "HEAVY_AD",
+            "HEAVY_AP",
+            "UNKNOWN"
+          ],
+          "title": "Damage Profile Label",
+          "type": "string"
+        },
+        "ddragon_build": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ddragon Build"
+        },
+        "disengage_max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Disengage Max"
+        },
+        "engage_avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Engage Avg"
+        },
+        "engage_max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Engage Max"
+        },
+        "evaluated_slots": {
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Evaluated Slots",
+          "type": "integer"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/StructuralGap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "passport_basis": {
+          "const": "DDRAGON_DETERMINISTIC_STRUCTURAL",
+          "title": "Passport Basis",
+          "type": "string"
+        },
+        "range_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Range Counts",
+          "type": "object"
+        },
+        "scaling_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Scaling Counts",
+          "type": "object"
+        },
+        "structural_coverage_count": {
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Structural Coverage Count",
+          "type": "integer"
+        },
+        "waveclear_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Waveclear Counts",
+          "type": "object"
+        }
+      },
+      "required": [
+        "passport_basis",
+        "ddragon_build",
+        "evaluated_slots",
+        "structural_coverage_count",
+        "damage_ad_avg_pct",
+        "damage_ap_avg_pct",
+        "damage_profile_label",
+        "engage_max",
+        "engage_avg",
+        "disengage_max",
+        "range_counts",
+        "waveclear_counts",
+        "scaling_counts",
+        "gaps"
+      ],
+      "title": "StructuralPassport",
+      "type": "object"
+    },
     "Support": {
       "additionalProperties": false,
       "properties": {
@@ -10533,6 +13946,57 @@
         "picks"
       ],
       "title": "TeamFlexAssignment",
+      "type": "object"
+    },
+    "TeamMembershipView": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "COACH",
+            "ANALYST",
+            "VIEWER"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "role"
+      ],
+      "title": "TeamMembershipView",
+      "type": "object"
+    },
+    "TeamSwitchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Team Id"
+        }
+      },
+      "required": [
+        "team_id"
+      ],
+      "title": "TeamSwitchRequest",
       "type": "object"
     },
     "TeamView": {
@@ -10763,6 +14227,169 @@
         "limitations"
       ],
       "title": "Uncertainty",
+      "type": "object"
+    },
+    "UpdateBlueprintRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_slots": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/BlueprintSlot"
+              },
+              "maxItems": 5,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ally Slots"
+        },
+        "era_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Era Id"
+        },
+        "expected_version": {
+          "minimum": 1,
+          "title": "Expected Version",
+          "type": "integer"
+        },
+        "fallback_plan": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback Plan"
+        },
+        "from_patch": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
+        "league_cohort": {
+          "anyOf": [
+            {
+              "enum": [
+                "LCK",
+                "LPL",
+                "LEC",
+                "LCP",
+                "LCS",
+                "ALL_TIER1"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "League Cohort"
+        },
+        "opponent_frame": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpponentFrame"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "patch_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Patch Id"
+        },
+        "structural_passport": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructuralPassport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "win_condition": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Win Condition"
+        }
+      },
+      "required": [
+        "expected_version"
+      ],
+      "title": "UpdateBlueprintRequest",
       "type": "object"
     },
     "Validity": {
@@ -11277,10 +14904,88 @@
       "$ref": "#/$defs/AuthStatusResponse"
     },
     {
+      "$ref": "#/$defs/EmailLoginRequest"
+    },
+    {
+      "$ref": "#/$defs/EmailRegisterRequest"
+    },
+    {
+      "$ref": "#/$defs/TeamSwitchRequest"
+    },
+    {
+      "$ref": "#/$defs/OidcStartResponse"
+    },
+    {
+      "$ref": "#/$defs/BlueprintListResponse"
+    },
+    {
+      "$ref": "#/$defs/PlaybookBlueprintView"
+    },
+    {
+      "$ref": "#/$defs/CreateBlueprintRequest"
+    },
+    {
+      "$ref": "#/$defs/UpdateBlueprintRequest"
+    },
+    {
+      "$ref": "#/$defs/BlueprintVersion"
+    },
+    {
+      "$ref": "#/$defs/ForkBlueprintRequest"
+    },
+    {
+      "$ref": "#/$defs/PublishBlueprintRequest"
+    },
+    {
+      "$ref": "#/$defs/SendToWorkspaceRequest"
+    },
+    {
+      "$ref": "#/$defs/SendToWorkspaceResponse"
+    },
+    {
       "$ref": "#/$defs/AgentAskRequest"
     },
     {
       "$ref": "#/$defs/AgentAnswerResponse"
+    },
+    {
+      "$ref": "#/$defs/DraftForgeEvaluateRequest"
+    },
+    {
+      "$ref": "#/$defs/DraftForgeEvaluateResponse"
+    },
+    {
+      "$ref": "#/$defs/RosterComfortOverrideRequest"
+    },
+    {
+      "$ref": "#/$defs/RosterComfortOverrides"
+    },
+    {
+      "$ref": "#/$defs/RosterComfortOverrideView"
+    },
+    {
+      "$ref": "#/$defs/KbStatusResponse"
+    },
+    {
+      "$ref": "#/$defs/KbChampionsResponse"
+    },
+    {
+      "$ref": "#/$defs/KbChampionRelationsResponse"
+    },
+    {
+      "$ref": "#/$defs/SoloqSignalsResponse"
+    },
+    {
+      "$ref": "#/$defs/ScrimImportRequest"
+    },
+    {
+      "$ref": "#/$defs/ScrimListResponse"
+    },
+    {
+      "$ref": "#/$defs/ScrimMetadata"
+    },
+    {
+      "$ref": "#/$defs/ScrimDeleteResponse"
     },
     {
       "$ref": "#/$defs/OpsHealthResponse"
