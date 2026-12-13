@@ -23,7 +23,7 @@ from .adapters.grid.roles import (
     EMBARGO, ROLES, PlayerEvidence, RoleObservation, TeamEvidence, build_priors, label_team, resolve_flex,
 )
 from .domain import DomainError
-from .patch_regimes import evaluate_patch_horizon, parse_patch_version
+from .patch_regimes import canonical_patch, evaluate_patch_horizon, parse_patch_version
 from .scouting_models import ScoutingProfileResponse, ScoutingTeamsResponse
 
 SPATIAL_CAVEAT = "Observer-perspective 2-second coordinates only. Team vision and ward placement are unknown."
@@ -939,10 +939,12 @@ class ScoutingService:
         cutoff_iso = format_utc_sortable(cutoff_dt)
         as_of_wire = format_utc_wire(as_of_dt)
         cutoff_wire = format_utc_wire(cutoff_dt)
-        patch_filter = patch
-        if patch_filter is not None:
-            parse_patch_version(patch_filter)
+        patch_filter = canonical_patch(patch) if patch is not None else None
+        if from_patch is not None:
+            from_patch = canonical_patch(from_patch)
         reset = active_reset_patch or self.active_reset_patch()
+        if reset is not None:
+            reset = canonical_patch(reset)
         reset_version = parse_patch_version(reset) if reset else None
 
         with self._connection() as conn:
@@ -954,33 +956,42 @@ class ScoutingService:
             team_name = str(team_row["name"])
 
             params: list[Any] = [team_id, cutoff_iso]
-            patch_clause = ""
-            if patch_filter is not None:
-                patch_clause = " AND patch = ?"
-                params.append(patch_filter)
-
-            # Strict AS_KNOWN_THEN filter: released_at + 24h < as_of <=> released_at < cutoff_iso.
+            # Count missing provenance before narrowing the cutoff-eligible cohort.
             team_maps = conn.execute(
-                f"""
+                """
                 SELECT * FROM team_maps
-                WHERE team_id = ? AND released_at < ?{patch_clause}
+                WHERE team_id = ? AND released_at < ?
                 ORDER BY released_at DESC, series_id DESC, session DESC, game_number DESC
                 """,
                 params,
             ).fetchall()
-
+            missing_patch_maps = sum(r["patch"] is None for r in team_maps)
+            if patch_filter:
+                exact = parse_patch_version(patch_filter)
+                team_maps = [r for r in team_maps if r["patch"] and parse_patch_version(r["patch"]) == exact]
             horizon = evaluate_patch_horizon((r["patch"] for r in team_maps), reset, from_patch)
             if horizon.effective_from_patch:
                 floor = parse_patch_version(horizon.effective_from_patch)
                 team_maps = [r for r in team_maps if r["patch"] and parse_patch_version(r["patch"]) >= floor]
-            matched_patches = sorted({str(row["patch"]) for row in team_maps if row["patch"]},
-                                     key=parse_patch_version)
-            if horizon.effective_from_patch:
-                # Apply identical eligibility to role observations and bans in either direction.
-                patch_clause += (" AND patch IN (" + ",".join("?" for _ in matched_patches) + ")"
-                                 if matched_patches else " AND 0")
-                params.extend(matched_patches)
-            peer_patches = [patch_filter] if patch_filter and not horizon.effective_from_patch else matched_patches
+
+            # A single numeric patch can have multiple stored spellings across teams.
+            matched_patches = sorted({r["patch"] for r in team_maps if r["patch"]}, key=parse_patch_version)
+            versions = {parse_patch_version(p) for p in matched_patches}
+            peer_patches = [
+                row["patch"] for row in conn.execute(
+                    """
+                    SELECT patch FROM team_maps WHERE patch IS NOT NULL AND released_at < :cutoff
+                    UNION SELECT patch FROM role_picks WHERE patch IS NOT NULL AND released_at < :cutoff
+                    UNION SELECT patch FROM draft_actions WHERE patch IS NOT NULL AND released_at < :cutoff
+                    """,
+                    {"cutoff": cutoff_iso},
+                ) if parse_patch_version(row["patch"]) in versions
+            ]
+            patch_clause = ""
+            if patch_filter or horizon.effective_from_patch:
+                patch_clause = (" AND patch IN (" + ",".join("?" for _ in peer_patches) + ")"
+                                if peer_patches else " AND 0")
+                params.extend(peer_patches)
             if peer_patches:
                 placeholders = ",".join("?" for _ in peer_patches)
                 peer_maps = conn.execute(
@@ -1144,7 +1155,7 @@ class ScoutingService:
         exclusions = {
             "sparse_support": sparse,
             "warnings": warnings,
-            "missing_patch_maps": sum(1 for r in team_maps if r["patch"] is None),
+            "missing_patch_maps": missing_patch_maps,
             "incomplete_draft_maps": sum(1 for r in team_maps if not r["draft_complete"]),
             "invalid_outcome_maps": sum(1 for r in team_maps if not r["outcome_valid"]),
             "unresolved_role_picks": unresolved_picks,
@@ -1158,12 +1169,12 @@ class ScoutingService:
             role_summary, blind_summary, objectives, spatial,
         )
 
-        if horizon.effective_from_patch:
+        if horizon.effective_from_patch or patch_filter:
             # Assessment merges by finding_id and retains the summary. Keep differently
             # scoped samples distinct and carry archival provenance into attached plans.
-            scope = f"From {horizon.effective_from_patch}"
+            scope = f"From {horizon.effective_from_patch}" if horizon.effective_from_patch else ""
             if patch_filter:
-                scope += f", exact {patch_filter}"
+                scope = f"{scope}, exact {patch_filter}" if scope else f"Exact {patch_filter}"
             if horizon.crosses_regime_reset_boundary:
                 scope += f", {horizon.pre_reset_maps} archival before {reset}"
             for finding in findings:

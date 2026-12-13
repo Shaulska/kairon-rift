@@ -183,22 +183,17 @@ export const api = {
       signal,
     );
   },
-  draftRange: async (
+  draftRange: (
     workspaceId: string,
     topK = 5,
     signal?: AbortSignal,
   ): Promise<DraftRangeResponse> => {
     const params = new URLSearchParams({ top_k: String(topK) });
-    const range: DraftRangeResponse = await requestData(
+    return requestData(
       `/v1/workspaces/${encodeURIComponent(workspaceId)}/draft-range?${params}`,
       undefined,
       signal,
     );
-    // Use the panel's unavailable state so an abstention never looks like a completed draft.
-    if (range.regime_admission_status === "MODEL_NOT_ADMITTED_NEW_REGIME") {
-      throw new Error("MODEL_NOT_ADMITTED_NEW_REGIME · Earlier draft scores and role priors are withheld. Use the legal pool for manual choices.");
-    }
-    return range;
   },
   scoutingTeams: (asOf?: string, signal?: AbortSignal): Promise<ScoutingTeamsResponse> => {
     const query = asOf ? `?${new URLSearchParams({ as_of: asOf })}` : "";
@@ -223,8 +218,8 @@ export const api = {
     });
     return requestData(`/v1/catalog/patch-evidence?${params}`, undefined, signal);
   },
-  review: (workspace: string, map: string) =>
-    request(`/v1/workspaces/${encodeURIComponent(workspace)}/reviews/${encodeURIComponent(map)}`),
+  review: (workspace: string, map: string, signal?: AbortSignal) =>
+    request(`/v1/workspaces/${encodeURIComponent(workspace)}/reviews/${encodeURIComponent(map)}`, undefined, signal),
   load: (id: string, signal?: AbortSignal) =>
     request(`/v1/workspaces/${encodeURIComponent(id)}/snapshot`, undefined, signal),
   create: (body: CreateSeriesBody) => request("/v1/workspaces", body),

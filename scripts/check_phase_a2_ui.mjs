@@ -1,4 +1,4 @@
-/** WF-102 · synthetic PostgreSQL workspace, local browser only. Run after the frontend build. */
+/** WF-102 / WF-104 · synthetic PostgreSQL workspace, local browser only. Run after the frontend build. */
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
@@ -90,7 +90,48 @@ try {
   await login();
   await button('Create synthetic series').click();
   await expect(button('Fill legal fixture draft')).toBeVisible();
-  await expect(page.getByTestId('draft-range-panel')).toContainText('MODEL_NOT_ADMITTED_NEW_REGIME');
+  const draft = page.getByTestId('draft-range-panel');
+  const withheld = draft.getByTestId('dr-regime-withheld');
+  await expect(withheld).toContainText('MODEL_NOT_ADMITTED_NEW_REGIME');
+  await expect(withheld).toContainText('Use the legal pool for manual choices.');
+  await expect(draft).toContainText('Turn 1');
+  await expect(draft).not.toContainText('Draft complete');
+  await expect(draft.getByTestId('dr-unavailable-alert')).toHaveCount(0);
+  await expect(draft.getByTestId('dr-candidates-list')).toHaveCount(0);
+  for (const [id, label] of [
+    ['dr-admission-badge', 'Model Not Admitted'],
+    ['dr-pool-basis-pill', 'Disablements unverified'],
+    ['dr-source-pill', 'SYNTHETIC FIXTURE'],
+    ['dr-flex-strip', 'UNKNOWN'],
+    ['dr-m01-abstention', 'ABSTAIN'],
+    ['dr-provenance-details', 'Shadow provenance'],
+  ]) {
+    await expect(draft.getByTestId(id)).toBeVisible();
+    await expect(draft.getByTestId(id)).toContainText(label);
+  }
+  const provenance = draft.getByTestId('dr-provenance-details');
+  await provenance.locator('summary').press('Enter');
+  await expect(provenance.getByText('REGIME_WITHHELD · MODEL_NOT_ADMITTED_NEW_REGIME')).toBeVisible();
+  await expect(provenance.getByText('|C_i| = 48')).toBeVisible();
+  await expect(provenance).toContainText('DISABLEMENTS_UNVERIFIED');
+  await provenance.locator('summary').press('Enter');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [1440, 1280, 1024, 768, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ['light', 'dark']) {
+      if (await page.locator('html').getAttribute('data-theme') !== theme) await button('Dark theme').click();
+      await page.evaluate(() => document.fonts.ready);
+      assert.ok(await draft.evaluate(el => el.scrollWidth <= el.clientWidth), 'draft overflow ' + width);
+      assert.ok(await withheld.evaluate(contrast) >= 4.5);
+      await draft.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await draft.screenshot({ path: path.join(artifacts, 'withheld-' + width + '-' + theme + '.png') });
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => { document.documentElement.style.zoom = '200%'; });
+  assert.ok(await draft.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.evaluate(() => { document.documentElement.style.zoom = ''; });
+  console.log('PASS REGIME_WITHHELD turn 1, manual pool, UNKNOWN flex, admission, provenance, contrast and reflow');
   const meta = page.getByRole('region', { name: 'Patch regimes' });
   const horizon = page.getByLabel('From patch', { exact: true });
   const warning = page.locator('.regime-warning');
@@ -153,7 +194,91 @@ try {
       await route.fulfill({ response });
     }, { times: 1 });
   }
-  await expire('**/v1/workspaces/*/export');
+  const reviewUrl = '**/v1/workspaces/*/reviews/*';
+  const exportUrl = '**/v1/workspaces/*/export';
+  async function deny(pattern) {
+    await page.route(pattern, route => route.fulfill({
+      status: 403, json: { error: { code: 'FORBIDDEN_TEAM', message: 'Synthetic team denial' } },
+    }), { times: 1 });
+  }
+  // Hold the route until the component unmounts. Check the actual fetch signal.
+  async function checkAbort(pattern, start, cancel) {
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.fetch = (url, options) => {
+        if (/\/(reviews\/[^/]+|export)$/.test(url)) {
+          window.pendingSignal = options.signal;
+          window.fetch = original;
+        }
+        return original(url, options);
+      };
+    });
+    const release = Promise.withResolvers();
+    await page.route(pattern, async route => {
+      await release.promise;
+      await route.abort();
+    }, { times: 1 });
+    try {
+      const pending = page.waitForRequest(pattern);
+      await start();
+      await pending;
+      await cancel();
+      await expect.poll(() => page.evaluate(() => window.pendingSignal?.aborted)).toBe(true);
+    } finally {
+      release.resolve();
+    }
+  }
+  await navigate('Draft workspace');
+  for (const name of ['Fill legal fixture draft', 'Lock draft', 'Activate plan', 'Seek to 20:01',
+                      'Confirm result & review', 'Prepare map 2']) {
+    await button(name).click({ timeout: 20000 });
+  }
+  await expect(button('Fill legal fixture draft')).toBeVisible();
+  await navigate('Series review');
+  const selectMap = () => page.getByLabel('Map to review').selectOption({ index: 1 });
+  const preview = async () => {
+    await button('Export brief').click();
+    await button('Preview brief').click();
+  };
+  await checkAbort(reviewUrl, selectMap, () => navigate('Draft workspace'));
+  await checkAbort(exportUrl, preview, () => page.keyboard.press('Escape'));
+  await navigate('Series review');
+  await expire(reviewUrl);
+  await selectMap();
+  await login();
+  await navigate('Series review');
+  await deny(reviewUrl);
+  await selectMap();
+  await expect(page.getByText('Team access denied', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Map to review')).toHaveCount(0);
+  await page.reload();
+  await expect(button('Fill legal fixture draft')).toBeVisible();
+
+  // A refresh issued before a team denial must never restore that workspace.
+  const held = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await page.route('**/snapshot', async route => {
+    const response = await route.fetch();
+    held.resolve();
+    await release.promise;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  await button('Refresh workspace').click();
+  await held.promise;
+  try {
+    await deny(exportUrl);
+    await preview();
+    await expect(page.getByText('Team access denied', { exact: true })).toBeVisible();
+  } finally {
+    release.resolve();
+  }
+  await page.waitForLoadState('networkidle');
+  await expect(button('Export brief')).toHaveCount(0);
+  await expect(button('Fill legal fixture draft')).toHaveCount(0);
+  await page.reload();
+  await expect(button('Fill legal fixture draft')).toBeVisible();
+  console.log('PASS saved review and export abort, review 401, both team denials, late refresh discarded');
+  await expire(exportUrl);
   await button('Export brief').click();
   await button('Preview brief').click();
   await login();

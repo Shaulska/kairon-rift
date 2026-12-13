@@ -54,7 +54,7 @@ from .ops_models import (
     SeriesPatchBinding,
     OpsHealthResponse,
 )
-from .patch_regimes import classify_patch, parse_patch_version
+from .patch_regimes import canonical_patch, classify_patch, parse_patch_version
 from .patch_crosswalk import PatchQuery, lookup_patch
 
 
@@ -586,19 +586,19 @@ class PatchAnalyzer:
 
     def register_patch_regime(
         self, *, reset_patch: str, regime_class: PatchRegimeClass, detected_at_utc: str,
-        ddragon_build: str | None = None, notes: str = "",
+        ddragon_build: str | None = None, notes: str = "", era_id: str | None = None,
     ) -> PatchRegimeRecord:
         if self._read_only:
             raise PermissionError("Read-only ops store")
         with closing(_connect_ops_db(self._db_path)) as conn:
             conn.execute("BEGIN IMMEDIATE")
-            record = self._record_regime(conn, reset_patch, ddragon_build, detected_at_utc, regime_class, notes)
+            record = self._record_regime(conn, reset_patch, ddragon_build, detected_at_utc, regime_class, notes, era_id)
             conn.commit()
             return record
 
     def _record_regime(
         self, conn: sqlite3.Connection, patch: str, build: str | None, detected: str,
-        override: PatchRegimeClass | None, notes: str,
+        override: PatchRegimeClass | None, notes: str, era_id: str | None = None,
     ) -> PatchRegimeRecord:
         major, minor = parse_patch_version(patch)
         patch = f"{major}.{minor:02d}"
@@ -610,6 +610,9 @@ class PatchAnalyzer:
         kind = classify_patch(patch, override)
         previous = conn.execute("SELECT * FROM patch_regimes WHERE reset_patch=?", (patch,)).fetchone()
         if previous and (override is None or previous["regime_class"] == kind):
+            if previous["ddragon_build"] is None and build is not None:
+                conn.execute("UPDATE patch_regimes SET ddragon_build=? WHERE reset_patch=?", (build, patch))
+                previous = conn.execute("SELECT * FROM patch_regimes WHERE reset_patch=?", (patch,)).fetchone()
             return self._regime_record(previous)
         if previous and build is None:
             build = previous["ddragon_build"]
@@ -618,8 +621,12 @@ class PatchAnalyzer:
         reset = kind == "MAJOR_REGIME_RESET"
         current = conn.execute("SELECT reset_patch FROM patch_regimes WHERE status='ACTIVE'").fetchone()
         opens = reset and (not current or (major, minor) > parse_patch_version(current[0]))
-        era = f"20{major:02d}-S1" if minor == 1 else f"20{major:02d}-P{minor:02d}"
-        if not reset:
+        if era_id is not None:
+            era = era_id
+        elif reset:
+            season = f"20{major:02d}" if major >= 25 else f"S{major}"
+            era = f"{season}-S1" if minor == 1 else f"{season}-P{minor:02d}"
+        else:
             eras = conn.execute("SELECT reset_patch, era_id FROM patch_regimes WHERE regime_class='MAJOR_REGIME_RESET'")
             era = max(((parse_patch_version(r[0]), r[1]) for r in eras if parse_patch_version(r[0]) < (major, minor)),
                       default=((0, 0), "UNASSIGNED"))[1]
@@ -760,12 +767,11 @@ class PatchAnalyzer:
                     metadata={"series_id": series_id, "tournament_scope": tournament_scope},
                 )
             else:
-                rows = conn.execute(
-                    "SELECT build, observed_at_utc, is_hotfix FROM patch_snapshots WHERE patch = ?",
-                    (declared_patch,),
-                ).fetchall()
+                version = parse_patch_version(declared_patch)
+                rows = conn.execute("SELECT build, patch, observed_at_utc, is_hotfix FROM patch_snapshots")
                 available = sorted(
-                    [r for r in rows if _parse_iso(r["observed_at_utc"]) <= cutoff_dt],
+                    (r for r in rows if parse_patch_version(r["patch"]) == version
+                     and _parse_iso(r["observed_at_utc"]) <= cutoff_dt),
                     key=lambda r: _build_sort_key(str(r["build"])),
                     reverse=True,
                 )
@@ -1078,7 +1084,7 @@ class PatchAnalyzer:
                 """
             ).fetchone()
         return PatchSyncStatus(
-            current_verified_patch=str(snap_row["patch"]) if snap_row else None,
+            current_verified_patch=canonical_patch(snap_row["patch"]) if snap_row else None,
             latest_ddragon_build=str(snap_row["build"]) if snap_row else None,
             pending_hotfix_count=int(counts["hotfix_cnt"] or 0),
             unknown_tournament_patch_count=int(counts["unknown_cnt"] or 0),
@@ -1767,7 +1773,6 @@ class ModelRegistryService:
 
     @staticmethod
     def _row_to_entry(row: sqlite3.Row) -> ModelRegistryEntry:
-        gates = [ModelGateCheck.model_validate(item) for item in json.loads(row["gate_results_json"])]
         return ModelRegistryEntry(
             model_id=row["model_id"],
             version=row["version"],
@@ -1785,7 +1790,7 @@ class ModelRegistryService:
             prequential_last_refresh_utc=row["prequential_last_refresh_utc"],
             frozen_parameters=bool(row["frozen_parameters"]),
             independent_review_completed=bool(row["independent_review_completed"]),
-            gate_results=gates,
+            gate_results=json.loads(row["gate_results_json"]),
         )
 
 

@@ -20,7 +20,7 @@ from rift_contracts.models import PoolBasis
 from . import domain, fixture
 from .adapters.grid.roles import EMBARGO, ROLES, resolve_flex
 from .adapters.riot_catalog import DEFAULT_CACHE, read_catalog
-from .patch_regimes import evaluate_model_regime_status
+from .patch_regimes import evaluate_model_regime_status, parse_patch_version, strip_patch_build
 from .draft_range_models import DraftRangeResponse, M01MapWinAbstention
 from .scouting import ScoutingService, format_utc_sortable, format_utc_wire, parse_utc
 
@@ -400,6 +400,11 @@ class DraftRangeService:
         kind_lc = kind.lower()
         side_lc = side.lower()
         phase_cond = _PHASE_SQL[phase]
+        # SQLite retains the original archive spelling, including unpadded minors.
+        patch_keys = (patch, patch)
+        if not patch.startswith("fixture-"):
+            major, minor = parse_patch_version(patch)
+            patch_keys = (f"{major}.{minor}", f"{major}.{minor:02d}")
 
         global_counts: dict[str, int] = {}
         patch_counts: dict[str, int] = {}
@@ -416,7 +421,7 @@ class DraftRangeService:
                 SELECT
                     champion_name,
                     COUNT(*) AS g_cnt,
-                    SUM(CASE WHEN patch = ? THEN 1 ELSE 0 END) AS p_cnt,
+                    SUM(CASE WHEN patch IN (?, ?) THEN 1 ELSE 0 END) AS p_cnt,
                     SUM(CASE WHEN released_at >= ? THEN 1 ELSE 0 END) AS r_cnt,
                     SUM(CASE WHEN team_id = ? THEN 1 ELSE 0 END) AS t_cnt,
                     SUM(CASE WHEN side = ? THEN 1 ELSE 0 END) AS s_cnt,
@@ -425,7 +430,7 @@ class DraftRangeService:
                 WHERE action_type = ? AND released_at < ?
                 GROUP BY champion_name
                 """,
-                (patch, recent_lo_iso, acting_team, side_lc, kind_lc, cutoff_iso),
+                (*patch_keys, recent_lo_iso, acting_team, side_lc, kind_lc, cutoff_iso),
             ).fetchall()
             for r in rows:
                 name = str(r["champion_name"])
@@ -659,7 +664,7 @@ class DraftRangeService:
         )
         pinned = ctx.get("patch_id") or state.get("patch_id")
         # Fixture labels and the legacy scoring fallback are not numeric workspace pins.
-        workspace_patch = None if pinned and pinned.startswith("fixture-") else pinned
+        workspace_patch = strip_patch_build(pinned) if pinned and not pinned.startswith("fixture-") else None
         regime_status = evaluate_model_regime_status(
             MODEL_PATCH_DOMAIN, self.active_reset_patch(), workspace_patch,
         )
@@ -694,7 +699,7 @@ class DraftRangeService:
                 legal_pool,
                 kind=action_kind.lower(),
                 turn=turn,
-                patch=patch_id,
+                patch=workspace_patch or patch_id,
                 acting_team_id=acting_team_id,
                 opponent_team_id=opponent_team_id,
                 side=side_arg,

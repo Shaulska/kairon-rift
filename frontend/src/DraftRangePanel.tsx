@@ -100,6 +100,7 @@ export function DraftRangePanel({
   }, [workspaceId, branchId, gameNo, draftVersion, contextId, contextHash, topK, attempt, onAuthError]);
 
   const currentData = data && data.context_hash === contextHash ? data : null;
+  const withheld = currentData?.status === "REGIME_WITHHELD";
 
   return (
     <section
@@ -113,11 +114,11 @@ export function DraftRangePanel({
           <h2>Opponent Draft Range (Shadow)</h2>
           <p>
             {currentData
-              ? currentData.status === "ACTIVE_TURN" && currentData.acting_team_name && currentData.action_kind
+              ? (withheld || currentData.status === "ACTIVE_TURN") && currentData.turn !== null && currentData.acting_team_name && currentData.action_kind
                 ? `Map ${currentData.game_no} · Turn ${currentData.turn} · ${currentData.acting_team_name} ${currentData.action_kind} (${currentData.phase}) · Legal pool ${currentData.legal_pool_size}`
                 : currentData.status === "EMPTY_LEGAL_POOL" && currentData.acting_team_name && currentData.action_kind
                   ? `Map ${currentData.game_no} · Turn ${currentData.turn} · ${currentData.acting_team_name} ${currentData.action_kind} · Legal pool exhausted (0 available)`
-                  : currentData.status === "PRIORITY_UNRESOLVED"
+                  : currentData.status === "PRIORITY_UNRESOLVED" || (withheld && !state.draft.complete)
                     ? `Map ${currentData.game_no} · Draft priority unresolved · Legal pool ${currentData.legal_pool_size}`
                     : `Map ${currentData.game_no} · Draft complete · Legal pool ${currentData.legal_pool_size}`
               : error
@@ -126,22 +127,24 @@ export function DraftRangePanel({
           </p>
         </div>
         <div className="dr-controls">
-          <div className="dr-topk" role="group" aria-label="Shadow candidates count">
-            <button
-              type="button"
-              aria-pressed={topK === 5}
-              onClick={() => setTopK(5)}
-            >
-              Top 5
-            </button>
-            <button
-              type="button"
-              aria-pressed={topK === 10}
-              onClick={() => setTopK(10)}
-            >
-              Top 10
-            </button>
-          </div>
+          {!withheld && (
+            <div className="dr-topk" role="group" aria-label="Shadow candidates count">
+              <button
+                type="button"
+                aria-pressed={topK === 5}
+                onClick={() => setTopK(5)}
+              >
+                Top 5
+              </button>
+              <button
+                type="button"
+                aria-pressed={topK === 10}
+                onClick={() => setTopK(10)}
+              >
+                Top 10
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className="dw-control"
@@ -180,7 +183,7 @@ export function DraftRangePanel({
         <div className="dr-body">
           <div className="dr-block" aria-label="Ranked shadow candidates">
             <div className="dr-block-head">
-              <h3>Shadow Candidates (Top {currentData.top_k})</h3>
+              <h3>{withheld ? "Shadow scores withheld" : `Shadow Candidates (Top ${currentData.top_k})`}</h3>
               <span className="dr-meta">
                 Legal pool {currentData.legal_pool_size}
                 {currentData.probability_sum !== null
@@ -189,7 +192,12 @@ export function DraftRangePanel({
               </span>
             </div>
 
-            {currentData.status === "ACTIVE_TURN" && currentData.candidates.length > 0 ? (
+            {currentData.status === "REGIME_WITHHELD" ? (
+              <div className="dw-message" data-blocked="true" role="status" data-testid="dr-regime-withheld">
+                MODEL_NOT_ADMITTED_NEW_REGIME · Earlier draft scores and role priors are withheld under the active patch regime.
+                {" "}Use the legal pool for manual choices.
+              </div>
+            ) : currentData.status === "ACTIVE_TURN" && currentData.candidates.length > 0 ? (
               <>
                 <p className="dr-hint">
                   Click any candidate to preview it in Candidate preview. Coach
@@ -273,7 +281,7 @@ export function DraftRangePanel({
             <div className="dr-block" aria-label="5! Flex Role Ambiguity">
               <div className="dr-block-head">
                 <h3>5! Flex Role Ambiguity</h3>
-                <span className="dr-meta">Exact role-assignment marginals</span>
+                <span className="dr-meta">{withheld ? "Role priors withheld" : "Exact role-assignment marginals"}</span>
               </div>
               <div className="dr-flex-teams" data-testid="dr-flex-strip">
                 {currentData.flex_by_team.map((team) => (
@@ -286,10 +294,12 @@ export function DraftRangePanel({
                         {team.status}
                       </span>
                     </div>
-                    <div className="dr-meta">
-                      Entropy {team.entropy_bits.toFixed(2)} bits · Unassigned mass{" "}
-                      {formatPct(team.unassigned_mass)}
-                    </div>
+                    {!withheld && (
+                      <div className="dr-meta">
+                        Entropy {team.entropy_bits.toFixed(2)} bits · Unassigned mass{" "}
+                        {formatPct(team.unassigned_mass)}
+                      </div>
+                    )}
                     {team.picks.length === 0 ? (
                       <p className="dr-hint">No confirmed picks yet.</p>
                     ) : (
@@ -342,6 +352,10 @@ export function DraftRangePanel({
                 ? ` · Σp = ${(currentData.probability_sum * 100).toFixed(1)}%`
                 : ""}
             </dd>
+            {withheld && <>
+              <dt>Patch regime</dt>
+              <dd>{currentData.status} · {currentData.regime_admission_status}</dd>
+            </>}
             <dt>Serving admission</dt>
             <dd>{currentData.serving_admission}</dd>
             <dt>AS_KNOWN_THEN</dt>
