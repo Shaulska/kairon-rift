@@ -24,6 +24,7 @@ OpsAlertCode = Literal[
     "UNKNOWN_TOURNAMENT_PATCH",
     "LATE_DATA_DRAGON_RELEASE",
     "GATE_REJECTED",
+    "MAJOR_REGIME_RESET_OPENED",
 ]
 
 OpsAlertSeverity = Literal["INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -209,7 +210,35 @@ class OpsCycleSummary(Contract):
     prequential_refreshes: NonNegativeInt = 0
 
 
+PatchRegimeClass = Literal["MINOR_BALANCE", "MID_SEASON_SHIFT", "MAJOR_REGIME_RESET"]
+RegimeAdmissionStatus = Literal["SAME_REGIME", "MODEL_NOT_ADMITTED_NEW_REGIME"]
+
+
+class PatchRegimeRecord(Contract):
+    era_id: str
+    reset_patch: str
+    ddragon_build: str | None
+    regime_class: PatchRegimeClass
+    detected_at_utc: Timestamp
+    applies_as_default_floor: bool
+    status: Literal["ACTIVE", "ARCHIVED", "RECORDED"]
+    notes: str
+
+
+class PatchRegimesResponse(Contract):
+    schema_version: Literal["1.0"] = "1.0"
+    configured: bool
+    active_regime: PatchRegimeRecord | None
+    regimes: list[PatchRegimeRecord]
+    default_from_patch: str | None
+    default_floor_policy: Literal["LATEST_MAJOR_REGIME_RESET"] = "LATEST_MAJOR_REGIME_RESET"
+    pre_reset_status: Literal["PRE_RESET_ARCHIVAL"] = "PRE_RESET_ARCHIVAL"
+    model_regime_status: dict[str, RegimeAdmissionStatus]
+    serving_admission: Literal["MODEL_NOT_ADMITTED"] = "MODEL_NOT_ADMITTED"
+
+
 class OpsHealthResponse(Contract):
+    active_regime: PatchRegimeRecord | None = None
     schema_version: Literal["1.0"] = "1.0"
     status: Literal["HEALTHY", "DEGRADED", "UNCONFIGURED"]
     mode: Literal["SYNTHETIC", "CONFIGURED", "UNCONFIGURED"]

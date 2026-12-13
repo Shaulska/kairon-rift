@@ -15,7 +15,8 @@ function download(brief: WorkspaceExportResponse) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function ExportModal({ state, view, close }: {
+export function ExportModal({ state, view, close, onAuthError }: {
+  onAuthError: (error: unknown) => void;
   state: WorkspaceSnapshot;
   view: View;
   close: () => void;
@@ -66,6 +67,10 @@ export function ExportModal({ state, view, close }: {
       }, controller.signal);
       if (!controller.signal.aborted) setResult(brief);
     } catch (reason) {
+      if (!controller.signal.aborted && reason instanceof ApiError && reason.status === 401) {
+        onAuthError(reason);
+        return;
+      }
       if (!controller.signal.aborted) setError(reason instanceof ApiError
         ? [reason.code, reason.message, reason.recoveryHint].filter(Boolean).join(" · ")
         : "Export unavailable. Retry preview.");

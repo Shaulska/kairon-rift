@@ -22,7 +22,7 @@
 
 .scouting-controls {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
   gap: var(--ro-space-12);
   padding: var(--ro-space-16);
   border: 1px solid var(--ro-border);
@@ -90,6 +90,11 @@
 
 .scouting-card-wide {
   grid-column: 1 / -1;
+}
+
+.scouting-panel .regime-warning {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
 }
 
 .scouting-caveat {

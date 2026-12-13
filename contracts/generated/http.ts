@@ -33,6 +33,7 @@ export type RiftOracleHttpContract =
   | AgentAskRequest
   | AgentAnswerResponse
   | OpsHealthResponse
+  | PatchRegimesResponse
   | ResearchRunsResponse
   | WorkspaceExportRequest
   | WorkspaceExportResponse;
@@ -720,6 +721,7 @@ export type EffectiveReleaseCutoff = string;
 export type EligibleSeriesCount = number;
 export type EligibleTeamMaps = number;
 export type EmbargoHours1 = 24;
+export type ArchivalStatus = 'ACTIVE_ERA' | 'PRE_RESET_ARCHIVAL';
 export type CutoffSeconds = 600;
 export type EpisodeRef = string;
 export type FirstDragon = 'YES' | 'NO' | 'UNKNOWN';
@@ -757,6 +759,13 @@ export type Wilson95 = number[] | null;
 export type Yes = number;
 export type TeamMaps = number;
 export type PatchFilter = string | null;
+export type ActiveEraMaps = number;
+export type ActiveResetPatch = string | null;
+export type CrossesRegimeResetBoundary = boolean;
+export type EffectiveFromPatch = string | null;
+export type PreResetExcludedMaps = number;
+export type PreResetMaps = number;
+export type Warnings1 = ('CROSSES_REGIME_RESET_BOUNDARY' | 'PRE_RESET_ARCHIVAL')[];
 export type EvidenceBasis5 = 'OBSERVED_OBJECTIVE';
 export type QuarantinedPicks = number;
 export type ResolvedPicks = number;
@@ -837,12 +846,13 @@ export type Phase1 = string | null;
 export type PoolBasis2 = 'OFFICIAL_VERIFIED' | 'PATCH_POOL_MINUS_FEARLESS';
 export type PoolBasisCaveats2 = string[];
 export type ProbabilitySum = number | null;
+export type RegimeAdmissionStatus = 'SAME_REGIME' | 'MODEL_NOT_ADMITTED_NEW_REGIME';
 export type SchemaVersion23 = '1.0';
 export type ServingAdmission1 = 'MODEL_NOT_ADMITTED';
 export type ShadowStatus = 'OFFLINE_PROSPECTIVE_CANDIDATE_PENDING_G0_G8';
 export type SourceMode3 = 'LOCAL_GRID_ARCHIVE' | 'SYNTHETIC_FIXTURE';
 export type Status10 =
-  'ACTIVE_TURN' | 'DRAFT_COMPLETE' | 'PRIORITY_UNRESOLVED' | 'EMPTY_LEGAL_POOL';
+  'ACTIVE_TURN' | 'DRAFT_COMPLETE' | 'PRIORITY_UNRESOLVED' | 'EMPTY_LEGAL_POOL' | 'REGIME_WITHHELD';
 export type Synthetic5 = boolean;
 export type TopK = number;
 export type Turn = number | null;
@@ -1065,13 +1075,22 @@ export type Code =
   | 'QUARANTINED_INPUT'
   | 'UNKNOWN_TOURNAMENT_PATCH'
   | 'LATE_DATA_DRAGON_RELEASE'
-  | 'GATE_REJECTED';
+  | 'GATE_REJECTED'
+  | 'MAJOR_REGIME_RESET_OPENED';
 export type CreatedAtUtc = string;
 export type Message3 = string;
 export type Resolved = boolean;
 export type Severity = 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL';
 export type SourceName = string;
 export type ActiveAlerts = OpsAlert[];
+export type AppliesAsDefaultFloor = boolean;
+export type DdragonBuild = string | null;
+export type DetectedAtUtc = string;
+export type EraId = string;
+export type Notes = string;
+export type RegimeClass = 'MINOR_BALANCE' | 'MID_SEASON_SHIFT' | 'MAJOR_REGIME_RESET';
+export type ResetPatch = string;
+export type Status15 = 'ACTIVE' | 'ARCHIVED' | 'RECORDED';
 export type AdmittedCount = number;
 export type Cursor3 = string | null;
 export type DuplicateSkippedCount = number;
@@ -1084,7 +1103,7 @@ export type LastPollAtUtc = string | null;
 export type LastSuccessAtUtc = string | null;
 export type QuarantinedCount = number;
 export type SourceName1 = string;
-export type Status15 = 'HEALTHY' | 'DEGRADED' | 'STALE' | 'UNCONFIGURED' | 'AUTH_BLOCKED';
+export type Status16 = 'HEALTHY' | 'DEGRADED' | 'STALE' | 'UNCONFIGURED' | 'AUTH_BLOCKED';
 export type Feeds = OpsFeedStatus[];
 export type FileDownloadEntitlementStatus =
   'HTTP_403_UNPROVISIONED' | 'SYNTHETIC_LOCAL' | 'PROVISIONED';
@@ -1108,12 +1127,12 @@ export type PrequentialUpdatesCount = number;
 export type PromotedAtUtc = string | null;
 export type RegisteredAtUtc = string;
 export type RetiredAtUtc = string | null;
-export type Status16 = 'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
+export type Status17 = 'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
 export type TargetDomain = string;
 export type Version2 = string;
 export type WeightsSha256 = string;
 export type Models = ModelRegistryEntry[];
-export type Notes = string[];
+export type Notes1 = string[];
 export type BoundSeriesCount = number;
 export type CurrentVerifiedPatch = string | null;
 export type LastCheckedAtUtc = string | null;
@@ -1125,8 +1144,15 @@ export type UnknownTournamentPatchCount = number;
 export type SchemaVersion29 = '1.0';
 export type ScrimAdmissionStatus1 = 'SCRIM_FEED_NOT_PROVISIONED';
 export type ServingAdmissionSummary = 'MODEL_NOT_ADMITTED' | 'PARTIALLY_ADMITTED';
-export type Status17 = 'HEALTHY' | 'DEGRADED' | 'UNCONFIGURED';
+export type Status18 = 'HEALTHY' | 'DEGRADED' | 'UNCONFIGURED';
 export type Unattended24HSoakStatus = 'PENDING_DEPLOYMENT';
+export type Configured = boolean;
+export type DefaultFloorPolicy = 'LATEST_MAJOR_REGIME_RESET';
+export type DefaultFromPatch = string | null;
+export type PreResetStatus = 'PRE_RESET_ARCHIVAL';
+export type Regimes = PatchRegimeRecord[];
+export type SchemaVersion30 = '1.0';
+export type ServingAdmission4 = 'MODEL_NOT_ADMITTED';
 export type ActiveVersion = string | null;
 export type CandidateVersion = string;
 export type DecidedAtUtc = string;
@@ -1140,7 +1166,7 @@ export type ModelId3 = string;
 export type Reason5 = string;
 export type ResultingStatus =
   'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
-export type ServingAdmission4 = 'ADMITTED_FOR_DOMAIN' | 'MODEL_NOT_ADMITTED';
+export type ServingAdmission5 = 'ADMITTED_FOR_DOMAIN' | 'MODEL_NOT_ADMITTED';
 export type PromotionDecisions = ModelPromotionDecision[];
 export type RegistryModels = ModelRegistryEntry[];
 export type RegistryStatus = 'CONFIGURED' | 'UNCONFIGURED';
@@ -1151,7 +1177,7 @@ export type DatasetScope = string;
 export type FeatureSummary = string;
 export type GateId1 = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8';
 export type Name8 = string;
-export type Status18 = 'OPEN' | 'PASS_OFFLINE' | 'FAIL_OFFLINE' | 'NOT_REPORTED';
+export type Status19 = 'OPEN' | 'PASS_OFFLINE' | 'FAIL_OFFLINE' | 'NOT_REPORTED';
 export type GateResults2 = ResearchGate[];
 export type LifecycleStatus =
   'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
@@ -1160,12 +1186,12 @@ export type ModelId4 = string;
 export type ProtocolId = string;
 export type RejectionReason = string | null;
 export type RunId = string;
-export type ServingAdmission5 =
+export type ServingAdmission6 =
   'MODEL_NOT_ADMITTED' | 'M08_MODEL_NOT_ADMITTED' | 'ADMITTED_FOR_DOMAIN';
 export type SourceAuditDoc = string;
 export type SplitDescription = string;
 export type Runs = ResearchRun[];
-export type SchemaVersion30 = '1.0';
+export type SchemaVersion31 = '1.0';
 export type AsOfSeconds2 = number | null;
 export type Format = 'MARKDOWN' | 'PRINT_HTML';
 export type IncludeCorrection2 = boolean;
@@ -1173,13 +1199,13 @@ export type IncludeMonitor = boolean;
 export type IncludeObserverOnlyTelemetry = boolean;
 export type IncludeRawPayload = boolean;
 export type PerspectiveKind = 'TEAM' | 'OBSERVER';
-export type SchemaVersion31 = '1.0';
+export type SchemaVersion32 = '1.0';
 export type Scope2 = 'PLAN' | 'DECISION_REVIEW' | 'FULL_BRIEF';
 export type Content = string;
 export type ContextHash7 = string;
 export type ExportId = string;
 export type Format1 = 'MARKDOWN' | 'PRINT_HTML';
-export type SchemaVersion32 = '1.0';
+export type SchemaVersion33 = '1.0';
 
 export interface CreateWorkspaceRequest {
   fixture_id?: FixtureId;
@@ -2094,6 +2120,7 @@ export interface ScoutingProfileResponse {
   model_admission: ModelAdmission1;
   objectives: ObjectiveTradeoffSummary;
   patch_filter: PatchFilter;
+  regime: PatchRegimeContext;
   role_pools: RolePoolSummary;
   schema_version: SchemaVersion22;
   source_mode: SourceMode2;
@@ -2127,6 +2154,7 @@ export interface ScoutingFindingCandidate {
   visibility: Visibility1;
 }
 export interface ScoutingEpisodeRef {
+  archival_status?: ArchivalStatus;
   cutoff_seconds: CutoffSeconds;
   episode_ref: EpisodeRef;
   first_dragon: FirstDragon;
@@ -2177,6 +2205,15 @@ export interface RateWithBounds {
 }
 export interface JointCounts {
   [k: string]: number;
+}
+export interface PatchRegimeContext {
+  active_era_maps: ActiveEraMaps;
+  active_reset_patch: ActiveResetPatch;
+  crosses_regime_reset_boundary: CrossesRegimeResetBoundary;
+  effective_from_patch: EffectiveFromPatch;
+  pre_reset_excluded_maps: PreResetExcludedMaps;
+  pre_reset_maps: PreResetMaps;
+  warnings: Warnings1;
 }
 export interface RolePoolSummary {
   evidence_basis: EvidenceBasis5;
@@ -2243,6 +2280,7 @@ export interface DraftRangeResponse {
   pool_basis: PoolBasis2;
   pool_basis_caveats: PoolBasisCaveats2;
   probability_sum: ProbabilitySum;
+  regime_admission_status?: RegimeAdmissionStatus;
   schema_version: SchemaVersion23;
   serving_admission: ServingAdmission1;
   shadow_status: ShadowStatus;
@@ -2549,18 +2587,19 @@ export interface ClaimVerificationResult {
 }
 export interface OpsHealthResponse {
   active_alerts?: ActiveAlerts;
+  active_regime?: PatchRegimeRecord | null;
   feeds?: Feeds;
   file_download_entitlement_status?: FileDownloadEntitlementStatus;
   generated_at_utc: GeneratedAtUtc;
   m08_serving_admission?: M08ServingAdmission;
   mode: Mode5;
   models?: Models;
-  notes?: Notes;
+  notes?: Notes1;
   patch_sync: PatchSyncStatus;
   schema_version?: SchemaVersion29;
   scrim_admission_status?: ScrimAdmissionStatus1;
   serving_admission_summary?: ServingAdmissionSummary;
-  status: Status17;
+  status: Status18;
   unattended_24h_soak_status?: Unattended24HSoakStatus;
 }
 export interface OpsAlert {
@@ -2576,6 +2615,16 @@ export interface OpsAlert {
 export interface Metadata {
   [k: string]: unknown;
 }
+export interface PatchRegimeRecord {
+  applies_as_default_floor: AppliesAsDefaultFloor;
+  ddragon_build: DdragonBuild;
+  detected_at_utc: DetectedAtUtc;
+  era_id: EraId;
+  notes: Notes;
+  regime_class: RegimeClass;
+  reset_patch: ResetPatch;
+  status: Status15;
+}
 export interface OpsFeedStatus {
   admitted_count?: AdmittedCount;
   cursor?: Cursor3;
@@ -2588,7 +2637,7 @@ export interface OpsFeedStatus {
   last_success_at_utc?: LastSuccessAtUtc;
   quarantined_count?: QuarantinedCount;
   source_name: SourceName1;
-  status: Status15;
+  status: Status16;
 }
 export interface ModelRegistryEntry {
   as_of_cutoff_utc: AsOfCutoffUtc;
@@ -2604,7 +2653,7 @@ export interface ModelRegistryEntry {
   promoted_at_utc?: PromotedAtUtc;
   registered_at_utc: RegisteredAtUtc;
   retired_at_utc?: RetiredAtUtc;
-  status: Status16;
+  status: Status17;
   target_domain: TargetDomain;
   version: Version2;
   weights_sha256: WeightsSha256;
@@ -2625,12 +2674,26 @@ export interface PatchSyncStatus {
   pending_series_count?: PendingSeriesCount;
   unknown_tournament_patch_count?: UnknownTournamentPatchCount;
 }
+export interface PatchRegimesResponse {
+  active_regime: PatchRegimeRecord | null;
+  configured: Configured;
+  default_floor_policy?: DefaultFloorPolicy;
+  default_from_patch: DefaultFromPatch;
+  model_regime_status: ModelRegimeStatus;
+  pre_reset_status?: PreResetStatus;
+  regimes: Regimes;
+  schema_version?: SchemaVersion30;
+  serving_admission?: ServingAdmission4;
+}
+export interface ModelRegimeStatus {
+  [k: string]: 'SAME_REGIME' | 'MODEL_NOT_ADMITTED_NEW_REGIME';
+}
 export interface ResearchRunsResponse {
   promotion_decisions: PromotionDecisions;
   registry_models: RegistryModels;
   registry_status: RegistryStatus;
   runs: Runs;
-  schema_version?: SchemaVersion30;
+  schema_version?: SchemaVersion31;
 }
 export interface ModelPromotionDecision {
   active_version?: ActiveVersion;
@@ -2645,7 +2708,7 @@ export interface ModelPromotionDecision {
   model_id: ModelId3;
   reason: Reason5;
   resulting_status: ResultingStatus;
-  serving_admission: ServingAdmission4;
+  serving_admission: ServingAdmission5;
 }
 export interface ResearchRun {
   baseline_comparison: BaselineComparison;
@@ -2660,14 +2723,14 @@ export interface ResearchRun {
   protocol_id: ProtocolId;
   rejection_reason: RejectionReason;
   run_id: RunId;
-  serving_admission: ServingAdmission5;
+  serving_admission: ServingAdmission6;
   source_audit_doc: SourceAuditDoc;
   split_description: SplitDescription;
 }
 export interface ResearchGate {
   gate_id: GateId1;
   name: Name8;
-  status: Status18;
+  status: Status19;
 }
 export interface WorkspaceExportRequest {
   as_of_seconds?: AsOfSeconds2;
@@ -2677,7 +2740,7 @@ export interface WorkspaceExportRequest {
   include_observer_only_telemetry?: IncludeObserverOnlyTelemetry;
   include_raw_payload?: IncludeRawPayload;
   perspective_kind?: PerspectiveKind;
-  schema_version?: SchemaVersion31;
+  schema_version?: SchemaVersion32;
   scope: Scope2;
 }
 export interface WorkspaceExportResponse {
@@ -2685,5 +2748,5 @@ export interface WorkspaceExportResponse {
   context_hash: ContextHash7;
   export_id: ExportId;
   format: Format1;
-  schema_version?: SchemaVersion32;
+  schema_version?: SchemaVersion33;
 }

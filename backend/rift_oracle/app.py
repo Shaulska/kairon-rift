@@ -28,7 +28,9 @@ from .auth import (
 )
 from .catalog_routes import catalog_routes
 from .domain import DomainError, require_resource
-from .draft_range import DraftRangeService
+from .llm_rephraser import resolve_rephraser
+from .draft_range import DraftRangeService, MODEL_ID, MODEL_PATCH_DOMAIN
+from .patch_regimes import evaluate_model_regime_status
 from .fixture import FIXTURE, disclosed_events
 from .http_models import (
     ActivatePlanRequest,
@@ -47,6 +49,7 @@ from .http_models import (
     MonitorWindowDetailResponse,
     NextMapRequest,
     OpsHealthResponse,
+    PatchRegimesResponse,
     PlanMonitorResponse,
     ReplayCommandRequest,
     ReviewAdaptRequest,
@@ -162,7 +165,7 @@ def create_app(
             scouting=scouting,
             draft_range=draft_range,
             plan_monitor=plan_monitor,
-            rephraser=language_rephraser,
+            rephraser=resolve_rephraser(language_rephraser),
         )
     )
     resolved_ops_dir = ops_state_dir
@@ -248,15 +251,50 @@ def create_app(
             return authenticator.status_payload(authenticator.authenticate_request(request))
         return authenticator.status_payload(None)
 
+    def current_reset_patch() -> str | None:
+        runner = app.state.ops_runner
+        try:
+            active = runner.patch_analyzer.get_active_regime() if runner else None
+        except (sqlite3.Error, OSError) as exc:
+            raise DomainError("SOURCE_UNAVAILABLE", "Patch regime store unavailable.", 503) from exc
+        return active.reset_patch if active else None
+
+    # Agent queries use the same live floor as direct scouting and draft requests.
+    scouting.active_reset_patch = current_reset_patch
+    draft_range.active_reset_patch = current_reset_patch
+
+    @app.get("/v1/patch-regimes", response_model=PatchRegimesResponse)
+    def read_patch_regimes(request: Request):
+        principal = authenticator.require_principal(request)
+        require_operation(principal, "workspace.read")
+        runner = app.state.ops_runner
+        try:
+            regimes = runner.patch_analyzer.list_regimes() if runner else []
+            models = runner.model_registry.list_models() if runner else []
+        except (sqlite3.Error, OSError) as exc:
+            raise DomainError("SOURCE_UNAVAILABLE", "Patch regime store unavailable.", 503) from exc
+        active = next((r for r in regimes if r.status == "ACTIVE"), None)
+        floor = active.reset_patch if active else None
+        domains = {MODEL_ID: MODEL_PATCH_DOMAIN}
+        domains.update({f"{m.model_id}@{m.version}": m.patch_domain for m in models})
+        return PatchRegimesResponse(
+            configured=bool(runner and runner.db_path.is_file()), active_regime=active, regimes=regimes,
+            default_from_patch=floor, model_regime_status={
+                key: evaluate_model_regime_status(domain, floor, None) for key, domain in domains.items()
+            },
+        )
+
     @app.get("/v1/scouting/teams", response_model=ScoutingTeamsResponse)
     def list_scouting_teams(request: Request, as_of: str | None = None):
         authenticator.require_principal(request)
         return scouting.list_teams(as_of=as_of)
 
     @app.get("/v1/scouting/profile", response_model=ScoutingProfileResponse)
-    def read_scouting_profile(request: Request, team_id: str, as_of: str, patch: str | None = None):
+    def read_scouting_profile(
+        request: Request, team_id: str, as_of: str, patch: str | None = None, from_patch: str | None = None,
+    ):
         authenticator.require_principal(request)
-        return scouting.build_profile(team_id, as_of, patch=patch)
+        return scouting.build_profile(team_id, as_of, patch=patch, from_patch=from_patch)
 
     @app.get("/v1/workspaces/{workspace_id}/draft-range", response_model=DraftRangeResponse)
     def read_draft_range(workspace_id: str, request: Request, top_k: int = 5):

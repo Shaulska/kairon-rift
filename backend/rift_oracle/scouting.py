@@ -9,19 +9,21 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 import heapq
 import math
 from pathlib import Path
 import sqlite3
 from statistics import median
 import threading
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import quote
 
 from .adapters.grid.roles import (
     EMBARGO, ROLES, PlayerEvidence, RoleObservation, TeamEvidence, build_priors, label_team, resolve_flex,
 )
 from .domain import DomainError
+from .patch_regimes import evaluate_patch_horizon, parse_patch_version
 from .scouting_models import ScoutingProfileResponse, ScoutingTeamsResponse
 
 SPATIAL_CAVEAT = "Observer-perspective 2-second coordinates only. Team vision and ward placement are unknown."
@@ -775,6 +777,7 @@ class ScoutingService:
     """Read-only point-in-time opponent scouting service (external SQLite or synthetic fixture)."""
 
     def __init__(self, db_path: Path | None = None):
+        self.active_reset_patch: Callable[[], str | None] = lambda: None
         self._lock = threading.Lock()
         self._mem_conn: sqlite3.Connection | None = None
         if db_path is not None:
@@ -894,7 +897,7 @@ class ScoutingService:
                 "name": str(row["name"]),
                 "map_count": int(row["map_count"]),
                 "series_count": int(row["series_count"]),
-                "patches": patches_by_team.get(str(row["team_id"]), []),
+                "patches": sorted(patches_by_team.get(str(row["team_id"]), []), key=parse_patch_version),
                 "earliest_release": earliest,
                 "latest_release": latest,
             })
@@ -914,14 +917,17 @@ class ScoutingService:
             "synthetic": self.synthetic,
             "model_admission": "MODEL_NOT_ADMITTED",
             "embargo_hours": 24,
-            "patches": sorted(all_patches),
+            "patches": sorted(all_patches, key=parse_patch_version),
             "earliest_release": format_utc_wire(min(releases)) if releases else None,
             "latest_release": format_utc_wire(max(releases)) if releases else None,
             "default_as_of": default_as_of,
             "teams": teams,
         }).model_dump(mode="json")
 
-    def build_profile(self, team_id: str, as_of: str, patch: str | None = None) -> dict[str, Any]:
+    def build_profile(
+        self, team_id: str, as_of: str, patch: str | None = None, *,
+        from_patch: str | None = None, active_reset_patch: str | None = None,
+    ) -> dict[str, Any]:
         if not team_id or not team_id.strip():
             raise DomainError("INVALID_SCHEMA", "team_id is required.", 422)
         try:
@@ -933,7 +939,11 @@ class ScoutingService:
         cutoff_iso = format_utc_sortable(cutoff_dt)
         as_of_wire = format_utc_wire(as_of_dt)
         cutoff_wire = format_utc_wire(cutoff_dt)
-        patch_filter = patch.strip() if patch and patch.strip() else None
+        patch_filter = patch
+        if patch_filter is not None:
+            parse_patch_version(patch_filter)
+        reset = active_reset_patch or self.active_reset_patch()
+        reset_version = parse_patch_version(reset) if reset else None
 
         with self._connection() as conn:
             team_row = conn.execute(
@@ -959,24 +969,26 @@ class ScoutingService:
                 params,
             ).fetchall()
 
-            matched_patches = sorted({str(row["patch"]) for row in team_maps if row["patch"]})
-
-            if patch_filter is not None:
-                peer_maps = conn.execute(
-                    """
-                    SELECT * FROM team_maps
-                    WHERE team_id != ? AND released_at < ? AND patch = ?
-                    """,
-                    (team_id, cutoff_iso, patch_filter),
-                ).fetchall()
-            elif matched_patches:
-                placeholders = ",".join("?" for _ in matched_patches)
+            horizon = evaluate_patch_horizon((r["patch"] for r in team_maps), reset, from_patch)
+            if horizon.effective_from_patch:
+                floor = parse_patch_version(horizon.effective_from_patch)
+                team_maps = [r for r in team_maps if r["patch"] and parse_patch_version(r["patch"]) >= floor]
+            matched_patches = sorted({str(row["patch"]) for row in team_maps if row["patch"]},
+                                     key=parse_patch_version)
+            if horizon.effective_from_patch:
+                # Apply identical eligibility to role observations and bans in either direction.
+                patch_clause += (" AND patch IN (" + ",".join("?" for _ in matched_patches) + ")"
+                                 if matched_patches else " AND 0")
+                params.extend(matched_patches)
+            peer_patches = [patch_filter] if patch_filter and not horizon.effective_from_patch else matched_patches
+            if peer_patches:
+                placeholders = ",".join("?" for _ in peer_patches)
                 peer_maps = conn.execute(
                     f"""
                     SELECT * FROM team_maps
                     WHERE team_id != ? AND released_at < ? AND patch IN ({placeholders})
                     """,
-                    (team_id, cutoff_iso, *matched_patches),
+                    (team_id, cutoff_iso, *peer_patches),
                 ).fetchall()
             else:
                 peer_maps = []
@@ -1100,6 +1112,10 @@ class ScoutingService:
         # Axis 4: Traceable episodes & exclusions
         episodes = [
             {
+                "archival_status": (
+                    "PRE_RESET_ARCHIVAL" if reset_version and row["patch"]
+                    and parse_patch_version(row["patch"]) < reset_version else "ACTIVE_ERA"
+                ),
                 "episode_ref": str(row["episode_ref"]),
                 "series_id": str(row["series_id"]),
                 "session": int(row["session"]),
@@ -1142,6 +1158,19 @@ class ScoutingService:
             role_summary, blind_summary, objectives, spatial,
         )
 
+        if horizon.effective_from_patch:
+            # Assessment merges by finding_id and retains the summary. Keep differently
+            # scoped samples distinct and carry archival provenance into attached plans.
+            scope = f"From {horizon.effective_from_patch}"
+            if patch_filter:
+                scope += f", exact {patch_filter}"
+            if horizon.crosses_regime_reset_boundary:
+                scope += f", {horizon.pre_reset_maps} archival before {reset}"
+            for finding in findings:
+                identity = f"{finding['finding_id']}|{as_of_wire}|{scope}|{reset}"
+                finding["finding_id"] = "scout:" + sha256(identity.encode()).hexdigest()
+                finding["summary"] = f"{scope}. {finding['summary']}"
+
         limitations = [
             "MODEL_NOT_ADMITTED: Descriptive scouting evidence only; no win probability or causal lift is claimed.",
             f"Strict AS_KNOWN_THEN filter: only series with released_at + 24h < {as_of_wire} (released before {cutoff_wire}) enter this profile.",
@@ -1161,6 +1190,15 @@ class ScoutingService:
             "as_of": as_of_wire,
             "embargo_hours": 24,
             "effective_release_cutoff": cutoff_wire,
+            "regime": {
+                "active_reset_patch": reset,
+                "effective_from_patch": horizon.effective_from_patch,
+                "pre_reset_excluded_maps": horizon.pre_reset_excluded_count,
+                "pre_reset_maps": horizon.pre_reset_maps,
+                "active_era_maps": horizon.active_era_maps,
+                "crosses_regime_reset_boundary": horizon.crosses_regime_reset_boundary,
+                "warnings": list(horizon.regime_warnings),
+            },
             "patch_filter": patch_filter,
             "matched_patches": matched_patches,
             "eligible_series_count": eligible_series,

@@ -18,12 +18,14 @@ _SHADOW = (
 )
 
 
-def _gates(*, shadow=False, utility=None):
+def _gates(*, shadow=False, utility=None, audited=False):
     results = []
     for index, name in enumerate(_SHADOW if shadow else _PROTOCOL):
         status = "NOT_REPORTED"
         if shadow:
             status = "OPEN" if index in (4, 6, 8) else "PASS_OFFLINE"
+            if audited and index in (4, 6):
+                status = "FAIL_OFFLINE" if index == 4 else "PASS_OFFLINE"
         elif index == 3 and utility:
             status = utility
         results.append(ResearchGate(gate_id=f"G{index}", name=name, status=status))
@@ -45,6 +47,19 @@ _RUNS = [
         coverage_summary="2,760 actions checked, none quarantined.", gate_results=_gates(shadow=True),
         limitations=[_POOL, "Gate labels follow AI_WORKFLOW_LOG.md WF-092. H06 NOT_MEASURED."],
         source_audit_doc=_HOLDOUT, rejection_reason="WF-092 F3 · G4 calibration and G6 subgroup stability open.",
+    ),
+    ResearchRun(
+        run_id="WF-102-m02-g4-g6", protocol_id="KR-GRID-02", model_id=MODEL_ID,
+        lifecycle_status="EXPERIMENTAL", serving_admission=SERVING_ADMISSION,
+        dataset_scope=_SAMPLE, split_description="Opened WF-088 diagnostic, walk-forward (+24 h) and static.",
+        feature_summary="Frozen conditional draft ranking. No recalibration.",
+        baseline_comparison=_M02 + " All 29 subgroup differences negative.",
+        calibration_summary="Top-1 ECE 0.011828 picks, 0.015633 bans. Ban top-5/10 gaps 0.052458/0.063958.",
+        coverage_summary="1,380 picks and 1,380 bans per regime. 2,000 series bootstrap draws.",
+        gate_results=_gates(shadow=True, audited=True),
+        limitations=[_POOL, "Opened data. H06 NOT_MEASURED."],
+        source_audit_doc="docs/audits/GRID_M02_G4_G6_AUDIT.md",
+        rejection_reason="G4 failed on bans. G8 awaits H06 and owner sign-off.",
     ),
     ResearchRun(
         run_id="WF-095-abstention", protocol_id="PA37", model_id="M08", lifecycle_status="PROPOSED",
