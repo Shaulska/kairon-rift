@@ -1,16 +1,16 @@
 # Competitive Integrity — Modes, Access and Permitted Use
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.4 · 2026-12-05
+**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-12-07
 
-Status: proposed usage rules and verification register. Public terms below were read on 2026-11-30; individual permissions, product registration and a particular league's rules are unverified. This document does not declare live use approved.
+Status: proposed usage rules and verification register. Public terms below were read on 2026-11-30 and updated on 2026-12-07 (`ADR-013`, `WF-100`) to cover Tier-1 Knowledge Base adapters, `PRO_PLAYER_SOLOQ`, and private club `.rofl` scrim metadata. Individual permissions, product registration and a particular league's rules remain unverified. This document does not declare live use approved.
 
-Related documents: [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [DATA_AUDIT.md](DATA_AUDIT.md), [LIVE_CORE.md](LIVE_CORE.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md).
+Related documents: [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [DRAFT_FORGE_AND_KNOWLEDGE_BASE.md](DRAFT_FORGE_AND_KNOWLEDGE_BASE.md), [DATA_AUDIT.md](DATA_AUDIT.md), [LIVE_CORE.md](LIVE_CORE.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md).
 
 ## 1. Purpose
 
 Kairon Rift's full concept includes dynamic coaching assistance. Each real use requires established sources, information, users, mode and delivery method. Telemetry access, permission to analyze it and permission to use an output during competition are separate conditions.
 
-The coach's final decision is a product principle. It does not itself authorize every live scenario. AUTHORIZED_LIVE is a name for an already verified context, not a permission grant.
+The coach's final decision is a product principle. It does not itself authorize every live scenario. AUTHORIZED_LIVE is a name for an already verified context, not a permission grant. In official tournament stage matches, third-party software is prohibited on stage (coaches bring paper notes only); Kairon Rift's operational coaching workflow is therefore designed for **pre-match Draft Prep (including Draft Forge), scrim/replay review, and tournament-permitted between-map preparation**.
 
 The competition demonstration uses preparation, draft simulation and historical replay. The architecture retains future modes subject to their applicable conditions.
 
@@ -35,6 +35,13 @@ The internal professional-team strength estimate in M01 is not positioned as off
 ### 2.4. Tournament rules
 
 For the selected league/event, obtain a dated/versioned primary ruleset covering staff device/data access, player communication, between-map analysis, spectator permissions and training conditions. No single verified ruleset covering every league exists in this iteration. Oracle configuration cannot substitute for that verification.
+
+### 2.5. Knowledge Base, Pro SoloQ & Private Scrim Metadata (`ADR-013`)
+
+- **Oracle's Elixir (Phase B2 MVP):** Permitted strictly for non-commercial research and MVP preparation (`license_tag: "NON_COMMERCIAL_RESEARCH_ONLY"`). Must remain isolated behind a pluggable adapter and never be bundled into public repositories or commercial offerings without separate licensing.
+- **Leaguepedia (Cargo API):** Requires CC BY-SA 3.0 attribution and adherence to published request rate limits.
+- **Riot `Account-V1` / `Match-V5` (`PRO_PLAYER_SOLOQ`, Phase B4):** Scoped strictly to verified active Tier-1 pro-player accounts (`LCK/LPL/LEC/LCP/LCS`). Automated polling requires an approved Riot Developer Portal production key; 24-hour development keys are permitted only for local developer verification and never committed or deployed.
+- **Private Club Scrim Metadata (`.rofl` header / JSON, Phase B4):** Parses only unencrypted match-header metadata locally on the team's server, enforces strict `owner_team_id` isolation, and prohibits cross-team pooling or third-party upload. Does not replace or establish live scrim telemetry admission (`SCRIM_FEED_NOT_PROVISIONED`).
 
 ## 3. Mode matrix — proposed behavior
 

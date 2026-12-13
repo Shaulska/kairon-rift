@@ -1,10 +1,10 @@
 # Product Specification
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.9 · 2026-12-05
+**Kairon Rift — Competitive Strategy Intelligence** · v0.10 · 2026-12-07
 
-**Status:** product design specification. P01–P10 retain their existing identifiers. P11 Meta and Patches and the expanded P05 coach-authored plan assessment specify approved, planned behavior. Implementation status and evidence are tracked in [PROJECT_STATE.md](PROJECT_STATE.md) and the [implementation roadmap](IMPLEMENTATION_ROADMAP.md).
+**Status:** product design specification. P01–P10 retain their existing identifiers. Version **v0.10** (`WF-100`, [ADR-013](ENGINEERING_DECISIONS.md#adr-013)) expands `P11` with `Patch Regime Reset` (`27.01+`) and coach-selectable `from_patch` horizons, adds **P12 Draft Forge & Playbook** (Tier-1 Pro Knowledge Base, `PRO_PLAYER_SOLOQ` early signal, `Personal Sandbox` / `Team Playbook`), and registers `PA40–PA44` (planned / NOT YET IMPLEMENTED). Implementation status and evidence are tracked in [PROJECT_STATE.md](PROJECT_STATE.md) and the [implementation roadmap](IMPLEMENTATION_ROADMAP.md).
 
-Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [API_CONTRACTS.md](API_CONTRACTS.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [LIVE_CORE.md](LIVE_CORE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md).
+Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [DRAFT_FORGE_AND_KNOWLEDGE_BASE.md](DRAFT_FORGE_AND_KNOWLEDGE_BASE.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [API_CONTRACTS.md](API_CONTRACTS.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [LIVE_CORE.md](LIVE_CORE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [FEARLESS_RULES.md](FEARLESS_RULES.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md).
 
 ## 1. Product contract
 
@@ -121,7 +121,7 @@ A late event correction may change reconstruction. The user chooses between the 
 
 If data is insufficient for a forecast, the interface shows available description, reasons for the missing estimate and manual planning. An unknown critical action prerequisite prevents activation of the recommendation. The coach can add a note or assumption, which remains a human hypothesis. Server policy determines mode availability; changing tabs cannot expand permissions.
 
-## 5. Functional modules P01–P11
+## 5. Functional modules P01–P12
 
 | ID | Module | Input → output | Verifiable product criterion |
 |---|---|---|---|
@@ -135,7 +135,8 @@ If data is insufficient for a forecast, the interface shows available descriptio
 | P08 | Strategic Decision Review | Plan, forecasts, observations → review and next-map revision | Outcome never overwrites forecast; review updates next-map context |
 | P09 | Research Lab | Dataset/model versions → reports and admission status | Baseline, holdout, calibration, coverage and provenance available |
 | P10 | Export | Admissible plan/report → Markdown/PDF/print | Export preserves meaning, versions and permitted data |
-| P11 | Meta and Patches | Versioned patch changes and eligible drafts → patch comparisons, blind/flex evidence and late-map options | Reproducible cohorts and an explained link from a verified change to a coach decision |
+| P11 | Meta and Patches | Versioned patch changes, `PatchRegime` resets (`27.01+`) and eligible drafts → patch comparisons, blind/flex evidence and late-map options | Reproducible cohorts, regime-reset isolation, coach-selectable `from_patch`, and an explained link from a verified change to a coach decision |
+| P12 | Draft Forge and Playbook | Tier-1 Pro KB (`LCK/LPL/LEC/LCP/LCS`), `PRO_PLAYER_SOLOQ` early signal, structural attributes, roster comfort (`COACH_OVERRIDE`), optional opponent draft/range → `1 -> 5` draft tree and saved blueprint | Regularized shrinkage with visible `n`/CI, Day-1 `n = 0` structural passport, `Personal Sandbox` / `Team Playbook` isolation, and non-activating handoff to Series Workspace |
 
 ### P01. Match Preparation
 
@@ -262,7 +263,17 @@ On release show verified mechanics and source-linked hypotheses. Replace or qual
 
 In the Series Planner compare the choices' effect on both teams' available picks, archetypes and fallback plans through every supported reachable map in BO3 or BO5. Show the score path and the confirmed information cutoff. The actual next draft starts after confirmed score and pool updates. Historical later-map aggregates use games actually reached under the selected format and rules. Position telemetry and minimap review are a later replay capability with a separate access and coverage gate.
 
-P11 acceptance. A known patch change invalidates or shifts one concrete plan dependency and preserves an unaffected alternative. The workspace and draft report the same patch context. A newly released patch with sparse data shows a verified change and a hypothesis. An eligible pro sample can add an observation with its denominator and cutoff. Unknown patch or insufficient model support leaves the relevant forecast unavailable.
+P11 acceptance. A known patch change invalidates or shifts one concrete plan dependency and preserves an unaffected alternative. The workspace and draft report the same patch context. A newly released patch with sparse data shows a verified change and a hypothesis. When a `MAJOR_REGIME_RESET` patch (such as Season 2027 Patch `27.01`) is admitted, pre-reset statistics and models are flagged `PRE_RESET_ARCHIVAL` / `MODEL_NOT_ADMITTED_NEW_REGIME` and excluded from active defaults while leaving historical series and replays intact; a coach-selected `from_patch` crossing a reset emits `CROSSES_REGIME_RESET_BOUNDARY`. An eligible pro sample can add an observation with its denominator and cutoff. Unknown patch or insufficient model support leaves the relevant forecast unavailable.
+
+### P12. Draft Forge and Playbook
+
+Provide a Phase 0 preparation workbench where coaches and analysts build, evaluate, and save reusable draft blueprints before entering a live series workspace. See [DRAFT_FORGE_AND_KNOWLEDGE_BASE.md](DRAFT_FORGE_AND_KNOWLEDGE_BASE.md) and [ADR-013](ENGINEERING_DECISIONS.md#adr-013).
+
+- **Tier-1 League Scope (`TIER1_MAJOR_ONLY`):** Allow filtering strictly across `LCK`, `LPL`, `LEC`, `LCP`, `LCS`, or `ALL_TIER1`, while explicitly excluding `CBLOL`, Tier-2, and academy leagues with transparent provenance.
+- **Step-by-Step Composition Tree (`1 -> 2 -> 3 -> 4 -> 5`):** Combine four explicitly separated layers: (1) regularized Tier-1 pairwise synergy/matchup evidence with Empirical Bayes shrinkage, raw `n`, Wilson 95% CI, and `SPARSE_SUPPORT`, (2) a deterministic Structural Composition Passport (AD/AP damage profile, engage/disengage, range, waveclear, early/mid/late curve, lane priority — valid even at `n = 0` on Day 1 of Patch `27.01`), (3) factorized `M04` ML scoring strictly behind `G0–G8`, and (4) explicit coach roster comfort overrides (`COACH_OVERRIDE`) plus separated `PRO_PLAYER_SOLOQ` (`SOLOQ_EARLY_SIGNAL` for verified Tier-1 pro accounts) and team-private `.rofl` scrim metadata.
+- **Opponent Context & Series Handoff:** Allow evaluating a blueprint against a configured opponent draft or Stage 3 `M02_L2_cond` draft range. Store blueprints in `Personal Sandbox` (`PERSONAL`) or shared `Team Playbook` (`TEAM`) via explicit `Publish` / `Fork` actions, and allow sending a blueprint into `Series Workspace` (`PlanAssessment` / `DraftWorkspace`) as a `PROPOSED` plan without ever auto-activating strategic intent.
+
+P12 acceptance. `PA40–PA44` verify sparse-sample shrinkage, `n = 0` Day-1 structural evaluation, `27.01` regime-reset isolation, `TIER1_MAJOR_ONLY` quarantine, `PRO_PLAYER_SOLOQ` signal separation, and `PERSONAL` / `TEAM` Playbook isolation.
 
 ## 6. Decision and revision semantics
 
@@ -404,6 +415,11 @@ Unsupported scale or SLA claims are excluded. Target workloads and numerical qua
 | PA37 | A replay and an admitted scrim session exercise the same plan prerequisite | Compare equivalent disclosed inputs at the same game clock. The mark records freshness, timestamp, perspective, plan and fallback. A missing ward observation gives an unknown condition. Observer-only information stays out of the team view, its derived advice and its exports. |
 | PA38 | The coach opens a completed-map review, inspects a mark and selects an alternative | Show original evidence, any later correction and the resulting next-map diff. An explicitly activated revision appears for the other authorized staff members. |
 | PA39 | A long research job is active while a coach confirms a draft action | The committed draft remains usable. Measure browser response and server calculation separately, bind the response to its context and discard superseded work. |
+| PA40 | A coach builds a 1 -> 5 blueprint in Draft Forge on sparse current-patch data (`n = 1` on a champion pair) | The tree stays operable through all 5 slots using regularized Empirical Bayes shrinkage plus the deterministic Structural Composition Passport (`n = 0`-valid); UI displays exact `n`, Wilson 95% CI, and `SPARSE_SUPPORT` rather than `100% WR`. Sending to Series Workspace creates a `PROPOSED` plan without auto-activating. |
+| PA41 | A `MAJOR_REGIME_RESET` patch (`27.01`) is published via Data Dragon / Patch Notes while historical `16.22–16.23` data and saved workspaces exist | `OpsRunner` opens `era_id = "2027-S1"` (`from_patch = "27.01"` default), marks pre-`27.01` priors and models `PRE_RESET_ARCHIVAL` / `MODEL_NOT_ADMITTED_NEW_REGIME`, preserves all pre-`27.01` workspaces and replays intact, and emits `CROSSES_REGIME_RESET_BOUNDARY` if a coach manually widens `from_patch` across `27.01`. |
+| PA42 | A coach switches the Tier-1 league filter (`LCK` vs `ALL_TIER1`) while raw source data contains `CBLOL`, `LCK CL`, and `ERL` matches | Ingestion rejects or quarantines non-Tier-1 and academy leagues per `TIER1_MAJOR_ONLY`; serving returns only the selected Tier-1 cohort with explicit exclusion provenance. |
+| PA43 | A Tier-1 pro player plays 12 SoloQ games on a newly buffed champion on Patch `27.01` before any official stage match occurs | The signal appears strictly under `PRO_PLAYER_SOLOQ` (`SOLOQ_EARLY_SIGNAL`) with account verification status (`VERIFIED_PRO_ACCOUNT`), never altering `PRO_STAGE` counts (`0` stage games remain `0`). |
+| PA44 | An analyst drafts an experimental blueprint in `Personal Sandbox`, publishes it to `Team Playbook`, and a coach activates it in a shared series | An unpublished `PERSONAL` blueprint is invisible to other staff (`403`/`404` isolated); publishing creates a `PROPOSED` team blueprint with author attribution; only `COACH` can approve or activate it in the shared workspace; `LOCAL_LOOPBACK` continues working without sign-in. |
 
 These cases establish behavior on the tested input. Compare decision quality using the matched cases and independent rubric in [Research Protocol H06](RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches). Record the outcome of each evaluation after execution.
 
