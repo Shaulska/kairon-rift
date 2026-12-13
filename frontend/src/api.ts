@@ -1,5 +1,5 @@
 import type {
-  AuthStatusResponse,
+  AuthStatusResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
   StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
   ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
   PlanMonitorResponse, MonitorWindowDetailResponse,
@@ -116,6 +116,10 @@ export const replayApi = {
 export type CreateSeriesBody = { schema_version: "1.0"; idempotency_key: string; fixture_id: string };
 
 export const api = {
+  researchRuns: (signal: AbortSignal): Promise<ResearchRunsResponse> =>
+    requestData("/v1/research/runs", undefined, signal),
+  exportBrief: (id: string, body: WorkspaceExportRequest, signal: AbortSignal): Promise<WorkspaceExportResponse> =>
+    requestData(`/v1/workspaces/${encodeURIComponent(id)}/export`, { ...body }, signal),
   askAgent: (
     state: WorkspaceSnapshot,
     body: Omit<AgentAskRequest, "schema_version" | "expected_state_version" | "context_ref">,

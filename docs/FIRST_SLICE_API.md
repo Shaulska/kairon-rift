@@ -179,3 +179,28 @@ Stage 7 adds persistent SQLite-backed operational intake, versioned patch analys
 - **`GET /v1/ops/health`** (`response_model=OpsHealthResponse`, `Cache-Control: no-store`, enforces `workspace.read` — `401 UNAUTHENTICATED` without auth in `SHARED_STAFF`, `200` for authorized `COACH`/`ANALYST`/`VIEWER` and in `LOCAL_LOOPBACK`):
   - Backed by `<ops-state-dir>/ops_state.sqlite` (`0o600` permissions) when configured via `create_app(..., ops_state_dir=...)`, `scripts/dev.py --ops-state-dir`, or `RIFT_OPS_STATE_DIR`, and returns a truthful `UNCONFIGURED` default when omitted (never discloses secrets, tokens, private GRID IDs, or raw local filesystem paths).
   - Surfaces feed cursors, freshness age, admitted/quarantined/duplicate-skipped counts, patch sync & pending bindings (`PENDING_LATE_DDRAGON`, `PENDING_UNKNOWN_TOURNAMENT_PATCH`, `PENDING_HOTFIX`), versioned model lifecycle entries (`PROPOSED | EXPERIMENTAL | VALIDATED_FOR_SPECIFIC_USE | RETIRED`), active operational alerts (`RATE_LIMITED_429`, `AUTH_EXPIRED_401`, `NETWORK_DROP`, `STALE_STATE`, `QUARANTINED_INPUT`, `UNKNOWN_TOURNAMENT_PATCH`, `LATE_DATA_DRAGON_RELEASE`, `GATE_REJECTED`), and explicit honest status stamps (`unattended_24h_soak_status: "PENDING_DEPLOYMENT"`, `serving_admission_summary: "MODEL_NOT_ADMITTED"`, `scrim_admission_status: "SCRIM_FEED_NOT_PROVISIONED"`, `m08_serving_admission: "M08_MODEL_NOT_ADMITTED"`). [Stage 7 backend tests](../tests/backend/test_stage07_ops_and_h06.py) · [Ops recovery harness](../scripts/check_stage07_ops_recovery.py) · [H06 harness](../scripts/check_stage07_h06_harness.py)
+
+## Phase A1 research and staff briefs
+
+Both operations require an authenticated principal with `workspace.read`. They use the existing loopback identity or shared staff session and return `Cache-Control: no-store`, including errors. Neither operation mutates coaching state, trains a model or contacts a provider.
+
+### GET /v1/research/runs
+
+`ResearchRunsResponse` separates curated `runs` from the local `registry_models` and `promotion_decisions`. Each archive row identifies its source, split, dataset, features, baseline, calibration, coverage, limits and reason for withholding serving. The WF-092 shadow row uses that audit's G0–G8 checklist. Other rows use the research protocol. `PASS_OFFLINE` and `FAIL_OFFLINE` describe the named experiment only. `NOT_REPORTED` leaves an unreported gate undecided. The M08 row documents runtime abstention. It has no experiment results.
+
+A coach can check the prospective draft comparison while keeping WF-092 F3 calibration and subgroup evidence open. Workspace serving stays locked at `MODEL_NOT_ADMITTED` and `M08_MODEL_NOT_ADMITTED` regardless of registry history. The archive requires a code update when new evidence is accepted. Without an ops runner, `registry_status` is `UNCONFIGURED` with empty lists. A configured runner with no database returns `CONFIGURED` with empty lists. Registry reads use SQLite read-only connections and omit diagnostic payloads. A read failure returns `503 SOURCE_UNAVAILABLE`.
+
+### POST /v1/workspaces/{workspace_id}/export
+
+An authorized coach, analyst or viewer can request a staff brief from the current workspace. Cross-team reads return `403 FORBIDDEN_TEAM`. Missing workspaces return `404 NOT_FOUND`. A minimal request uses the safe TEAM default.
+
+```json
+{"scope": "FULL_BRIEF", "format": "MARKDOWN"}
+```
+
+- `WorkspaceExportRequest` version `1.0` requires `PLAN`, `DECISION_REVIEW` or `FULL_BRIEF` and `MARKDOWN` or `PRINT_HTML`. The response includes `schema_version`, `export_id`, `context_hash`, `format` and server-rendered `content`. The browser downloads the returned Markdown or prints the escaped HTML in a script-disabled frame. Save as PDF uses the browser print facility.
+- PA19 rejects `include_raw_payload`, `include_observer_only_telemetry` and `perspective_kind: OBSERVER` with `403 POLICY_DENIED` and a recovery hint. Connected rehearsal contexts currently authorize only `TEAM` with `synthetic-team-visible` visibility. No access upgrade follows from a request flag.
+- PA37 uses the TEAM monitor projection, then selects status fields only. Observer telemetry, raw evidence, internal identifiers from the source, free-form monitor summaries and derived objective deadlines are excluded. Embedded scouting assumptions are withheld together when their individual visibility cannot be established. Coach-authored notes are included as text. Check those notes for sensitive content before sharing.
+- `include_monitor` defaults to true. Optional nonnegative integer `as_of_seconds` applies only to the monitor. The default follows the replay cursor or review boundary. Invalid values return 422. The export separately labels the current workspace state, plan lifecycle, active series version, decision receipts and confirmed results. An earlier monitor cutoff does not rewind the workspace. `include_correction` defaults to false. When enabled, corrections disclosed by the monitor cutoff appear in a separate addendum. Omitting the monitor also omits its cutoff and addendum.
+
+Verification uses `tests/backend/test_phase_a1_research_and_export.py` and `node scripts/check_phase_a1_ui.mjs` after the frontend build. These checks exercise technical behavior on synthetic workspaces. Coach effectiveness and causal benefit remain unmeasured.

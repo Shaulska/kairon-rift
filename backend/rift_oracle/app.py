@@ -55,6 +55,10 @@ from .http_models import (
     WorkspaceCommand,
     WorkspaceSnapshot,
 )
+from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
+from .export_service import export_brief
+from .research_lab import research_runs
+from .research_lab_models import ResearchRunsResponse
 from .ops_runner import OpsRunner, default_unconfigured_ops_health
 from .plan_monitor import PlanMonitorService
 from .retrospective import observer_routes
@@ -317,6 +321,19 @@ def create_app(
     async def read_delayed_series(request: Request):
         authenticator.require_principal(request)
         return series_observer.view()
+
+    @app.get("/v1/research/runs", response_model=ResearchRunsResponse)
+    def read_research_runs(request: Request):
+        principal = authenticator.require_principal(request)
+        require_operation(principal, "workspace.read")
+        return research_runs(app.state.ops_runner)
+
+    @app.post("/v1/workspaces/{workspace_id}/export", response_model=WorkspaceExportResponse)
+    def export_workspace(workspace_id: str, body: WorkspaceExportRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        require_operation(principal, "workspace.read")
+        state = store.read_state(workspace_id, principal=principal)
+        return export_brief(state, body, plan_monitor)
 
     @app.get("/v1/ops/health", response_model=OpsHealthResponse)
     def read_ops_health(request: Request):

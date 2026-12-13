@@ -3771,6 +3771,125 @@
       "title": "ModelGateCheck",
       "type": "object"
     },
+    "ModelPromotionDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "active_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Version"
+        },
+        "candidate_version": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Candidate Version",
+          "type": "string"
+        },
+        "decided_at_utc": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Decided At Utc",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "ADMITTED",
+            "BLOCKED",
+            "ROLLED_BACK"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "decision_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "diagnostic_artifact_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Diagnostic Artifact Id",
+          "type": "string"
+        },
+        "failed_gates": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Failed Gates",
+          "type": "array"
+        },
+        "fallback_mode": {
+          "enum": [
+            "PRIOR_ADMITTED_VERSION",
+            "DESCRIPTIVE_PLAN_ONLY"
+          ],
+          "title": "Fallback Mode",
+          "type": "string"
+        },
+        "gate_results": {
+          "items": {
+            "$ref": "#/$defs/ModelGateCheck"
+          },
+          "title": "Gate Results",
+          "type": "array"
+        },
+        "model_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "resulting_status": {
+          "enum": [
+            "PROPOSED",
+            "EXPERIMENTAL",
+            "VALIDATED_FOR_SPECIFIC_USE",
+            "RETIRED"
+          ],
+          "title": "Resulting Status",
+          "type": "string"
+        },
+        "serving_admission": {
+          "enum": [
+            "ADMITTED_FOR_DOMAIN",
+            "MODEL_NOT_ADMITTED"
+          ],
+          "title": "Serving Admission",
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "model_id",
+        "candidate_version",
+        "decision",
+        "resulting_status",
+        "fallback_mode",
+        "serving_admission",
+        "diagnostic_artifact_id",
+        "decided_at_utc",
+        "reason"
+      ],
+      "title": "ModelPromotionDecision",
+      "type": "object"
+    },
     "ModelRegistryEntry": {
       "additionalProperties": false,
       "properties": {
@@ -7840,6 +7959,203 @@
       "title": "ReplayWindow",
       "type": "object"
     },
+    "ResearchGate": {
+      "additionalProperties": false,
+      "properties": {
+        "gate_id": {
+          "enum": [
+            "G0",
+            "G1",
+            "G2",
+            "G3",
+            "G4",
+            "G5",
+            "G6",
+            "G7",
+            "G8"
+          ],
+          "title": "Gate Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "OPEN",
+            "PASS_OFFLINE",
+            "FAIL_OFFLINE",
+            "NOT_REPORTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gate_id",
+        "name",
+        "status"
+      ],
+      "title": "ResearchGate",
+      "type": "object"
+    },
+    "ResearchRun": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline_comparison": {
+          "title": "Baseline Comparison",
+          "type": "string"
+        },
+        "calibration_summary": {
+          "title": "Calibration Summary",
+          "type": "string"
+        },
+        "coverage_summary": {
+          "title": "Coverage Summary",
+          "type": "string"
+        },
+        "dataset_scope": {
+          "title": "Dataset Scope",
+          "type": "string"
+        },
+        "feature_summary": {
+          "title": "Feature Summary",
+          "type": "string"
+        },
+        "gate_results": {
+          "items": {
+            "$ref": "#/$defs/ResearchGate"
+          },
+          "title": "Gate Results",
+          "type": "array"
+        },
+        "lifecycle_status": {
+          "enum": [
+            "PROPOSED",
+            "EXPERIMENTAL",
+            "VALIDATED_FOR_SPECIFIC_USE",
+            "RETIRED"
+          ],
+          "title": "Lifecycle Status",
+          "type": "string"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "model_id": {
+          "title": "Model Id",
+          "type": "string"
+        },
+        "protocol_id": {
+          "title": "Protocol Id",
+          "type": "string"
+        },
+        "rejection_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rejection Reason"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "serving_admission": {
+          "enum": [
+            "MODEL_NOT_ADMITTED",
+            "M08_MODEL_NOT_ADMITTED",
+            "ADMITTED_FOR_DOMAIN"
+          ],
+          "title": "Serving Admission",
+          "type": "string"
+        },
+        "source_audit_doc": {
+          "title": "Source Audit Doc",
+          "type": "string"
+        },
+        "split_description": {
+          "title": "Split Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "protocol_id",
+        "model_id",
+        "lifecycle_status",
+        "serving_admission",
+        "dataset_scope",
+        "split_description",
+        "feature_summary",
+        "baseline_comparison",
+        "calibration_summary",
+        "coverage_summary",
+        "gate_results",
+        "limitations",
+        "source_audit_doc",
+        "rejection_reason"
+      ],
+      "title": "ResearchRun",
+      "type": "object"
+    },
+    "ResearchRunsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "promotion_decisions": {
+          "items": {
+            "$ref": "#/$defs/ModelPromotionDecision"
+          },
+          "title": "Promotion Decisions",
+          "type": "array"
+        },
+        "registry_models": {
+          "items": {
+            "$ref": "#/$defs/ModelRegistryEntry"
+          },
+          "title": "Registry Models",
+          "type": "array"
+        },
+        "registry_status": {
+          "enum": [
+            "CONFIGURED",
+            "UNCONFIGURED"
+          ],
+          "title": "Registry Status",
+          "type": "string"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/$defs/ResearchRun"
+          },
+          "title": "Runs",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runs",
+        "registry_status",
+        "registry_models",
+        "promotion_decisions"
+      ],
+      "title": "ResearchRunsResponse",
+      "type": "object"
+    },
     "RetrospectiveFrame": {
       "additionalProperties": false,
       "properties": {
@@ -10294,6 +10610,124 @@
       "title": "WorkspaceCommand",
       "type": "object"
     },
+    "WorkspaceExportRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_seconds": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "As Of Seconds"
+        },
+        "format": {
+          "enum": [
+            "MARKDOWN",
+            "PRINT_HTML"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "include_correction": {
+          "default": false,
+          "title": "Include Correction",
+          "type": "boolean"
+        },
+        "include_monitor": {
+          "default": true,
+          "title": "Include Monitor",
+          "type": "boolean"
+        },
+        "include_observer_only_telemetry": {
+          "default": false,
+          "title": "Include Observer Only Telemetry",
+          "type": "boolean"
+        },
+        "include_raw_payload": {
+          "default": false,
+          "title": "Include Raw Payload",
+          "type": "boolean"
+        },
+        "perspective_kind": {
+          "default": "TEAM",
+          "enum": [
+            "TEAM",
+            "OBSERVER"
+          ],
+          "title": "Perspective Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "PLAN",
+            "DECISION_REVIEW",
+            "FULL_BRIEF"
+          ],
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "scope"
+      ],
+      "title": "WorkspaceExportRequest",
+      "type": "object"
+    },
+    "WorkspaceExportResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "context_hash": {
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "export_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Export Id",
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "MARKDOWN",
+            "PRINT_HTML"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "export_id",
+        "context_hash",
+        "format",
+        "content"
+      ],
+      "title": "WorkspaceExportResponse",
+      "type": "object"
+    },
     "WorkspaceSnapshot": {
       "additionalProperties": false,
       "properties": {
@@ -10598,6 +11032,15 @@
     },
     {
       "$ref": "#/$defs/OpsHealthResponse"
+    },
+    {
+      "$ref": "#/$defs/ResearchRunsResponse"
+    },
+    {
+      "$ref": "#/$defs/WorkspaceExportRequest"
+    },
+    {
+      "$ref": "#/$defs/WorkspaceExportResponse"
     }
   ],
   "title": "RiftOracleHttpContract"

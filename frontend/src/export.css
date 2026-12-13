@@ -1,0 +1,27 @@
+.brief-dialog {
+  padding: 20px;
+  width: min(800px, calc(100% - 24px));
+  max-width: none;
+  max-height: 92dvh;
+  background: var(--ro-surface);
+  color: var(--ro-text);
+  border: 1px solid var(--ro-control);
+  border-radius: var(--ro-radius-panel);
+  overflow-wrap: anywhere;
+}
+.brief-dialog::backdrop { background: color-mix(in srgb, var(--ro-color-ink) 60%, transparent); }
+.brief-dialog form, .brief-preview { display: grid; gap: 12px; margin-block: 16px; }
+.brief-dialog form > button, .brief-preview button { justify-self: start; }
+.brief-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr)); align-items: center; gap: 12px; }
+.brief-options label { min-width: 0; }
+.brief-options .brief-control { display: block; width: 100%; margin-top: 4px; }
+.brief-preview iframe, .brief-preview pre {
+  width: 100%; min-width: 0; height: 44dvh; border: 1px solid var(--ro-border); border-radius: var(--ro-radius-control);
+}
+.brief-preview pre {
+  margin: 0; overflow: auto; white-space: pre-wrap; padding: 12px;
+  font: 400 14px/1.5 var(--ro-font-mono); background: var(--ro-background);
+}
+@media (max-width: 520px) {
+  .brief-dialog { padding: 12px; }
+}
