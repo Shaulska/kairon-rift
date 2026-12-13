@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import type { PatchRegimesResponse } from "../../contracts/generated/http";
-import { api, ApiError } from "./api";
+import type { CatalogChampion, KbChampion, KbChampionsResponse, KbRelation, KbStructural, PatchRegimesResponse } from "../../contracts/generated/http";
+import { ChampionPortrait } from "./Champion";
+import "./kb.css";
+import { api, ApiError, kbApi } from "./api";
 import { Button } from "./WorkspaceUi";
 import { PatchReference } from "./PatchReference";
 import { SeriesPlanning } from "./SeriesPlanning";
@@ -57,6 +59,7 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
         </details>}
       </>}
     </section>
+    <KnowledgeBase onAuthError={onAuthError} />
     <SeriesPlanning state={state} nameFor={nameFor} championFor={championFor} />
     <section className="panel evidence-stack" aria-label="Patch reference">
       <p className="section-kicker">Separate reference · Applicability unknown</p>
@@ -65,5 +68,185 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
       <PatchReference />
       <p className="body-muted">Season launches such as 27.01 open a new era when registered, unless an operator overrides the classification.</p>
     </section>
+  </>;
+}
+
+type AuthError = (error: unknown) => void;
+
+function useKb<T>(load: (signal: AbortSignal, filters: string, id: string) => Promise<T>,
+                  onAuthError: AuthError, filters = "", id = "") {
+  const [data, setData] = useState<T>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal, filters, id)
+      .then(value => { if (!controller.signal.aborted) setData(value); })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ApiError && error.status === 401) onAuthError(error);
+        else setFailed(true);
+      });
+    return () => controller.abort();
+  }, [load, onAuthError, filters, id, attempt]);
+  const pending = failed ? <div role="alert">Could not load local evidence.{" "}
+    <Button variant="secondary" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry</Button>
+  </div> : <p role="status">Loading local evidence…</p>;
+  return { data, pending };
+}
+
+function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
+  const { data, pending } = useKb(kbApi.status, onAuthError);
+  const { data: catalog } = useKb(kbApi.catalog, onAuthError);
+  const [league, setLeague] = useState("ALL_TIER1");
+  const [role, setRole] = useState("ALL");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const filters = new URLSearchParams({ league, role });
+  if (from) filters.set("from_patch", from);
+  if (to) filters.set("to_patch", to);
+  const patches = data?.available_patches ?? [];
+  const start = from || data?.active_reset_patch;
+  const number = (patch: string) => {
+    const [major, minor] = patch.split(".").map(Number);
+    return major * 100 + minor;
+  };
+  const invalid = start && to && number(start) > number(to);
+  return <section className="panel evidence-stack kb" aria-label="Tier-1 Pro Knowledge Base">
+    <h2>Tier-1 Pro Knowledge Base</h2>
+    {!data ? pending : !data.configured ? <p>Local Tier-1 Knowledge Base not configured</p> : <>
+      {data.synthetic && <strong className="kb-tag">Synthetic fixture · Fictional matches and profiles</strong>}
+      <p>Compare picks and pairings for preparation or review. Descriptive records only. No live stage use.</p>
+      <div className="kb-line">
+        <strong className="kb-tag">{data.cohort_exclusion_policy}</strong>
+        <strong>{data.admitted_leagues.join(" · ")}</strong>
+        <span className="kb-code">{data.excluded_scope}</span>
+      </div>
+      <div className="kb-filters">
+        <label>League cohort<select value={league} onChange={e => setLeague(e.target.value)}>
+          {["ALL_TIER1", ...data.admitted_leagues].map(l => <option key={l}>{l}</option>)}
+        </select></label>
+        <label>From patch<select value={from} onChange={e => setFrom(e.target.value)}>
+          <option value="">{data.active_reset_patch ? data.active_reset_patch + " · reset" : "Earliest"}</option>
+          {patches.filter(p => p !== data.active_reset_patch).map(p => <option key={p}>{p}</option>)}
+        </select></label>
+        <label>To patch<select value={to} onChange={e => setTo(e.target.value)}>
+          <option value="">Latest</option>
+          {patches.map(p => <option key={p}>{p}</option>)}
+        </select></label>
+        <label>Role<select value={role} onChange={e => setRole(e.target.value)}>
+          {["ALL", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"].map(r => <option key={r}>{r}</option>)}
+        </select></label>
+      </div>
+      {invalid ? <p role="alert">Choose an end patch on or after the start patch.</p> :
+        <KbResults generation={data.sqlite_sha256} reset={data.active_reset_patch} catalog={catalog?.champions}
+          key={filters.toString()} filters={filters.toString()} onAuthError={onAuthError} />}
+    </>}
+  </section>;
+}
+
+function percent(value: number) {
+  return (100 * value).toFixed(1) + "%";
+}
+
+function RecordLine({ row }: { row: KbRelation | KbChampion }) {
+  return <div className="kb-line kb-record">
+    <b>Wins / games · {row.wins} / {row.games}</b>
+    {row.shrunk_win_rate !== null && row.wilson_95 ?
+      <span>Shrunk {percent(row.shrunk_win_rate)} · Wilson 95% CI {row.wilson_95.map(percent).join("–")}</span>
+      : <span>No measured rate</span>}
+    {row.sparse_support && <span className="kb-sparse">SPARSE_SUPPORT</span>}
+    {row.lane_delta_15m_avg !== null && <span>Gold Δ at 15m {row.lane_delta_15m_avg.toFixed(1)} (n = {row.lane_delta_15m_n})</span>}
+  </div>;
+}
+
+function Structure({ profile: p }: { profile: KbStructural }) {
+  return <p className="kb-structure">
+    <strong>{p.tags.join(" · ")}</strong> · {p.range_band} range · {p.waveclear_band} waveclear · {p.scaling_profile} scaling
+    <br />AD/AP proxy {p.damage_ad_pct}/{p.damage_ap_pct} · Engage {p.engage_score.toFixed(2)} · Peel {p.disengage_score.toFixed(2)} · Data Dragon {p.ddragon_build}
+  </p>;
+}
+
+type ResultsProps = { filters: string; onAuthError: AuthError };
+
+function Pairings({ id, filters, onAuthError, source }: ResultsProps & { id: string; source: KbChampionsResponse }) {
+  const { data, pending } = useKb(kbApi.relations, onAuthError, filters + "&limit=6", id);
+  if (!data) return pending;
+  if (data.sqlite_sha256 !== source.sqlite_sha256 || data.horizon.active_reset_patch !== source.horizon.active_reset_patch)
+    return <p role="alert">The store or patch regime changed. Reopen Meta &amp; patches to refresh.</p>;
+  return <div className="kb-pairs">
+    {(["synergies", "matchups"] as const).map(kind => <div key={kind}>
+      <h3>{kind === "synergies" ? "Synergies" : "Matchups"} · {id}</h3>
+      <p>Up to six pairs by games played. Wins refer to {id}.</p>
+      {!data[kind].length && <p>No observed pairs.</p>}
+      {data[kind].map(r => <div className="kb-pair" key={r.champion_id + r.role}>
+        <strong>{r.champion_id} · {r.role}</strong>
+        <RecordLine row={r} />
+      </div>)}
+    </div>)}
+  </div>;
+}
+
+function KbResults({ filters, onAuthError, generation, reset, catalog }: ResultsProps & {
+  generation: string | null; reset: string | null; catalog?: CatalogChampion[];
+}) {
+  const { data, pending } = useKb(kbApi.champions, onAuthError, filters);
+
+  const [expanded, setExpanded] = useState("");
+  const [search, setSearch] = useState("");
+  if (!data) return pending;
+  const h = data.horizon;
+  if (data.sqlite_sha256 !== generation || h.active_reset_patch !== reset)
+    return <p role="alert">Evidence changed. Reopen Meta &amp; patches to refresh the patch list.</p>;
+  const art = new Map<string, CatalogChampion>(catalog?.map(c => [c.id, c]));
+  const quarantine = Object.entries(data.quarantine_summary);
+  const visible = data.champions.filter(({ champion_id: id }) =>
+    (id + " " + (art.get(id)?.name ?? "")).toLowerCase().includes(search.trim().toLowerCase()));
+  return <>
+    <p role="status"><strong>{data.total_matches} stage {data.total_matches === 1 ? "match" : "matches"}</strong>
+      {Object.entries(data.league_counts).map(([league, n]) => <span key={league}> · {league} {n}</span>)}
+      {h.pre_reset_excluded_matches > 0 && <> · {h.pre_reset_excluded_matches} archival excluded</>}
+    </p>
+    {h.warnings.length > 0 && <div className="kb-warning">
+      {h.crosses_regime_reset_boundary && <p>Across reset {h.active_reset_patch} · {h.pre_reset_matches} pre-reset · {h.active_era_matches} active-era. Compare eras separately before relying on pooled rates.</p>}
+      {h.warnings.includes("NEW_REGIME_INSUFFICIENT_PRO_SAMPLE") &&
+        <p>Active era n = 0. No stage evidence for this selection after the reset.</p>}
+      {h.pre_reset_matches > 0 && !h.crosses_regime_reset_boundary &&
+        <p>Archival only · {h.pre_reset_matches} matches before reset {h.active_reset_patch}.</p>}
+      <span className="kb-code">{h.warnings.join(" · ")}</span>
+    </div>}
+    <details>
+      <summary>Store quarantine · {quarantine.reduce((n, [, value]) => n + value, 0)} records · Evidence &amp; coverage</summary>
+      {quarantine.map(([reason, n]) => <p key={reason}>{reason} · {n}</p>)}
+      <p>{data.evidence_basis} · Rates shrink toward 50% with weight 10. Fewer than five games means sparse support.
+        Blind counts use known draft prefixes only. Bans cover all roles. Presence counts observed picks and bans and can understate pressure when bans are missing. Missing lane gold is unknown.</p>
+      <p>Structural scores are tag and stat heuristics. Portraits use the local cosmetic catalog.
+        This independent snapshot has no saved replay cutoff.</p>
+      <p className="kb-code">SQLite SHA-256 · {data.sqlite_sha256}</p>
+    </details>
+    <p className="kb-code">Match licenses · {data.license_tags.join(" · ") || "No matches in scope"}
+      {data.license_tags.includes("CC_BY_SA_3_0") && " · Leaguepedia contributors (adapted)"}</p>
+    {!data.total_matches && <p><strong>Structural profiles only</strong> · Data Dragon proxies across roles. No role or win-rate inference.</p>}
+    {data.champions.length > 0 && <label>Find champion<input type="search" value={search}
+      onChange={e => { setSearch(e.target.value); setExpanded(""); }} /></label>}
+    {!visible.length && <p>No champions match these filters.</p>}
+    {visible.map(row => {
+      const id = row.champion_id;
+      const champion = art.get(id);
+      const open = expanded === id;
+      return <article className="kb-entry" key={id}>
+        <div className="kb-line">
+          <ChampionPortrait name={champion?.name ?? id} imagePath={champion?.image_url} compact fallbackLabel="No local portrait" />
+          <h3>{champion?.name ?? id}</h3>
+          {row.presence_rate !== null && <span>Picks {row.games} · Bans {row.bans} · {percent(row.presence_rate)} presence
+            {" · "}{row.blind_picks} blind / {row.blind_picks + row.response_picks} known</span>}
+          {row.games > 0 && <button className="button button-secondary" aria-expanded={open}
+            onClick={() => setExpanded(open ? "" : id)}>{open ? "Hide" : "Show"} pairs · {id}</button>}
+        </div>
+        <RecordLine row={row} />
+        {(!data.total_matches || open) && row.structural_profile && <Structure profile={row.structural_profile} />}
+        {open && <Pairings id={id} source={data} filters={filters} onAuthError={onAuthError} />}
+      </article>;
+    })}
   </>;
 }

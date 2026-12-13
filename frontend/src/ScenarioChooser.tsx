@@ -1,9 +1,13 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import type { AuthStatusResponse, EmailRegisterRequest } from "../../contracts/generated/http";
 import { Icon } from "./Icons";
 import { Button } from "./WorkspaceUi";
 
+export type SignIn = string | { action: "register" | "login"; body: EmailRegisterRequest };
+
 export function StaffSignIn({
+  auth,
   busy,
   error,
   requestedWorkspace,
@@ -12,9 +16,48 @@ export function StaffSignIn({
   busy: boolean;
   error: string | null;
   requestedWorkspace: string | null;
-  onSignIn: (token: string) => Promise<void>;
+  auth: AuthStatusResponse | null;
+  onSignIn: (token: SignIn) => Promise<void>;
 }) {
   const [token, setToken] = useState("");
+  const [register, setRegister] = useState(false);
+
+  if (auth?.auth_mode === "ACCOUNTS_OIDC_EMAIL") {
+    const action = register ? "register" : "login";
+    const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
+    return (
+      <section className="panel auth-panel" aria-label="Account sign-in">
+        <h2>{register ? "Create your account" : "Sign in to Kairon Rift"}</h2>
+        <p>Prepare private blueprints and collaborate with your team.</p>
+        {error && <p role="alert">{error}</p>}
+        <form key={action} className="auth-form" onSubmit={event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const display_name = String(form.get("display_name") ?? "").trim();
+          void onSignIn({ action, body: {
+            email: String(form.get("email")), password: String(form.get("password")),
+            ...(display_name ? { display_name } : {}),
+          } });
+        }}>
+          {register && <label className="planning-field">Display name
+            <input name="display_name" maxLength={120} autoComplete="nickname" /></label>}
+          <label className="planning-field">Email
+            <input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+          <label className="planning-field">Password
+            <input name="password" type="password" minLength={12} maxLength={128} required
+              autoComplete={register ? "new-password" : "current-password"} aria-describedby="password-length" /></label>
+          <small id="password-length">Use 12–128 characters.</small>
+          <Button type="submit" disabled={busy}>{register ? "Create account" : "Sign in"}</Button>
+        </form>
+        {auth.google_oidc_enabled && <Button disabled={busy} variant="secondary"
+          onClick={() => window.location.assign("/v1/auth/oidc/google/start?redirect=true&return_to=" + returnTo)}>
+          Continue with Google
+        </Button>}
+        {auth.email_registration_enabled && <Button disabled={busy} variant="ghost"
+          onClick={() => setRegister(!register)}>{register ? "Back to sign in" : "Register"}</Button>}
+      </section>
+    );
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

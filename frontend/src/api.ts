@@ -1,4 +1,9 @@
 import type {
+  SoloqSignalsResponse, ScrimListResponse, ScrimImportRequest, ScrimDeleteResponse, ScrimMetadata,
+  DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
+  RosterComfortOverrides, RosterComfortOverrideView,
+  CatalogView, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse,
+  BlueprintListResponse, PlaybookBlueprintView, SendToWorkspaceResponse, EmailRegisterRequest,
   AuthStatusResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
   StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
   ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
@@ -23,13 +28,15 @@ async function requestData(
   path: string,
   body?: Record<string, unknown>,
   signal?: AbortSignal,
+  headers?: Record<string, string>,
+  method = body ? "POST" : "GET",
 ) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 20000);
   try {
     const response = await fetch(path, {
-      method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json" },
+      method,
+      headers: { "Content-Type": "application/json", ...headers },
       body: body ? JSON.stringify(body) : undefined,
       credentials: "same-origin",
       signal: signal
@@ -100,9 +107,58 @@ export const authApi = {
     requestData("/v1/auth/me", undefined, signal),
   signIn: (token: string): Promise<AuthStatusResponse> =>
     requestData("/v1/auth/session", { token }),
+  email: (action: "login" | "register", body: EmailRegisterRequest): Promise<AuthStatusResponse> =>
+    requestData("/v1/auth/" + action, { ...body }),
+  switchTeam: (team_id: string | null): Promise<AuthStatusResponse> =>
+    requestData("/v1/auth/team-switch", { team_id }),
   signOut: (): Promise<AuthStatusResponse> =>
     requestData("/v1/auth/logout", {}),
 };
+
+const booksPath = "/v1/playbooks/blueprints";
+function actorHeaders(auth: AuthStatusResponse) {
+  return {
+    "X-Playbook-Actor": auth.principal?.actor_id ?? "",
+    "X-Playbook-Team": auth.principal?.team_id ?? "",
+  };
+}
+
+export const soloqApi = {
+  signals: (query: string, signal: AbortSignal): Promise<SoloqSignalsResponse> =>
+    requestData("/v1/soloq/signals?" + query, undefined, signal),
+};
+
+export const scrimsApi = {
+  list: (auth: AuthStatusResponse, query: string, signal: AbortSignal): Promise<ScrimListResponse> =>
+    requestData("/v1/scrims?" + query, undefined, signal, actorHeaders(auth)),
+  import: (auth: AuthStatusResponse, body: ScrimImportRequest, signal: AbortSignal): Promise<ScrimMetadata> =>
+    requestData("/v1/scrims/import", { ...body }, signal, actorHeaders(auth)),
+  remove: (auth: AuthStatusResponse, id: string, signal: AbortSignal): Promise<ScrimDeleteResponse> =>
+    requestData("/v1/scrims/" + encodeURIComponent(id), undefined, signal, actorHeaders(auth), "DELETE"),
+};
+
+export function draftForgeApi(auth: AuthStatusResponse) {
+  const headers = actorHeaders(auth);
+  const path = "/v1/draft-forge/roster-overrides";
+  return {
+    evaluate: (body: DraftForgeEvaluateRequest, signal: AbortSignal): Promise<DraftForgeEvaluateResponse> =>
+      requestData("/v1/draft-forge/evaluate", { ...body }, signal, headers),
+    list: (signal: AbortSignal): Promise<RosterComfortOverrides> => requestData(path, undefined, signal, headers),
+    save: (body: RosterComfortOverrideRequest, signal: AbortSignal): Promise<RosterComfortOverrideView> =>
+      requestData(path, { ...body }, signal, headers),
+    remove: (id: string, signal: AbortSignal): Promise<RosterComfortOverrideView> =>
+      requestData(path + "/" + encodeURIComponent(id), undefined, signal, headers, "DELETE"),
+  };
+}
+
+export function playbookApi(auth: AuthStatusResponse) {
+  const headers = actorHeaders(auth);
+  return {
+    list: (signal: AbortSignal): Promise<BlueprintListResponse> => requestData(booksPath, undefined, signal, headers),
+    save: (path: string, body: Record<string, unknown>, signal: AbortSignal):
+      Promise<PlaybookBlueprintView | SendToWorkspaceResponse> => requestData(booksPath + path, body, signal, headers),
+  };
+}
 
 const replayPath = "/v1/retrospective/replay";
 export const replayApi = {
@@ -245,4 +301,15 @@ export const api = {
         502,
       );
   },
+};
+
+export const kbApi = {
+  status: (signal: AbortSignal): Promise<KbStatusResponse> =>
+    requestData("/v1/kb/status", undefined, signal),
+  catalog: (signal: AbortSignal): Promise<CatalogView> =>
+    requestData("/v1/catalog/champions", undefined, signal),
+  champions: (signal: AbortSignal, filters: string): Promise<KbChampionsResponse> =>
+    requestData(`/v1/kb/champions?${filters}`, undefined, signal),
+  relations: (signal: AbortSignal, filters: string, id: string): Promise<KbChampionRelationsResponse> =>
+    requestData(`/v1/kb/champions/${encodeURIComponent(id)}/relations?${filters}`, undefined, signal),
 };

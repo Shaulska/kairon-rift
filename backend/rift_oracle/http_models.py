@@ -11,10 +11,23 @@ from rift_contracts.models import (
 )
 
 from .assessment_models import AssessmentOperation, AssessmentView, RevisionComparison
+from .draft_forge_models import (
+    DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
+    RosterComfortOverrides, RosterComfortOverrideView,
+)
 from .draft_range_models import DraftRangeResponse
 from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
 from .research_lab_models import ResearchRunsResponse
+from .scrim_models import ScrimImportRequest, ScrimListResponse, ScrimMetadata, ScrimDeleteResponse
+from .soloq_models import SoloqSignalsResponse
+from .kb_models import KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse
 from .ops_models import OpsHealthResponse, PatchRegimesResponse
+from .playbook_models import (
+    BlueprintListResponse, BlueprintVersion, CreateBlueprintRequest, EmailLoginRequest,
+    EmailRegisterRequest, ForkBlueprintRequest, OidcStartResponse, PlaybookBlueprintView,
+    PublishBlueprintRequest, SendToWorkspaceRequest, TeamMembershipView, TeamSwitchRequest,
+    UpdateBlueprintRequest,
+)
 from .patch_crosswalk import PatchLookup
 from .plan_monitor_models import (
     MonitorWindowDetailResponse,
@@ -440,7 +453,7 @@ class DelayedSeriesView(Contract):
 
 
 StaffRole = Literal["COACH", "ANALYST", "VIEWER"]
-AuthMode = Literal["LOCAL_LOOPBACK", "SHARED_STAFF"]
+AuthMode = Literal["LOCAL_LOOPBACK", "SHARED_STAFF", "ACCOUNTS_OIDC_EMAIL"]
 
 
 class StaffPrincipalView(Contract):
@@ -460,6 +473,16 @@ class AuthStatusResponse(Contract):
     authenticated: bool = Field(strict=True)
     principal: StaffPrincipalView | None
     allowed_operations: list[str]
+    user_id: Identifier | None = None
+    email: str | None = None
+    memberships: list[TeamMembershipView] = Field(default_factory=list)
+    google_oidc_enabled: bool = False
+    email_registration_enabled: bool = False
+
+
+class SendToWorkspaceResponse(Contract):
+    blueprint: PlaybookBlueprintView
+    workspace: WorkspaceSnapshot
 
 
 HTTP_CONTRACTS = {model.__name__: model for model in (
@@ -469,7 +492,14 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     StartTimedReplay, ControlTimedReplay, TimedReplayView,
     AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
     PlanMonitorResponse, MonitorWindowDetailResponse, ReviewAdaptationView,
-    AuthSessionRequest, AuthStatusResponse,
+    AuthSessionRequest, AuthStatusResponse, EmailLoginRequest, EmailRegisterRequest, TeamSwitchRequest,
+    OidcStartResponse, BlueprintListResponse, PlaybookBlueprintView, CreateBlueprintRequest,
+    UpdateBlueprintRequest, BlueprintVersion, ForkBlueprintRequest, PublishBlueprintRequest,
+    SendToWorkspaceRequest, SendToWorkspaceResponse,
     AgentAskRequest, AgentAnswerResponse,
+    DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
+    RosterComfortOverrides, RosterComfortOverrideView,
+    KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse,
+    SoloqSignalsResponse, ScrimImportRequest, ScrimListResponse, ScrimMetadata, ScrimDeleteResponse,
     OpsHealthResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
 )}

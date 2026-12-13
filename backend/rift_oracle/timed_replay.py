@@ -225,7 +225,7 @@ class ReplayObserver:
         router = APIRouter(prefix="/v1/retrospective/replay")
 
         def team_key(principal: StaffPrincipal) -> str | None:
-            return principal.team_id if principal.auth_mode == "SHARED_STAFF" else None
+            return principal.team_id if principal.auth_mode != "LOCAL_LOOPBACK" else None
 
         @router.post("", status_code=201, response_model=TimedReplayView)
         def start(body: StartTimedReplay, request: Request):

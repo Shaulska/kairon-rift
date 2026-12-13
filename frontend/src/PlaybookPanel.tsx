@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type {
+  AuthStatusResponse, BlueprintSlot, LeagueCohort, PlaybookBlueprintView as Blueprint, WorkspaceSnapshot,
+} from "../../contracts/generated/http";
+import { ApiError, playbookApi } from "./api";
+import { Badge, Button, words } from "./WorkspaceUi";
+import "./playbook.css";
+
+const roles: BlueprintSlot["role"][] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
+const leagues: LeagueCohort[] = ["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"];
+type Scope = Blueprint["scope"];
+
+function Editor({ record, state, save, cancel, busy }: {
+  record?: Blueprint;
+  state: WorkspaceSnapshot | null;
+  save: (fields: Record<string, unknown>) => void;
+  cancel: () => void;
+  busy: boolean;
+}) {
+  const slots = record?.ally_slots ?? [];
+  const order = [...new Set([...slots.map(slot => slot.role), ...roles])];
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const value = (key: string) => String(data.get(key) ?? "").trim();
+    const ally_slots = order.filter(role => value(role)).map(role => ({
+      role, champion_id: value(role), note: slots.find(slot => slot.role === role)?.note ?? "",
+    }));
+    save({ title: value("title"), patch_id: value("patch"), from_patch: value("from") || null,
+      league_cohort: value("league"), win_condition: value("win"), fallback_plan: value("fallback"), ally_slots });
+  }
+  return (
+    <form className="panel planning-panel" onSubmit={submit}>
+      <h2>{record ? "Edit blueprint" : "New blueprint"}</h2>
+      <div className="book-fields">
+        <label className="planning-field">Title
+          <input name="title" required autoFocus maxLength={160} defaultValue={record?.title} /></label>
+        <label className="planning-field">League cohort
+          <select name="league" defaultValue={record?.league_cohort}>
+            {leagues.map(league => <option key={league}>{league}</option>)}
+          </select></label>
+        <label className="planning-field">Patch ID
+          <input name="patch" required maxLength={160} defaultValue={record?.patch_id ?? state?.context.patch_id ?? ""} /></label>
+        <label className="planning-field">From patch
+          <input name="from" maxLength={160} defaultValue={record?.from_patch ?? ""} /></label>
+      </div>
+      <h3>Ally picks</h3>
+      <p>Enter champion IDs. The first two filled slots become the required and flexible picks for comparison.</p>
+      <datalist id="series-pool">{state?.draft.pool.map(pick =>
+        <option key={pick.champion_id} value={pick.champion_id}>{pick.name}</option>)}</datalist>
+      <div className="book-slots">{order.map(role =>
+        <label key={role} className="planning-field">{words(role)}
+          <input name={role} list="series-pool" maxLength={160}
+            defaultValue={slots.find(slot => slot.role === role)?.champion_id} />
+        </label>)}</div>
+      <div className="plan-fields">
+        <label className="planning-field">Win condition
+          <textarea name="win" required maxLength={400} defaultValue={record?.win_condition} /></label>
+        <label className="planning-field">Fallback plan
+          <textarea name="fallback" required maxLength={400} defaultValue={record?.fallback_plan} /></label>
+      </div>
+      <div className="book-row">
+        <Button type="submit" disabled={busy}>{record ? "Save changes" : "Create blueprint"}</Button>
+        <Button variant="secondary" disabled={busy} onClick={cancel}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
+export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: {
+  auth: AuthStatusResponse;
+  state: WorkspaceSnapshot | null;
+  disabled?: boolean;
+  onAuthError: (error: unknown) => void;
+  onReview: (state: WorkspaceSnapshot) => void;
+}) {
+  const [scope, setScope] = useState<Scope>("PERSONAL");
+  const [records, setRecords] = useState<Blueprint[]>([]);
+  const [editing, setEditing] = useState<Blueprint | "new" | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+  const pending = useRef<AbortController | null>(null);
+  const busy = loading || Boolean(disabled);
+  const coach = auth.principal?.role === "COACH";
+  const team = auth.auth_mode === "LOCAL_LOOPBACK" ? "local-team" : auth.principal?.team_id;
+  const write = Boolean(team && (coach || auth.principal?.role === "ANALYST"));
+  const personal = scope === "PERSONAL";
+  const visible = records.filter(item => item.scope === scope);
+
+  function failure(reason: unknown) {
+    if (reason instanceof ApiError && (reason.status === 401 || reason.code === "FORBIDDEN_TEAM")) {
+      setRecords([]);
+      onAuthError(reason);
+    } else {
+      setError(reason instanceof Error ? reason.message : "Could not confirm this change.");
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    playbookApi(auth).list(controller.signal).then(data => {
+      if (!controller.signal.aborted) setRecords(data.blueprints);
+    }).catch(reason => {
+      if (!controller.signal.aborted) failure(reason);
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => { controller.abort(); pending.current?.abort(); };
+  }, [refresh, auth, onAuthError]);
+
+  async function submit(item?: Blueprint, action?: string, fields: Record<string, unknown> = {}) {
+    if (pending.current || busy) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setLoading(true);
+    setError("");
+    try {
+      const path = item ? "/" + encodeURIComponent(item.blueprint_id) + "/" + action : "";
+      const result = await playbookApi(auth).save(path,
+        item ? { expected_version: item.version, ...fields } : { scope, ...fields }, controller.signal);
+      if (controller.signal.aborted) return;
+      if ("workspace" in result) {
+        onReview(result.workspace);
+        return;
+      }
+      setRecords(previous => [result, ...previous.filter(row => row.blueprint_id !== result.blueprint_id)]);
+      setScope(result.scope);
+      setEditing(null);
+    } catch (reason) {
+      if (!controller.signal.aborted) failure(reason);
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
+
+  const record = editing && editing !== "new" ? editing : undefined;
+  return (
+    <section className="playbook planning-panel" aria-label="Playbook spaces">
+      <div className="book-row">
+        {(["PERSONAL", "TEAM"] as const).map(space =>
+          <button key={space} type="button" className="button button-secondary" aria-pressed={scope === space}
+            disabled={loading || Boolean(editing)} onClick={() => setScope(space)}>
+            {space === "PERSONAL" ? "Personal Sandbox" : "Team Playbook"}
+          </button>)}
+        {!editing && <Button variant="ghost" disabled={loading} onClick={() => setRefresh(refresh + 1)}>Reload</Button>}
+      </div>
+      <p>{personal ? "Personal Sandbox blueprints are private to your account until published."
+        : team ? "Shared with " + team + ". Only coaches can approve a blueprint or activate a plan."
+        : "Select a team to open its Playbook."}</p>
+      {!write && <p className="role-authority-hint">Publishing requires an active Coach or Analyst membership.</p>}
+      {error && <div role="alert">{error} <Button variant="secondary" onClick={() => {
+        setEditing(null); setRefresh(refresh + 1);
+      }}>Discard edits and reload</Button></div>}
+      {loading && <p role="status">Checking Playbook…</p>}
+      {editing ? <Editor record={record} state={state} busy={busy} cancel={() => setEditing(null)}
+        save={fields => void submit(record, "update", fields)} /> :
+        <>
+          <div className="book-row">
+            <h2>{personal ? "Private drafts" : "Team blueprints"}</h2>
+            {(personal || write) && <Button disabled={busy} onClick={() => setEditing("new")}>New blueprint</Button>}
+          </div>
+          {!visible.length && !loading && !error && <p>No blueprints in this space yet.</p>}
+          {visible.map(item => {
+            const slots = item.ally_slots ?? [];
+            const archived = item.status === "ARCHIVED";
+            const canEdit = !archived && (personal || coach || (write && item.status === "PROPOSED"));
+            const sendHint = !state ? "Open a series to propose a plan."
+              : state.stage !== "DRAFT" || state.draft.actions.length ? "Send before the first draft action."
+              : slots.length < 2 ? "Add two picks to compare."
+              : slots.slice(0, 2).some(slot => !state.draft.pool.some(p => p.available && p.champion_id === slot.champion_id))
+                ? "Choose two available picks from this series." : "";
+            return (
+              <article key={item.blueprint_id} className="panel planning-panel">
+                <div className="book-row"><h3>{item.title}</h3><Badge>{item.status} · v{item.version}</Badge>
+                  <Badge>By {item.author_display_name}</Badge>
+                  {item.source_blueprint_id && <Badge>Source {item.source_blueprint_id.slice(0, 8)} · v{item.source_version}</Badge>}
+                </div>
+                <p>Patch {item.patch_id}{item.from_patch && " · From " + item.from_patch} · {item.league_cohort}</p>
+                {!!slots.length && <div className="book-slots">{slots.map((slot, i) =>
+                  <div key={slot.role}><small>{words(slot.role)}{i === 0 ? " · Required" : i === 1 ? " · Flexible" : ""}</small>
+                    <strong>{state?.draft.pool.find(p => p.champion_id === slot.champion_id)?.name ?? slot.champion_id}</strong>
+                    {slot.note && <span>{slot.note}</span>}</div>)}</div>}
+                <div className="assessment-evidence">
+                  <div>Win condition<strong>{item.win_condition}</strong></div>
+                  <div>Fallback plan<strong>{item.fallback_plan}</strong></div>
+                </div>
+                <div className="book-row">
+                  {canEdit && <Button variant="secondary" disabled={busy} onClick={() => setEditing(item)}>Edit</Button>}
+                  {personal && !archived && <Button disabled={busy || !write} onClick={() => void submit(item, "publish")}>
+                    Publish to Team</Button>}
+                  {!personal && <Button variant="secondary" disabled={busy} onClick={() => void submit(item, "fork")}>
+                    Fork to Personal</Button>}
+                  {!personal && item.status === "PROPOSED" && <>
+                    <Button disabled={busy || !coach} onClick={() => void submit(item, "approve")}>Approve</Button>
+                    {!coach && <small>Coach authority required</small>}
+                  </>}
+                  {!archived && (personal || coach) && <Button variant="ghost" disabled={busy}
+                    onClick={() => void submit(item, "archive")}>Archive</Button>}
+                </div>
+                {item.linked_workspace_id && <p>Sent to series {item.linked_workspace_id}</p>}
+                {!archived && write && <div className="book-send">
+                  <p>{sendHint || `Shares the title, intent and two picks with ${team} as PROPOSED. Review in Strategy plan before coach activation.`}</p>
+                  <Button variant="secondary" disabled={busy || Boolean(sendHint)} onClick={() => state && void submit(item,
+                    "send-to-workspace", { workspace_id: state.workspace_id, expected_state_version: state.context.state_version,
+                      context_ref: state.context_ref })}>Send to Series Workspace</Button>
+                </div>}
+              </article>
+            );
+          })}
+        </>}
+    </section>
+  );
+}

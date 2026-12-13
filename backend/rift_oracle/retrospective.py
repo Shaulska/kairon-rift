@@ -59,7 +59,7 @@ def observer_routes(
         principal = auth.require_principal(request)
         require_operation(principal, "workspace.retrospective_write")
         available()
-        owner_team_id = principal.team_id if principal.auth_mode == "SHARED_STAFF" else None
+        owner_team_id = principal.team_id if principal.auth_mode != "LOCAL_LOOPBACK" else None
         with store.connect() as db:
             row = db.execute(
                 "INSERT INTO rift_observer_sessions (id,admission,creation_key,owner_team_id,actor_id) "

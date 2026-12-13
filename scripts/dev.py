@@ -27,6 +27,7 @@ def main() -> None:
     stage.add_argument("--stage01-window", action="store_true", help="Review the registered Stage 1 post-cutoff absence witness.")
     stage.add_argument("--stage01", action="store_true", help="Enable the registered Stage 1 objective episode and local M01 context.")
     parser.add_argument("--grid-series-id", help="Enable read-only GRID Series State for one approved series. Use 3 for LoL Loopfeed.")
+    parser.add_argument("--kb-db", type=Path, help="External Tier-1 KB store (or set RIFT_KB_DB_PATH).")
     parser.add_argument("--scouting-db", type=Path, default=None, help="Optional path to a precomputed local Stage 2 scouting SQLite store (defaults to SYNTHETIC_FIXTURE).")
     parser.add_argument("--m02-frozen-dir", type=Path, default=None, help="Optional path to frozen M02_L2_cond weights directory containing frozen_manifest.json (defaults to SYNTHETIC_FIXTURE).")
     parser.add_argument("--source-root", type=Path, default=None, help="Optional path to a pinned local GRID starter archive directory for Stage 5 plan monitoring (defaults to SYNTHETIC_FIXTURE).")
@@ -136,6 +137,7 @@ def main() -> None:
             database_url = database.get_uri()
         app = create_app(database_url, scenario=scenario, unavailable_reason=reason, delayed_series=delayed_series,
                          replay_observer=ReplayObserver(historical), stage01_scorer=scorer,
+                         kb_db_path=args.kb_db,
                          scouting_db_path=scouting_db_path, m02_frozen_dir=m02_frozen_dir,
                          monitor_source_root=monitor_source_root,
                          ops_state_dir=ops_state_dir,
@@ -143,7 +145,9 @@ def main() -> None:
         if not args.api_only:
             app.mount("/", StaticFiles(directory=distribution, html=True), name="coach-client")
         print(f"Kairon Rift synthetic workspace: http://{args.host}:{args.port}", flush=True)
-        if staff_auth is not None:
+        if app.state.staff_auth.mode == "ACCOUNTS_OIDC_EMAIL":
+            print("Account mode enabled. Sign in to open personal or team preparation.", flush=True)
+        elif staff_auth is not None:
             print("Shared staff mode enabled. Staff authentication, role permissions, and team isolation are active.", flush=True)
         else:
             print("Local single-user mode. PostgreSQL data persists when the server stops.", flush=True)

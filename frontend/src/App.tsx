@@ -7,10 +7,13 @@ import { LegalNotice } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
 import StrategicAgentPanel from "./StrategicAgentPanel";
 import { Button, EmptyPanel } from "./WorkspaceUi";
-import { type View, WorkspaceSidebar, stageView } from "./WorkspaceSidebar";
+import { type View, WorkspaceSidebar, stageView, viewTitle } from "./WorkspaceSidebar";
 import { WorkspaceTopbar } from "./WorkspaceTopbar";
 import { WorkspaceContext } from "./WorkspaceContext";
-import { StaffSignIn, Welcome } from "./ScenarioChooser";
+import { SoloqScrimsPanel } from "./SoloqScrimsPanel";
+import { DraftForgePanel } from "./DraftForgePanel";
+import { PlaybookPanel } from "./PlaybookPanel";
+import { StaffSignIn, Welcome, type SignIn } from "./ScenarioChooser";
 import { WorkspaceViews } from "./WorkspaceViews";
 import { WorkspaceHeading } from "./WorkspaceHeading";
 import { ExportModal } from "./ExportModal";
@@ -133,7 +136,7 @@ export default function App() {
       setState(null);
       setAuth((prev) =>
         prev
-          ? { ...prev, authenticated: false, principal: null, allowed_operations: [] }
+          ? { ...prev, authenticated: false, principal: null, user_id: null, email: null, memberships: [], allowed_operations: [] }
           : {
               schema_version: "1.0",
               auth_mode: "SHARED_STAFF",
@@ -216,7 +219,7 @@ export default function App() {
         if (sequence !== requestSequence.current) return;
         if (
           !urlWorkspaceId &&
-          auth.auth_mode === "SHARED_STAFF" &&
+          auth.auth_mode !== "LOCAL_LOOPBACK" &&
           error instanceof ApiError &&
           (error.status === 403 || error.status === 404)
         ) {
@@ -309,7 +312,7 @@ export default function App() {
     document.addEventListener("visibilitychange", handleVisibility);
 
     let timer: number | null = null;
-    if (auth.auth_mode === "SHARED_STAFF") {
+    if (auth.auth_mode !== "LOCAL_LOOPBACK") {
       timer = window.setInterval(() => {
         if (
           document.visibilityState === "visible" &&
@@ -330,12 +333,12 @@ export default function App() {
     };
   }, [auth?.authenticated, auth?.auth_mode, state?.workspace_id, syncLatest]);
 
-  async function handleSignIn(token: string) {
+  async function handleSignIn(token: SignIn) {
     setAuthBusy(true);
     setAuthError(null);
     setNotice(null);
     try {
-      const status = await authApi.signIn(token);
+      const status = typeof token === "string" ? await authApi.signIn(token) : await authApi.email(token.action, token.body);
       setAuth(status);
     } catch (error) {
       setAuthError(
@@ -348,12 +351,14 @@ export default function App() {
     }
   }
 
-  async function handleSignOut() {
+  async function changeSession(team?: string | null) {
     requestSequence.current += 1;
     setExportOpen(false);
     setAuthBusy(true);
     try {
-      const status = await authApi.signOut();
+      const status = team === undefined ? await authApi.signOut() : await authApi.switchTeam(team);
+      if (team !== undefined) writeWorkspaceIdToUrl(null);
+      setView("draft");
       stateRef.current = null;
       setState(null);
       setNotice(null);
@@ -489,7 +494,7 @@ export default function App() {
   }
 
   const allowed = new Set(auth?.allowed_operations ?? []);
-  const isSharedMode = auth?.auth_mode === "SHARED_STAFF";
+  const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
   const needsSignIn = isSharedMode && !auth?.authenticated;
   const canCreate = !auth || allowed.has("workspace.create");
   return (
@@ -503,16 +508,18 @@ export default function App() {
         choose={() => setChoosingScenario(true)} />
       <div className="main-shell">
         <WorkspaceTopbar auth={auth} authBusy={authBusy} busy={busy} state={state}
-          needsSignIn={needsSignIn} refresh={refresh} handleSignOut={handleSignOut}
+          needsSignIn={needsSignIn} refresh={refresh} handleSignOut={() => void changeSession()} onSwitchTeam={team => void changeSession(team)}
           canRefresh={Boolean(state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY))}
           onExport={() => setExportOpen(true)} />
         {state && !needsSignIn && exportOpen && (
           <ExportModal onAuthError={report} key={state.workspace_id} state={state} view={view} close={() => setExportOpen(false)} />
         )}
         <main id="main-content" tabIndex={-1} className="main-content">
-          <WorkspaceHeading state={choosingScenario ? null : state} needsSignIn={needsSignIn} view={view}
+          {(view === "playbook" || view === "forge" || view === "signals") && !needsSignIn && !choosingScenario
+            ? <div className="page-heading"><h1>{viewTitle(view)}</h1></div>
+            : <WorkspaceHeading state={choosingScenario ? null : state} needsSignIn={needsSignIn} view={view}
             syncUrl={writeWorkspaceIdToUrl} agentInputRef={agentInputRef} openAgent={() => setAgentOpen(true)}
-            contextOpen={contextOpen} setContextOpen={setContextOpen} />
+            contextOpen={contextOpen} setContextOpen={setContextOpen} />}
           {notice && !needsSignIn && (
             <div
               className={`notice ${notice.offline ? "notice-offline" : ""}`}
@@ -566,7 +573,7 @@ export default function App() {
               Checking staff session…
             </div>
           ) : needsSignIn ? (
-            <StaffSignIn
+            <StaffSignIn auth={auth}
               busy={authBusy}
               error={authError}
               requestedWorkspace={readWorkspaceIdFromUrl()}
@@ -591,6 +598,12 @@ export default function App() {
                 setChoosingScenario(true);
               }}>Start a different series</Button>
             </section>
+          ) : !state && view === "signals" && !choosingScenario && auth?.authenticated ? (
+            <SoloqScrimsPanel auth={auth} onAuthError={report} />
+          ) : !state && view === "forge" && !choosingScenario && auth?.authenticated ? (
+            <DraftForgePanel auth={auth} state={null} onAuthError={report} />
+          ) : !state && view === "playbook" && !choosingScenario && auth?.authenticated ? (
+            <PlaybookPanel auth={auth} state={null} onAuthError={report} onReview={() => setChoosingScenario(true)} />
           ) : !state || choosingScenario ? (
             <Welcome
               busy={Boolean(busy)}
@@ -603,10 +616,14 @@ export default function App() {
               <WorkspaceContext state={state} contextOpen={contextOpen} />
               <div className="workspace-layout">
                 <div className="workspace-primary">
-                  <WorkspaceViews state={state} view={view} setView={setView} auth={auth} busy={actionBusy}
+                  <WorkspaceViews onProposal={snapshot => {
+                    requestSequence.current += 1;
+                    accept(snapshot);
+                    setView("strategy");
+                  }} state={state} view={view} setView={setView} auth={auth} busy={actionBusy}
                     stale={Boolean(notice?.stale)} command={command} completeDraft={completeDraft}
                     report={report} choose={() => setChoosingScenario(true)} />
-                  {view !== "research" && view !== "meta" && (
+                  {view !== "research" && view !== "meta" && view !== "playbook" && view !== "forge" && view !== "signals" && (
                     <StrategicAgentPanel
                       state={state}
                       activeView={view}

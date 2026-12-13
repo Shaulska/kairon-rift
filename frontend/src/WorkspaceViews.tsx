@@ -1,5 +1,8 @@
 import type { AuthStatusResponse } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
+import { SoloqScrimsPanel } from "./SoloqScrimsPanel";
+import { DraftForgePanel } from "./DraftForgePanel";
+import { PlaybookPanel } from "./PlaybookPanel";
 import { DraftWorkspace } from "./DraftWorkspace";
 import { PlanAssessment, PlanRevisionComparison } from "./PlanAssessment";
 import { SeriesPlanning } from "./SeriesPlanning";
@@ -14,10 +17,11 @@ import { ResearchLabPanel } from "./ResearchLabPanel";
 import { MetaPatchesPanel } from "./MetaPatchesPanel";
 
 export function WorkspaceViews({
-  state, view, setView, auth, busy, stale, command, completeDraft, report, choose,
+  state, view, onProposal, setView, auth, busy, stale, command, completeDraft, report, choose,
 }: {
   state: WorkspaceSnapshot;
   view: View;
+  onProposal: (state: WorkspaceSnapshot) => void;
   setView: (view: View) => void;
   auth: AuthStatusResponse | null;
   busy: string | null;
@@ -49,6 +53,11 @@ export function WorkspaceViews({
     state.draft.pool.find((champion) => champion.champion_id === id)?.name ??
     id;
 
+  if (view === "signals" && auth) return <SoloqScrimsPanel auth={auth} onAuthError={report} />;
+  if (view === "forge" && auth) return <DraftForgePanel auth={auth} state={state} disabled={disabled}
+    onAuthError={report} onProposal={onProposal} />;
+  if (view === "playbook" && auth) return <PlaybookPanel auth={auth} state={state} disabled={disabled}
+    onAuthError={report} onReview={onProposal} />;
   if (view === "research") return <ResearchLabPanel onAuthError={report} />;
   if (view === "meta") return <MetaPatchesPanel onAuthError={report} state={state} nameFor={nameFor} championFor={championFor} />;
   return <>
