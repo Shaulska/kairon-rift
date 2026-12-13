@@ -1,6 +1,6 @@
 # Engineering Decisions
 
-**Kairon Rift** · v0.8 · 2026-12-05
+**Kairon Rift** · v0.9 · 2026-12-07
 
 These decisions resolve the owner-approved readiness recommendations. The first synthetic implementation follows them where noted below; broader capabilities retain their design status. Executed checks are recorded in [FIRST_SLICE_VERIFICATION](FIRST_SLICE_VERIFICATION.md). Acceptance of a design alone does not establish code, tests, or performance.
 
@@ -128,6 +128,20 @@ Bulk ingest, fitting and validation run outside interactive request handling. Th
 4. **Two-tier legal pool basis (`pool_basis`, planned contract field):** keep `OFFICIAL_VERIFIED` strictly gated on dated tournament rules and official disablement lists, while adding `PATCH_POOL_MINUS_FEARLESS` (pinned Riot Data Dragon patch roster minus Fearless carryover and current-map picks/bans) with mandatory `DISABLEMENTS_UNVERIFIED` provenance so M02, Blind Pick % and M05 Fearless planning can be validated honestly without claiming official tournament legality.
 
 **Status:** accepted design direction; implementation, contract regeneration and `KR-GRID-02` verification remain open. Local probes across 10 pinned archives verified field presence and cadence; full-corpus coverage, role accuracy and predictive gain require executed validation under [RESEARCH_PROTOCOL](RESEARCH_PROTOCOL.md#54-kr-grid-02-holdout-integrity-role-inference-and-spatial-proxy-checks).
+
+## ADR-013
+
+**Draft Forge (Phase 0), Tier-1 Knowledge Base, Patch Regime Reset (`27.01+`), Pro-Player SoloQ & Playbook Spaces · accepted design direction (`WF-100`, 2026-12-07) — NOT YET IMPLEMENTED.** Detailed schema, mathematical shrinkage rules, licensing boundaries, and acceptance criteria (`PA40–PA44`) live in [DRAFT_FORGE_AND_KNOWLEDGE_BASE.md](DRAFT_FORGE_AND_KNOWLEDGE_BASE.md).
+
+Following completion and independent audit remediation of Stages 1–7 (`main@fd19df84`), the owner authorized a two-phase expansion program ([roadmap v0.18](IMPLEMENTATION_ROADMAP.md#post-stage-7-delivery-program-v018--phase-a-gap-closure--phase-b-draft-forge)): **Phase A** closes core specification gaps (`P09` Research Lab, `P10` Export, workspace navigation refactor, `M02_L2_cond` `G4`/`G6`, optional LLM `LanguageRephraser`, Patch Regime Reset engine) and Stage 8 competition readiness; **Phase B** adds the Phase 0 blueprint-formation workbench. Five architectural decisions are fixed upfront:
+
+1. **Patch Regime Reset Engine (`27.01+`) & Coach `from_patch` Horizon:** Classify admitted patches into `MINOR_BALANCE`, `MID_SEASON_SHIFT`, and `MAJOR_REGIME_RESET` (such as Season 2027 Patch `27.01`, expected ~2027-01-06/07). On a `MAJOR_REGIME_RESET`, `OpsRunner`/`PatchAnalyzer` automatically opens a new active regime era, flags pre-reset statistical priors and models `PRE_RESET_ARCHIVAL` / `MODEL_NOT_ADMITTED_NEW_REGIME`, excludes pre-reset data from active defaults without mutating historical `AS_KNOWN_THEN` workspaces or replays, and lets coaches explicitly select `from_patch` (emitting `CROSSES_REGIME_RESET_BOUNDARY` whenever a custom query spans a reset).
+2. **Tier-1 Major League Knowledge Base (`TIER1_MAJOR_ONLY`):** Restrict professional knowledge-base advice cohorts to coach-selectable `LCK`, `LPL`, `LEC`, `LCP`, `LCS`, or `ALL_TIER1`, and explicitly exclude `CBLOL`, Tier-2, and academy/challengers leagues (`LCK CL`, `LDL`, `ERL`, `NACL`, etc.) with transparent provenance. Start Phase B2 on pluggable adapters for `Oracle's Elixir` (tagged `NON_COMMERCIAL_RESEARCH_ONLY`), Riot Data Dragon, existing GRID archives, and optional Leaguepedia (CC BY-SA 3.0) so commercial sources can replace non-commercial inputs cleanly.
+3. **Pro-Player High-Elo SoloQ Signal (`PRO_PLAYER_SOLOQ`):** Track verified SoloQ accounts (`puuid`) exclusively for active Tier-1 pro players in `LCK/LPL/LEC/LCP/LCS` (~250–350 players) rather than noisy generic GM+ ladders. Keep `PRO_PLAYER_SOLOQ` strictly separated (`evidence_basis: "SOLOQ_EARLY_SIGNAL"`) from `PRO_STAGE` and `SCRIM` cohorts, enforce `VERIFIED_PRO_ACCOUNT` vs `UNVERIFIED_ALIAS` identity provenance (`DATA_ARCHITECTURE.md §14.4`), and gate automated `Match-V5` polling on approved Riot Developer Portal product credentials.
+4. **Interactive Draft Forge (`P12`) & Multi-Layer Sparsity Handling:** Replace brittle 3–5 champion raw table lookups with four separated layers: (a) regularized Tier-1 pairwise synergy/matchup evidence using Empirical Bayes shrinkage with raw `n`, Wilson 95% CI, and `SPARSE_SUPPORT`, (b) deterministic Structural Composition Passport (AD/AP split, engage, range, waveclear, scaling, lane priority — valid at `n = 0` on Day 1 of `27.01`), (c) factorized `M04` ML evaluation gated strictly under `G0–G8`, and (d) explicit coach roster comfort overrides (`COACH_OVERRIDE`) plus optional private club `.rofl` header / JSON scrim metadata isolated by `owner_team_id`.
+5. **Personal Accounts & Collaborative Playbook Spaces (`Auth v2`):** Layer Google OAuth 2.0 / OIDC (PKCE + JWKS) and Email authentication over existing [auth.py](../backend/rift_oracle/auth.py) `HttpOnly`/`SameSite=Lax` sessions while preserving zero-login `LOCAL_LOOPBACK`. Separate `PERSONAL` (private sandbox for individual experiments) from `TEAM` (shared `Team Playbook` and `Shared Series Workspaces` with existing `COACH`/`ANALYST`/`VIEWER` RBAC) via explicit `Publish` and `Fork` transitions.
+
+**Required evidence:** `PA40–PA44`, clean-start verification of `LOCAL_LOOPBACK` backward compatibility, zero cross-team or `PERSONAL` blueprint leakage, automated `27.01` regime reset + `AS_KNOWN_THEN` immutability tests, and independent Junie milestone audits after Phase A and Phase B.
 
 ## Change process
 

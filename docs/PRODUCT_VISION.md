@@ -1,10 +1,10 @@
 # Product Vision
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-12-05
+**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-07
 
-**Status:** product design specification. This document describes the agreed product direction. [Project state](PROJECT_STATE.md) records implemented and verified behavior, including WF-061 timed replay. Coach-authored plan comparison, Meta and Patches and full BO3 and BO5 planning are planned capabilities.
+**Status:** product design specification. This document describes the agreed product direction, including the `v0.6` / `ADR-013` Phase 0 blueprint-formation expansion (Draft Forge, Tier-1 Knowledge Base, Patch Regime Reset `27.01+`, Pro-Player SoloQ signal, and Personal/Team Playbook spaces). [Project state](PROJECT_STATE.md) records implemented and verified behavior.
 
-Related documents: [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [STRATEGIC_FOUNDATION.md](STRATEGIC_FOUNDATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md), [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md).
+Related documents: [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [DRAFT_FORGE_AND_KNOWLEDGE_BASE.md](DRAFT_FORGE_AND_KNOWLEDGE_BASE.md), [STRATEGIC_FOUNDATION.md](STRATEGIC_FOUNDATION.md), [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md), [HACKATHON_SCOPE.md](HACKATHON_SCOPE.md), [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md).
 
 ## 1. Mission
 
@@ -79,15 +79,23 @@ Window state and coach decision are independent. An accepted action can lose rel
 
 ## 5. Complete user cycle
 
+### Phase 0: Blueprint formation (Draft Forge & Playbook)
+
+Before entering a specific match or series workspace, coaches and analysts form reusable draft blueprints from a structured Tier-1 professional knowledge base (`LCK`, `LPL`, `LEC`, `LCP`, `LCS`, or `ALL_TIER1`, explicitly excluding `CBLOL`, Tier-2, and academy leagues). In **Draft Forge**, a coach filters champions by league cohort, coach-selected patch horizon (`from_patch`), role, presence, and own-roster comfort, then builds a step-by-step `1 -> 2 -> 3 -> 4 -> 5` composition tree backed by regularized pairwise evidence, deterministic structural composition analysis, and optional opponent draft or range comparison.
+
+Because competitive meta forms in High-Elo SoloQ practice before reaching scrims or stage play, Kairon Rift tracks verified SoloQ accounts of active Tier-1 pro players (`PRO_PLAYER_SOLOQ`) as a strictly separated early signal alongside optional private club scrim metadata and explicit coach comfort overrides (`COACH_OVERRIDE`). Coaches experiment privately in a `Personal Sandbox` and promote vetted blueprints into the shared `Team Playbook`, where any blueprint can be sent directly into a `Series Workspace` without auto-activating team strategy. See [DRAFT_FORGE_AND_KNOWLEDGE_BASE.md](DRAFT_FORGE_AND_KNOWLEDGE_BASE.md).
+
 ### Before the series and during draft
 
-The coach specifies teams, rosters, competitive patch, format, rules, historical cutoff and analysis objective. They can bring a prepared plan with a win condition, key and flexible picks, draft order and a fallback. Scouting evidence and draft comparison test where that plan holds, where the opponent can disrupt it and which substitutions preserve the intended win condition. The coach chooses which intent to activate.
+The coach specifies teams, rosters, competitive patch, format, rules, historical cutoff and analysis objective. They can bring a prepared plan or saved Playbook blueprint with a win condition, key and flexible picks, draft order and a fallback. Scouting evidence and draft comparison test where that plan holds, where the opponent can disrupt it and which substitutions preserve the intended win condition. The coach chooses which intent to activate.
 
 Draft is considered in the context of the entire series. Compare the value of a choice now with the options it consumes or preserves on later maps. League-wide usage, team proficiency and the viability of a specific composition provide different evidence. Show the support and limits behind each material assessment.
 
 ### Meta and patches in preparation
 
 The coach can inspect the supported draft range on a patch by role and composition archetype, then narrow it to their roster, opponent, side and series rules. Show the important picks, flexible slots, counters and execution conditions. If a patch changes a key mechanic, identify the draft branch, plan assumption or action window it affects.
+
+When Riot releases a **major structural regime reset** (such as Season 2027 Patch `27.01` altering map, items, and champions), the system automatically opens a new regime era, marks pre-reset priors and models archival (`PRE_RESET_ARCHIVAL` / `MODEL_NOT_ADMITTED_NEW_REGIME`), and excludes pre-reset data from active defaults while leaving historical series and replays intact. Coaches retain explicit control over `from_patch` with a visible warning whenever a custom query crosses a reset boundary.
 
 On patch release, distinguish the verified change from predictions about how drafts may shift. As eligible professional games accumulate, show observed changes with their sample and uncertainty. The plan assessment, draft and monitored map conditions use the same match patch and evidence cutoff. See [Meta and Patches](PRODUCT_SPECIFICATION.md#p11-meta-and-patches).
 
