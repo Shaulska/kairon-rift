@@ -244,3 +244,17 @@ button { scroll-margin-block: 84px; }
   .page-heading-actions { width: 100%; }
   .staff-signout { min-height: 44px; }
 }
+
+.sidebar { overflow-y: auto; }
+.sidebar nav .sidebar-section-label { margin: 16px 8px 4px; letter-spacing: .02em; }
+.sidebar .nav-item[href] { margin-top: 0; border-color: transparent; border-radius: var(--ro-radius-control); }
+.brief-control {
+  max-width: 100%; min-height: 44px; padding: 8px;
+  border: 1px solid var(--ro-control); border-radius: var(--ro-radius-control);
+  color: var(--ro-text); background: var(--ro-surface);
+}
+@media (max-width: 520px) {
+  .topbar-tools { gap: 4px; }
+  .export-trigger span { display: none; }
+  .theme-toggle { padding-inline: 8px; }
+}

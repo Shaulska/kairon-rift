@@ -1630,7 +1630,10 @@ class ModelRegistryService:
         return [self._row_to_entry(row) for row in rows]
 
     def list_promotion_decisions(self, model_id: str | None = None) -> list[dict[str, Any]]:
-        with closing(_connect_ops_db(self._db_path)) as conn:
+        if self._read_only and not self._db_path.is_file():
+            return []
+        connector = _connect_ops_db_ro if self._read_only else _connect_ops_db
+        with closing(connector(self._db_path)) as conn:
             if model_id is None:
                 rows = conn.execute("SELECT * FROM model_promotion_decisions ORDER BY decided_at_utc ASC").fetchall()
             else:
@@ -1649,6 +1652,7 @@ class ModelRegistryService:
                 "fallback_mode": r["fallback_mode"],
                 "serving_admission": r["serving_admission"],
                 "failed_gates": json.loads(r["failed_gates_json"]),
+                "gate_results": json.loads(r["gate_results_json"]),
                 "diagnostic_artifact_id": r["diagnostic_artifact_id"],
                 "diagnostic_payload": json.loads(r["diagnostic_payload_json"]),
                 "decided_at_utc": r["decided_at_utc"],

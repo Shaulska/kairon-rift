@@ -32,7 +32,10 @@ export type RiftOracleHttpContract =
   | AuthStatusResponse
   | AgentAskRequest
   | AgentAnswerResponse
-  | OpsHealthResponse;
+  | OpsHealthResponse
+  | ResearchRunsResponse
+  | WorkspaceExportRequest
+  | WorkspaceExportResponse;
 export type FixtureId = string;
 export type IdempotencyKey = string;
 export type SchemaVersion = '1.0';
@@ -1124,6 +1127,59 @@ export type ScrimAdmissionStatus1 = 'SCRIM_FEED_NOT_PROVISIONED';
 export type ServingAdmissionSummary = 'MODEL_NOT_ADMITTED' | 'PARTIALLY_ADMITTED';
 export type Status17 = 'HEALTHY' | 'DEGRADED' | 'UNCONFIGURED';
 export type Unattended24HSoakStatus = 'PENDING_DEPLOYMENT';
+export type ActiveVersion = string | null;
+export type CandidateVersion = string;
+export type DecidedAtUtc = string;
+export type Decision = 'ADMITTED' | 'BLOCKED' | 'ROLLED_BACK';
+export type DecisionId = string;
+export type DiagnosticArtifactId = string;
+export type FailedGates = string[];
+export type FallbackMode = 'PRIOR_ADMITTED_VERSION' | 'DESCRIPTIVE_PLAN_ONLY';
+export type GateResults1 = ModelGateCheck[];
+export type ModelId3 = string;
+export type Reason5 = string;
+export type ResultingStatus =
+  'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
+export type ServingAdmission4 = 'ADMITTED_FOR_DOMAIN' | 'MODEL_NOT_ADMITTED';
+export type PromotionDecisions = ModelPromotionDecision[];
+export type RegistryModels = ModelRegistryEntry[];
+export type RegistryStatus = 'CONFIGURED' | 'UNCONFIGURED';
+export type BaselineComparison = string;
+export type CalibrationSummary = string;
+export type CoverageSummary = string;
+export type DatasetScope = string;
+export type FeatureSummary = string;
+export type GateId1 = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8';
+export type Name8 = string;
+export type Status18 = 'OPEN' | 'PASS_OFFLINE' | 'FAIL_OFFLINE' | 'NOT_REPORTED';
+export type GateResults2 = ResearchGate[];
+export type LifecycleStatus =
+  'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
+export type Limitations7 = string[];
+export type ModelId4 = string;
+export type ProtocolId = string;
+export type RejectionReason = string | null;
+export type RunId = string;
+export type ServingAdmission5 =
+  'MODEL_NOT_ADMITTED' | 'M08_MODEL_NOT_ADMITTED' | 'ADMITTED_FOR_DOMAIN';
+export type SourceAuditDoc = string;
+export type SplitDescription = string;
+export type Runs = ResearchRun[];
+export type SchemaVersion30 = '1.0';
+export type AsOfSeconds2 = number | null;
+export type Format = 'MARKDOWN' | 'PRINT_HTML';
+export type IncludeCorrection2 = boolean;
+export type IncludeMonitor = boolean;
+export type IncludeObserverOnlyTelemetry = boolean;
+export type IncludeRawPayload = boolean;
+export type PerspectiveKind = 'TEAM' | 'OBSERVER';
+export type SchemaVersion31 = '1.0';
+export type Scope2 = 'PLAN' | 'DECISION_REVIEW' | 'FULL_BRIEF';
+export type Content = string;
+export type ContextHash7 = string;
+export type ExportId = string;
+export type Format1 = 'MARKDOWN' | 'PRINT_HTML';
+export type SchemaVersion32 = '1.0';
 
 export interface CreateWorkspaceRequest {
   fixture_id?: FixtureId;
@@ -2568,4 +2624,66 @@ export interface PatchSyncStatus {
   pending_hotfix_count?: PendingHotfixCount;
   pending_series_count?: PendingSeriesCount;
   unknown_tournament_patch_count?: UnknownTournamentPatchCount;
+}
+export interface ResearchRunsResponse {
+  promotion_decisions: PromotionDecisions;
+  registry_models: RegistryModels;
+  registry_status: RegistryStatus;
+  runs: Runs;
+  schema_version?: SchemaVersion30;
+}
+export interface ModelPromotionDecision {
+  active_version?: ActiveVersion;
+  candidate_version: CandidateVersion;
+  decided_at_utc: DecidedAtUtc;
+  decision: Decision;
+  decision_id: DecisionId;
+  diagnostic_artifact_id: DiagnosticArtifactId;
+  failed_gates?: FailedGates;
+  fallback_mode: FallbackMode;
+  gate_results?: GateResults1;
+  model_id: ModelId3;
+  reason: Reason5;
+  resulting_status: ResultingStatus;
+  serving_admission: ServingAdmission4;
+}
+export interface ResearchRun {
+  baseline_comparison: BaselineComparison;
+  calibration_summary: CalibrationSummary;
+  coverage_summary: CoverageSummary;
+  dataset_scope: DatasetScope;
+  feature_summary: FeatureSummary;
+  gate_results: GateResults2;
+  lifecycle_status: LifecycleStatus;
+  limitations: Limitations7;
+  model_id: ModelId4;
+  protocol_id: ProtocolId;
+  rejection_reason: RejectionReason;
+  run_id: RunId;
+  serving_admission: ServingAdmission5;
+  source_audit_doc: SourceAuditDoc;
+  split_description: SplitDescription;
+}
+export interface ResearchGate {
+  gate_id: GateId1;
+  name: Name8;
+  status: Status18;
+}
+export interface WorkspaceExportRequest {
+  as_of_seconds?: AsOfSeconds2;
+  format: Format;
+  include_correction?: IncludeCorrection2;
+  include_monitor?: IncludeMonitor;
+  include_observer_only_telemetry?: IncludeObserverOnlyTelemetry;
+  include_raw_payload?: IncludeRawPayload;
+  perspective_kind?: PerspectiveKind;
+  schema_version?: SchemaVersion31;
+  scope: Scope2;
+}
+export interface WorkspaceExportResponse {
+  content: Content;
+  context_hash: ContextHash7;
+  export_id: ExportId;
+  format: Format1;
+  schema_version?: SchemaVersion32;
 }

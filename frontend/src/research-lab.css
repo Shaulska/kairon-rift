@@ -1,0 +1,15 @@
+.research-lab, .research-grid, .evidence-stack { display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.research-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 424px), 1fr)); align-items: start; }
+.evidence-stack { gap: 12px; }
+.research-boundary { border-left: 4px solid var(--ro-color-sky); }
+.research-lab .panel-heading { flex-wrap: wrap; }
+.research-facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
+.research-facts dt { color: var(--ro-text-secondary); font-weight: 600; }
+.research-lab summary { color: var(--ro-interactive); padding: 12px 0; font-weight: 600; }
+.research-lab table { border-collapse: collapse; width: 100%; text-align: left; }
+.research-lab td, .research-lab th { padding: 8px 4px; border-top: 1px solid var(--ro-border); }
+.research-lab small { color: var(--ro-text-secondary); }
+@media (max-width: 520px) {
+  .research-facts { grid-template-columns: 1fr; gap: 4px; }
+  .research-facts dd { margin-bottom: 8px; }
+}

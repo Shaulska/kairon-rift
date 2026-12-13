@@ -1,0 +1,131 @@
+import { Icon } from "./Icons";
+import type { WorkspaceSnapshot } from "./types";
+import { Badge, Button, EmptyPanel } from "./WorkspaceUi";
+
+export function StrategyPanel({
+  state,
+  disabled,
+  canActivate = true,
+  onActivate,
+  onDraft,
+  onReplay,
+}: {
+  state: WorkspaceSnapshot;
+  disabled: boolean;
+  canActivate?: boolean;
+  onActivate: () => void;
+  onDraft: () => void;
+  onReplay: () => void;
+}) {
+  const plan = state.plan;
+  if (!plan)
+    return (
+      <section className="panel">
+        <EmptyPanel icon="plan" title="Your plan starts with the draft">
+          Lock a legal composition to create the first proposed plan. You will
+          review and activate it before the replay begins.
+        </EmptyPanel>
+        <div className="empty-action">
+          <Button onClick={onDraft} variant="secondary" icon="arrow">
+            Open draft workspace
+          </Button>
+        </div>
+      </section>
+    );
+  const active = plan.lifecycle === "ACTIVE";
+  const activationBlocked = state.draft.locked && !canActivate;
+  return (
+    <section className="panel strategy-panel">
+      <div className="panel-heading">
+        <div>
+          <div className="section-kicker">
+            MAP {state.series.game_no} · PLAN V{plan.plan_version}
+          </div>
+          <h2>{plan.title}</h2>
+        </div>
+        <Badge tone={active ? "positive" : "warning"} dot>
+          {active ? "Coach activated" : "Proposed revision"}
+        </Badge>
+      </div>
+      <div className="strategy-intent">
+        <span className="section-kicker">SERIES INTENT</span>
+        <p>{plan.series_intent}</p>
+      </div>
+      <div className="strategy-section">
+        <h3>Map objectives</h3>
+        <ol className="objective-list">
+          {plan.map_objectives.map((objective, index) => (
+            <li key={index}>
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              <p>{objective}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="strategy-section">
+        {state.assessment?.selected_branch_id && <>
+          <h3>Fallback</h3><p>{plan.scenario_options.join(" ")}</p>
+          <details className="planning-details"><summary>Selected draft, conditions and sources</summary>
+            <ul>{[...plan.constraints, ...plan.assumptions].map(line => <li key={line}>{line}</li>)}</ul>
+            <p>Sources · {plan.evidence_ids.join(", ")}</p>
+          </details>
+        </>}
+        <h3>{plan.parent_version === null ? "Proposed opening" : "Plan revision"}</h3>
+        <p className="revision-line">{plan.parent_version === null ? "Initial version" : `Previous v${plan.parent_version} → ${plan.lifecycle.toLowerCase()} v${plan.plan_version}`}</p>
+        <div className="reason-block">
+          <Icon name="branch" size={20} />
+          <p>{plan.change_reason}</p>
+        </div>
+      </div>
+      <div className="strategy-section">
+        <h3>Activation & authority</h3>
+        <p className="body-muted">
+          {state.active_series_plan && !active && <>Series intent v{state.active_series_plan.plan_version} stays active until you activate this revision. </>}
+          The plan sets strategic intent. Replay observations can open or close
+          an action window. A proposed change of intent always needs your
+          activation.
+        </p>
+      </div>
+      <div className="plan-activation">
+        <div>
+          <Icon name={active ? "check" : "shield"} size={22} />
+          <p>
+            <strong>
+              {active
+                ? "This plan is active for the current map."
+                : "Proposed plan awaits activation."}
+            </strong>
+            <span>
+              {active
+                ? "Follow the replay to see how its conditions change."
+                : state.draft.locked
+                  ? canActivate
+                    ? "Activate this revision to start the map replay."
+                    : "Coach authority required to activate strategic plans."
+                  : "Complete and lock the current draft before activating this revision."}
+            </span>
+          </p>
+        </div>
+        {active ? (
+          <Button onClick={onReplay} icon="arrow">
+            Open map replay
+          </Button>
+        ) : (
+          <div className="role-action-group">
+            <Button
+              onClick={state.draft.locked ? onActivate : onDraft}
+              disabled={disabled || activationBlocked}
+              title={activationBlocked ? "Coach authority required" : undefined}
+              icon={state.draft.locked ? "check" : "arrow"}
+            >
+              {state.draft.locked ? "Activate plan" : "Complete the draft"}
+            </Button>
+            {activationBlocked && (
+              <span className="role-authority-hint">Coach authority required</span>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
