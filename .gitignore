@@ -7,8 +7,24 @@
 credentials*.json
 
 # Personal IDE and agent session state
-.idea/
-.air/
+# Safe JetBrains project metadata (.idea/vcs.xml, .idea/inspectionProfiles/,
+# .junie/guidelines.md) may be tracked if desired; personal/local/sensitive
+# IDE and agent artifacts stay ignored.
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/tasks.xml
+.idea/misc.xml
+.idea/*.iml
+.idea/modules.xml
+.idea/shelf/
+.idea/httpRequests/
+.idea/dataSources.local.xml
+.idea/dataSources/
+.idea/caches/
+.idea/dictionaries/
+*.iws
+# Keep local Air auth, cache, and session state ignored
+.air/*
 .junie/*
 !.junie/guidelines.md
 .claude/*
