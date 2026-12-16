@@ -15,7 +15,7 @@ Only the concise-response skill and its license notices are included. The upstre
 
 The skill explicitly preserves code and persisted artifacts. It is not evidence that input context was compressed or project costs were reduced. Those effects require separate measurements.
 
-These notices apply to the identified third-party files. A project-wide open-source license for Kairon Rift will be selected before the owner-authorized public submission release. No license to restricted match data, private team materials, game assets, or third-party trademarks is implied.
+These notices apply to the identified third-party files. First-party Kairon Rift source code is licensed under the GNU Affero General Public License v3.0 (`AGPL-3.0-only`); see [LICENSE](LICENSE) and [NOTICE](NOTICE) (copyright `Mykola Shaulskyi`). No license to restricted match data, private team materials, game assets, or third-party trademarks is implied.
 
 ## Local web typography
 
