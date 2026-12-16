@@ -1,31 +1,240 @@
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useEffect, useRef, useState } from "react";
 import type { AuthStatusResponse } from "../../contracts/generated/http";
 import { Icon } from "./Icons";
 import { ThemeToggle } from "./Design";
+import { KaironIcon } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge } from "./WorkspaceUi";
+import {
+  CONTOUR_META,
+  type Contour,
+  type DensityMode,
+  type PeekTab,
+  type View,
+} from "./WorkspaceShellContext";
 
 export function WorkspaceTopbar({
-  auth, authBusy, busy, state, needsSignIn, canRefresh, refresh, handleSignOut, onSwitchTeam, onExport,
+  auth,
+  authBusy,
+  busy,
+  state,
+  contour,
+  view,
+  density,
+  peekTab,
+  agentOpen,
+  stale,
+  needsSignIn,
+  canRefresh,
+  refresh,
+  handleSignOut,
+  onSwitchTeam,
+  onExport,
+  onOpenPalette,
+  onTogglePeek,
+  onToggleAgent,
+  onChangeDensity,
+  syncUrl,
 }: {
   auth: AuthStatusResponse | null;
   authBusy: boolean;
   busy: string | null;
   state: WorkspaceSnapshot | null;
+  contour: Contour;
+  view: View;
+  density: DensityMode;
+  peekTab: PeekTab | null;
+  agentOpen: boolean;
+  stale: boolean;
   needsSignIn: boolean;
   canRefresh: boolean;
   refresh: () => void;
   handleSignOut: () => void;
   onSwitchTeam: (team: string | null) => void;
   onExport?: () => void;
+  onOpenPalette: () => void;
+  onTogglePeek: (tab: PeekTab) => void;
+  onToggleAgent?: () => void;
+  onChangeDensity: (next: DensityMode) => void;
+  syncUrl: (workspaceId: string) => void;
 }) {
-  const isSharedMode = auth && auth.auth_mode !== "LOCAL_LOOPBACK";
+  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  async function copyWorkspaceLink() {
+    if (!state) return;
+    const shareUrl = `${window.location.origin}${window.location.pathname}?workspace=${encodeURIComponent(state.workspace_id)}`;
+    syncUrl(state.workspace_id);
+    let label = "Link copied";
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        label = "URL ready in address bar";
+      }
+    } catch {
+      label = "URL ready in address bar";
+    }
+    setCopyFeedback(label);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopyFeedback(null), 2600);
+  }
+
+  const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
+  const isManual = state?.series.origin === "MANUAL";
+  const poolTotal = state?.draft.pool.length ?? 0;
+  const poolOpen = state?.draft.pool.filter((c) => c.available).length ?? 0;
+  const poolExcluded = poolTotal - poolOpen;
+  const showAgentToggle = Boolean(
+    state &&
+      !needsSignIn &&
+      onToggleAgent &&
+      view !== "research" &&
+      view !== "meta" &&
+      view !== "playbook" &&
+      view !== "forge" &&
+      view !== "signals",
+  );
+  const matchupLabel =
+    state && state.series.teams.length >= 2
+      ? `${state.series.teams[0].name} vs ${state.series.teams[1].name}`
+      : null;
+
   return (
-    <header className="topbar">
-      <div className="breadcrumb">
-        Workspace <Icon name="chevron" size={13} />
-        <span>{needsSignIn ? "Staff sign-in" : state ? "Synthetic series" : "Getting started"}</span>
+    <header className="topbar kr-global-bar kr-liquid-z2">
+      <div className="kr-bar-left">
+        <div className="breadcrumb">
+          <span>{needsSignIn ? "Staff sign-in" : CONTOUR_META[contour].label}</span>
+          {matchupLabel && !needsSignIn && (
+            <>
+              <Icon name="chevron" size={12} />
+              <span className="kr-bar-matchup">{matchupLabel}</span>
+            </>
+          )}
+        </div>
+        {!needsSignIn &&
+          (state ? (
+            isManual ? (
+              <Badge tone="accent">
+                Manual BO{state.series.max_games ?? 3} · Patch {state.context.patch_id ?? "custom"}
+              </Badge>
+            ) : (
+              <Badge tone="warning" dot>
+                Synthetic fixture
+              </Badge>
+            )
+          ) : (
+            <Badge tone="muted">No active series</Badge>
+          ))}
       </div>
-      <div className="topbar-tools">
+
+      <div className="topbar-tools kr-bar-right">
+        {!needsSignIn && state && (
+          <>
+            <button
+              type="button"
+              className={`kr-bar-pill ${peekTab === "pool" ? "is-active" : ""}`}
+              aria-expanded={peekTab === "pool"}
+              onClick={() => onTogglePeek("pool")}
+              title="Open Fearless pool and carried notes drawer"
+            >
+              <KaironIcon name="fearless-lock" size={14} />
+              <span>
+                {poolExcluded > 0 ? `${poolExcluded} excluded` : `${poolOpen}/${poolTotal} open`}
+              </span>
+            </button>
+
+            <div className="kr-density-toggle" role="group" aria-label="Density mode">
+              <button
+                type="button"
+                aria-pressed={density === "coach"}
+                onClick={() => onChangeDensity("coach")}
+              >
+                Coach
+              </button>
+              <button
+                type="button"
+                aria-pressed={density === "analyst"}
+                onClick={() => onChangeDensity("analyst")}
+              >
+                Analyst
+              </button>
+            </div>
+
+            {showAgentToggle && (
+              <button
+                type="button"
+                className={`kr-bar-pill ${agentOpen ? "is-active" : ""}`}
+                disabled={stale}
+                aria-pressed={agentOpen}
+                onClick={onToggleAgent}
+              >
+                <Icon name="plan" size={14} />
+                <span>Ask Kairon</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              className={`kr-bar-pill ${peekTab === "evidence" ? "is-active" : ""}`}
+              aria-controls="workspace-evidence"
+              aria-expanded={peekTab === "evidence"}
+              onClick={() => onTogglePeek("evidence")}
+            >
+              <Icon name="info" size={14} />
+              <span>Evidence</span>
+            </button>
+
+            <button
+              className="kr-bar-pill export-trigger"
+              type="button"
+              onClick={onExport}
+              disabled={!onExport}
+              aria-label="Export brief"
+              title="Export brief"
+            >
+              <Icon name="external" size={14} />
+              <span>Export brief</span>
+            </button>
+
+            <button
+              type="button"
+              className="kr-bar-pill copy-link-button"
+              onClick={() => void copyWorkspaceLink()}
+              aria-label="Copy workspace link"
+              title="Copy workspace link"
+            >
+              <Icon name="branch" size={14} />
+              <span className="kr-hide-compact">Copy link</span>
+            </button>
+            {copyFeedback && (
+              <span className="copy-feedback" role="status" aria-live="polite">
+                {copyFeedback}
+              </span>
+            )}
+          </>
+        )}
+
+        {!needsSignIn && (
+          <button
+            type="button"
+            className="kr-bar-pill kr-kbd-trigger"
+            onClick={onOpenPalette}
+            aria-label="Command palette"
+            title="Command palette (⌘K / Ctrl+K)"
+          >
+            <kbd>⌘K</kbd>
+          </button>
+        )}
+
         {isSharedMode && auth?.authenticated && auth.principal && (
           <>
             <span className="staff-pill" data-testid="staff-identity">
@@ -34,16 +243,24 @@ export function WorkspaceTopbar({
               <span>{auth.principal.team_id ?? "Personal only"}</span>
             </span>
             {Boolean(auth.memberships?.length) && (
-              <select aria-label="Active team" className="brief-control account-team"
-                value={auth.principal.team_id ?? ""} disabled={authBusy || Boolean(busy)}
-                onChange={event => onSwitchTeam(event.target.value || null)}>
+              <select
+                aria-label="Active team"
+                className="brief-control account-team kr-bar-select"
+                value={auth.principal.team_id ?? ""}
+                disabled={authBusy || Boolean(busy)}
+                onChange={(event) => onSwitchTeam(event.target.value || null)}
+              >
                 <option value="">Personal only</option>
-                {auth.memberships?.map(m => <option key={m.team_id} value={m.team_id}>{m.team_id} · {m.role}</option>)}
+                {auth.memberships?.map((m) => (
+                  <option key={m.team_id} value={m.team_id}>
+                    {m.team_id} · {m.role}
+                  </option>
+                ))}
               </select>
             )}
             <button
               type="button"
-              className="staff-signout"
+              className="staff-signout kr-bar-btn"
               onClick={() => void handleSignOut()}
               disabled={authBusy || Boolean(busy)}
             >
@@ -51,32 +268,18 @@ export function WorkspaceTopbar({
             </button>
           </>
         )}
-        {state && !needsSignIn && (
-          <button className="context-button export-trigger" type="button" onClick={onExport} disabled={!onExport}
-            aria-label="Export brief" title="Export brief">
-            <Icon name="external" size={16} /> <span>Export brief</span>
-          </button>
-        )}
+
         <ThemeToggle />
-        <Badge tone="warning" dot>
-          {state ? "Synthetic fixture" : "Fictional practice"}
-        </Badge>
-        <span className="topbar-divider" />
+
         <button
-          className="icon-button"
+          type="button"
+          className="icon-button kr-bar-icon"
           onClick={refresh}
-          disabled={
-            Boolean(busy) ||
-            needsSignIn ||
-            !canRefresh
-          }
+          disabled={Boolean(busy) || needsSignIn || !canRefresh}
           aria-label="Refresh workspace"
           title="Refresh confirmed server state"
         >
-          <Icon
-            name="refresh"
-            className={busy === "Refreshing workspace" ? "spin" : ""}
-          />
+          <Icon name="refresh" className={busy === "Refreshing workspace" ? "spin" : ""} size={16} />
         </button>
       </div>
     </header>

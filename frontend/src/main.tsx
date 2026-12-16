@@ -6,6 +6,7 @@ import "./design/v1.1/fonts.css";
 import "./design/v1.1/tokens.css";
 import "./styles.css";
 import "./design/v1.1/surfaces.css";
+import "./app-shell.css";
 import { initializeTheme } from "./Design";
 import Retrospective from "./Retrospective";
 import DelayedSeries from "./DelayedSeries";

@@ -25,7 +25,7 @@ export function Badge({
   dot = false,
 }: {
   children: ReactNode;
-  tone?: "neutral" | "positive" | "warning" | "muted";
+  tone?: "neutral" | "positive" | "warning" | "muted" | "accent";
   dot?: boolean;
 }) {
   return (

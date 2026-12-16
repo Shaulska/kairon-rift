@@ -10,7 +10,7 @@ import type { WorkspaceSnapshot } from "./types";
 
 export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
   onAuthError: (error: unknown) => void;
-  state: WorkspaceSnapshot;
+  state: WorkspaceSnapshot | null;
   nameFor: (id: string) => string;
   championFor: (id: string) => string;
 }) {
@@ -31,13 +31,17 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
 
   const active = data?.active_regime;
   return <>
-    <section className="panel evidence-stack" aria-label="Workspace rules">
-      <p className="section-kicker">Current rehearsal · Map {state.series.game_no}</p>
-      <h2>{state.context.patch_id ? `Patch ${state.context.patch_id}` : "Workspace patch unknown"}</h2>
-      <h3>{state.ruleset.label}</h3>
-      <p>Confirmed picks leave both teams’ pools for later maps. Bans apply only to the current map.</p>
-      <p className="body-muted">{state.ruleset.ruleset_id} · {state.ruleset.provenance} · DISABLEMENTS_UNVERIFIED</p>
-    </section>
+    {state && (
+      <section className="panel evidence-stack" aria-label="Workspace rules">
+        <p className="section-kicker">
+          {state.series.origin === "MANUAL" ? "Manual series" : "Current rehearsal"} · Map {state.series.game_no}
+        </p>
+        <h2>{state.context.patch_id ? `Patch ${state.context.patch_id}` : "Workspace patch unknown"}</h2>
+        <h3>{state.ruleset.label}</h3>
+        <p>Confirmed picks leave both teams’ pools for later maps. Bans apply only to the current map.</p>
+        <p className="body-muted">{state.ruleset.ruleset_id} · {state.ruleset.provenance} · DISABLEMENTS_UNVERIFIED</p>
+      </section>
+    )}
     <section className="panel evidence-stack" aria-label="Patch regimes">
       <h2>{active ? `Active era ${active.era_id} · From patch ${active.reset_patch}` : "Patch regimes"}</h2>
       {failed ? <div role="alert">
@@ -60,7 +64,7 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
       </>}
     </section>
     <KnowledgeBase onAuthError={onAuthError} />
-    <SeriesPlanning state={state} nameFor={nameFor} championFor={championFor} />
+    {state && <SeriesPlanning state={state} nameFor={nameFor} championFor={championFor} />}
     <section className="panel evidence-stack" aria-label="Patch reference">
       <p className="section-kicker">Separate reference · Applicability unknown</p>
       <h2>Check a second-cast timing</h2>

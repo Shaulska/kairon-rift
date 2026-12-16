@@ -1,7 +1,6 @@
 import type { AuthStatusResponse } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 import { SoloqScrimsPanel } from "./SoloqScrimsPanel";
-import { DraftForgePanel } from "./DraftForgePanel";
 import { PlaybookPanel } from "./PlaybookPanel";
 import { DraftWorkspace } from "./DraftWorkspace";
 import { SeriesRosterPanel } from "./SeriesRosterPanel";
@@ -55,8 +54,7 @@ export function WorkspaceViews({
     id;
 
   if (view === "signals" && auth) return <SoloqScrimsPanel auth={auth} onAuthError={report} />;
-  if (view === "forge" && auth) return <DraftForgePanel auth={auth} state={state} disabled={disabled}
-    onAuthError={report} onProposal={onProposal} />;
+  if (view === "forge") return null;
   if (view === "playbook" && auth) return <PlaybookPanel auth={auth} state={state} disabled={disabled}
     onAuthError={report} onReview={onProposal} />;
   if (view === "research") return <ResearchLabPanel onAuthError={report} />;

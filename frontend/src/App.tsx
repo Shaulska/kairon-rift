@@ -1,23 +1,35 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { AuthStatusResponse } from "../../contracts/generated/http";
+import type { AuthStatusResponse, ManualSeriesSetup } from "../../contracts/generated/http";
 import { readStorage, writeStorage } from "./storage";
 import { api, ApiError, authApi, type CreateSeriesBody } from "./api";
 import { Icon } from "./Icons";
 import { LegalNotice } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
 import { Button, EmptyPanel } from "./WorkspaceUi";
-import { type View, WorkspaceSidebar, stageView, viewTitle } from "./WorkspaceSidebar";
+import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { WorkspaceTopbar } from "./WorkspaceTopbar";
-import { WorkspaceContext } from "./WorkspaceContext";
+import { SubNav } from "./SubNav";
+import { PeekDrawer } from "./PeekDrawer";
+import { CommandPalette } from "./CommandPalette";
 import { SoloqScrimsPanel } from "./SoloqScrimsPanel";
 import { DraftForgePanel } from "./DraftForgePanel";
 import { PlaybookPanel } from "./PlaybookPanel";
+import { MetaPatchesPanel } from "./MetaPatchesPanel";
+import { ResearchLabPanel } from "./ResearchLabPanel";
 import { StaffSignIn, Welcome, type SignIn } from "./ScenarioChooser";
 import { WorkspaceViews } from "./WorkspaceViews";
-import { WorkspaceHeading } from "./WorkspaceHeading";
 import { ExportModal } from "./ExportModal";
+import {
+  type View,
+  WorkspaceShellProvider,
+  readWorkspaceIdFromUrl,
+  stageView,
+  useWorkspaceShell,
+  viewTitle,
+  writeWorkspaceIdToUrl,
+} from "./WorkspaceShellContext";
 
 const StrategicAgentPanel = lazy(() => import("./StrategicAgentPanel"));
 
@@ -30,37 +42,11 @@ type Notice = {
   refreshOnSync?: boolean;
   forbidden?: boolean;
 };
+
 const STORAGE_KEY = "rift-oracle.workspace.v1";
 const PENDING_CREATE_KEY = "rift-oracle.pending-create.v1";
-const RESERVED_WORKSPACES = new Set(["delayed-analysis", "timed-replay", "retrospective"]);
+const THEME_KEY = "rift-oracle.theme.v1";
 const SYNC_INTERVAL_MS = 3000;
-
-function readWorkspaceIdFromUrl(): string | null {
-  try {
-    const raw = new URLSearchParams(window.location.search).get("workspace")?.trim() ?? "";
-    if (!raw || RESERVED_WORKSPACES.has(raw)) return null;
-    return raw;
-  } catch {
-    return null;
-  }
-}
-
-function writeWorkspaceIdToUrl(workspaceId: string | null): void {
-  try {
-    const url = new URL(window.location.href);
-    const current = url.searchParams.get("workspace");
-    if (workspaceId) {
-      if (current === workspaceId) return;
-      url.searchParams.set("workspace", workspaceId);
-    } else {
-      if (!current || RESERVED_WORKSPACES.has(current)) return;
-      url.searchParams.delete("workspace");
-    }
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-  } catch {
-    // Ignore history restrictions in sandboxed browsing contexts.
-  }
-}
 
 function restoreCreation(): CreateSeriesBody | null {
   try {
@@ -76,27 +62,58 @@ function restoreCreation(): CreateSeriesBody | null {
   }
 }
 
-export default function App() {
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest('[contenteditable="true"]'));
+}
+
+function AppShell() {
+  const {
+    contour,
+    view,
+    hasExplicitInitialView,
+    density,
+    railCollapsed,
+    peekTab,
+    paletteOpen,
+    rosterPopoverOpen,
+    navigateView,
+    navigateContour,
+    setDensity,
+    toggleRail,
+    openPeek,
+    togglePeek,
+    closePeek,
+    setPaletteOpen,
+    setRosterPopoverOpen,
+    syncSeriesContextToUrl,
+    resetNavigationForSessionChange,
+  } = useWorkspaceShell();
+
   const [auth, setAuth] = useState<AuthStatusResponse | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [state, setState] = useState<WorkspaceSnapshot | null>(null);
-  const [view, setView] = useState<View>("draft");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, renderNotice] = useState<Notice | null>(null);
   const [lastVerified, setLastVerified] = useState<string | null>(null);
-  const [contextOpen, setContextOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
   const [choosingScenario, setChoosingScenario] = useState(false);
   const [pendingCreate, setPendingCreate] = useState(restoreCreation);
+  const [forgeMountedFor, setForgeMountedFor] = useState<string | null>(null);
+
   const requestSequence = useRef(0);
   const commandInFlight = useRef(false);
   const stateRef = useRef<WorkspaceSnapshot | null>(null);
   const noticeRef = useRef<Notice | null>(null);
   const busyRef = useRef<string | null>(null);
   const agentInputRef = useRef<HTMLInputElement | null>(null);
+  const initialViewAppliedRef = useRef(false);
   const stale = Boolean(notice?.stale);
 
   useEffect(() => {
@@ -129,77 +146,95 @@ export default function App() {
       setState(snapshot);
       writeStorage("localStorage", STORAGE_KEY, snapshot.workspace_id);
       writeWorkspaceIdToUrl(snapshot.workspace_id);
+      syncSeriesContextToUrl(snapshot);
       markVerifiedNow();
     },
-    [markVerifiedNow],
+    [markVerifiedNow, syncSeriesContextToUrl],
   );
 
-  const report = useCallback((error: unknown) => {
-    const failure =
-      error instanceof ApiError
-        ? error
-        : new ApiError(
-            "Something interrupted this operation. Refresh to retrieve the confirmed state.",
-            "UNEXPECTED_ERROR",
-            0,
-          );
-    if (failure.status === 401) {
-      requestSequence.current += 1;
-      setBusy(null);
-      setExportOpen(false);
-      stateRef.current = null;
-      setState(null);
-      setAuth((prev) =>
-        prev
-          ? { ...prev, authenticated: false, principal: null, user_id: null, email: null, memberships: [], allowed_operations: [] }
-          : {
-              schema_version: "1.0",
-              auth_mode: "SHARED_STAFF",
-              authenticated: false,
-              principal: null,
-              allowed_operations: [],
-            },
-      );
-      setAuthError(failure.message);
-      setNotice(null);
-      return;
-    }
-    const isForbiddenTeam = failure.status === 403 && failure.code === "FORBIDDEN_TEAM";
-    const isForbiddenRole = failure.status === 403 && failure.code === "FORBIDDEN_ROLE";
-    if (isForbiddenTeam) {
-      requestSequence.current += 1;
-      setBusy(null);
-      setExportOpen(false);
-      stateRef.current = null;
-      setState(null);
-    }
-    const previous = noticeRef.current;
-    setNotice({
-      title:
-        failure.status === 409
-          ? "This workspace changed"
-          : isForbiddenTeam
-            ? "Team access denied"
-            : isForbiddenRole
-              ? "Coach authority required"
-              : failure.status === 0
-                ? "Connection needs attention"
-                : "Action could not be completed",
-      message: failure.message,
-      hint:
-        failure.recoveryHint ??
-        (failure.status === 409
-          ? "Refresh the workspace, review the current state, then try again."
-          : null),
-      offline: failure.status === 0,
-      // A failed refresh cannot revalidate the snapshot that caused a conflict.
-      stale: failure.status === 0 || failure.status === 409 || Boolean(previous?.stale),
-      // Keep a rejected command paused for explicit review. A read mismatch can
-      // recover on the next verified staff snapshot, including a handoff to a new map.
-      refreshOnSync: failure.code === "SNAPSHOT_MISMATCH" && (!previous?.stale || previous.refreshOnSync),
-      forbidden: isForbiddenTeam || isForbiddenRole,
-    });
-  }, [setNotice]);
+  const report = useCallback(
+    (error: unknown) => {
+      const failure =
+        error instanceof ApiError
+          ? error
+          : new ApiError(
+              "Something interrupted this operation. Refresh to retrieve the confirmed state.",
+              "UNEXPECTED_ERROR",
+              0,
+            );
+      if (failure.status === 401) {
+        requestSequence.current += 1;
+        setBusy(null);
+        setExportOpen(false);
+        stateRef.current = null;
+        setState(null);
+        resetNavigationForSessionChange(false);
+        setAuth((prev) =>
+          prev
+            ? {
+                ...prev,
+                authenticated: false,
+                principal: null,
+                user_id: null,
+                email: null,
+                memberships: [],
+                allowed_operations: [],
+              }
+            : {
+                schema_version: "1.0",
+                auth_mode: "SHARED_STAFF",
+                authenticated: false,
+                principal: null,
+                allowed_operations: [],
+              },
+        );
+        setAuthError(failure.message);
+        setNotice(null);
+        return;
+      }
+      const isForbiddenTeam =
+        failure.status === 403 && failure.code === "FORBIDDEN_TEAM";
+      const isForbiddenRole =
+        failure.status === 403 && failure.code === "FORBIDDEN_ROLE";
+      if (isForbiddenTeam) {
+        requestSequence.current += 1;
+        setBusy(null);
+        setExportOpen(false);
+        stateRef.current = null;
+        setState(null);
+        resetNavigationForSessionChange(false);
+      }
+      const previous = noticeRef.current;
+      setNotice({
+        title:
+          failure.status === 409
+            ? "This workspace changed"
+            : isForbiddenTeam
+              ? "Team access denied"
+              : isForbiddenRole
+                ? "Coach authority required"
+                : failure.status === 0
+                  ? "Connection needs attention"
+                  : "Action could not be completed",
+        message: failure.message,
+        hint:
+          failure.recoveryHint ??
+          (failure.status === 409
+            ? "Refresh the workspace, review the current state, then try again."
+            : null),
+        offline: failure.status === 0,
+        stale:
+          failure.status === 0 ||
+          failure.status === 409 ||
+          Boolean(previous?.stale),
+        refreshOnSync:
+          failure.code === "SNAPSHOT_MISMATCH" &&
+          (!previous?.stale || previous.refreshOnSync),
+        forbidden: isForbiddenTeam || isForbiddenRole,
+      });
+    },
+    [resetNavigationForSessionChange, setNotice],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -233,7 +268,12 @@ export default function App() {
       .then((snapshot) => {
         if (sequence !== requestSequence.current) return;
         accept(snapshot);
-        setView(stageView(snapshot.stage));
+        if (!initialViewAppliedRef.current && hasExplicitInitialView) {
+          initialViewAppliedRef.current = true;
+        } else {
+          initialViewAppliedRef.current = true;
+          navigateView(stageView(snapshot.stage), { syncSeriesUrl: false });
+        }
       })
       .catch((error) => {
         if (sequence !== requestSequence.current) return;
@@ -254,7 +294,16 @@ export default function App() {
     return () => {
       requestSequence.current += 1;
     };
-  }, [auth?.authenticated, auth?.auth_mode, auth?.principal?.actor_id, accept, report, setNotice]);
+  }, [
+    auth?.authenticated,
+    auth?.auth_mode,
+    auth?.principal?.actor_id,
+    accept,
+    hasExplicitInitialView,
+    navigateView,
+    report,
+    setNotice,
+  ]);
 
   const syncLatest = useCallback(
     async (options?: { force?: boolean; silent?: boolean }) => {
@@ -266,19 +315,29 @@ export default function App() {
       const sequence = requestSequence.current;
       const requestedState = stateRef.current;
       const requestedNotice = noticeRef.current;
-      const superseded = () => sequence !== requestSequence.current ||
-        stateRef.current !== requestedState || noticeRef.current !== requestedNotice;
+      const superseded = () =>
+        sequence !== requestSequence.current ||
+        stateRef.current !== requestedState ||
+        noticeRef.current !== requestedNotice;
       const force = Boolean(options?.force);
       const silent = Boolean(options?.silent);
       try {
         const incoming = await api.load(id);
         if (superseded() || incoming.workspace_id !== id) return;
         const current = requestedState;
-        if (current && incoming.context.state_version < current.context.state_version) return;
-        if (requestedNotice?.refreshOnSync && incoming.context_ref.context_hash === current?.context_ref.context_hash) return;
+        if (current && incoming.context.state_version < current.context.state_version)
+          return;
+        if (
+          requestedNotice?.refreshOnSync &&
+          incoming.context_ref.context_hash === current?.context_ref.context_hash
+        )
+          return;
         const recKey = (snap: WorkspaceSnapshot) =>
           snap.recommendations
-            .map((r) => `${r.recommendation_id}:${r.lifecycle}:${r.coach_response}:${r.latest_response_id ?? ""}`)
+            .map(
+              (r) =>
+                `${r.recommendation_id}:${r.lifecycle}:${r.coach_response}:${r.latest_response_id ?? ""}`,
+            )
             .join("|");
         if (
           force ||
@@ -315,7 +374,8 @@ export default function App() {
     const handleOffline = () => {
       setNotice({
         title: "Connection needs attention",
-        message: "Browser connection went offline. Saved state may be stale until reconnected.",
+        message:
+          "Browser connection went offline. Saved state may be stale until reconnected.",
         hint: "Reconnect to the network or click Refresh to restore confirmed state.",
         offline: true,
         stale: true,
@@ -358,12 +418,33 @@ export default function App() {
     };
   }, [auth?.authenticated, auth?.auth_mode, state?.workspace_id, syncLatest, setNotice]);
 
+  const allowed = new Set(auth?.allowed_operations ?? []);
+  const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
+  const needsSignIn = isSharedMode && !auth?.authenticated;
+  const canCreate = !auth || allowed.has("workspace.create");
+  const canControlReplay = !auth || allowed.has("replay.command");
+  const sessionKey = `${auth?.principal?.actor_id ?? "local"}:${auth?.principal?.team_id ?? "personal"}`;
+
+  // Keep-Alive tracker for DraftForgePanel (resets cleanly on team/account change).
+  useEffect(() => {
+    if (!auth?.authenticated || needsSignIn) {
+      setForgeMountedFor(null);
+      return;
+    }
+    if (view === "forge" && !choosingScenario && forgeMountedFor !== sessionKey) {
+      setForgeMountedFor(sessionKey);
+    }
+  }, [auth?.authenticated, choosingScenario, forgeMountedFor, needsSignIn, sessionKey, view]);
+
   async function handleSignIn(token: SignIn) {
     setAuthBusy(true);
     setAuthError(null);
     setNotice(null);
     try {
-      const status = typeof token === "string" ? await authApi.signIn(token) : await authApi.email(token.action, token.body);
+      const status =
+        typeof token === "string"
+          ? await authApi.signIn(token)
+          : await authApi.email(token.action, token.body);
       setAuth(status);
     } catch (error) {
       setAuthError(
@@ -381,9 +462,12 @@ export default function App() {
     setExportOpen(false);
     setAuthBusy(true);
     try {
-      const status = team === undefined ? await authApi.signOut() : await authApi.switchTeam(team);
-      if (team !== undefined) writeWorkspaceIdToUrl(null);
-      setView("draft");
+      const status =
+        team === undefined
+          ? await authApi.signOut()
+          : await authApi.switchTeam(team);
+      resetNavigationForSessionChange(team !== undefined);
+      setForgeMountedFor(null);
       stateRef.current = null;
       setState(null);
       setNotice(null);
@@ -405,7 +489,11 @@ export default function App() {
     const body: CreateSeriesBody =
       pendingCreate && "fixture_id" in pendingCreate
         ? pendingCreate
-        : { schema_version: "1.0", fixture_id: fixtureId, idempotency_key: crypto.randomUUID() };
+        : {
+            schema_version: "1.0",
+            fixture_id: fixtureId,
+            idempotency_key: crypto.randomUUID(),
+          };
     setPendingCreate(body);
     writeStorage("sessionStorage", PENDING_CREATE_KEY, JSON.stringify(body));
     const sequence = ++requestSequence.current;
@@ -417,7 +505,38 @@ export default function App() {
         setNotice(null);
         writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
         setPendingCreate(null);
-        setView("draft");
+        navigateView("draft", { syncSeriesUrl: false });
+        setChoosingScenario(false);
+      }
+    } catch (error) {
+      if (sequence === requestSequence.current) report(error);
+    } finally {
+      commandInFlight.current = false;
+      if (sequence === requestSequence.current) setBusy(null);
+    }
+  }
+
+  async function createManual(manualSetup: ManualSeriesSetup) {
+    if (commandInFlight.current) return;
+    commandInFlight.current = true;
+    const body: CreateSeriesBody = {
+      schema_version: "1.0",
+      idempotency_key: crypto.randomUUID(),
+      origin: "MANUAL",
+      manual_setup: manualSetup,
+    };
+    setPendingCreate(body);
+    writeStorage("sessionStorage", PENDING_CREATE_KEY, JSON.stringify(body));
+    const sequence = ++requestSequence.current;
+    setBusy("Creating manual series");
+    try {
+      const snapshot = await api.create(body);
+      if (sequence === requestSequence.current) {
+        accept(snapshot);
+        setNotice(null);
+        writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
+        setPendingCreate(null);
+        navigateView("draft", { syncSeriesUrl: false });
         setChoosingScenario(false);
       }
     } catch (error) {
@@ -444,7 +563,7 @@ export default function App() {
         setNotice(null);
         writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
         setPendingCreate(null);
-        setView("draft");
+        navigateView("draft", { syncSeriesUrl: false });
         setChoosingScenario(false);
       }
     } catch (error) {
@@ -455,7 +574,7 @@ export default function App() {
     }
   }
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     const sequence = ++requestSequence.current;
     setBusy("Refreshing workspace");
     try {
@@ -463,37 +582,44 @@ export default function App() {
     } finally {
       if (sequence === requestSequence.current) setBusy(null);
     }
-  }
+  }, [syncLatest]);
 
-  // Commands supersede an in-flight refresh via requestSequence. A known
-  // conflict or offline notice still blocks actions until refresh succeeds.
   const actionBusy = busy === "Refreshing workspace" ? null : busy;
 
-  async function command(
-    label: string,
-    path: string,
-    fields: Record<string, unknown> = {},
-    nextView?: View,
-  ) {
-    const current = stateRef.current;
-    if (!current || actionBusy || commandInFlight.current || notice?.stale) return;
-    commandInFlight.current = true;
-    const sequence = ++requestSequence.current;
-    setBusy(label);
-    setNotice(null);
-    try {
-      const snapshot = await api.command(current, path, fields);
-      if (sequence === requestSequence.current) {
-        accept(snapshot);
-        if (nextView) setView(nextView);
+  const command = useCallback(
+    async (
+      label: string,
+      path: string,
+      fields: Record<string, unknown> = {},
+      nextView?: View,
+      method: "POST" | "PATCH" = "POST",
+    ): Promise<WorkspaceSnapshot | null> => {
+      const current = stateRef.current;
+      if (!current || actionBusy || commandInFlight.current || noticeRef.current?.stale) {
+        return null;
       }
-    } catch (error) {
-      if (sequence === requestSequence.current) report(error);
-    } finally {
-      commandInFlight.current = false;
-      if (sequence === requestSequence.current) setBusy(null);
-    }
-  }
+      commandInFlight.current = true;
+      const sequence = ++requestSequence.current;
+      setBusy(label);
+      setNotice(null);
+      try {
+        const snapshot = await api.command(current, path, fields, method);
+        if (sequence === requestSequence.current) {
+          accept(snapshot);
+          if (nextView) navigateView(nextView, { syncSeriesUrl: false });
+          return snapshot;
+        }
+        return null;
+      } catch (error) {
+        if (sequence === requestSequence.current) report(error);
+        return null;
+      } finally {
+        commandInFlight.current = false;
+        if (sequence === requestSequence.current) setBusy(null);
+      }
+    },
+    [accept, actionBusy, navigateView, report, setNotice],
+  );
 
   async function completeDraft() {
     let current = stateRef.current;
@@ -503,15 +629,35 @@ export default function App() {
     setBusy("Completing legal fixture draft");
     setNotice(null);
     try {
-      for (
-        let action = 0;
-        action < 20 && !current.draft.complete;
-        action += 1
-      ) {
+      const ownTeam = current.context.perspective.team_id;
+      for (let action = 0; action < 20 && !current.draft.complete; action += 1) {
         const next = current.draft.next_action;
-        const choice = current.draft.pool.find(
-          (champion) => champion.available,
-        );
+        const available = current.draft.pool.filter((champion) => champion.available);
+        let choice = available[0];
+        // For manual series with a registered roster, prefer roster-feasible champions for own picks.
+        if (
+          current.series.origin === "MANUAL" &&
+          current.roster &&
+          next &&
+          next.kind === "PICK" &&
+          next.acting_team_id === ownTeam
+        ) {
+          const activeLineup =
+            current.roster.lineups.find((l) => l.game_no === current!.series.game_no) ??
+            current.roster.lineups.at(-1);
+          const starterIds = activeLineup?.starter_ids ?? [];
+          const pickedSet = new Set(current.draft.picks[ownTeam] ?? []);
+          const rosterPool = new Set<string>();
+          for (const pid of starterIds) {
+            for (const cid of current.roster.options_by_player[pid] ?? []) {
+              if (!pickedSet.has(cid)) rosterPool.add(cid);
+            }
+          }
+          choice = available.find((c) => rosterPool.has(c.champion_id)) ?? choice;
+        } else if (current.series.origin === "MANUAL" && current.roster && available.length > 1) {
+          // Keep opponent actions from depleting starter pools first when possible.
+          choice = available.at(-1) ?? choice;
+        }
         if (!next || !choice)
           throw new ApiError(
             "No legal fixture action is available. Refresh and inspect the draft restrictions.",
@@ -537,33 +683,307 @@ export default function App() {
     }
   }
 
-  const allowed = new Set(auth?.allowed_operations ?? []);
-  const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
-  const needsSignIn = isSharedMode && !auth?.authenticated;
-  const canCreate = !auth || allowed.has("workspace.create");
+  const toggleTheme = useCallback(() => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    writeStorage("localStorage", THEME_KEY, next);
+  }, []);
+
+  // Global keyboard shortcuts (strictly suppressed when focus is inside editable controls).
+  useEffect(() => {
+    if (needsSignIn) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isEditableTarget(event.target)) return;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen(!paletteOpen);
+        return;
+      }
+
+      if (event.key === "Escape") {
+        if (paletteOpen) {
+          event.preventDefault();
+          setPaletteOpen(false);
+          return;
+        }
+        if (rosterPopoverOpen) {
+          event.preventDefault();
+          setRosterPopoverOpen(false);
+          return;
+        }
+        if (exportOpen) {
+          event.preventDefault();
+          setExportOpen(false);
+          return;
+        }
+        if (peekTab) {
+          event.preventDefault();
+          closePeek();
+          return;
+        }
+        return;
+      }
+
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      if (event.key === "[") {
+        event.preventDefault();
+        toggleRail();
+        return;
+      }
+
+      const overlayOpen = paletteOpen || rosterPopoverOpen || exportOpen;
+      if (overlayOpen) return;
+
+      if (
+        contour === "series" &&
+        state &&
+        !choosingScenario &&
+        (event.key === "1" || event.key === "2" || event.key === "3" || event.key === "4")
+      ) {
+        const map: Record<string, View> = {
+          "1": "draft",
+          "2": "strategy",
+          "3": "replay",
+          "4": "review",
+        };
+        event.preventDefault();
+        navigateView(map[event.key], { syncSeriesUrl: true });
+        return;
+      }
+
+      if (
+        view === "replay" &&
+        state?.replay &&
+        canControlReplay &&
+        !actionBusy &&
+        !stale
+      ) {
+        if (event.key === "ArrowLeft" && state.replay.cursor_game_ms > 0) {
+          event.preventDefault();
+          void command(
+            "Previous checkpoint",
+            `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
+            { command: "prev" },
+          );
+        } else if (
+          event.key === "ArrowRight" &&
+          !state.replay.at_end &&
+          state.replay.cursor_game_ms < state.replay.max_game_ms
+        ) {
+          event.preventDefault();
+          void command(
+            "Advancing replay",
+            `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
+            { command: "step" },
+          );
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    actionBusy,
+    canControlReplay,
+    choosingScenario,
+    closePeek,
+    command,
+    contour,
+    exportOpen,
+    navigateView,
+    needsSignIn,
+    paletteOpen,
+    peekTab,
+    rosterPopoverOpen,
+    setPaletteOpen,
+    setRosterPopoverOpen,
+    stale,
+    state,
+    toggleRail,
+    view,
+  ]);
+
+  const showWelcomeHeading =
+    !needsSignIn &&
+    (choosingScenario ||
+      (!state &&
+        view !== "signals" &&
+        view !== "forge" &&
+        view !== "playbook" &&
+        view !== "meta" &&
+        view !== "research"));
+  const pageHeadingText = needsSignIn
+    ? "Staff sign-in"
+    : showWelcomeHeading
+      ? "Series preparation"
+      : viewTitle(view);
+
+  const showKeepAliveForge = Boolean(
+    forgeMountedFor === sessionKey && auth?.authenticated && !needsSignIn,
+  );
+  const forgeVisible = showKeepAliveForge && view === "forge" && !choosingScenario;
+
+  const handleProposal = useCallback(
+    (snapshot: WorkspaceSnapshot) => {
+      requestSequence.current += 1;
+      accept(snapshot);
+      navigateView("strategy", { syncSeriesUrl: false });
+    },
+    [accept, navigateView],
+  );
+
+  // Keep reference to createManual cleanly wired in Workstream C (ScenarioChooser)
+  void createManual;
+
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      data-density={density}
+      data-rail={railCollapsed ? "collapsed" : "expanded"}
+    >
       <a className="skip-link" href="#main-content">
         Skip to workspace
       </a>
-      <WorkspaceSidebar state={state} view={view} busy={Boolean(busy)} offline={Boolean(notice?.offline)}
-        needsSignIn={needsSignIn} isSharedMode={isSharedMode} canCreate={canCreate}
-        navigate={next => { setView(next); setChoosingScenario(false); }}
-        choose={() => setChoosingScenario(true)} />
+
+      <WorkspaceSidebar
+        state={state}
+        contour={contour}
+        view={view}
+        collapsed={railCollapsed}
+        busy={Boolean(busy)}
+        offline={Boolean(notice?.offline)}
+        needsSignIn={needsSignIn}
+        isSharedMode={isSharedMode}
+        canCreate={canCreate}
+        onToggleCollapse={toggleRail}
+        navigateContour={(nextContour) => {
+          navigateContour(nextContour, Boolean(state));
+          setChoosingScenario(false);
+        }}
+        navigateView={(nextView) => {
+          navigateView(nextView, { syncSeriesUrl: contour === "series" });
+          setChoosingScenario(false);
+        }}
+        choose={() => {
+          navigateView("draft", { syncSeriesUrl: false });
+          setChoosingScenario(true);
+        }}
+      />
+
       <div className="main-shell">
-        <WorkspaceTopbar auth={auth} authBusy={authBusy} busy={busy} state={state}
-          needsSignIn={needsSignIn} refresh={refresh} handleSignOut={() => void changeSession()} onSwitchTeam={team => void changeSession(team)}
-          canRefresh={Boolean(state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY))}
-          onExport={stale ? undefined : () => setExportOpen(true)} />
+        <WorkspaceTopbar
+          auth={auth}
+          authBusy={authBusy}
+          busy={busy}
+          state={state}
+          contour={contour}
+          view={view}
+          density={density}
+          peekTab={peekTab}
+          agentOpen={agentOpen}
+          stale={stale}
+          needsSignIn={needsSignIn}
+          refresh={() => void refresh()}
+          handleSignOut={() => void changeSession()}
+          onSwitchTeam={(team) => void changeSession(team)}
+          canRefresh={Boolean(
+            state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY),
+          )}
+          onExport={stale ? undefined : () => setExportOpen(true)}
+          onOpenPalette={() => setPaletteOpen(true)}
+          onTogglePeek={togglePeek}
+          onToggleAgent={() => {
+            setAgentOpen((open) => {
+              const next = !open;
+              if (next) {
+                window.requestAnimationFrame(() => {
+                  document.getElementById("strategic-agent-panel")?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "nearest",
+                  });
+                  agentInputRef.current?.focus();
+                });
+              }
+              return next;
+            });
+          }}
+          onChangeDensity={setDensity}
+          syncUrl={writeWorkspaceIdToUrl}
+        />
+
+        <SubNav
+          contour={contour}
+          view={view}
+          state={state}
+          choosingScenario={choosingScenario}
+          needsSignIn={needsSignIn}
+          onNavigate={(next) => {
+            navigateView(next, { syncSeriesUrl: false });
+            setChoosingScenario(false);
+          }}
+          onSelectStep={(stepView) => {
+            navigateView(stepView, { syncSeriesUrl: true });
+            setChoosingScenario(false);
+          }}
+          onToggleRoster={() => setRosterPopoverOpen(!rosterPopoverOpen)}
+          rosterOpen={rosterPopoverOpen}
+        />
+
         {state && !needsSignIn && !stale && exportOpen && (
-          <ExportModal onAuthError={report} key={state.workspace_id} state={state} view={view} close={() => setExportOpen(false)} />
+          <ExportModal
+            onAuthError={report}
+            key={state.workspace_id}
+            state={state}
+            view={view}
+            close={() => setExportOpen(false)}
+          />
         )}
+
+        {state && !needsSignIn && (
+          <PeekDrawer
+            state={state}
+            activeTab={peekTab}
+            onSelectTab={openPeek}
+            onClose={closePeek}
+            onOpenFullView={(target) => {
+              navigateView(target, { syncSeriesUrl: false });
+              setChoosingScenario(false);
+            }}
+          />
+        )}
+
+        {!needsSignIn && (
+          <CommandPalette
+            open={paletteOpen}
+            state={state}
+            density={density}
+            canCreate={canCreate}
+            stale={stale}
+            onClose={() => setPaletteOpen(false)}
+            onNavigateView={(next) => {
+              navigateView(next, { syncSeriesUrl: false });
+              setChoosingScenario(false);
+            }}
+            onChooseSeries={() => {
+              navigateView("draft", { syncSeriesUrl: false });
+              setChoosingScenario(true);
+            }}
+            onOpenBrief={() => setExportOpen(true)}
+            onOpenRoster={() => setRosterPopoverOpen(true)}
+            onOpenPeek={openPeek}
+            onToggleAgent={() => setAgentOpen((open) => !open)}
+            onToggleTheme={toggleTheme}
+            onToggleDensity={() => setDensity(density === "coach" ? "analyst" : "coach")}
+            onRefresh={() => void refresh()}
+          />
+        )}
+
         <main id="main-content" tabIndex={-1} className="main-content">
-          {(view === "playbook" || view === "forge" || view === "signals") && !needsSignIn && !choosingScenario
-            ? <div className="page-heading"><h1>{viewTitle(view)}</h1></div>
-            : <WorkspaceHeading state={choosingScenario ? null : state} needsSignIn={needsSignIn} view={view}
-            syncUrl={writeWorkspaceIdToUrl} agentInputRef={agentInputRef} openAgent={stale ? undefined : () => setAgentOpen(true)}
-            contextOpen={contextOpen} setContextOpen={setContextOpen} />}
+          <div className="kr-view-heading">
+            <h1>{pageHeadingText}</h1>
+          </div>
+
           {notice && !needsSignIn && (
             <div
               className={`notice ${notice.offline ? "notice-offline" : ""}`}
@@ -596,18 +1016,39 @@ export default function App() {
                 </Button>
               ) : (
                 !pendingCreate &&
-                (state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY)) && (
-                  <Button onClick={refresh} variant="secondary" disabled={Boolean(busy)} icon="refresh">
+                (state ||
+                  readWorkspaceIdFromUrl() ||
+                  readStorage("localStorage", STORAGE_KEY)) && (
+                  <Button
+                    onClick={() => void refresh()}
+                    variant="secondary"
+                    disabled={Boolean(busy)}
+                    icon="refresh"
+                  >
                     Refresh
                   </Button>
                 )
               )}
             </div>
           )}
+
           {busy && (
             <div className="operation-status" role="status" aria-live="polite">
               <span className="loading-dot" />
               {busy}…
+            </div>
+          )}
+
+          {showKeepAliveForge && auth && (
+            <div className="kr-keepalive-host" hidden={!forgeVisible}>
+              <DraftForgePanel
+                key={sessionKey}
+                auth={auth}
+                state={state}
+                disabled={Boolean(actionBusy || stale)}
+                onAuthError={report}
+                onProposal={handleProposal}
+              />
             </div>
           )}
 
@@ -617,7 +1058,8 @@ export default function App() {
               Checking staff session…
             </div>
           ) : needsSignIn ? (
-            <StaffSignIn auth={auth}
+            <StaffSignIn
+              auth={auth}
               busy={authBusy}
               error={authError}
               requestedWorkspace={readWorkspaceIdFromUrl()}
@@ -637,23 +1079,42 @@ export default function App() {
                 The creation request for{" "}
                 {"fixture_id" in pendingCreate
                   ? pendingCreate.fixture_id
-                  : `${pendingCreate.manual_setup.home_team_name} vs ${pendingCreate.manual_setup.away_team_name}`}
-                {" "}has no confirmed reply.
+                  : `${pendingCreate.manual_setup.home_team_name} vs ${pendingCreate.manual_setup.away_team_name}`}{" "}
+                has no confirmed reply.
               </p>
-              <Button onClick={() => void retryPendingCreate(pendingCreate)}>Retry series creation</Button>
-              <Button variant="ghost" onClick={() => {
-                writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
-                setPendingCreate(null);
-                if (!state || !noticeRef.current?.stale) setNotice(null);
-                setChoosingScenario(true);
-              }}>Start a different series</Button>
+              <Button onClick={() => void retryPendingCreate(pendingCreate)}>
+                Retry series creation
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
+                  setPendingCreate(null);
+                  if (!state || !noticeRef.current?.stale) setNotice(null);
+                  setChoosingScenario(true);
+                }}
+              >
+                Start a different series
+              </Button>
             </section>
-          ) : !state && view === "signals" && !choosingScenario && auth?.authenticated ? (
+          ) : forgeVisible ? null : !state && view === "signals" && !choosingScenario && auth?.authenticated ? (
             <SoloqScrimsPanel auth={auth} onAuthError={report} />
-          ) : !state && view === "forge" && !choosingScenario && auth?.authenticated ? (
-            <DraftForgePanel auth={auth} state={null} onAuthError={report} />
+          ) : !state && view === "meta" && !choosingScenario && auth?.authenticated ? (
+            <MetaPatchesPanel
+              state={null}
+              onAuthError={report}
+              nameFor={(id) => id}
+              championFor={(id) => id}
+            />
+          ) : !state && view === "research" && !choosingScenario && auth?.authenticated ? (
+            <ResearchLabPanel onAuthError={report} />
           ) : !state && view === "playbook" && !choosingScenario && auth?.authenticated ? (
-            <PlaybookPanel auth={auth} state={null} onAuthError={report} onReview={() => setChoosingScenario(true)} />
+            <PlaybookPanel
+              auth={auth}
+              state={null}
+              onAuthError={report}
+              onReview={() => setChoosingScenario(true)}
+            />
           ) : !state || choosingScenario ? (
             <Welcome
               busy={Boolean(busy)}
@@ -663,26 +1124,43 @@ export default function App() {
             />
           ) : (
             <>
-              <WorkspaceContext state={state} contextOpen={contextOpen} />
               <div className="workspace-layout">
                 <div className="workspace-primary">
-                  <WorkspaceViews onProposal={snapshot => {
-                    requestSequence.current += 1;
-                    accept(snapshot);
-                    setView("strategy");
-                  }} state={state} view={view} setView={setView} auth={auth} busy={actionBusy}
-                    stale={stale} command={command} completeDraft={completeDraft}
-                    report={report} choose={() => setChoosingScenario(true)} />
-                  {!stale && view !== "research" && view !== "meta" && view !== "playbook" && view !== "forge" && view !== "signals" && (
-                    <Suspense fallback={null}><StrategicAgentPanel
-                      state={state}
-                      activeView={view}
-                      expanded={agentOpen}
-                      onToggleExpanded={() => setAgentOpen((open) => !open)}
-                      inputRef={agentInputRef}
-                      onWorkspaceError={report}
-                    /></Suspense>
-                  )}
+                  <WorkspaceViews
+                    onProposal={handleProposal}
+                    state={state}
+                    view={view}
+                    setView={(next) => navigateView(next, { syncSeriesUrl: false })}
+                    auth={auth}
+                    busy={actionBusy}
+                    stale={stale}
+                    command={async (label, path, fields, nextView) => {
+                      await command(label, path, fields, nextView);
+                    }}
+                    completeDraft={completeDraft}
+                    report={report}
+                    choose={() => {
+                      navigateView("draft", { syncSeriesUrl: false });
+                      setChoosingScenario(true);
+                    }}
+                  />
+                  {!stale &&
+                    view !== "research" &&
+                    view !== "meta" &&
+                    view !== "playbook" &&
+                    view !== "forge" &&
+                    view !== "signals" && (
+                      <Suspense fallback={null}>
+                        <StrategicAgentPanel
+                          state={state}
+                          activeView={view}
+                          expanded={agentOpen}
+                          onToggleExpanded={() => setAgentOpen((open) => !open)}
+                          inputRef={agentInputRef}
+                          onWorkspaceError={report}
+                        />
+                      </Suspense>
+                    )}
                 </div>
               </div>
               <footer className="workspace-footer">
@@ -694,7 +1172,6 @@ export default function App() {
                     ? "Saved view · refresh required"
                     : `Server state verified${lastVerified ? ` at ${lastVerified}` : ""}`}
                 </span>
-
               </footer>
             </>
           )}
@@ -702,5 +1179,13 @@ export default function App() {
         <LegalNotice />
       </div>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <WorkspaceShellProvider>
+      <AppShell />
+    </WorkspaceShellProvider>
   );
 }
