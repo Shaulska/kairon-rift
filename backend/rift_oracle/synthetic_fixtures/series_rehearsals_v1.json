@@ -1,0 +1,26 @@
+{
+  "source_id": "series-rehearsals-v1",
+  "event_template": "connected-two-map-v1",
+  "team_timer_signals": {
+    "rehearsal-bo3-visible": {
+      "source_id": "team-clock-m1", "game_no": 1, "team_id": "team-aurora",
+      "available_game_ms": 540000, "valid_through_ms": 590000, "objective": "river", "confirmed": true
+    }
+  },
+  "profiles": {
+    "rehearsal-bo3-visible": {"best_of": 3, "winners": [0, 1, 0]},
+    "rehearsal-bo3-a": {"best_of": 3, "winners": [0, 1, 0]},
+    "rehearsal-bo3-b": {"best_of": 3, "winners": [1, 1]},
+    "rehearsal-bo3-c": {"best_of": 3, "winners": [1, 0, 1]},
+    "rehearsal-bo5-a": {"best_of": 5, "winners": [0, 1, 0, 1, 0]},
+    "rehearsal-bo5-b": {"best_of": 5, "winners": [0, 0, 0]},
+    "rehearsal-bo5-c": {"best_of": 5, "winners": [1, 0, 0, 0]},
+    "rehearsal-bo5-d": {"best_of": 5, "winners": [1, 0, 1, 0, 1]},
+    "rehearsal-bo5-e": {"best_of": 5, "winners": [1, 1, 1]},
+    "rehearsal-bo5-f": {"best_of": 5, "winners": [0, 1, 1, 1]}
+  },
+  "additional_champions": [
+    "Amber", "Beryl", "Cirrus", "Delta", "Echo", "Flint", "Gale", "Haze",
+    "Iris", "Jade", "Kestrel", "Lumen", "Mica", "Nova", "Opal", "Pine"
+  ]
+}

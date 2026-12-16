@@ -25,12 +25,16 @@ class OpponentFrame(Contract):
     mode: Literal["NONE", "MANUAL_DRAFT", "WORKSPACE_SCOUTING"] = "NONE"
     slots: list[BlueprintSlot] = Field(default_factory=list, max_length=5)
     workspace_id: Identifier | None = None
+    scouting_team_id: Identifier | None = None
+    preparation_exclusions: list[Identifier] = Field(default_factory=list, max_length=500)
 
     @model_validator(mode="after")
     def consistent(self):
         validate_slots(self.slots)
-        if (self.mode == "WORKSPACE_SCOUTING") != bool(self.workspace_id):
-            raise ValueError("Bind a workspace only for workspace scouting.")
+        if set(self.preparation_exclusions).intersection(slot.champion_id for slot in self.slots):
+            raise ValueError("An opponent pick cannot also be excluded.")
+        if (self.mode == "WORKSPACE_SCOUTING") != bool(self.workspace_id or self.scouting_team_id):
+            raise ValueError("Bind a workspace or scouting team only for workspace scouting.")
         if self.slots and self.mode != "MANUAL_DRAFT":
             raise ValueError("Manual slots require manual draft mode.")
         return self
@@ -102,13 +106,14 @@ class DraftForgeEvaluateRequest(Contract):
     @model_validator(mode="after")
     def consistent(self):
         validate_slots(self.ally_slots)
-        if (self.next_role is None) != (len(self.ally_slots) == 5) or any(
-                s.role == self.next_role for s in self.ally_slots):
+        if self.next_role is not None and any(s.role == self.next_role for s in self.ally_slots):
             raise ValueError("Choose an open role until the composition is full.")
         frame = self.opponent_frame or OpponentFrame()
         if frame.workspace_id and self.pool_workspace_id not in (None, frame.workspace_id):
             raise ValueError("Use one workspace for the pool and opponent.")
         enemy = {s.champion_id for s in frame.slots}
+        if set(frame.preparation_exclusions).intersection(s.champion_id for s in self.ally_slots):
+            raise ValueError("An ally pick cannot also be excluded.")
         if enemy.intersection(self.unavailable_champions) or any(
                 s.champion_id in enemy or s.champion_id in self.unavailable_champions for s in self.ally_slots):
             raise ValueError("Locked picks must be distinct and available.")
@@ -151,6 +156,7 @@ class CompositionAdmission(Contract):
 
 
 class DraftForgeEvaluateResponse(KbScope):
+    active_role: RoleName | None = None
     pool_basis: Literal["KB_EDITION", "LOCAL_CATALOG", "WORKSPACE_POOL", "SYNTHETIC_FIXTURE"]
     kb_configured: bool
     horizon: KbHorizon

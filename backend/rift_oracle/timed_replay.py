@@ -1,6 +1,7 @@
 """Single-user paced playback of a pinned archive, with prefix-only observer output."""
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Callable, Iterator
 from contextlib import closing
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ from .http_models import (ControlTimedReplay, PlaybackCommand, ReplaySourceMode,
                           StartTimedReplay, TimedReplayView)
 from .stage01_episode import ObjectiveMark, WindowMark, objective_observation
 from .stage01_identity import PredraftTeams
+from .synthetic_fixtures import synthetic_fixture_path
 
 
 @dataclass(frozen=True)
@@ -41,7 +43,7 @@ class ReplaySource:
 _FIXTURE = "fixtures/synthetic/timed_replay.jsonl"
 _PROJECTION_ERRORS = (GridReadError, ReconstructionError, AdmissionError, ValidationError,
                       KeyError, TypeError, IndexError, AttributeError)
-FICTION = ReplaySource("SYNTHETIC", Path(__file__).resolve().parents[2] / _FIXTURE, _FIXTURE,
+FICTION = ReplaySource("SYNTHETIC", synthetic_fixture_path("timed_replay.jsonl"), _FIXTURE,
                        "5404195c8932f71fd169ab4ea2fbad0c23be516b",
                        "bcb18b3389288184dd663c5f4b8fb802e63743d7f1b8ec8dbb72db5184969980",
                        "offline-rehearsal", 1)
@@ -204,25 +206,47 @@ class TimedReplay:
         return view
 
 
+@dataclass
+class _ReplayEntry:
+    replay: TimedReplay
+    actor_id: str
+    team_id: str | None
+
+
 class ReplayObserver:
-    """Each loopback workspace or staff team owns one active reader. A fresh session supersedes only its team's reader."""
-    def __init__(self, historical: ReplaySource | None = None, clock: Callable[[], float] = time.monotonic):
+    """Per-actor timed replay sessions with a bounded LRU cap and strict team/actor isolation."""
+    MAX_SESSIONS = 16
+    _MAX_HISTORY = 256
+
+    def __init__(
+        self,
+        historical: ReplaySource | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        max_sessions: int = MAX_SESSIONS,
+    ):
         self.historical = historical
         self.clock = clock
-        self._active_by_team: dict[str | None, TimedReplay] = {}
-        self._session_owners: dict[str, str | None] = {}
+        self.max_sessions = max_sessions
+        self._sessions: OrderedDict[tuple[str, str], _ReplayEntry] = OrderedDict()
+        self._active_by_actor: dict[str, str] = {}
+        self._session_meta: OrderedDict[str, tuple[str, str | None]] = OrderedDict()
         self.lock = Lock()
 
     def close(self):
         with self.lock:
-            for active in self._active_by_team.values():
-                active.close()
-            self._active_by_team.clear()
-            self._session_owners.clear()
+            for entry in self._sessions.values():
+                entry.replay.close()
+            self._sessions.clear()
+            self._active_by_actor.clear()
+            self._session_meta.clear()
 
     def routes(self, authenticator: StaffAuthenticator | None = None):
         auth = authenticator or StaffAuthenticator.local_loopback()
         router = APIRouter(prefix="/v1/retrospective/replay")
+
+        def actor_key(principal: StaffPrincipal) -> str:
+            return "local-loopback" if principal.auth_mode == "LOCAL_LOOPBACK" else principal.actor_id
 
         def team_key(principal: StaffPrincipal) -> str | None:
             return principal.team_id if principal.auth_mode != "LOCAL_LOOPBACK" else None
@@ -234,25 +258,50 @@ class ReplayObserver:
             source = FICTION if body.source == "SYNTHETIC" else self.historical
             if source is None:
                 raise DomainError("SOURCE_UNAVAILABLE", "Start the admitted local source-coaching server.", 503)
-            owner = team_key(principal)
+            actor = actor_key(principal)
+            owner_team = team_key(principal)
             with self.lock:
-                existing = self._active_by_team.get(owner)
-                if existing is not None:
-                    existing.close()
+                prev_sid = self._active_by_actor.get(actor)
+                if prev_sid is not None:
+                    prev_entry = self._sessions.pop((actor, prev_sid), None)
+                    if prev_entry is not None:
+                        prev_entry.replay.close()
+                while len(self._sessions) >= self.max_sessions:
+                    (evicted_actor, evicted_sid), evicted = self._sessions.popitem(last=False)
+                    evicted.replay.close()
+                    if self._active_by_actor.get(evicted_actor) == evicted_sid:
+                        del self._active_by_actor[evicted_actor]
                 replay = TimedReplay(source, self.clock)
-                self._active_by_team[owner] = replay
-                self._session_owners[replay.view.session_id] = owner
+                sid = replay.view.session_id
+                self._sessions[(actor, sid)] = _ReplayEntry(replay=replay, actor_id=actor, team_id=owner_team)
+                self._active_by_actor[actor] = sid
+                self._session_meta[sid] = (actor, owner_team)
+                self._session_meta.move_to_end(sid)
+                while len(self._session_meta) > self._MAX_HISTORY:
+                    self._session_meta.popitem(last=False)
                 return replay.read()
 
         def current(session: str, principal: StaffPrincipal, command: PlaybackCommand | None = None):
-            owner = team_key(principal)
+            caller = actor_key(principal)
             with self.lock:
-                if session in self._session_owners:
-                    require_team_access(principal, self._session_owners[session])
-                active = self._active_by_team.get(owner)
-                if active is None or session != active.view.session_id:
+                meta = self._session_meta.get(session)
+                if meta is None:
+                    raise DomainError("NOT_FOUND", "Replay session not found.", 404)
+                owner_actor, owner_team = meta
+                require_team_access(principal, owner_team)
+                if caller != owner_actor and (command is not None or principal.role != "VIEWER"):
+                    raise DomainError(
+                        "FORBIDDEN_ACTOR",
+                        "This replay session belongs to another user.",
+                        403,
+                        "Start your own timed replay session.",
+                    )
+                key = (owner_actor, session)
+                entry = self._sessions.get(key)
+                if entry is None:
                     raise DomainError("SESSION_REPLACED", "Open a new replay session.", 409)
-                return active.read(command)
+                self._sessions.move_to_end(key)
+                return entry.replay.read(command)
 
         @router.get("/{session}", response_model=TimedReplayView)
         def read(session: str, request: Request):

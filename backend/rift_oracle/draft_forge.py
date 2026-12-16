@@ -14,6 +14,11 @@ from .kb_service import TOTALS, KbService, bounds, profiles, record, scope, wind
 from .patch_regimes import parse_patch_version
 
 
+from .scouting_models import RoleName
+
+CANONICAL_ROLES: tuple[str, ...] = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT")
+
+
 def passport(ids, structural):
     rows = [structural[c] for c in ids if c in structural]
     gaps = []
@@ -124,7 +129,47 @@ def read_evidence(kb, query, reset, limits, allies, threats):
         return meta, structural, summary, pairs
 
 
-def workspace_context(state, draft_range, scouting, excluded, threats):
+def _collect_scouting_picks(
+    scouting,
+    team_id: str,
+    as_of: str,
+    *,
+    from_patch: str | None,
+    excluded: set[str],
+    allies: dict[str, str],
+    threats: dict[str, str],
+    allowed: set[str] | None = None,
+) -> list[str]:
+    profile = scouting.profile(team_id=team_id, as_of=as_of, from_patch=from_patch)
+    observed: list[str] = []
+    for role in profile["role_pools"]["roles"]:
+        cid = next(
+            (
+                c["champion_name"]
+                for c in role["top_champions"]
+                if c["champion_name"] not in excluded
+                and c["champion_name"] not in allies
+                and (allowed is None or c["champion_name"] in allowed)
+            ),
+            None,
+        )
+        if cid and cid not in observed:
+            observed.append(cid)
+            threats.setdefault(cid, role["role"])
+    return observed
+
+
+def workspace_context(
+    state,
+    draft_range,
+    scouting,
+    excluded,
+    threats,
+    *,
+    allies: dict[str, str],
+    scouting_team_id: str | None = None,
+    from_patch: str | None = None,
+):
     entries = domain.pool(state)
     excluded.update(c["champion_id"] for c in entries if not c["available"])
     result = draft_range.evaluate_workspace(state, top_k=5)
@@ -135,35 +180,77 @@ def workspace_context(state, draft_range, scouting, excluded, threats):
     if result["acting_team_id"] == opponent and result["action_kind"] == "PICK":
         threats.update(dict.fromkeys(c["champion_id"] for c in result["candidates"] if c["champion_id"] in legal))
     observed = []
-    # The connected workspaces have fictional identities. Never join these to archive teams by name.
-    if scouting.synthetic and result["synthetic"]:
-        profile = scouting.build_profile(opponent, state["history_cutoff"])
-        for role in profile["role_pools"]["roles"]:
-            cid = next((c["champion_name"] for c in role["top_champions"] if c["champion_name"] in legal), None)
-            if cid and cid not in observed:
-                observed.append(cid)
-                threats.setdefault(cid, role["role"])
+    if scouting_team_id:
+        observed = _collect_scouting_picks(
+            scouting,
+            scouting_team_id,
+            state["history_cutoff"],
+            from_patch=from_patch,
+            excluded=excluded,
+            allies=allies,
+            threats=threats,
+            allowed=None,
+        )
+    elif scouting.synthetic and result["synthetic"]:
+        # The connected workspaces have fictional identities. Never join these to archive teams by name.
+        observed = _collect_scouting_picks(
+            scouting,
+            opponent,
+            state["history_cutoff"],
+            from_patch=from_patch,
+            excluded=excluded,
+            allies=allies,
+            threats=threats,
+            allowed=legal,
+        )
     return result, observed
 
 
 def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeStore, kb: KbService,
                    reset, catalog_path, draft_range, scouting):
-    query = KbQuery(league=body.league, role=body.next_role or "ALL",
+    allies = {s.champion_id: s.role for s in body.ally_slots}
+    filled_roles = set(allies.values())
+    active_role = (
+        body.next_role
+        if body.next_role is not None
+        else next((r for r in CANONICAL_ROLES if r not in filled_roles), None)
+    )
+    query = KbQuery(league=body.league, role=active_role or "ALL",
                     from_patch=body.from_patch, to_patch=body.to_patch)
     limits = bounds(query, reset)
     frame = body.opponent_frame or OpponentFrame()
     workspace_id = frame.workspace_id or body.pool_workspace_id
     state = comfort.store.read_state(workspace_id, principal=actor) if workspace_id else None
-    allies = {s.champion_id: s.role for s in body.ally_slots}
     threats = {s.champion_id: s.role for s in frame.slots}
-    excluded = set(body.unavailable_champions) | set(threats)
+    excluded = set(body.unavailable_champions) | set(frame.preparation_exclusions) | set(threats)
     shadow, scouting_picks = None, []
     if frame.workspace_id:
-        shadow, scouting_picks = workspace_context(state, draft_range, scouting, excluded, threats)
+        shadow, scouting_picks = workspace_context(
+            state,
+            draft_range,
+            scouting,
+            excluded,
+            threats,
+            allies=allies,
+            scouting_team_id=frame.scouting_team_id,
+            from_patch=body.from_patch,
+        )
         if excluded.intersection(allies):
             raise domain.DomainError("INVALID_SCHEMA", "Remove picks unavailable in the bound workspace.")
         for cid in allies:
             threats.pop(cid, None)
+    elif frame.mode == "WORKSPACE_SCOUTING" and frame.scouting_team_id:
+        as_of = state["history_cutoff"] if state else scouting.list_teams()["default_as_of"]
+        scouting_picks = _collect_scouting_picks(
+            scouting,
+            frame.scouting_team_id,
+            as_of,
+            from_patch=body.from_patch,
+            excluded=excluded,
+            allies=allies,
+            threats=threats,
+            allowed=None,
+        )
     meta, structural, summary, pairs = read_evidence(kb, query, reset, limits, allies, threats)
     workspace_pool = {c["champion_id"]: c["name"] for c in domain.pool(state)} if state else {}
     names = workspace_pool
@@ -199,7 +286,7 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
     gaps = {g.code for g in current.gaps}
     candidates = []
     search = body.search.strip().casefold()
-    role = body.next_role
+    role = active_role
     for cid in (sorted(legal) if role else []):
         if search and search not in (cid+" "+names.get(cid,"")).casefold():
             continue
@@ -235,7 +322,7 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
 
     candidates.sort(key=rank, reverse=True)
     new_era = reset and limits[3] >= parse_patch_version(reset)
-    return dict(**meta, pool_basis=pool_basis, kb_configured=kb.path is not None, universe=sorted(universe),
+    return dict(**meta, active_role=active_role, pool_basis=pool_basis, kb_configured=kb.path is not None, universe=sorted(universe),
         unavailable_champions=sorted(excluded), candidates=candidates[:body.limit],
         locked=[pick(c,r) for c,r in allies.items()], workspace_range=shadow, scouting_picks=scouting_picks,
         synergies=[pair("synergy",a,allies[a],b,allies[b]) for a,b in combinations(allies,2)],

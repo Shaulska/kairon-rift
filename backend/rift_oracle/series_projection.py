@@ -7,9 +7,10 @@ import json
 from rift_contracts.models import Ruleset
 
 from . import domain, fixture
+from .synthetic_fixtures import synthetic_fixture_text
 
 
-_SAMPLE = json.loads((fixture.FIXTURE_PATH.parent / "later_map_cohorts_v1.json").read_text())
+_SAMPLE = json.loads(synthetic_fixture_text("later_map_cohorts_v1.json"))
 
 
 def _reachable_scores(start: list[int], game_no: int, target: int) -> list[list[int]]:
