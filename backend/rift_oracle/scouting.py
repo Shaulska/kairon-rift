@@ -1,3 +1,5 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
 """Stage 2 precomputed local opponent scouting store and point-in-time query service.
 
 Serves strictly AS_KNOWN_THEN opponent profiles (released_at + 24h < as_of) from a

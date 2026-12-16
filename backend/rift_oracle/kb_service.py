@@ -1,3 +1,5 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
 """Read one immutable offline KB generation per request."""
 from collections import Counter, defaultdict
 from contextlib import closing, contextmanager

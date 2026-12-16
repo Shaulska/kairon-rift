@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthStatusResponse } from "../../contracts/generated/http";
 import { readStorage, writeStorage } from "./storage";

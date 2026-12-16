@@ -1,3 +1,5 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
 """Canonical wire contracts for the first Kairon Rift implementation.
 
 These types validate structure and local invariants. They do not grant access,

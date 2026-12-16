@@ -50,8 +50,28 @@ The complete development checks passed with the bundled PostgreSQL helper on Lin
 - Keep the repository private during development.
 - Use concise English commit subjects that identify the change.
 - Do not rewrite shared history or change visibility as part of routine cleanup.
-- Before submission, review the current contest requirements, choose and add the project license, verify asset/data rights, and prepare the owner-authorized public release.
-- Third-party license notices apply to their identified components. They do not set the license of all Kairon Rift files.
+- Before submission, review the current contest requirements, verify license headers and asset/data rights, and prepare the owner-authorized public release.
+- Third-party license notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) apply to their identified components. Kairon Rift source code is governed by [LICENSE](LICENSE) (`AGPL-3.0-only`) and [NOTICE](NOTICE).
+
+## License & SPDX Headers
+
+All first-party Kairon Rift source code is licensed under `AGPL-3.0-only` (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Include the standard SPDX copyright header at the top of new first-party source files (after any shebang line and before module docstrings or imports):
+
+- Python modules:
+
+```python
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
+```
+
+- TypeScript / JavaScript modules:
+
+```ts
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
+```
+
+Do not add first-party SPDX headers to generated contract files (`contracts/generated/*`) or vendored third-party files (such as `.agents/skills/caveman/*`).
 
 ## Data and evidence
 

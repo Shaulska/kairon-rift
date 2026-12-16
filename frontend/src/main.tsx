@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/poppins/latin-700.css";

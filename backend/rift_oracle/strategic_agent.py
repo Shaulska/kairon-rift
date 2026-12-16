@@ -1,3 +1,5 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
 """Stage 6 Grounded Strategic Agent: deterministic evidence grounding, claim verification, and fallback.
 
 Separates deterministic computation/grounding from optional language rephrasing per

@@ -1,3 +1,5 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
 """Deterministic domain transitions for the connected synthetic rehearsal.
 
 Persistence and concurrency live in store.py. These functions never fetch future

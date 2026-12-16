@@ -188,8 +188,14 @@ The local candidate also supports [timed archive replay](docs/SOURCE_BACKED_COAC
 
 ## 8. Competition and release status
 
-Target: Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL), with a separate AI workflow story. The development repository is intended to remain private until the owner approves publication. Official submission requires a public repository with an open-source license and the other deliverables listed in Hackathon Scope. A project-wide license has not yet been selected.
+Target: Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL), with a separate AI workflow story. The development repository is intended to remain private until the owner approves publication. Official submission requires a public repository with an open-source license and the other deliverables listed in Hackathon Scope.
 
 Official references: [competition](https://cloud9.devpost.com/), [rules](https://cloud9.devpost.com/rules), [submission specifics](https://cloud9.devpost.com/details/submission-specifics), [GRID starter](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter). External requirements were checked on 2026-11-30 and must be checked again before submission.
 
-Third-party skill attribution is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). It does not license restricted datasets or establish a project-wide license.
+## License, Commercial Use & Trademarks
+
+- **Open-source license:** Source code in this repository is licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)**. See [LICENSE](LICENSE) for the complete license text and [NOTICE](NOTICE) for copyright and legal disclosures.
+- **Commercial licensing:** Alternative commercial licensing (without GNU AGPLv3 copyleft obligations) is available directly from the copyright holder (`Mykola Shaulskyi`) via `nikolaj.shaulsky@gmail.com`.
+- **Trademarks & brand exclusion:** [LICENSE](LICENSE) applies strictly to source code and grants no rights to use the **Kairon Rift** name, trademarks, wordmarks, Oracle Flow visual marks, or brand identity in third-party forks, products, or deployments.
+- **Third-party notices:** Attributions for third-party skills, fonts, and external data sources are recorded in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). They do not license restricted datasets.
+- **Riot Games notice:** Kairon Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

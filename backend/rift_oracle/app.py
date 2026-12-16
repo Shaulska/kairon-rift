@@ -1,3 +1,5 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
 """FastAPI application for local loopback rehearsal and opt-in shared staff workspaces."""
 from __future__ import annotations
 

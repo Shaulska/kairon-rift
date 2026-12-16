@@ -1,3 +1,5 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
 """P12 preparation. Read one KB generation and keep coach priorities out of measured evidence."""
 from collections import Counter
 from itertools import combinations

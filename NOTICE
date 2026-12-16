@@ -1,0 +1,33 @@
+Kairon Rift
+Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+
+Open-Source License
+-------------------
+The source code in this repository is licensed under the GNU Affero General
+Public License, Version 3.0 (SPDX-License-Identifier: AGPL-3.0-only), as set
+forth in the LICENSE file at the root of this repository.
+
+Dual / Commercial Licensing
+---------------------------
+Alternative commercial licensing (without GNU AGPLv3 copyleft obligations) is
+available directly from the copyright holder. For commercial licensing
+inquiries, contact Mykola Shaulskyi at nikolaj.shaulsky@gmail.com.
+
+Trademark & Brand Reservation
+-----------------------------
+The GNU AGPLv3 license in LICENSE applies strictly to source code and grants NO
+license, permission, or right to use the "Kairon Rift" name, trademarks,
+service marks, wordmarks, Oracle Flow visual marks, logos, or brand identity in
+third-party forks, derivative products, services, or deployments.
+
+Riot Games Legal Notice
+-----------------------
+Kairon Rift isn't endorsed by Riot Games and doesn't reflect the views or
+opinions of Riot Games or anyone officially involved in producing or managing
+Riot Games properties. Riot Games, and all associated properties are trademarks
+or registered trademarks of Riot Games, Inc.
+
+Third-Party Notices
+-------------------
+Attributions and license notices for third-party skills, bundled fonts, and
+external data sources are documented in THIRD_PARTY_NOTICES.md.

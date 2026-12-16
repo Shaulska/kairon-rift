@@ -1,3 +1,5 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
 """Stage 7 SQLite-backed autonomous ops runner, patch analyzer, and gated model registry.
 
 Zero new external runtime dependencies: uses Python stdlib sqlite3, hashlib, json, and typing.

@@ -1,3 +1,5 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
 """Stage 5 real-telemetry Plan Monitor engine, 10 s / 2 s downsampling, and PA37 perspective isolation.
 
 Consumes MacroExtractor (backend/rift_oracle/adapters/grid/macro_extract.py) uniformly over:
