@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from .auth import StaffPrincipal, require_operation
 from .domain import DomainError, context_reference, current_context, restore_open_replay
+from .playbook_assessment import proposal
 from .playbook_models import (
     BlueprintFields, CreateBlueprintRequest, ForkBlueprintRequest, PlaybookBlueprintView,
     PublishBlueprintRequest, SendToWorkspaceRequest, UpdateBlueprintRequest,
@@ -158,16 +159,19 @@ class PlaybookStore:
         state = restore_open_replay(db.execute(
             "SELECT state FROM rift_workspaces WHERE workspace_id=%s FOR UPDATE", (workspace_id,)
         ).fetchone()[0])
+        review, reserve = proposal(state, current, body)
         command = {
+            "_playbook_review": review,
             "schema_version": "1.0", "workspace_id": workspace_id, "operation": "ASSESS",
             "idempotency_key": uuid4().hex,
             "expected_state_version": state["state_version"] if body.expected_state_version is None else body.expected_state_version,
             "context_ref": body.context_ref.model_dump() if body.context_ref else context_reference(current_context(state)),
             "intent": {
                 "objective": current.title, "win_condition": current.win_condition,
-                "priority": f"Review {current.patch_id} blueprint v{current.version} against the series pool.",
+                "priority": f"Review {len(current.ally_slots)} submitted slots from {current.patch_id} "
+                            f"blueprint v{current.version} against the series pool. Verify role fit.",
                 "fallback": current.fallback_plan, "required_pick": current.ally_slots[0].champion_id,
-                "flexible_pick": current.ally_slots[1].champion_id, "pick_order": "FIRST", "window": "MANUAL",
+                "flexible_pick": reserve, "pick_order": body.pick_order, "window": "MANUAL",
             },
         }
         return self.store.mutate_in_transaction(db, "workspace.assess", workspace_id, command, principal=actor)

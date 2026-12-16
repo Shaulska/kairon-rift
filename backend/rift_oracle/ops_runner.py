@@ -145,6 +145,8 @@ class IntakeBatch:
     records: list[IntakeRecordInput]
     next_cursor: str | None
     entitlement_status: str = "SYNTHETIC_LOCAL"
+    # A missing snapshot is not the same as an incremental feed with no changes.
+    data_unavailable: bool = False
 
 
 class IntakeSourceAdapter(Protocol):
@@ -294,8 +296,9 @@ class RiotDataDragonIntakeAdapter:
             return IntakeBatch(records=[record], next_cursor=build, entitlement_status=self.entitlement_status)
 
         view = read_catalog(self._cache_path, scope="current", locale=self._locale, now=now_utc)
-        if view.version is None:
-            return IntakeBatch(records=[], next_cursor=cursor, entitlement_status=self.entitlement_status)
+        if not view.version or view.status != "ready" or not view.champions:
+            return IntakeBatch(records=[], next_cursor=cursor, entitlement_status=self.entitlement_status,
+                               data_unavailable=True)
         patch = view.version.rsplit(".", 1)[0]
         record = IntakeRecordInput(
             series_id=f"ddragon-build-{view.version}",
@@ -403,6 +406,9 @@ CREATE TABLE IF NOT EXISTS intake_records (
     metadata_json TEXT NOT NULL,
     UNIQUE(source_name, series_id, revision_id, payload_sha256)
 );
+
+CREATE INDEX IF NOT EXISTS latest_admitted_per_feed
+    ON intake_records (source_name, id DESC) WHERE admission_status = 'ADMITTED';
 
 CREATE TABLE IF NOT EXISTS patch_snapshots (
     build TEXT PRIMARY KEY,
@@ -1091,7 +1097,7 @@ class PatchAnalyzer:
             pending_hotfix_count=int(counts["hotfix_cnt"] or 0),
             unknown_tournament_patch_count=int(counts["unknown_cnt"] or 0),
             late_ddragon_release_count=int(counts["late_cnt"] or 0),
-            last_checked_at_utc=str(snap_row["observed_at_utc"]) if snap_row else (_iso_utc(_utc_now(now_utc)) if now_utc else None),
+            last_checked_at_utc=str(snap_row["observed_at_utc"]) if snap_row else None,
             bound_series_count=int(counts["bound_cnt"] or 0),
             pending_series_count=int(counts["pending_cnt"] or 0),
         )
@@ -1796,6 +1802,25 @@ class ModelRegistryService:
         )
 
 
+def _intake_freshness(
+    conn: sqlite3.Connection, source: str, now: datetime, threshold: int, *, unavailable: bool = False,
+) -> tuple[FeedHealthState, str | None, int | None]:
+    """Last distinct accepted input, not poll time, publication time or release eligibility."""
+    result = conn.execute(
+        """SELECT acquired_at_utc FROM intake_records
+           WHERE source_name = ? AND admission_status = 'ADMITTED' ORDER BY id DESC LIMIT 1""",
+        (source,),
+    ).fetchone()
+    if result is None:
+        return "NO_DATA", None, None
+    accepted = str(result["acquired_at_utc"])
+    age = (now - _parse_iso(accepted)).total_seconds()
+    if age < 0:
+        return "DEGRADED", accepted, None  # Clock skew must not pass as fresh data.
+    status: FeedHealthState = "NO_DATA" if unavailable else "STALE" if age > threshold else "HEALTHY"
+    return status, accepted, int(age)
+
+
 class OpsRunner:
     """Persistent operational runner orchestrating intake, patch analysis, model registry, and health reporting."""
 
@@ -1817,6 +1842,10 @@ class OpsRunner:
                 conn.execute(
                     "INSERT OR REPLACE INTO ops_metadata (key, value) VALUES ('mode', ?)",
                     (mode,),
+                )
+                conn.execute(
+                    "INSERT OR REPLACE INTO ops_metadata (key, value) VALUES ('stale_threshold_seconds', ?)",
+                    (str(stale_threshold_seconds),),
                 )
                 conn.commit()
         self.patch_analyzer = PatchAnalyzer(self._db_path, read_only=read_only)
@@ -2052,7 +2081,7 @@ class OpsRunner:
                 UPDATE feed_cursors
                 SET cursor = ?,
                     last_success_at_utc = ?,
-                    last_error_code = NULL,
+                    last_error_code = ?,
                     entitlement_status = ?,
                     duplicate_skipped_count = duplicate_skipped_count + ?
                 WHERE source_name = ?
@@ -2060,25 +2089,30 @@ class OpsRunner:
                 (
                     batch.next_cursor,
                     now_iso,
+                    "NO_DATA" if batch.data_unavailable else None,
                     batch.entitlement_status,
                     duplicates,
                     adapter.source_name,
                 ),
+            )
+            status, _, _ = _intake_freshness(
+                conn, adapter.source_name, now, self._stale_threshold_seconds, unavailable=batch.data_unavailable,
             )
             conn.execute(
                 """
                 UPDATE ops_alerts
                 SET resolved = 1
                 WHERE source_name = ? AND resolved = 0
-                  AND code IN ('NETWORK_DROP', 'AUTH_EXPIRED_401', 'RATE_LIMITED_429', 'STALE_STATE')
+                  AND (code IN ('NETWORK_DROP', 'AUTH_EXPIRED_401', 'RATE_LIMITED_429')
+                       OR (code = 'STALE_STATE' AND ? = 'HEALTHY'))
                 """,
-                (adapter.source_name,),
+                (adapter.source_name, status),
             )
             conn.commit()
 
         return {
             "source_name": adapter.source_name,
-            "status": "HEALTHY",
+            "status": status,
             "admitted": admitted,
             "duplicates_skipped": duplicates,
             "quarantined": quarantined,
@@ -2098,24 +2132,30 @@ class OpsRunner:
         threshold = stale_threshold_seconds if stale_threshold_seconds is not None else self._stale_threshold_seconds
         emitted: list[OpsAlert] = []
         with closing(_connect_ops_db(self._db_path)) as conn:
-            rows = conn.execute("SELECT source_name, last_success_at_utc FROM feed_cursors").fetchall()
+            conn.execute("BEGIN IMMEDIATE")
+            rows = conn.execute(
+                "SELECT source_name, last_error_code FROM feed_cursors WHERE last_success_at_utc IS NOT NULL"
+            ).fetchall()
             for row in rows:
-                last_ok = row["last_success_at_utc"]
-                if last_ok is None:
+                source = str(row["source_name"])
+                status, _, age = _intake_freshness(
+                    conn, source, now, threshold, unavailable=row["last_error_code"] == "NO_DATA",
+                )
+                if status not in ("STALE", "NO_DATA") or conn.execute(
+                    "SELECT 1 FROM ops_alerts WHERE source_name = ? AND code = 'STALE_STATE' AND resolved = 0",
+                    (source,),
+                ).fetchone():
                     continue
-                age = int((now - _parse_iso(str(last_ok))).total_seconds())
-                if age > threshold:
-                    emitted.append(
-                        PatchAnalyzer._insert_alert(
-                            conn,
-                            code="STALE_STATE",
-                            severity="WARNING",
-                            source_name=str(row["source_name"]),
-                            message=f"Feed {row['source_name']} has not completed a fresh sync for {age}s (threshold {threshold}s).",
-                            created_at_utc=now_iso,
-                            metadata={"age_seconds": age, "threshold_seconds": threshold},
-                        )
-                    )
+                message = (
+                    f"Feed {source} has no available snapshot or accepted records."
+                    if status == "NO_DATA" else
+                    f"Feed {source} last accepted new data {age}s ago (threshold {threshold}s)."
+                )
+                emitted.append(PatchAnalyzer._insert_alert(
+                    conn, code="STALE_STATE", severity="WARNING", source_name=source, message=message,
+                    created_at_utc=now_iso,
+                    metadata={"age_seconds": age, "threshold_seconds": threshold, "reason": status},
+                ))
             conn.commit()
         return emitted
 
@@ -2208,10 +2248,16 @@ class OpsRunner:
             return default_unconfigured_ops_health(now_utc=now)
         conn_ctx = _connect_ops_db_ro(self._db_path) if self._read_only else _connect_ops_db(self._db_path)
         with closing(conn_ctx) as conn:
+            # Read counters and their accepted-intake clock from one SQLite snapshot.
+            conn.execute("BEGIN")
             mode_row = conn.execute("SELECT value FROM ops_metadata WHERE key = 'mode'").fetchone()
             mode: Literal["SYNTHETIC", "CONFIGURED", "UNCONFIGURED"] = (
                 str(mode_row["value"]) if mode_row and mode_row["value"] in ("SYNTHETIC", "CONFIGURED") else self._mode
             )
+            threshold_row = conn.execute(
+                "SELECT value FROM ops_metadata WHERE key = 'stale_threshold_seconds'"
+            ).fetchone()
+            threshold = int(threshold_row["value"]) if threshold_row else self._stale_threshold_seconds
             feed_rows = conn.execute("SELECT * FROM feed_cursors ORDER BY source_name ASC").fetchall()
             alert_rows = conn.execute(
                 "SELECT * FROM ops_alerts WHERE resolved = 0 ORDER BY created_at_utc DESC LIMIT 50"
@@ -2229,19 +2275,15 @@ class OpsRunner:
                     (row["source_name"],),
                 ).fetchone()
                 last_ok = row["last_success_at_utc"]
-                age: int | None = None
-                if last_ok is not None:
-                    age = max(0, int((now - _parse_iso(str(last_ok))).total_seconds()))
                 err = row["last_error_code"]
+                f_status, last_accepted, age = _intake_freshness(
+                    conn, row["source_name"], now, threshold, unavailable=err == "NO_DATA",
+                )
                 if err == "AUTH_EXPIRED_401":
-                    f_status: FeedHealthState = "AUTH_BLOCKED"
-                elif err is not None:
+                    f_status = "AUTH_BLOCKED"
+                elif err is not None and err != "NO_DATA":
                     f_status = "DEGRADED"
-                elif age is not None and age > self._stale_threshold_seconds:
-                    f_status = "STALE"
-                elif last_ok is not None:
-                    f_status = "HEALTHY"
-                else:
+                elif last_ok is None:
                     f_status = "UNCONFIGURED"
                 feeds.append(
                     OpsFeedStatus(
@@ -2251,6 +2293,7 @@ class OpsRunner:
                         cursor=row["cursor"],
                         last_poll_at_utc=row["last_poll_at_utc"],
                         last_success_at_utc=last_ok,
+                        last_accepted_at_utc=last_accepted,
                         freshness_age_seconds=age,
                         admitted_count=int(counts["admitted_cnt"] or 0),
                         quarantined_count=int(counts["quarantined_cnt"] or 0),
@@ -2276,7 +2319,7 @@ class OpsRunner:
         models = self.model_registry.list_models()
         patch_sync = self.patch_analyzer.sync_status(now_utc=now)
         any_admitted = any(m.status == "VALIDATED_FOR_SPECIFIC_USE" for m in models)
-        degraded = any(f.status in ("DEGRADED", "STALE", "AUTH_BLOCKED") for f in feeds) or any(
+        degraded = any(f.status != "HEALTHY" for f in feeds) or any(
             a.severity in ("ERROR", "CRITICAL") for a in active_alerts
         )
         overall_status: Literal["HEALTHY", "DEGRADED", "UNCONFIGURED"]
@@ -2307,6 +2350,7 @@ class OpsRunner:
             m08_serving_admission="M08_MODEL_NOT_ADMITTED",
             notes=[
                 "Read-only operational health projection; credentials and local filesystem paths are never disclosed.",
+                "Last success is a poll heartbeat. Freshness measures new accepted intake, not event recency or release eligibility.",
                 "24-hour unattended production soak remains PENDING_DEPLOYMENT until configured on a persistent host.",
             ],
         )

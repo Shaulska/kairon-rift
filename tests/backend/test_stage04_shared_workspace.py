@@ -187,21 +187,20 @@ def _intent(snapshot: dict, objective: str = "Control first dragon") -> dict[str
     }
 
 
-def _scouting_finding() -> dict[str, object]:
+def _scouting_finding(client, headers, snapshot) -> dict[str, object]:
+    response = client.get("/v1/scouting/profile", headers=headers, params={
+        "team_id": snapshot["series"]["teams"][1]["team_id"], "as_of": snapshot["context"]["history_cutoff"],
+    })
+    assert response.status_code == 200
+    profile = response.json()
+    candidate = next(item for item in profile["decision_findings"] if item["axis"] == "ROLE_POOL_BLIND")
     return {
-        "finding_id": "sc-stage04-1",
-        "team_id": "team-ember",
-        "team_name": "Ember",
-        "as_of": "2026-12-06T00:00:00Z",
-        "cutoff": "2026-12-05T00:00:00Z",
-        "axis": "ROLE_POOL_BLIND",
-        "evidence_basis": "OBSERVED_OBJECTIVE",
-        "visibility": "OBSERVER_OBJECTIVE",
-        "source_mode": "SYNTHETIC_FIXTURE",
-        "summary": "Observed in synthetic rehearsal check.",
+        **{key: profile[key] for key in ("team_id", "team_name", "as_of", "source_mode")},
+        **{key: candidate[key] for key in (
+            "finding_id", "cutoff", "axis", "evidence_basis", "visibility", "summary", "denominator",
+        )},
         "target_assumption": "Ember favors mid control",
         "decision_effect": "CONFIRMS",
-        "denominator": 6,
     }
 
 
@@ -406,7 +405,7 @@ def test_team_isolation_and_role_authorization_across_every_workspace_route(pg_d
 
         attach_resp = client.post(
             f"/v1/workspaces/{ws_id}/assessment",
-            json=_cmd(snap, operation="ATTACH_SCOUTING", scouting_finding=_scouting_finding()),
+            json=_cmd(snap, operation="ATTACH_SCOUTING", scouting_finding=_scouting_finding(client, h_analyst_a, snap)),
             headers=h_analyst_a,
         )
         assert attach_resp.status_code == 200, attach_resp.text

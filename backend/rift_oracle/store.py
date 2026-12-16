@@ -10,12 +10,14 @@ from psycopg.types.json import Jsonb
 
 from .auth import LOCAL_PRINCIPAL, StaffPrincipal, require_operation, require_team_access
 from .fixture import DEFAULT_FIXTURE
+from .scouting import ScoutingService
 from .domain import DomainError, TRANSITIONS, context_reference, current_context, digest, new_state, restore_open_replay, snapshot
 
 
 class Store:
-    def __init__(self, database_url: str):
+    def __init__(self, database_url: str, *, scouting: ScoutingService | None = None):
         self.database_url = database_url
+        self.scouting = scouting
 
     def connect(self):
         return psycopg.connect(self.database_url, connect_timeout=5)
@@ -313,6 +315,8 @@ class Store:
 
     @staticmethod
     def _permission_for_mutation(operation: str, body: dict) -> str:
+        if operation == "workspace.lineup":
+            return "draft.lock"  # Coach authority, not the analyst assessment capability.
         if operation == "workspace.assess":
             assess_op = body.get("operation")
             if assess_op == "ATTACH_SCOUTING":
@@ -373,7 +377,28 @@ class Store:
                     "Ask an authorized Coach on your team to revise an already-activated adaptation.",
                 )
             self._check_context(connection, state, body)
+            # Check the same server-side source that served the profile, after
+            # idempotency and authorization, before mutating any plan or ledger.
+            withdrawn = 0
+            if operation in ("workspace.assess", "workspace.review_adapt", "workspace.next-map", "draft.lock", "plan.activate"):
+                incoming = ([body["scouting_finding"]] if body.get("scouting_finding")
+                            else body.get("attached_scouting_findings", []))
+                existing = state.get("attached_scouting_findings", [])
+                if existing or incoming:
+                    if self.scouting is None:
+                        raise DomainError("SOURCE_UNAVAILABLE", "No scouting source configured for this workspace.", 503)
+                    if incoming:
+                        self.scouting.validate_plan_findings(state, incoming, attaching=True)
+                    if operation == "plan.activate" or body.get("operation") == "SELECT":
+                        # Never silently change the revision a coach chose.
+                        self.scouting.validate_plan_findings(state, existing, attaching=False)
+                    else:
+                        withdrawn = self.scouting.refresh_plan_findings(state)
             TRANSITIONS[operation](state, target, body, actor_id=principal.actor_id)
+            if withdrawn and state.get("plan") and state["plan"]["lifecycle"] == "PROPOSED":
+                state["plan"]["change_reason"] += (
+                    f" Withdrawn scouting findings: {withdrawn}. The evidence no longer matches the current scope."
+                )
             response = snapshot(state)
             connection.execute("UPDATE rift_workspaces SET state=%s WHERE workspace_id=%s", (Jsonb(state), workspace_id))
             self._save_context(connection, workspace_id, response)

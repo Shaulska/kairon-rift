@@ -22,13 +22,13 @@ GRID = dict(source_format="GRID_SCRIM", ally_side="BLUE", opponent_label="Privat
                          ally_picks=[dict(champion_id="C1", role="TOP")], enemy_picks=["C2"]))
 
 
-def practice_fixture(folder):
+def practice_fixture(folder, *, verified_at=STAMP):
     accounts = []
     matches = []
     for i, status in enumerate(["VERIFIED_PRO_ACCOUNT", "UNVERIFIED_ALIAS", "RETIRED"]):
         accounts.append(dict(pro_player_id=f"pro{i}", player_name=["North", "Maybe", "Former"][i],
                              team_id="Aurora", league="LCK", role="TOP", provider_puuid=f"private-puuid-{i}",
-                             region="KR", link_status=status, verified_at_utc=STAMP if not i else None,
+                             region="KR", link_status=status, verified_at_utc=verified_at if not i else None,
                              verification_source="Synthetic roster"))
     for day in range(1, 13):
         players = [dict(puuid=row["provider_puuid"], championName=f"C{i+1}", teamPosition="TOP",
@@ -53,9 +53,10 @@ def practice_fixture(folder):
 
 
 def test_pa43(postgres, tmp_path):
-    path = practice_fixture(tmp_path)
+    # The archival example requires a link established before its match date.
+    path = practice_fixture(tmp_path, verified_at="2026-11-01T00:00:00Z")
     original = path.read_bytes()
-    assert practice_fixture(tmp_path).read_bytes() == original
+    assert practice_fixture(tmp_path, verified_at="2026-11-01T00:00:00Z").read_bytes() == original
     assert path.stat().st_mode & 0o777 == 0o600
     with sqlite3.connect(path.as_uri()+"?mode=ro", uri=True) as db:
         reasons = dict(db.execute("SELECT reason,count(*) FROM kb_quarantined_records GROUP BY reason"))
@@ -179,7 +180,8 @@ def test_cli_horizons_and_ambiguous_accounts(tmp_path):
     from rift_oracle.kb_service import KbService
     from rift_oracle.soloq_models import SoloqQuery
 
-    path = practice_fixture(tmp_path)
+    # The archival example requires a link established before its match date.
+    path = practice_fixture(tmp_path, verified_at="2026-11-01T00:00:00Z")
     roster, matches = tmp_path/"roster.json", tmp_path/"matches.json"
     bundle = json.loads(matches.read_text())
     old = bundle[0]["info"] | dict(gameVersion="26.24.1", gameStartTimestamp=1796083200000)
@@ -203,3 +205,22 @@ def test_cli_horizons_and_ambiguous_accounts(tmp_path):
     matches.write_text(json.dumps(list(reversed(bundle))))
     assert json.loads(subprocess.check_output(args))["soloq_accounts"] == 1
     assert service.soloq_signals(SoloqQuery(include_unverified_aliases=True), "27.01").total_soloq_games == 0
+
+
+def test_account_verification_cannot_retroactively_attribute_games(postgres, tmp_path):
+    path = practice_fixture(tmp_path, verified_at="2027-01-11T00:00:00Z")
+    with TestClient(create_app(postgres.get_uri(), kb_db_path=path)) as client:
+        def signals(when):
+            response = client.get(SIGNALS, params={"as_of_utc": when, "include_unverified_aliases": "true"})
+            assert response.status_code == 200
+            return response.json()
+
+        before = signals("2027-01-06T00:00:00Z")
+        assert before["total_soloq_games"] == before["tracked_verified_accounts"] == 0
+        assert not before["champions"] and not before["pocket_pick_alerts"]
+        assert signals("2027-01-10T23:59:59.999999Z")["total_soloq_games"] == 0
+        boundary = signals("2027-01-11T01:00:00+01:00")
+        assert boundary["total_soloq_games"] == boundary["tracked_verified_accounts"] == 1
+        assert boundary["champions"][0]["verified_games"] == 1 and not boundary["pocket_pick_alerts"]
+        current = client.get(SIGNALS).json()
+        assert current["total_soloq_games"] == 2 and not current["pocket_pick_alerts"]

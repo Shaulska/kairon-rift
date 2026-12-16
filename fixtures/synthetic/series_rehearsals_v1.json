@@ -1,7 +1,14 @@
 {
   "source_id": "series-rehearsals-v1",
   "event_template": "connected-two-map-v1",
+  "team_timer_signals": {
+    "rehearsal-bo3-visible": {
+      "source_id": "team-clock-m1", "game_no": 1, "team_id": "team-aurora",
+      "available_game_ms": 540000, "valid_through_ms": 590000, "objective": "river", "confirmed": true
+    }
+  },
   "profiles": {
+    "rehearsal-bo3-visible": {"best_of": 3, "winners": [0, 1, 0]},
     "rehearsal-bo3-a": {"best_of": 3, "winners": [0, 1, 0]},
     "rehearsal-bo3-b": {"best_of": 3, "winners": [1, 1]},
     "rehearsal-bo3-c": {"best_of": 3, "winners": [1, 0, 1]},

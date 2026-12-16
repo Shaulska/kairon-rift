@@ -205,7 +205,7 @@ def test_grounded_answers_across_all_four_domains(postgres):
 
         # 2. SCOUTING with attached finding + AS_KNOWN_THEN (+24h cutoff)
         teams = client.get("/v1/scouting/teams").json()
-        target_team = teams["teams"][0]
+        target_team = next(t for t in teams["teams"] if t["team_id"] == snap["series"]["teams"][1]["team_id"])
         profile = client.get(
             "/v1/scouting/profile",
             params={"team_id": target_team["team_id"], "as_of": teams["default_as_of"]},
@@ -268,7 +268,7 @@ def test_grounded_answers_across_all_four_domains(postgres):
             json=_ask_body(
                 replay_snap,
                 "Why did the river timing window open and what is the latest feasible start?",
-                as_of_seconds=560,
+                perspective={"kind": "OBSERVER", "team_id": None}, as_of_seconds=560,
             ),
         )
         assert r_open.status_code == 200, r_open.text

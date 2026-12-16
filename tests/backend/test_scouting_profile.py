@@ -334,7 +334,7 @@ def test_http_local_grid_archive_and_assess_inline_attachment(tmp_path: Path, po
     pool_ids = [c["champion_id"] for c in workspace["draft"]["pool"] if c["available"]]
     prof_syn = client.get(
         "/v1/scouting/profile",
-        params={"team_id": "team-aurora", "as_of": "2026-11-27T00:00:00Z"},
+        params={"team_id": "team-ember", "as_of": "2026-11-27T00:00:00Z"},
     ).json()
     cand = prof_syn["decision_findings"][0]
     attached_inline = {
@@ -348,7 +348,7 @@ def test_http_local_grid_archive_and_assess_inline_attachment(tmp_path: Path, po
         "visibility": cand["visibility"],
         "source_mode": prof_syn["source_mode"],
         "summary": cand["summary"],
-        "target_assumption": "Respect Aurora First Dragon pressure on Map 1",
+        "target_assumption": "Respect Ember First Dragon pressure on Map 1",
         "decision_effect": "CONFIRMS",
         "denominator": cand["denominator"],
     }
@@ -471,3 +471,177 @@ def test_populate_excludes_regression_split_f8_and_quoted_sqlite_uri_f9(tmp_path
         ids = {row["series_id"] for row in conn.execute("SELECT DISTINCT series_id FROM team_maps").fetchall()}
     assert "syn-ser-regression-excluded" not in ids
     assert len(ids) == 8
+
+
+def _finding(client, *, team="team-ember", at="2026-11-30T11:59:59Z", **filters):
+    response = client.get("/v1/scouting/profile", params={"team_id": team, "as_of": at, **filters})
+    assert response.status_code == 200
+    profile = response.json()
+    candidate = profile["decision_findings"][0]
+    return {
+        **{key: profile[key] for key in ("team_id", "team_name", "as_of", "source_mode")},
+        **{key: candidate[key] for key in (
+            "finding_id", "cutoff", "axis", "evidence_basis", "visibility", "summary", "denominator",
+        )},
+        "target_assumption": "Verify the first river setup.", "decision_effect": "CHALLENGES",
+    }
+
+
+def test_workspace_scouting_rejects_comparison_and_tampered_evidence_atomically(client):
+    from test_connected_workflow import create
+
+    initial = create(client)
+    url = f"/v1/workspaces/{initial['workspace_id']}"
+    valid = _finding(client)
+    future = _finding(client, at="2026-12-02T00:00:00Z")
+    assert "5/7" in future["summary"] and "5/6" in valid["summary"]
+    assert valid["finding_id"] != _finding(client, at="2026-11-30T02:00:00Z")["finding_id"]
+    wrong = _finding(client, team="team-vanguard")
+    invalid = [
+        future, wrong, _finding(client, team="team-aurora"),
+        valid | {"team_name": wrong["team_name"]}, valid | {"summary": future["summary"]},
+        valid | {"denominator": 100}, valid | {"source_mode": "LOCAL_GRID_ARCHIVE"},
+        valid | {"axis": "ROLE_POOL_BLIND"}, valid | {"evidence_basis": "OBSERVER_SPATIAL_PROXY"},
+        valid | {"visibility": "TEAM_VISION_UNKNOWN"}, valid | {"cutoff": future["cutoff"]},
+        valid | {"attached_at": valid["as_of"]}, valid | {"finding_id": "invented"},
+        future | {"as_of": valid["as_of"], "cutoff": valid["cutoff"]},
+    ]
+    intent = {
+        "objective": "River setup", "win_condition": "Secure priority", "priority": "Vision",
+        "fallback": "Trade top side", "required_pick": "C07", "flexible_pick": "C21",
+        "pick_order": "FIRST", "window": "RIVER_09",
+    }
+    for item in invalid:
+        for payload in (dict(operation="ATTACH_SCOUTING", scouting_finding=item),
+                        dict(operation="ASSESS", intent=intent, attached_scouting_findings=[valid, item])):
+            response = client.post(url + "/assessment", json=command(initial, **payload))
+            assert response.status_code == 422 and response.json()["error"]["code"] == "SCOUTING_SCOPE"
+    assert client.get(url + "/snapshot").json() == initial
+    scoped = _finding(client, patch="26.23", from_patch="26.22")
+    assert scoped["finding_id"] != valid["finding_id"]
+    payload = command(initial, operation="ASSESS", intent=intent, attached_scouting_findings=[scoped])
+    proposed = post(client, url + "/assessment", payload)
+    assert post(client, url + "/assessment", payload) == proposed
+    assert len(proposed["attached_scouting_findings"]) == 1
+    locked = post(client, url + "/assessment", command(proposed, operation="SELECT", branch_id="primary"))
+    active = activate(client, locked)
+    assert scoped["finding_id"] in active["plan"]["evidence_ids"]
+    assert not {future["finding_id"], wrong["finding_id"]}.intersection(active["plan"]["evidence_ids"])
+
+
+def test_scouting_activation_rechecks_era_and_rejects_archival_comparison(client):
+    from test_connected_workflow import create
+
+    initial = create(client)
+    url = f"/v1/workspaces/{initial['workspace_id']}"
+    first = post(client, url + "/assessment",
+                 command(initial, operation="ATTACH_SCOUTING", scouting_finding=_finding(client)))
+    locked = lock(client, fill_draft(client, first))
+    plan = locked["plan"]
+    client.app.state.scouting.active_reset_patch = lambda: "27.01"
+    comparison = _finding(client, from_patch="26.22")
+    result = client.post(url + "/assessment",
+                         json=command(locked, operation="ATTACH_SCOUTING", scouting_finding=comparison))
+    assert result.status_code == 422 and result.json()["error"]["code"] == "SCOUTING_SCOPE"
+    result = client.post(f"/v1/plans/{plan['plan_id']}/activate", json=command(
+        locked, expected_plan_version=plan["plan_version"], selected_revision=plan["plan_version"],
+        originating_context_hash=plan["originating_context_ref"]["context_hash"]))
+    assert result.status_code == 422 and result.json()["error"]["code"] == "SCOUTING_SCOPE"
+    assert client.get(url + "/snapshot").json() == locked
+
+
+def test_scouting_admission_checks_complete_draft_before_aggregation():
+    from contextlib import closing
+    from rift_oracle.scouting import populate_scouting_db
+
+    payload = _synthetic_scouting_payload()
+    for series in payload["series"]:
+        actions = series["maps"][0]["draft_actions"]
+        assert len({step["champion_name"] for step in actions}) == len(actions) == 20
+    actions = payload["series"][0]["maps"][0]["draft_actions"]
+    actions[0]["champion_name"] = actions[6]["champion_name"]
+    with closing(sqlite3.connect(":memory:")) as conn:
+        with pytest.raises(ValueError, match="reused champion"):
+            populate_scouting_db(conn, payload)
+        assert not conn.execute("SELECT COUNT(*) FROM team_maps").fetchone()[0]
+
+
+def test_scouting_agent_has_no_first_team_fallback_or_cross_perspective_attachments(client, monkeypatch):
+    from test_connected_workflow import create
+    from test_phase_a2_llm_rephraser import ask
+
+    initial = create(client)
+    url = f"/v1/workspaces/{initial['workspace_id']}"
+    item = _finding(client)
+    attached = post(client, url + "/assessment", command(initial, operation="ATTACH_SCOUTING", scouting_finding=item))
+    reversed_answer = ask(client, attached, "Show opponent scouting evidence.", focus="SCOUTING",
+                          perspective={"kind": "TEAM", "team_id": "team-ember"})
+    assert "Aurora" in reversed_answer["summary"]
+    assert item["finding_id"] not in reversed_answer["evidence_ids"]
+    empty = create(client)
+    monkeypatch.setattr(client.app.state.scouting, "list_teams", lambda **kw: {"teams": [{"team_id": "team-vanguard"}]})
+    missing = ask(client, empty, "Show opponent scouting evidence.", focus="SCOUTING")
+    assert missing["status"] == "ABSTAIN_MISSING_EVIDENCE"
+    assert "SCOUTING_DATA_UNAVAILABLE" in missing["abstain_reason_codes"]
+
+
+def test_scouting_reassessment_withdraws_old_era_without_silent_branch_selection(client):
+    from test_connected_workflow import create
+
+    start = create(client)
+    url = f"/v1/workspaces/{start['workspace_id']}"
+    item = _finding(client)
+    intent = {
+        "objective": "River setup", "win_condition": "Secure priority", "priority": "Vision",
+        "fallback": "Trade top side", "required_pick": "C07", "flexible_pick": "C21",
+        "pick_order": "FIRST", "window": "RIVER_09",
+    }
+    assessed = post(client, url + "/assessment",
+                    command(start, operation="ASSESS", intent=intent, attached_scouting_findings=[item]))
+    assert item["finding_id"] in assessed["plan"]["evidence_ids"]
+    client.app.state.scouting.active_reset_patch = lambda: "27.01"
+    rejected = client.post(url + "/assessment", json=command(assessed, operation="SELECT", branch_id="primary"))
+    assert rejected.status_code == 422 and rejected.json()["error"]["code"] == "SCOUTING_SCOPE"
+    assert client.get(url + "/snapshot").json() == assessed
+    refreshed = post(client, url + "/assessment", command(assessed, operation="ASSESS", intent=intent))
+    assert "Withdrawn scouting findings: 1" in refreshed["plan"]["change_reason"]
+    assert refreshed["attached_scouting_findings"] == refreshed["assessment"]["attached_scouting_findings"] == []
+    assert item["finding_id"] not in refreshed["plan"]["evidence_ids"]
+    assert item["summary"] not in str(refreshed["plan"]["assumptions"])
+    locked = post(client, url + "/assessment", command(refreshed, operation="SELECT", branch_id="primary"))
+    active = activate(client, locked)
+    assert item["finding_id"] not in active["plan"]["evidence_ids"]
+
+
+@pytest.mark.parametrize("prepare_review", [False, True])
+def test_new_era_does_not_rewrite_historical_review_or_reuse_superseded_scouting(client, prepare_review):
+    from test_connected_workflow import create, seek
+
+    start = create(client)
+    url = f"/v1/workspaces/{start['workspace_id']}"
+    item = _finding(client)
+    first = post(client, url + "/assessment", command(start, operation="ATTACH_SCOUTING", scouting_finding=item))
+    played = seek(client, activate(client, lock(client, fill_draft(client, first))), 1201000)
+    map_id = played["context"]["map_id"]
+    reviewed = post(client, f"/v1/maps/{map_id}/review", command(played))
+    original = client.get(url + "/reviews/" + map_id).json()
+    assert original == reviewed and item["finding_id"] in original["plan"]["evidence_ids"]
+    client.app.state.scouting.active_reset_patch = lambda: "27.01"
+    if prepare_review:
+        proposal = post(client, url + "/review/adapt", command(
+            reviewed, mark_id="mark-map-complete-1200", alternative_id="alt-grubs-crossmap-trade"))
+        assert proposal["review_adaptation"]["status"] == "PROPOSED"
+    else:
+        proposal = post(client, url + "/next-map", command(reviewed))
+        assert proposal["stage"] == "DRAFT"
+    assert proposal["plan"]["lifecycle"] == "PROPOSED"
+    assert "Withdrawn scouting findings: 1" in proposal["plan"]["change_reason"]
+    assert proposal["attached_scouting_findings"] == []
+    assert item["finding_id"] not in proposal["plan"]["evidence_ids"]
+    assert item["summary"] not in str(proposal["plan"]["assumptions"])
+    assert item["finding_id"] in proposal["active_series_plan"]["evidence_ids"]
+    if prepare_review:
+        approved = activate(client, proposal)
+        assert approved["review_adaptation"]["status"] == "ACTIVATED"
+        assert item["finding_id"] not in approved["plan"]["evidence_ids"]
+    assert client.get(url + "/reviews/" + map_id).json() == original

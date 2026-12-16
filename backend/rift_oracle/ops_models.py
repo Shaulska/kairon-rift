@@ -38,6 +38,7 @@ FeedKind = Literal[
 
 FeedHealthState = Literal[
     "HEALTHY",
+    "NO_DATA",
     "DEGRADED",
     "STALE",
     "UNCONFIGURED",
@@ -79,7 +80,9 @@ class OpsFeedStatus(Contract):
     status: FeedHealthState
     cursor: str | None = None
     last_poll_at_utc: Timestamp | None = None
+    # Transport heartbeat and accepted-intake freshness are different clocks.
     last_success_at_utc: Timestamp | None = None
+    last_accepted_at_utc: Timestamp | None = None
     freshness_age_seconds: NonNegativeInt | None = None
     admitted_count: NonNegativeInt = 0
     quarantined_count: NonNegativeInt = 0

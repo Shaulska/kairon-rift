@@ -707,10 +707,13 @@ def test_f2_synthetic_workspace_never_labeled_local_grid_archive_and_zero_suppor
     m["red_picks"] = real_champs_r
     m["blue_bans"] = real_bans_b
     m["red_bans"] = real_bans_r
+    counts: dict[tuple[str, str], int] = {}
     for step in m["draft_actions"]:
         step["team_id"] = "grid-team-1" if step["side"] == "blue" else "grid-team-2"
         step["opponent_id"] = "grid-team-2" if step["side"] == "blue" else "grid-team-1"
-        idx = (step["turn"] - 1) % 5
+        key = (step["side"], step["type"])
+        idx = counts.get(key, 0)
+        counts[key] = idx + 1
         if step["type"] == "pick":
             step["champion_name"] = real_champs_b[idx] if step["side"] == "blue" else real_champs_r[idx]
         else:

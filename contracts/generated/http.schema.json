@@ -28,6 +28,11 @@
           "title": "Originating Context Hash",
           "type": "string"
         },
+        "record_only": {
+          "default": false,
+          "title": "Record Only",
+          "type": "boolean"
+        },
         "schema_version": {
           "const": "1.0",
           "title": "Schema Version",
@@ -716,6 +721,17 @@
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
           "title": "Pick Id",
           "type": "string"
+        },
+        "readiness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Readiness"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -768,6 +784,11 @@
     "AssessmentView": {
       "additionalProperties": false,
       "properties": {
+        "assessment_stale": {
+          "default": false,
+          "title": "Assessment Stale",
+          "type": "boolean"
+        },
         "attached_scouting_findings": {
           "items": {
             "$ref": "#/$defs/AttachedScoutingFinding"
@@ -811,6 +832,20 @@
           "title": "Limitations",
           "type": "array"
         },
+        "lineup_confirmed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lineup Confirmed At"
+        },
         "manual_draft": {
           "default": false,
           "title": "Manual Draft",
@@ -825,6 +860,17 @@
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
           "title": "Patch Id",
           "type": "string"
+        },
+        "playbook_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaybookReview"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "pool_basis": {
           "default": "PATCH_POOL_MINUS_FEARLESS",
@@ -1927,6 +1973,81 @@
       "title": "Condition",
       "type": "object"
     },
+    "ConfirmLineupRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "players": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/RosterPlayer"
+              },
+              "maxItems": 15,
+              "minItems": 5,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Players"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "starter_ids": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "title": "Starter Ids",
+          "type": "array"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key",
+        "game_no",
+        "starter_ids"
+      ],
+      "title": "ConfirmLineupRequest",
+      "type": "object"
+    },
     "ContextReference": {
       "additionalProperties": false,
       "properties": {
@@ -2966,6 +3087,25 @@
     "DraftForgeEvaluateResponse": {
       "additionalProperties": false,
       "properties": {
+        "active_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Role"
+        },
         "admitted_leagues": {
           "items": {
             "type": "string"
@@ -5193,6 +5333,47 @@
       "title": "LaterMapMeta",
       "type": "object"
     },
+    "LineupRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "confirmed_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Confirmed At",
+          "type": "string"
+        },
+        "confirmed_by": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Confirmed By",
+          "type": "string"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "starter_ids": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "title": "Starter Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "game_no",
+        "starter_ids",
+        "confirmed_by",
+        "confirmed_at"
+      ],
+      "title": "LineupRecord",
+      "type": "object"
+    },
     "M01MapWinAbstention": {
       "additionalProperties": false,
       "properties": {
@@ -5284,9 +5465,16 @@
           "type": "string"
         },
         "earliest_game_ms": {
-          "minimum": 0,
-          "title": "Earliest Game Ms",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Earliest Game Ms"
         },
         "evidence_basis": {
           "enum": [
@@ -5303,9 +5491,16 @@
           "type": "string"
         },
         "latest_feasible_start_ms": {
-          "minimum": 0,
-          "title": "Latest Feasible Start Ms",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latest Feasible Start Ms"
         },
         "objective_name": {
           "maxLength": 120,
@@ -5340,9 +5535,16 @@
           "title": "Plan Version"
         },
         "preparation_lead_time_ms": {
-          "minimum": 0,
-          "title": "Preparation Lead Time Ms",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Preparation Lead Time Ms"
         },
         "prerequisites": {
           "items": {
@@ -5352,9 +5554,16 @@
           "type": "array"
         },
         "ready_deadline_ms": {
-          "minimum": 0,
-          "title": "Ready Deadline Ms",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ready Deadline Ms"
         },
         "recommendation_lifecycle": {
           "enum": [
@@ -6461,9 +6670,16 @@
           "default": null
         },
         "latest_feasible_start_ms": {
-          "minimum": 0,
-          "title": "Latest Feasible Start Ms",
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latest Feasible Start Ms"
         },
         "mark_id": {
           "maxLength": 160,
@@ -7397,6 +7613,32 @@
           "title": "Mode",
           "type": "string"
         },
+        "preparation_exclusions": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 500,
+          "title": "Preparation Exclusions",
+          "type": "array"
+        },
+        "scouting_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scouting Team Id"
+        },
         "slots": {
           "items": {
             "$ref": "#/$defs/BlueprintSlot"
@@ -7638,6 +7880,20 @@
           "default": null,
           "title": "Freshness Age Seconds"
         },
+        "last_accepted_at_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Accepted At Utc"
+        },
         "last_error_code": {
           "anyOf": [
             {
@@ -7693,6 +7949,7 @@
         "status": {
           "enum": [
             "HEALTHY",
+            "NO_DATA",
             "DEGRADED",
             "STALE",
             "UNCONFIGURED",
@@ -9408,6 +9665,231 @@
       "title": "PlaybookBlueprintView",
       "type": "object"
     },
+    "PlaybookReview": {
+      "additionalProperties": false,
+      "description": "Immutable proposal input, never authoritative proof of league or roster eligibility.",
+      "properties": {
+        "ally_slots": {
+          "items": {
+            "$ref": "#/$defs/BlueprintSlot"
+          },
+          "maxItems": 5,
+          "title": "Ally Slots",
+          "type": "array"
+        },
+        "blueprint_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Blueprint Id",
+          "type": "string"
+        },
+        "era_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Era Id"
+        },
+        "fallback_plan": {
+          "maxLength": 400,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Fallback Plan",
+          "type": "string"
+        },
+        "from_patch": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
+        "league_cohort": {
+          "default": "ALL_TIER1",
+          "enum": [
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS",
+            "ALL_TIER1"
+          ],
+          "title": "League Cohort",
+          "type": "string"
+        },
+        "lineup_confirmed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lineup Confirmed At"
+        },
+        "opponent_frame": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpponentFrame"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "passport_basis": {
+          "const": "SUBMITTED_NOT_VERIFIED",
+          "default": "SUBMITTED_NOT_VERIFIED",
+          "title": "Passport Basis",
+          "type": "string"
+        },
+        "patch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "pick_order": {
+          "enum": [
+            "FIRST",
+            "SECOND"
+          ],
+          "title": "Pick Order",
+          "type": "string"
+        },
+        "reserve_basis": {
+          "enum": [
+            "TWO_PICK_ALTERNATIVE",
+            "STAFF_SELECTED",
+            "SYNTHETIC_PLACEHOLDER"
+          ],
+          "title": "Reserve Basis",
+          "type": "string"
+        },
+        "reserve_fit": {
+          "default": "UNVERIFIED",
+          "enum": [
+            "CONFIRMED",
+            "MISMATCH",
+            "UNVERIFIED"
+          ],
+          "title": "Reserve Fit",
+          "type": "string"
+        },
+        "roster_fit": {
+          "default": "UNVERIFIED",
+          "enum": [
+            "CONFIRMED",
+            "MISMATCH",
+            "UNVERIFIED"
+          ],
+          "title": "Roster Fit",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "PERSONAL",
+            "TEAM"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "source_blueprint_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Blueprint Id"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Version"
+        },
+        "structural_passport": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructuralPassport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Title",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "win_condition": {
+          "maxLength": 400,
+          "minLength": 1,
+          "pattern": "^[^\\x00]*$",
+          "title": "Win Condition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "patch_id",
+        "win_condition",
+        "fallback_plan",
+        "blueprint_id",
+        "version",
+        "scope",
+        "source_blueprint_id",
+        "source_version",
+        "pick_order",
+        "reserve_basis",
+        "lineup_confirmed_at"
+      ],
+      "title": "PlaybookReview",
+      "type": "object"
+    },
     "PocketPickAlert": {
       "additionalProperties": false,
       "properties": {
@@ -9820,6 +10302,74 @@
       "title": "RateWithBounds",
       "type": "object"
     },
+    "Readiness": {
+      "additionalProperties": false,
+      "properties": {
+        "assignments": {
+          "additionalProperties": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "TOP",
+              "JUNGLE",
+              "MIDDLE",
+              "BOTTOM",
+              "SUPPORT"
+            ]
+          },
+          "title": "Assignments",
+          "type": "object"
+        },
+        "fallback": {
+          "title": "Fallback",
+          "type": "string"
+        },
+        "lineup_confirmed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lineup Confirmed At"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "stale": {
+          "title": "Stale",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "POOL_FITS",
+            "POOL_CONFLICT",
+            "UNVERIFIED"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "lineup_confirmed_at",
+        "assignments",
+        "stale",
+        "reason",
+        "fallback"
+      ],
+      "title": "Readiness",
+      "type": "object"
+    },
     "Recommendation": {
       "additionalProperties": false,
       "properties": {
@@ -10070,6 +10620,19 @@
         "context_ref": {
           "$ref": "#/$defs/ContextReference"
         },
+        "created_cursor_game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created Cursor Game Ms"
+        },
         "earliest_game_ms": {
           "anyOf": [
             {
@@ -10234,6 +10797,8 @@
         "command": {
           "enum": [
             "step",
+            "next",
+            "prev",
             "seek",
             "reset"
           ],
@@ -10316,6 +10881,11 @@
     "ReplayView": {
       "additionalProperties": false,
       "properties": {
+        "at_end": {
+          "default": false,
+          "title": "At End",
+          "type": "boolean"
+        },
         "checkpoints": {
           "items": {
             "$ref": "#/$defs/ReplayCheckpoint"
@@ -11817,6 +12387,95 @@
       "title": "RosterComfortOverrides",
       "type": "object"
     },
+    "RosterPlayer": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Champion Ids",
+          "type": "array"
+        },
+        "player_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+          "title": "Player Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player_id",
+        "role",
+        "champion_ids"
+      ],
+      "title": "RosterPlayer",
+      "type": "object"
+    },
+    "RosterView": {
+      "additionalProperties": false,
+      "properties": {
+        "lineups": {
+          "items": {
+            "$ref": "#/$defs/LineupRecord"
+          },
+          "title": "Lineups",
+          "type": "array"
+        },
+        "options_by_player": {
+          "additionalProperties": {
+            "items": {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Options By Player",
+          "type": "object"
+        },
+        "players": {
+          "items": {
+            "$ref": "#/$defs/RosterPlayer"
+          },
+          "title": "Players",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "NOT_CONFIRMED",
+            "POOL_FITS",
+            "POOL_CONFLICT"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "players",
+        "lineups",
+        "status",
+        "options_by_player"
+      ],
+      "title": "RosterView",
+      "type": "object"
+    },
     "RulesetView": {
       "additionalProperties": false,
       "properties": {
@@ -12829,6 +13488,30 @@
           "minimum": 1,
           "title": "Expected Version",
           "type": "integer"
+        },
+        "pick_order": {
+          "default": "FIRST",
+          "enum": [
+            "FIRST",
+            "SECOND"
+          ],
+          "title": "Pick Order",
+          "type": "string"
+        },
+        "reserve_pick": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reserve Pick"
         },
         "workspace_id": {
           "maxLength": 160,
@@ -14687,6 +15370,17 @@
             }
           ]
         },
+        "readiness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Readiness"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "recommendations": {
           "items": {
             "$ref": "#/$defs/RecommendationView"
@@ -14729,6 +15423,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/RevisionComparison"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "roster": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RosterView"
             },
             {
               "type": "null"
@@ -14821,6 +15526,9 @@
     },
     {
       "$ref": "#/$defs/WorkspaceCommand"
+    },
+    {
+      "$ref": "#/$defs/ConfirmLineupRequest"
     },
     {
       "$ref": "#/$defs/NextMapRequest"

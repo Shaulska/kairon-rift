@@ -74,10 +74,10 @@ class MacroTimingWindow(Contract):
     objective_name: str = Field(min_length=1, max_length=120)
     status: MonitorWindowStatus
     recommendation_lifecycle: MonitorRecommendationLifecycle
-    earliest_game_ms: NonNegativeInt
-    latest_feasible_start_ms: NonNegativeInt
-    ready_deadline_ms: NonNegativeInt
-    preparation_lead_time_ms: NonNegativeInt
+    earliest_game_ms: NonNegativeInt | None
+    latest_feasible_start_ms: NonNegativeInt | None
+    ready_deadline_ms: NonNegativeInt | None
+    preparation_lead_time_ms: NonNegativeInt | None
     changed_prerequisite: str | None
     consequence: str = Field(min_length=1, max_length=400)
     fallback: str = Field(min_length=1, max_length=400)
@@ -89,6 +89,9 @@ class MacroTimingWindow(Contract):
     @model_validator(mode="after")
     def validate_open_requires_no_unknown_required(self) -> Self:
         if self.status == "OPEN":
+            if None in (self.earliest_game_ms, self.latest_feasible_start_ms,
+                        self.ready_deadline_ms, self.preparation_lead_time_ms):
+                raise ValueError("An open window needs explicit timing evidence.")
             for item in self.prerequisites:
                 if item.required_for_window and not item.satisfied:
                     raise ValueError(
@@ -144,7 +147,7 @@ class MonitorEpisodeMark(Contract):
     visibility_basis: MonitorVisibilityBasis
     changed_prerequisite: str = Field(min_length=1, max_length=160)
     consequence: str = Field(min_length=1, max_length=400)
-    latest_feasible_start_ms: NonNegativeInt
+    latest_feasible_start_ms: NonNegativeInt | None
     fallback: str = Field(min_length=1, max_length=400)
     original_evidence: MonitorMarkEvidence
     later_correction: MonitorLaterCorrection | None = None

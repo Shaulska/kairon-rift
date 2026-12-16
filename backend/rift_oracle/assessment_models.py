@@ -1,13 +1,14 @@
 """HTTP types for the controlled, offline coach-authored plan assessment."""
-from typing import Annotated, Literal
+from typing import Literal
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, model_validator
 
 from rift_contracts.models import Contract, Identifier, NonNegativeInt, PoolBasis, PositiveInt, Timestamp
 
+from .playbook_models import CoachText, PlaybookReview
+from .roster_rules import Readiness
 from .scouting_models import AttachedScoutingFinding
 
-CoachText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400, pattern=r"^[^\x00]*$")]
 BranchId = Literal["primary", "substitute"]
 
 
@@ -83,6 +84,7 @@ class AssessedDraftAction(Contract):
 
 
 class AssessedBranch(Contract):
+    readiness: Readiness | None = None
     branch_id: BranchId
     label: str
     pick_id: Identifier
@@ -94,7 +96,10 @@ class AssessedBranch(Contract):
 
 
 class AssessmentView(Contract):
+    lineup_confirmed_at: Timestamp | None = None
+    playbook_review: PlaybookReview | None = None
     manual_draft: bool = False
+    assessment_stale: bool = False
     attached_scouting_findings: list[AttachedScoutingFinding] = Field(default_factory=list)
     pool_basis: PoolBasis = "PATCH_POOL_MINUS_FEARLESS"
     pool_basis_caveats: list[str] = Field(default_factory=lambda: ["DISABLEMENTS_UNVERIFIED"])

@@ -29,7 +29,7 @@
       "mid_priority": true,
       "river_vision": true,
       "outcome_available": false,
-      "timing_status": "OPEN"
+      "timing_status": "UNKNOWN"
     },
     {
       "game_ms": 660000,

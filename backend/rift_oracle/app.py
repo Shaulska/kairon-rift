@@ -56,6 +56,7 @@ from .http_models import (
     AuthSessionRequest,
     AuthStatusResponse,
     CoachResponseRequest,
+    ConfirmLineupRequest,
     CreateWorkspaceRequest,
     DelayedSeriesView,
     DraftActionRequest,
@@ -183,14 +184,14 @@ def create_app(
     url = database_url or os.environ.get("RIFT_DATABASE_URL")
     if not url:
         raise RuntimeError("RIFT_DATABASE_URL is required. Start the documented local PostgreSQL workflow.")
-    store = Store(url)
+    scouting = scouting_service if scouting_service is not None else ScoutingService(scouting_db_path)
+    store = Store(url, scouting=scouting)
     authenticator = resolve_accounts(store, staff_auth, accounts_auth)
     books = PlaybookStore(store)
     series_observer = delayed_series if delayed_series is not None else SeriesStateObserver()
 
     playback = replay_observer or ReplayObserver()
     scorer = stage01_scorer or Stage01Scorer()
-    scouting = scouting_service if scouting_service is not None else ScoutingService(scouting_db_path)
     draft_range = (
         draft_range_service
         if draft_range_service is not None
@@ -508,7 +509,7 @@ def create_app(
         request: Request,
         as_of_seconds: int | None = None,
         include_correction: bool = False,
-        perspective_kind: str = "OBSERVER",
+        perspective_kind: str = "TEAM",
     ):
         principal = authenticator.require_principal(request)
         state = store.read_state(workspace_id, principal=principal)
@@ -525,7 +526,7 @@ def create_app(
         start_seconds: int,
         end_seconds: int,
         request: Request,
-        perspective_kind: str = "OBSERVER",
+        perspective_kind: str = "TEAM",
     ):
         principal = authenticator.require_principal(request)
         state = store.read_state(workspace_id, principal=principal)
@@ -768,6 +769,12 @@ def create_app(
             raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
         return store.mutate("workspace.assess", workspace_id, body.model_dump(mode="json"), principal=principal)
 
+    @app.post("/v1/workspaces/{workspace_id}/lineup", response_model=WorkspaceSnapshot)
+    def lineup(workspace_id: str, body: ConfirmLineupRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        require_resource(body.workspace_id, workspace_id)
+        return store.mutate("workspace.lineup", workspace_id, body.model_dump(mode="json"), principal=principal)
+
     @app.post("/v1/drafts/validate")
     def validate_draft(body: DraftActionRequest, request: Request):
         principal = authenticator.require_principal(request)
@@ -786,7 +793,7 @@ def create_app(
     @app.post("/v1/plans/{plan_id}/activate", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
     def activate_plan(plan_id: str, body: ActivatePlanRequest, request: Request):
         principal = authenticator.require_principal(request)
-        return store.mutate("plan.activate", plan_id, body.model_dump(mode="json"), principal=principal)
+        return store.mutate("plan.activate", plan_id, body.model_dump(mode="json", exclude_defaults=True), principal=principal)
 
     @app.post("/v1/replay/sessions/{session_id}/commands", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
     def replay_command(session_id: str, body: ReplayCommandRequest, request: Request):

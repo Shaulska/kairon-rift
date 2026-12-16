@@ -18,9 +18,10 @@ from rift_contracts.models import DecisionContext, ModelResult, PlanRevision, Re
 from . import assessment, series_projection
 from .fixture import (
     CHECKPOINTS, DEFAULT_FIXTURE, FIXTURE, MAX_GAME_MS, PROFILES, TEAM_IDS, champions_for,
-    disclosed_events, disclosed_outcome, draft_order_for, facts_at, game_time, has_map, map_selection, rules_for,
+    disclosed_events, disclosed_outcome, draft_order_for, facts_at, game_time, has_map, map_selection, rules_for, team_timer,
 )
 from .http_models import ReplayWindow, WorkspaceSnapshot
+from .roster_rules import assessment_view, confirm_lineup, readiness, roster_view
 
 ACTOR_ID = "local-coach"
 READY_BY_MS = 650_000
@@ -115,11 +116,15 @@ def current_context(state: dict) -> dict:
         "draft": [{key: action[key] for key in ("kind", "acting_team_id", "champion_id")} for action in state["draft"]["actions"]],
         "draft_locked": state["draft"]["locked"], "active_plan_version": active["plan_version"] if active else None,
     }
+    if signal := team_timer(state, cursor):
+        semantic["team_timer"] = signal
     selection = map_selection(state)
     if selection.basis == "SYNTHETIC_FIRST_SELECTION":
         semantic["selection"] = selection.model_dump(exclude_defaults=True)
         for item, previous in zip(semantic["confirmed_history"], state["completed_maps"]):
             item["selection"] = previous["selection"]
+    if state.get("roster"):
+        semantic["roster"] = state["roster"]
     assessment_view = state.get("assessment")
     if assessment_view:
         semantic["assessment"] = assessment_view
@@ -185,8 +190,10 @@ def _append_plan_history(state: dict, entry: dict) -> None:
 def propose_plan(state: dict, change_reason: str) -> None:
     if state["plan"] is not None:
         previous = copy.deepcopy(state["plan"])
-        previous["lifecycle"] = "ARCHIVED" if previous["lifecycle"] == "PROPOSED" else "SUPERSEDED"
-        _append_plan_history(state, previous)
+        # Opening a review proposal must not supersede the still-approved plan.
+        if previous != state.get("prior_active_plan"):
+            previous["lifecycle"] = "ARCHIVED" if previous["lifecycle"] == "PROPOSED" else "SUPERSEDED"
+            _append_plan_history(state, previous)
         state["plan"] = None
     parent_version = state["last_plan_version"] or None
     state["last_plan_version"] += 1
@@ -196,10 +203,10 @@ def propose_plan(state: dict, change_reason: str) -> None:
         "parent_version": parent_version, "lifecycle": "PROPOSED", "author_kind": "SYSTEM",
         "originating_context_ref": context_reference(current_context(state)),
         "series_intent": "Create repeatable objective preparation while preserving options across the series.",
-        "map_objectives": ["Prepare river access only while mid priority and river vision are known.", "Reassess immediately when a prerequisite becomes unavailable."],
+        "map_objectives": ["River access depends on verified team timing, priority, vision and allied setup.", "Reassess immediately when a prerequisite becomes unavailable."],
         "constraints": ["Coach activation is required.", "No validated win-rate or action-value model is available."],
         "assumptions": ["Synthetic custom rules and fictional fixture only."],
-        "scenario_options": ["Prepare river when both prerequisites hold.", "Confirm missing information or defer when prerequisites fail."],
+        "scenario_options": ["River preparation requires current team clearance.", "Confirm missing information or defer when prerequisites fail."],
         "timing_window_ids": [f"{state['map_id']}-river-window"], "evidence_ids": [], "change_reason": change_reason,
         "activation": None,
     }
@@ -210,13 +217,15 @@ def propose_plan(state: dict, change_reason: str) -> None:
         plan["evidence_ids"] = [*plan["evidence_ids"], *(eid for eid in scouting_evidence if eid not in plan["evidence_ids"])]
     adaptation = state.get("review_adaptation") if state["stage"] == "REVIEW" else state.get("carried_adaptation")
     if adaptation:
-        diff_map = {entry["field"]: entry["after"] for entry in adaptation.get("plan_diff", ())}
-        if "objective_focus" in diff_map:
-            plan["map_objectives"] = [diff_map["objective_focus"], *plan["map_objectives"]]
-        if "prerequisite_threshold" in diff_map:
-            plan["assumptions"] = [diff_map["prerequisite_threshold"], *plan["assumptions"]]
-        if "fallback" in diff_map:
-            plan["scenario_options"] = [*plan["scenario_options"][:-1], diff_map["fallback"]] if plan["scenario_options"] else [diff_map["fallback"]]
+        intent = assessment.adaptation_intent(adaptation)
+        plan.update(
+            series_intent=intent["objective"],
+            map_objectives=[intent["objective"]],
+            assumptions=[intent["priority"], *plan["assumptions"]],
+            scenario_options=[intent["fallback"]],
+            timing_window_ids=[],
+        )
+        plan["constraints"].append("Manual verification required. No automated window covers this objective.")
         for eid in adaptation.get("evidence_ids", ()):
             if eid not in plan["evidence_ids"]:
                 plan["evidence_ids"].append(eid)
@@ -234,24 +243,18 @@ def replay_checkpoints(state: dict) -> list[dict]:
     return sorted([*CHECKPOINTS, extra], key=lambda point: point["game_ms"])
 
 
-def timing_window(state: dict) -> dict | None:
-    plan = state["plan"]
-    if not plan or plan["lifecycle"] != "ACTIVE" or state["cursor_game_ms"] is None:
-        return None
-    settings = assessment.window_settings(state)
-    if settings and not settings["enabled"]:
-        return None
-    earliest = settings["earliest_game_ms"] if settings else 540000
-    facts = facts_at(state)
+def river_clearance(state: dict, cursor: int, earliest: int) -> tuple[str, str, tuple[str, ...]]:
+    """Evaluate one disclosed prefix without constructing a new decision context."""
+    facts = facts_at({**state, "cursor_game_ms": cursor})
     required = [facts[name]["value"] for name in ("mid_priority", "river_vision")]
-    cursor = state["cursor_game_ms"]
     last_start = READY_BY_MS - PREPARATION_MS
+    setup_evidence: tuple[str, ...] = ()
     if False in required:
         status = "INVALIDATED"
         reason = "River vision lost." if required[1] is False else "Mid priority lost."
         if cursor > last_start:
             reason += " The start deadline has also passed."
-    elif cursor > last_start or state["stage"] != "REPLAY":
+    elif cursor > last_start:
         status, reason = "CLOSED", "Too late to finish preparation by the readiness deadline."
     elif earliest > last_start:
         status, reason = "CLOSED", "The selected pick becomes ready after the last feasible start."
@@ -260,27 +263,90 @@ def timing_window(state: dict) -> dict | None:
     elif cursor < earliest:
         status, reason = "NOT_STARTED", "Priority and vision confirmed. Wait for the selected pick’s setup time."
     else:
-        status, reason = "OPEN", "Mid priority and river vision confirmed. River preparation can start."
-    conditions = [{"condition_id": "mid-priority", "expected": True, "description": "Mid priority is known to be available."}, {"condition_id": "river-vision", "expected": True, "description": "River vision is known to be available."}]
+        from .plan_monitor import allied_setup_evidence
+
+        status, reason, setup_evidence = allied_setup_evidence(state["game_no"], cursor // 1000)
+    return status, reason, setup_evidence
+
+
+def team_clearance(state: dict, cursor: int, earliest: int) -> tuple[str, str, tuple[str, ...]]:
+    """Single TEAM gate. Evaluate the exact replay prefix, never an observer clock."""
+    status, reason, ids = river_clearance(state, cursor, earliest)
+    if status != "OPEN":
+        return status, reason, ids
+    fit = readiness(state)
+    if fit["status"] != "POOL_FITS" or fit["stale"]:
+        return "UNKNOWN", fit["reason"] + " " + fit["fallback"], ids
+    # A restored receipt is valid only for its original evidence revision. During a
+    # seek the preceding row belongs to another cursor or generation.
+    if state["stage"] == "REPLAY" and cursor == state["cursor_game_ms"] and state["recommendations"]:
+        row = state["recommendations"][-1]
+        if (row["map_id"] == state["map_id"] and row["generation_id"] == state["generation_id"]
+                and row["created_cursor_game_ms"] == cursor
+                and row["record"]["context_ref"] != context_reference(current_context(state))):
+            return "UNKNOWN", "Evidence revision changed. Reassess at a fresh replay observation.", ids
+    signal = team_timer(state, cursor)
+    if not signal:
+        return "UNKNOWN", "Required objective timer unavailable to TEAM. Verify manually or use the fallback.", ids
+    return status, reason, (*ids, signal["source_id"])
+
+
+def team_deadline_known(state: dict, cursor: int, status: str) -> bool:
+    # Preserve a confirmed past deadline for review. Never infer it from observer telemetry.
+    return status != "UNKNOWN" and team_timer(state, min(cursor, READY_BY_MS - PREPARATION_MS)) is not None
+
+
+def timing_window(state: dict) -> dict | None:
+    plan = state["plan"]
+    if (not plan or plan["lifecycle"] != "ACTIVE" or not plan["timing_window_ids"]
+            or state["cursor_game_ms"] is None):
+        return None
+    settings = assessment.window_settings(state)
+    if settings and not settings["enabled"]:
+        return None
+    earliest = settings["earliest_game_ms"] if settings else 540000
+    cursor = state["cursor_game_ms"]
+    last_start = READY_BY_MS - PREPARATION_MS
+    status, reason, setup_evidence = team_clearance(state, cursor, earliest)
+    if state["stage"] != "REPLAY" and status == "OPEN":
+        status, reason = "CLOSED", "The map is no longer in replay."
+    deadline_known = team_deadline_known(state, cursor, status)
+    conditions = [
+        {"condition_id": "objective_timer", "expected": True, "description": "The team has a current objective timer confirmation."},
+        {"condition_id": "mid-priority", "expected": True, "description": "Mid priority is known to be available."},
+        {"condition_id": "river-vision", "expected": True, "description": "River vision is known to be available."},
+        {"condition_id": "river_pit_proximity", "expected": True, "description": "Recent allied river proximity is observed."},
+        {"condition_id": "control_ward_purchase_proxy", "expected": True, "description": "Allied ward purchase is observed; placement is not inferred."},
+    ]
     return ReplayWindow.model_validate({
         "schema_version": "1.0", "window_id": f"{state['map_id']}-river-window", "plan_id": plan["plan_id"],
         "plan_version": plan["plan_version"], "origin_context_ref": context_reference(current_context(state)),
         "clock_basis": "GAME", "goal": settings["goal"] if settings else "Prepare river access for the objective window.",
         "opening_conditions": conditions, "closing_conditions": [{"condition_id": "river-vision", "expected": False, "description": "River vision is lost."}],
-        "prerequisites": conditions, "preparation_lead_time": PREPARATION_MS, "earliest_game_ms": earliest, "latest_game_ms": READY_BY_MS,
-        "latest_start_game_ms": last_start, "status_reason": reason,
+        "prerequisites": conditions, "preparation_lead_time": PREPARATION_MS, "earliest_game_ms": earliest,
+        "latest_game_ms": READY_BY_MS if deadline_known else None,
+        "latest_start_game_ms": last_start if deadline_known else None, "status_reason": reason,
         "expiry_condition": "The last feasible start passes, a prerequisite fails, or the map ends.",
         "next_check": {"clock_basis": "GAME", "game_ms": min(MAX_GAME_MS, cursor + 1000), "condition": "Recheck on a relevant observation or before preparation."},
-        "fallback": settings["fallback"] if settings else "Confirm information and defer the move when prerequisites are not established.",
-        "evidence_ids": [event["canonical"]["event_id"] for event in disclosed_events(state)], "status": status,
-        "missing_reasons": {},
+        "fallback": settings["fallback"] if settings else plan["scenario_options"][-1],
+        "evidence_ids": [event["canonical"]["event_id"] for event in disclosed_events(state)] + list(setup_evidence),
+        "status": status,
+        "missing_reasons": {} if deadline_known else {"latest_game_ms": "NOT_OBSERVED"},
     }).model_dump(mode="json")
 
 
 def same_opportunity(previous: dict, current: dict, events: list[dict]) -> bool:
+    if previous.get("timer_revision") != current.get("timer_revision"):
+        return False
     if any(previous[key] != current[key] for key in ("map_id", "generation_id")):
         return False
     if any(previous["record"][key] != current["record"][key] for key in ("plan_id", "plan_version", "timing_window_ids")):
+        return False
+    from .plan_monitor import SYNTHETIC_LOSS_SECONDS
+
+    # This fixture's known spatial interruption breaks continuity even if a seek
+    # jumped from before the gap to a recovered observation.
+    if previous["created_cursor_game_ms"] < SYNTHETIC_LOSS_SECONDS * 1000 <= current["created_cursor_game_ms"]:
         return False
     for event in events:
         if previous["created_cursor_game_ms"] < event["available_game_ms"] <= current["created_cursor_game_ms"]:
@@ -338,7 +404,7 @@ def refresh_advice(state: dict) -> None:
     context_ref = context_reference(current_context(state))
     plan = state["plan"]
     events = disclosed_events(state)
-    event_ids = [event["canonical"]["event_id"] for event in events]
+    event_ids = window["evidence_ids"] if window else [event["canonical"]["event_id"] for event in events]
     identifier = f"{state['workspace_id']}-advice-{state['state_version']}"
     if can_act:
         kind = "ACTION_OPTION"
@@ -356,12 +422,16 @@ def refresh_advice(state: dict) -> None:
         goal = "Confirm the plan's prerequisites." if missing else "Reassess the closed preparation window."
         action_text = "Mid priority and river vision need confirmation; no movement option is admitted." if missing else "The prior preparation option is unavailable. The coach may defer or revise the plan."
         codes = ["MISSING_FIELDS"] if missing else ["NO_FEASIBLE_ACTION"]
+        if window and window["status"] == "UNKNOWN":
+            goal = "Confirm the plan's prerequisites."
+            action_text = window["status_reason"]
+            codes = ["MISSING_FIELDS"]
         if window and window["status"] == "NOT_STARTED":
             goal = "Wait for the selected pick's preparation window."
             action_text = "Priority and vision are present. The selected setup time has not arrived."
         if window is None:
-            goal = "Review the coach's manual plan."
-            action_text = "Reassess manually. No automatic action window is scheduled for this draft."
+            goal = plan["series_intent"]
+            action_text = f"Manual verification required: {goal} No automatic action window is scheduled."
             codes = ["NO_FEASIBLE_ACTION"]
         candidates = []
     record = Recommendation.model_validate({
@@ -374,7 +444,7 @@ def refresh_advice(state: dict) -> None:
         "limitations": ["Synthetic fixture only.", "Coach acceptance does not establish execution."],
         "lifecycle": "ACTIVE", "validity": {"clock_basis": "CONTEXT", "valid_until": None,
             "condition": "Only while the admitted context and prerequisites remain current.",
-            "state_dependency_ids": ["mid-priority", "river-vision", "game-clock", "active-plan"], "model_use_gate": "NOT_USED"},
+            "state_dependency_ids": [p["condition_id"] for p in window["prerequisites"]] + ["game-clock", "active-plan"] if window else ["active-plan"], "model_use_gate": "NOT_USED"},
         "supersedes_id": None, "withdrawal_reason": None,
     }).model_dump(mode="json")
     item = {"record": record, "opportunity_id": identifier if can_act else None,
@@ -383,6 +453,8 @@ def refresh_advice(state: dict) -> None:
             "reason_codes": codes, "coach_response": "PENDING", "execution_status": "UNKNOWN",
             "earliest_game_ms": window["earliest_game_ms"] if window else None,
             "latest_game_ms": window["latest_game_ms"] if window else None}
+    if can_act:
+        item["timer_revision"] = digest(team_timer(state, state["cursor_game_ms"]))
     if can_act and previous and previous["record"]["kind"] == "ACTION_OPTION":
         if same_opportunity(previous, item, events):
             inherit_opportunity(item, previous, latest_response_ids(state))
@@ -435,8 +507,12 @@ def snapshot(state: dict) -> dict:
     picks, bans = picks_and_bans(state)
     replay = None
     if state["replay_session_id"] is not None:
+        checkpoints = replay_checkpoints(state)
+        at_end = state["cursor_game_ms"] >= MAX_GAME_MS or not any(
+            item["game_ms"] > state["cursor_game_ms"] for item in checkpoints
+        )
         replay = {"session_id": state["replay_session_id"], "cursor_game_ms": state["cursor_game_ms"], "max_game_ms": MAX_GAME_MS,
-            "checkpoints": replay_checkpoints(state), "revealed_events": [{"event_id": e["canonical"]["event_id"], "game_ms": e["canonical"]["game_ms"], "available_game_ms": e["available_game_ms"], "label": e["label"]} for e in disclosed_events(state)],
+            "at_end": at_end, "checkpoints": checkpoints, "revealed_events": [{"event_id": e["canonical"]["event_id"], "game_ms": e["canonical"]["game_ms"], "available_game_ms": e["available_game_ms"], "label": e["label"]} for e in disclosed_events(state)],
             "facts": facts_at(state), "outcome_available": disclosed_outcome(state) is not None, "outcome_preview": outcome_preview(state)}
     window = timing_window(state)
     response_ids = latest_response_ids(state)
@@ -449,7 +525,8 @@ def snapshot(state: dict) -> dict:
         # An old persisted active option may predate the feasibility rule. Keep its receipt immutable.
         if record["kind"] == "ACTION_OPTION" and record["lifecycle"] == "ACTIVE" and (not window or window["status"] != "OPEN"):
             record = {**record, "lifecycle": "REVOKED", "withdrawal_reason": window["status_reason"] if window else "No scheduled window."}
-        recommendations.append({"opportunity_id": item.get("opportunity_id"), "recommendation_id": record["recommendation_id"], "revision": record["revision"],
+        recommendations.append({"created_cursor_game_ms": item["created_cursor_game_ms"],
+            "opportunity_id": item.get("opportunity_id"), "recommendation_id": record["recommendation_id"], "revision": record["revision"],
             "kind": record["kind"], "goal": record["goal"], "lifecycle": record["lifecycle"],
             "action_basis": record["candidate_actions"][0]["action_basis"] if record["candidate_actions"] else None,
             "action_text": item["action_text"], "reason_codes": item["reason_codes"], "withdrawal_reason": record["withdrawal_reason"],
@@ -463,7 +540,9 @@ def snapshot(state: dict) -> dict:
         review = {**review, "next_pool": next_pool_after_review(state)}
     fixture_id = state.get("fixture_id", DEFAULT_FIXTURE)
     active_series_plan = state["plan"] if state["plan"] and state["plan"]["lifecycle"] == "ACTIVE" else state.get("prior_active_plan")
+    champion_pool = pool(state)
     value = {"schema_version": "1.0", "workspace_id": state["workspace_id"], "synthetic": True, "stage": state["stage"],
+        "roster": roster_view(state, champion_pool, picks),
         "context": context, "context_ref": context_reference(context),
         "series": {"series_id": state["series_id"], "fixture_id": fixture_id,
             "label": FIXTURE["label"] if fixture_id == DEFAULT_FIXTURE else f"Fictional best of {rules.max_games}",
@@ -475,10 +554,10 @@ def snapshot(state: dict) -> dict:
         "ruleset": {"ruleset_id": rules.ruleset_id, "label": rules.label, "provenance": "SYNTHETIC_FIXTURE", "history_pick_restriction": "BOTH_TEAMS", "history_ban_restriction": "NONE"},
         "draft": {**state["draft"], "selection": map_selection(state), "complete": order is not None and len(actions) == len(order),
             "next_action": {"kind": next_step.kind, "acting_team_id": next_step.team_id} if next_step else None,
-            "pool": pool(state), "picks": picks, "bans": bans},
+            "pool": champion_pool, "picks": picks, "bans": bans},
         "series_projection": series_projection.project_series(state, state.get("assessment")),
         "later_map_meta": series_projection.later_map_meta(state, state.get("assessment")),
-        "assessment": state.get("assessment"),
+        "assessment": assessment_view(state), "readiness": readiness(state),
         "attached_scouting_findings": state.get("attached_scouting_findings", []),
         "revision_comparison": state.get("revision_comparison"),
         "review_adaptation": state.get("review_adaptation"),
@@ -520,9 +599,6 @@ def draft_action(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_
     order = require_draft_order(state)
     if state["stage"] != "DRAFT" or draft["locked"] or len(draft["actions"]) >= len(order):
         raise DomainError("ILLEGAL_ACTION", "This draft no longer accepts picks or bans.")
-    compared = state.get("assessment")
-    if compared and not compared.get("manual_draft") and compared["selected_branch_id"] is None:
-        raise DomainError("ILLEGAL_ACTION", "Select a compared branch or edit and reassess the plan.")
     action = body["action"]
     expected = order[len(draft["actions"])]
     if action["kind"] != expected.kind or action["acting_team_id"] != expected.team_id:
@@ -531,6 +607,10 @@ def draft_action(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_
     if champion is None or not champion["available"]:
         reason = ", ".join(champion["reasons"]) if champion else "UNKNOWN_CHAMPION"
         raise DomainError("ILLEGAL_ACTION", f"Champion is unavailable: {reason}.")
+    compared = state.get("assessment")
+    if compared and not compared.get("manual_draft") and compared["selected_branch_id"] is None:
+        compared["manual_draft"] = True
+        compared["assessment_stale"] = True
     draft["actions"].append({**action, "action_id": f"{draft['draft_id']}-action-{len(draft['actions']) + 1}"})
     draft["draft_version"] += 1
     bump(state)
@@ -577,6 +657,18 @@ def activate_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR
     origin = plan["originating_context_ref"]["context_hash"]
     if body["originating_context_hash"] != origin or origin != context_reference(current_context(state))["context_hash"]:
         raise DomainError("STALE_CONTEXT", "The plan was proposed under another context.", 409)
+    if is_plan_activation:
+        fit = readiness(state)
+        if body.get("record_only"):
+            # The factual draft can reach the result without a coach approval.
+            _start_replay(state)
+            return
+        if fit["stale"]:
+            raise DomainError("STALE_CONTEXT", fit["reason"], 409, fit["fallback"])
+        if fit["status"] == "POOL_CONFLICT":
+            raise DomainError("ILLEGAL_ACTION", fit["reason"], recovery_hint=fit["fallback"])
+    elif body.get("record_only"):
+        raise DomainError("ILLEGAL_ACTION", "Only a locked draft can be recorded without approval.")
     previous = state.pop("prior_active_plan", None)
     if previous is not None:
         _append_plan_history(state, {**previous, "lifecycle": "SUPERSEDED"})
@@ -593,9 +685,16 @@ def activate_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR
             "activated_by_actor_id": actor_id,
             "activated_at": now,
         }
-        state["review_adaptation"] = ReviewAdaptationView.model_validate(updated).model_dump(mode="json")
+        approved = ReviewAdaptationView.model_validate(updated).model_dump(mode="json")
+        state["review_adaptation"] = approved
+        state["approved_review_adaptation"] = copy.deepcopy(approved)
+        assessment.apply_approved_revision(state, approved)
         bump(state)
         return
+    _start_replay(state)
+
+
+def _start_replay(state: dict) -> None:
     state["replay_session_id"] = f"{state['workspace_id']}-replay-{state['game_no']}"
     state["cursor_game_ms"] = 0
     state["stage"] = "REPLAY"
@@ -609,7 +708,15 @@ def replay_command(state: dict, target: str, body: dict, *, actor_id: str = ACTO
         raise DomainError("ILLEGAL_ACTION", "Replay commands are available only before map review.")
     old = state["cursor_game_ms"]
     command = body["command"]
-    cursor = 0 if command == "reset" else body["cursor_game_ms"] if command == "seek" else next((item["game_ms"] for item in replay_checkpoints(state) if item["game_ms"] > old), old)
+    checkpoints = replay_checkpoints(state)
+    if command == "reset":
+        cursor = 0
+    elif command == "seek":
+        cursor = body["cursor_game_ms"]
+    elif command == "prev":
+        cursor = max((item["game_ms"] for item in checkpoints if item["game_ms"] < old), default=0)
+    else:
+        cursor = next((item["game_ms"] for item in checkpoints if item["game_ms"] > old), old)
     if cursor < 0 or cursor > MAX_GAME_MS:
         raise DomainError("INVALID_CURSOR", "The cursor is outside this fixture map.")
     if command == "reset" or cursor < old:
@@ -626,13 +733,17 @@ def coach_response(state: dict, target: str, body: dict, *, actor_id: str = ACTO
     if item is None:
         raise DomainError("NOT_FOUND", "Recommendation is not part of this workspace.", 404)
     record = item["record"]
-    if record["lifecycle"] != "ACTIVE" or record["context_ref"] != context_reference(current_context(state)):
+    plan = state.get("plan") or {}
+    if (record["lifecycle"] != "ACTIVE" or item["map_id"] != state["map_id"]
+            or item["generation_id"] != state["generation_id"]
+            or record["plan_version"] != plan.get("plan_version") or record["plan_id"] != plan.get("plan_id")
+            or record["context_ref"] != context_reference(current_context(state))):
         raise DomainError("STALE_CONTEXT", "This recommendation is no longer current.", 409)
     if body["response"] == "ACCEPTED" and record["kind"] != "ACTION_OPTION":
         raise DomainError("ILLEGAL_ACTION", "An information check is not an executable action option.")
     if body["response"] == "ACCEPTED":
         window = timing_window(state)
-        if not window or window["status"] != "OPEN":
+        if not window or window["status"] != "OPEN" or record["timing_window_ids"] != [window["window_id"]]:
             raise DomainError("ILLEGAL_ACTION", window["status_reason"] if window else "No scheduled window.")
     if (latest_response_ids(state).get(target) or item.get("inherited_response_id")) != body.get("expected_response_id"):
         raise DomainError("VERSION_CONFLICT", "The coach response changed. Refresh and review the current decision.", 409)
@@ -672,6 +783,8 @@ def review_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID
         "accepted_options": accepted, "observed_executions": None,
         "lessons": lessons, "next_pool": next_pool_after_review(state)}
     state["stage"] = "COMPLETE" if state["scores"][winner] >= rules_for(state).wins_required else "REVIEW"
+    # Later review proposals belong to the next map, never to the completed map's monitor.
+    state["reviewed_plan"] = copy.deepcopy(state["plan"])
     state["revision_comparison"] = assessment.prepare_revision(state)
     bump(state)
     refresh_advice(state)
@@ -696,8 +809,12 @@ def review_adapt(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_
     if state["plan"]["lifecycle"] == "ACTIVE":
         state["prior_active_plan"] = copy.deepcopy(state["plan"])
 
-    before_objective = base_plan["map_objectives"][0] if base_plan.get("map_objectives") else "Prepare river access."
-    before_threshold = base_plan["assumptions"][0] if base_plan.get("assumptions") else "Default synthetic setup prerequisites."
+    before_objective = base_plan["series_intent"]
+    before_threshold = (
+        base_plan["assumptions"][0] if not base_plan["timing_window_ids"] and base_plan["assumptions"]
+        else (state.get("assessment") or {}).get("intent", {}).get("priority")
+        or "Mid priority and river vision, plus recent allied setup evidence."
+    )
     before_fallback = (
         base_plan["scenario_options"][-1]
         if base_plan.get("scenario_options")
@@ -758,21 +875,8 @@ def review_adapt(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_
     }).model_dump(mode="json")
 
     state["review_adaptation"] = adaptation
-    if state.get("revision_comparison") is not None:
-        existing_intent = state["revision_comparison"].get("proposed_intent")
-        if isinstance(existing_intent, dict):
-            updated_intent = {**existing_intent, "objective": alt.proposed_objective_focus}
-        else:
-            updated_intent = {
-                "objective": alt.proposed_objective_focus,
-                "setup_window": f"{mark_mm:02d}:{mark_ss:02d}",
-                "fallbacks": [alt.proposed_fallback],
-                "note": body.get("coach_note"),
-            }
-        state["revision_comparison"] = {
-            **state["revision_comparison"],
-            "proposed_intent": updated_intent,
-        }
+    # Project the pending delta in its own plan. Only activate_plan may
+    # change the next draft's intent or its confirmed-history comparison.
     bump(state)
     propose_plan(
         state,
@@ -788,14 +892,24 @@ def next_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) 
         raise DomainError("SOURCE_UNAVAILABLE", "This fixture does not contain another map.", 503)
     if body.get("reserve_pick") is not None:
         assessment.choose_reserve(state, body["reserve_pick"])
-    review_adaptation = state.pop("review_adaptation", None)
-    if review_adaptation and review_adaptation.get("status") == "ACTIVATED":
-        state["carried_adaptation"] = copy.deepcopy(review_adaptation)
+    state.pop("reviewed_plan", None)
+    proposal = state.pop("review_adaptation", None)
+    approved = state.pop("approved_review_adaptation", None)
+    if state["plan"]["lifecycle"] == "ACTIVE":
         state["prior_active_plan"] = state["plan"]
+        if proposal and proposal["status"] == "ACTIVATED":
+            approved = proposal
+    else:
+        _append_plan_history(state, {**state["plan"], "lifecycle": "ARCHIVED"})
+    if approved is not None:
+        prior = state.get("prior_active_plan")
+        if (approved["status"] != "ACTIVATED" or approved["target_game_no"] != state["game_no"] + 1
+                or not prior or prior["lifecycle"] != "ACTIVE"
+                or prior["plan_version"] != approved["proposed_plan_version"]):
+            raise DomainError("STALE_CONTEXT", "The approved adaptation no longer matches this map.", 409)
+        state["carried_adaptation"] = approved
     else:
         state.pop("carried_adaptation", None)
-        if state["plan"] and state["plan"]["lifecycle"] == "ACTIVE":
-            state["prior_active_plan"] = state["plan"]
     state["game_no"] += 1
     state["map_id"] = f"{state['workspace_id']}-map-{state['game_no']}"
     state["draft"] = new_draft(state["workspace_id"], state["game_no"])
@@ -823,6 +937,7 @@ def assess_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_I
 
 
 TRANSITIONS = {
+    "workspace.lineup": confirm_lineup,
     "workspace.assess": assess_plan,
     "workspace.review_adapt": review_adapt,
     "draft.action": draft_action,

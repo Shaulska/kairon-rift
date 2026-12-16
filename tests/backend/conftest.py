@@ -17,3 +17,13 @@ def postgres(tmp_path_factory):
 def client(postgres):
     with TestClient(create_app(postgres.get_uri())) as value:
         yield value
+
+
+@pytest.fixture
+def visible_clock(monkeypatch):
+    """Supply independent evidence only to legacy positive controls, never the redacted regression."""
+    from rift_oracle.fixture import DEFAULT_FIXTURE, SERIES_SOURCE
+
+    timers = SERIES_SOURCE["team_timer_signals"]
+    for profile in (DEFAULT_FIXTURE, "rehearsal-bo3-a"):
+        monkeypatch.setitem(timers, profile, dict(timers["rehearsal-bo3-visible"]))

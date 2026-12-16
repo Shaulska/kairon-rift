@@ -3,6 +3,7 @@ from copy import deepcopy
 
 import pytest
 
+from decision_five import confirm
 from test_connected_workflow import command, create, post
 from rift_oracle import domain
 from rift_oracle.assessment import assess as apply_assessment
@@ -63,8 +64,9 @@ def test_two_legal_conditional_drafts_preserve_confirmed_state_and_count_eligibl
     assert primary["patch_effect"] != substitute["patch_effect"]
 
 
-def test_selected_draft_and_plan_match_authored_intent_and_bounded_window():
+def test_selected_draft_and_plan_match_authored_intent_and_bounded_window(visible_clock):
     state = domain.new_state("ws-coach")
+    confirm(state)
     assess(state)
     select(state, "substitute")
     plan = state["plan"]
@@ -95,16 +97,19 @@ def test_selected_draft_and_plan_match_authored_intent_and_bounded_window():
     assert state["assessment"]["intent"] == comparison["proposed_intent"]
     assert state["assessment"]["selected_branch_id"] is None
     assert state["plan"]["lifecycle"] == "PROPOSED"
-    with pytest.raises(domain.DomainError) as error:
-        domain.draft_action(state, state["draft"]["draft_id"], {
-            "expected_draft_version": 0, "action": {"kind": "BAN", "champion_id": "C07", "acting_team_id": "team-aurora"},
-        })
-    assert error.value.code == "ILLEGAL_ACTION" and not state["draft"]["actions"]
+    # Direct manual draft action after an assessment transitions softly to manual_draft + assessment_stale.
+    domain.draft_action(state, state["draft"]["draft_id"], {
+        "expected_draft_version": 0, "action": {"kind": "BAN", "champion_id": "C07", "acting_team_id": "team-aurora"},
+    })
+    assert state["assessment"]["manual_draft"] is True
+    assert state["assessment"]["assessment_stale"] is True
+    assert len(state["draft"]["actions"]) == 1
 
 
-def test_manual_window_is_explicit_and_patch_shifts_only_affected_pick():
+def test_manual_window_is_explicit_and_patch_shifts_only_affected_pick(visible_clock):
     for branch, window, expected in (("primary", "RIVER_09", "NOT_STARTED"), ("substitute", "MANUAL", None)):
         state = domain.new_state("ws-coach")
+        confirm(state)
         assess(state, {**INTENT, "window": window})
         select(state, branch)
         activate(state)
@@ -215,8 +220,9 @@ def test_carried_edits_remain_separate_from_confirmed_pool_evidence_until_activa
     assert [p["lifecycle"] for p in state["plan_history"] if p["plan_version"] == first_plan["plan_version"]] == ["SUPERSEDED"]
 
 
-def test_last_feasible_start_and_explicit_response_guard():
+def test_last_feasible_start_and_explicit_response_guard(visible_clock):
     state = domain.new_state("ws-boundary")
+    confirm(state)
     assess(state)
     select(state, "primary")
     activate(state)
@@ -235,8 +241,9 @@ def test_last_feasible_start_and_explicit_response_guard():
                 domain.coach_response(state, option["recommendation_id"], {"response": "ACCEPTED"})
 
 
-def test_response_follows_continuous_opportunity_only(monkeypatch):
+def test_response_follows_continuous_opportunity_only(visible_clock, monkeypatch):
     state = domain.new_state("ws-opportunity")
+    confirm(state)
     assess(state)
     select(state, "primary")
     activate(state)

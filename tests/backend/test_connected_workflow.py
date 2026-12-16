@@ -11,6 +11,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 import pytest
 
+from decision_five import lineup
 from rift_oracle.app import create_app
 from rift_oracle.domain import DomainError, current_context, new_state, timing_window
 from rift_oracle.fixture import FIXTURE, FIXTURE_SHA256, disclosed_events, disclosed_outcome, facts_at
@@ -58,12 +59,17 @@ def seek(client, snapshot, cursor):
     return post(client, f"/v1/replay/sessions/{snapshot['replay']['session_id']}/commands", command(snapshot, command="seek", cursor_game_ms=cursor))
 
 
-def start_replay(client):
-    return activate(client, lock(client, fill_draft(client, create(client))))
+def with_five(client, state):
+    return post(client, f"/v1/workspaces/{state['workspace_id']}/lineup", command(state, **lineup()))
 
 
-def test_connected_two_map_cycle_preserves_human_authority_and_history(client):
+def start_replay(client, *, confirmed=False):
     state = create(client)
+    return activate(client, lock(client, fill_draft(client, with_five(client, state) if confirmed else state)))
+
+
+def test_connected_two_map_cycle_preserves_human_authority_and_history(client, visible_clock):
+    state = with_five(client, create(client))
     response = client.post(f"/v1/drafts/{state['draft']['draft_id']}/lock", json=command(state, expected_draft_version=0))
     assert response.status_code == 422
     assert state["model_result"]["estimate"] is None
@@ -143,8 +149,8 @@ def test_direct_to_end_review_does_not_invent_prior_advice(client):
     assert not any(item["kind"] == "ACTION_OPTION" for item in state["recommendations"])
 
 
-def test_rewind_changes_generation_not_branch_and_retains_original_context(client):
-    state = seek(client, start_replay(client), 540000)
+def test_rewind_changes_generation_not_branch_and_retains_original_context(client, visible_clock):
+    state = seek(client, start_replay(client, confirmed=True), 540000)
     old = copy.deepcopy(state)
     state = seek(client, state, 0)
     assert state["context"]["generation_id"] != old["context"]["generation_id"]
@@ -162,8 +168,8 @@ def test_rewind_changes_generation_not_branch_and_retains_original_context(clien
     assert response.status_code == 409
 
 
-def test_review_counts_current_generation_and_retains_prior_acceptance_in_audit(client):
-    state = seek(client, start_replay(client), 540000)
+def test_review_counts_current_generation_and_retains_prior_acceptance_in_audit(client, visible_clock):
+    state = seek(client, start_replay(client, confirmed=True), 540000)
     option = state["recommendations"][-1]
     state = post(client, f"/v1/recommendations/{option['recommendation_id']}/responses", command(state, response="ACCEPTED"))
     old_generation = state["context"]["generation_id"]
@@ -321,8 +327,8 @@ def test_real_postgres_process_restart_preserves_committed_state(tmp_path):
             assert restored.json() == state
 
 
-def test_response_conflicts_preserve_history_context_and_execution(client):
-    state = seek(client, start_replay(client), 540000)
+def test_response_conflicts_preserve_history_context_and_execution(client, visible_clock):
+    state = seek(client, start_replay(client, confirmed=True), 540000)
     option = state["recommendations"][-1]
     route = f"/v1/recommendations/{option['recommendation_id']}/responses"
     first = command(state, response="ACCEPTED")
@@ -382,8 +388,8 @@ def test_pre_revision_response_receipt_replays_original_snapshot(client):
     assert store.read_snapshot(state["workspace_id"])["recommendations"][-1]["latest_response_id"] == response_id
 
 
-def test_simultaneous_first_decisions_commit_once(client):
-    state = seek(client, start_replay(client), 540000)
+def test_simultaneous_first_decisions_commit_once(client, visible_clock):
+    state = seek(client, start_replay(client, confirmed=True), 540000)
     store = client.app.state.store
     target = state["recommendations"][-1]["recommendation_id"]
     barrier = Barrier(2)
@@ -444,10 +450,10 @@ def test_duplicate_creation_has_one_ledger_entry(client, postgres):
     assert client.post("/v1/workspaces", json={**body, "idempotency_key": uuid4().hex}).json()["workspace_id"] != workspace
 
 
-def test_acceptance_boundary_retries_and_legacy_replay_recovery(client):
+def test_acceptance_boundary_retries_and_legacy_replay_recovery(client, visible_clock):
     from psycopg.types.json import Jsonb
 
-    state = seek(client, start_replay(client), 570000)
+    state = seek(client, start_replay(client, confirmed=True), 570000)
     store = client.app.state.store
     ws = state["workspace_id"]
     def route(option):
@@ -466,7 +472,7 @@ def test_acceptance_boundary_retries_and_legacy_replay_recovery(client):
     with store.connect() as db:
         db.execute("UPDATE rift_workspaces SET state=%s WHERE workspace_id=%s", (Jsonb(internal), ws))
     state = store.read_snapshot(ws)
-    for cursor in (571000, 589999, 590000):
+    for cursor in (571000, 572000, 573000):
         state = seek(client, state, cursor)
         current = state["recommendations"][-1]
         assert current["coach_response"] == "ACCEPTED"
@@ -474,6 +480,13 @@ def test_acceptance_boundary_retries_and_legacy_replay_recovery(client):
         assert current["opportunity_id"] == option["opportunity_id"]
     assert post(client, route(option), accept) == accepted
     assert len(store.read_state(ws)["coach_responses"]) == 1
+    # A seek over a documented telemetry gap starts a new opportunity even without a stop inside it.
+    state = seek(client, state, 589999)
+    recovered = state["recommendations"][-1]
+    assert recovered["coach_response"] == "PENDING" and recovered["latest_response_id"] is None
+    assert recovered["opportunity_id"] != option["opportunity_id"]
+    state = seek(client, state, 590000)
+    assert state["recommendations"][-1]["opportunity_id"] == recovered["opportunity_id"]
     # A rewind creates a fresh decision. Starting at the exact boundary still succeeds.
     state = seek(client, state, 589999)
     assert state["recommendations"][-1]["coach_response"] == "PENDING"

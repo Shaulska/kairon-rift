@@ -18,6 +18,7 @@ from .draft_forge_models import (
 from .draft_range_models import DraftRangeResponse
 from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
 from .research_lab_models import ResearchRunsResponse
+from .roster_rules import PlayerId, Readiness, RosterPlayer, RosterView
 from .scrim_models import ScrimImportRequest, ScrimListResponse, ScrimMetadata, ScrimDeleteResponse
 from .soloq_models import SoloqSignalsResponse
 from .kb_models import KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse
@@ -53,6 +54,12 @@ class WorkspaceCommand(Contract):
     idempotency_key: Identifier
 
 
+class ConfirmLineupRequest(WorkspaceCommand):
+    game_no: PositiveInt
+    players: list[RosterPlayer] | None = Field(default=None, min_length=5, max_length=15)
+    starter_ids: list[PlayerId] = Field(min_length=5, max_length=5)
+
+
 class NextMapRequest(WorkspaceCommand):
     reserve_pick: Identifier | None = None
 
@@ -83,19 +90,20 @@ class DraftLockRequest(WorkspaceCommand):
 
 
 class ActivatePlanRequest(WorkspaceCommand):
+    record_only: bool = False
     expected_plan_version: PositiveInt
     selected_revision: PositiveInt
     originating_context_hash: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
 
 
 class ReplayCommandRequest(WorkspaceCommand):
-    command: Literal["step", "seek", "reset"]
+    command: Literal["step", "next", "prev", "seek", "reset"]
     cursor_game_ms: NonNegativeInt | None = None
 
     @model_validator(mode="after")
     def validate_cursor(self):
         if (self.command == "seek") != (self.cursor_game_ms is not None):
-            raise ValueError("Only seek requires cursor_game_ms; step/reset omit it")
+            raise ValueError("Only seek requires cursor_game_ms; step/next/prev/reset omit it")
         return self
 
 
@@ -221,6 +229,7 @@ class ReplayView(Contract):
     session_id: Identifier
     cursor_game_ms: NonNegativeInt
     max_game_ms: NonNegativeInt
+    at_end: bool = False
     checkpoints: list[ReplayCheckpoint]
     revealed_events: list[RevealedEventView]
     facts: ReplayFacts
@@ -228,6 +237,7 @@ class ReplayView(Contract):
 
 
 class RecommendationView(Contract):
+    created_cursor_game_ms: NonNegativeInt | None = None
     opportunity_id: Identifier | None = None
     recommendation_id: Identifier
     revision: PositiveInt
@@ -273,6 +283,8 @@ class ReviewView(Contract):
 
 
 class WorkspaceSnapshot(Contract):
+    readiness: Readiness | None = None
+    roster: RosterView | None = None
     series_projection: SeriesProjection | None = None
     later_map_meta: LaterMapMeta | None = None
     assessment: AssessmentView | None = None
@@ -486,7 +498,7 @@ class SendToWorkspaceResponse(Contract):
 
 
 HTTP_CONTRACTS = {model.__name__: model for model in (
-    CreateWorkspaceRequest, WorkspaceCommand, NextMapRequest, AssessPlanRequest, ReviewAdaptRequest, DraftActionRequest, DraftLockRequest,
+    CreateWorkspaceRequest, WorkspaceCommand, ConfirmLineupRequest, NextMapRequest, AssessPlanRequest, ReviewAdaptRequest, DraftActionRequest, DraftLockRequest,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
     WorkspaceSnapshot, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,

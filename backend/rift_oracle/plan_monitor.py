@@ -12,6 +12,7 @@ from contextlib import closing
 from copy import deepcopy
 import csv
 from dataclasses import dataclass
+from functools import lru_cache
 import hashlib
 import io
 import json
@@ -23,8 +24,9 @@ from rift_contracts.models import Perspective
 
 from .adapters.grid import GridArchiveReader
 from .adapters.grid.macro_extract import MacroExtractor, OBSERVED, SPATIAL, VISIBILITY
-from .domain import DomainError, PREPARATION_MS, READY_BY_MS, context_reference, current_context
-from .fixture import TEAM_IDS
+from . import assessment
+from .domain import DomainError, PREPARATION_MS, READY_BY_MS, context_reference, current_context, river_clearance, team_clearance, team_deadline_known
+from .fixture import TEAM_IDS, disclosed_outcome, team_timer
 from .plan_monitor_models import (
     AdaptationAlternative,
     M08DynamicWinAbstention,
@@ -837,8 +839,8 @@ def _evaluate_window_at(
             "team ward placement remains UNKNOWN."
         )
         consequence = (
-            "Coach may execute river preparation before 09:50 under observer spatial proxies "
-            "(verify live team vision manually)."
+            "Observer setup evidence is present. Only the active plan at the current replay cursor "
+            "can authorize a preparation option."
         )
 
     return MacroTimingWindow(
@@ -865,7 +867,7 @@ def _evaluate_window_at(
 def _adaptation_alternatives_for_mark(
     mark_id: str,
     *,
-    reversal_visible: bool = True,
+    synthetic_cutoff_seconds: int = 0,
     archive_cutoff_seconds: int | None = None,
 ) -> list[AdaptationAlternative]:
     if archive_cutoff_seconds is not None:
@@ -898,13 +900,14 @@ def _adaptation_alternatives_for_mark(
                 evidence_ids=[ev, "objective:VOID_GRUB"],
             ),
         ]
+    reversal_visible = synthetic_cutoff_seconds >= SYNTHETIC_REVERSAL_SECONDS
     if mark_id == "mark-open-540":
         rationale_540 = (
-            "09:00 setup window opened on spatial proxy, then suffered a late Control Ward reversal; "
+            "09:00 river setup was observed by spatial proxy, then suffered a late Control Ward reversal; "
             "adding an earlier purchase check and mid-wave buffer reduces brittle single-ward reliance."
             if reversal_visible
             else (
-                "09:00 setup window opened on spatial proxy while ward placement remains unknown (TEAM_VISION_UNKNOWN); "
+                "09:00 river setup was observed by spatial proxy while ward placement remains unknown (TEAM_VISION_UNKNOWN); "
                 "adding an earlier purchase check and mid-wave buffer reduces brittle single-ward reliance."
             )
         )
@@ -926,9 +929,9 @@ def _adaptation_alternatives_for_mark(
             ),
             AdaptationAlternative(
                 alternative_id="alt-grubs-crossmap-trade",
-                label="Pivot Map 2 priority to Void Grubs cross-map trade",
+                label="Pivot next-map priority to Void Grubs cross-map trade",
                 rationale=(
-                    "Observed Void Grubs split (1 vs 2) and contested bot river show higher stability on upper-river "
+                    "Observed Void Grubs split (1 vs 2); compare upper-river "
                     "objectives when bot-river vision cannot be verified."
                 ),
                 proposed_objective_focus="Prioritize 06:00 Void Grubs stack and upper-river plates over contested first Drake.",
@@ -939,17 +942,15 @@ def _adaptation_alternatives_for_mark(
             ),
         ]
     if mark_id in ("mark-loss-580", "mark-invalidated-660"):
-        show_post_reversal = reversal_visible or mark_id == "mark-invalidated-660"
-        rationale_loss = (
-            "Spatial telemetry loss at 09:40 and invalidation at 11:00 left support isolated after the start deadline; "
-            "gating river entry on mid-wave state preserves safe fallback."
-            if show_post_reversal
-            else (
-                "Spatial telemetry loss at 09:40 withdrew the active setup window (UNKNOWN -> REVOKED); "
-                "gating river entry on mid-wave state preserves safe fallback."
-            )
-        )
-        ev_loss = ["spatial-bin-580s", "syn-cw-rev-610"] if show_post_reversal else ["spatial-bin-580s"]
+        rationale_loss = "River setup evidence was missing at 09:40. "
+        ev_loss = ["spatial-bin-580s"]
+        if reversal_visible:
+            rationale_loss += "The Control Ward purchase was reversed at 10:10. "
+            ev_loss.append("syn-cw-rev-610")
+        if synthetic_cutoff_seconds >= SYNTHETIC_INVALIDATED_SECONDS:
+            rationale_loss += "The river window was invalidated at 11:00. "
+            ev_loss.append("syn-drake-emb-656")
+        rationale_loss += "Check the mid wave before river entry to preserve the fallback."
         return [
             AdaptationAlternative(
                 alternative_id="alt-mid-wave-reset",
@@ -963,11 +964,11 @@ def _adaptation_alternatives_for_mark(
             ),
             AdaptationAlternative(
                 alternative_id="alt-grubs-crossmap-trade",
-                label="Pivot Map 2 priority to Void Grubs cross-map trade",
+                label="Pivot next-map priority to Void Grubs cross-map trade",
                 rationale=(
-                    "Conceding contested first Drake when pre-objective ward proxy fails allows guaranteed upper-river tempo."
-                    if show_post_reversal
-                    else "Conceding contested first Drake when spatial prerequisites are lost preserves upper-river tempo."
+                    "Conceding contested first Drake when pre-objective ward proxy fails leaves upper-river tempo as an alternative to evaluate."
+                    if reversal_visible
+                    else "Consider an upper-river trade if first Drake setup loses spatial evidence."
                 ),
                 proposed_objective_focus="Prioritize 06:00 Void Grubs stack and upper-river plates over contested first Drake.",
                 proposed_prerequisite_threshold="Jungle + Top in UPPER_PIT_PROXIMITY by 05:45 with wave priority.",
@@ -981,8 +982,8 @@ def _adaptation_alternatives_for_mark(
             alternative_id="alt-early-ward-buffer",
             label="Shift river setup 20 s earlier with double Control Ward check",
             rationale=(
-                "Completed map review confirms the 09:00 Dragon window opened then failed after reversal; "
-                "tightening Map 2 preparation buffer preserves the win condition."
+                "The replay contains a 09:00 river observation and a later purchase reversal; "
+                "consider an earlier next-map check if first Drake remains the goal."
             ),
             proposed_objective_focus="Secure first Drake setup at 08:40 with redundant Control Ward purchase before river entry.",
             proposed_prerequisite_threshold="2+ allies in BOT_RIVER + verified pre-08:40 Control Ward + mid wave pushed.",
@@ -992,10 +993,10 @@ def _adaptation_alternatives_for_mark(
         ),
         AdaptationAlternative(
             alternative_id="alt-grubs-crossmap-trade",
-            label="Pivot Map 2 priority to Void Grubs cross-map trade",
+            label="Pivot next-map priority to Void Grubs cross-map trade",
             rationale=(
-                "Map 1 Void Grubs deficit (1 vs 2) created early tempo pressure; shifting Map 2 focus to upper river "
-                "stabilizes early objective trades."
+                "Observed Void Grubs split (1 vs 2); shifting next-map focus to upper river "
+                "is an alternative to discuss, not an observed improvement."
             ),
             proposed_objective_focus="Prioritize 06:00 Void Grubs stack and upper-river plates over contested first Drake.",
             proposed_prerequisite_threshold="Jungle + Top in UPPER_PIT_PROXIMITY by 05:45 with wave priority.",
@@ -1017,6 +1018,109 @@ def _extract_synthetic_at(game_no: int, cutoff_seconds: int) -> tuple[MacroExtra
     for line, ev in enumerate(events, 1):
         extractor.observe(ev, line)
     return extractor, extractor.snapshot()
+
+
+@lru_cache(maxsize=64)
+def allied_setup_evidence(game_no: int, seconds: int) -> tuple[str, str, tuple[str, ...]]:
+    """Only team-visible synthetic inputs may restrict the coach's scheduled window.
+
+    Cache a bounded tuple, never a workspace, private stream, plan or permission.
+    The plan clock is explicit; neither enemy casts nor unseen NPC clocks are inputs.
+    """
+    extractor, snapshot = _extract_synthetic_at(game_no, seconds)
+    frames = extractor.frame_slice(max(0, seconds - 6), seconds, step_seconds=2)
+    team = Perspective(kind="TEAM", team_id=TEAM_IDS[0])
+    filtered, _ = filter_for_perspective({**snapshot, "frames": frames}, team)
+    monitor = _evaluate_window_at(
+        filtered, filtered["frames"], as_of_seconds=seconds, ally_team=TEAM_IDS[0],
+        enemy_team=TEAM_IDS[1], perspective=team, plan_id=None, plan_version=None,
+        window_id="synthetic-setup", fallback_text="Hold for verification.",
+    )
+    required = [p for p in monitor.prerequisites
+                if p.prerequisite_id in {"river_pit_proximity", "control_ward_purchase_proxy"}]
+    ids = tuple(eid for p in required for eid in p.evidence_ids)
+    if len(required) != 2 or any(p.status == "UNKNOWN" for p in required):
+        return "UNKNOWN", "Allied setup evidence is missing. Hold until river presence and ward purchase are verified.", ids
+    if not all(p.satisfied for p in required):
+        return "INVALIDATED", "Allied river presence or the pre-entry ward purchase is no longer supported.", ids
+    return "OPEN", "Team conditions and allied setup evidence support this preparation option.", ids
+
+
+def _align_synthetic_window(
+    state: dict, window: MacroTimingWindow, seconds: int, perspective: Perspective, *, inspection: bool
+) -> MacroTimingWindow:
+    """Observe telemetry separately; never turn a detector into independent advice."""
+    plan = state.get("plan")
+    settings = assessment.window_settings(state)
+    if plan is None or plan["lifecycle"] != "ACTIVE":
+        return window.model_copy(update={
+            "status": "UNKNOWN", "recommendation_lifecycle": "REVOKED",
+            "changed_prerequisite": "active_plan", "status_reason": "No activated map plan.",
+            "earliest_game_ms": None, "latest_feasible_start_ms": None,
+            "ready_deadline_ms": None, "preparation_lead_time_ms": None,
+            "consequence": "Telemetry only. A coach must explicitly activate the proposed plan.",
+        })
+    if not plan["timing_window_ids"] or (settings is not None and not settings["enabled"]):
+        carried = state.get("carried_adaptation") or {}
+        name = {
+            "alt-grubs-crossmap-trade": "Void Grubs · upper river (06:00)",
+            "alt-early-ward-buffer": "First Drake · ward check (08:40)",
+            "alt-mid-wave-reset": "Mid wave · crash check (09:10)",
+        }.get(carried.get("alternative_id"), "Manual plan")
+        requirement = (
+            assessment.adaptation_intent(carried)["priority"] if carried else
+            "The current draft has no supported automatic action window."
+        )
+        verification = MonitorPrerequisite(
+            prerequisite_id="manual_verification", label="Coach verification",
+            status="UNKNOWN", satisfied=False, required_for_window=True,
+            evidence_basis=SPATIAL, visibility_basis=window.visibility_basis,
+            reason_code="MANUAL_CONFIRMATION_REQUIRED", detail=requirement,
+        )
+        return window.model_copy(update={
+            "window_id": f"{state['map_id']}-manual-review", "objective_name": name,
+            "status": "UNKNOWN", "recommendation_lifecycle": "REVOKED",
+            "earliest_game_ms": None, "latest_feasible_start_ms": None, "ready_deadline_ms": None,
+            "preparation_lead_time_ms": None, "changed_prerequisite": "manual_verification",
+            "prerequisites": [verification], "status_reason": requirement,
+            "consequence": "Manual plan. The required checks are not monitored; no action is authorized.",
+        })
+    earliest = settings["earliest_game_ms"] if settings else SYNTHETIC_EARLIEST_SECONDS * 1000
+    update = {"earliest_game_ms": earliest, "window_id": plan["timing_window_ids"][0]}
+    cursor = state.get("cursor_game_ms")
+    at_cursor = not inspection and state["stage"] == "REPLAY" and cursor is not None and cursor // 1000 == seconds
+    # Preserve sub-second deadlines when following the replay's whole-second clock.
+    instant = cursor if at_cursor else seconds * 1000
+    if perspective.kind == "TEAM" and perspective.team_id == TEAM_IDS[0]:
+        status, reason, _ = team_clearance(state, instant, earliest)
+        lifecycle = {"CLOSED": "EXPIRED", "NOT_STARTED": "SUPERSEDED", "OPEN": "ACTIVE"}.get(status, "REVOKED")
+        signal = team_timer(state, instant)
+        if signal:
+            timer = MonitorPrerequisite(
+                prerequisite_id="objective_timer", label="Team objective timer", status="SATISFIED",
+                satisfied=True, required_for_window=True, evidence_basis=OBSERVED, visibility_basis=VISIBILITY,
+                observed_at_seconds=signal["available_game_ms"] // 1000, evidence_ids=[signal["source_id"]],
+                detail="Independent synthetic team confirmation is current.",
+            )
+            update["prerequisites"] = [timer if p.prerequisite_id == "objective_timer" else p
+                                       for p in window.prerequisites]
+        if not team_deadline_known(state, instant, status):
+            update.update(latest_feasible_start_ms=None, ready_deadline_ms=None)
+        update.update(status=status, status_reason=reason, recommendation_lifecycle=lifecycle,
+                      changed_prerequisite="objective_timer" if not signal else "river_pit_proximity",
+                      consequence="Team preparation is available." if status == "OPEN" else "Hold and verify manually.",
+                      fallback=settings["fallback"] if settings else plan["scenario_options"][-1])
+    elif window.status == "OPEN":
+        status, reason, _ = river_clearance(state, instant, earliest)
+        if status != "OPEN":
+            update.update(status=status, changed_prerequisite="active_plan",
+                          recommendation_lifecycle={"CLOSED": "EXPIRED", "NOT_STARTED": "SUPERSEDED"}.get(status, "REVOKED"),
+                          status_reason=reason)
+    if perspective.kind == "OBSERVER" or perspective.team_id != TEAM_IDS[0] or not at_cursor:
+        update["consequence"] = "Inspection only. This observation cannot authorize team action."
+        if update.get("status", window.status) == "OPEN":
+            update["recommendation_lifecycle"] = "SUPERSEDED"
+    return window.model_copy(update=update)
 
 
 def load_local_grid_archive_spec(source_root: Path, *, series_id: str | None = None) -> LocalArchiveSpec:
@@ -1206,6 +1310,7 @@ class PlanMonitorService:
         include_correction: bool,
         perspective: Perspective,
         fallback_text: str,
+        inspection: bool = False,
         ally_team: str = TEAM_IDS[0],
         enemy_team: str = TEAM_IDS[1],
     ) -> list[MonitorEpisodeMark]:
@@ -1214,9 +1319,9 @@ class PlanMonitorService:
         plan_version = plan["plan_version"] if plan else None
         game_no = state["game_no"]
         is_team = perspective.kind == "TEAM"
+        deadline = None
         vis = _REDACT_TAG if is_team else VISIBILITY
-        reversal_visible = as_of_seconds >= SYNTHETIC_REVERSAL_SECONDS or state["stage"] in ("REVIEW", "COMPLETE")
-        reveal_correction = include_correction and reversal_visible
+        reveal_correction = include_correction and as_of_seconds >= SYNTHETIC_REVERSAL_SECONDS
 
         marks: list[MonitorEpisodeMark] = []
 
@@ -1237,6 +1342,9 @@ class PlanMonitorService:
                 window_id=f"{state['map_id']}-macro-window",
                 fallback_text=fallback_text,
             )
+            win_540 = _align_synthetic_window(state, win_540, SYNTHETIC_EARLIEST_SECONDS, perspective, inspection=True)
+            if not is_team:
+                deadline = win_540.latest_feasible_start_ms
             correction = None
             if reveal_correction:
                 # Verify against real MacroExtractor reversal at 610 s without mutating original_evidence.
@@ -1292,7 +1400,7 @@ class PlanMonitorService:
                     later_correction=correction,
                     adaptation_alternatives=_adaptation_alternatives_for_mark(
                         "mark-open-540",
-                        reversal_visible=reversal_visible,
+                        synthetic_cutoff_seconds=as_of_seconds,
                     ),
                 )
             )
@@ -1311,8 +1419,8 @@ class PlanMonitorService:
                     evidence_basis=SPATIAL,
                     visibility_basis=vis,
                     changed_prerequisite="river_pit_proximity",
-                    consequence="Loss of 2 s spatial observations withdrew the active Dragon setup option (UNKNOWN -> REVOKED).",
-                    latest_feasible_start_ms=SYNTHETIC_LATEST_START_SECONDS * 1000,
+                    consequence="The 2 s river observation is missing. This cannot support a Dragon setup option.",
+                    latest_feasible_start_ms=deadline,
                     fallback=fallback_text,
                     original_evidence=MonitorMarkEvidence(
                         game_clock_seconds=SYNTHETIC_LOSS_SECONDS,
@@ -1322,7 +1430,7 @@ class PlanMonitorService:
                         prerequisite_status="UNKNOWN",
                         summary=(
                             "At 09:40 AS_KNOWN_THEN: spatial telemetry gap (NO_SPATIAL_OBSERVATION_IN_BIN); "
-                            "UNKNOWN prerequisite is never satisfied and prior action option is REVOKED."
+                            "Missing evidence cannot authorize an action."
                         ),
                         evidence_ids=["spatial-bin-580s"],
                         evidence_basis=SPATIAL,
@@ -1331,7 +1439,7 @@ class PlanMonitorService:
                     later_correction=None,
                     adaptation_alternatives=_adaptation_alternatives_for_mark(
                         "mark-loss-580",
-                        reversal_visible=reversal_visible,
+                        synthetic_cutoff_seconds=as_of_seconds,
                     ),
                 )
             )
@@ -1351,10 +1459,10 @@ class PlanMonitorService:
                     visibility_basis=vis,
                     changed_prerequisite="control_ward_purchase_proxy",
                     consequence=(
-                        "Setup window invalidated after 10:10 Control Ward reversal and 10:56 opponent Drake capture; "
-                        "switch to cross-map fallback."
+                        "Observed a 10:10 Control Ward reversal and 10:56 opponent Drake capture; "
+                        "verify the approved fallback manually."
                     ),
-                    latest_feasible_start_ms=SYNTHETIC_LATEST_START_SECONDS * 1000,
+                    latest_feasible_start_ms=deadline,
                     fallback=fallback_text,
                     original_evidence=MonitorMarkEvidence(
                         game_clock_seconds=SYNTHETIC_INVALIDATED_SECONDS,
@@ -1373,13 +1481,25 @@ class PlanMonitorService:
                     later_correction=None,
                     adaptation_alternatives=_adaptation_alternatives_for_mark(
                         "mark-invalidated-660",
-                        reversal_visible=reversal_visible,
+                        synthetic_cutoff_seconds=as_of_seconds,
                     ),
                 )
             )
 
         # Mark 4 (20:00 / 1200 s or REVIEW/COMPLETE): Map completion review mark.
-        if as_of_seconds >= SYNTHETIC_MAX_SECONDS or state["stage"] in ("REVIEW", "COMPLETE"):
+        if as_of_seconds >= SYNTHETIC_MAX_SECONDS:
+            # An explicit telemetry cutoff cannot include a later disclosure or coach decision.
+            consequence = "Observation ended. Awaiting disclosure of the map result."
+            alternatives = []
+            if not inspection and state["stage"] == "REVIEW":
+                consequence = "Coach confirmed the map result. Preview a change for the next map before approval."
+                alternatives = _adaptation_alternatives_for_mark(
+                    "mark-map-complete-1200", synthetic_cutoff_seconds=as_of_seconds,
+                )
+            elif not inspection and state["stage"] == "COMPLETE":
+                consequence = "Coach confirmed the map result. The series is complete."
+            elif not inspection and disclosed_outcome(state) is not None:
+                consequence = "Map result disclosed. Awaiting coach confirmation before review."
             marks.append(
                 MonitorEpisodeMark(
                     mark_id="mark-map-complete-1200",
@@ -1392,11 +1512,8 @@ class PlanMonitorService:
                     evidence_basis=OBSERVED,
                     visibility_basis=vis,
                     changed_prerequisite="objective_timer",
-                    consequence=(
-                        "Map completion confirmed. Select a between-map adaptation alternative to preview "
-                        "a next-map plan diff; Coach activation is required to apply."
-                    ),
-                    latest_feasible_start_ms=SYNTHETIC_LATEST_START_SECONDS * 1000,
+                    consequence=consequence,
+                    latest_feasible_start_ms=deadline,
                     fallback=fallback_text,
                     original_evidence=MonitorMarkEvidence(
                         game_clock_seconds=SYNTHETIC_MAX_SECONDS,
@@ -1405,18 +1522,15 @@ class PlanMonitorService:
                         changed_prerequisite="objective_timer",
                         prerequisite_status="UNMET",
                         summary=(
-                            "Map review boundary: original 09:00 mark, 09:40 loss-of-evidence withdrawal, "
-                            "and 10:10 late Control Ward reversal are ready for between-map adaptation."
+                            "Observation ended at 20:00. The record includes the 09:00 setup, "
+                            "09:40 evidence gap and 10:10 Control Ward reversal."
                         ),
                         evidence_ids=["syn-cw-520", "syn-cw-rev-610", "syn-drake-emb-656", "objective:VOID_GRUB"],
                         evidence_basis=OBSERVED,
                         visibility_basis=vis,
                     ),
                     later_correction=None,
-                    adaptation_alternatives=_adaptation_alternatives_for_mark(
-                        "mark-map-complete-1200",
-                        reversal_visible=True,
-                    ),
+                    adaptation_alternatives=alternatives,
                 )
             )
 
@@ -1428,7 +1542,7 @@ class PlanMonitorService:
         *,
         as_of_seconds: int | None = None,
         include_correction: bool = False,
-        perspective_kind: str = "OBSERVER",
+        perspective_kind: str = "TEAM",
         perspective_team_id: str | None = None,
         use_archive: bool | None = None,
     ) -> dict[str, Any]:
@@ -1439,6 +1553,8 @@ class PlanMonitorService:
         context = current_context(state)
         context_ref = context_reference(context)
         game_no = state["game_no"]
+        if state.get("reviewed_plan") is not None:
+            state = {**state, "plan": state["reviewed_plan"]}
         force_synthetic = (self._archive_spec is None) if use_archive is None else (not use_archive or self._archive_spec is None)
 
         max_s = SYNTHETIC_MAX_SECONDS if force_synthetic else self._archive_spec.max_seconds
@@ -1535,6 +1651,17 @@ class PlanMonitorService:
             sanitize_ids=(not synthetic),
         )
 
+        if synthetic:
+            active_window = _align_synthetic_window(
+                state, active_window, effective_as_of, filter_perspective, inspection=as_of_seconds is not None,
+            )
+        elif active_window.status == "OPEN":
+            active_window = active_window.model_copy(update={
+                "status": "UNKNOWN", "recommendation_lifecycle": "REVOKED",
+                "status_reason": "Archive observations are not bound to this rehearsal's active plan.",
+                "consequence": "Inspect evidence only. An archive cannot authorize a rehearsal action.",
+            })
+
         # Build 10 s downsampled overview timeline rows strictly using per-bin AS_KNOWN_THEN evidence.
         vis_overview = _REDACT_TAG if filter_perspective.kind == "TEAM" else VISIBILITY
         overview_bins: list[MonitorOverviewBin] = []
@@ -1583,9 +1710,15 @@ class PlanMonitorService:
             rc = (drake.get("respawnClock") or {}) if drake and drake.get("redaction_status") != _REDACT_TAG else {}
             drake_respawn = rc.get("currentSeconds") if isinstance(rc, dict) else None
 
-            if filter_perspective.kind == "TEAM":
-                # Drake timers/deadlines are redacted in TEAM mode -> status stays UNKNOWN.
+            if active_window.earliest_game_ms is None:
+                # Manual or inactive plans have observations but no automatic window to evaluate.
                 bin_status = "UNKNOWN"
+            elif filter_perspective.kind == "TEAM":
+                # A separate team source can confirm the timer. Never use the NPC clock.
+                bin_status = "UNKNOWN"
+                if (synthetic and ally_team == TEAM_IDS[0] and plan and plan["lifecycle"] == "ACTIVE"
+                        and plan["timing_window_ids"] and team_timer(state, sec * 1000)):
+                    bin_status, _, _ = team_clearance(state, sec * 1000, active_window.earliest_game_ms)
             elif sec < SYNTHETIC_EARLIEST_SECONDS:
                 bin_status = "NOT_STARTED"
             elif no_player_obs or (synthetic and 574 <= sec <= 584):
@@ -1598,6 +1731,12 @@ class PlanMonitorService:
                 bin_status = "CLOSED"
             else:
                 bin_status = "UNKNOWN"
+
+            if bin_status == "OPEN":
+                if not synthetic:
+                    bin_status = "UNKNOWN"
+                elif sec * 1000 < active_window.earliest_game_ms:
+                    bin_status = "NOT_STARTED"
 
             ally_grubs_bin = _objective_count_at(filtered_overview, "VOID_GRUB", ally_team, sec) if sec >= 360 else None
             enemy_grubs_bin = _objective_count_at(filtered_overview, "VOID_GRUB", enemy_team, sec) if sec >= 360 else None
@@ -1628,6 +1767,7 @@ class PlanMonitorService:
                 include_correction=include_correction,
                 perspective=public_perspective,
                 fallback_text=fallback_text,
+                inspection=as_of_seconds is not None,
                 ally_team=ally_team,
                 enemy_team=enemy_team,
             )
@@ -1716,7 +1856,7 @@ class PlanMonitorService:
         *,
         start_seconds: int,
         end_seconds: int,
-        perspective_kind: str = "OBSERVER",
+        perspective_kind: str = "TEAM",
         perspective_team_id: str | None = None,
         use_archive: bool | None = None,
     ) -> dict[str, Any]:
@@ -1868,7 +2008,7 @@ class PlanMonitorService:
                     visibility_basis=VISIBILITY,
                     changed_prerequisite="objective_timer",
                     consequence="Archived cutoff mark selected for between-map adaptation.",
-                    latest_feasible_start_ms=SYNTHETIC_LATEST_START_SECONDS * 1000,
+                    latest_feasible_start_ms=None,
                     fallback=fallback_text,
                     original_evidence=MonitorMarkEvidence(
                         game_clock_seconds=sec,

@@ -11,7 +11,6 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from hashlib import sha256
 import heapq
 import math
 from pathlib import Path
@@ -24,7 +23,8 @@ from urllib.parse import quote
 from .adapters.grid.roles import (
     EMBARGO, ROLES, PlayerEvidence, RoleObservation, TeamEvidence, build_priors, label_team, resolve_flex,
 )
-from .domain import DomainError
+from .domain import DomainError, digest
+from .fixture import DEFAULT_FIXTURE, PROFILES, TEAM_IDS
 from .patch_regimes import canonical_patch, evaluate_patch_horizon, parse_patch_version
 from .scouting_models import ScoutingProfileResponse, ScoutingTeamsResponse
 
@@ -242,6 +242,16 @@ def populate_scouting_db(
         rel_iso = format_utc_sortable(rel_dt)
         for m in series.get("maps", ()):
             as_of_dt = parse_utc(m["as_of"])
+            if as_of_dt > rel_dt:
+                raise ValueError("Scouting map cannot be released before it starts")
+            if m.get("draft_complete"):
+                # Validate before updating priors or aggregating either side.
+                actions = m.get("draft_actions") or []
+                labels = [a.get("champion_name") for a in actions]
+                if (not labels or not all(labels) or len(set(labels)) != len(labels)
+                        or sum(a.get("type") == "pick" for a in actions) != 10
+                        or any(a.get("type") not in ("pick", "ban") for a in actions)):
+                    raise ValueError("Invalid complete scouting draft: missing or reused champion or malformed actions")
             all_maps.append({
                 **m,
                 "series_id": sid,
@@ -472,7 +482,7 @@ def _synthetic_scouting_payload() -> dict[str, Any]:
         ("syn-ser-01", "2026-11-10T16:00:00Z", "2026-11-10T14:00:00Z", "26.22", "team-ember", "team-solstice", "team-ember",
          "team-ember", 0, 3, (332, 410, 1.45, 0.35), (420, 310, 0.45, 1.55),
          ["C01", "C02", "C07", "C04", "C05"], ["C06", "C08", "C09", "C10", "C11"],
-         ["C12", "C13", "C14", "C15", "C16"], ["C07", "C17", "C18", "C19", "C20"], False),
+         ["C12", "C13", "C14", "C15", "C16"], ["C03", "C17", "C18", "C19", "C20"], False),
         ("syn-ser-02", "2026-11-13T16:00:00Z", "2026-11-13T14:00:00Z", "26.22", "team-vanguard", "team-ember", "team-ember",
          "team-ember", 2, 0, (415, 318, 0.50, 1.40), (326, 404, 1.52, 0.40),
          ["C06", "C08", "C09", "C10", "C11"], ["C01", "C02", "C21", "C04", "C05"],
@@ -488,7 +498,7 @@ def _synthetic_scouting_payload() -> dict[str, Any]:
         ("syn-ser-05", "2026-11-22T16:00:00Z", "2026-11-22T14:00:00Z", "26.23", "team-ember", "team-aurora", "team-aurora",
          "team-aurora", 3, 0, (390, 312, 0.72, 1.48), (344, 398, 1.32, 0.60),
          ["C22", "C02", "C21", "C04", "C05"], ["C06", "C08", "C07", "C10", "C11"],
-         ["C07", "C13", "C14", "C15", "C16"], ["C01", "C17", "C18", "C19", "C20"], True),
+         ["C12", "C13", "C14", "C15", "C16"], ["C01", "C17", "C18", "C19", "C20"], True),
         ("syn-ser-06", "2026-11-25T16:00:00Z", "2026-11-25T14:00:00Z", "26.23", "team-aurora", "team-ember", "team-ember",
          "team-ember", 2, 0, (370, 336, 0.90, 1.25), (318, 418, 1.66, 0.28),
          ["C06", "C08", "C09", "C10", "C11"], ["C01", "C02", "C07", "C04", "C05"],
@@ -822,15 +832,76 @@ class ScoutingService:
                 self._mem_conn.close()
                 self._mem_conn = None
 
+    def validate_plan_findings(self, state: dict, findings: list[dict], *, attaching: bool) -> None:
+        """Resolve client references against server evidence in the locked workspace."""
+        # All current rehearsal profiles use the same fictional pair, regardless
+        # of side or first pick. Never infer a real team from its display name.
+        if not self.synthetic or state.get("fixture_id") not in (DEFAULT_FIXTURE, *PROFILES):
+            raise DomainError("SCOUTING_SCOPE", "This source is for comparison only in this workspace.")
+        opponent = TEAM_IDS[1]
+        cutoff = parse_utc(state["history_cutoff"])
+        profiles: dict[tuple[str, str, str], dict] = {}
+        for item in findings:
+            if item["team_id"] != opponent or item["source_mode"] != self.source_mode:
+                raise DomainError("SCOUTING_SCOPE", "Select this series' opponent and matching source.")
+            if parse_utc(item["as_of"]) > cutoff:
+                raise DomainError("SCOUTING_SCOPE", "Scouting after the workspace cutoff is for comparison only.")
+            if attaching and item.get("attached_at") is not None:
+                raise DomainError("SCOUTING_SCOPE", "The server records the attachment time.")
+            if "\x00" in item["target_assumption"]:
+                raise DomainError("INVALID_SCHEMA", "Invalid plan assumption.")
+            parts = item["finding_id"].split(":")
+            if len(parts) != 5 or parts[:2] != ["scout", "v2"]:
+                raise DomainError("SCOUTING_SCOPE", "Select a finding from the current scouting profile.")
+            patch, floor = parts[2:4]
+            key = (item["as_of"], patch, floor)
+            if key not in profiles:
+                profiles[key] = self.build_profile(
+                    opponent, item["as_of"], patch=None if patch == "all" else patch,
+                    from_patch=None if floor == "auto" else floor,
+                )
+            profile = profiles[key]
+            candidate = next((f for f in profile["decision_findings"] if f["finding_id"] == item["finding_id"]), None)
+            fields = ("axis", "evidence_basis", "visibility", "summary", "denominator", "cutoff")
+            if (candidate is None or profile["regime"]["crosses_regime_reset_boundary"]
+                    or item["team_name"] != profile["team_name"]
+                    or any(item[k] != candidate[k] for k in fields)):
+                raise DomainError(
+                    "SCOUTING_SCOPE", "The finding is not supported by the current evidence or patch era.", 422,
+                    "Choose a current opponent finding. If the evidence changed after preparation, start a fresh rehearsal.",
+                )
+
+    def refresh_plan_findings(self, state: dict) -> int:
+        """Withdraw superseded evidence before preparing a new, unapproved revision.
+
+        Changes only this transaction's working copy. Prior plans, reviewed map
+        receipts and their immutable contexts keep the original evidence.
+        """
+        current = state.get("attached_scouting_findings") or []
+        kept = []
+        for item in current:
+            try:
+                self.validate_plan_findings(state, [item], attaching=False)
+            except DomainError as exc:
+                if exc.code != "SCOUTING_SCOPE":
+                    raise
+            else:
+                kept.append(item)
+        if len(current) != len(kept):
+            state["attached_scouting_findings"] = kept
+            if state.get("assessment"):
+                state["assessment"]["attached_scouting_findings"] = kept.copy()
+        return len(current) - len(kept)
+
     def list_teams(self, as_of: str | None = None) -> dict[str, Any]:
         as_of_dt: datetime | None = None
         cutoff_iso: str | None = None
         if as_of is not None and as_of.strip():
             try:
                 as_of_dt = parse_utc(as_of)
-            except ValueError as exc:
+                cutoff_iso = format_utc_sortable(as_of_dt - EMBARGO)
+            except (ValueError, OverflowError) as exc:
                 raise DomainError("INVALID_SCHEMA", f"Invalid as_of timestamp: {exc}", 422) from exc
-            cutoff_iso = format_utc_sortable(as_of_dt - EMBARGO)
 
         with self._connection() as conn:
             if cutoff_iso is not None:
@@ -926,6 +997,24 @@ class ScoutingService:
             "teams": teams,
         }).model_dump(mode="json")
 
+    def profile(
+        self,
+        team_id: str,
+        as_of: str | None = None,
+        patch: str | None = None,
+        *,
+        from_patch: str | None = None,
+        active_reset_patch: str | None = None,
+    ) -> dict[str, Any]:
+        resolved_as_of = as_of if as_of is not None else self.list_teams()["default_as_of"]
+        return self.build_profile(
+            team_id,
+            resolved_as_of,
+            patch=patch,
+            from_patch=from_patch,
+            active_reset_patch=active_reset_patch,
+        )
+
     def build_profile(
         self, team_id: str, as_of: str, patch: str | None = None, *,
         from_patch: str | None = None, active_reset_patch: str | None = None,
@@ -934,10 +1023,9 @@ class ScoutingService:
             raise DomainError("INVALID_SCHEMA", "team_id is required.", 422)
         try:
             as_of_dt = parse_utc(as_of)
-        except ValueError as exc:
+            cutoff_dt = as_of_dt - EMBARGO
+        except (ValueError, OverflowError) as exc:
             raise DomainError("INVALID_SCHEMA", f"Invalid as_of timestamp: {exc}", 422) from exc
-
-        cutoff_dt = as_of_dt - EMBARGO
         cutoff_iso = format_utc_sortable(cutoff_dt)
         as_of_wire = format_utc_wire(as_of_dt)
         cutoff_wire = format_utc_wire(cutoff_dt)
@@ -1180,9 +1268,21 @@ class ScoutingService:
             if horizon.crosses_regime_reset_boundary:
                 scope += f", {horizon.pre_reset_maps} archival before {reset}"
             for finding in findings:
-                identity = f"{finding['finding_id']}|{as_of_wire}|{scope}|{reset}"
-                finding["finding_id"] = "scout:" + sha256(identity.encode()).hexdigest()
                 finding["summary"] = f"{scope}. {finding['summary']}"
+
+        # A calendar date is not an evidence identity. Include exact UTC, source,
+        # regime, cohort membership and content. Never hash post-cutoff records.
+        patch_scope = patch_filter or "all"
+        floor_scope = horizon.effective_from_patch or "auto"
+        evidence_scope = digest({
+            "source": self.source_mode, "opponent": team_id, "as_of": as_of_wire,
+            "patch": patch_scope, "from": floor_scope, "reset": reset,
+            "maps": [(r["episode_ref"], r["released_at"], r["patch"]) for r in team_maps],
+            "peers": sorted((r["episode_ref"], r["team_id"], r["released_at"]) for r in peer_maps),
+        })
+        for finding in findings:
+            content = digest([evidence_scope, finding])
+            finding["finding_id"] = f"scout:v2:{patch_scope}:{floor_scope}:{content[7:]}"
 
         limitations = [
             "MODEL_NOT_ADMITTED: Descriptive scouting evidence only; no win probability or causal lift is claimed.",

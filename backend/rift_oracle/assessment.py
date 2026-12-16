@@ -8,9 +8,11 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from . import fixture
+from .roster_rules import lineup_stamp, readiness
 from .assessment_models import AssessmentView, CoachIntent, PatchDependency, RevisionComparison
+from .synthetic_fixtures import synthetic_fixture_text
 
-SOURCE = json.loads((Path(__file__).resolve().parents[2] / "fixtures/synthetic/plan_assessment_v1.json").read_text())
+SOURCE = json.loads(synthetic_fixture_text("plan_assessment_v1.json"))
 START_RIVER_MS = 540000
 
 
@@ -166,6 +168,7 @@ def _assessment(state: dict, intent: dict, author_kind: str) -> dict:
 
     pool_basis, pool_basis_caveats = pool_basis_metadata(official_verified=False)
     return AssessmentView.model_validate({
+        "lineup_confirmed_at": lineup_stamp(state),
         "attached_scouting_findings": list(state.get("attached_scouting_findings") or []),
         "pool_basis": pool_basis,
         "pool_basis_caveats": pool_basis_caveats,
@@ -210,6 +213,13 @@ def assess(state: dict, target: str, body: dict) -> None:
             _merge_scouting_findings(state, body["attached_scouting_findings"])
         intent = CoachIntent.model_validate(body["intent"]).model_dump()
         state["assessment"] = _assessment(state, intent, "HUMAN")
+        if "_playbook_review" in body:
+            from .playbook_assessment import apply_review
+            apply_review(state, body["_playbook_review"])
+        carried = state.get("carried_adaptation")
+        if carried and any(intent[key] != value for key, value in adaptation_intent(carried).items()):
+            # A deliberate strategy edit supersedes the carried route, not the historical approval.
+            state.pop("carried_adaptation")
         comparison = state.get("revision_comparison")
         if comparison and comparison["game_no"] == state["game_no"]:
             original = comparison["previous_intent"]
@@ -241,6 +251,11 @@ def assess(state: dict, target: str, body: dict) -> None:
     branch = next((option for option in current["branches"] if option["branch_id"] == body["branch_id"]), None)
     if branch is None:
         raise domain.DomainError("ILLEGAL_ACTION", "Select one of the assessed draft alternatives.")
+    fit = readiness(state, branch)
+    if fit["stale"]:
+        raise domain.DomainError("STALE_CONTEXT", fit["reason"], 409, fit["fallback"])
+    if fit["status"] == "POOL_CONFLICT":
+        raise domain.DomainError("ILLEGAL_ACTION", fit["reason"], recovery_hint=fit["fallback"])
     current["selected_branch_id"] = branch["branch_id"]
     comparison = state.get("revision_comparison")
     if comparison and comparison["game_no"] == state["game_no"]:
@@ -279,7 +294,47 @@ def authored_plan_fields(state: dict) -> dict:
     }
 
 
+def adaptation_intent(adaptation: dict) -> dict[str, str]:
+    """Convert the versioned review delta to intent. Never infer policy from prose."""
+    diff = {item["field"]: item["after"] for item in adaptation["plan_diff"]}
+    # The river detector cannot establish a top wave crash, an early redundant
+    # ward check, or a mid-wave crash. Never inherit its permission on other routes.
+    return {
+        "objective": diff["objective_focus"],
+        "priority": diff["prerequisite_threshold"],
+        "fallback": diff["fallback"],
+        "window": "MANUAL",
+    }
+
+
+def apply_approved_revision(state: dict, approved: dict) -> None:
+    comparison = state.get("revision_comparison")
+    if not comparison or approved["status"] != "ACTIVATED":
+        return
+    intent = adaptation_intent(approved)
+    changes = [row for row in comparison["changes"] if row["field"] not in intent]
+    for field, after in intent.items():
+        before = comparison["previous_intent"][field]
+        if before != after:
+            changes.append({
+                "field": field, "before": before, "after": after, "basis": "COACH_EDIT",
+                "reason": (
+                    "The approved route requires manual verification; the default river timer does not apply."
+                    if field == "window" else
+                    f"Coach activated review v{approved['proposed_plan_version']} from {approved['mark_id']}."
+                ),
+                "evidence_ids": approved["evidence_ids"],
+            })
+    state["revision_comparison"] = RevisionComparison.model_validate({
+        **comparison, "changes": changes, "proposed_intent": {**comparison["proposed_intent"], **intent}
+    }).model_dump(mode="json")
+
+
 def window_settings(state: dict) -> dict | None:
+    carried = state.get("carried_adaptation")
+    if carried and carried["target_game_no"] == state["game_no"]:
+        intent = adaptation_intent(carried)
+        return {"enabled": False, "goal": intent["objective"], "fallback": intent["fallback"]}
     assessment = state.get("assessment")
     if assessment is None or assessment["game_no"] != state["game_no"]:
         return None

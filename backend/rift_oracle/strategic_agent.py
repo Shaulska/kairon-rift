@@ -15,6 +15,7 @@ STRATEGIC_AGENT.md §4 & §13 and ADR-012:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 import logging
 import re
 from typing import Any, Literal, Protocol
@@ -791,6 +792,30 @@ class StrategicAgentService:
         if status.startswith("ABSTAIN_"):
             invoke_rephraser = False
 
+        if status == "ANSWERED" and intent in ("DRAFT_BRANCH", "TIMING_WINDOW", "REVIEW_ADAPTATION"):
+            fit = domain.readiness(state)
+            plan = state.get("reviewed_plan") if intent == "TIMING_WINDOW" else None
+            version = (plan or state.get("plan") or {}).get("plan_version")
+            branches = (domain.assessment_view(state) or {}).get("branches", [])
+            alternatives = {row["branch_id"]: row["readiness"] for row in branches}
+            details = " ".join(f"{key}: {item['status']}. {item['reason']}" for key, item in alternatives.items())
+            summary = f"Lineup {fit['status']}. {fit['reason']} {fit['fallback']}"
+            citations.append(AgentCitation(
+                citation_id="cit-lineup", evidence_id=state["map_id"], source_module="WORKSPACE",
+                evidence_basis="PLAN_FACT", visibility_basis="synthetic-team-visible",
+                as_of=domain.current_context(state)["as_of"], summary=summary,
+                immutable_values={"plan_version": version, "lineup_confirmed_at": fit["lineup_confirmed_at"],
+                                  "status": fit["status"], "alternatives": alternatives},
+            ))
+            sections.plan_impact += " " + summary
+            if intent == "DRAFT_BRANCH" and alternatives:
+                sections.alternative = details
+                if not any(item["status"] == "POOL_FITS" and not item["stale"] for item in alternatives.values()):
+                    sections.available_option = "Comparison only. Reassess the five or record the actual draft from the legal pool."
+            if intent == "DRAFT_BRANCH" and (fit["status"] == "POOL_CONFLICT" or fit["stale"]):
+                sections.available_option = "Record the actual legal draft only. This lineup cannot activate it."
+                sections.condition_or_deadline = fit["fallback"]
+
         evidence_ids: list[str] = []
         for citation in citations:
             if citation.evidence_id not in evidence_ids:
@@ -1054,7 +1079,7 @@ class StrategicAgentService:
         elif "TEAM_VISION_UNKNOWN" in abstain_reasons:
             has_spatial_proxy = True
             has_team_vision_unknown = True
-            p_kind: Literal["TEAM", "OBSERVER"] = request.perspective.kind if request.perspective else "OBSERVER"
+            p_kind: Literal["TEAM", "OBSERVER"] = request.perspective.kind if request.perspective else "TEAM"
             monitor = self._plan_monitor.evaluate_workspace(
                 state,
                 as_of_seconds=request.as_of_seconds,
@@ -1539,8 +1564,10 @@ class StrategicAgentService:
         enemy_name: str,
     ) -> dict[str, Any]:
         perspective_kind: Literal["TEAM", "OBSERVER"] = (
-            request.perspective.kind if request.perspective is not None else "OBSERVER"
+            request.perspective.kind if request.perspective is not None else "TEAM"
         )
+        if perspective_kind == "TEAM" and ally_team_id != fixture.TEAM_IDS[0]:
+            raise domain.DomainError("FORBIDDEN_TEAM", "Use this workspace's team for timing decisions.", 403)
         monitor = self._plan_monitor.evaluate_workspace(
             state,
             as_of_seconds=request.as_of_seconds,
@@ -1550,10 +1577,16 @@ class StrategicAgentService:
         )
         win = monitor["active_window"]
         as_of_clock = _format_clock_seconds(monitor["as_of_seconds"])
-        earliest_clock = _format_clock_ms(win["earliest_game_ms"])
-        latest_clock = _format_clock_ms(win["latest_feasible_start_ms"])
-        ready_clock = _format_clock_ms(win["ready_deadline_ms"])
-        lead_seconds = int(win["preparation_lead_time_ms"] // 1000)
+        manual = win["changed_prerequisite"] == "manual_verification"
+        cursor = state.get("cursor_game_ms")
+        inspection = (perspective_kind != "TEAM" or request.as_of_seconds is not None
+                      or state["stage"] != "REPLAY" or cursor is None or cursor // 1000 != monitor["as_of_seconds"])
+        no_deadline = (manual or win["latest_feasible_start_ms"] is None
+                       or (perspective_kind == "TEAM" and win["status"] != "OPEN"))
+        earliest_clock = None if no_deadline else _format_clock_ms(win["earliest_game_ms"])
+        latest_clock = None if no_deadline else _format_clock_ms(win["latest_feasible_start_ms"])
+        ready_clock = None if no_deadline else _format_clock_ms(win["ready_deadline_ms"])
+        lead_seconds = None if no_deadline else win["preparation_lead_time_ms"] // 1000
         redacted_fields = list(monitor["redacted_observer_fields"])
 
         citations: list[AgentCitation] = [
@@ -1566,6 +1599,8 @@ class StrategicAgentService:
                 visibility_basis=win["visibility_basis"],
                 as_of=as_of_clock,
                 summary=(
+                    f"{win['objective_name']} at {as_of_clock}: manual verification only; no automatic deadline."
+                    if no_deadline else
                     f"{win['objective_name']} window at {as_of_clock} is {win['status']} "
                     f"(lifecycle {win['recommendation_lifecycle']}); latest feasible start {latest_clock}, "
                     f"ready deadline {ready_clock}, lead time {lead_seconds} s."
@@ -1586,6 +1621,21 @@ class StrategicAgentService:
                 },
             )
         ]
+
+        if manual:
+            # Target clocks are part of the approved plan, not telemetry or
+            # evidence of an observed setup. Keep them distinct in grounding.
+            citations.append(AgentCitation(
+                citation_id="cit-manual-plan",
+                evidence_id=f"{win['plan_id']}-v{win['plan_version']}",
+                source_module="WORKSPACE", evidence_basis="PLAN_FACT",
+                visibility_basis="COACH_CONFIRMED", as_of=as_of_clock,
+                summary=win["status_reason"],
+                immutable_values={
+                    "objective": win["objective_name"], "requirement": win["status_reason"],
+                    "plan_version": win["plan_version"], "automatic_window": False,
+                },
+            ))
 
         # Cite each evaluated prerequisite while strictly preserving PA37 perspective redaction.
         prereq_by_id: dict[str, dict[str, Any]] = {}
@@ -1710,23 +1760,25 @@ class StrategicAgentService:
             f"(lifecycle {win['recommendation_lifecycle']}). {win['status_reason']}{correction_note}"
         )
         plan_impact = f"{win['consequence']}{perspective_clause}"
-        if win["status"] == "OPEN":
-            available_option = (
-                f"Plan-derived preparation option is available: prepare {win['objective_name']} "
-                f"before {latest_clock} (river proximity proxy: {river_status}, Control Ward proxy: {cward_status})."
-            )
+        if inspection:
+            available_option = "Inspection only. This timestamp does not authorize a current action."
             action_basis: AgentActionBasis = "PLAN_DERIVED" if state.get("plan") else "DETERMINISTIC_RULE"
-        else:
+        elif win["status"] == "OPEN" and win["recommendation_lifecycle"] == "ACTIVE":
             available_option = (
-                f"No open execution window ({win['status']}): hold or execute the documented fallback "
-                f"rather than forcing an unverified setup."
+                f"A plan-derived preparation option is available for {win['objective_name']}. "
+                f"Start by {latest_clock} (river proximity proxy: {river_status}, Control Ward proxy: {cward_status})."
             )
+            action_basis = "PLAN_DERIVED"
+        else:
+            available_option = f"No open execution window ({win['status']}). Hold and verify the plan's requirements."
             action_basis = "DETERMINISTIC_RULE"
 
         condition_or_deadline = (
             f"Preparation window opens at {earliest_clock}, latest feasible start is {latest_clock}, "
             f"ready deadline is {ready_clock} ({lead_seconds} s preparation lead time)."
         )
+        if no_deadline:
+            condition_or_deadline = f"Manual review, no automatic deadline. {win['status_reason']}"
         alternative = win["fallback"]
         unknowns = (
             f"Ward placement vision is {ward_status} (TEAM_VISION_UNKNOWN); river proximity and Control Ward "
@@ -1750,6 +1802,17 @@ class StrategicAgentService:
             f"M08 dynamic win abstains (MODEL_NOT_ADMITTED) and scrim feed is {monitor['scrim_admission_status']}."
         )
 
+        if manual:
+            summary = (
+                f"At {as_of_clock}, {win['objective_name']} requires manual verification. "
+                f"No automatic action or deadline. {win['status_reason']}{perspective_clause}"
+            )
+        if no_deadline and not manual:
+            summary = (f"At {as_of_clock}, the {perspective_kind} window is {win['status']} "
+                       f"({win['recommendation_lifecycle']}). {win['status_reason']}{perspective_clause}{correction_note} "
+                       "Ward placement remains unknown (TEAM_VISION_UNKNOWN).")
+        if inspection:
+            summary = "Inspection only, not a current action. " + summary
         verify_ctx = VerificationContext(
             pool_basis=pool_basis,
             pool_basis_caveats=tuple(pool_basis_caveats),
@@ -1813,6 +1876,15 @@ class StrategicAgentService:
                     attached.append(item)
                     seen_ids.add(item["finding_id"])
 
+        # The requested perspective can be the reverse of the coach's.
+        # Neither historical attachments nor the fixture's opening-ban study
+        # may silently substitute a different opponent or a later snapshot.
+        attached = [item for item in attached if item["team_id"] == enemy_team_id
+                    and item["source_mode"] == "SYNTHETIC_FIXTURE"
+                    and item["finding_id"].startswith("scout:v2:")
+                    and datetime.fromisoformat(item["as_of"]) <= datetime.fromisoformat(context["history_cutoff"])]
+        if enemy_team_id != fixture.TEAM_IDS[1]:
+            assessment = None
         citations: list[AgentCitation] = []
         has_spatial_proxy = False
 
@@ -1845,21 +1917,13 @@ class StrategicAgentService:
 
         # Query ScoutingService AS_KNOWN_THEN (+24h embargo) for the opponent profile.
         as_of_ts = context["history_cutoff"]
-        teams_resp = self._scouting.list_teams(as_of=as_of_ts)
-        target_team_id: str | None = None
-        if attached:
-            target_team_id = attached[0]["team_id"]
-        else:
-            available_ids = {t["team_id"] for t in teams_resp["teams"]}
-            if enemy_team_id in available_ids:
-                target_team_id = enemy_team_id
-            elif teams_resp["teams"]:
-                target_team_id = teams_resp["teams"][0]["team_id"]
-
+        # A missing opponent is missing evidence, never the first available team.
         profile: dict[str, Any] | None = None
-        if target_team_id is not None:
+        if self._scouting.synthetic and any(
+            t["team_id"] == enemy_team_id for t in self._scouting.list_teams(as_of=as_of_ts)["teams"]
+        ):
             try:
-                profile = self._scouting.build_profile(target_team_id, as_of_ts)
+                profile = self._scouting.build_profile(enemy_team_id, as_of_ts)
             except domain.DomainError:
                 profile = None
 
@@ -1963,7 +2027,7 @@ class StrategicAgentService:
                 )
             )
 
-        if not citations:
+        if not attached and profile is None:
             return self._build_refusal_response(
                 state=state,
                 context=context,
@@ -2052,7 +2116,7 @@ class StrategicAgentService:
             ),
         )
         scouting_perspective_kind: Literal["TEAM", "OBSERVER"] = (
-            request.perspective.kind if request.perspective is not None else "OBSERVER"
+            request.perspective.kind if request.perspective is not None else "TEAM"
         )
         embargo_hours = profile["embargo_hours"] if profile else 24
         verify_ctx = VerificationContext(
@@ -2112,7 +2176,7 @@ class StrategicAgentService:
         enemy_name: str,
     ) -> dict[str, Any]:
         perspective_kind: Literal["TEAM", "OBSERVER"] = (
-            request.perspective.kind if request.perspective is not None else "OBSERVER"
+            request.perspective.kind if request.perspective is not None else "TEAM"
         )
         review = state.get("review")
         review_adapt = state.get("review_adaptation")

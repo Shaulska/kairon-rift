@@ -236,7 +236,7 @@ def test_synthetic_plan_monitor_four_cases_and_review_carryover(pg_dsn: str) -> 
         ws_id = state["workspace_id"]
 
         # Pre-window (08:00 / 480 s): NOT_STARTED + honest scrim/M08 abstention.
-        pre = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=480")
+        pre = client.get(f"/v1/workspaces/{ws_id}/monitor?perspective_kind=OBSERVER&as_of_seconds=480")
         assert pre.status_code == 200, pre.text
         assert pre.headers.get("cache-control") == "no-store"
         pre_body = pre.json()
@@ -259,12 +259,22 @@ def test_synthetic_plan_monitor_four_cases_and_review_carryover(pg_dsn: str) -> 
         assert vision["reason_code"] == "TEAM_VISION_UNKNOWN"
 
         # Case 1 (09:00 / 540 s): OPEN supported window under OBSERVER_SPATIAL_PROXY + TEAM_VISION_UNKNOWN.
-        open_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=540&include_correction=false")
+        open_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?perspective_kind=OBSERVER&as_of_seconds=540&include_correction=false")
         assert open_resp.status_code == 200, open_resp.text
         open_body = open_resp.json()
         win = open_body["active_window"]
         assert win["status"] == "OPEN"
-        assert win["recommendation_lifecycle"] == "ACTIVE"
+        # Inspecting 09:00 while the current cursor is at 00:00 is not a permission.
+        assert win["recommendation_lifecycle"] == "SUPERSEDED"
+        assert "Inspection only" in win["consequence"]
+        state = _seek_replay(client, state, 540_000)
+        current_win = client.get(f"/v1/workspaces/{ws_id}/monitor?perspective_kind=OBSERVER").json()["active_window"]
+        assert current_win["recommendation_lifecycle"] == "SUPERSEDED"
+        assert current_win["status"] == "OPEN"
+        assert state["timing_window"]["status"] == "UNKNOWN"
+        team = client.get(f"/v1/workspaces/{ws_id}/monitor").json()
+        assert team["perspective"]["kind"] == "TEAM"
+        assert team["active_window"]["recommendation_lifecycle"] == "REVOKED"
         assert win["earliest_game_ms"] == 540_000
         assert win["latest_feasible_start_ms"] == 590_000
         assert win["ready_deadline_ms"] == 650_000
@@ -290,7 +300,7 @@ def test_synthetic_plan_monitor_four_cases_and_review_carryover(pg_dsn: str) -> 
         assert original_540["prerequisite_status"] == "SATISFIED"
 
         # Case 2a (09:40 / 580 s): Loss-of-evidence withdrawal -> UNKNOWN & REVOKED.
-        loss_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=580")
+        loss_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?perspective_kind=OBSERVER&as_of_seconds=580")
         assert loss_resp.status_code == 200, loss_resp.text
         loss_body = loss_resp.json()
         assert loss_body["active_window"]["status"] == "UNKNOWN"
@@ -304,13 +314,13 @@ def test_synthetic_plan_monitor_four_cases_and_review_carryover(pg_dsn: str) -> 
 
         # Case 3 (AS_KNOWN_THEN gate + 10:10 / 610 s late !-reversal):
         # At 540 s even with include_correction=true, the 610 s reversal must NOT leak into the past.
-        no_leak_540 = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=540&include_correction=true")
+        no_leak_540 = client.get(f"/v1/workspaces/{ws_id}/monitor?perspective_kind=OBSERVER&as_of_seconds=540&include_correction=true")
         assert no_leak_540.status_code == 200, no_leak_540.text
         mark_540_no_leak = next(m for m in no_leak_540.json()["marks"] if m["mark_id"] == "mark-open-540")
         assert mark_540_no_leak["later_correction"] is None
 
         # At 610 s with include_correction=true, late !-reversal is attached separately; original preserved verbatim.
-        corr_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=610&include_correction=true")
+        corr_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?perspective_kind=OBSERVER&as_of_seconds=610&include_correction=true")
         assert corr_resp.status_code == 200, corr_resp.text
         mark_540_after = next(m for m in corr_resp.json()["marks"] if m["mark_id"] == "mark-open-540")
         assert mark_540_after["original_evidence"] == original_540
@@ -320,7 +330,7 @@ def test_synthetic_plan_monitor_four_cases_and_review_carryover(pg_dsn: str) -> 
         assert mark_540_after["later_correction"]["corrected_prerequisite_status"] == "UNMET"
 
         # Case 2b (11:00 / 660 s): Invalidated window after reversal & enemy Drake capture.
-        inv_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=660")
+        inv_resp = client.get(f"/v1/workspaces/{ws_id}/monitor?perspective_kind=OBSERVER&as_of_seconds=660")
         assert inv_resp.status_code == 200, inv_resp.text
         inv_body = inv_resp.json()
         assert inv_body["active_window"]["status"] == "INVALIDATED"
@@ -681,7 +691,7 @@ def test_local_real_grid_archive_parity_and_privacy(pg_dsn: str) -> None:
         assert mon_body["m08_dynamic_win"]["status"] == "ABSTAIN"
         assert mon_body["m08_dynamic_win"]["serving_admission"] == "MODEL_NOT_ADMITTED"
         assert mon_body["active_window"]["evidence_basis"] == "OBSERVER_SPATIAL_PROXY"
-        assert mon_body["active_window"]["visibility_basis"] == "TEAM_VISION_UNKNOWN"
+        assert mon_body["active_window"]["visibility_basis"] == "OBSERVER_ONLY_REDACTED"
         assert len(mon_body["overview_timeline"]) > 10
         vision = next(
             p for p in mon_body["active_window"]["prerequisites"] if p["prerequisite_id"] == "ward_placement_vision"
@@ -689,6 +699,10 @@ def test_local_real_grid_archive_parity_and_privacy(pg_dsn: str) -> None:
         assert vision["status"] == "UNKNOWN"
         assert vision["satisfied"] is False
         assert vision["reason_code"] == "TEAM_VISION_UNKNOWN"
+
+        obs_mon = client.get(f"/v1/workspaces/{ws_id}/monitor?as_of_seconds=600&perspective_kind=OBSERVER")
+        assert obs_mon.status_code == 200, obs_mon.text
+        assert obs_mon.json()["active_window"]["visibility_basis"] == "TEAM_VISION_UNKNOWN"
 
         det = client.get(f"/v1/workspaces/{ws_id}/monitor/window-detail?start_seconds=540&end_seconds=600")
         assert det.status_code == 200, det.text
@@ -938,7 +952,7 @@ def test_wf099_f4_as_known_then_cutoff_window_detail_bounds_and_overview_monoton
                 assert "revers" not in alt["rationale"].lower()
 
         # 4. Overview timeline Void Grubs are monotonic per-bin (t <= sec) and 540..570s bins stay OPEN under AS_KNOWN_THEN.
-        ov_660 = client.get(f"/v1/workspaces/{ws_id2}/monitor?as_of_seconds=660&include_correction=false").json()
+        ov_660 = client.get(f"/v1/workspaces/{ws_id2}/monitor?perspective_kind=OBSERVER&as_of_seconds=660&include_correction=false").json()
         timeline = ov_660["overview_timeline"]
         early_bin = next(b for b in timeline if b["seconds"] <= 300)
         late_bin = next(b for b in timeline if b["seconds"] == 540)

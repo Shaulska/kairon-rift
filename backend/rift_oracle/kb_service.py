@@ -253,6 +253,11 @@ class KbService:
             if query.team_id:
                 where.append("a.team_id=?")
                 params.append(query.team_id)
+            if reference:
+                # Undated aliases cannot establish a historical identity. Apply the
+                # knowledge cutoff to account counts as well as every aggregate.
+                where.append("rtrim(a.verified_at_utc,'Z') <= ?")
+                params.append(reference.isoformat().removesuffix("+00:00"))
             tracked = dict(db.execute(f"""SELECT link_status,count(*) FROM kb_pro_player_accounts a
                 WHERE {' AND '.join(where)} GROUP BY link_status""", params))
             where.append("(patch_major,patch_minor) <= (?,?)")
@@ -267,6 +272,9 @@ class KbService:
                 # Ingested times are UTC. Remove Z so fractional seconds sort after whole seconds.
                 where.append("rtrim(played_at_utc,'Z') <= ?")
                 params.append(reference.isoformat().removesuffix("+00:00"))
+            # A later account verification is not proof of roster membership
+            # on an earlier match day. No historical interval is supplied here.
+            where.append("(a.verified_at_utc IS NULL OR rtrim(a.verified_at_utc,'Z') <= rtrim(m.played_at_utc,'Z'))")
             source = f"""FROM kb_pro_soloq_matches m JOIN kb_pro_player_accounts a USING(pro_player_id)
                          WHERE {' AND '.join(where)}"""
             allowed = ["VERIFIED_PRO_ACCOUNT"]

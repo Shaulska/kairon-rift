@@ -8,16 +8,18 @@ from pathlib import Path
 
 from rift_contracts.models import CanonicalEvent, DraftStep, MapSelection, Ruleset
 
-FIXTURE_PATH = Path(__file__).resolve().parents[2] / "fixtures" / "synthetic" / "two_map_v1.json"
-FIXTURE_BYTES = FIXTURE_PATH.read_bytes()
+from .synthetic_fixtures import synthetic_fixture_bytes, synthetic_fixture_path
+
+FIXTURE_PATH = synthetic_fixture_path("two_map_v1.json")
+FIXTURE_BYTES = synthetic_fixture_bytes("two_map_v1.json")
 FIXTURE = json.loads(FIXTURE_BYTES)
 FIXTURE_SHA256 = hashlib.sha256(FIXTURE_BYTES).hexdigest()
 TEAM_IDS = tuple(team["team_id"] for team in FIXTURE["teams"])
 CHECKPOINTS = FIXTURE["checkpoints"]
 MAX_GAME_MS = CHECKPOINTS[-1]["game_ms"]
 DEFAULT_FIXTURE = FIXTURE["fixture_id"]
-SERIES_SOURCE = json.loads(FIXTURE_PATH.with_name("series_rehearsals_v1.json").read_bytes())
-FIRST_SELECTION = json.loads(FIXTURE_PATH.with_name("first_selection_v1.json").read_bytes())
+SERIES_SOURCE = json.loads(synthetic_fixture_bytes("series_rehearsals_v1.json"))
+FIRST_SELECTION = json.loads(synthetic_fixture_bytes("first_selection_v1.json"))
 PROFILES = SERIES_SOURCE["profiles"] | FIRST_SELECTION["profiles"]
 SERIES_CHAMPIONS = [
     *FIXTURE["champions"],
@@ -62,6 +64,11 @@ FIRST_SELECTION_RULES = Ruleset.model_validate({
     "label": "Custom First Selection · global Fearless · BO3",
     "effective_scope": "Fictional First Selection rehearsals only.", "draft_order": FIRST_SELECTION["draft_order"],
 })
+
+
+def staff_team(state: dict) -> str:
+    """Legacy tutorial snapshots have a fixed perspective."""
+    return state.get("staff_team_id", TEAM_IDS[0])
 
 
 def rules_for(state: dict) -> Ruleset:
@@ -158,6 +165,17 @@ def disclosed_events(state: dict) -> list[dict]:
         }).model_dump(mode="json")
         result.append({"canonical": canonical, "available_game_ms": item["available_game_ms"], "label": item["label"]})
     return result
+
+
+def team_timer(state: dict, cursor: int | None) -> dict | None:
+    """Authored team confirmation, independent of redacted observer NPC telemetry."""
+    signal = SERIES_SOURCE["team_timer_signals"].get(state.get("fixture_id", DEFAULT_FIXTURE))
+    if (cursor is not None and signal and signal["game_no"] == state["game_no"]
+            and signal["team_id"] == TEAM_IDS[0] and signal["objective"] == "river"
+            and signal["available_game_ms"] <= cursor <= signal["valid_through_ms"]
+            and signal["confirmed"] is True):
+        return signal
+    return None
 
 
 def facts_at(state: dict) -> dict:

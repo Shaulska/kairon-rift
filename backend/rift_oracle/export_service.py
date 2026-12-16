@@ -46,7 +46,7 @@ def _plan_rows(view: dict) -> Rows:
         else:
             rows.extend((label, text) for text in plan[key])
     window = view["timing_window"]
-    if window:
+    if window and window["status"] == "OPEN":
         rows.append(("Plan window", f'{window["status"]} · {window["status_reason"] or "Unknown"}'))
         start = window["latest_start_game_ms"]
         rows.append(("Latest feasible start", f"{start} ms" if start is not None else "Unknown"))
@@ -57,7 +57,11 @@ def _plan_rows(view: dict) -> Rows:
 def _review_rows(view: dict) -> Rows:
     rows = []
     for item in view["recommendations"]:
-        rows.append((item["kind"], f'{item["lifecycle"]} · {item["action_text"] or item["goal"]}'))
+        current = item["lifecycle"] == "ACTIVE"
+        label = "Current" if current else "History"
+        clock = item["created_cursor_game_ms"]
+        text = item["action_text"] if current else "Past record only."
+        rows.append((f'{label} · {clock} ms · {item["kind"]}', f'{item["lifecycle"]} · {text}'))
         version = item["record"]["plan_version"]
         rows.append(("Decision basis", f'Plan {version or "unknown"} · {item["context_ref"]["context_hash"]}'))
         rows.append(("Coach response", item["coach_response"] or "Unknown"))
@@ -145,12 +149,19 @@ def export_brief(state: dict, body: WorkspaceExportRequest, service: PlanMonitor
     _authorize(body, context)
     context_hash = view["context_ref"]["context_hash"]
     monitor = None
-    if body.include_monitor:
+    detached = body.as_of_seconds is not None
+    if body.include_monitor or detached:
         monitor = service.evaluate_workspace(state, as_of_seconds=body.as_of_seconds,
                                              include_correction=body.include_correction, perspective_kind="TEAM")
         if monitor["perspective"]["kind"] != "TEAM" or monitor["context_hash"] != context_hash:
             raise domain.DomainError("POLICY_DENIED", "Monitor context mismatch.", 403,
                                      "Refresh the workspace or omit the monitor.")
+    if detached:
+        # Do not mix current instructions or later responses into a historical slice.
+        observed_plan = state.get("reviewed_plan") or view["plan"]
+        view = {**view, "timing_window": None, "recommendations": [], "review": None,
+                "plan": observed_plan, "active_series_plan": None,
+                "series": {**view["series"], "completed_maps": []}}
     export_id = "export-" + uuid4().hex
     plan = view["plan"]
     active = view["active_series_plan"]
@@ -162,7 +173,9 @@ def export_brief(state: dict, body: WorkspaceExportRequest, service: PlanMonitor
         ("state_version", str(context["state_version"])), ("workspace_as_of", context["as_of"]),
         ("history_cutoff", context["history_cutoff"]), ("team_id", context["perspective"]["team_id"]),
         ("map_id", context["map_id"]), ("ruleset_id", context["ruleset_id"]),
-        ("as_of_cutoff", f'{monitor["as_of_seconds"]} s (monitor)' if monitor else context["as_of"]),
+        ("as_of_cutoff", f'{monitor["as_of_seconds"]} s (inspection)' if detached else context["as_of"]),
+        ("replay_cursor_ms", str(context["cursor_game_ms"]) if context["cursor_game_ms"] is not None else "Not started"),
+        ("generation", context["generation_id"]),
         ("plan_version", str(plan["plan_version"]) if plan else "None"),
         ("plan_status", plan["lifecycle"] if plan else "None"),
         ("active_series_plan_version", str(active["plan_version"]) if active else "None"),
@@ -178,19 +191,40 @@ def export_brief(state: dict, body: WorkspaceExportRequest, service: PlanMonitor
         ("Fixture", series["fixture_id"]), ("Rules", view["ruleset"]["label"]),
         ("Patch", context["patch_id"] or "Unknown"),
     ])]
+    fit = view["readiness"]
+    lineup = [("Starting five", fit["status"]), ("Lineup revision", fit["lineup_confirmed_at"] or "Unconfirmed"),
+              ("Basis", fit["reason"]), ("Fallback", fit["fallback"])]
+    if fit["assignments"]:
+        lineup.append(("Role assignment", " · ".join(f"{role} {pick}" for role, pick in fit["assignments"].items())))
+    for branch in (view["assessment"] or {}).get("branches", []):
+        check = branch["readiness"]
+        lineup.append((branch["branch_id"], f'{check["status"]} · {check["reason"]}'))
+    sections.append(("Lineup and alternatives", lineup))
+    window = view["timing_window"]
+    if detached:
+        decision = [("Inspection only", "No current instruction or decision history in this slice."),
+                    ("Observation", monitor["active_window"]["status"]),
+                    ("Check", monitor["active_window"]["status_reason"]),
+                    ("Fallback", monitor["active_window"]["fallback"])]
+    elif window:
+        decision = [("Window", window["status"]), ("Basis", window["status_reason"]), ("Fallback", window["fallback"])]
+    else:
+        decision = [("Manual check", "No automatic action is authorized."),
+                    ("Fallback", plan["scenario_options"][-1] if plan and plan["scenario_options"] else fit["fallback"])]
+    sections.append(("TEAM decision", decision))
     if body.scope != "DECISION_REVIEW":
-        sections.append(("Current plan", _plan_rows(view)))
+        sections.append(("Inspected map plan" if detached else "Current plan", _plan_rows(view)))
         if active and (not plan or active["plan_version"] != plan["plan_version"]):
             sections.append(("Active series intent", [("Intent", active["series_intent"])]))
-    if body.scope != "PLAN":
+    if body.scope != "PLAN" and not detached:
         sections.append(("Current decisions and review", _review_rows(view)))
     adaptation = view["review_adaptation"] or view["carried_adaptation"]
-    if adaptation:
+    if adaptation and not detached:
         rows = [("Target map", str(adaptation["target_game_no"])), ("Status", adaptation["status"])]
         if adaptation["coach_note"]:
             rows.append(("Coach note", adaptation["coach_note"]))
         sections.append(("Between-map adaptation", rows))
-    if monitor:
+    if monitor and body.include_monitor:
         sections.extend(_monitor_sections(monitor, body.include_correction))
     return WorkspaceExportResponse(export_id=export_id, context_hash=context_hash, format=body.format,
                                    content=_render(sections, body.format == "PRINT_HTML"))
