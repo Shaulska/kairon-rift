@@ -16,7 +16,7 @@ export function WorkspaceTopbar({
   refresh: () => void;
   handleSignOut: () => void;
   onSwitchTeam: (team: string | null) => void;
-  onExport: () => void;
+  onExport?: () => void;
 }) {
   const isSharedMode = auth && auth.auth_mode !== "LOCAL_LOOPBACK";
   return (
@@ -52,14 +52,14 @@ export function WorkspaceTopbar({
           </>
         )}
         {state && !needsSignIn && (
-          <button className="context-button export-trigger" type="button" onClick={onExport}
+          <button className="context-button export-trigger" type="button" onClick={onExport} disabled={!onExport}
             aria-label="Export brief" title="Export brief">
             <Icon name="external" size={16} /> <span>Export brief</span>
           </button>
         )}
         <ThemeToggle />
         <Badge tone="warning" dot>
-          Synthetic fixture
+          {state ? "Synthetic fixture" : "Fictional practice"}
         </Badge>
         <span className="topbar-divider" />
         <button

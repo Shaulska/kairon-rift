@@ -1,4 +1,6 @@
 /** Run against a fictional workspace. Capture before navigating to any source-backed view. */
+import { minimumTextContrast } from './browser_text_contrast.mjs';
+
 export async function checkVisualWorkspace({ page, expect, assert, snapshot, capture, checks, base, verifyCached }) {
   const grid = page.getByRole('group', { name: 'Draft champions', exact: true });
   const inspector = page.getByRole('region', { name: 'Candidate preview' });
@@ -25,7 +27,14 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
   await client.send('CSS.enable');
   const { root } = await client.send('DOM.getDocument');
   const renderedFonts = {};
-  for (const [selector, family] of [['h1','Poppins'], ['.team-name','Space Grotesk'], ['.dw-revision','IBM Plex Mono'], ['.breadcrumb span','Inter']]) {
+  for (const [selector, family] of [
+    ['h1', 'Plus Jakarta Sans'],
+    ['.team-name', 'Plus Jakarta Sans'],
+    ['.dw-revision', 'IBM Plex Mono'],
+    ['.breadcrumb span', 'Plus Jakarta Sans'],
+    ['.brand-name', 'Kairon Rift Heading'],
+    ['.series-score strong', 'Kairon Rift Heading'],
+  ]) {
     const { nodeId } = await client.send('DOM.querySelector', { nodeId: root.nodeId, selector });
     const { fonts } = await client.send('CSS.getPlatformFontsForNode', { nodeId });
     const rendered = fonts.find(font => font.isCustomFont && (font.familyName === family || font.familyName.startsWith(family + ' ')) && font.glyphCount > 0);
@@ -36,21 +45,26 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
   checks.push(`Chromium used local web fonts for visible glyphs: ${Object.values(renderedFonts).join(', ')}`);
 
   const widths = [1440, 1280, 1024, 768, 390, 360];
+  const minContrast = {};
   for (const dark of [false, true]) {
     if (dark) await theme.click();
     await expect(theme).toHaveAttribute('aria-pressed', String(dark));
     await expect(page.getByRole('img', { name: 'Kairon Rift', exact: true }).first()).toBeVisible();
     await expect(page.locator('.brand-name').first()).toHaveText('KAIRON RIFT');
-    await expect(page.locator('.brand-name').first()).toHaveCSS('color', dark ? 'rgb(255, 255, 255)' : 'rgb(0, 174, 239)');
+    await expect(page.locator('.brand-name').first()).toHaveCSS('color', dark ? 'rgb(248, 250, 252)' : 'rgb(10, 36, 88)');
     await expect(page).toHaveTitle(/Kairon Rift/);
     const tone = dark ? 'dark' : 'light';
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
+    const contrastSample = await page.evaluate(minimumTextContrast, 'main *, .topbar *, .sidebar *');
+    assert.ok(contrastSample[0] >= 4.5, `Text contrast below 4.5 in ${tone}: ${JSON.stringify(contrastSample)}`);
+    minContrast[tone] = Number(contrastSample[0].toFixed(2));
     for (const width of widths) {
       await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect(confirm).toBeEnabled();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Draft overflows at ${width}/${tone}`);
       const title = await page.locator('h1').evaluate(el => getComputedStyle(el).color);
-      assert.equal(title, dark ? 'rgb(255, 255, 255)' : 'rgb(0, 106, 146)');
+      assert.equal(title, dark ? 'rgb(248, 250, 252)' : 'rgb(10, 36, 88)');
       if (width === 1440) {
         for (const selector of ['.dw-board h2', '.dw-inspector h2', '.dw-inspector .dw-message', '.dw-primary']) {
           const box = await page.locator(selector).boundingBox();
@@ -108,7 +122,7 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
   assert.deepEqual(focus, { visible: true, forced: true, zeroMotion: true });
   await expect(page.locator('.brand-name').first()).toBeVisible();
   await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference', contrast: 'no-preference' });
-  checks.push('Six viewport widths in both themes, title contrast candidate, first-viewport turn/choice/reason, keyboard focus, forced colors, reduced motion and persisted theme');
+  checks.push(`Six viewport widths in both themes (min contrast light=${minContrast.light}:1, dark=${minContrast.dark}:1), v1.1 sapphire ink, first-viewport turn/choice/reason, keyboard focus, forced colors, reduced motion and persisted theme`);
 
   if (verifyCached) {
     const unexpected = [];

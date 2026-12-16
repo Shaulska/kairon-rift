@@ -1,0 +1,36 @@
+.kr-series-roster.panel {
+  min-width: 0;
+  margin-block-end: var(--bento-gap);
+  padding: 4px 16px;
+  overflow-wrap: anywhere;
+  font-family: var(--font-ui);
+  color: var(--ink-primary);
+}
+.kr-series-roster summary { padding-block: 12px; min-height: 44px; cursor: pointer; font-weight: 600; }
+.kr-series-roster summary span:first-of-type { margin-inline-end: 8px; }
+.kr-series-roster p { margin: 8px 0 12px; font-size: 14px; line-height: 1.45; color: var(--ink-secondary); }
+.kr-series-roster p[role="alert"] { color: var(--ink-primary); background: var(--semantic-amber-soft); padding: 10px; }
+.kr-series-roster fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.kr-series-roster legend { font-weight: 600; }
+.kr-series-roster label { display: grid; gap: 5px; min-width: 0; font-size: 13px; color: var(--ink-secondary); }
+.kr-series-roster :is(input, select) {
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-control);
+  color: var(--ink-primary); background: var(--z0-surface-opaque); font: 500 14px var(--font-ui);
+}
+.kr-series-roster :is(select, input, summary, button):focus-visible {
+  outline: 2px solid var(--accent-cyan); outline-offset: 2px;
+}
+.kr-roster-row, .kr-roster-roles {
+  display: grid; align-items: end; gap: 12px; padding-block: 10px;
+  grid-template-columns: minmax(92px, 1fr) minmax(120px, 1.5fr) minmax(130px, 2fr) minmax(94px, 1fr);
+}
+.kr-roster-row strong { padding-block: 14px; }
+.kr-roster-roles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: start; }
+.kr-roster-roles > div { min-width: 0; border-top: 1px solid var(--border-glass); padding-top: 10px; }
+.kr-roster-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.kr-series-roster .button { min-height: 44px; max-width: 100%; white-space: normal; margin-block-end: 12px; }
+@media (max-width: 768px) {
+  .kr-roster-row { grid-template-columns: minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--border-glass); }
+  .kr-roster-row strong { padding: 0; }
+}

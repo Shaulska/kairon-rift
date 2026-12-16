@@ -1,3 +1,4 @@
+import { LineupDecision } from "./LineupDecision";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import { Icon } from "./Icons";
@@ -6,6 +7,71 @@ import type { WorkspaceSnapshot } from "./types";
 import { PlanRevisionComparison } from "./PlanAssessment";
 import PlanMonitorPanel from "./PlanMonitorPanel";
 import { time, words, Badge, Button, EmptyPanel } from "./WorkspaceUi";
+import "./design/v1.1/review.css";
+
+function Handoff({ state, canActivatePlan, canNextMap, disabled }: {
+  state: WorkspaceSnapshot;
+  canActivatePlan: boolean;
+  canNextMap: boolean;
+  disabled: boolean;
+}) {
+  const change = state.review_adaptation;
+  const approved = change?.status === "ACTIVATED";
+  const pending = change?.status === "PROPOSED";
+  const active = state.active_series_plan;
+  const pool = state.revision_comparison?.next_pool ?? state.review?.next_pool;
+  const next = state.series.game_no + 1;
+  const proposed = state.revision_comparison?.proposed_intent;
+  const field = (name: string) => change?.plan_diff.find(item => item.field === name)?.after;
+  const blocked = disabled || !canNextMap || (pending && !canActivatePlan);
+  const status = approved ? "Approved for draft" : pending ? "Proposed only" : "No change submitted";
+
+  return <section className="kr-liquid-z2 kr-handoff" aria-label="Next map brief" data-testid="next-map-brief">
+    <header>
+      <div>
+        <p className="section-kicker">MAP {next} · COACH FINAL AUTHORITY</p>
+        <h2>{change?.alternative_label ?? "Prepare the next draft"}</h2>
+      </div>
+      <div className="kr-brief-status" role="status" aria-atomic="true">
+        <Badge tone={approved ? "positive" : pending ? "warning" : "neutral"} dot>{status}</Badge>
+        {blocked && <Badge tone="warning">{disabled ? "Edits paused" : "Coach required"}</Badge>}
+      </div>
+    </header>
+    <p className="kr-brief-evidence">
+      {change && <span>Map {change.source_game_no} · {time(change.mark_game_clock_seconds * 1000)} · v{change.prior_plan_version} → v{change.proposed_plan_version}</span>}
+      {pool ? <span>{pool.length} champions available</span> : <span>Next pool unconfirmed</span>}
+      <span>{state.ruleset.label}</span>
+    </p>
+    <dl className="kr-brief-grid">
+      <div>
+        <dt>{pending ? "Proposed objective" : "Objective"}</dt>
+        <dd>{field("objective_focus") ?? proposed?.objective ?? active?.series_intent ?? "Not set"}</dd>
+      </div>
+      <div>
+        <dt>{pending ? "Proposed check" : "Check before committing"}</dt>
+        <dd>{field("prerequisite_threshold") ?? proposed?.priority ?? "Verify conditions after the draft."}</dd>
+      </div>
+      <div>
+        <dt>{pending ? "Proposed fallback" : "Fallback"}</dt>
+        <dd>{field("fallback") ?? proposed?.fallback ?? active?.scenario_options.at(-1) ?? "Not set"}</dd>
+      </div>
+    </dl>
+    <p className="kr-brief-next">
+      {pending
+        ? "This proposal won’t carry unless a coach approves it. The last approved plan stays in force."
+        : approved
+          ? "This change carries into the draft. After locking your picks, activate the new map plan separately."
+          : "Keep the approved intent or propose a change from a recorded episode."}
+    </p>
+    {pending && active && <p className="kr-brief-current">Still approved · v{active.plan_version} · {active.series_intent}</p>}
+    <div className="kr-brief-nav">
+      <a className="button button-secondary" href="#review-adjustments">
+        {pending ? "Review proposed change" : approved ? "Inspect approved change" : "Inspect episode marks"}
+      </a>
+      <a className="button button-ghost" href="#draft-handoff">Draft options <Icon name="arrow" size={16} /></a>
+    </div>
+  </section>;
+}
 
 function SavedReviews({ state, onDraft, nameFor, onAuthError }: {
   onAuthError?: (error: unknown) => void;
@@ -46,6 +112,7 @@ function SavedReviews({ state, onDraft, nameFor, onAuthError }: {
     {error && <p role="alert">{error}</p>}
     {map && !saved && !error && <p role="status">Loading saved review…</p>}
     {saved?.review && <>
+      <LineupDecision state={saved} />
       <h3>{nameFor(saved.review.winner_team_id)} won map {saved.review.game_no}</h3>
       <p>Accepted options · {saved.review.accepted_options} · Observed execution · {saved.review.observed_executions ?? "Unknown"}</p>
       <p>Original review cutoff · {time(saved.replay?.cursor_game_ms)} · {saved.context.as_of}</p>
@@ -99,6 +166,10 @@ export function ReviewPanel({
   const proposedReserve = comparison?.proposed_intent.flexible_pick ?? "";
   const [reserve, setReserve] = useState(proposedReserve);
   useEffect(() => setReserve(proposedReserve), [proposedReserve]);
+  const pending = state.review_adaptation?.status === "PROPOSED" ? state.review_adaptation : null;
+  // Consent to skip must not survive an updated proposal or a new workspace revision.
+  const [skipForContext, setSkipForContext] = useState<string | null>(null);
+  const skipPending = skipForContext === state.context_ref.context_hash;
   const review = state.review;
   if (!review)
     return state.series.completed_maps.length ? <SavedReviews onAuthError={onAuthError} state={state} onDraft={onDraft} nameFor={nameFor} /> : (
@@ -114,7 +185,6 @@ export function ReviewPanel({
         </div>
       </section>
     );
-  const picks = Object.values(state.draft.picks).flat();
   return (
     <>
       <section className="panel review-panel">
@@ -143,7 +213,14 @@ export function ReviewPanel({
             {state.series.teams[1]?.score}
           </div>
         </div>
+        <LineupDecision state={state} />
         <p className="review-summary">{review.summary}</p>
+        {state.stage === "REVIEW" && <Handoff
+          state={state}
+          disabled={disabled}
+          canActivatePlan={canActivatePlan}
+          canNextMap={canNextMap}
+        />}
         {state.revision_comparison && <PlanRevisionComparison state={state} championFor={championFor} />}
         <div className="review-metrics">
           <div>
@@ -169,7 +246,7 @@ export function ReviewPanel({
           </div>
         </div>
         <div className="strategy-section">
-          <h3>What changes next</h3>
+          <h3>{state.stage === "COMPLETE" ? "Series takeaways" : "What changes next"}</h3>
           <ul className="lessons-list">
             {review.lessons.map((lesson, index) => (
               <li key={index}>
@@ -188,11 +265,16 @@ export function ReviewPanel({
                 : "Both teams’ picks leave the next pool. This map’s bans expire."}
             </p>
           </div>
-          <div className="history-champions">
-            {picks.map((id) => (
-              <DraftSlot key={id} name={championFor(id)} label="Confirmed pick" fallbackLabel="Fictional champion" compact />
-            ))}
-          </div>
+          {state.series.teams.map(team => (
+            <div className="kr-confirmed-rail" key={team.team_id}>
+              <h4>{team.name}</h4>
+              <div className="history-champions">
+                {(state.draft.picks[team.team_id] ?? []).map(id => (
+                  <DraftSlot key={id} name={championFor(id)} label="Confirmed pick" fallbackLabel="Fictional champion" compact />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
         {!state.revision_comparison && review.next_pool && review.next_pool.length > 0 && (
           <details className="planning-details"><summary>Next-map pool for both teams ({review.next_pool.length})</summary>
@@ -200,6 +282,7 @@ export function ReviewPanel({
           </details>
         )}
         <PlanMonitorPanel
+          key={state.workspace_id + ":" + state.context.map_id}
           state={state}
           mode="review"
           disabled={disabled}
@@ -209,7 +292,7 @@ export function ReviewPanel({
           onActivatePlan={onActivatePlan}
           onAuthError={onAuthError}
         />
-        <div className="review-next">
+        <div className="review-next" id="draft-handoff" tabIndex={-1}>
           <div>
             <strong>
               {state.stage === "COMPLETE"
@@ -219,7 +302,9 @@ export function ReviewPanel({
             <p>
               {state.stage === "COMPLETE"
                 ? "Your decisions and review remain saved in this workspace."
-                : "A revised plan will be proposed. You will activate it after the next draft."}
+                : pending
+                  ? "The proposed change is not approved. Prepare with the last approved intent, or return to the comparison."
+                  : "Lock the new draft, then review and activate its proposed map plan."}
             </p>
           </div>
           {state.stage === "COMPLETE" ? (
@@ -243,11 +328,18 @@ export function ReviewPanel({
                 <select value={reserve} onChange={event => setReserve(event.target.value)} disabled={disabled || !canNextMap}>
                   {comparison.next_pool.filter(id => id !== comparison.proposed_intent.required_pick).map(id =>
                     <option key={id} value={id}>{championFor(id)}</option>)}
-                </select><small>Preparing the map confirms this reserve in the proposed plan.</small>
+                </select><small>A reserve champion, not a player substitution. Preparing the draft confirms this choice.</small>
               </label>}
+              {pending && canNextMap && (
+                <label className="kr-skip-change">
+                  <input type="checkbox" checked={skipPending} disabled={disabled}
+                    onChange={event => setSkipForContext(event.target.checked ? state.context_ref.context_hash : null)} />
+                  Keep the last approved intent without this proposal
+                </label>
+              )}
               <Button
                 onClick={() => onNext(comparison ? reserve : undefined)}
-                disabled={disabled || !canNextMap}
+                disabled={disabled || !canNextMap || Boolean(pending && !skipPending)}
                 title={!canNextMap ? "Coach authority required" : undefined}
                 icon="arrow"
               >

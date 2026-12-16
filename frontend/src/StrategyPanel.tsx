@@ -1,3 +1,4 @@
+import { LineupDecision } from "./LineupDecision";
 import { Icon } from "./Icons";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge, Button, EmptyPanel } from "./WorkspaceUi";
@@ -32,6 +33,8 @@ export function StrategyPanel({
         </div>
       </section>
     );
+  const recordOnly = state.draft.locked && (state.readiness?.status === "POOL_CONFLICT" || state.readiness?.stale);
+  const practice = state.readiness?.status !== "POOL_FITS";
   const active = plan.lifecycle === "ACTIVE";
   const activationBlocked = state.draft.locked && !canActivate;
   return (
@@ -47,6 +50,12 @@ export function StrategyPanel({
           {active ? "Coach activated" : "Proposed revision"}
         </Badge>
       </div>
+      <LineupDecision state={state} />
+      {state.stage === "REPLAY" && <section className="strategy-section">
+        <h3>Current team decision · {disabled ? "Paused" : state.timing_window?.status ?? "Manual check"}</h3>
+        <p>{disabled ? "Refresh before acting." : state.timing_window?.status_reason ?? "No automatic action is scheduled."}</p>
+        <p>Fallback · {state.timing_window?.fallback ?? plan.scenario_options.at(-1)}</p>
+      </section>}
       <div className="strategy-intent">
         <span className="section-kicker">SERIES INTENT</span>
         <p>{plan.series_intent}</p>
@@ -77,6 +86,11 @@ export function StrategyPanel({
           <p>{plan.change_reason}</p>
         </div>
       </div>
+      {recordOnly ? <div className="plan-activation">
+        <p>Record the match result without approving this draft. Team actions are unavailable.</p>
+        {state.replay ? <Button onClick={onReplay}>Open recorded map</Button> :
+          <Button onClick={onActivate} disabled={disabled || activationBlocked}>Record only</Button>}
+      </div> : <>
       <div className="strategy-section">
         <h3>Activation & authority</h3>
         <p className="body-muted">
@@ -92,7 +106,7 @@ export function StrategyPanel({
           <p>
             <strong>
               {active
-                ? "This plan is active for the current map."
+                ? "The coach approved this strategic intent."
                 : "Proposed plan awaits activation."}
             </strong>
             <span>
@@ -120,12 +134,16 @@ export function StrategyPanel({
             >
               {state.draft.locked ? "Activate plan" : "Complete the draft"}
             </Button>
+            {state.draft.locked && practice && (
+              <span className="role-authority-hint">Practice only · no confirmed starting five</span>
+            )}
             {activationBlocked && (
               <span className="role-authority-hint">Coach authority required</span>
             )}
           </div>
         )}
       </div>
+      </>}
     </section>
   );
 }

@@ -4,7 +4,7 @@ import type {
   PlanMonitorResponse,
   ReviewAdaptationView,
 } from "../../contracts/generated/http";
-import { api, ApiError } from "./api";
+import { api, ApiError, isWorkspaceError, requireCurrentContext } from "./api";
 import type { WorkspaceSnapshot } from "./types";
 import "./plan-monitor.css";
 
@@ -80,12 +80,37 @@ function humanBasis(basis: string): string {
 }
 
 const REPLAY_PRESETS = [
-  { label: "08:00 Pre-window", seconds: 480 },
-  { label: "09:00 Open window", seconds: 540 },
+  { label: "08:00 Baseline", seconds: 480 },
+  { label: "09:00 Checkpoint", seconds: 540 },
   { label: "09:40 Evidence gap", seconds: 580 },
   { label: "10:10 Late reversal", seconds: 610 },
-  { label: "11:00 Invalidated", seconds: 660 },
+  { label: "11:00 Recheck", seconds: 660 },
 ] as const;
+
+function ReplayDial({ monitor, cursor }: { monitor: PlanMonitorResponse; cursor: number }) {
+  const win = monitor.active_window;
+  if (win.latest_feasible_start_ms === null || win.earliest_game_ms === null) return null;
+  const span = win.latest_feasible_start_ms - win.earliest_game_ms;
+  const remaining = win.latest_feasible_start_ms - cursor;
+  // Deliberately tied to the replay clock, not wall time. Never extrapolate across gaps.
+  if (span <= 0 || remaining < 0 || remaining > span) return null;
+  return (
+    <div className="kr-dial-outer" data-testid="replay-deadline">
+      <div className="kr-dial-groove">
+        <svg viewBox="0 0 148 148" aria-hidden="true">
+          <circle cx="74" cy="74" r="59" stroke="var(--accent-cyan)" fill="none"
+            strokeWidth="4" pathLength="1" strokeDasharray={`${remaining / span} 1`}
+            transform="rotate(-90 74 74)" />
+        </svg>
+        <div className="kr-dial-core">
+          <small>TIME TO START</small>
+          <strong className="kr-dial-countdown">{formatClockMs(remaining)}</strong>
+          <small>BY {formatClockMs(win.latest_feasible_start_ms)}</small>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function CarriedAdaptationBanner({
   adaptation,
@@ -102,20 +127,23 @@ export function CarriedAdaptationBanner({
       <div className="pm-header">
         <div>
           <p className="section-kicker">
-            CARRIED FROM MAP {adaptation.source_game_no} REVIEW · ACTIVATED PLAN V{adaptation.proposed_plan_version}
+            CARRIED FROM MAP {adaptation.source_game_no} REVIEW · APPROVED CHANGE V{adaptation.proposed_plan_version}
           </p>
           <h3>{adaptation.alternative_label}</h3>
         </div>
-        <span className="pm-pill pm-pill-open">Coach activated</span>
+        <span className="pm-pill pm-pill-open">Coach activated the change</span>
       </div>
+      <p>
+        Review and activate this map’s plan after locking the draft.
+      </p>
       <p>
         <strong>Objective focus:</strong> {diffMap.get("objective_focus") ?? adaptation.alternative_rationale}
       </p>
       <p>
-        <strong>Prerequisite threshold:</strong> {diffMap.get("prerequisite_threshold") ?? "Verified before setup"}
+        <strong>Prerequisite threshold:</strong> {diffMap.get("prerequisite_threshold") ?? "Not recorded"}
       </p>
       <p>
-        <strong>Fallback:</strong> {diffMap.get("fallback") ?? "Defer when prerequisites fail"}
+        <strong>Fallback:</strong> {diffMap.get("fallback") ?? "Not recorded"}
       </p>
       <p className="pm-mono">
         Mark {adaptation.mark_id} ({formatClock(adaptation.mark_game_clock_seconds)})
@@ -147,8 +175,9 @@ export default function PlanMonitorPanel({
   const cursorSeconds = state.replay ? Math.floor(state.replay.cursor_game_ms / 1000) : null;
   const [inspectSeconds, setInspectSeconds] = useState<number | null>(null);
   const [includeCorrection, setIncludeCorrection] = useState<boolean>(mode === "review");
-  const [perspectiveKind, setPerspectiveKind] = useState<"OBSERVER" | "TEAM">("OBSERVER");
-  const [monitor, setMonitor] = useState<PlanMonitorResponse | null>(null);
+  const [perspectiveKind, setPerspectiveKind] = useState<"OBSERVER" | "TEAM">("TEAM");
+  const [loaded, setLoaded] = useState<{ key: string; data: PlanMonitorResponse } | null>(null);
+  const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -162,21 +191,13 @@ export default function PlanMonitorPanel({
   const [selectedAltId, setSelectedAltId] = useState<string>("");
   const [coachNote, setCoachNote] = useState<string>("");
 
-  const effectiveAsOf = mode === "review"
-    ? null
-    : inspectSeconds !== null
-      ? inspectSeconds
-      : cursorSeconds;
-
-  useEffect(() => {
-    detailAbortRef.current?.abort();
-    detailAbortRef.current = null;
-    setInspectSeconds(null);
-    setDetail(null);
-    setDetailError(null);
-    setDetailLoading(false);
-    setShowAllDetailFrames(false);
-  }, [state.workspace_id, state.context.map_id, mode]);
+  // Follow asks the server for its bounded observation cursor, not the later result-disclosure clock.
+  const effectiveAsOf = mode === "review" ? null : inspectSeconds;
+  const contextHash = state.context_ref.context_hash;
+  const requestKey = JSON.stringify([
+    state.workspace_id, state.context.map_id, contextHash, mode, effectiveAsOf, includeCorrection, perspectiveKind, retry,
+  ]);
+  const monitor = loaded?.key === requestKey ? loaded.data : null;
 
   useEffect(() => {
     detailAbortRef.current?.abort();
@@ -185,7 +206,7 @@ export default function PlanMonitorPanel({
     setDetailError(null);
     setDetailLoading(false);
     setShowAllDetailFrames(false);
-  }, [perspectiveKind, effectiveAsOf]);
+  }, [requestKey]);
 
   useEffect(() => {
     return () => {
@@ -196,6 +217,7 @@ export default function PlanMonitorPanel({
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
+    setLoaded(null);
     setError(null);
     api
       .planMonitor(
@@ -209,15 +231,19 @@ export default function PlanMonitorPanel({
       )
       .then((data) => {
         if (!controller.signal.aborted) {
-          setMonitor(data);
+          requireCurrentContext(contextHash, data.context_hash);
+          if (data.workspace_id !== state.workspace_id || data.map_id !== state.context.map_id ||
+              data.perspective.kind !== perspectiveKind ||
+              (effectiveAsOf !== null && data.as_of_seconds !== effectiveAsOf)) {
+            setError("The workspace changed. Refresh the workspace to inspect the current snapshot.");
+            return;
+          }
+          setLoaded({ key: requestKey, data });
         }
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
-          if (
-            err instanceof ApiError &&
-            (err.status === 401 || (err.status === 403 && err.code === "FORBIDDEN_TEAM"))
-          ) {
+          if (isWorkspaceError(err)) {
             onAuthError?.(err);
           }
           setError(
@@ -235,7 +261,9 @@ export default function PlanMonitorPanel({
     return () => controller.abort();
   }, [
     state.workspace_id,
-    state.context.state_version,
+    state.context.map_id,
+    contextHash,
+    requestKey,
     effectiveAsOf,
     includeCorrection,
     perspectiveKind,
@@ -264,6 +292,7 @@ export default function PlanMonitorPanel({
     detailAbortRef.current?.abort();
     const controller = new AbortController();
     detailAbortRef.current = controller;
+    setDetail(null);
     setDetailLoading(true);
     setDetailError(null);
     setShowAllDetailFrames(false);
@@ -278,14 +307,19 @@ export default function PlanMonitorPanel({
         controller.signal,
       );
       if (!controller.signal.aborted) {
+        requireCurrentContext(contextHash, data.context_hash);
+        if (data.workspace_id !== state.workspace_id || data.map_id !== state.context.map_id ||
+            data.perspective.kind !== perspectiveKind ||
+            data.start_seconds !== start || data.end_seconds !== end) {
+          setDetail(null);
+          setDetailError("The detail belongs to another snapshot. Refresh before reviewing it.");
+          return;
+        }
         setDetail(data);
       }
     } catch (err) {
       if (controller.signal.aborted) return;
-      if (
-        err instanceof ApiError &&
-        (err.status === 401 || (err.status === 403 && err.code === "FORBIDDEN_TEAM"))
-      ) {
+      if (isWorkspaceError(err)) {
         onAuthError?.(err);
       }
       setDetailError(
@@ -301,6 +335,11 @@ export default function PlanMonitorPanel({
   }
 
   const win = monitor?.active_window ?? null;
+  const manual = win?.changed_prerequisite === "manual_verification";
+  const inspecting = mode === "replay" && (inspectSeconds !== null || perspectiveKind === "OBSERVER");
+  const canShowTiming = win?.recommendation_lifecycle === "ACTIVE" && !manual && !disabled && !inspecting && mode === "replay" &&
+    state.stage === "REPLAY" && state.timing_window?.status === "OPEN" && win?.status === "OPEN" &&
+    state.timing_window.plan_id === win.plan_id && state.timing_window.plan_version === win.plan_version;
   const adaptation = state.review_adaptation ?? null;
   const canSubmitAdapt = Boolean(
     mode === "review" &&
@@ -308,7 +347,7 @@ export default function PlanMonitorPanel({
       canAdaptReview &&
       !disabled &&
       activeMark &&
-      selectedAltId &&
+      activeMark.adaptation_alternatives?.some(alt => alt.alternative_id === selectedAltId) &&
       onAdaptReview,
   );
   const canActivateAdaptation = Boolean(
@@ -339,17 +378,19 @@ export default function PlanMonitorPanel({
       className="panel pm-panel"
       aria-label="Plan monitor and timing telemetry"
       data-testid="plan-monitor-panel"
+      id={mode === "review" ? "review-adjustments" : undefined}
+      tabIndex={mode === "review" ? -1 : undefined}
     >
       <div className="pm-header">
         <div>
           <p className="section-kicker">
             {mode === "review"
-              ? "BETWEEN-MAP TELEMETRY REVIEW · PA38"
-              : "PLAN MONITOR · REAL-TELEMETRY WINDOWS"}
+              ? "CONFIRMED MAP · AS_KNOWN_THEN"
+              : state.synthetic ? "PLAN MONITOR · SYNTHETIC REPLAY" : "PLAN MONITOR · REPLAY"}
           </p>
           <h2>
             {win
-              ? `${win.objective_name} preparation monitor`
+              ? manual ? win.objective_name : `${win.objective_name} preparation monitor`
               : "Active-plan timing monitor"}
           </h2>
         </div>
@@ -359,12 +400,13 @@ export default function PlanMonitorPanel({
               className={`pm-pill ${windowTone(win.status)}`}
               data-testid="monitor-window-status"
             >
-              {humanStatus(win.status)} · {win.status}
+              {inspecting ? "Inspected" : mode === "review" ? "Final observation" : "Window"} · {win.status}
             </span>
           )}
           {win && (
             <span className="pm-pill pm-pill-neutral">
-              Advice: {humanStatus(win.recommendation_lifecycle)}
+              {manual ? "Manual verification only" : inspecting || mode === "review" ? "Read-only inspection"
+                : disabled ? "Decision paused" : canShowTiming ? "See current plan decision" : "No automatic action"}
             </span>
           )}
           <span className="pm-pill pm-pill-warning">Team vision unknown</span>
@@ -434,20 +476,205 @@ export default function PlanMonitorPanel({
       {error && (
         <p className="notice" role="alert">
           {error}
+          <button type="button" className="button button-secondary" onClick={() => setRetry(value => value + 1)}>
+            Retry monitor
+          </button>
         </p>
       )}
 
       {monitor && win && (
         <>
+          {mode === "review" && state.stage === "REVIEW" && (
+            <div id="review-adaptation" tabIndex={-1} className="pm-adapt-panel" data-testid="review-adaptation-section">
+              <div className="pm-header">
+                <div>
+                  <p className="section-kicker">BETWEEN MAPS · NO AUTO-ACTIVATION</p>
+                  <h3>Adapt plan for Map {state.series.game_no + 1}</h3>
+                </div>
+                <span className="pm-pill pm-pill-info">
+                  {adaptation?.status === "ACTIVATED" ? "Change approved" : "Coach activation required"}
+                </span>
+              </div>
+
+              {activeMark ? <div className="pm-evidence-preview">
+                <h4>Evidence at {formatClock(activeMark.game_clock_seconds)} · {activeMark.mark_id}</h4>
+                <p>{activeMark.original_evidence.summary}</p>
+                {activeMark.later_correction && <p>
+                  <strong>Later correction · {formatClock(activeMark.later_correction.arrived_at_seconds)}</strong>{" "}
+                  {activeMark.later_correction.impact_summary}
+                </p>}
+              </div> : <p>No eligible episode. No change can be proposed.</p>}
+              <div className="pm-adapt-form">
+                <label className="pm-adapt-field">
+                  Episode mark
+                  <select
+                    value={activeMark?.mark_id ?? ""}
+                    onChange={(e) => setSelectedMarkId(e.target.value)}
+                    disabled={disabled || !canAdaptReview}
+                    data-testid="adapt-mark-select"
+                  >
+                    {marks.map((mark) => (
+                      <option key={mark.mark_id} value={mark.mark_id}>
+                        {formatClock(mark.game_clock_seconds)} · {mark.mark_id} ({mark.original_evidence.window_status})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="pm-adapt-field">
+                  Adaptation alternative
+                  <select
+                    value={selectedAltId}
+                    onChange={(e) => setSelectedAltId(e.target.value)}
+                    disabled={disabled || !canAdaptReview}
+                    data-testid="adapt-alternative-select"
+                  >
+                    {(activeMark?.adaptation_alternatives ?? []).map((alt) => (
+                      <option key={alt.alternative_id} value={alt.alternative_id}>
+                        {alt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="pm-adapt-field pm-adapt-field-wide">
+                  Coach / Analyst note (optional)
+                  <input
+                    type="text"
+                    maxLength={280}
+                    value={coachNote}
+                    onChange={(e) => setCoachNote(e.target.value)}
+                    placeholder="Record why this change applies to the next map…"
+                    disabled={disabled || !canAdaptReview}
+                    data-testid="adapt-note-input"
+                  />
+                </label>
+              </div>
+
+              <div className="pm-actions-row">
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={!canSubmitAdapt}
+                  title={!canAdaptReview ? "Coach or Analyst role required" : undefined}
+                  onClick={() => {
+                    if (activeMark && selectedAltId && onAdaptReview) {
+                      onAdaptReview(activeMark.mark_id, selectedAltId, coachNote.trim() || undefined);
+                    }
+                  }}
+                  data-testid="propose-adaptation-btn"
+                >
+                  Propose next-map adaptation
+                </button>
+                {!canAdaptReview && (
+                  <span className="role-authority-hint">Coach or Analyst role required</span>
+                )}
+              </div>
+
+              {adaptation && (
+                <div className="pm-diff-card" data-testid="review-plan-diff">
+                  <div className="pm-header">
+                    <div>
+                      <p className="section-kicker">
+                        NEXT-MAP PLAN DIFF · V{adaptation.prior_plan_version} → V{adaptation.proposed_plan_version}
+                      </p>
+                      <h4>{adaptation.alternative_label}</h4>
+                      <p className="body-muted">
+                        Proposed by {adaptation.proposed_by_actor_id} from {adaptation.mark_id}
+                        {adaptation.coach_note ? ` · Note: "${adaptation.coach_note}"` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`pm-pill ${adaptation.status === "ACTIVATED" ? "pm-pill-open" : "pm-pill-warning"}`}
+                      data-testid="review-adaptation-status"
+                    >
+                      {adaptation.status === "ACTIVATED"
+                        ? `Activated by ${adaptation.activated_by_actor_id ?? "coach"}`
+                        : "Proposed · awaits Coach activation"}
+                    </span>
+                  </div>
+
+                  <p className="body-muted">Manual verification after the draft. This change has no automatic timing window.</p>
+                  <div className="pm-diff-list">
+                    {adaptation.plan_diff.map((entry) => (
+                      <div key={entry.field} className="pm-diff-row">
+                        <strong>{entry.label}</strong>
+                        <div className="pm-diff-before-after">
+                          <div className="pm-diff-before">
+                            <strong>Before:</strong> {entry.before}
+                          </div>
+                          <div className="pm-diff-after">
+                            <strong>After:</strong> {entry.after}
+                          </div>
+                        </div>
+                        <p className="body-muted">{entry.reason}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pm-actions-row">
+                    {adaptation.status === "ACTIVATED" ? (
+                      <span className="pm-pill pm-pill-open">
+                        Ready to carry into Map {adaptation.target_game_no} draft when you click Prepare map {adaptation.target_game_no}
+                      </span>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="button button-primary"
+                          disabled={!canActivateAdaptation}
+                          title={!canActivatePlan ? "Coach authority required" : undefined}
+                          onClick={() => onActivatePlan?.()}
+                          data-testid="activate-adapted-revision"
+                        >
+                          Activate adapted revision (v{adaptation.proposed_plan_version})
+                        </button>
+                        {!canActivatePlan && (
+                          <span className="role-authority-hint" data-testid="activate-authority-hint">
+                            Coach authority required
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+              <div className="pm-actions-row">
+                <a className="button button-secondary" href="#draft-handoff">See draft options</a>
+                <a className="button button-ghost" href="#monitor-recorded-marks">All episode marks</a>
+              </div>
+            </div>
+          )}
+
           <article
             className={`pm-window-card status-${win.status.toLowerCase()}`}
-            aria-label="Active macro timing window"
+            aria-label={manual ? "Manual verification" : inspecting || mode === "review" ? "Timing evidence" : "Active macro timing window"}
           >
-            <div className="pm-clock-grid">
+            <p className="pm-inspection-note" data-testid="monitor-observation">
+              Observation cutoff {formatClock(monitor.as_of_seconds)} · {monitor.source_mode}
+              {monitor.overview_timeline.length
+                ? ` · Latest overview sample ${formatClock(monitor.overview_timeline.at(-1)?.seconds)}`
+                : " · No overview samples"}
+              {inspecting && ` · Inspection only. Replay remains at ${formatClock(cursorSeconds)}.`}
+              {inspectSeconds === null && cursorSeconds !== null && cursorSeconds > monitor.as_of_seconds &&
+                ` · Disclosure clock ${formatClock(cursorSeconds)}. No later telemetry.`}
+            </p>
+            {manual ? (
+              <div className="pm-manual-summary" data-testid="manual-verification">
+                <h3>Manual check · no automatic window</h3>
+                {mode === "replay" && state.stage === "REPLAY" && <p>{state.plan?.series_intent}</p>}
+                <p><strong>Verify</strong> · {win.status_reason}</p>
+                <p><strong>Fallback</strong> · {win.fallback}</p>
+              </div>
+            ) : <>
+              <div className="pm-dial-line">
+              {canShowTiming && state.replay && <ReplayDial monitor={monitor} cursor={state.replay.cursor_game_ms} />}
+              <div className="pm-clock-grid">
               <div className="pm-clock-cell">
-                <span>Observed clock</span>
+                <span>Observation cutoff</span>
                 <strong>{formatClock(monitor.as_of_seconds)}</strong>
               </div>
+              {(canShowTiming || perspectiveKind === "OBSERVER") && <>
               <div className="pm-clock-cell">
                 <span>Earliest start</span>
                 <strong>{formatClockMs(win.earliest_game_ms)}</strong>
@@ -459,9 +686,9 @@ export default function PlanMonitorPanel({
               <div className="pm-clock-cell">
                 <span>Ready deadline</span>
                 <strong>{formatClockMs(win.ready_deadline_ms)}</strong>
+              </div></>}
               </div>
             </div>
-
             <div className="pm-decision-summary">
               <div className="pm-decision-item">
                 <span>Changed prerequisite</span>
@@ -471,7 +698,12 @@ export default function PlanMonitorPanel({
               </div>
               <div className="pm-decision-item">
                 <span>Consequence</span>
-                <p>{win.consequence}</p>
+                <p>{inspecting || mode === "review"
+                  ? "Observation only. This comparison does not authorize a current action."
+                  : disabled ? "Actions paused. Verify the current workspace before acting."
+                  : win.status === "OPEN" && !canShowTiming
+                    ? "Timing evidence alone does not authorize an action. Check the current plan decision."
+                    : win.consequence}</p>
               </div>
               <div className="pm-decision-item">
                 <span>Fallback</span>
@@ -496,6 +728,7 @@ export default function PlanMonitorPanel({
                 </div>
               ))}
             </div>
+            </>}
           </article>
 
           <details className="pm-provenance-drawer" data-testid="monitor-provenance-drawer">
@@ -550,7 +783,7 @@ export default function PlanMonitorPanel({
                 <h3>10 s overview timeline</h3>
                 <p className="body-muted">
                   Downsampled every {monitor.overview_step_seconds} s ({monitor.overview_timeline.length} bins loaded).
-                  Load 2 s coordinates only for the active window when needed.
+                  Historical states are not current recommendations.
                 </p>
               </div>
               <button
@@ -571,7 +804,7 @@ export default function PlanMonitorPanel({
                 <thead>
                   <tr>
                     <th>Clock</th>
-                    <th>Window</th>
+                    <th>Historical window</th>
                     <th>Drake</th>
                     <th>Allies River / Pit</th>
                     <th>Enemy River</th>
@@ -719,7 +952,7 @@ export default function PlanMonitorPanel({
             )}
           </div>
 
-          <div className="pm-subsection" data-testid="monitor-marks">
+          <div className="pm-subsection" data-testid="monitor-marks" id="monitor-recorded-marks" tabIndex={-1}>
             <div className="pm-subsection-head">
               <h3>Episode marks & late corrections</h3>
               <span className="pm-pill pm-pill-neutral">{marks.length} recorded</span>
@@ -779,153 +1012,6 @@ export default function PlanMonitorPanel({
               </div>
             )}
           </div>
-
-          {mode === "review" && state.stage === "REVIEW" && (
-            <div className="pm-adapt-panel" data-testid="review-adaptation-section">
-              <div className="pm-header">
-                <div>
-                  <p className="section-kicker">REVIEW-TO-NEXT-DRAFT LOOP · PA38</p>
-                  <h3>Adapt plan for Map {state.series.game_no + 1}</h3>
-                </div>
-                <span className="pm-pill pm-pill-info">Coach activation required</span>
-              </div>
-
-              <div className="pm-adapt-form">
-                <label className="pm-adapt-field">
-                  Episode mark
-                  <select
-                    value={activeMark?.mark_id ?? ""}
-                    onChange={(e) => setSelectedMarkId(e.target.value)}
-                    disabled={disabled || !canAdaptReview}
-                    data-testid="adapt-mark-select"
-                  >
-                    {marks.map((mark) => (
-                      <option key={mark.mark_id} value={mark.mark_id}>
-                        {formatClock(mark.game_clock_seconds)} · {mark.mark_id} ({mark.original_evidence.window_status})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="pm-adapt-field">
-                  Adaptation alternative
-                  <select
-                    value={selectedAltId}
-                    onChange={(e) => setSelectedAltId(e.target.value)}
-                    disabled={disabled || !canAdaptReview}
-                    data-testid="adapt-alternative-select"
-                  >
-                    {(activeMark?.adaptation_alternatives ?? []).map((alt) => (
-                      <option key={alt.alternative_id} value={alt.alternative_id}>
-                        {alt.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="pm-adapt-field pm-adapt-field-wide">
-                  Coach / Analyst note (optional)
-                  <input
-                    type="text"
-                    maxLength={280}
-                    value={coachNote}
-                    onChange={(e) => setCoachNote(e.target.value)}
-                    placeholder="Record why this change applies to the next map…"
-                    disabled={disabled || !canAdaptReview}
-                    data-testid="adapt-note-input"
-                  />
-                </label>
-              </div>
-
-              <div className="pm-actions-row">
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={!canSubmitAdapt}
-                  title={!canAdaptReview ? "Coach or Analyst role required" : undefined}
-                  onClick={() => {
-                    if (activeMark && selectedAltId && onAdaptReview) {
-                      onAdaptReview(activeMark.mark_id, selectedAltId, coachNote.trim() || undefined);
-                    }
-                  }}
-                  data-testid="propose-adaptation-btn"
-                >
-                  Propose next-map adaptation
-                </button>
-                {!canAdaptReview && (
-                  <span className="role-authority-hint">Coach or Analyst role required</span>
-                )}
-              </div>
-
-              {adaptation && (
-                <div className="pm-diff-card" data-testid="review-plan-diff">
-                  <div className="pm-header">
-                    <div>
-                      <p className="section-kicker">
-                        NEXT-MAP PLAN DIFF · V{adaptation.prior_plan_version} → V{adaptation.proposed_plan_version}
-                      </p>
-                      <h4>{adaptation.alternative_label}</h4>
-                      <p className="body-muted">
-                        Proposed by {adaptation.proposed_by_actor_id} from {adaptation.mark_id}
-                        {adaptation.coach_note ? ` · Note: "${adaptation.coach_note}"` : ""}
-                      </p>
-                    </div>
-                    <span
-                      className={`pm-pill ${adaptation.status === "ACTIVATED" ? "pm-pill-open" : "pm-pill-warning"}`}
-                      data-testid="review-adaptation-status"
-                    >
-                      {adaptation.status === "ACTIVATED"
-                        ? `Activated by ${adaptation.activated_by_actor_id ?? "coach"}`
-                        : "Proposed · awaits Coach activation"}
-                    </span>
-                  </div>
-
-                  <div className="pm-diff-list">
-                    {adaptation.plan_diff.map((entry) => (
-                      <div key={entry.field} className="pm-diff-row">
-                        <strong>{entry.label}</strong>
-                        <div className="pm-diff-before-after">
-                          <div className="pm-diff-before">
-                            <strong>Before:</strong> {entry.before}
-                          </div>
-                          <div className="pm-diff-after">
-                            <strong>After:</strong> {entry.after}
-                          </div>
-                        </div>
-                        <p className="body-muted">{entry.reason}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="pm-actions-row">
-                    {adaptation.status === "ACTIVATED" ? (
-                      <span className="pm-pill pm-pill-open">
-                        Ready to carry into Map {adaptation.target_game_no} draft when you click Prepare map {adaptation.target_game_no}
-                      </span>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="button button-primary"
-                          disabled={!canActivateAdaptation}
-                          title={!canActivatePlan ? "Coach authority required" : undefined}
-                          onClick={() => onActivatePlan?.()}
-                          data-testid="activate-adapted-revision"
-                        >
-                          Activate adapted revision (v{adaptation.proposed_plan_version})
-                        </button>
-                        {!canActivatePlan && (
-                          <span className="role-authority-hint" data-testid="activate-authority-hint">
-                            Coach authority required
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </>
       )}
     </section>

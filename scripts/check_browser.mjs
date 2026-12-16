@@ -226,21 +226,23 @@ try {
   checks.push('Twenty legal actions, explicit lock and human plan activation');
 
   await page.getByRole('button', { name: 'Seek to 09:00', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Accept option', exact: true })).toBeVisible();
-  const responseCommand = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname.endsWith('/responses'));
-  await page.getByRole('button', { name: 'Accept option', exact: true }).click();
-  assert.equal((await responseCommand).postDataJSON().expected_response_id, null);
+  // connected-two-map-v1 has no confirmed lineup or TEAM timer, so ACTION_OPTION is withheld (CHECK only).
   await expect(page.getByRole('button', { name: 'Accept option', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Acknowledge check', exact: true })).toBeVisible();
+  const responseCommand = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname.endsWith('/responses'));
+  await page.getByRole('button', { name: 'Acknowledge check', exact: true }).click();
+  assert.equal((await responseCommand).postDataJSON().expected_response_id, null);
+  await expect(page.getByRole('button', { name: 'Acknowledge check', exact: true })).toHaveCount(0);
   let state = await snapshot();
-  const option = state.recommendations.find(item => item.kind === 'ACTION_OPTION' && item.lifecycle === 'ACTIVE');
-  assert.equal(option.coach_response, 'ACCEPTED');
-  assert.equal(option.execution_status, 'UNKNOWN');
+  const checkRec = state.recommendations.find(item => item.kind === 'CHECK' && item.lifecycle === 'ACTIVE');
+  assert.equal(checkRec.coach_response, 'ACKNOWLEDGED');
+  assert.equal(checkRec.execution_status, 'UNKNOWN');
   await capture('replay-desktop.png');
   await page.getByRole('button', { name: 'Seek to 11:00', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Acknowledge check', exact: true })).toBeVisible();
   state = await snapshot();
-  assert.equal(state.recommendations.find(item => item.recommendation_id === option.recommendation_id).lifecycle, 'REVOKED');
-  checks.push('Known prerequisites admit an option; changed conditions withdraw it; acceptance preserves unknown execution');
+  assert.equal(state.recommendations.find(item => item.recommendation_id === checkRec.recommendation_id).lifecycle, 'SUPERSEDED');
+  checks.push('Hidden team timer withholds ACTION_OPTION; coach check acknowledgement preserves unknown execution and supersedes on condition change');
 
   await page.getByRole('button', { name: 'Seek to 20:00', exact: true }).click();
   await expect.poll(async () => (await snapshot()).replay.cursor_game_ms).toBe(1200000);
@@ -251,7 +253,7 @@ try {
   await page.getByRole('button', { name: 'Confirm result & review', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Prepare map 2', exact: true })).toBeVisible();
   state = await snapshot();
-  assert.equal(state.review.accepted_options, 1);
+  assert.equal(state.review.accepted_options, 0);
   assert.equal(state.review.observed_executions, null);
   const previousPicks = new Set(Object.values(state.draft.picks).flat());
   const previousBans = new Set(state.draft.bans);

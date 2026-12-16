@@ -1,5 +1,6 @@
 /** PA40 / PA44. Synthetic local store and PostgreSQL. No external browser requests. */
 import assert from 'node:assert/strict';
+import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { randomBytes } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -46,17 +47,6 @@ const stopped = once(server, 'close');
 let log = '';
 server.stderr.on('data', data => { log = (log + data).slice(-4096); });
 let browser;
-
-function contrast(color, background) {
-  function luminance(value) {
-    const [r, g, b] = value.match(/\d+/g).map(Number).map(n => n / 255)
-      .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  }
-  const fg = luminance(color);
-  const bg = luminance(background);
-  return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
-}
 
 try {
   for (let i = 0; i < 200 && !log.includes('Uvicorn running on ' + base); i++) {
@@ -139,27 +129,24 @@ try {
   async function capture(state, width, theme, zoom = false) {
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => window.scrollTo(0,0));
-    const { overflow, colors, columns } = await forge.evaluate(root => {
+    const { overflow, measured, columns } = await forge.evaluate(root => {
       const nodes = [...root.querySelectorAll('*')].filter(el => el.getClientRects().length && el.clientWidth);
       const overflow = Math.max(document.documentElement.scrollWidth - innerWidth,
         root.scrollWidth - root.clientWidth, ...nodes.map(el => el.scrollWidth - el.clientWidth));
-      const colors = nodes.filter(el => el.matches('input,button,textarea,select') ||
-        [...el.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.textContent.trim())).map(el => {
-        let parent = el;
-        while (getComputedStyle(parent).backgroundColor === 'rgba(0, 0, 0, 0)') parent = parent.parentElement;
-        return [getComputedStyle(el).color, getComputedStyle(parent).backgroundColor];
-      });
+      const measured = nodes.filter(el => el.matches('input,button,textarea,select') ||
+        [...el.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.textContent.trim())).length;
       const columns = new Set([...root.querySelector('.forge-grid').children].map(child => child.getBoundingClientRect().left)).size;
-      return { overflow, colors, columns };
+      return { overflow, measured, columns };
     });
     const filename = state + '-' + width + '-' + theme + '.png';
-    const minimum = Math.min(...colors.map(pair => contrast(...pair)));
+    const sample = await page.evaluate(minimumTextContrast, '.forge *');
+    const minimum = sample[0];
     await page.screenshot({ fullPage: true, clip: await forge.boundingBox(), path: path.join(artifacts, filename) });
     console.log(filename, 'overflow', overflow, 'contrast', minimum.toFixed(2), 'columns', columns);
     assert.equal(overflow, 0);
-    assert.ok(minimum >= 4.5);
+    assert.ok(minimum >= 4.5, JSON.stringify(sample));
     assert.equal(columns, zoom ? 1 : width >= 1200 ? 3 : width === 720 ? 2 : 1);
-    metrics.push({ filename, overflow, measured: colors.length, minimum, columns });
+    metrics.push({ filename, overflow, measured, minimum, columns });
   }
   async function screens(state) {
     for (const width of [1440,720,360]) {
@@ -231,6 +218,8 @@ try {
   await expect(forge).toContainText('Personal Sandbox · DRAFT');
   await button('Publish to Team Playbook').click();
   await expect(forge).toContainText('Team Playbook · PROPOSED');
+  await forge.getByRole('combobox', { name: 'Anchor timing' }).selectOption('SECOND');
+  await forge.getByRole('combobox', { name: 'If C01 is banned' }).selectOption('C08');
   const response = page.waitForResponse('**/send-to-workspace');
   await button('Send to Series Workspace').click();
   const sent = await (await response).json();
@@ -240,7 +229,31 @@ try {
   assert.equal(sent.blueprint.structural_passport.evaluated_slots, 5);
   assert.equal(sent.blueprint.opponent_frame.slots[0].champion_id, 'C06');
   await expect(page.getByRole('heading', { name: 'Strategy plan', exact: true })).toBeVisible();
+  const assessment = sent.workspace.assessment;
+  const review = assessment.playbook_review;
+  assert.deepEqual(review.ally_slots, sent.blueprint.ally_slots);
+  assert.deepEqual(review.structural_passport, sent.blueprint.structural_passport);
+  assert.deepEqual(review.opponent_frame, sent.blueprint.opponent_frame);
+  assert.equal(review.version, sent.blueprint.version - 1);
+  assert.equal(assessment.selected_branch_id, null);
+  assert.equal(sent.workspace.draft.locked, false);
+  assert.equal(sent.workspace.draft.actions.length, 0);
+  const own = sent.workspace.series.teams[0].team_id;
+  const lineup = branch => branch.actions.filter(a => a.kind === 'PICK' && a.acting_team_id === own).map(a => a.champion_id);
+  assert.deepEqual(lineup(assessment.branches[0]), ['C02', 'C01', 'C03', 'C04', 'C05']);
+  assert.deepEqual(lineup(assessment.branches[1]), ['C02', 'C08', 'C03', 'C04', 'C05']);
+  const submitted = page.getByRole('region', { name: 'Submitted playbook' });
+  await expect(submitted).toContainText('Submitted lineup · 5 / 5');
+  await expect(submitted).toContainText('Support · C05');
+  await expect(submitted).toContainText('Opponent · Top C06');
+  await expect(submitted).toContainText('Replacement · C08 · Staff selected');
+  await expect(submitted).toContainText('Different patches');
+  await expect(submitted).toContainText('Manual review only');
   await page.screenshot({ path: path.join(artifacts, 'proposal.png'), fullPage: true });
+  for (const width of [360, 720, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await submitted.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  }
   await navigate('Draft Forge');
   await expect(forge).toContainText('No measured rate');
   await page.route(endpoint, async route => {

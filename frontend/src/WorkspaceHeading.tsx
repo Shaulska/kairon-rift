@@ -11,7 +11,7 @@ export function WorkspaceHeading({
   view: View;
   syncUrl: (id: string) => void;
   agentInputRef: RefObject<HTMLInputElement | null>;
-  openAgent: () => void;
+  openAgent?: () => void;
   contextOpen: boolean;
   setContextOpen: (open: boolean) => void;
 }) {
@@ -68,7 +68,7 @@ export function WorkspaceHeading({
               {copyFeedback}
             </span>
           )}
-          {view !== "research" && view !== "meta" && (
+          {openAgent && view !== "research" && view !== "meta" && (
             <button
               type="button"
               className="context-button"

@@ -4,6 +4,7 @@ import type {
 } from "../../contracts/generated/http";
 import { ApiError, playbookApi } from "./api";
 import { Badge, Button, words } from "./WorkspaceUi";
+import { HandoffFields, handoffFields, handoffHint } from "./PlaybookHandoff";
 import "./playbook.css";
 
 const roles: BlueprintSlot["role"][] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
@@ -45,7 +46,7 @@ function Editor({ record, state, save, cancel, busy }: {
           <input name="from" maxLength={160} defaultValue={record?.from_patch ?? ""} /></label>
       </div>
       <h3>Ally picks</h3>
-      <p>Enter champion IDs. The first two filled slots become the required and flexible picks for comparison.</p>
+      <p>Enter champion IDs. Two picks compare an anchor and an alternative. With three to five picks, all roles travel together.</p>
       <datalist id="series-pool">{state?.draft.pool.map(pick =>
         <option key={pick.champion_id} value={pick.champion_id}>{pick.name}</option>)}</datalist>
       <div className="book-slots">{order.map(role =>
@@ -168,11 +169,7 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
             const slots = item.ally_slots ?? [];
             const archived = item.status === "ARCHIVED";
             const canEdit = !archived && (personal || coach || (write && item.status === "PROPOSED"));
-            const sendHint = !state ? "Open a series to propose a plan."
-              : state.stage !== "DRAFT" || state.draft.actions.length ? "Send before the first draft action."
-              : slots.length < 2 ? "Add two picks to compare."
-              : slots.slice(0, 2).some(slot => !state.draft.pool.some(p => p.available && p.champion_id === slot.champion_id))
-                ? "Choose two available picks from this series." : "";
+            const sendHint = handoffHint(state, slots, item.opponent_frame);
             return (
               <article key={item.blueprint_id} className="panel planning-panel">
                 <div className="book-row"><h3>{item.title}</h3><Badge>{item.status} · v{item.version}</Badge>
@@ -181,7 +178,7 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
                 </div>
                 <p>Patch {item.patch_id}{item.from_patch && " · From " + item.from_patch} · {item.league_cohort}</p>
                 {!!slots.length && <div className="book-slots">{slots.map((slot, i) =>
-                  <div key={slot.role}><small>{words(slot.role)}{i === 0 ? " · Required" : i === 1 ? " · Flexible" : ""}</small>
+                  <div key={slot.role}><small>{words(slot.role)}{i === 0 ? " · Required" : i === 1 && slots.length === 2 ? " · Flexible" : ""}</small>
                     <strong>{state?.draft.pool.find(p => p.champion_id === slot.champion_id)?.name ?? slot.champion_id}</strong>
                     {slot.note && <span>{slot.note}</span>}</div>)}</div>}
                 <div className="assessment-evidence">
@@ -202,12 +199,18 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
                     onClick={() => void submit(item, "archive")}>Archive</Button>}
                 </div>
                 {item.linked_workspace_id && <p>Sent to series {item.linked_workspace_id}</p>}
-                {!archived && write && <div className="book-send">
-                  <p>{sendHint || `Shares the title, intent and two picks with ${team} as PROPOSED. Review in Strategy plan before coach activation.`}</p>
-                  <Button variant="secondary" disabled={busy || Boolean(sendHint)} onClick={() => state && void submit(item,
-                    "send-to-workspace", { workspace_id: state.workspace_id, expected_state_version: state.context.state_version,
-                      context_ref: state.context_ref })}>Send to Series Workspace</Button>
-                </div>}
+                {!archived && write && <form className="book-send" onSubmit={event => {
+                  event.preventDefault();
+                  if (!state || sendHint) return;
+                  void submit(item, "send-to-workspace", {
+                    workspace_id: state.workspace_id, expected_state_version: state.context.state_version,
+                    context_ref: state.context_ref, ...handoffFields(new FormData(event.currentTarget)),
+                  });
+                }}>
+                  <p>{sendHint || `Shares intent, all submitted picks, opponent frame and structural context with ${team} as PROPOSED. No personal slot notes or automatic locks.`}</p>
+                  {state && !sendHint && <HandoffFields state={state} slots={slots} frame={item.opponent_frame} />}
+                  <Button type="submit" variant="secondary" disabled={busy || Boolean(sendHint)}>Send to Series Workspace</Button>
+                </form>}
               </article>
             );
           })}

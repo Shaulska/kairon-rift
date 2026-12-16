@@ -191,6 +191,16 @@ try {
   await activateBtn.waitFor({ state: 'visible', timeout: 15000 });
   await activateBtn.click();
   await page.getByTestId('agent-chip-river-window').waitFor({ state: 'visible', timeout: 15000 });
+  // Default perspective is TEAM (PA37 redacted)
+  assert.equal(await page.locator('#strategic-agent-perspective').inputValue(), 'TEAM');
+  await page.getByTestId('agent-chip-river-window').click();
+  await page.waitForFunction(
+    () => document.querySelector('[data-testid="agent-answer-summary"]')?.textContent?.includes('OBSERVER_ONLY_REDACTED'),
+    { timeout: 10000 },
+  );
+
+  // Switch to explicit OBSERVER inspection and verify observer spatial proxy details
+  await page.locator('#strategic-agent-perspective').selectOption('OBSERVER');
   await page.getByTestId('agent-chip-river-window').click();
   await page.waitForFunction(
     () => document.querySelector('[data-testid="agent-answer-summary"]')?.textContent?.includes('09:50'),
@@ -203,7 +213,7 @@ try {
   assert.match(replaySummary, /TEAM_VISION_UNKNOWN/);
   assert.match(replaySummary, /09:50/);
 
-  // Switch to TEAM perspective and verify OBSERVER_ONLY_REDACTED
+  // Switch back to TEAM perspective and verify OBSERVER_ONLY_REDACTED
   await page.locator('#strategic-agent-perspective').selectOption('TEAM');
   await page.getByTestId('agent-chip-river-window').click();
   await page.waitForFunction(

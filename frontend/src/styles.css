@@ -1,6 +1,5 @@
 * { box-sizing: border-box; }
 :root {
-  --functional-title: var(--ro-section-title-high-contrast);
   font: 400 var(--ro-type-body-size)/1.5 var(--ro-font-body);
   color: var(--ro-text);
   background: var(--ro-background);

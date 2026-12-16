@@ -1,0 +1,21 @@
+.handoff-fields, .handoff-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 162px), 1fr));
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+}
+.handoff-fields select { text-overflow: ellipsis; }
+.submitted-lineup {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--z0-surface-opaque);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-panel);
+}
+.submitted-lineup p { margin: 0; color: var(--ink-secondary); }
+.submitted-lineup .champ-slot { min-width: 0; border-radius: var(--radius-slot); }
+.submitted-lineup p[role="alert"] { color: var(--ink-primary); font-weight: 600; }

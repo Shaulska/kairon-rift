@@ -26,7 +26,22 @@ export class ApiError extends Error {
   }
 }
 
-async function requestData(
+// A read may succeed on the server after another session has advanced the replay.
+// Treat the mismatch like a rejected command before using any part of the response.
+export function requireCurrentContext(expected: string, received: string) {
+  if (received !== expected) {
+    throw new ApiError("The server returned a different workspace revision.", "SNAPSHOT_MISMATCH", 409);
+  }
+}
+
+export function isWorkspaceError(error: unknown): error is ApiError {
+  return error instanceof ApiError && (
+    error.status === 401 || error.status === 409 ||
+    (error.status === 403 && error.code === "FORBIDDEN_TEAM")
+  );
+}
+
+export async function requestData(
   path: string,
   body?: Record<string, unknown>,
   signal?: AbortSignal,
@@ -153,12 +168,13 @@ export function draftForgeApi(auth: AuthStatusResponse) {
   };
 }
 
-export function playbookApi(auth: AuthStatusResponse) {
+export function playbookApi(auth: AuthStatusResponse, send = requestData) {
   const headers = actorHeaders(auth);
   return {
-    list: (signal: AbortSignal): Promise<BlueprintListResponse> => requestData(booksPath, undefined, signal, headers),
-    save: (path: string, body: Record<string, unknown>, signal: AbortSignal):
-      Promise<PlaybookBlueprintView | SendToWorkspaceResponse> => requestData(booksPath + path, body, signal, headers),
+    list: (signal: AbortSignal): Promise<BlueprintListResponse> => send(booksPath, undefined, signal, headers),
+    save: (path: string, body: Record<string, unknown>, signal: AbortSignal, key?: string):
+      Promise<PlaybookBlueprintView | SendToWorkspaceResponse> => send(booksPath + path, body, signal,
+        key ? { ...headers, "Idempotency-Key": key } : headers),
   };
 }
 
@@ -211,9 +227,7 @@ export const api = {
     if (options.includeCorrection) {
       params.set("include_correction", "true");
     }
-    if (options.perspectiveKind && options.perspectiveKind !== "OBSERVER") {
-      params.set("perspective_kind", options.perspectiveKind);
-    }
+    params.set("perspective_kind", options.perspectiveKind ?? "TEAM");
     const qs = params.toString();
     return requestData(
       `/v1/workspaces/${encodeURIComponent(workspaceId)}/monitor${qs ? `?${qs}` : ""}`,
@@ -225,16 +239,14 @@ export const api = {
     workspaceId: string,
     startSeconds: number,
     endSeconds: number,
-    perspectiveKind: "OBSERVER" | "TEAM" = "OBSERVER",
+    perspectiveKind: "OBSERVER" | "TEAM" = "TEAM",
     signal?: AbortSignal,
   ): Promise<MonitorWindowDetailResponse> => {
     const params = new URLSearchParams({
       start_seconds: String(startSeconds),
       end_seconds: String(endSeconds),
     });
-    if (perspectiveKind !== "OBSERVER") {
-      params.set("perspective_kind", perspectiveKind);
-    }
+    params.set("perspective_kind", perspectiveKind);
     return requestData(
       `/v1/workspaces/${encodeURIComponent(workspaceId)}/monitor/window-detail?${params}`,
       undefined,

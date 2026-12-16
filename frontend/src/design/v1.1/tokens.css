@@ -1,0 +1,400 @@
+/* ==========================================================================
+   KAIRON RIFT — VISUAL SYSTEM v1.1 TOKENS
+   Zero-Black Sapphire Spectrum · Dark & Glacial Light · Z0–Z3 Depth Model
+   ========================================================================== */
+
+:root {
+  /* Hybrid Typography (EN / DE / ES / FR) */
+  --font-display: "Kairon Rift Heading", "Plus Jakarta Sans", sans-serif;
+  --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Grid & Geometry */
+  --bg-grid-size: 28px;
+  --dotgrid-size: 20px;
+  --bento-gap: 16px;
+  --bento-gap-dense: 12px;
+  --radius-card: 22px;
+  --radius-panel: 16px;
+  --radius-slot: 12px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+
+  /* Spatial Motion */
+  --ease-spatial: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-med: 220ms;
+
+  /* Shared Layout, Type Scale & Component Semantic Aliases */
+  --ro-font-body: var(--font-ui);
+  --ro-font-heading: var(--font-ui);
+  --ro-font-analysis: var(--font-ui);
+  --ro-font-mono: var(--font-mono);
+  --ro-font-wordmark: var(--font-display);
+  --ro-wordmark-tracking: 0.06em;
+
+  --ro-type-page-size: 28px;
+  --ro-type-page-tracking: -0.03em;
+  --ro-type-section-size: 16px;
+  --ro-type-section-tracking: -0.02em;
+  --ro-type-panel-size: 15px;
+  --ro-type-body-size: 14px;
+  --ro-type-body-line: 21px;
+  --ro-type-body-large-size: 16px;
+  --ro-type-label-size: 13px;
+  --ro-type-label-weight: 600;
+  --ro-type-caption-size: 12px;
+  --ro-type-caption-line: 18px;
+
+  --ro-space-4: 4px;
+  --ro-space-8: 8px;
+  --ro-space-12: 12px;
+  --ro-space-16: 16px;
+  --ro-space-20: 20px;
+  --ro-space-40: 40px;
+  --ro-gutter: 16px;
+  --ro-sidebar: 224px;
+  --ro-target: 44px;
+  --ro-desktop-control-min: 36px;
+
+  --ro-radius-badge: 8px;
+  --ro-radius-control: var(--radius-control);
+  --ro-radius-panel: var(--radius-panel);
+  --ro-radius-circle: var(--radius-pill);
+  --ro-border-width: 1px;
+  --ro-focus-width: 2px;
+  --ro-focus-offset: 2px;
+
+  --ro-motion-fast: var(--dur-fast);
+  --ro-motion-normal: var(--dur-med);
+  --ro-motion-reveal: 240ms;
+  --ro-ease: var(--ease-spatial);
+}
+
+/* === DARK THEME: ROYAL MIDNIGHT SAPPHIRE === */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas-center: #041b42;
+  --bg-canvas-edge: #010a1d;
+  --bg-grid-line: rgba(112, 182, 255, 0.115);
+
+  /* Z0 · Data & Isolation (0% external grid bleed) */
+  --z0-surface-opaque: rgba(8, 21, 43, 0.96);
+  --z0-dotgrid-bg: #06142c;
+  --z0-dotgrid-color: rgba(127, 176, 238, 0.24);
+  --z0-inset: rgba(4, 15, 36, 0.70);
+
+  /* Z1 · Quiet Bento Glass */
+  --z1-glass-bg: rgba(10, 25, 49, 0.46);
+  --z1-glass-blur: 2.5px;
+  --z1-glass-hover: rgba(16, 38, 72, 0.58);
+  --surface-elevated: rgba(16, 38, 72, 0.76);
+
+  /* Z2 · Liquid Glass Focal */
+  --z2-liquid-bg: linear-gradient(
+    135deg,
+    rgba(16, 44, 86, 0.64) 0%,
+    rgba(8, 24, 52, 0.48) 55%,
+    rgba(0, 174, 239, 0.14) 100%
+  );
+  --z2-liquid-blur: 11px;
+  --z2-liquid-rim: rgba(176, 224, 255, 0.34);
+
+  /* Z3 · Spatial Overlays */
+  --z3-overlay-bg: rgba(9, 24, 50, 0.94);
+  --z3-overlay-blur: 14px;
+  --z3-backdrop: rgba(1, 8, 24, 0.58);
+
+  /* Floating Hero Scoreboard (fading horizontal hairlines, no side box) */
+  --scoreboard-bg: linear-gradient(
+    90deg,
+    rgba(8, 28, 58, 0.04) 0%,
+    rgba(0, 174, 239, 0.14) 50%,
+    rgba(8, 28, 58, 0.04) 100%
+  );
+  --scoreboard-hairline: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 174, 239, 0.42) 50%,
+    transparent 100%
+  );
+  --scoreboard-glow: radial-gradient(ellipse at 50% 50%, rgba(0, 174, 239, 0.22), transparent 68%);
+
+  /* Borders & Specular Highlights */
+  --border-subtle: rgba(148, 189, 238, 0.11);
+  --border-glass: rgba(148, 189, 238, 0.18);
+  --border-strong: rgba(148, 189, 238, 0.32);
+  --border-specular-top: rgba(214, 236, 255, 0.26);
+
+  /* Sapphire Ink Vertical */
+  --ink-primary: #f8fafc;
+  --ink-secondary: #b9d0ea;
+  --ink-muted: #7f9ec4;
+
+  /* Brand & Semantic Accents */
+  --accent-cyan: #00aeef;
+  --accent-cyan-bright: #38cfff;
+  --accent-cyan-soft: rgba(0, 174, 239, 0.16);
+
+  --semantic-emerald: #34d399;
+  --semantic-emerald-soft: rgba(52, 211, 153, 0.14);
+  --semantic-amber: #fbbf24;
+  --semantic-amber-soft: rgba(251, 191, 36, 0.15);
+  --semantic-coral: #f87171;
+  --semantic-coral-soft: rgba(248, 113, 113, 0.15);
+  --semantic-neutral: #9ec0e6;
+  --semantic-neutral-soft: rgba(148, 189, 238, 0.14);
+
+  /* Data Viz & Graph Tokens */
+  --chart-grid: rgba(148, 189, 238, 0.08);
+  --chart-axis-text: #7f9ec4;
+  --chart-comparison: #4a6b96;
+  --edge-default: rgba(148, 189, 238, 0.22);
+  --edge-dimmed: rgba(148, 189, 238, 0.09);
+
+  /* Slots & Tactile Stopwatch */
+  --slot-bg: rgba(7, 20, 44, 0.64);
+  --slot-crosshair: rgba(132, 176, 230, 0.28);
+  --dial-outer-bg: linear-gradient(145deg, #13294b 0%, #091832 100%);
+  --dial-outer-border: rgba(148, 189, 238, 0.10);
+  --dial-outer-shadow: 10px 14px 28px rgba(1, 8, 24, 0.78), -6px -6px 18px rgba(42, 92, 160, 0.18), inset 0 1px 1px rgba(190, 224, 255, 0.18);
+  --dial-groove-bg: #07142b;
+  --dial-groove-shadow: inset 6px 8px 16px rgba(1, 7, 20, 0.85), inset -4px -4px 12px rgba(48, 98, 168, 0.16);
+  --dial-core-bg: linear-gradient(145deg, #12284a 0%, #0a1b38 100%);
+  --dial-core-shadow: 6px 8px 18px rgba(1, 8, 24, 0.75), -4px -4px 12px rgba(56, 114, 192, 0.18), inset 0 1px 1px rgba(210, 235, 255, 0.16);
+  --dial-time-color: #38cfff;
+  --dial-arc-glow: drop-shadow(0 0 8px rgba(0, 174, 239, 0.75));
+
+  /* Depth Shadows */
+  --shadow-z1: 0 14px 36px rgba(1, 10, 30, 0.48), inset 0 1px 0 rgba(214, 236, 255, 0.14);
+  --shadow-z2: 0 22px 48px rgba(1, 10, 30, 0.64), 0 0 0 1px rgba(0, 174, 239, 0.14), inset 0 1px 0 rgba(214, 236, 255, 0.28);
+  --shadow-z3: 0 32px 68px rgba(1, 8, 24, 0.78), inset 0 1px 0 rgba(214, 236, 255, 0.22);
+  --shadow-inset: inset 0 2px 7px rgba(1, 8, 24, 0.72), inset -1px -1px 0 rgba(148, 189, 238, 0.10);
+
+  /* Retained Semantic Role Mappings (Dark) */
+  --ro-background: var(--bg-canvas-edge);
+  --ro-surface: var(--z0-surface-opaque);
+  --ro-raised: var(--surface-elevated);
+  --ro-text: var(--ink-primary);
+  --ro-text-secondary: var(--ink-secondary);
+  --ro-text-muted: var(--ink-secondary);
+  --ro-border: var(--border-glass);
+  --ro-control: var(--ink-muted);
+  --ro-selected: var(--accent-cyan-soft);
+  --ro-color-sky: var(--accent-cyan);
+  --ro-color-ink: var(--ink-primary);
+  --ro-color-slate: var(--ink-secondary);
+  --ro-color-action: var(--accent-cyan);
+  --ro-color-neutral-bg: var(--semantic-neutral-soft);
+  --ro-color-success-bg: var(--semantic-emerald-soft);
+  --ro-color-warning-bg: var(--semantic-amber-soft);
+  --ro-color-danger-bg: var(--semantic-coral-soft);
+  --ro-color-success: var(--semantic-emerald);
+  --ro-color-warning: var(--semantic-amber);
+  --ro-color-danger: var(--semantic-coral);
+  --ro-color-team-blue: #7dd3fc;
+  --ro-color-team-red: #f87171;
+  --ro-interactive: var(--accent-cyan-bright);
+  --ro-interactive-hover: var(--ink-primary);
+  --ro-on-interactive: var(--bg-canvas-edge);
+  --ro-focus: var(--ro-interactive);
+  --ro-selection-text: var(--ro-interactive);
+  --ro-chart-primary: var(--accent-cyan-bright);
+  --ro-chart-comparison: var(--chart-comparison);
+  --ro-brand-name: var(--ink-primary);
+  --functional-title: var(--ink-primary);
+  --ro-section-title: var(--ink-primary);
+  --ro-section-title-high-contrast: var(--ink-primary);
+}
+
+/* === LIGHT THEME: COLD GLACIAL ICE + PORCELAIN GLASS === */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-canvas-center: #f2f9ff;
+  --bg-canvas-edge: #dcecf9;
+  --bg-grid-line: rgba(24, 92, 168, 0.095);
+
+  /* Z0 · Data & Isolation */
+  --z0-surface-opaque: rgba(252, 254, 255, 0.97);
+  --z0-dotgrid-bg: #f3f9ff;
+  --z0-dotgrid-color: rgba(16, 74, 148, 0.22);
+  --z0-inset: rgba(226, 240, 252, 0.74);
+
+  /* Z1 · Quiet Porcelain Bento Glass */
+  --z1-glass-bg: rgba(255, 255, 255, 0.56);
+  --z1-glass-blur: 2.5px;
+  --z1-glass-hover: rgba(255, 255, 255, 0.74);
+  --surface-elevated: rgba(255, 255, 255, 0.92);
+
+  /* Z2 · Liquid Ice-Glass Focal */
+  --z2-liquid-bg: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(236, 247, 255, 0.66) 60%,
+    rgba(0, 148, 218, 0.09) 100%
+  );
+  --z2-liquid-blur: 11px;
+  --z2-liquid-rim: rgba(0, 136, 204, 0.28);
+
+  /* Z3 · Spatial Overlays */
+  --z3-overlay-bg: rgba(250, 253, 255, 0.96);
+  --z3-overlay-blur: 14px;
+  --z3-backdrop: rgba(10, 36, 88, 0.22);
+
+  /* Floating Hero Scoreboard (Ice-Glass) */
+  --scoreboard-bg: linear-gradient(
+    90deg,
+    rgba(232, 245, 255, 0.06) 0%,
+    rgba(0, 148, 218, 0.11) 50%,
+    rgba(232, 245, 255, 0.06) 100%
+  );
+  --scoreboard-hairline: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 136, 204, 0.36) 50%,
+    transparent 100%
+  );
+  --scoreboard-glow: radial-gradient(ellipse at 50% 50%, rgba(0, 156, 230, 0.15), transparent 68%);
+
+  /* Borders & Specular Highlights */
+  --border-subtle: rgba(22, 82, 156, 0.08);
+  --border-glass: rgba(22, 82, 156, 0.12);
+  --border-strong: rgba(22, 82, 156, 0.24);
+  --border-specular-top: rgba(255, 255, 255, 0.98);
+
+  /* Sapphire Ink Vertical (WCAG >13:1, Zero Black) */
+  --ink-primary: #0a2458;
+  --ink-secondary: #224c88;
+  --ink-muted: #557cb0;
+
+  /* Brand & Semantic Accents */
+  --accent-cyan: #0088cc;
+  --accent-cyan-bright: #009ce6;
+  --accent-cyan-soft: rgba(0, 136, 204, 0.11);
+
+  --semantic-emerald: #059669;
+  --semantic-emerald-soft: rgba(5, 150, 105, 0.11);
+  --semantic-amber: #b45309;
+  --semantic-amber-soft: rgba(180, 83, 9, 0.11);
+  --semantic-coral: #dc2626;
+  --semantic-coral-soft: rgba(220, 38, 38, 0.10);
+  --semantic-neutral: #2b5797;
+  --semantic-neutral-soft: rgba(22, 82, 156, 0.09);
+
+  /* Data Viz & Graph Tokens */
+  --chart-grid: rgba(22, 82, 156, 0.08);
+  --chart-axis-text: #557cb0;
+  --chart-comparison: #93b4d8;
+  --edge-default: rgba(22, 82, 156, 0.24);
+  --edge-dimmed: rgba(22, 82, 156, 0.09);
+
+  /* Slots & Tactile Porcelain Stopwatch (with crisp sapphire rim) */
+  --slot-bg: rgba(235, 244, 253, 0.84);
+  --slot-crosshair: rgba(26, 78, 146, 0.26);
+  --dial-outer-bg: linear-gradient(145deg, #ffffff 0%, #e4f0fb 100%);
+  --dial-outer-border: rgba(22, 82, 156, 0.09);
+  --dial-outer-shadow: 10px 14px 28px rgba(14, 62, 128, 0.13), -8px -8px 20px rgba(255, 255, 255, 0.95), inset 0 1px 1px rgba(255, 255, 255, 1);
+  --dial-groove-bg: #dcebf8;
+  --dial-groove-shadow: inset 5px 7px 14px rgba(14, 62, 128, 0.14), inset -4px -4px 10px rgba(255, 255, 255, 0.90);
+  --dial-core-bg: linear-gradient(145deg, #ffffff 0%, #eaf3fc 100%);
+  --dial-core-shadow: 6px 8px 16px rgba(14, 62, 128, 0.12), -5px -5px 12px rgba(255, 255, 255, 0.95);
+  --dial-time-color: #0088cc;
+  --dial-arc-glow: drop-shadow(0 0 6px rgba(0, 136, 204, 0.42));
+
+  /* Cold Sapphire Shadows */
+  --shadow-z1: 0 14px 34px rgba(14, 62, 128, 0.08), 0 2px 6px rgba(14, 62, 128, 0.04), inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+  --shadow-z2: 0 22px 46px rgba(14, 62, 128, 0.13), 0 4px 12px rgba(0, 136, 204, 0.08), inset 0 1.5px 0 rgba(255, 255, 255, 1);
+  --shadow-z3: 0 32px 64px rgba(10, 36, 88, 0.18), inset 0 1.5px 0 rgba(255, 255, 255, 1);
+  --shadow-inset: inset 2px 3px 6px rgba(14, 62, 128, 0.09), inset -2px -2px 5px rgba(255, 255, 255, 0.88);
+
+  /* Retained Semantic Role Mappings (Light — WCAG >= 4.5:1 tuned on glacial glass) */
+  --ro-background: var(--bg-canvas-edge);
+  --ro-surface: var(--z0-surface-opaque);
+  --ro-raised: var(--surface-elevated);
+  --ro-text: var(--ink-primary);
+  --ro-text-secondary: var(--ink-secondary);
+  --ro-text-muted: var(--ink-secondary);
+  --ro-border: var(--border-glass);
+  --ro-control: var(--ink-muted);
+  --ro-selected: var(--accent-cyan-soft);
+  --ro-color-sky: var(--accent-cyan);
+  --ro-color-ink: var(--ink-primary);
+  --ro-color-slate: var(--ink-secondary);
+  --ro-color-action: #006a92;
+  --ro-color-neutral-bg: var(--semantic-neutral-soft);
+  --ro-color-success-bg: var(--semantic-emerald-soft);
+  --ro-color-warning-bg: var(--semantic-amber-soft);
+  --ro-color-danger-bg: var(--semantic-coral-soft);
+  --ro-color-success: #045a47;
+  --ro-color-warning: #853804;
+  --ro-color-danger: #a32635;
+  --ro-color-team-blue: #7dd3fc;
+  --ro-color-team-red: #dc2626;
+  --ro-interactive: var(--ink-secondary);
+  --ro-interactive-hover: var(--ink-primary);
+  --ro-on-interactive: #ffffff;
+  --ro-focus: var(--ro-interactive);
+  --ro-selection-text: var(--ro-interactive);
+  --ro-chart-primary: var(--ink-secondary);
+  --ro-chart-comparison: var(--chart-comparison);
+  --ro-brand-name: var(--ink-primary);
+  --functional-title: var(--ink-primary);
+  --ro-section-title: var(--ink-primary);
+  --ro-section-title-high-contrast: var(--ink-primary);
+}
+
+/* Performance / Low-Blur Mode */
+[data-perf="low-blur"] {
+  --z1-glass-blur: 0px;
+  --z2-liquid-blur: 0px;
+  --z3-overlay-blur: 0px;
+  --z1-glass-bg: var(--z0-surface-opaque);
+  --z2-liquid-bg: var(--z0-surface-opaque);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    --dur-fast: 0ms;
+    --dur-med: 0ms;
+    --ro-motion-fast: 0ms;
+    --ro-motion-normal: 0ms;
+    --ro-motion-reveal: 0ms;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    --z1-glass-blur: 0px;
+    --z2-liquid-blur: 0px;
+    --z3-overlay-blur: 0px;
+    --z1-glass-bg: var(--z0-surface-opaque);
+    --z2-liquid-bg: var(--z0-surface-opaque);
+  }
+}
+
+:root[data-contrast="more"] {
+  --ro-section-title: var(--ro-section-title-high-contrast);
+}
+
+@media (prefers-contrast: more) {
+  :root:not([data-contrast="standard"]) {
+    --ro-section-title: var(--ro-section-title-high-contrast);
+  }
+}
+
+@media (forced-colors: active) {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    --functional-title: CanvasText;
+    --ro-section-title: CanvasText;
+    --ro-brand-name: CanvasText;
+  }
+}

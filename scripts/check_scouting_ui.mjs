@@ -61,6 +61,19 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     await opponentSelect.selectOption('team-aurora');
     await expect(panel).toContainText('SPARSE SUPPORT');
     await expect(panel).toContainText('Eligible: 2 series · 2 maps');
+    const attach = panel.getByRole('button', { name: 'Attach to plan assumption', exact: true }).first();
+    await expect(panel).toContainText('Comparison only.');
+    await expect(attach).toBeDisabled();
+
+    // A genuine future profile can be inspected but cannot enter the active series.
+    await opponentSelect.selectOption('team-ember');
+    await dateInput.fill('2026-12-02');
+    await expect(panel).toContainText('Eligible: 7 series · 7 maps');
+    await expect(panel).toContainText('Comparison only.');
+    await expect(attach).toBeDisabled();
+    assert.deepEqual((await snapshot()).attached_scouting_findings, []);
+    await dateInput.fill('2026-11-27');
+    await expect(attach).toBeEnabled();
 
     // Switch back to Ember, verify patch filter narrows cohort cleanly, then reset.
     await opponentSelect.selectOption('team-ember');

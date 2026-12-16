@@ -1,13 +1,12 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { AuthStatusResponse } from "../../contracts/generated/http";
 import { readStorage, writeStorage } from "./storage";
 import { api, ApiError, authApi, type CreateSeriesBody } from "./api";
 import { Icon } from "./Icons";
 import { LegalNotice } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
-import StrategicAgentPanel from "./StrategicAgentPanel";
 import { Button, EmptyPanel } from "./WorkspaceUi";
 import { type View, WorkspaceSidebar, stageView, viewTitle } from "./WorkspaceSidebar";
 import { WorkspaceTopbar } from "./WorkspaceTopbar";
@@ -20,12 +19,15 @@ import { WorkspaceViews } from "./WorkspaceViews";
 import { WorkspaceHeading } from "./WorkspaceHeading";
 import { ExportModal } from "./ExportModal";
 
+const StrategicAgentPanel = lazy(() => import("./StrategicAgentPanel"));
+
 type Notice = {
   title: string;
   message: string;
   hint?: string | null;
   offline: boolean;
   stale: boolean;
+  refreshOnSync?: boolean;
   forbidden?: boolean;
 };
 const STORAGE_KEY = "rift-oracle.workspace.v1";
@@ -78,7 +80,7 @@ export default function App() {
   const [state, setState] = useState<WorkspaceSnapshot | null>(null);
   const [view, setView] = useState<View>("draft");
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, renderNotice] = useState<Notice | null>(null);
   const [lastVerified, setLastVerified] = useState<string | null>(null);
   const [contextOpen, setContextOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(true);
@@ -91,10 +93,17 @@ export default function App() {
   const noticeRef = useRef<Notice | null>(null);
   const busyRef = useRef<string | null>(null);
   const agentInputRef = useRef<HTMLInputElement | null>(null);
+  const stale = Boolean(notice?.stale);
 
   useEffect(() => {
-    noticeRef.current = notice;
-  }, [notice]);
+    if (stale) setExportOpen(false);
+  }, [stale]);
+
+  // A conflict must invalidate in-flight reads immediately, before React runs effects.
+  const setNotice = useCallback((next: Notice | null) => {
+    noticeRef.current = next;
+    renderNotice(next);
+  }, []);
 
   useEffect(() => {
     busyRef.current = busy;
@@ -160,6 +169,7 @@ export default function App() {
       stateRef.current = null;
       setState(null);
     }
+    const previous = noticeRef.current;
     setNotice({
       title:
         failure.status === 409
@@ -178,10 +188,14 @@ export default function App() {
           ? "Refresh the workspace, review the current state, then try again."
           : null),
       offline: failure.status === 0,
-      stale: failure.status === 0 || failure.status === 409,
+      // A failed refresh cannot revalidate the snapshot that caused a conflict.
+      stale: failure.status === 0 || failure.status === 409 || Boolean(previous?.stale),
+      // Keep a rejected command paused for explicit review. A read mismatch can
+      // recover on the next verified staff snapshot, including a handoff to a new map.
+      refreshOnSync: failure.code === "SNAPSHOT_MISMATCH" && (!previous?.stale || previous.refreshOnSync),
       forbidden: isForbiddenTeam || isForbiddenRole,
     });
-  }, []);
+  }, [setNotice]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -236,7 +250,7 @@ export default function App() {
     return () => {
       requestSequence.current += 1;
     };
-  }, [auth?.authenticated, auth?.auth_mode, auth?.principal?.actor_id, accept, report]);
+  }, [auth?.authenticated, auth?.auth_mode, auth?.principal?.actor_id, accept, report, setNotice]);
 
   const syncLatest = useCallback(
     async (options?: { force?: boolean; silent?: boolean }) => {
@@ -246,12 +260,18 @@ export default function App() {
         readStorage("localStorage", STORAGE_KEY);
       if (!id || !auth?.authenticated || commandInFlight.current) return;
       const sequence = requestSequence.current;
+      const requestedState = stateRef.current;
+      const requestedNotice = noticeRef.current;
+      const superseded = () => sequence !== requestSequence.current ||
+        stateRef.current !== requestedState || noticeRef.current !== requestedNotice;
       const force = Boolean(options?.force);
       const silent = Boolean(options?.silent);
       try {
         const incoming = await api.load(id);
-        if (sequence !== requestSequence.current || stateRef.current?.workspace_id !== id) return;
-        const current = stateRef.current;
+        if (superseded() || incoming.workspace_id !== id) return;
+        const current = requestedState;
+        if (current && incoming.context.state_version < current.context.state_version) return;
+        if (requestedNotice?.refreshOnSync && incoming.context_ref.context_hash === current?.context_ref.context_hash) return;
         const recKey = (snap: WorkspaceSnapshot) =>
           snap.recommendations
             .map((r) => `${r.recommendation_id}:${r.lifecycle}:${r.coach_response}:${r.latest_response_id ?? ""}`)
@@ -259,7 +279,6 @@ export default function App() {
         if (
           force ||
           !current ||
-          incoming.workspace_id !== current.workspace_id ||
           incoming.context.state_version > current.context.state_version ||
           incoming.context_ref.context_hash !== current.context_ref.context_hash ||
           recKey(incoming) !== recKey(current)
@@ -268,11 +287,11 @@ export default function App() {
         } else {
           markVerifiedNow();
         }
-        if (force || noticeRef.current?.offline) {
+        if (force || requestedNotice?.offline || requestedNotice?.refreshOnSync) {
           setNotice(null);
         }
       } catch (error) {
-        if (sequence !== requestSequence.current || stateRef.current?.workspace_id !== id) return;
+        if (superseded()) return;
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
           report(error);
         } else if (!silent) {
@@ -280,7 +299,7 @@ export default function App() {
         }
       }
     },
-    [auth?.authenticated, accept, markVerifiedNow, report],
+    [auth?.authenticated, accept, markVerifiedNow, report, setNotice],
   );
 
   useEffect(() => {
@@ -318,7 +337,7 @@ export default function App() {
       timer = window.setInterval(() => {
         if (
           document.visibilityState === "visible" &&
-          !noticeRef.current?.stale &&
+          (!noticeRef.current?.stale || noticeRef.current.refreshOnSync) &&
           !busyRef.current &&
           !commandInFlight.current
         ) {
@@ -333,7 +352,7 @@ export default function App() {
       document.removeEventListener("visibilitychange", handleVisibility);
       if (timer !== null) window.clearInterval(timer);
     };
-  }, [auth?.authenticated, auth?.auth_mode, state?.workspace_id, syncLatest]);
+  }, [auth?.authenticated, auth?.auth_mode, state?.workspace_id, syncLatest, setNotice]);
 
   async function handleSignIn(token: SignIn) {
     setAuthBusy(true);
@@ -384,11 +403,11 @@ export default function App() {
     writeStorage("sessionStorage", PENDING_CREATE_KEY, JSON.stringify(body));
     const sequence = ++requestSequence.current;
     setBusy("Creating synthetic series");
-    setNotice(null);
     try {
       const snapshot = await api.create(body);
       if (sequence === requestSequence.current) {
         accept(snapshot);
+        setNotice(null);
         writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
         setPendingCreate(null);
         setView("draft");
@@ -403,21 +422,10 @@ export default function App() {
   }
 
   async function refresh() {
-    const id =
-      stateRef.current?.workspace_id ??
-      readWorkspaceIdFromUrl() ??
-      readStorage("localStorage", STORAGE_KEY);
-    if (!id) return;
     const sequence = ++requestSequence.current;
     setBusy("Refreshing workspace");
     try {
-      const snapshot = await api.load(id);
-      if (sequence === requestSequence.current) {
-        accept(snapshot);
-        setNotice(null);
-      }
-    } catch (error) {
-      if (sequence === requestSequence.current) report(error);
+      await syncLatest({ force: true });
     } finally {
       if (sequence === requestSequence.current) setBusy(null);
     }
@@ -512,15 +520,15 @@ export default function App() {
         <WorkspaceTopbar auth={auth} authBusy={authBusy} busy={busy} state={state}
           needsSignIn={needsSignIn} refresh={refresh} handleSignOut={() => void changeSession()} onSwitchTeam={team => void changeSession(team)}
           canRefresh={Boolean(state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY))}
-          onExport={() => setExportOpen(true)} />
-        {state && !needsSignIn && exportOpen && (
+          onExport={stale ? undefined : () => setExportOpen(true)} />
+        {state && !needsSignIn && !stale && exportOpen && (
           <ExportModal onAuthError={report} key={state.workspace_id} state={state} view={view} close={() => setExportOpen(false)} />
         )}
         <main id="main-content" tabIndex={-1} className="main-content">
           {(view === "playbook" || view === "forge" || view === "signals") && !needsSignIn && !choosingScenario
             ? <div className="page-heading"><h1>{viewTitle(view)}</h1></div>
             : <WorkspaceHeading state={choosingScenario ? null : state} needsSignIn={needsSignIn} view={view}
-            syncUrl={writeWorkspaceIdToUrl} agentInputRef={agentInputRef} openAgent={() => setAgentOpen(true)}
+            syncUrl={writeWorkspaceIdToUrl} agentInputRef={agentInputRef} openAgent={stale ? undefined : () => setAgentOpen(true)}
             contextOpen={contextOpen} setContextOpen={setContextOpen} />}
           {notice && !needsSignIn && (
             <div
@@ -596,7 +604,7 @@ export default function App() {
               <Button variant="ghost" onClick={() => {
                 writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
                 setPendingCreate(null);
-                setNotice(null);
+                if (!state || !noticeRef.current?.stale) setNotice(null);
                 setChoosingScenario(true);
               }}>Start a different series</Button>
             </section>
@@ -623,17 +631,17 @@ export default function App() {
                     accept(snapshot);
                     setView("strategy");
                   }} state={state} view={view} setView={setView} auth={auth} busy={actionBusy}
-                    stale={Boolean(notice?.stale)} command={command} completeDraft={completeDraft}
+                    stale={stale} command={command} completeDraft={completeDraft}
                     report={report} choose={() => setChoosingScenario(true)} />
-                  {view !== "research" && view !== "meta" && view !== "playbook" && view !== "forge" && view !== "signals" && (
-                    <StrategicAgentPanel
+                  {!stale && view !== "research" && view !== "meta" && view !== "playbook" && view !== "forge" && view !== "signals" && (
+                    <Suspense fallback={null}><StrategicAgentPanel
                       state={state}
                       activeView={view}
                       expanded={agentOpen}
                       onToggleExpanded={() => setAgentOpen((open) => !open)}
                       inputRef={agentInputRef}
-                      onAuthError={report}
-                    />
+                      onWorkspaceError={report}
+                    /></Suspense>
                   )}
                 </div>
               </div>

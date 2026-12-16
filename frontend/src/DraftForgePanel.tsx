@@ -9,6 +9,7 @@ import { ApiError, draftForgeApi, kbApi, playbookApi } from "./api";
 import { ChampionPortrait } from "./Champion";
 import { Button, words } from "./WorkspaceUi";
 import { ForgeSignals } from "./SoloqScrimsPanel";
+import { HandoffFields, handoffFields, handoffHint } from "./PlaybookHandoff";
 import "./draft-forge.css";
 
 type Role = BlueprintSlot["role"];
@@ -141,15 +142,19 @@ function BlueprintActions({ auth, state, onProposal, write, canWrite, query, res
 }) {
   const [saved, setSaved] = useState<{ key: string; record: Blueprint }>();
   const [message, setMessage] = useState("");
-  const incompatible = state && query.ally_slots?.slice(0, 2).some(pick =>
-    !state.draft.pool.some(c => c.champion_id === pick.champion_id && !c.reasons.some(r => r.startsWith("FEARLESS_"))));
+  const frame = { ...query.opponent_frame, preparation_exclusions: query.unavailable_champions ?? [] };
+  const hint = handoffHint(state, query.ally_slots ?? [], frame);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!result) return;
     const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ?? "save";
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const form = new FormData(event.currentTarget);
+    const options = handoffFields(form);
+    form.delete("pick_order");
+    form.delete("reserve_pick");
+    const data = Object.fromEntries(form);
     const fields = { ...data, ally_slots: query.ally_slots, league_cohort: query.league,
-      from_patch: result.horizon.effective_from_patch, opponent_frame: query.opponent_frame,
+      from_patch: result.horizon.effective_from_patch, opponent_frame: frame,
       patch_id: result.horizon.to_patch ?? result.locked.find(c => c.structural_profile)?.structural_profile?.patch_id
         ?? state?.context.patch_id ?? result.horizon.effective_from_patch ?? "unversioned",
       structural_passport: result.structural_passport, scope: "PERSONAL" };
@@ -172,7 +177,7 @@ function BlueprintActions({ auth, state, onProposal, write, canWrite, query, res
       }
       if (action === "send" && state && onProposal) {
         const sent = await api.save("/" + record.blueprint_id + "/send-to-workspace", {
-          expected_version: record.version, workspace_id: state.workspace_id,
+          ...options, expected_version: record.version, workspace_id: state.workspace_id,
           expected_state_version: state.context.state_version, context_ref: state.context_ref,
         }, signal);
         if (!signal.aborted && "workspace" in sent) onProposal(sent.workspace);
@@ -189,11 +194,10 @@ function BlueprintActions({ auth, state, onProposal, write, canWrite, query, res
     <button className="button button-secondary" value="save" disabled={!result}>Save to Personal Sandbox</button>
     <button className="button button-secondary" value="publish" disabled={!result || !canWrite}>Publish to Team Playbook</button>
     {!canWrite && <p>Coach/Analyst authority required for team actions.</p>}
-    <p>{state ? "Picks #1 and #2 become required and flexible. Send proposes a plan for coach review."
-      : "Open a series to propose a plan."}</p>
-    {incompatible && <p className="forge-gap">Choose two opening picks from the series pool before sending.</p>}
+    <p>{hint || "Send shares the full preparation with your team for review. Two picks compare alternatives. Three or more stay together. No automatic lock or activation."}</p>
+    {state && !hint && <HandoffFields state={state} slots={query.ally_slots ?? []} frame={frame} />}
     <button className="button button-primary" value="send"
-      disabled={!state || !canWrite || !result || incompatible || result.locked.length < 2}>Send to Series Workspace</button>
+      disabled={!state || !canWrite || !result || Boolean(hint)}>Send to Series Workspace</button>
     {message && <p role="status">{message}</p>}
   </form>;
 }

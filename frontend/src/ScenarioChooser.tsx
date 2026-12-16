@@ -137,6 +137,7 @@ export function Welcome({
           <label className="planning-field">Rehearsal scenario
             <select value={fixtureId} onChange={event => setFixtureId(event.target.value)} disabled={busy || !canCreate}>
               <option value="connected-two-map-v1">Original two-map rehearsal</option>
+              <option value="rehearsal-bo3-visible">Best of 3 · Team timer control</option>
               <optgroup label="First Selection · Best of 3">
                 <option value="rehearsal-first-selection-bo3">First Selection · Red picks first</option>
                 <option value="rehearsal-first-selection-unresolved">First Selection · Draft priority unknown</option>

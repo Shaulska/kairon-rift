@@ -1,0 +1,86 @@
+.kr-handoff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bento-gap-dense);
+  padding: 20px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.kr-handoff header, .kr-brief-status, .kr-brief-nav, .kr-brief-evidence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kr-handoff header { justify-content: space-between; }
+.kr-handoff h2 { margin-top: 6px; font-size: 20px; }
+.kr-brief-status .badge { border: 1px solid var(--border-strong); }
+.kr-brief-status .badge-neutral { background: var(--semantic-neutral-soft); color: var(--ink-secondary); }
+.kr-brief-evidence { font: 500 12px/1.4 var(--font-ui); color: var(--ink-secondary); }
+.kr-brief-evidence span:not(:first-child) { border-inline-start: 1px solid var(--border-strong); padding-inline-start: 8px; }
+.kr-brief-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--bento-gap);
+  padding: 16px 0;
+  border-block: 1px solid var(--border-glass);
+}
+.kr-brief-grid > div:not(:first-child) { border-inline-start: 1px solid var(--border-strong); padding-inline-start: var(--bento-gap); }
+.kr-brief-grid dt { font: 600 13px/1.25 var(--font-ui); color: var(--ink-secondary); }
+.kr-brief-grid dd { margin-top: 5px; font: 500 14px/1.5 var(--font-ui); }
+.kr-brief-next { font-weight: 600; }
+.kr-brief-current { color: var(--ink-secondary); }
+.kr-brief-nav a { text-decoration: none; }
+.review-panel .review-result { margin-block: 12px; border-radius: var(--radius-panel); background: var(--scoreboard-bg); }
+.review-panel .review-score { margin-inline-start: auto; }
+.review-panel .result-mark { color: var(--ro-color-success); }
+.review-panel .review-summary { color: var(--ink-secondary); }
+.review-panel .review-metrics { padding: 12px; border-radius: var(--radius-panel); background: var(--z0-surface-opaque); }
+.review-panel .review-metrics > div { border: none; }
+.review-panel .review-metrics strong { font-variant-numeric: tabular-nums; }
+.review-panel .review-metrics .metric-text { font-size: 18px; }
+.review-panel .review-next {
+  flex-wrap: wrap;
+  background: var(--z0-surface-opaque);
+  padding: 16px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-glass);
+}
+.review-panel .review-next > div { flex: 1 1 18rem; }
+.review-panel .review-next .role-action-group { justify-items: stretch; }
+.review-panel .review-next .planning-field small { color: var(--ink-secondary); font-weight: 400; }
+.kr-skip-change { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 600; }
+.kr-skip-change input { flex: none; width: 18px; height: 18px; accent-color: var(--ro-interactive); }
+#review-adjustments, #draft-handoff, #review-adaptation, #monitor-recorded-marks, .pm-mark-card { scroll-margin-block-start: 116px; }
+.pm-adapt-panel .pm-header h4 { font-size: 16px; margin: 6px 0; }
+.pm-evidence-preview { padding: 12px; border-inline-start: 3px solid var(--accent-cyan); }
+.pm-evidence-preview h4 { margin: 0 0 6px; }
+.pm-evidence-preview p + p { margin-block-start: 8px; }
+.pm-inspection-note { font-size: 13px; color: var(--ink-secondary); }
+.pm-manual-summary { display: grid; gap: 6px; }
+.pm-manual-summary p { margin: 0; }
+.review-panel .history-champions {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding-block: 8px;
+}
+.kr-confirmed-rail { border-block-start: 1px solid var(--border-glass); margin-top: 10px; padding-top: 8px; }
+.kr-confirmed-rail h4 { margin: 0; font-size: 13px; }
+.kr-confirmed-rail .champ-slot-compact > :first-child { flex-basis: 36px; width: 36px; }
+.review-panel .kr-confirmed-rail .champ-slot-copy small { display: none; }
+.pm-panel .pm-subsection summary { min-height: 44px; color: var(--ro-interactive); font-weight: 600; padding-block: 12px; }
+@media (max-width: 1000px) {
+  .review-panel .history-champions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); }
+  .kr-brief-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .kr-brief-grid > div:not(:first-child) { border: none; padding: 0; }
+}
+@media (max-width: 520px) {
+  .kr-handoff { padding: 14px; }
+  .kr-handoff h2 { font-size: 18px; }
+  .kr-brief-nav a { width: 100%; }
+  .review-panel .review-result { padding: 10px; }
+  .review-panel .review-result .result-mark { display: none; }
+  .review-panel .review-metrics { gap: 4px; }
+  .review-panel .review-metrics > div { padding-block: 6px; }
+}

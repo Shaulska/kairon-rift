@@ -1,5 +1,6 @@
 /** WF-105 · synthetic PostgreSQL workspace, local browser only. Run after the frontend build. */
 import assert from 'node:assert/strict';
+import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -33,24 +34,11 @@ async function visual(page, screen) {
     for (const width of [1440, 1280, 1024, 768, 720, 360]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(() => document.fonts.ready);
-      const result = await page.evaluate(() => {
-        function luminance(value) {
-          const [r,g,b] = value.match(/\d+/g).map(n => Number(n) / 255)
-            .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
-          return .2126*r + .7152*g + .0722*b;
-        }
-        const ratios = [];
-        for (const el of document.querySelectorAll('.playbook *, .auth-panel *, .staff-pill *, .account-team, .staff-signout')) {
-          if (!el.getClientRects().length || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
-              && !el.matches('input, textarea, select')) continue;
-          let parent = el;
-          while (getComputedStyle(parent).backgroundColor === 'rgba(0, 0, 0, 0)') parent = parent.parentElement;
-          const fg = luminance(getComputedStyle(el).color);
-          const bg = luminance(getComputedStyle(parent).backgroundColor);
-          ratios.push([(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05), el.tagName, el.className]);
-        }
-        return { overflow: document.documentElement.scrollWidth - innerWidth, min: ratios.sort((a,b) => a[0]-b[0])[0] };
-      });
+      const result = {
+        overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        min: await page.evaluate(minimumTextContrast,
+          '.playbook *, .auth-panel *, .staff-pill *, .account-team, .staff-signout'),
+      };
       const label = [screen, theme, width].join('-');
       if ([1440,720,360].includes(width)) await page.screenshot({ path: path.join(artifacts, label+'.png'), fullPage: true });
       assert.ok(result.overflow <= 1 && result.min[0] >= 4.5, label + ' ' + JSON.stringify(result));

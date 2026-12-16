@@ -1,5 +1,6 @@
 /** PA42. Synthetic local store and PostgreSQL. No external browser requests. */
 import assert from 'node:assert/strict';
+import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { randomBytes } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -158,20 +159,16 @@ try {
       ...Array.from(el.querySelectorAll('select, button, article, .kb-line, .kb-pairs, .kb-warning'),
         node => node.scrollWidth - node.clientWidth)));
     assert.equal(overflow, 0, state + ' ' + width + ' overflow');
-    const colors = await kb.locator('h2,h3,p:visible,summary,select,label,button,span:visible,b,strong').evaluateAll(
-      nodes => nodes.filter(el => el.innerText.trim()).map(el => {
-        let parent = el;
-        while (getComputedStyle(parent).backgroundColor === 'rgba(0, 0, 0, 0)') parent = parent.parentElement;
-        return [getComputedStyle(el).color, getComputedStyle(parent).backgroundColor];
-      }));
-    const ratios = colors.map(([color, background]) => contrast(color, background));
-    const minimum = Math.min(...ratios);
-    assert.ok(minimum >= 4.5, 'contrast ' + minimum + ' ' + colors[ratios.indexOf(minimum)]);
+    const measured = await kb.locator('h2,h3,p:visible,summary,select,label,button,span:visible,b,strong').evaluateAll(
+      nodes => nodes.filter(el => el.innerText.trim()).length);
+    const sample = await page.evaluate(minimumTextContrast, 'section[aria-label="Tier-1 Pro Knowledge Base"] *');
+    const minimum = sample[0];
+    assert.ok(minimum >= 4.5, 'contrast ' + JSON.stringify(sample));
     const filename = state + '-' + width + '-' + theme + '.png';
     await page.evaluate(() => window.scrollTo(0, 0));
     const clip = await kb.boundingBox();
     await page.screenshot({ fullPage: true, clip, path: path.join(artifacts, filename) });
-    metrics.push({ filename, overflow, measured: colors.length, minimum });
+    metrics.push({ filename, overflow, measured, minimum });
     console.log('PASS', filename, overflow, 'px overflow, minimum contrast', minimum.toFixed(2));
   }
   for (const width of [1440, 1280, 1024, 768, 720, 360]) {

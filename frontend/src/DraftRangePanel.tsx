@@ -3,7 +3,7 @@ import type { DraftRangeResponse, FlexPickMarginal } from "../../contracts/gener
 import type { WorkspaceSnapshot } from "./types";
 import { ChampionPortrait } from "./Champion";
 import { Icon } from "./Icons";
-import { api, ApiError } from "./api";
+import { api, isWorkspaceError, requireCurrentContext, type ApiError } from "./api";
 import "./draft-range.css";
 
 interface DraftRangePanelProps {
@@ -74,15 +74,13 @@ export function DraftRangePanel({
       .draftRange(workspaceId, topK, controller.signal)
       .then((response) => {
         if (!active || controller.signal.aborted) return;
+        requireCurrentContext(contextHash, response.context_hash);
         setData(response);
         setLoading(false);
       })
       .catch((err: unknown) => {
         if (!active || controller.signal.aborted) return;
-        if (
-          err instanceof ApiError &&
-          (err.status === 401 || (err.status === 403 && err.code === "FORBIDDEN_TEAM"))
-        ) {
+        if (isWorkspaceError(err)) {
           onAuthError?.(err);
         }
         setData(null);

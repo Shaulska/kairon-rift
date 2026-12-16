@@ -9,10 +9,26 @@
   justify-content: center;
   overflow: hidden;
   gap: 4px;
-  border-radius: var(--ro-radius-badge);
-  background: var(--ro-background);
+  border-radius: var(--radius-slot);
+  background-color: var(--slot-bg);
+  box-shadow: var(--shadow-inset);
+  border: 1px solid var(--border-glass);
   color: var(--ro-text-muted);
   text-align: center;
+}
+.champ-slot-vacancy::before,
+.champ-slot-vacancy::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.champ-slot-vacancy::before {
+  inset: 50% 8% auto;
+  border-top: 1px dashed var(--slot-crosshair);
+}
+.champ-slot-vacancy::after {
+  inset: 8% auto 8% 50%;
+  border-inline-start: 1px dashed var(--slot-crosshair);
 }
 .champ-portrait img {
   position: absolute;
@@ -64,7 +80,10 @@
   width: 28px;
 }
 .champ-slot-open .champ-slot-vacancy {
-  border: 1px dashed var(--ro-border);
+  border-radius: var(--radius-slot);
+  border: 1px dashed var(--border-strong);
+  background-color: var(--slot-bg);
+  box-shadow: var(--shadow-inset);
 }
 .champ-slot-open strong {
   font-weight: 400;

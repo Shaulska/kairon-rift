@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { WorkspaceExportRequest, WorkspaceExportResponse } from "../../contracts/generated/http";
-import { api, ApiError } from "./api";
+import { api, ApiError, isWorkspaceError, requireCurrentContext } from "./api";
 import type { WorkspaceSnapshot } from "./types";
 import type { View } from "./WorkspaceSidebar";
 import { Button } from "./WorkspaceUi";
@@ -65,10 +65,11 @@ export function ExportModal({ state, view, close, onAuthError }: {
         as_of_seconds: monitor && cutoff ? Number(cutoff) : null,
         include_correction: monitor && correction,
       }, controller.signal);
-      if (!controller.signal.aborted) setResult(brief);
+      if (controller.signal.aborted) return;
+      requireCurrentContext(state.context_ref.context_hash, brief.context_hash);
+      setResult(brief);
     } catch (reason) {
-      if (!controller.signal.aborted && reason instanceof ApiError &&
-          (reason.status === 401 || (reason.status === 403 && reason.code === "FORBIDDEN_TEAM"))) {
+      if (!controller.signal.aborted && isWorkspaceError(reason)) {
         onAuthError(reason);
         return;
       }
@@ -111,6 +112,7 @@ export function ExportModal({ state, view, close, onAuthError }: {
       </div>
       <p id="brief-policy">Team visibility only. Observer telemetry stays redacted. Check coach notes before sharing.</p>
       <label><input type="checkbox" checked={monitor} onChange={e => setMonitor(e.target.checked)} /> Include monitor</label>
+      {monitor && cutoff && <p>Inspection only. Current advice and later responses are omitted.</p>}
       {monitor && <div className="brief-options">
         <label>Monitor cutoff (seconds)
           <input className="brief-control" type="number" min="0" step="1" placeholder="Current cursor"

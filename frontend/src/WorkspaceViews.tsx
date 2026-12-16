@@ -4,6 +4,7 @@ import { SoloqScrimsPanel } from "./SoloqScrimsPanel";
 import { DraftForgePanel } from "./DraftForgePanel";
 import { PlaybookPanel } from "./PlaybookPanel";
 import { DraftWorkspace } from "./DraftWorkspace";
+import { SeriesRosterPanel } from "./SeriesRosterPanel";
 import { PlanAssessment, PlanRevisionComparison } from "./PlanAssessment";
 import { SeriesPlanning } from "./SeriesPlanning";
 import { ScoutingPanel } from "./ScoutingPanel";
@@ -66,6 +67,13 @@ export function WorkspaceViews({
         {state.carried_adaptation && (
           <CarriedAdaptationBanner adaptation={state.carried_adaptation} />
         )}
+        <SeriesRosterPanel
+          key={state.draft.draft_id + ":" + (state.roster?.lineups.at(-1)?.confirmed_at ?? "new")}
+          state={state} disabled={disabled} canConfirm={canLockDraft}
+          save={fields => void command("Confirming team lineup",
+            `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/lineup`,
+            { game_no: state.series.game_no, ...fields })}
+        />
         <DraftWorkspace
           key={state.draft.draft_id}
           state={state}
@@ -130,11 +138,13 @@ export function WorkspaceViews({
             disabled={disabled}
             canActivate={canActivatePlan}
             onActivate={() => {
+              const recordOnly = state.readiness?.status === "POOL_CONFLICT" || Boolean(state.readiness?.stale);
               if (state.plan)
                 void command(
-                  "Activating coach plan",
+                  recordOnly ? "Recording draft without approval" : "Activating coach plan",
                   `/v1/plans/${encodeURIComponent(state.plan.plan_id)}/activate`,
                   {
+                    record_only: recordOnly,
                     expected_plan_version: state.plan.plan_version,
                     selected_revision: state.plan.plan_version,
                     originating_context_hash:
@@ -196,6 +206,7 @@ export function WorkspaceViews({
     {view === "replay" && (
       <ReplayPanel
         state={state}
+        stale={stale}
         disabled={disabled}
         canControlReplay={canControlReplay}
         canRespond={canRespond}

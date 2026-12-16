@@ -1,5 +1,6 @@
 /** PA43. Synthetic local store and PostgreSQL. No external browser requests. */
 import assert from 'node:assert/strict';
+import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { randomBytes } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -96,25 +97,23 @@ try {
         if (await page.locator('html').getAttribute('data-theme') !== theme) await button('Dark theme').click();
         await page.evaluate(() => document.fonts.ready);
         await page.evaluate(() => window.scrollTo(0, 0));
-        const { overflow, colors } = await root.evaluate(el => {
+        const { overflow, measured } = await root.evaluate(el => {
           const nodes = [el, ...el.querySelectorAll('*')].filter(n => n.getClientRects().length && n.clientWidth);
           const overflow = Math.max(document.documentElement.scrollWidth-innerWidth,
             ...nodes.map(n => n.scrollWidth-n.clientWidth));
-          const colors = nodes.filter(n => n.matches('input,button,textarea,select') ||
-            [...n.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.textContent.trim())).map(n => {
-              let bg = n;
-              while (getComputedStyle(bg).backgroundColor === 'rgba(0, 0, 0, 0)') bg = bg.parentElement;
-              return [getComputedStyle(n).color, getComputedStyle(bg).backgroundColor, n.tagName, n.className];
-            });
-          return { overflow, colors };
+          const measured = nodes.filter(n => n.matches('input,button,textarea,select') ||
+            [...n.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.textContent.trim())).length;
+          return { overflow, measured };
         });
+        const selector = root === panel ? '.signals, .signals *' : '.forge, .forge *';
+        const sample = await page.evaluate(minimumTextContrast, selector);
+        const minimum = sample[0];
         const filename = [state,width,theme,zoom].join('-') + '.png';
-        const minimum = Math.min(...colors.map(pair => contrast(...pair)));
         await page.screenshot({ fullPage: true, path: path.join(artifacts, filename) });
         console.log(filename, 'overflow', overflow, 'contrast', minimum.toFixed(2));
         assert.equal(overflow, 0);
-        assert.ok(minimum >= 4.5, JSON.stringify(colors.filter(pair => contrast(...pair) < 4.5)));
-        metrics.push({ filename, overflow, measured: colors.length, minimum, zoom });
+        assert.ok(minimum >= 4.5, JSON.stringify(sample));
+        metrics.push({ filename, overflow, measured, minimum, zoom });
       }
     }
     await page.evaluate(() => { document.documentElement.style.zoom = ''; });

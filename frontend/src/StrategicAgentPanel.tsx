@@ -4,7 +4,7 @@ import type {
   AgentAnswerResponse,
   AgentAskRequest,
 } from "../../contracts/generated/http";
-import { api, ApiError } from "./api";
+import { api, ApiError, isWorkspaceError, requireCurrentContext } from "./api";
 import type { WorkspaceSnapshot } from "./types";
 import "./strategic-agent.css";
 
@@ -151,17 +151,17 @@ export default function StrategicAgentPanel({
   expanded,
   onToggleExpanded,
   inputRef,
-  onAuthError,
+  onWorkspaceError,
 }: {
   state: WorkspaceSnapshot;
   activeView: StageView;
   expanded: boolean;
   onToggleExpanded: () => void;
   inputRef?: RefObject<HTMLInputElement | null>;
-  onAuthError?: (error: unknown) => void;
+  onWorkspaceError: (error: unknown) => void;
 }) {
   const [question, setQuestion] = useState("");
-  const [perspectiveKind, setPerspectiveKind] = useState<"OBSERVER" | "TEAM">("OBSERVER");
+  const [perspectiveKind, setPerspectiveKind] = useState<"OBSERVER" | "TEAM">("TEAM");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<{ message: string; hint?: string | null; stale?: boolean } | null>(null);
   const [answer, setAnswer] = useState<AgentAnswerResponse | null>(null);
@@ -171,7 +171,11 @@ export default function StrategicAgentPanel({
 
   const abortRef = useRef<AbortController | null>(null);
   const lastWorkspaceIdRef = useRef<string>(state.workspace_id);
-  const answerPerspectiveRef = useRef<"OBSERVER" | "TEAM">("OBSERVER");
+
+  // Observer inspection is scoped to the current replay view.
+  useEffect(() => {
+    setPerspectiveKind("TEAM");
+  }, [activeView, state.workspace_id, state.context.map_id]);
 
   useEffect(() => {
     if (lastWorkspaceIdRef.current !== state.workspace_id) {
@@ -186,15 +190,13 @@ export default function StrategicAgentPanel({
   }, [state.workspace_id]);
 
   useEffect(() => {
-    if (perspectiveKind === "TEAM") {
-      abortRef.current?.abort();
-      abortRef.current = null;
-      setLoading(false);
-      if (answerPerspectiveRef.current !== "TEAM") {
-        setAnswer(null);
-      }
-    }
-  }, [perspectiveKind]);
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+    setAnswer(null);
+    setLastRequest(null);
+    setError(null);
+  }, [perspectiveKind, activeView]);
 
   useEffect(() => {
     return () => {
@@ -218,16 +220,14 @@ export default function StrategicAgentPanel({
     try {
       const response = await api.askAgent(state, payload, controller.signal);
       if (!controller.signal.aborted) {
-        answerPerspectiveRef.current = payload.perspective?.kind === "TEAM" ? "TEAM" : "OBSERVER";
+        requireCurrentContext(state.context_ref.context_hash, response.context_ref.context_hash);
         setAnswer(response);
       }
     } catch (err) {
       if (controller.signal.aborted) return;
-      if (
-        err instanceof ApiError &&
-        (err.status === 401 || (err.status === 403 && err.code === "FORBIDDEN_TEAM"))
-      ) {
-        onAuthError?.(err);
+      if (isWorkspaceError(err)) {
+        onWorkspaceError(err);
+        return;
       }
       if (err instanceof ApiError) {
         setError({
@@ -420,7 +420,7 @@ export default function StrategicAgentPanel({
             </div>
           )}
 
-          {answer && badge && (
+          {!isStaleAnswer && answer && badge && (
             <article
               className={`sa-answer-card ${
                 answer.status === "ANSWERED" ? "status-answered" : "status-abstain"

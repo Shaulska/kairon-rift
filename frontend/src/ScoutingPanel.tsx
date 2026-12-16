@@ -98,7 +98,7 @@ function FindingAttachCard({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleaned = assumption.trim();
-    if (!cleaned) return;
+    if (disabled || !canAttach || !cleaned) return;
     onAttach({
       finding_id: finding.finding_id,
       team_id: profile.team_id,
@@ -189,9 +189,9 @@ export function ScoutingPanel({
 }) {
   const [teamsData, setTeamsData] = useState<ScoutingTeamsResponse | null>(null);
   const [teamsError, setTeamsError] = useState<string | null>(null);
-  const [defaultAsOf, setDefaultAsOf] = useState<string>("");
+  const defaultAsOf = state.context.history_cutoff;
   const [teamId, setTeamId] = useState<string>("");
-  const [asOfDate, setAsOfDate] = useState<string>("");
+  const [asOfDate, setAsOfDate] = useState<string>(defaultAsOf.slice(0, 10));
   const [fromPatch, setFromPatch] = useState("");
   const [patch, setPatch] = useState<string>("");
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -202,35 +202,8 @@ export function ScoutingPanel({
 
   const opponentTeamId = state.series.teams[1]?.team_id ?? "";
 
-  // Discover default_as_of once on mount/retry without surfacing unscoped post-cutoff team counts.
-  useEffect(() => {
-    if (defaultAsOf) return;
-    const controller = new AbortController();
-    setTeamsError(null);
-    api
-      .scoutingTeams(undefined, controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setDefaultAsOf(data.default_as_of);
-        setAsOfDate((current) => current || data.default_as_of.slice(0, 10));
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        if (
-          error instanceof ApiError &&
-          (error.status === 401 || (error.status === 403 && error.code === "FORBIDDEN_TEAM"))
-        ) {
-          onAuthError?.(error);
-        }
-        setTeamsError(
-          error instanceof ApiError
-            ? error.message
-            : "Could not load opponent scouting index.",
-        );
-      });
-    return () => controller.abort();
-  }, [defaultAsOf, reloadNonce, onAuthError]);
-
+  // Start from the series' own cutoff. A later date is an explicit
+  // comparison, not the source's most recent available snapshot by default.
   const effectiveAsOf =
     defaultAsOf && asOfDate === defaultAsOf.slice(0, 10)
       ? defaultAsOf
@@ -240,7 +213,10 @@ export function ScoutingPanel({
 
   // Fetch team counts and available patches strictly scoped to the active as_of cutoff.
   useEffect(() => {
-    if (!effectiveAsOf) return;
+    if (!effectiveAsOf) {
+      setTeamId("");
+      return;
+    }
     const controller = new AbortController();
     setTeamsError(null);
     api
@@ -249,9 +225,7 @@ export function ScoutingPanel({
         if (controller.signal.aborted) return;
         setTeamsData(data);
         const preferred =
-          data.teams.find((t) => t.team_id === opponentTeamId)?.team_id ??
-          data.teams[0]?.team_id ??
-          "";
+          data.teams.find((t) => t.team_id === opponentTeamId)?.team_id ?? "";
         setTeamId((current) =>
           current && data.teams.some((t) => t.team_id === current) ? current : preferred,
         );
@@ -316,7 +290,16 @@ export function ScoutingPanel({
     return () => controller.abort();
   }, [teamId, effectiveAsOf, patch, fromPatch, reloadNonce, onAuthError]);
 
-  const canAttach = canAttachScouting && (state.stage === "DRAFT" || state.stage === "PLAN");
+  const comparisonOnly = profile && (
+    profile.team_id !== opponentTeamId || profile.source_mode !== "SYNTHETIC_FIXTURE" ||
+    Date.parse(profile.as_of) > Date.parse(defaultAsOf) ||
+    profile.regime.crosses_regime_reset_boundary
+  );
+  const canAttach = Boolean(
+    profile && !comparisonOnly && canAttachScouting && !loadingProfile &&
+    profile.team_id === teamId && profile.as_of === effectiveAsOf &&
+    (state.stage === "DRAFT" || state.stage === "PLAN")
+  );
   const attachedFindings = state.attached_scouting_findings ?? [];
 
   if (teamsError) {
@@ -386,6 +369,9 @@ export function ScoutingPanel({
               setFromPatch("");
             }}
           >
+            {!teamId && teamsData.teams.length > 0 && (
+              <option value="">Opponent unavailable · select a comparison</option>
+            )}
             {teamsData.teams.length === 0 ? (
               <option value="">No teams before cutoff</option>
             ) : (
@@ -463,6 +449,13 @@ export function ScoutingPanel({
 
       {profile && (
         <>
+          {comparisonOnly && (
+            <div className="scouting-caveat" role="status">
+              <strong>Comparison only.</strong> Plan assumptions require the current series opponent
+              {" "}({state.series.teams[1]?.name}), a matching source and active patch era, and
+              evidence available by {defaultAsOf}.
+            </div>
+          )}
           {profile.regime.warnings.length > 0 && (
             <div className="scouting-caveat regime-warning" role="status">
               {profile.regime.crosses_regime_reset_boundary ? (
@@ -654,8 +647,13 @@ export function ScoutingPanel({
               </p>
               {!canAttach && (
                 <div className="scouting-caveat">
-                  Current workspace stage is {state.stage}. Confirmed replay/review history cannot be
-                  mutated; advance to the next map draft or plan to attach new assumptions.
+                  {comparisonOnly
+                    ? "Comparison evidence cannot be attached to this plan."
+                    : !canAttachScouting
+                      ? "Only a coach or analyst can attach evidence."
+                      : state.stage !== "DRAFT" && state.stage !== "PLAN"
+                        ? "Confirmed history is read-only. Attach evidence during draft or plan preparation."
+                        : "Wait for the selected profile to load."}
                 </div>
               )}
               {profile.decision_findings.length === 0 ? (

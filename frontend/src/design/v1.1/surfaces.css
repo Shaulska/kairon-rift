@@ -1,0 +1,337 @@
+/* ==========================================================================
+   KAIRON RIFT — SURFACES & CALIBRATED WORKSPACE CHROME (v1.1)
+   ========================================================================== */
+
+body::before { content: ""; }
+.kairon-canvas-bg, body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--bg-canvas-edge);
+  background-image:
+    linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px),
+    radial-gradient(ellipse 85% 65% at 50% 14%, var(--bg-canvas-center), var(--bg-canvas-edge));
+  background-size:
+    var(--bg-grid-size) var(--bg-grid-size),
+    var(--bg-grid-size) var(--bg-grid-size),
+    100% 100%;
+}
+
+/* Z0 · Opaque Data & Isolation Surface */
+.kr-surface-z0 {
+  background: var(--z0-surface-opaque);
+  border: 1px solid var(--border-glass);
+  border-top-color: var(--border-specular-top);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-z1);
+}
+
+.kr-canvas-dotgrid {
+  background-color: var(--z0-dotgrid-bg);
+  background-image: radial-gradient(var(--z0-dotgrid-color) 1.25px, transparent 1.25px);
+  background-size: var(--dotgrid-size) var(--dotgrid-size);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-panel);
+}
+
+/* Z1 · Quiet Bento Glass */
+.kr-card-z1 {
+  background: var(--z1-glass-bg);
+  backdrop-filter: blur(var(--z1-glass-blur));
+  -webkit-backdrop-filter: blur(var(--z1-glass-blur));
+  border: 1px solid var(--border-glass);
+  border-top-color: var(--border-specular-top);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-z1);
+  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+/* Z2 · Liquid Glass Focal (Topbar + Primary Hero) */
+.kr-liquid-z2 {
+  background: var(--z2-liquid-bg);
+  backdrop-filter: blur(var(--z2-liquid-blur)) saturate(135%);
+  -webkit-backdrop-filter: blur(var(--z2-liquid-blur)) saturate(135%);
+  border: 1px solid var(--z2-liquid-rim);
+  border-top-color: var(--border-specular-top);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-z2);
+  transition: transform var(--dur-med) var(--ease-spatial), box-shadow var(--dur-med) ease;
+}
+
+.kr-liquid-z2--lift:hover {
+  transform: translateY(-2px);
+}
+
+/* Floating Hero Scoreboard */
+.kr-scoreboard-banner {
+  position: relative;
+  padding: 26px 24px;
+  border-radius: 14px;
+  background: var(--scoreboard-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 44px;
+  overflow: hidden;
+}
+
+.kr-scoreboard-banner::before,
+.kr-scoreboard-banner::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--scoreboard-hairline);
+  pointer-events: none;
+}
+
+.kr-scoreboard-banner::before { top: 0; }
+.kr-scoreboard-banner::after  { bottom: 0; }
+
+/* Tactile Stopwatch Dial (Replay & Review) */
+.pm-dial-line {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.pm-dial-line .pm-clock-grid {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.kr-dial-outer {
+  border-radius: 50%;
+  background: var(--dial-outer-bg);
+  border: 1px solid var(--dial-outer-border);
+  box-shadow: var(--dial-outer-shadow);
+}
+
+.pm-dial-line .kr-dial-outer {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 148px;
+  height: 148px;
+  position: relative;
+  margin: 6px auto;
+  padding: 9px;
+}
+
+.kr-dial-groove {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--dial-groove-bg);
+  box-shadow: var(--dial-groove-shadow);
+  display: grid;
+  place-items: center;
+}
+
+.kr-dial-groove svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.kr-dial-core {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  background: var(--dial-core-bg);
+  box-shadow: var(--dial-core-shadow);
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+.kr-dial-core small {
+  display: block;
+  font: 500 10px/1.2 var(--font-mono);
+  color: var(--ink-secondary);
+}
+
+.kr-dial-core strong {
+  margin-block: 2px;
+}
+
+.kr-dial-countdown {
+  font-family: var(--font-ui);
+  font-size: 33px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  color: var(--dial-time-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.kr-delta-pill--neutral {
+  background: var(--semantic-neutral-soft);
+  color: var(--semantic-neutral);
+}
+
+/* Workspace Typography, Chrome & Depth Assignment (v1.1) */
+h1, h2 { font-weight: 600; }
+h1 { line-height: 1.15; }
+h2, h3 { letter-spacing: -0.02em; line-height: 1.25; }
+
+.brand { text-decoration: none; }
+.oracle-brand { color: var(--ink-primary); }
+.oracle-brand .brand-mark { width: 32px; height: 32px; display: block; flex: none; }
+.brand-name { font-size: 15px; }
+
+.topbar {
+  border: 1px solid var(--z2-liquid-rim);
+  border-top-color: var(--border-specular-top);
+  border-radius: var(--radius-card);
+  margin: 12px 24px 0;
+  padding: 6px 16px;
+  background: var(--z2-liquid-bg);
+  backdrop-filter: blur(var(--z2-liquid-blur)) saturate(135%);
+  -webkit-backdrop-filter: blur(var(--z2-liquid-blur)) saturate(135%);
+  box-shadow: var(--shadow-z2);
+}
+
+.sidebar { background: var(--z0-surface-opaque); }
+.sidebar .nav-item:not(:hover, .is-active) { background: transparent; }
+
+.nav-item, .button, .context-button, .staff-signout, .theme-toggle {
+  font: 600 13px/1.2 var(--font-ui);
+  letter-spacing: -0.005em;
+}
+.nav-item { overflow-wrap: anywhere; }
+
+.theme-toggle {
+  box-shadow: var(--shadow-inset);
+  border-radius: var(--radius-pill);
+  background: var(--z0-inset);
+}
+
+.main-content { max-width: 1480px; gap: var(--bento-gap); }
+.main-content:has(.forge, .dw-board, .scouting-panel) { max-width: 1680px; }
+
+:where(.workspace-primary, .main-content, .forge-column) > .panel:not(.pm-panel) {
+  background: var(--z1-glass-bg);
+  backdrop-filter: blur(var(--z1-glass-blur));
+  -webkit-backdrop-filter: blur(var(--z1-glass-blur));
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-glass);
+  border-top-color: var(--border-specular-top);
+  box-shadow: var(--shadow-z1);
+}
+
+.series-strip {
+  background: var(--z0-surface-opaque);
+  border-radius: var(--radius-panel);
+  padding: 6px 16px;
+}
+
+.matchup {
+  padding: 3px 10px;
+  min-width: 0;
+  background:
+    var(--scoreboard-hairline) top / 100% 1px no-repeat,
+    var(--scoreboard-hairline) bottom / 100% 1px no-repeat,
+    var(--scoreboard-bg);
+}
+
+.series-score, .review-score {
+  font: 700 32px/1.15 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+.series-score strong { font-weight: inherit; }
+.team-name { overflow-wrap: anywhere; }
+
+.section-kicker, .sidebar-section-label, .clock-label, .pm-mono, .pm-table td {
+  font: 500 11px/1.45 var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.replay-clock strong {
+  font: 700 33px/1.05 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+/* Z0 Opaque Data Tables & Evidence Panels */
+.pm-table-scroll, .pm-window-card, .pm-marks-list, .pm-panel, .pm-mark-card,
+.decision-ledger, .sa-provenance, .planning-panel table, .scouting-panel table {
+  background: var(--z0-surface-opaque);
+}
+
+.brief-dialog {
+  background: var(--z3-overlay-bg);
+  box-shadow: var(--shadow-z3);
+}
+.brief-dialog::backdrop {
+  background: var(--z3-backdrop);
+}
+
+.pm-panel, .pm-panel :is(article, div, section, label, select, input, summary, details),
+.review-panel :is(div, section, article, label, select, input, details), .review-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pm-panel { grid-template-columns: minmax(0, 1fr); }
+.pm-marks-list, .pm-window-card, .pm-subsection, .pm-adapt-panel, .pm-diff-list, .pm-diff-card,
+.pm-decision-item, .pm-mark-card, .pm-detail-box {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pm-table-scroll { max-width: 100%; }
+.pm-clock-cell strong, .pm-table td { font-variant-numeric: tabular-nums; }
+.pm-adapt-form input::placeholder, .app-shell input::placeholder, .app-shell textarea::placeholder {
+  color: var(--ro-text-secondary);
+  opacity: 1;
+}
+.pm-panel .pm-pill, .pm-carried-banner { max-width: 100%; border-color: var(--border-strong); }
+.pm-panel .pm-diff-before { background: var(--semantic-neutral-soft); color: var(--ink-secondary); }
+.pm-panel .pm-diff-after { background: var(--accent-cyan-soft); color: var(--ink-primary); }
+.pm-panel .pm-adapt-field { overflow-wrap: anywhere; }
+.pm-panel .pm-actions-row > button { max-width: 100%; white-space: normal; }
+.topbar-tools, .staff-pill, .brief-control, .main-content :is(input, select) { min-width: 0; }
+.topbar-tools, .staff-pill, .brief-control { max-width: 100%; overflow-wrap: anywhere; }
+
+@media (max-width: 768px) {
+  .topbar { margin: 8px 12px 0; padding-inline: 12px; }
+  .main-content { gap: var(--bento-gap-dense); }
+  .matchup { flex-wrap: wrap; }
+  .pm-preset-btn, .pm-select { min-height: 44px; }
+  .pm-toggle-label { flex-wrap: wrap; }
+}
+
+@media (max-width: 520px) {
+  .topbar { padding-inline: 8px; }
+  .matchup { width: 100%; padding-inline: 0; justify-content: center; }
+  .series-score, .review-score { font-size: 26px; }
+  .series-score { padding: 0; }
+  .matchup .team-crest { display: none; }
+  .team-name { font-size: 14px; }
+  .series-meta { font-size: 12px; }
+  .main-content .panel { padding: 12px; }
+  .page-heading { gap: 12px; }
+  .page-heading h1 { font-size: 26px; }
+  .review-panel .pm-panel { padding-inline: 8px; }
+  .pm-window-card, .pm-mark-card, .pm-adapt-panel, .pm-diff-card, .pm-diff-row { padding: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-liquid-z2--lift:hover { transform: none; }
+}
+
+[data-perf="low-blur"] .kr-liquid-z2--lift:hover { transform: none; }
+
+@media (forced-colors: active) {
+  body::before { background: Canvas; }
+  .oracle-brand { color: CanvasText; }
+  :focus-visible { outline-color: Highlight; }
+}
+
+@media print, (forced-colors: active) {
+  .kr-dial-groove svg { display: none; }
+}

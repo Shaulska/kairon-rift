@@ -98,7 +98,7 @@ async function checkReplayDecision(page, expect, artifacts, readWorkspace, base)
   const decision = page.getByRole('region', { name: 'Current plan decision' });
   for (const [ms, stamp, reason, action] of [
     [540000, '0900', 'Wait for the selected pick', 'Acknowledge check'],
-    [570000, '0930', 'River preparation can start', 'Accept option'],
+    [570000, '0930', 'allied setup evidence support this preparation option', 'Accept option'],
     [650000, '1050', 'Too late to finish', 'Acknowledge check'],
     [660000, '1100', 'River vision lost', 'Acknowledge check'],
   ]) {
@@ -107,7 +107,7 @@ async function checkReplayDecision(page, expect, artifacts, readWorkspace, base)
       await page.setViewportSize({ width, height });
       if (await page.locator('html').getAttribute('data-theme') !== theme) await page.getByRole('button', { name: 'Dark theme' }).click();
       await expect(decision).toContainText(reason);
-      await expect(decision).toContainText('09:50');
+      if (action === 'Accept option') await expect(decision).toContainText('09:50');
       if (ms >= 650000) await expect(decision).toContainText('Trade across the map when entry closes');
       const button = decision.getByRole('button', { name: action, exact: true });
       await button.focus();
@@ -237,12 +237,18 @@ export async function checkSeriesPlanning({ browser, base, expect, artifacts, ch
     await page.goto(base);
     for (const [fixture, expectedScores] of [
       ['connected-two-map-v1', [[1, 0], [2, 0]]],
-      ['rehearsal-bo3-a', [[1, 0], [1, 1], [2, 1]]],
+      ['rehearsal-bo3-visible', [[1, 0], [1, 1], [2, 1]]],
       ['rehearsal-bo5-a', [[1, 0], [1, 1], [2, 1], [2, 2], [3, 2]]],
     ]) {
       if (fixture !== 'connected-two-map-v1') await page.getByRole('button', { name: 'New synthetic series' }).click();
       await page.getByLabel('Rehearsal scenario').selectOption(fixture);
       await page.getByRole('button', { name: 'Create synthetic series' }).click();
+      if (fixture === 'rehearsal-bo3-visible') {
+        await page.locator('.kr-series-roster summary').click();
+        await page.getByRole('button', { name: 'Load fictional six' }).click();
+        await page.getByRole('button', { name: 'Register roster and confirm five' }).click();
+        await expect(page.getByText('Five have available picks')).toBeVisible();
+      }
       if (fixture === 'rehearsal-bo5-a') await enterIntent(page, 'C24', 'C28', 'MANUAL');
       else await enterIntent(page);
       const id = await page.evaluate(() => localStorage.getItem('rift-oracle.workspace.v1'));
@@ -276,7 +282,7 @@ export async function checkSeriesPlanning({ browser, base, expect, artifacts, ch
           await page.getByRole('heading', { name: 'Reserve a later-map fallback' }).scrollIntoViewIfNeeded();
           await page.screenshot({ path: path.join(artifacts, 'series-conditional-bo5.png') });
         }
-        const selectPrimary = game === 1 && fixture === 'rehearsal-bo3-a';
+        const selectPrimary = game === 1 && fixture === 'rehearsal-bo3-visible';
         if (selectPrimary) {
           await expect(branches.first()).toContainText(prior.assessment.patch.change);
           await expect(branches.last()).not.toContainText(prior.assessment.patch.change);
@@ -298,7 +304,8 @@ export async function checkSeriesPlanning({ browser, base, expect, artifacts, ch
         }
         if (game === 1 && fixture === 'connected-two-map-v1') {
           await page.getByRole('button', { name: 'Seek to 09:00' }).click();
-          await expect(page.getByRole('button', { name: 'Accept option' })).toBeVisible();
+          await expect(page.getByRole('button', { name: 'Accept option' })).toHaveCount(0);
+          await expect(page.getByRole('button', { name: 'Acknowledge check' })).toBeVisible();
           await page.getByRole('button', { name: 'Seek to 11:00' }).click();
           await expect(page.getByRole('button', { name: 'Acknowledge check' })).toBeVisible();
           await expect(page.getByRole('button', { name: 'Accept option' })).toHaveCount(0);

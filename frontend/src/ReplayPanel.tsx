@@ -1,3 +1,4 @@
+import { LineupDecision } from "./LineupDecision";
 import { Icon } from "./Icons";
 import type { WorkspaceSnapshot } from "./types";
 import PlanMonitorPanel from "./PlanMonitorPanel";
@@ -5,6 +6,7 @@ import { time, words, Badge, Button, EmptyPanel } from "./WorkspaceUi";
 
 export function ReplayPanel({
   state,
+  stale,
   disabled,
   canControlReplay = true,
   canRespond = true,
@@ -18,6 +20,7 @@ export function ReplayPanel({
   onAuthError,
 }: {
   state: WorkspaceSnapshot;
+  stale: boolean;
   disabled: boolean;
   canControlReplay?: boolean;
   canRespond?: boolean;
@@ -48,7 +51,7 @@ export function ReplayPanel({
   const active = state.stage === "REPLAY";
   const window = state.timing_window;
   const preview = replay.outcome_preview;
-  const relevant = state.recommendations.filter(
+  const relevant = stale ? [] : state.recommendations.filter(
     (recommendation) => recommendation.lifecycle === "ACTIVE",
   );
   const prior = state.recommendations.filter(
@@ -62,25 +65,30 @@ export function ReplayPanel({
             <div className="section-kicker">AS KNOWN THEN</div>
             <h2>Replay timeline</h2>
           </div>
-          <Badge tone={active ? "positive" : "muted"} dot>
-            {active ? "Controlled replay" : "Review snapshot"}
+          <Badge tone={active && !stale ? "positive" : "muted"} dot>
+            {stale ? "Saved replay" : active ? "Controlled replay" : "Review snapshot"}
           </Badge>
         </div>
         <div className="replay-clock">
           <span className="clock-label">MAP TIME</span>
           <strong>{time(replay.cursor_game_ms)}</strong>
         </div>
-        {active && <section className="clock-decision" aria-label="Current plan decision">
-          <h3>{window?.goal ?? state.plan?.map_objectives.at(-1)}</h3>
-          <strong>{window ? words(window.status) : "No scheduled window"}</strong>
+        {stale && <section className="clock-decision" role="status">
+          <strong>Decision paused</strong>
+          <p>Refresh the workspace to verify the current plan, timing and coach responses.</p>
+        </section>}
+        {active && !stale && <section className="clock-decision" aria-label="Current plan decision">
+          <h3>{window?.goal ?? state.plan?.series_intent ?? "Manual review"}</h3>
+          {!window && state.plan?.assumptions[0] && <p>Check · {state.plan.assumptions[0]}</p>}
+          <strong>{disabled ? "Decision paused" : window ? words(window.status) : "No scheduled window"}</strong>
           <p>{window?.status_reason ?? "Reassess manually. No automatic option is scheduled."}</p>
-          {window && <p>Start {time(window.earliest_game_ms)}–{time(window.latest_start_game_ms)} · Ready by {time(window.latest_game_ms)} ({window.preparation_lead_time / 1000}s preparation)</p>}
-          {window?.status !== "OPEN" && <p><strong>Fallback</strong> · {window?.fallback ?? state.plan?.scenario_options[0]}</p>}
+          {window?.status === "OPEN" && !disabled && <p>Start {time(window.earliest_game_ms)}–{time(window.latest_start_game_ms)} · Ready by {time(window.latest_game_ms)} ({window.preparation_lead_time / 1000}s preparation)</p>}
+          {window?.status !== "OPEN" && <p><strong>Fallback</strong> · {window?.fallback ?? state.plan?.scenario_options.at(-1)}</p>}
           {relevant.map(recommendation => <div key={recommendation.recommendation_id}>
             {recommendation.coach_response !== "PENDING" && <p>Coach response · {words(recommendation.coach_response)} · Execution unknown</p>}
             {recommendation.coach_response === "PENDING" && (
               <div className="recommendation-actions">
-                {recommendation.kind === "ACTION_OPTION" ? (
+                {recommendation.kind === "ACTION_OPTION" && window?.status === "OPEN" && canRespond && !disabled ? (
                   <>
                     <Button
                       onClick={() =>
@@ -113,7 +121,7 @@ export function ReplayPanel({
                       Reject
                     </Button>
                   </>
-                ) : (
+                ) : recommendation.kind === "CHECK" ? (
                   <Button
                     onClick={() =>
                       onResponse(
@@ -128,7 +136,7 @@ export function ReplayPanel({
                   >
                     Acknowledge check
                   </Button>
-                )}
+                ) : null}
                 {!canRespond && (
                   <span className="role-authority-hint">Coach authority required</span>
                 )}
@@ -136,6 +144,7 @@ export function ReplayPanel({
             )}
           </div>)}
         </section>}
+        {!stale && <LineupDecision state={state} />}
         <div className="replay-timeline">
           <div className="timeline-track">
             <div
@@ -184,7 +193,7 @@ export function ReplayPanel({
             <span className="role-authority-hint">Coach authority required</span>
           )}
         </div>
-        <div className="observations">
+        {!stale && <div className="observations">
           <h3>Known conditions</h3>
           <div className="fact-grid">
             {[
@@ -230,10 +239,10 @@ export function ReplayPanel({
               );
             })}
           </div>
-        </div>
+        </div>}
       </section>
 
-      <PlanMonitorPanel state={state} mode="replay" disabled={disabled} onAuthError={onAuthError} />
+      {!stale && <PlanMonitorPanel key={state.workspace_id + ":" + state.context.map_id} state={state} mode="replay" disabled={disabled} onAuthError={onAuthError} />}
 
       <section className="panel recommendations-panel">
         <div className="panel-heading">
@@ -241,9 +250,10 @@ export function ReplayPanel({
             <div className="section-kicker">CONNECTED TO YOUR PLAN</div>
             <h2>Decision window</h2>
           </div>
-          <span className="subtle-count">{relevant.length} active</span>
+          {!stale && <span className="subtle-count">{relevant.filter(r => r.kind === "ACTION_OPTION").length} available options</span>}
         </div>
-        {relevant.length === 0 && (
+        {stale && <p>Current advice and Q&A are paused until the workspace refreshes.</p>}
+        {!stale && relevant.length === 0 && (
           <div className="advice-empty">
             <Icon name="shield" size={24} />
             <div>
@@ -316,7 +326,7 @@ export function ReplayPanel({
                     <Badge tone="warning">
                       {words(recommendation.lifecycle)}
                     </Badge>
-                    <strong>{recommendation.action_text}</strong>
+                    <strong>History · {time(recommendation.created_cursor_game_ms)} · {words(recommendation.kind)}</strong>
                   </div>
                   <p>
                     {recommendation.withdrawal_reason
@@ -334,7 +344,7 @@ export function ReplayPanel({
         )}
       </section>
 
-      {preview && active && (
+      {preview && active && !stale && (
         <section className="result-ready">
           <div className="result-ready-icon">
             <Icon name="check" size={24} />

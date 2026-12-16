@@ -1,4 +1,4 @@
-/* Stage 6 Grounded Strategic Agent Q&A Panel (Tactical Clarity v0.4 + Dark Companion) */
+/* Stage 6 Grounded Strategic Agent Q&A Panel (Visual System v1.1) */
 
 .sa-panel {
   display: grid;
@@ -51,7 +51,7 @@
   cursor: pointer;
   text-align: left;
   max-width: 100%;
-  transition: border-color var(--ro-motion-normal), background-color var(--ro-motion-normal);
+  transition: border-color var(--ro-motion-fast);
 }
 
 .sa-chip:hover:not(:disabled) {

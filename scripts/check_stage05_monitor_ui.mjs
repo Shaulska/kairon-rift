@@ -59,9 +59,9 @@ async function signIn(page, baseUrl, token, workspaceId = null) {
 async function checkOverflowAndThemes(page, label, screenshotPrefix) {
   const results = {};
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((t) => {
-      document.documentElement.dataset.theme = t;
-    }, theme);
+    const themeToggle = page.getByRole('button', { name: 'Dark theme', exact: true }).first();
+    if (await themeToggle.getAttribute('aria-pressed') !== String(theme === 'dark')) await themeToggle.click();
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(150);
     if (screenshotPrefix) {
@@ -70,7 +70,7 @@ async function checkOverflowAndThemes(page, label, screenshotPrefix) {
         fullPage: true,
       });
     }
-    for (const width of [1440, 720, 360]) {
+    for (const width of [1440, 1280, 1024, 768, 390, 360]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(80);
       const metrics = await page.evaluate(() => ({
@@ -84,9 +84,8 @@ async function checkOverflowAndThemes(page, label, screenshotPrefix) {
       results[`${theme}_${width}`] = metrics;
     }
   }
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = 'light';
-  });
+  const toggle = page.getByRole('button', { name: 'Dark theme', exact: true }).first();
+  if (await toggle.getAttribute('aria-pressed') === 'true') await toggle.click();
   await page.setViewportSize({ width: 1440, height: 900 });
   return results;
 }
@@ -158,7 +157,10 @@ let browser;
 
 try {
   await waitReady(baseUrl);
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({
+    headless: true,
+    ...(process.env.RIFT_BROWSER_EXECUTABLE ? { executablePath: process.env.RIFT_BROWSER_EXECUTABLE } : {}),
+  });
 
   const coachCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const analystCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -177,6 +179,7 @@ try {
 
   // 1. Coach A signs in, creates synthetic series, completes & locks Map 1 draft, activates plan -> Replay.
   await signIn(coachPage, baseUrl, tokens.coachA);
+  await coachPage.getByLabel('Rehearsal scenario').selectOption('rehearsal-bo3-visible');
   await coachPage.getByRole('button', { name: 'Create synthetic series' }).click();
   await coachPage.waitForURL(/\?workspace=ws-/);
   await coachPage.getByRole('button', { name: 'Fill legal fixture draft' }).waitFor({ state: 'visible', timeout: 15000 });
@@ -184,6 +187,10 @@ try {
   const workspaceId = new URL(coachPage.url()).searchParams.get('workspace');
   assert.ok(workspaceId && workspaceId.startsWith('ws-'), `Expected workspace id in URL, got ${coachPage.url()}`);
 
+  await coachPage.locator('.kr-series-roster summary').click();
+  await coachPage.getByRole('button', { name: 'Load fictional six' }).click();
+  await coachPage.getByRole('button', { name: 'Register roster and confirm five' }).click();
+  await coachPage.getByText('Five have available picks').waitFor({ state: 'visible' });
   await coachPage.getByRole('button', { name: 'Fill legal fixture draft' }).click();
   const lockBtn = coachPage.getByRole('button', { name: 'Lock draft' });
   await lockBtn.waitFor({ state: 'visible', timeout: 25000 });
@@ -195,12 +202,22 @@ try {
 
   // 2. Replay view: advance replay cursor to 10:00 (600 s) so 09:00–10:00 is within AS_KNOWN_THEN, then inspect Plan Monitor.
   await coachPage.getByTestId('plan-monitor-panel').waitFor({ state: 'visible', timeout: 15000 });
+  await coachPage.getByRole('button', { name: 'Seek to 09:00' }).click();
+  const dial = coachPage.getByTestId('replay-deadline');
+  await dial.waitFor({ state: 'visible', timeout: 10000 });
+  assert.match(await dial.innerText(), /00:50/);
+  await dial.screenshot({ path: path.join(artifacts, 'stage05-replay-deadline.png') });
   await coachPage.getByRole('button', { name: 'Seek to 10:00' }).click();
+  await coachPage.getByTestId('monitor-perspective-select').selectOption('OBSERVER');
   await coachPage.getByTestId('monitor-preset-540').click();
   await coachPage.waitForFunction(
     () => document.querySelector('[data-testid="monitor-window-status"]')?.textContent?.includes('OPEN'),
     { timeout: 10000 },
   );
+
+  assert.match(await coachPage.getByTestId('monitor-observation').innerText(), /Inspection only.*10:00/);
+  assert.equal(await coachPage.getByTestId('replay-deadline').count(), 0);
+  assert.equal(await coachPage.getByTestId('plan-monitor-panel').getByText('Advice: Active').count(), 0);
 
   // Open provenance drawer and verify exact contract markers.
   const drawer = coachPage.getByTestId('monitor-provenance-drawer');
@@ -239,6 +256,7 @@ try {
   );
 
   // AS_KNOWN_THEN gate: at 09:00 (540 s), enabling late correction must NOT leak the future 10:10 (610 s) reversal.
+  await coachPage.getByTestId('monitor-perspective-select').selectOption('OBSERVER');
   await coachPage.getByTestId('monitor-preset-540').click();
   await coachPage.waitForFunction(
     () => document.querySelector('[data-testid="monitor-window-status"]')?.textContent?.includes('OPEN'),
@@ -261,8 +279,8 @@ try {
   assert.ok(origText.includes('AS_KNOWN_THEN'), 'Original evidence missing AS_KNOWN_THEN');
   assert.ok(corrText.includes('REVERSED_PURCHASE'), 'Correction card missing REVERSED_PURCHASE');
 
-  // PA37 perspective isolation: TEAM perspective switches window to UNKNOWN & redacts observer-only data.
-  await coachPage.getByTestId('monitor-preset-540').click();
+  // The independent clock does not cover missing spatial evidence. NPC observations remain redacted.
+  await coachPage.getByTestId('monitor-preset-580').click();
   await coachPage.getByTestId('monitor-perspective-select').selectOption('TEAM');
   await coachPage.waitForFunction(
     () => document.querySelector('[data-testid="monitor-window-status"]')?.textContent?.includes('UNKNOWN'),
@@ -278,8 +296,22 @@ try {
   await coachPage.locator('.checkpoint-buttons button').last().click();
   const confirmReviewBtn = coachPage.getByRole('button', { name: 'Confirm result & review' });
   await confirmReviewBtn.waitFor({ state: 'visible', timeout: 10000 });
+  await coachPage.getByRole('button', { name: 'Follow replay (20:01)' }).click();
+  await coachPage.getByText(/Observation cutoff 20:00.*Disclosure clock 20:01/).waitFor({ state: 'visible', timeout: 10000 });
+  assert.equal(await coachPage.getByTestId('plan-monitor-panel').getByRole('alert').count(), 0);
   await confirmReviewBtn.click();
   await coachPage.getByTestId('review-adaptation-section').waitFor({ state: 'visible', timeout: 15000 });
+
+  const handoff = coachPage.getByTestId('next-map-brief');
+  assert.match(await handoff.innerText(), /No change submitted/);
+  assert.equal(await coachPage.locator('.kr-confirmed-rail').count(), 2);
+  for (const rail of await coachPage.locator('.kr-confirmed-rail').all()) {
+    assert.equal(await rail.locator('.champ-slot').count(), 5);
+  }
+  const jump = handoff.getByRole('link', { name: 'Inspect episode marks' });
+  await jump.focus();
+  await coachPage.keyboard.press('Enter');
+  assert.equal(await coachPage.evaluate(() => document.activeElement.id), 'review-adjustments');
 
   // 4. Analyst A opens shared workspace on Review, proposes adaptation, and sees Coach-only activation gate.
   await signIn(analystPage, baseUrl, tokens.analystA, workspaceId);
@@ -288,6 +320,8 @@ try {
   await analystPage.getByTestId('propose-adaptation-btn').click();
   await analystPage.getByTestId('review-plan-diff').waitFor({ state: 'visible', timeout: 15000 });
 
+  assert.match(await analystPage.getByTestId('next-map-brief').innerText(), /Proposed only/);
+  assert.match(await analystPage.getByTestId('next-map-brief').innerText(), /Coach required/);
   const analystActivateBtn = analystPage.getByTestId('activate-adapted-revision');
   await analystActivateBtn.waitFor({ state: 'visible', timeout: 10000 });
   assert.equal(await analystActivateBtn.isDisabled(), true, 'Analyst must NOT be able to activate adapted revision');
@@ -305,6 +339,14 @@ try {
   const coachActivateBtn = coachPage.getByTestId('activate-adapted-revision');
   await coachActivateBtn.waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(await coachActivateBtn.isDisabled(), false, 'Coach must be able to activate adapted revision');
+  const next = coachPage.getByRole('button', { name: 'Prepare map 2', exact: true });
+  assert.match(await handoff.innerText(), /Proposed only/);
+  assert.equal(await next.isDisabled(), true);
+  const skip = coachPage.getByRole('checkbox', { name: 'Keep the last approved intent without this proposal' });
+  await skip.check();
+  assert.equal(await next.isEnabled(), true);
+  await skip.uncheck();
+  assert.equal(await next.isDisabled(), true);
   await coachActivateBtn.click();
 
   await coachPage.waitForFunction(
@@ -318,6 +360,11 @@ try {
     { timeout: 12000 },
   );
 
+  assert.match(await handoff.innerText(), /Approved for draft/);
+  assert.equal(await skip.count(), 0);
+  assert.equal(await next.isEnabled(), true);
+  await handoff.screenshot({ path: path.join(artifacts, 'stage05-approved-brief.png') });
+
   // 7. Coach A clicks Prepare map 2 -> Map 2 Draft displays CarriedAdaptationBanner; Analyst A sees it too.
   await coachPage.getByRole('button', { name: 'Prepare map 2' }).click();
   await coachPage.getByTestId('carried-adaptation-banner').waitFor({ state: 'visible', timeout: 15000 });
@@ -328,6 +375,17 @@ try {
   await analystPage.getByRole('button', { name: 'Draft workspace' }).click();
   await analystPage.getByTestId('carried-adaptation-banner').waitFor({ state: 'visible', timeout: 15000 });
 
+  // A carried objective without adequate telemetry remains manually verified.
+  await coachPage.getByRole('button', { name: 'Fill legal fixture draft' }).click();
+  await lockBtn.click();
+  await activateBtn.click();
+  await coachPage.getByRole('button', { name: 'Seek to 09:00' }).click();
+  const manual = coachPage.getByTestId('manual-verification');
+  await manual.waitFor({ state: 'visible', timeout: 10000 });
+  assert.match(await manual.innerText(), /no automatic window/);
+  assert.equal(await coachPage.locator('.pm-clock-grid').count(), 0);
+  assert.equal(await coachPage.getByTestId('replay-deadline').count(), 0);
+  assert.equal(await coachPage.getByRole('button', { name: 'Accept option' }).count(), 0);
   assert.equal(pageErrors.length, 0, `Uncaught page errors: ${pageErrors.join('; ')}`);
   assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
 

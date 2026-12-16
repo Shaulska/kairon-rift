@@ -1,6 +1,8 @@
+import { LineupDecision } from "./LineupDecision";
 import { useId, useState, type FormEvent } from "react";
 import { DraftSlot } from "./Champion";
 import type { WorkspaceSnapshot } from "./types";
+import { lineupChanged, SubmittedLineup } from "./PlaybookHandoff";
 import "./planning.css";
 
 type Assessment = NonNullable<WorkspaceSnapshot["assessment"]>;
@@ -121,11 +123,14 @@ export function PlanAssessment({
     <IntentForm {...{ state, disabled: assessDisabled, submit, championFor }} />
   </section>;
 
-  const { tendency, patch } = assessment;
+  const { tendency, patch, playbook_review: review } = assessment;
+  const stale = review && lineupChanged(state, review);
+  const fit = (id: string) => id === "primary" ? review?.roster_fit : review?.reserve_fit;
   const comparison = <section className="panel planning-panel" aria-label="Legal draft branches">
     <p className="section-kicker">Map {assessment.game_no} · Fictional assessment</p>
     <h2>Compare draft branches</h2>
     <p className="assessment-objective">{assessment.intent.objective}</p>
+    {review && <SubmittedLineup {...{ state, assessment, review, championFor }} />}
     <p className="body-muted">{assessment.author_kind === "HUMAN" ? "Submitted for coach review" : "Proposed from the confirmed map"}</p>
     {canAssess && <div>
       <p>Choosing a branch locks all 20 picks and bans. Activate the plan separately after reviewing it.</p>
@@ -137,6 +142,10 @@ export function PlanAssessment({
       <article key={branch.branch_id} className="plan-branch" aria-label={branch.label}>
         <p className="section-kicker">{branch.branch_id === assessment.selected_branch_id ? "Chosen draft" : "Hypothetical draft"}</p>
         <h3>{branch.label}</h3>
+        <LineupDecision fit={branch.readiness} />
+        {review && <p>Role pools at submission · {stale ? "STALE" : fit(branch.branch_id) ?? "UNVERIFIED"}</p>}
+        {review && !stale && fit(branch.branch_id) === "MISMATCH" &&
+          <p>Outside the confirmed players’ pools. Revise the lineup or record the draft manually.</p>}
         <DraftSlot name={championFor(branch.pick_id)} label="Plan dependency" compact />
         {branch.next_pool.length > 0 && <strong>{branch.next_pool.includes(assessment.intent.flexible_pick)
           ? `Keeps ${assessment.intent.flexible_pick} available if another map is reached.`
@@ -155,7 +164,8 @@ export function PlanAssessment({
             <button
               type="button"
               className="button button-secondary"
-              disabled={selectDisabled}
+              disabled={selectDisabled || Boolean(stale) || !branch.readiness || branch.readiness.stale ||
+                branch.readiness.status === "POOL_CONFLICT" || fit(branch.branch_id) === "MISMATCH"}
               title={!canSelectBranch ? "Coach authority required" : undefined}
               onClick={() => submit({ operation: "SELECT", branch_id: branch.branch_id })}
             >
@@ -183,6 +193,7 @@ export function PlanAssessment({
       <ul>{tendency.games.map(game => <li key={game.game_id}>{game.game_id} · {game.available_at} · Opening bans {game.opening_bans.map(championFor).join(", ") || "None"}</li>)}</ul>
     </details>
     <details className="planning-details"><summary>{canAssess ? "Edit submitted intent" : "Submitted coach intent"}</summary>
+      {canAssess && review && <p>Submitting the basic intent below replaces the full playbook with a two-pick comparison. To retain all roles, revise and resend the blueprint from Playbook.</p>}
       {canAssess ? <IntentForm {...{ state, disabled: assessDisabled, submit, championFor }} /> : <IntentEvidence intent={assessment.intent} championFor={championFor} />}
     </details>
   </section>;
@@ -195,6 +206,8 @@ export function PlanRevisionComparison({ state, championFor }: Props) {
   const prior = comparison.previous_intent, proposed = comparison.proposed_intent;
   const activated = state.series.game_no === comparison.game_no && state.plan?.lifecycle === "ACTIVE";
   const revisionLabel = activated ? "Activated revision" : "Proposed revision";
+  const missingChanges = (["objective", "win_condition", "priority", "fallback", "window"] as const)
+    .filter(field => prior[field] !== proposed[field] && !comparison.changes.some(change => change.field === field));
   return <section className="strategy-section planning-panel" aria-label="Plan revision comparison">
     <p className="section-kicker">Map {comparison.game_no} · {revisionLabel} · Based on activated plan v{comparison.prior_plan_version}</p>
     <h2>Between-map plan changes</h2>
@@ -205,6 +218,13 @@ export function PlanRevisionComparison({ state, championFor }: Props) {
       <div className="plan-branch"><h3>Previously activated intent</h3><p>{prior.objective}</p><p>{prior.win_condition}</p></div>
       <div className="plan-branch"><h3>{revisionLabel}</h3><p>{proposed.objective}</p><p>{proposed.win_condition}</p></div>
     </div>
+    {missingChanges.map(field => <div key={field} className="change-row">
+      <h3>{intentFields[field]}</h3>
+      <dl className="plan-columns">
+        <div><dt>Before</dt><dd>{intentValue(prior, field, championFor)}</dd></div>
+        <div><dt>{revisionLabel}</dt><dd>{intentValue(proposed, field, championFor)}</dd></div>
+      </dl>
+    </div>)}
     {comparison.changes.map(change => <div key={change.field} className="change-row">
       <h3>{intentFields[change.field as keyof Intent] ?? change.field}</h3>
       <dl className="plan-columns">

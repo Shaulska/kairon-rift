@@ -44,16 +44,37 @@ server.stderr.on('data', data => { log = (log + data).slice(-4096); });
 let browser;
 
 function contrast(element) {
-  function luminance(value) {
-    const [r, g, b] = value.match(/\d+/g).map(Number).map(n => n / 255)
-      .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const cache = new Map();
+  const brush = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  function parse(color) {
+    if (!cache.has(color)) {
+      brush.clearRect(0, 0, 1, 1);
+      brush.fillStyle = color;
+      brush.fillRect(0, 0, 1, 1);
+      cache.set(color, Array.from(brush.getImageData(0, 0, 1, 1).data, n => n / 255));
+    }
+    return cache.get(color);
+  }
+  function over(fg, bg) {
+    return bg.map((value, i) => fg[i] * fg[3] + value * (1 - fg[3]));
+  }
+  function luminance(rgb) {
+    const [r, g, b] = rgb.map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
-  let parent = element;
-  while (getComputedStyle(parent).backgroundColor === 'rgba(0, 0, 0, 0)') parent = parent.parentElement;
-  const fg = luminance(getComputedStyle(element).color);
-  const bg = luminance(getComputedStyle(parent).backgroundColor);
-  return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+  const rootStyle = getComputedStyle(document.documentElement);
+  const canvas = ['--bg-canvas-edge', '--bg-canvas-center'].map(token =>
+    parse(rootStyle.getPropertyValue(token).trim() || getComputedStyle(document.body).backgroundColor).slice(0, 3));
+  function background(el) {
+    if (!el || el === document.body) return canvas;
+    const fill = parse(getComputedStyle(el).backgroundColor);
+    return background(el.parentElement).map(color => over(fill, color));
+  }
+  const ink = parse(getComputedStyle(element).color);
+  return Math.min(...background(element).map(bg => {
+    const fg = luminance(over(ink, bg)), lum = luminance(bg);
+    return (Math.max(fg, lum) + 0.05) / (Math.min(fg, lum) + 0.05);
+  }));
 }
 
 try {
