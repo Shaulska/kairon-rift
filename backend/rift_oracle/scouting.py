@@ -24,7 +24,7 @@ from .adapters.grid.roles import (
     EMBARGO, ROLES, PlayerEvidence, RoleObservation, TeamEvidence, build_priors, label_team, resolve_flex,
 )
 from .domain import DomainError, digest
-from .fixture import DEFAULT_FIXTURE, PROFILES, TEAM_IDS
+from .fixture import DEFAULT_FIXTURE, PROFILES, TEAM_IDS, is_manual, opponent_team
 from .patch_regimes import canonical_patch, evaluate_patch_horizon, parse_patch_version
 from .scouting_models import ScoutingProfileResponse, ScoutingTeamsResponse
 
@@ -834,11 +834,14 @@ class ScoutingService:
 
     def validate_plan_findings(self, state: dict, findings: list[dict], *, attaching: bool) -> None:
         """Resolve client references against server evidence in the locked workspace."""
-        # All current rehearsal profiles use the same fictional pair, regardless
-        # of side or first pick. Never infer a real team from its display name.
-        if not self.synthetic or state.get("fixture_id") not in (DEFAULT_FIXTURE, *PROFILES):
-            raise DomainError("SCOUTING_SCOPE", "This source is for comparison only in this workspace.")
-        opponent = TEAM_IDS[1]
+        if is_manual(state):
+            opponent = opponent_team(state)
+        else:
+            # All current rehearsal profiles use the same fictional pair, regardless
+            # of side or first pick. Never infer a real team from its display name.
+            if not self.synthetic or state.get("fixture_id") not in (DEFAULT_FIXTURE, *PROFILES):
+                raise DomainError("SCOUTING_SCOPE", "This source is for comparison only in this workspace.")
+            opponent = TEAM_IDS[1]
         cutoff = parse_utc(state["history_cutoff"])
         profiles: dict[tuple[str, str, str], dict] = {}
         for item in findings:

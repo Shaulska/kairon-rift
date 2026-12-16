@@ -173,7 +173,7 @@ def workspace_context(
     entries = domain.pool(state)
     excluded.update(c["champion_id"] for c in entries if not c["available"])
     result = draft_range.evaluate_workspace(state, top_k=5)
-    opponent = fixture.TEAM_IDS[1]
+    opponent = fixture.opponent_team(state)
     picks, _ = domain.picks_and_bans(state)
     threats.update(dict.fromkeys(picks.get(opponent, [])))
     legal = {c["champion_id"] for c in entries if c["available"]} - excluded
@@ -191,7 +191,9 @@ def workspace_context(
             threats=threats,
             allowed=None,
         )
-    elif scouting.synthetic and result["synthetic"]:
+    elif scouting.synthetic and result["synthetic"] and any(
+        t["team_id"] == opponent for t in scouting.list_teams(as_of=state["history_cutoff"])["teams"]
+    ):
         # The connected workspaces have fictional identities. Never join these to archive teams by name.
         observed = _collect_scouting_picks(
             scouting,
@@ -240,6 +242,8 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
         for cid in allies:
             threats.pop(cid, None)
     elif frame.mode == "WORKSPACE_SCOUTING" and frame.scouting_team_id:
+        if state is not None:
+            excluded.update(c["champion_id"] for c in domain.pool(state) if not c["available"])
         as_of = state["history_cutoff"] if state else scouting.list_teams()["default_as_of"]
         scouting_picks = _collect_scouting_picks(
             scouting,
@@ -251,14 +255,16 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
             threats=threats,
             allowed=None,
         )
+    elif state is not None:
+        excluded.update(c["champion_id"] for c in domain.pool(state) if not c["available"])
     meta, structural, summary, pairs = read_evidence(kb, query, reset, limits, allies, threats)
     workspace_pool = {c["champion_id"]: c["name"] for c in domain.pool(state)} if state else {}
     names = workspace_pool
     universe = set(structural) | set(summary)
     pool_basis = "KB_EDITION"
-    if frame.workspace_id and not set(allies).issubset(workspace_pool):
+    if (frame.workspace_id or body.pool_workspace_id) and not set(allies).issubset(workspace_pool):
         raise domain.DomainError("INVALID_SCHEMA", "Remove picks outside the bound series pool or unbind the opponent.")
-    if frame.workspace_id or (not universe and state):
+    if frame.workspace_id or body.pool_workspace_id or (not universe and state):
         pool_basis = "WORKSPACE_POOL"
         universe = set(workspace_pool)
     if not universe:

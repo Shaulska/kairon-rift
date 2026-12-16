@@ -34,7 +34,7 @@ def _continue_draft(state: dict, rules: Ruleset, opening_pool: list[str], fallba
     fillers = iter(champion for champion in opening_pool if champion != fallback)
     use_fallback = fallback in opening_pool and state["game_no"] == rules.max_games
     for step in domain.require_draft_order(state):
-        if use_fallback and step.kind == "PICK" and step.team_id == fixture.TEAM_IDS[0]:
+        if use_fallback and step.kind == "PICK" and step.team_id == fixture.staff_team(state):
             champion_id = fallback
             use_fallback = False
         else:
@@ -46,6 +46,7 @@ def _project_branch(state: dict, branch: dict, rules: Ruleset, fallback: str, co
     working = {**state, "draft": domain.new_draft(state["workspace_id"], state["game_no"]), "assessment": None,
                "scores": state["scores"].copy(), "completed_maps": list(state["completed_maps"])}
     games = []
+    team_ids = fixture.team_ids_for(state)
     for game_no in range(state["game_no"], rules.max_games + 1):
         opening_pool = _available(working)
         if game_no == state["game_no"]:
@@ -54,15 +55,15 @@ def _project_branch(state: dict, branch: dict, rules: Ruleset, fallback: str, co
         else:
             _continue_draft(working, rules, opening_pool, fallback)
         picks, bans = domain.picks_and_bans(working)
-        score_before = [working["scores"][team] for team in fixture.TEAM_IDS]
+        score_before = [working["scores"][team] for team in team_ids]
         # Illustrate a path to the decider. When tied, use opposite winners
         # for the two branches. Each other reachable score is reported too.
         tie_winner = 0 if branch["branch_id"] == "primary" else 1
         winner_index = (tie_winner if score_before[0] == score_before[1]
                         else score_before.index(min(score_before)))
-        winner = fixture.TEAM_IDS[winner_index]
+        winner = team_ids[winner_index]
         working["scores"][winner] += 1
-        score_after = [working["scores"][team] for team in fixture.TEAM_IDS]
+        score_after = [working["scores"][team] for team in team_ids]
         if fallback not in opening_pool:
             fallback_status = "UNAVAILABLE"
         elif any(fallback in picked for picked in picks.values()):
@@ -73,8 +74,8 @@ def _project_branch(state: dict, branch: dict, rules: Ruleset, fallback: str, co
             "selection": fixture.map_selection(working).model_dump(),
             "game_no": game_no, "reachable_scores": _reachable_scores(confirmed, game_no, rules.wins_required),
             "score_before": score_before, "score_after": score_after, "assumed_winner_team_id": winner,
-            # The fixture scope is global. Its normal pool governs both teams.
-            "available_by_team": {team: list(opening_pool) for team in fixture.TEAM_IDS},
+            # The series scope is global. Its normal pool governs both teams.
+            "available_by_team": {team: list(opening_pool) for team in team_ids},
             "picks_by_team": picks, "fallback_status": fallback_status,
         })
         if max(score_after) == rules.wins_required:
@@ -91,7 +92,8 @@ def project_series(state: dict, assessment: dict | None) -> dict | None:
             or assessment["selected_branch_id"] is not None):
         return None
     rules = fixture.rules_for(state)
-    confirmed = [state["scores"][team] for team in fixture.TEAM_IDS]
+    team_ids = fixture.team_ids_for(state)
+    confirmed = [state["scores"][team] for team in team_ids]
     if max(confirmed) >= rules.wins_required or assessment["ruleset_id"] != rules.ruleset_id:
         return None
     fallback = assessment["intent"]["flexible_pick"]
@@ -105,7 +107,7 @@ def project_series(state: dict, assessment: dict | None) -> dict | None:
         "series_context_version": state["series_context_version"], "start_game_no": state["game_no"],
         "ruleset_id": rules.ruleset_id, "cutoff": assessment["cutoff"],
         "pool_basis": pool_basis, "pool_basis_caveats": pool_basis_caveats,
-        "confirmed_score": confirmed, "team_ids": list(fixture.TEAM_IDS), "max_games": rules.max_games,
+        "confirmed_score": confirmed, "team_ids": list(team_ids), "max_games": rules.max_games,
         "wins_required": rules.wins_required, "fallback_pick_id": fallback, "role_feasibility": "UNKNOWN",
         "branches": [_project_branch(state, branch, rules, fallback, confirmed) for branch in assessment["branches"]],
     }
@@ -113,7 +115,7 @@ def project_series(state: dict, assessment: dict | None) -> dict | None:
 
 def later_map_meta(state: dict, assessment: dict | None) -> dict | None:
     """Count independent, cutoff-admitted played games with known focal evidence."""
-    if not assessment:
+    if not assessment or fixture.is_manual(state):
         return None
     rules = fixture.rules_for(state)
     champion = assessment["intent"]["flexible_pick"]

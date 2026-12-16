@@ -302,6 +302,8 @@ def _clamp_unit(value: float) -> float:
 
 def _is_synthetic_workspace(state: Mapping[str, Any], pool_entries: list[dict[str, Any]]) -> bool:
     """Detect whether a connected workspace uses synthetic fixture provenance/IDs."""
+    if state.get("origin") == "MANUAL":
+        return False
     fixture_id = state.get("fixture_id")
     if fixture_id is None or fixture_id == fixture.DEFAULT_FIXTURE or fixture_id in fixture.PROFILES:
         return True
@@ -630,7 +632,8 @@ class DraftRangeService:
         available_entries = [entry for entry in pool_entries if entry["available"]]
         legal_pool = [entry["champion_id"] for entry in available_entries]
         name_by_id = {entry["champion_id"]: entry["name"] for entry in pool_entries}
-        team_name_by_id = {team["team_id"]: team["name"] for team in fixture.FIXTURE["teams"]}
+        team_ids = fixture.team_ids_for(state)
+        team_name_by_id = {team["team_id"]: team["name"] for team in fixture.teams_for(state)}
 
         synthetic_workspace = _is_synthetic_workspace(state, pool_entries)
         synthetic_override_limitation: str | None = None
@@ -690,7 +693,7 @@ class DraftRangeService:
             turn: int | None = len(actions) + 1
             acting_team_id: str | None = next_step.team_id
             acting_team_name: str | None = team_name_by_id.get(acting_team_id, acting_team_id)
-            opponent_team_id = next(t for t in fixture.TEAM_IDS if t != acting_team_id)
+            opponent_team_id = next(t for t in team_ids if t != acting_team_id)
             action_kind: str | None = next_step.kind
             raw_side = selection.side_for(acting_team_id)
             side_arg = "red" if raw_side == "RED" else "blue"
@@ -761,7 +764,7 @@ class DraftRangeService:
                 [(cid, name_by_id.get(cid, cid)) for cid in picks_by_team.get(tid, ())],
                 priors,
             )
-            for tid in fixture.TEAM_IDS
+            for tid in team_ids
         ]
 
         limitations = [

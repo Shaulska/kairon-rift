@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -26,6 +27,105 @@ SERIES_CHAMPIONS = [
     *({"champion_id": f"C{index:02}", "name": name}
       for index, name in enumerate(SERIES_SOURCE["additional_champions"], len(FIXTURE["champions"]) + 1)),
 ]
+
+_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
+
+MANUAL_FALLBACK_CHAMPIONS: tuple[dict[str, str], ...] = (
+    {"champion_id": "Aatrox", "name": "Aatrox"},
+    {"champion_id": "Ahri", "name": "Ahri"},
+    {"champion_id": "Akali", "name": "Akali"},
+    {"champion_id": "Alistar", "name": "Alistar"},
+    {"champion_id": "Ambessa", "name": "Ambessa"},
+    {"champion_id": "Annie", "name": "Annie"},
+    {"champion_id": "Aphelios", "name": "Aphelios"},
+    {"champion_id": "Ashe", "name": "Ashe"},
+    {"champion_id": "Aurora", "name": "Aurora"},
+    {"champion_id": "Azir", "name": "Azir"},
+    {"champion_id": "Blitzcrank", "name": "Blitzcrank"},
+    {"champion_id": "Braum", "name": "Braum"},
+    {"champion_id": "Caitlyn", "name": "Caitlyn"},
+    {"champion_id": "Camille", "name": "Camille"},
+    {"champion_id": "Corki", "name": "Corki"},
+    {"champion_id": "Draven", "name": "Draven"},
+    {"champion_id": "Ezreal", "name": "Ezreal"},
+    {"champion_id": "Gnar", "name": "Gnar"},
+    {"champion_id": "Gragas", "name": "Gragas"},
+    {"champion_id": "Gwen", "name": "Gwen"},
+    {"champion_id": "Hwei", "name": "Hwei"},
+    {"champion_id": "JarvanIV", "name": "Jarvan IV"},
+    {"champion_id": "Jax", "name": "Jax"},
+    {"champion_id": "Jayce", "name": "Jayce"},
+    {"champion_id": "Jhin", "name": "Jhin"},
+    {"champion_id": "Jinx", "name": "Jinx"},
+    {"champion_id": "KSante", "name": "K'Sante"},
+    {"champion_id": "Kaisa", "name": "Kai'Sa"},
+    {"champion_id": "Kalista", "name": "Kalista"},
+    {"champion_id": "Karma", "name": "Karma"},
+    {"champion_id": "Kennen", "name": "Kennen"},
+    {"champion_id": "LeBlanc", "name": "LeBlanc"},
+    {"champion_id": "LeeSin", "name": "Lee Sin"},
+    {"champion_id": "Leona", "name": "Leona"},
+    {"champion_id": "Lillia", "name": "Lillia"},
+    {"champion_id": "Lucian", "name": "Lucian"},
+    {"champion_id": "Lulu", "name": "Lulu"},
+    {"champion_id": "Maokai", "name": "Maokai"},
+    {"champion_id": "Milio", "name": "Milio"},
+    {"champion_id": "Nautilus", "name": "Nautilus"},
+    {"champion_id": "Nidalee", "name": "Nidalee"},
+    {"champion_id": "Nocturne", "name": "Nocturne"},
+    {"champion_id": "Orianna", "name": "Orianna"},
+    {"champion_id": "Ornn", "name": "Ornn"},
+    {"champion_id": "Poppy", "name": "Poppy"},
+    {"champion_id": "Rakan", "name": "Rakan"},
+    {"champion_id": "Rell", "name": "Rell"},
+    {"champion_id": "Renekton", "name": "Renekton"},
+    {"champion_id": "Rumble", "name": "Rumble"},
+    {"champion_id": "Sejuani", "name": "Sejuani"},
+    {"champion_id": "Senna", "name": "Senna"},
+    {"champion_id": "Skarner", "name": "Skarner"},
+    {"champion_id": "Smolder", "name": "Smolder"},
+    {"champion_id": "Sylas", "name": "Sylas"},
+    {"champion_id": "Syndra", "name": "Syndra"},
+    {"champion_id": "TahmKench", "name": "Tahm Kench"},
+    {"champion_id": "Taliyah", "name": "Taliyah"},
+    {"champion_id": "Thresh", "name": "Thresh"},
+    {"champion_id": "Tristana", "name": "Tristana"},
+    {"champion_id": "Varus", "name": "Varus"},
+    {"champion_id": "Vi", "name": "Vi"},
+    {"champion_id": "Viego", "name": "Viego"},
+    {"champion_id": "Xayah", "name": "Xayah"},
+    {"champion_id": "XinZhao", "name": "Xin Zhao"},
+)
+
+
+def resolve_manual_champions(
+    champion_pool: list[str] | None,
+    *,
+    catalog_path: Path | None = None,
+) -> tuple[list[dict[str, str]], str]:
+    """Resolve manual series champions from explicit list, cached Riot Data Dragon, or 64-champion fallback."""
+    from .adapters.riot_catalog import DEFAULT_CACHE, read_catalog
+
+    catalog_names: dict[str, str] = {}
+    catalog_entries: list[dict[str, str]] = []
+    try:
+        view = read_catalog(catalog_path or DEFAULT_CACHE, scope="current")
+        if view.status in ("ready", "stale") and view.champions:
+            for item in view.champions:
+                if _ID_RE.fullmatch(item.id):
+                    catalog_names[item.id] = item.name
+                    catalog_entries.append({"champion_id": item.id, "name": item.name})
+    except Exception:
+        pass
+    fallback_names = {c["champion_id"]: c["name"] for c in MANUAL_FALLBACK_CHAMPIONS}
+    if champion_pool is not None:
+        return [
+            {"champion_id": cid, "name": catalog_names.get(cid) or fallback_names.get(cid) or cid}
+            for cid in champion_pool
+        ], "MANUAL_UNIVERSE"
+    if len(catalog_entries) >= 60:
+        return catalog_entries, "RIOT_DATA_DRAGON"
+    return [dict(item) for item in MANUAL_FALLBACK_CHAMPIONS], "MANUAL_UNIVERSE"
 
 
 def game_time(game_no: int, game_ms: int = 0) -> str:
@@ -66,12 +166,57 @@ FIRST_SELECTION_RULES = Ruleset.model_validate({
 })
 
 
+def is_manual(state: dict) -> bool:
+    return state.get("origin") == "MANUAL"
+
+
+def teams_for(state: dict) -> list[dict]:
+    if is_manual(state):
+        return list(state["manual_series"]["teams"])
+    return list(FIXTURE["teams"])
+
+
+def team_ids_for(state: dict) -> tuple[str, str]:
+    teams = teams_for(state)
+    return (teams[0]["team_id"], teams[1]["team_id"])
+
+
 def staff_team(state: dict) -> str:
-    """Legacy tutorial snapshots have a fixed perspective."""
+    """Legacy tutorial snapshots have a fixed perspective; manual series bind staff_team_id."""
     return state.get("staff_team_id", TEAM_IDS[0])
 
 
+def opponent_team(state: dict) -> str:
+    own = staff_team(state)
+    return next(tid for tid in team_ids_for(state) if tid != own)
+
+
 def rules_for(state: dict) -> Ruleset:
+    if is_manual(state):
+        manual = state["manual_series"]
+        return Ruleset.model_validate({
+            "schema_version": "1.0",
+            "ruleset_id": manual["ruleset_id"],
+            "label": f"Manual global Fearless · {manual['series_format']}",
+            "semantic_version": "1.0",
+            "provenance": "CUSTOM_SIMULATION",
+            "verification_status": "UNVERIFIED",
+            "source_references": [],
+            "effective_scope": f"Coach-authored {manual['series_format']} manual series ({manual['patch_id']}).",
+            "engine_schema_version": "1.0",
+            "validation_status": "NOT_RUN",
+            "wins_required": manual["wins_required"],
+            "max_games": manual["max_games"],
+            "champion_universe": [item["champion_id"] for item in manual["champions"]],
+            "disabled_champions": [],
+            "draft_order": FIRST_SELECTION["draft_order"],
+            "current_map_unique": True,
+            "history_pick_scope": "BOTH_TEAMS",
+            "history_ban_scope": "NONE",
+            "history_eligibility": "CONFIRMED_COMPLETED",
+            "pool_basis": "PATCH_POOL_MINUS_FEARLESS",
+            "pool_basis_caveats": ["DISABLEMENTS_UNVERIFIED"],
+        })
     fixture_id = state.get("fixture_id", DEFAULT_FIXTURE)
     if fixture_id == DEFAULT_FIXTURE:
         return RULESET
@@ -81,6 +226,24 @@ def rules_for(state: dict) -> Ruleset:
 
 
 def map_selection(state: dict) -> MapSelection:
+    if is_manual(state):
+        manual = state["manual_series"]
+        home_id, away_id = team_ids_for(state)
+        other = {home_id: away_id, away_id: home_id}
+        selections = manual.get("map_selections") or {}
+        current = selections.get(str(state["game_no"])) or selections.get("1") or {}
+        blue = current.get("blue_team_id") or home_id
+        first = current.get("first_pick_team_id") or blue
+        return MapSelection(
+            blue_team_id=blue,
+            red_team_id=other[blue],
+            first_pick_team_id=first,
+            second_pick_team_id=other[first],
+            selection_right_team_id=None,
+            basis="MANUAL_SELECTION",
+            source_id=manual["ruleset_id"],
+            missing_reason=None,
+        )
     fixture_id = state.get("fixture_id", DEFAULT_FIXTURE)
     if fixture_id == DEFAULT_FIXTURE or fixture_id in SERIES_SOURCE["profiles"]:
         # These named legacy profiles fix both dimensions. This mapping is local to them.
@@ -107,7 +270,7 @@ def map_selection(state: dict) -> MapSelection:
 
 def draft_order_for(state: dict) -> list[DraftStep] | None:
     rules = rules_for(state)
-    if rules is not FIRST_SELECTION_RULES:
+    if not is_manual(state) and rules is not FIRST_SELECTION_RULES:
         return rules.draft_order
     selection = map_selection(state)
     if selection.missing_reason:
@@ -117,10 +280,14 @@ def draft_order_for(state: dict) -> list[DraftStep] | None:
 
 
 def champions_for(state: dict) -> list[dict]:
+    if is_manual(state):
+        return list(state["manual_series"]["champions"])
     return FIXTURE["champions"] if state.get("fixture_id", DEFAULT_FIXTURE) == DEFAULT_FIXTURE else SERIES_CHAMPIONS
 
 
 def has_map(state: dict, game_no: int) -> bool:
+    if is_manual(state):
+        return 1 <= game_no <= state["manual_series"]["max_games"]
     fixture_id = state.get("fixture_id", DEFAULT_FIXTURE)
     if fixture_id == DEFAULT_FIXTURE:
         return 1 <= game_no <= len(FIXTURE["maps"])
@@ -129,6 +296,8 @@ def has_map(state: dict, game_no: int) -> bool:
 
 def disclosed_events(state: dict) -> list[dict]:
     """Expose only the prefix permitted by the fixture's declared disclosure clock."""
+    if is_manual(state):
+        return []
     cursor = state["cursor_game_ms"]
     if cursor is None:
         return []
@@ -169,6 +338,8 @@ def disclosed_events(state: dict) -> list[dict]:
 
 def team_timer(state: dict, cursor: int | None) -> dict | None:
     """Authored team confirmation, independent of redacted observer NPC telemetry."""
+    if is_manual(state):
+        return None
     signal = SERIES_SOURCE["team_timer_signals"].get(state.get("fixture_id", DEFAULT_FIXTURE))
     if (cursor is not None and signal and signal["game_no"] == state["game_no"]
             and signal["team_id"] == TEAM_IDS[0] and signal["objective"] == "river"

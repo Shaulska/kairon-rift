@@ -3,21 +3,27 @@
 """PostgreSQL transactions, immutable contexts, and exact idempotent responses."""
 from __future__ import annotations
 
+from pathlib import Path
 from uuid import uuid4
 
 import psycopg
 from psycopg.types.json import Jsonb
 
+from .adapters.riot_catalog import DEFAULT_CACHE
 from .auth import LOCAL_PRINCIPAL, StaffPrincipal, require_operation, require_team_access
 from .fixture import DEFAULT_FIXTURE
 from .scouting import ScoutingService
-from .domain import DomainError, TRANSITIONS, context_reference, current_context, digest, new_state, restore_open_replay, snapshot
+from .domain import (
+    DomainError, TRANSITIONS, context_reference, current_context, digest,
+    new_manual_state, new_state, restore_open_replay, snapshot,
+)
 
 
 class Store:
-    def __init__(self, database_url: str, *, scouting: ScoutingService | None = None):
+    def __init__(self, database_url: str, *, scouting: ScoutingService | None = None, catalog_path: Path = DEFAULT_CACHE):
         self.database_url = database_url
         self.scouting = scouting
+        self.catalog_path = catalog_path
 
     def connect(self):
         return psycopg.connect(self.database_url, connect_timeout=5)
@@ -238,7 +244,15 @@ class Store:
             if previous is not None:
                 return previous
             workspace_id = "ws-" + uuid4().hex
-            state = new_state(workspace_id, body.get("fixture_id", DEFAULT_FIXTURE))
+            if body.get("origin") == "MANUAL":
+                state = new_manual_state(
+                    workspace_id,
+                    body["manual_setup"],
+                    actor_id=principal.actor_id,
+                    catalog_path=self.catalog_path,
+                )
+            else:
+                state = new_state(workspace_id, body.get("fixture_id", DEFAULT_FIXTURE))
             response = snapshot(state)
             connection.execute(
                 "INSERT INTO rift_workspaces(workspace_id,state,owner_team_id) VALUES (%s,%s,%s)",
@@ -376,6 +390,23 @@ class Store:
                     403,
                     "Ask an authorized Coach on your team to revise an already-activated adaptation.",
                 )
+            if operation == "workspace.role_task" and principal.role != "COACH":
+                requested_audience = body.get("audience", "STAFF_ONLY")
+                requested_revoke = bool(body.get("revoke", False))
+                existing_task = None
+                if body.get("task_id") and state.get("plan"):
+                    existing_task = next(
+                        (item for item in state["plan"].get("role_tasks") or [] if item["task_id"] == body["task_id"]),
+                        None,
+                    )
+                existing_player_visible = existing_task is not None and existing_task.get("audience") == "PLAYER_VISIBLE"
+                if requested_audience == "PLAYER_VISIBLE" or existing_player_visible or requested_revoke:
+                    raise DomainError(
+                        "FORBIDDEN_ROLE",
+                        "Coach authority is required to mark role tasks PLAYER_VISIBLE, toggle visibility, or revoke tasks.",
+                        403,
+                        "Ask an authorized Coach on your team to approve player-visible role tasks.",
+                    )
             self._check_context(connection, state, body)
             # Check the same server-side source that served the profile, after
             # idempotency and authorization, before mutating any plan or ledger.

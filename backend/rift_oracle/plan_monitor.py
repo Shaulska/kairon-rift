@@ -26,7 +26,7 @@ from .adapters.grid import GridArchiveReader
 from .adapters.grid.macro_extract import MacroExtractor, OBSERVED, SPATIAL, VISIBILITY
 from . import assessment
 from .domain import DomainError, PREPARATION_MS, READY_BY_MS, context_reference, current_context, river_clearance, team_clearance, team_deadline_known
-from .fixture import TEAM_IDS, disclosed_outcome, team_timer
+from .fixture import TEAM_IDS, disclosed_outcome, is_manual, staff_team, team_ids_for, team_timer
 from .plan_monitor_models import (
     AdaptationAlternative,
     M08DynamicWinAbstention,
@@ -1555,6 +1555,77 @@ class PlanMonitorService:
         game_no = state["game_no"]
         if state.get("reviewed_plan") is not None:
             state = {**state, "plan": state["reviewed_plan"]}
+        if is_manual(state):
+            valid_teams = team_ids_for(state)
+            ally_team = staff_team(state)
+            if perspective_kind == "TEAM" and perspective_team_id is not None:
+                if perspective_team_id not in valid_teams:
+                    raise DomainError(
+                        "INVALID_SCHEMA",
+                        f"Unknown team_id '{perspective_team_id}' for TEAM perspective.",
+                        422,
+                        f"Use one of the workspace teams: {', '.join(valid_teams)}.",
+                    )
+                ally_team = perspective_team_id
+            public_perspective = Perspective(
+                kind=perspective_kind,
+                team_id=ally_team if perspective_kind == "TEAM" else None,
+            )
+            vis = _REDACT_TAG if perspective_kind == "TEAM" else VISIBILITY
+            plan = state.get("plan")
+            fallback_text = (
+                plan["scenario_options"][-1]
+                if plan and plan.get("scenario_options")
+                else "Verify map conditions manually; no telemetry feed is connected to this manual series."
+            )
+            effective_s = max(0, as_of_seconds) if as_of_seconds is not None else 0
+            window = MacroTimingWindow(
+                window_id=f"{state['map_id']}-manual-window",
+                plan_id=plan["plan_id"] if plan else None,
+                plan_version=plan["plan_version"] if plan else None,
+                objective_name="Manual series plan",
+                status="UNKNOWN",
+                recommendation_lifecycle="EXPIRED",
+                earliest_game_ms=None,
+                latest_feasible_start_ms=None,
+                ready_deadline_ms=None,
+                preparation_lead_time_ms=None,
+                changed_prerequisite="manual_verification",
+                consequence="No automated replay or live telemetry stream is attached to this manual series.",
+                fallback=fallback_text,
+                status_reason="Manual series mode records coach notes, tasks, and results directly without replay telemetry.",
+                evidence_basis=OBSERVED,
+                visibility_basis=vis,
+                prerequisites=[],
+            )
+            return PlanMonitorResponse(
+                schema_version="1.0",
+                workspace_id=state["workspace_id"],
+                branch_id=state["branch_id"],
+                map_id=state["map_id"],
+                game_no=game_no,
+                context_hash=context_ref["context_hash"],
+                as_of_seconds=effective_s,
+                max_seconds=0,
+                include_correction=include_correction,
+                source_mode="MANUAL_NO_TELEMETRY",
+                synthetic=False,
+                availability_basis="manual_coach_entry",
+                perspective=public_perspective,
+                scrim_admission_status="SCRIM_FEED_NOT_PROVISIONED",
+                recommended_detail_start_seconds=0,
+                recommended_detail_end_seconds=0,
+                redacted_observer_fields=[],
+                active_window=window,
+                overview_timeline=[],
+                marks=[],
+                m08_dynamic_win=M08DynamicWinAbstention(),
+                limitations=[
+                    "Manual series workspace has no attached replay or live telemetry stream.",
+                    "M08_MODEL_NOT_ADMITTED: dynamic win probability abstains.",
+                    "SCRIM_FEED_NOT_PROVISIONED: no automated scrim telemetry is active.",
+                ],
+            ).model_dump(mode="json")
         force_synthetic = (self._archive_spec is None) if use_archive is None else (not use_archive or self._archive_spec is None)
 
         max_s = SYNTHETIC_MAX_SECONDS if force_synthetic else self._archive_spec.max_seconds
@@ -1910,6 +1981,41 @@ class PlanMonitorService:
             bounded_end = min(end_seconds, max_s)
         bounded_start = start_seconds
 
+        if is_manual(state):
+            valid_teams = team_ids_for(state)
+            ally_team = staff_team(state)
+            if perspective_kind == "TEAM" and perspective_team_id is not None:
+                if perspective_team_id not in valid_teams:
+                    raise DomainError(
+                        "INVALID_SCHEMA",
+                        f"Unknown team_id '{perspective_team_id}' for TEAM perspective.",
+                        422,
+                    )
+                ally_team = perspective_team_id
+            public_perspective = Perspective(
+                kind=perspective_kind,
+                team_id=ally_team if perspective_kind == "TEAM" else None,
+            )
+            vis = _REDACT_TAG if perspective_kind == "TEAM" else VISIBILITY
+            return MonitorWindowDetailResponse(
+                schema_version="1.0",
+                workspace_id=state["workspace_id"],
+                map_id=state["map_id"],
+                game_no=state["game_no"],
+                context_hash=context_ref["context_hash"],
+                source_mode="MANUAL_NO_TELEMETRY",
+                synthetic=False,
+                perspective=public_perspective,
+                step_seconds=2,
+                start_seconds=start_seconds,
+                end_seconds=end_seconds,
+                max_span_seconds=MAX_DETAIL_SPAN_SECONDS,
+                frame_count=0,
+                evidence_basis=SPATIAL,
+                visibility_basis=vis,
+                redacted_observer_fields=[],
+                frames=[],
+            ).model_dump(mode="json")
         extractor, raw_snapshot, (ally_team, _enemy_team), source_mode, synthetic = self._get_extractor_and_snapshot(
             game_no=state["game_no"],
             cutoff_seconds=bounded_end,

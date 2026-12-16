@@ -36,6 +36,7 @@ from .playbook_models import (
     ForkBlueprintRequest, OidcStartResponse, PlaybookBlueprintView, PublishBlueprintRequest,
     SendToWorkspaceRequest, TeamSwitchRequest, UpdateBlueprintRequest,
 )
+from .brief_service import BriefAudience, BriefFormat, export_dual_brief
 from .catalog_routes import catalog_routes
 from .domain import DomainError, require_resource
 from .llm_rephraser import resolve_rephraser
@@ -62,14 +63,21 @@ from .http_models import (
     DraftActionRequest,
     DraftLockRequest,
     DraftRangeResponse,
+    DualBriefExportResponse,
     FixtureMetadata,
+    IssueBriefRequest,
+    MapNoteRequest,
     MonitorWindowDetailResponse,
     NextMapRequest,
     OpsHealthResponse,
+    PatchMapLineupRequest,
     PatchRegimesResponse,
     PlanMonitorResponse,
+    RecordMapResultRequest,
     ReplayCommandRequest,
     ReviewAdaptRequest,
+    RevokeBriefRequest,
+    RoleTaskRequest,
     ScoutingProfileResponse,
     ScoutingTeamsResponse,
     WorkspaceCommand,
@@ -185,7 +193,7 @@ def create_app(
     if not url:
         raise RuntimeError("RIFT_DATABASE_URL is required. Start the documented local PostgreSQL workflow.")
     scouting = scouting_service if scouting_service is not None else ScoutingService(scouting_db_path)
-    store = Store(url, scouting=scouting)
+    store = Store(url, scouting=scouting, catalog_path=catalog_path)
     authenticator = resolve_accounts(store, staff_auth, accounts_auth)
     books = PlaybookStore(store)
     series_observer = delayed_series if delayed_series is not None else SeriesStateObserver()
@@ -609,7 +617,7 @@ def create_app(
                     "Access-Control-Allow-Origin": cors_origin,
                     "Access-Control-Allow-Credentials": "true",
                     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Playbook-Actor, X-Playbook-Team",
-                    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+                    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
                     "Vary": "Origin",
                 },
             )
@@ -737,7 +745,12 @@ def create_app(
     @app.post("/v1/workspaces", response_model=WorkspaceSnapshot, response_model_exclude_unset=True, status_code=201)
     def create_workspace(body: CreateWorkspaceRequest, request: Request):
         principal = authenticator.require_principal(request)
-        return store.create_workspace(body.model_dump(mode="json", exclude_defaults=True), principal=principal)
+        payload = (
+            body.model_dump(mode="json")
+            if body.origin == "MANUAL"
+            else body.model_dump(mode="json", exclude_defaults=True)
+        )
+        return store.create_workspace(payload, principal=principal)
 
     @app.get("/v1/workspaces/{workspace_id}/snapshot", response_model=WorkspaceSnapshot)
     def read_snapshot(workspace_id: str, request: Request):
@@ -774,6 +787,111 @@ def create_app(
         principal = authenticator.require_principal(request)
         require_resource(body.workspace_id, workspace_id)
         return store.mutate("workspace.lineup", workspace_id, body.model_dump(mode="json"), principal=principal)
+
+    def _require_workspace_scope(workspace_id: str, body_workspace_id: str, principal) -> None:
+        if workspace_id != body_workspace_id:
+            if principal.auth_mode != "LOCAL_LOOPBACK":
+                store.read_state(workspace_id, principal=principal)
+            raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
+
+    def _require_map_no(map_no: int) -> int:
+        if map_no < 1:
+            raise DomainError("INVALID_SCHEMA", "map_no must be a positive integer.", 422)
+        return map_no
+
+    @app.patch("/v1/workspaces/{workspace_id}/maps/{map_no}/lineup", response_model=WorkspaceSnapshot)
+    def patch_map_lineup(workspace_id: str, map_no: int, body: PatchMapLineupRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        _require_workspace_scope(workspace_id, body.workspace_id, principal)
+        _require_map_no(map_no)
+        return store.mutate(
+            "workspace.map_lineup",
+            f"{workspace_id}:{map_no}",
+            body.model_dump(mode="json", exclude_none=True),
+            principal=principal,
+        )
+
+    @app.post("/v1/workspaces/{workspace_id}/maps/{map_no}/notes", response_model=WorkspaceSnapshot)
+    def upsert_map_note(workspace_id: str, map_no: int, body: MapNoteRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        _require_workspace_scope(workspace_id, body.workspace_id, principal)
+        _require_map_no(map_no)
+        return store.mutate(
+            "workspace.map_note",
+            f"{workspace_id}:{map_no}",
+            body.model_dump(mode="json"),
+            principal=principal,
+        )
+
+    @app.post("/v1/workspaces/{workspace_id}/maps/{map_no}/tasks", response_model=WorkspaceSnapshot)
+    def upsert_role_task(workspace_id: str, map_no: int, body: RoleTaskRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        _require_workspace_scope(workspace_id, body.workspace_id, principal)
+        _require_map_no(map_no)
+        return store.mutate(
+            "workspace.role_task",
+            f"{workspace_id}:{map_no}",
+            body.model_dump(mode="json"),
+            principal=principal,
+        )
+
+    @app.post("/v1/workspaces/{workspace_id}/maps/{map_no}/result", response_model=WorkspaceSnapshot)
+    def record_map_result(workspace_id: str, map_no: int, body: RecordMapResultRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        _require_workspace_scope(workspace_id, body.workspace_id, principal)
+        _require_map_no(map_no)
+        return store.mutate(
+            "map.result",
+            f"{workspace_id}:{map_no}",
+            body.model_dump(mode="json"),
+            principal=principal,
+        )
+
+    @app.post("/v1/workspaces/{workspace_id}/maps/{map_no}/brief/issue", response_model=WorkspaceSnapshot)
+    def issue_map_brief(workspace_id: str, map_no: int, body: IssueBriefRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        _require_workspace_scope(workspace_id, body.workspace_id, principal)
+        _require_map_no(map_no)
+        return store.mutate(
+            "brief.issue",
+            f"{workspace_id}:{map_no}",
+            body.model_dump(mode="json"),
+            principal=principal,
+        )
+
+    @app.post("/v1/workspaces/{workspace_id}/maps/{map_no}/brief/revoke", response_model=WorkspaceSnapshot)
+    def revoke_map_brief(workspace_id: str, map_no: int, body: RevokeBriefRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        _require_workspace_scope(workspace_id, body.workspace_id, principal)
+        _require_map_no(map_no)
+        return store.mutate(
+            "brief.revoke",
+            f"{workspace_id}:{map_no}",
+            body.model_dump(mode="json"),
+            principal=principal,
+        )
+
+    @app.get("/v1/workspaces/{workspace_id}/maps/{map_no}/brief/export", response_model=DualBriefExportResponse)
+    def export_map_brief(
+        workspace_id: str,
+        map_no: int,
+        request: Request,
+        audience: BriefAudience = Query(...),
+        format: BriefFormat = Query(...),
+        brief_version: int | None = Query(default=None, ge=1),
+    ):
+        principal = authenticator.require_principal(request)
+        require_operation(principal, "workspace.read")
+        _require_map_no(map_no)
+        state = store.read_state(workspace_id, principal=principal)
+        return export_dual_brief(
+            state,
+            map_no,
+            audience=audience,
+            fmt=format,
+            brief_version=brief_version,
+            principal_role=principal.role,
+        )
 
     @app.post("/v1/drafts/validate")
     def validate_draft(body: DraftActionRequest, request: Request):

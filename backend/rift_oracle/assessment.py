@@ -29,15 +29,19 @@ def _available_ids(state: dict) -> list[str]:
 
 
 def _scouting(state: dict, required: str) -> dict:
-    opponent = fixture.TEAM_IDS[1]
+    opponent = fixture.opponent_team(state)
     cutoff = state["history_cutoff"]
     instant = datetime.fromisoformat(cutoff)
     side = fixture.map_selection(state).side_for(opponent)
-    patch = SOURCE["match_patch"]
-    scope = {"source_id": SOURCE["source_id"], "cutoff": cutoff, "filters": [
+    patch = state["patch_id"] if fixture.is_manual(state) else SOURCE["match_patch"]
+    scope = {"source_id": "manual-no-fixture-tendency" if fixture.is_manual(state) else SOURCE["source_id"],
+             "cutoff": cutoff, "filters": [
         f"Opponent {opponent}", f"Side {side}", f"Patch {patch}", "Known opening bans",
         "Available by the assessment cutoff",
     ]}
+    if fixture.is_manual(state):
+        return {**scope, "numerator": None, "denominator": None, "game_ids": [], "games": [],
+                "finding": f"Manual series on patch {patch}; attach scouting findings separately for opponent {opponent}."}
     if side == "UNKNOWN":
         return {**scope, "numerator": None, "denominator": None, "game_ids": [], "games": [],
                 "finding": "The opponent's map side is unresolved. Side-specific opening-ban evidence is unavailable."}
@@ -59,7 +63,7 @@ def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, e
     from . import domain
 
     rules = fixture.rules_for(state)
-    team, opponent = fixture.TEAM_IDS
+    team, opponent = fixture.staff_team(state), fixture.opponent_team(state)
     primary, flexible = intent["required_pick"], intent["flexible_pick"]
     substitute = branch_id == "substitute"
     key = flexible if substitute else primary
@@ -146,19 +150,32 @@ def scouting_plan_assumptions(state: dict) -> tuple[list[str], list[str]]:
 def _assessment(state: dict, intent: dict, author_kind: str) -> dict:
     from .domain import DomainError
 
-    try:
-        patch = PatchDependency.model_validate(SOURCE.get("patch"))
-    except ValidationError as error:
-        raise DomainError("SOURCE_UNAVAILABLE", "The fictional patch dependency has invalid evidence.", 503) from error
-    match_patch = SOURCE.get("match_patch")
-    if patch.to_patch != match_patch:
-        raise DomainError("SOURCE_UNAVAILABLE", "The fictional patch dependency does not match the assessed patch.", 503)
-    if datetime.fromisoformat(patch.available_at) > datetime.fromisoformat(state["history_cutoff"]):
-        raise DomainError("SOURCE_UNAVAILABLE", "The fictional patch dependency was unavailable at this cutoff.", 503)
-    patch = patch.model_copy(update={"change": (
-        f"The fictional {patch.champion_id} river setup becomes available at {_setup_clock(patch.current_ready_ms)}, "
-        f"previously {_setup_clock(patch.previous_ready_ms)}."
-    )})
+    if fixture.is_manual(state):
+        match_patch = state["patch_id"]
+        patch = PatchDependency(
+            source_id=f"manual-patch-{match_patch}",
+            from_patch=match_patch,
+            to_patch=match_patch,
+            champion_id=intent["required_pick"],
+            change=f"Manual series on patch {match_patch}; no automated champion timing delta is applied.",
+            available_at=state["history_cutoff"],
+            previous_ready_ms=START_RIVER_MS,
+            current_ready_ms=START_RIVER_MS,
+        )
+    else:
+        try:
+            patch = PatchDependency.model_validate(SOURCE.get("patch"))
+        except ValidationError as error:
+            raise DomainError("SOURCE_UNAVAILABLE", "The fictional patch dependency has invalid evidence.", 503) from error
+        match_patch = SOURCE.get("match_patch")
+        if patch.to_patch != match_patch:
+            raise DomainError("SOURCE_UNAVAILABLE", "The fictional patch dependency does not match the assessed patch.", 503)
+        if datetime.fromisoformat(patch.available_at) > datetime.fromisoformat(state["history_cutoff"]):
+            raise DomainError("SOURCE_UNAVAILABLE", "The fictional patch dependency was unavailable at this cutoff.", 503)
+        patch = patch.model_copy(update={"change": (
+            f"The fictional {patch.champion_id} river setup becomes available at {_setup_clock(patch.current_ready_ms)}, "
+            f"previously {_setup_clock(patch.previous_ready_ms)}."
+        )})
     rules = fixture.rules_for(state)
     tendency = _scouting(state, intent["required_pick"])
     evidence_ids = [rules.ruleset_id, patch.source_id]
@@ -175,15 +192,21 @@ def _assessment(state: dict, intent: dict, author_kind: str) -> dict:
         "game_no": state["game_no"], "author_kind": author_kind, "intent": intent, "selected_branch_id": None,
         "cutoff": state["history_cutoff"],
         "ruleset_id": rules.ruleset_id, "patch_id": match_patch,
-        "side": fixture.map_selection(state).side_for(fixture.TEAM_IDS[0]),
+        "side": fixture.map_selection(state).side_for(fixture.staff_team(state)),
         "tendency": tendency, "patch": patch,
         "branches": [_branch(state, intent, branch_id, patch, evidence_ids) for branch_id in ("primary", "substitute")],
         "limitations": [
-            "Both drafts simulate fictional choices and hold each opponent response fixed.",
+            "Both drafts simulate coach-authored choices and hold each opponent response fixed."
+            if fixture.is_manual(state)
+            else "Both drafts simulate fictional choices and hold each opponent response fixed.",
             "Later pools assume the simulated picks become confirmed and another map is reached. Bans expire.",
-            "The scouting sample describes opening bans. Matchup strength, role fit, synergy, counters, "
+            "Matchup strength, role fit, synergy, counters, lane priority, initiation, resource timings and roster proficiency have no admitted predictive model."
+            if fixture.is_manual(state)
+            else "The scouting sample describes opening bans. Matchup strength, role fit, synergy, counters, "
             "lane priority, initiation, resource timings and roster proficiency have no admitted evidence.",
-            f"The controlled patch changes only {patch.champion_id} river setup. Other champion-specific timings are unknown.",
+            f"Manual series patch {match_patch} carries no automated champion timing shift."
+            if fixture.is_manual(state)
+            else f"The controlled patch changes only {patch.champion_id} river setup. Other champion-specific timings are unknown.",
         ],
     }).model_dump(mode="json")
 
@@ -340,7 +363,7 @@ def window_settings(state: dict) -> dict | None:
         return None
     patch, intent = assessment["patch"], assessment["intent"]
     if assessment.get("manual_draft"):
-        picks = {a["champion_id"] for a in state["draft"]["actions"] if a["kind"] == "PICK" and a["acting_team_id"] == fixture.TEAM_IDS[0]}
+        picks = {a["champion_id"] for a in state["draft"]["actions"] if a["kind"] == "PICK" and a["acting_team_id"] == fixture.staff_team(state)}
         dependencies = picks.intersection((intent["required_pick"], intent["flexible_pick"]))
     else:
         dependencies = {b["pick_id"] for b in assessment["branches"] if b["branch_id"] == assessment["selected_branch_id"]}

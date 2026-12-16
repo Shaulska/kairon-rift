@@ -54,7 +54,7 @@ def proposal(state, record, body) -> tuple[dict, str]:
 
 def _compose(state, review, intent, branch):
     """Reserve every named slot before allocating fictional picks and bans."""
-    own, other = fixture.TEAM_IDS
+    own, other = fixture.staff_team(state), fixture.opponent_team(state)
     anchor, reserve = intent["required_pick"], intent["flexible_pick"]
     alternative = branch["branch_id"] == "substitute"
     allied = [slot.champion_id for slot in review.ally_slots]

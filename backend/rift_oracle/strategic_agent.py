@@ -630,12 +630,15 @@ class StrategicAgentService:
 
     def _resolve_perspective(
         self,
+        state: dict[str, Any],
         request: AgentAskRequest,
     ) -> tuple[str, str, str, str]:
         """Validate optional request.perspective.team_id against workspace teams and resolve (ally_id, enemy_id, ally_name, enemy_name)."""
-        teams_by_id = {t["team_id"]: t["name"] for t in fixture.FIXTURE["teams"]}
-        default_ally_id = fixture.TEAM_IDS[0]
-        default_enemy_id = fixture.TEAM_IDS[1]
+        teams = fixture.teams_for(state)
+        teams_by_id = {t["team_id"]: t["name"] for t in teams}
+        team_ids = fixture.team_ids_for(state)
+        default_ally_id = fixture.staff_team(state)
+        default_enemy_id = fixture.opponent_team(state)
         if request.perspective is not None and request.perspective.kind == "TEAM":
             requested_tid = request.perspective.team_id or default_ally_id
             if requested_tid not in teams_by_id:
@@ -646,7 +649,7 @@ class StrategicAgentService:
                     "Specify a valid workspace team_id for TEAM perspective.",
                 )
             ally_id = requested_tid
-            enemy_id = next((tid for tid in fixture.TEAM_IDS if tid != ally_id), default_enemy_id)
+            enemy_id = next((tid for tid in team_ids if tid != ally_id), default_enemy_id)
             return ally_id, enemy_id, teams_by_id[ally_id], teams_by_id[enemy_id]
         return default_ally_id, default_enemy_id, teams_by_id[default_ally_id], teams_by_id[default_enemy_id]
 
@@ -678,7 +681,7 @@ class StrategicAgentService:
                 )
             return self._stale_abstain_response(state, context, context_ref_obj, request)
 
-        ally_team_id, enemy_team_id, ally_name, enemy_name = self._resolve_perspective(request)
+        ally_team_id, enemy_team_id, ally_name, enemy_name = self._resolve_perspective(state, request)
         pool_basis, pool_basis_caveats = pool_basis_metadata(official_verified=False)
 
         intent, pre_abstain_reasons = classify_question(
@@ -954,6 +957,7 @@ class StrategicAgentService:
             alternative="Inspect the current workspace panels directly after refreshing.",
             unknowns_and_limitations="Stale context abstention (STALE_CONTEXT); no prior numbers reused.",
         )
+        teams_by_id = {t["team_id"]: t["name"] for t in fixture.teams_for(state)}
         verify_ctx = VerificationContext(
             pool_basis=pool_basis,
             pool_basis_caveats=tuple(pool_basis_caveats),
@@ -962,8 +966,8 @@ class StrategicAgentService:
             serving_admission=SERVING_ADMISSION,
             perspective_kind="TEAM",
             redacted_observer_fields=(),
-            ally_team_name=fixture.FIXTURE["teams"][0]["name"],
-            enemy_team_name=fixture.FIXTURE["teams"][1]["name"],
+            ally_team_name=teams_by_id[fixture.staff_team(state)],
+            enemy_team_name=teams_by_id[fixture.opponent_team(state)],
             action_basis="NONE",
         )
         return self._finalize_response(
@@ -1566,7 +1570,7 @@ class StrategicAgentService:
         perspective_kind: Literal["TEAM", "OBSERVER"] = (
             request.perspective.kind if request.perspective is not None else "TEAM"
         )
-        if perspective_kind == "TEAM" and ally_team_id != fixture.TEAM_IDS[0]:
+        if perspective_kind == "TEAM" and ally_team_id != fixture.staff_team(state):
             raise domain.DomainError("FORBIDDEN_TEAM", "Use this workspace's team for timing decisions.", 403)
         monitor = self._plan_monitor.evaluate_workspace(
             state,
@@ -1880,10 +1884,10 @@ class StrategicAgentService:
         # Neither historical attachments nor the fixture's opening-ban study
         # may silently substitute a different opponent or a later snapshot.
         attached = [item for item in attached if item["team_id"] == enemy_team_id
-                    and item["source_mode"] == "SYNTHETIC_FIXTURE"
+                    and item["source_mode"] == self._scouting.source_mode
                     and item["finding_id"].startswith("scout:v2:")
                     and datetime.fromisoformat(item["as_of"]) <= datetime.fromisoformat(context["history_cutoff"])]
-        if enemy_team_id != fixture.TEAM_IDS[1]:
+        if enemy_team_id != fixture.opponent_team(state):
             assessment = None
         citations: list[AgentCitation] = []
         has_spatial_proxy = False
@@ -2248,7 +2252,7 @@ class StrategicAgentService:
 
         if review:
             winner_name = next(
-                (t["name"] for t in fixture.FIXTURE["teams"] if t["team_id"] == review["winner_team_id"]),
+                (t["name"] for t in fixture.teams_for(state) if t["team_id"] == review["winner_team_id"]),
                 review["winner_team_id"],
             )
             citations.append(
