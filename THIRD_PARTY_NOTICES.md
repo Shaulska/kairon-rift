@@ -19,7 +19,13 @@ These notices apply to the identified third-party files. First-party Kairon Rift
 
 ## Local web typography
 
-The web client bundles Latin subsets of Poppins Bold, Space Grotesk SemiBold, Inter Regular/SemiBold and IBM Plex Mono Medium at build time. Fontsource 5.3.0 supplies the Google Fonts builds. Package integrity values are pinned in the frontend lockfile. Each font uses SIL Open Font License 1.1. The distribution includes each package's complete copyright and license text. [Poppins](frontend/public/licenses/poppins.txt) · [Space Grotesk](frontend/public/licenses/space-grotesk.txt) · [Inter](frontend/public/licenses/inter.txt) · [IBM Plex Mono](frontend/public/licenses/ibm-plex-mono.txt)
+The web client bundles self-hosted fonts for Kairon Rift Visual System v1.1 at build time:
+
+- **Kairon Rift Heading** (`frontend/src/design/v1.1/KaironRift-Heading-Bold.woff2`, `KaironRift-Heading-Medium.woff2`): First-party owner-authored display typeface (`Copyright (c) 2026-2027 Mykola Shaulskyi`), cleared by the owner for bundling and public release with Kairon Rift.
+- **Plus Jakarta Sans** (`@fontsource-variable/plus-jakarta-sans` `5.3.1`, Latin and Latin Extended variable subsets): Licensed under SIL Open Font License 1.1. [Plus Jakarta Sans](frontend/public/licenses/plus-jakarta-sans.txt)
+- **IBM Plex Mono** (`@fontsource/ibm-plex-mono` `5.3.0`, Latin Regular 400 and Medium 500 subsets): Licensed under SIL Open Font License 1.1. [IBM Plex Mono](frontend/public/licenses/ibm-plex-mono.txt)
+
+Package integrity values are pinned in the frontend lockfile, and each Fontsource package's complete copyright and license text accompanies the distribution. Legacy Tactical Clarity v0.4 Google Font packages (`Poppins`, `Space Grotesk`, `Inter`) were removed in the v1.1 visual system upgrade.
 
 ## Riot Data Dragon and Oracle Flow
 
