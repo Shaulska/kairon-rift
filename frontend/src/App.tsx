@@ -1,9 +1,15 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { AuthStatusResponse, ManualSeriesSetup } from "../../contracts/generated/http";
+import type {
+  AuthStatusResponse,
+  ManualSeriesSetup,
+  RoleTask,
+  RosterPlayer,
+} from "../../contracts/generated/http";
 import { readStorage, writeStorage } from "./storage";
 import { api, ApiError, authApi, type CreateSeriesBody } from "./api";
+import { emitBriefEvent } from "./briefSync";
 import { Icon } from "./Icons";
 import { LegalNotice } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
@@ -13,6 +19,9 @@ import { WorkspaceTopbar } from "./WorkspaceTopbar";
 import { SubNav } from "./SubNav";
 import { PeekDrawer } from "./PeekDrawer";
 import { CommandPalette } from "./CommandPalette";
+import { RosterSubPopover } from "./RosterSubPopover";
+import { LockConfirmModal } from "./LockConfirmModal";
+import { DualBriefModal } from "./DualBriefModal";
 import { SoloqScrimsPanel } from "./SoloqScrimsPanel";
 import { DraftForgePanel } from "./DraftForgePanel";
 import { PlaybookPanel } from "./PlaybookPanel";
@@ -42,6 +51,8 @@ type Notice = {
   refreshOnSync?: boolean;
   forbidden?: boolean;
 };
+
+type ExportMode = null | "legacy" | "dual";
 
 const STORAGE_KEY = "rift-oracle.workspace.v1";
 const PENDING_CREATE_KEY = "rift-oracle.pending-create.v1";
@@ -102,7 +113,8 @@ function AppShell() {
   const [notice, renderNotice] = useState<Notice | null>(null);
   const [lastVerified, setLastVerified] = useState<string | null>(null);
   const [agentOpen, setAgentOpen] = useState(true);
-  const [exportOpen, setExportOpen] = useState(false);
+  const [exportMode, setExportMode] = useState<ExportMode>(null);
+  const [lockModalOpen, setLockModalOpen] = useState(false);
   const [choosingScenario, setChoosingScenario] = useState(false);
   const [pendingCreate, setPendingCreate] = useState(restoreCreation);
   const [forgeMountedFor, setForgeMountedFor] = useState<string | null>(null);
@@ -117,7 +129,10 @@ function AppShell() {
   const stale = Boolean(notice?.stale);
 
   useEffect(() => {
-    if (stale) setExportOpen(false);
+    if (stale) {
+      setExportMode(null);
+      setLockModalOpen(false);
+    }
   }, [stale]);
 
   // A conflict must invalidate in-flight reads immediately, before React runs effects.
@@ -165,7 +180,8 @@ function AppShell() {
       if (failure.status === 401) {
         requestSequence.current += 1;
         setBusy(null);
-        setExportOpen(false);
+        setExportMode(null);
+        setLockModalOpen(false);
         stateRef.current = null;
         setState(null);
         resetNavigationForSessionChange(false);
@@ -199,7 +215,8 @@ function AppShell() {
       if (isForbiddenTeam) {
         requestSequence.current += 1;
         setBusy(null);
-        setExportOpen(false);
+        setExportMode(null);
+        setLockModalOpen(false);
         stateRef.current = null;
         setState(null);
         resetNavigationForSessionChange(false);
@@ -423,6 +440,8 @@ function AppShell() {
   const needsSignIn = isSharedMode && !auth?.authenticated;
   const canCreate = !auth || allowed.has("workspace.create");
   const canControlReplay = !auth || allowed.has("replay.command");
+  const canManageLineup = !auth || allowed.has("workspace.map_lineup");
+  const canActivatePlan = !auth || allowed.has("plan.activate");
   const sessionKey = `${auth?.principal?.actor_id ?? "local"}:${auth?.principal?.team_id ?? "personal"}`;
 
   // Keep-Alive tracker for DraftForgePanel (resets cleanly on team/account change).
@@ -459,7 +478,8 @@ function AppShell() {
 
   async function changeSession(team?: string | null) {
     requestSequence.current += 1;
-    setExportOpen(false);
+    setExportMode(null);
+    setLockModalOpen(false);
     setAuthBusy(true);
     try {
       const status =
@@ -621,6 +641,203 @@ function AppShell() {
     [accept, actionBusy, navigateView, report, setNotice],
   );
 
+  const handleLockDraft = useCallback(async () => {
+    const current = stateRef.current;
+    if (!current) return;
+    const updated = await command(
+      "Locking draft",
+      `/v1/drafts/${encodeURIComponent(current.draft.draft_id)}/lock`,
+      { expected_draft_version: current.draft.draft_version },
+      "strategy",
+    );
+    if (updated) setLockModalOpen(true);
+  }, [command]);
+
+  const handleConfirmActivateFromModal = useCallback(
+    async (recordOnly: boolean) => {
+      const current = stateRef.current;
+      if (!current?.plan) return;
+      const updated = await command(
+        recordOnly ? "Recording draft without approval" : "Activating coach plan",
+        `/v1/plans/${encodeURIComponent(current.plan.plan_id)}/activate`,
+        {
+          record_only: recordOnly,
+          expected_plan_version: current.plan.plan_version,
+          selected_revision: current.plan.plan_version,
+          originating_context_hash:
+            current.plan.originating_context_ref.context_hash,
+        },
+        "replay",
+      );
+      if (updated) setLockModalOpen(false);
+    },
+    [command],
+  );
+
+  const handlePatchMapLineup = useCallback(
+    async (
+      mapNo: number,
+      fields: {
+        starter_ids?: string[];
+        substitutions?: Record<string, string>;
+        players?: RosterPlayer[];
+      },
+    ) => {
+      const current = stateRef.current;
+      if (!current) return;
+      await command(
+        "Updating map lineup",
+        `/v1/workspaces/${encodeURIComponent(current.workspace_id)}/maps/${mapNo}/lineup`,
+        fields as Record<string, unknown>,
+        undefined,
+        "PATCH",
+      );
+    },
+    [command],
+  );
+
+  const handleSaveMapNote = useCallback(
+    async (fields: {
+      note_id?: string;
+      game_ms?: number | null;
+      text: string;
+      source: "MANUAL" | "MONITOR" | "REVIEW";
+      carry_to_next: boolean;
+    }) => {
+      const current = stateRef.current;
+      if (!current) return;
+      await command(
+        "Saving map note",
+        `/v1/workspaces/${encodeURIComponent(current.workspace_id)}/maps/${current.series.game_no}/notes`,
+        fields as Record<string, unknown>,
+      );
+    },
+    [command],
+  );
+
+  const handleSaveRoleTask = useCallback(
+    async (fields: {
+      task_id?: string;
+      role: RoleTask["role"];
+      phase: string;
+      trigger: string;
+      fallback: string;
+      audience: "STAFF_ONLY" | "PLAYER_VISIBLE";
+      revoke?: boolean;
+      wasPlayerVisible?: boolean;
+    }) => {
+      const current = stateRef.current;
+      if (!current) return;
+      const prevActiveBrief = current.active_brief ?? null;
+      const { wasPlayerVisible, ...payload } = fields;
+      const updated = await command(
+        "Saving role task",
+        `/v1/workspaces/${encodeURIComponent(current.workspace_id)}/maps/${current.series.game_no}/tasks`,
+        payload as Record<string, unknown>,
+      );
+      if (
+        updated &&
+        (wasPlayerVisible ||
+          fields.audience === "PLAYER_VISIBLE" ||
+          fields.revoke ||
+          (prevActiveBrief && !updated.active_brief))
+      ) {
+        emitBriefEvent({
+          type: "BRIEF_REVOKED",
+          workspaceId: current.workspace_id,
+          mapNo: current.series.game_no,
+          briefVersion: prevActiveBrief?.brief_version ?? null,
+        });
+      }
+    },
+    [command],
+  );
+
+  const handleRecordResult = useCallback(
+    async (winnerTeamId: string) => {
+      const current = stateRef.current;
+      if (!current) return;
+      const prevActiveBrief = current.active_brief ?? null;
+      const updated = await command(
+        "Recording map result",
+        `/v1/workspaces/${encodeURIComponent(current.workspace_id)}/maps/${current.series.game_no}/result`,
+        { winner_team_id: winnerTeamId },
+        "review",
+      );
+      if (updated && prevActiveBrief && !updated.active_brief) {
+        emitBriefEvent({
+          type: "BRIEF_REVOKED",
+          workspaceId: current.workspace_id,
+          mapNo: prevActiveBrief.map_no,
+          briefVersion: prevActiveBrief.brief_version,
+        });
+      }
+    },
+    [command],
+  );
+
+  const handleCorrectResult = useCallback(
+    async (mapNo: number, winnerTeamId: string, reason: string) => {
+      const current = stateRef.current;
+      if (!current) return;
+      const prevActiveBrief = current.active_brief ?? null;
+      const updated = await command(
+        "Correcting map result",
+        `/v1/workspaces/${encodeURIComponent(current.workspace_id)}/maps/${mapNo}/result`,
+        { winner_team_id: winnerTeamId, reason },
+      );
+      if (updated && prevActiveBrief && !updated.active_brief) {
+        emitBriefEvent({
+          type: "BRIEF_REVOKED",
+          workspaceId: current.workspace_id,
+          mapNo: prevActiveBrief.map_no,
+          briefVersion: prevActiveBrief.brief_version,
+        });
+      }
+    },
+    [command],
+  );
+
+  const handleIssueBrief = useCallback(async () => {
+    const current = stateRef.current;
+    if (!current) return;
+    const mapNo = current.series.game_no;
+    const updated = await command(
+      "Issuing dual brief",
+      `/v1/workspaces/${encodeURIComponent(current.workspace_id)}/maps/${mapNo}/brief/issue`,
+      {},
+    );
+    if (updated?.active_brief) {
+      emitBriefEvent({
+        type: "BRIEF_ISSUED",
+        workspaceId: current.workspace_id,
+        mapNo,
+        briefVersion: updated.active_brief.brief_version,
+      });
+      setExportMode("dual");
+    }
+  }, [command]);
+
+  const handleRevokeBrief = useCallback(async () => {
+    const current = stateRef.current;
+    if (!current) return;
+    const mapNo = current.series.game_no;
+    const prevVersion = current.active_brief?.brief_version ?? null;
+    const updated = await command(
+      "Revoking brief",
+      `/v1/workspaces/${encodeURIComponent(current.workspace_id)}/maps/${mapNo}/brief/revoke`,
+      { reason: "COACH_REVOKED" },
+    );
+    if (updated) {
+      emitBriefEvent({
+        type: "BRIEF_REVOKED",
+        workspaceId: current.workspace_id,
+        mapNo,
+        briefVersion: prevVersion,
+      });
+    }
+  }, [command]);
+
   async function completeDraft() {
     let current = stateRef.current;
     if (!current || actionBusy || commandInFlight.current || notice?.stale) return;
@@ -634,7 +851,6 @@ function AppShell() {
         const next = current.draft.next_action;
         const available = current.draft.pool.filter((champion) => champion.available);
         let choice = available[0];
-        // For manual series with a registered roster, prefer roster-feasible champions for own picks.
         if (
           current.series.origin === "MANUAL" &&
           current.roster &&
@@ -655,7 +871,6 @@ function AppShell() {
           }
           choice = available.find((c) => rosterPool.has(c.champion_id)) ?? choice;
         } else if (current.series.origin === "MANUAL" && current.roster && available.length > 1) {
-          // Keep opponent actions from depleting starter pools first when possible.
           choice = available.at(-1) ?? choice;
         }
         if (!next || !choice)
@@ -707,14 +922,19 @@ function AppShell() {
           setPaletteOpen(false);
           return;
         }
+        if (lockModalOpen) {
+          event.preventDefault();
+          setLockModalOpen(false);
+          return;
+        }
         if (rosterPopoverOpen) {
           event.preventDefault();
           setRosterPopoverOpen(false);
           return;
         }
-        if (exportOpen) {
+        if (exportMode !== null) {
           event.preventDefault();
-          setExportOpen(false);
+          setExportMode(null);
           return;
         }
         if (peekTab) {
@@ -733,7 +953,8 @@ function AppShell() {
         return;
       }
 
-      const overlayOpen = paletteOpen || rosterPopoverOpen || exportOpen;
+      const overlayOpen =
+        paletteOpen || lockModalOpen || rosterPopoverOpen || exportMode !== null;
       if (overlayOpen) return;
 
       if (
@@ -790,7 +1011,8 @@ function AppShell() {
     closePeek,
     command,
     contour,
-    exportOpen,
+    exportMode,
+    lockModalOpen,
     navigateView,
     needsSignIn,
     paletteOpen,
@@ -833,8 +1055,13 @@ function AppShell() {
     [accept, navigateView],
   );
 
-  // Keep reference to createManual cleanly wired in Workstream C (ScenarioChooser)
-  void createManual;
+  const openTopbarExport = useCallback(() => {
+    if (!stateRef.current) return;
+    setExportMode(stateRef.current.active_brief ? "dual" : "legacy");
+  }, []);
+
+  const championFor = (id: string) =>
+    state?.draft.pool.find((c) => c.champion_id === id)?.name ?? id;
 
   return (
     <div
@@ -890,7 +1117,7 @@ function AppShell() {
           canRefresh={Boolean(
             state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY),
           )}
-          onExport={stale ? undefined : () => setExportOpen(true)}
+          onExport={stale ? undefined : openTopbarExport}
           onOpenPalette={() => setPaletteOpen(true)}
           onTogglePeek={togglePeek}
           onToggleAgent={() => {
@@ -928,15 +1155,50 @@ function AppShell() {
           }}
           onToggleRoster={() => setRosterPopoverOpen(!rosterPopoverOpen)}
           rosterOpen={rosterPopoverOpen}
+          rosterPopover={
+            rosterPopoverOpen && state && !needsSignIn ? (
+              <RosterSubPopover
+                state={state}
+                disabled={Boolean(actionBusy || stale)}
+                canManageLineup={canManageLineup}
+                onClose={() => setRosterPopoverOpen(false)}
+                onPatchLineup={handlePatchMapLineup}
+              />
+            ) : null
+          }
         />
 
-        {state && !needsSignIn && !stale && exportOpen && (
+        {state && !needsSignIn && !stale && exportMode === "legacy" && (
           <ExportModal
             onAuthError={report}
             key={state.workspace_id}
             state={state}
             view={view}
-            close={() => setExportOpen(false)}
+            close={() => setExportMode(null)}
+          />
+        )}
+
+        {state && !needsSignIn && !stale && exportMode === "dual" && (
+          <DualBriefModal
+            state={state}
+            auth={auth}
+            close={() => setExportMode(null)}
+            onAuthError={report}
+            onSwitchLegacy={() => setExportMode("legacy")}
+          />
+        )}
+
+        {state && !needsSignIn && lockModalOpen && (
+          <LockConfirmModal
+            open={lockModalOpen}
+            state={state}
+            disabled={Boolean(actionBusy || stale)}
+            canActivatePlan={canActivatePlan}
+            championFor={championFor}
+            onConfirmActivate={(recordOnly) =>
+              void handleConfirmActivateFromModal(recordOnly)
+            }
+            onReviewFirst={() => setLockModalOpen(false)}
           />
         )}
 
@@ -969,7 +1231,7 @@ function AppShell() {
               navigateView("draft", { syncSeriesUrl: false });
               setChoosingScenario(true);
             }}
-            onOpenBrief={() => setExportOpen(true)}
+            onOpenBrief={openTopbarExport}
             onOpenRoster={() => setRosterPopoverOpen(true)}
             onOpenPeek={openPeek}
             onToggleAgent={() => setAgentOpen((open) => !open)}
@@ -1120,6 +1382,7 @@ function AppShell() {
               busy={Boolean(busy)}
               canCreate={canCreate}
               onCreate={create}
+              onCreateManual={createManual}
               onReturn={state ? () => setChoosingScenario(false) : undefined}
             />
           ) : (
@@ -1134,10 +1397,17 @@ function AppShell() {
                     auth={auth}
                     busy={actionBusy}
                     stale={stale}
-                    command={async (label, path, fields, nextView) => {
-                      await command(label, path, fields, nextView);
-                    }}
+                    command={command}
                     completeDraft={completeDraft}
+                    onLockDraft={handleLockDraft}
+                    onSaveRoleTask={handleSaveRoleTask}
+                    onSaveMapNote={handleSaveMapNote}
+                    onRecordResult={handleRecordResult}
+                    onCorrectResult={handleCorrectResult}
+                    onIssueBrief={handleIssueBrief}
+                    onRevokeBrief={handleRevokeBrief}
+                    onOpenBriefModal={() => setExportMode("dual")}
+                    onOpenPeek={openPeek}
                     report={report}
                     choose={() => {
                       navigateView("draft", { syncSeriesUrl: false });

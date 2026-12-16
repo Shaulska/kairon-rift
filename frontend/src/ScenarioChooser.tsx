@@ -1,10 +1,48 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
-import type { AuthStatusResponse, EmailRegisterRequest } from "../../contracts/generated/http";
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useState, type FormEvent } from "react";
+import type {
+  AuthStatusResponse,
+  EmailRegisterRequest,
+  ManualSeriesSetup,
+  RosterPlayer,
+} from "../../contracts/generated/http";
 import { Icon } from "./Icons";
+import { KaironIcon } from "./components/icons";
 import { Button } from "./WorkspaceUi";
 
-export type SignIn = string | { action: "register" | "login"; body: EmailRegisterRequest };
+export type SignIn =
+  | string
+  | { action: "register" | "login"; body: EmailRegisterRequest };
+
+type Role = RosterPlayer["role"];
+const ROLES: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
+
+type RosterRow = {
+  role: Role;
+  player_id: string;
+  display_name: string;
+  champions: string;
+};
+
+export const MANUAL_SIX_PLAYER_PRESET: RosterRow[] = [
+  { role: "TOP", player_id: "P01", display_name: "Kira", champions: "Aatrox, Camille, Gnar, Gwen" },
+  { role: "JUNGLE", player_id: "P02", display_name: "Dante", champions: "Gragas, Lillia, Maokai, Sejuani, Vi" },
+  { role: "MIDDLE", player_id: "P03", display_name: "Vexen", champions: "Ahri, Azir, Orianna, Syndra, Taliyah" },
+  { role: "BOTTOM", player_id: "P04", display_name: "Sora", champions: "Aphelios, Ashe, Caitlyn, Ezreal, Jinx" },
+  { role: "SUPPORT", player_id: "P05", display_name: "Nilo", champions: "Alistar, Braum, Leona, Nautilus, Rakan" },
+  { role: "TOP", player_id: "P06", display_name: "Bram", champions: "Aatrox, Jax, Jayce, Ornn, Renekton, Rumble" },
+];
+
+function slugifyTeamId(name: string, fallback: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return slug ? `team-${slug}` : fallback;
+}
 
 export function StaffSignIn({
   auth,
@@ -30,31 +68,68 @@ export function StaffSignIn({
         <h2>{register ? "Create your account" : "Sign in to Kairon Rift"}</h2>
         <p>Prepare private blueprints and collaborate with your team.</p>
         {error && <p role="alert">{error}</p>}
-        <form key={action} className="auth-form" onSubmit={event => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          const display_name = String(form.get("display_name") ?? "").trim();
-          void onSignIn({ action, body: {
-            email: String(form.get("email")), password: String(form.get("password")),
-            ...(display_name ? { display_name } : {}),
-          } });
-        }}>
-          {register && <label className="planning-field">Display name
-            <input name="display_name" maxLength={120} autoComplete="nickname" /></label>}
-          <label className="planning-field">Email
-            <input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-          <label className="planning-field">Password
-            <input name="password" type="password" minLength={12} maxLength={128} required
-              autoComplete={register ? "new-password" : "current-password"} aria-describedby="password-length" /></label>
+        <form
+          key={action}
+          className="auth-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const display_name = String(form.get("display_name") ?? "").trim();
+            void onSignIn({
+              action,
+              body: {
+                email: String(form.get("email")),
+                password: String(form.get("password")),
+                ...(display_name ? { display_name } : {}),
+              },
+            });
+          }}
+        >
+          {register && (
+            <label className="planning-field">
+              Display name
+              <input name="display_name" maxLength={120} autoComplete="nickname" />
+            </label>
+          )}
+          <label className="planning-field">
+            Email
+            <input name="email" type="email" autoComplete="email" maxLength={254} required />
+          </label>
+          <label className="planning-field">
+            Password
+            <input
+              name="password"
+              type="password"
+              minLength={12}
+              maxLength={128}
+              required
+              autoComplete={register ? "new-password" : "current-password"}
+              aria-describedby="password-length"
+            />
+          </label>
           <small id="password-length">Use 12–128 characters.</small>
-          <Button type="submit" disabled={busy}>{register ? "Create account" : "Sign in"}</Button>
+          <Button type="submit" disabled={busy}>
+            {register ? "Create account" : "Sign in"}
+          </Button>
         </form>
-        {auth.google_oidc_enabled && <Button disabled={busy} variant="secondary"
-          onClick={() => window.location.assign("/v1/auth/oidc/google/start?redirect=true&return_to=" + returnTo)}>
-          Continue with Google
-        </Button>}
-        {auth.email_registration_enabled && <Button disabled={busy} variant="ghost"
-          onClick={() => setRegister(!register)}>{register ? "Back to sign in" : "Register"}</Button>}
+        {auth.google_oidc_enabled && (
+          <Button
+            disabled={busy}
+            variant="secondary"
+            onClick={() =>
+              window.location.assign(
+                "/v1/auth/oidc/google/start?redirect=true&return_to=" + returnTo,
+              )
+            }
+          >
+            Continue with Google
+          </Button>
+        )}
+        {auth.email_registration_enabled && (
+          <Button disabled={busy} variant="ghost" onClick={() => setRegister(!register)}>
+            {register ? "Back to sign in" : "Register"}
+          </Button>
+        )}
       </section>
     );
   }
@@ -119,62 +194,411 @@ export function Welcome({
   busy,
   canCreate = true,
   onCreate,
+  onCreateManual,
   onReturn,
 }: {
   busy: boolean;
   canCreate?: boolean;
   onCreate: (fixtureId: string) => void;
+  onCreateManual?: (setup: ManualSeriesSetup) => void;
   onReturn?: () => void;
 }) {
   const [fixtureId, setFixtureId] = useState("connected-two-map-v1");
+  const [homeName, setHomeName] = useState("Pine");
+  const [awayName, setAwayName] = useState("Ember");
+  const [yourTeam, setYourTeam] = useState<"home" | "away">("home");
+  const [seriesFormat, setSeriesFormat] = useState<"BO3" | "BO5">("BO3");
+  const [patchId, setPatchId] = useState("27.01");
+  const [blueSide, setBlueSide] = useState<"home" | "away">("home");
+  const [firstPick, setFirstPick] = useState<"home" | "away">("home");
+  const [rosterRows, setRosterRows] = useState<RosterRow[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  function updateRow(index: number, patch: Partial<RosterRow>) {
+    setRosterRows((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, ...patch } : row)),
+    );
+  }
+
+  function submitManual(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    if (!onCreateManual || busy || !canCreate) return;
+    const cleanHome = homeName.trim();
+    const cleanAway = awayName.trim();
+    const cleanPatch = patchId.trim();
+    if (!cleanHome || !cleanAway || !cleanPatch) {
+      setFormError("Enter both team names and a patch version.");
+      return;
+    }
+    const homeTeamId = slugifyTeamId(cleanHome, "team-home");
+    let awayTeamId = slugifyTeamId(cleanAway, "team-away");
+    if (awayTeamId.toLowerCase() === homeTeamId.toLowerCase()) {
+      awayTeamId = `${awayTeamId}-away`;
+    }
+    const staffTeamId = yourTeam === "home" ? homeTeamId : awayTeamId;
+    const blueTeamId = blueSide === "home" ? homeTeamId : awayTeamId;
+    const firstPickTeamId = firstPick === "home" ? homeTeamId : awayTeamId;
+
+    let roster: ManualSeriesSetup["roster"];
+    let starterIds: ManualSeriesSetup["starter_ids"];
+    if (rosterRows.length > 0) {
+      if (rosterRows.length < 5 || rosterRows.length > 15) {
+        setFormError("Series roster must contain between 5 and 15 players.");
+        return;
+      }
+      const parsed = rosterRows.map((row) => ({
+        player_id: row.player_id.trim(),
+        display_name: row.display_name.trim() || undefined,
+        role: row.role,
+        champion_ids: row.champions
+          .split(/[,\s]+/)
+          .map((item) => item.trim())
+          .filter(Boolean) as RosterPlayer["champion_ids"],
+      }));
+      if (parsed.some((p) => !p.player_id || !p.champion_ids.length)) {
+        setFormError("Each roster player requires an ID and at least one champion.");
+        return;
+      }
+      const idSet = new Set(parsed.map((p) => p.player_id.toLowerCase()));
+      if (idSet.size !== parsed.length) {
+        setFormError("Roster player IDs must be unique.");
+        return;
+      }
+      const starterRoles = new Set(parsed.slice(0, 5).map((p) => p.role));
+      if (starterRoles.size !== 5) {
+        setFormError("First five roster rows must cover all five roles (TOP–SUPPORT).");
+        return;
+      }
+      roster = parsed as ManualSeriesSetup["roster"];
+      starterIds = parsed.slice(0, 5).map((p) => p.player_id) as ManualSeriesSetup["starter_ids"];
+    }
+
+    onCreateManual({
+      home_team_id: homeTeamId,
+      home_team_name: cleanHome,
+      away_team_id: awayTeamId,
+      away_team_name: cleanAway,
+      staff_team_id: staffTeamId,
+      series_format: seriesFormat,
+      patch_id: cleanPatch,
+      ruleset_id: `fearless-${seriesFormat.toLowerCase()}-v1`,
+      blue_team_id: blueTeamId,
+      first_pick_team_id: firstPickTeamId,
+      ...(roster ? { roster, starter_ids: starterIds } : {}),
+    });
+  }
+
   return (
     <>
-      <section className="welcome-panel panel">
-        <div className="welcome-copy">
-          <div className="section-kicker">SYNTHETIC REHEARSAL</div>
-          <h2>Aurora vs Ember</h2>
-          <p>Choose a fictional series, compare draft plans and review each confirmed result.</p>
-          <label className="planning-field">Rehearsal scenario
-            <select value={fixtureId} onChange={event => setFixtureId(event.target.value)} disabled={busy || !canCreate}>
-              <option value="connected-two-map-v1">Original two-map rehearsal</option>
-              <option value="rehearsal-bo3-visible">Best of 3 · Team timer control</option>
-              <optgroup label="First Selection · Best of 3">
-                <option value="rehearsal-first-selection-bo3">First Selection · Red picks first</option>
-                <option value="rehearsal-first-selection-unresolved">First Selection · Draft priority unknown</option>
-                <option value="rehearsal-first-selection-unknown-side">First Selection · Map sides unknown</option>
-              </optgroup>
-              {([["bo3", 3, "abc"], ["bo5", 5, "abcdef"]] as const).map(([format, maps, variants]) =>
-                <optgroup key={format} label={`Best of ${maps}`}>
-                  {[...variants].map(id => <option key={id} value={`rehearsal-${format}-${id}`}>Best of {maps} · Scenario {id.toUpperCase()}</option>)}
-                </optgroup>)}
-            </select>
-          </label>
-          <div className="recommendation-actions">
-            <Button
-              onClick={() => onCreate(fixtureId)}
-              disabled={busy || !canCreate}
-              title={!canCreate ? "Coach or Analyst role required" : undefined}
-              icon="arrow"
-            >
-              Create synthetic series
-            </Button>
-            {onReturn && <Button onClick={onReturn} disabled={busy} variant="ghost">Return to workspace</Button>}
+      <div className="kr-chooser-grid">
+        <section className="panel" aria-label="Manual series setup">
+          <div className="section-kicker">
+            <KaironIcon name="contour-series" size={14} /> MANUAL SERIES (BO3 / BO5)
           </div>
-          {!canCreate && (
-            <p className="role-authority-hint">
-              Read-only viewer role · open a shared workspace link from your team.
-            </p>
-          )}
-        </div>
-        <div className="prepare-maps" aria-label="Rehearsal maps">
-          <div><span>Map 1</span><strong>Opening draft</strong><small>Compare two legal compositions or draft turn by turn</small></div>
-          <div><span>Later maps</span><strong>Carryover draft</strong><small>Confirmed picks leave both teams’ pools</small></div>
-        </div>
-      </section>
+          <h2>Coach match setup</h2>
+          <p className="body-muted">
+            Start a real Fearless BO3 or BO5 with your own teams, optional 5–15 player roster,
+            role tasks, carried map notes, and dual staff/player briefs. Zero synthetic fixtures.
+          </p>
+
+          <form className="kr-manual-form" onSubmit={submitManual}>
+            <div className="kr-form-row">
+              <label className="planning-field">
+                Home team name
+                <input
+                  type="text"
+                  required
+                  maxLength={64}
+                  value={homeName}
+                  disabled={busy || !canCreate}
+                  onChange={(e) => setHomeName(e.target.value)}
+                />
+              </label>
+              <label className="planning-field">
+                Away team name
+                <input
+                  type="text"
+                  required
+                  maxLength={64}
+                  value={awayName}
+                  disabled={busy || !canCreate}
+                  onChange={(e) => setAwayName(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="kr-form-row-3">
+              <label className="planning-field">
+                Your team
+                <select
+                  value={yourTeam}
+                  disabled={busy || !canCreate}
+                  onChange={(e) => setYourTeam(e.target.value as "home" | "away")}
+                >
+                  <option value="home">Home ({homeName.trim() || "Home"})</option>
+                  <option value="away">Away ({awayName.trim() || "Away"})</option>
+                </select>
+              </label>
+              <label className="planning-field">
+                Format
+                <select
+                  value={seriesFormat}
+                  disabled={busy || !canCreate}
+                  onChange={(e) => setSeriesFormat(e.target.value as "BO3" | "BO5")}
+                >
+                  <option value="BO3">BO3 (First to 2)</option>
+                  <option value="BO5">BO5 (First to 3)</option>
+                </select>
+              </label>
+              <label className="planning-field">
+                Patch
+                <input
+                  type="text"
+                  required
+                  maxLength={24}
+                  value={patchId}
+                  disabled={busy || !canCreate}
+                  onChange={(e) => setPatchId(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="kr-form-row">
+              <label className="planning-field">
+                Map 1 Blue Side
+                <select
+                  value={blueSide}
+                  disabled={busy || !canCreate}
+                  onChange={(e) => setBlueSide(e.target.value as "home" | "away")}
+                >
+                  <option value="home">Home ({homeName.trim() || "Home"})</option>
+                  <option value="away">Away ({awayName.trim() || "Away"})</option>
+                </select>
+              </label>
+              <label className="planning-field">
+                Map 1 First Pick
+                <select
+                  value={firstPick}
+                  disabled={busy || !canCreate}
+                  onChange={(e) => setFirstPick(e.target.value as "home" | "away")}
+                >
+                  <option value="home">Home ({homeName.trim() || "Home"})</option>
+                  <option value="away">Away ({awayName.trim() || "Away"})</option>
+                </select>
+              </label>
+            </div>
+
+            <details className="kr-roster-disclosure" open={rosterRows.length > 0}>
+              <summary>
+                Series Roster (5–15 players · optional{" "}
+                {rosterRows.length ? `· ${rosterRows.length} loaded` : ""})
+              </summary>
+              <div className="kr-roster-editor">
+                <div className="kr-brief-actions">
+                  <Button
+                    variant="secondary"
+                    disabled={busy || !canCreate}
+                    onClick={() =>
+                      setRosterRows(MANUAL_SIX_PLAYER_PRESET.map((row) => ({ ...row })))
+                    }
+                  >
+                    Load 6-player roster preset
+                  </Button>
+                  {rosterRows.length > 0 && rosterRows.length < 15 && (
+                    <Button
+                      variant="ghost"
+                      disabled={busy || !canCreate}
+                      onClick={() =>
+                        setRosterRows((prev) => [
+                          ...prev,
+                          {
+                            role: "TOP",
+                            player_id: `P${String(prev.length + 1).padStart(2, "0")}`,
+                            display_name: "",
+                            champions: "Aatrox, Gnar",
+                          },
+                        ])
+                      }
+                    >
+                      Add substitute
+                    </Button>
+                  )}
+                  {rosterRows.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      disabled={busy || !canCreate}
+                      onClick={() => setRosterRows([])}
+                    >
+                      Clear roster
+                    </Button>
+                  )}
+                </div>
+
+                {rosterRows.map((row, idx) => (
+                  <div className="kr-roster-editor-row" key={idx}>
+                    {idx < 5 ? (
+                      <strong>{row.role}</strong>
+                    ) : (
+                      <select
+                        aria-label={`Substitute ${idx - 4} role`}
+                        value={row.role}
+                        disabled={busy || !canCreate}
+                        onChange={(e) => updateRow(idx, { role: e.target.value as Role })}
+                      >
+                        {ROLES.map((role) => (
+                          <option key={role} value={role}>
+                            {role}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <input
+                      aria-label={`Player ${idx + 1} ID`}
+                      placeholder="P01"
+                      value={row.player_id}
+                      disabled={busy || !canCreate}
+                      onChange={(e) => updateRow(idx, { player_id: e.target.value })}
+                    />
+                    <input
+                      aria-label={`Player ${idx + 1} name`}
+                      placeholder="Name"
+                      value={row.display_name}
+                      disabled={busy || !canCreate}
+                      onChange={(e) => updateRow(idx, { display_name: e.target.value })}
+                    />
+                    <input
+                      aria-label={`Player ${idx + 1} champions`}
+                      placeholder="Aatrox, Gnar"
+                      value={row.champions}
+                      disabled={busy || !canCreate}
+                      onChange={(e) => updateRow(idx, { champions: e.target.value })}
+                    />
+                    {idx >= 5 ? (
+                      <Button
+                        variant="ghost"
+                        disabled={busy || !canCreate}
+                        onClick={() =>
+                          setRosterRows((prev) => prev.filter((_, j) => j !== idx))
+                        }
+                      >
+                        Remove
+                      </Button>
+                    ) : (
+                      <span className="kr-mono-meta">Starter</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </details>
+
+            {formError && <p role="alert">{formError}</p>}
+
+            <div className="recommendation-actions">
+              <Button
+                type="submit"
+                disabled={busy || !canCreate || !onCreateManual}
+                title={!canCreate ? "Coach or Analyst role required" : undefined}
+                icon="arrow"
+              >
+                Create manual series
+              </Button>
+              {onReturn && (
+                <Button onClick={onReturn} disabled={busy} variant="ghost">
+                  Return to workspace
+                </Button>
+              )}
+            </div>
+            {!canCreate && (
+              <p className="role-authority-hint">
+                Read-only viewer role · open a shared workspace link from your team.
+              </p>
+            )}
+          </form>
+        </section>
+
+        <section className="panel" aria-label="Synthetic rehearsal">
+          <div className="section-kicker">SYNTHETIC REHEARSAL · GUIDED PRACTICE</div>
+          <h2>Aurora vs Ember</h2>
+          <p className="body-muted">
+            Choose a fictional series with controlled replay disclosure, compare draft plans,
+            and review each confirmed result.
+          </p>
+          <div className="kr-manual-form">
+            <label className="planning-field">
+              Rehearsal scenario
+              <select
+                value={fixtureId}
+                onChange={(event) => setFixtureId(event.target.value)}
+                disabled={busy || !canCreate}
+              >
+                <option value="connected-two-map-v1">Original two-map rehearsal</option>
+                <option value="rehearsal-bo3-visible">Best of 3 · Team timer control</option>
+                <optgroup label="First Selection · Best of 3">
+                  <option value="rehearsal-first-selection-bo3">
+                    First Selection · Red picks first
+                  </option>
+                  <option value="rehearsal-first-selection-unresolved">
+                    First Selection · Draft priority unknown
+                  </option>
+                  <option value="rehearsal-first-selection-unknown-side">
+                    First Selection · Map sides unknown
+                  </option>
+                </optgroup>
+                {(
+                  [
+                    ["bo3", 3, "abc"],
+                    ["bo5", 5, "abcdef"],
+                  ] as const
+                ).map(([format, maps, variants]) => (
+                  <optgroup key={format} label={`Best of ${maps}`}>
+                    {[...variants].map((id) => (
+                      <option key={id} value={`rehearsal-${format}-${id}`}>
+                        Best of {maps} · Scenario {id.toUpperCase()}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <div className="recommendation-actions">
+              <Button
+                onClick={() => onCreate(fixtureId)}
+                disabled={busy || !canCreate}
+                title={!canCreate ? "Coach or Analyst role required" : undefined}
+                variant="secondary"
+                icon="arrow"
+              >
+                Create synthetic series
+              </Button>
+            </div>
+            <div className="prepare-maps" aria-label="Rehearsal maps">
+              <div>
+                <span>Map 1</span>
+                <strong>Opening draft</strong>
+                <small>Compare two legal compositions or draft turn by turn</small>
+              </div>
+              <div>
+                <span>Later maps</span>
+                <strong>Carryover draft</strong>
+                <small>Confirmed picks leave both teams’ pools</small>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
       <section className="panel prepare-observer">
         <Icon name="eye" size={24} />
-        <div><h2>Local retrospective</h2><p>Inspect an admitted map at its recorded cutoff. Available with the source-enabled server.</p></div>
-        <a className="button button-secondary" href="?workspace=retrospective">Open observer <Icon name="arrow" size={16} /></a>
+        <div>
+          <h2>Local retrospective</h2>
+          <p>
+            Inspect an admitted map at its recorded cutoff. Available with the source-enabled server.
+          </p>
+        </div>
+        <a className="button button-secondary" href="?workspace=retrospective">
+          Open observer <Icon name="arrow" size={16} />
+        </a>
       </section>
     </>
   );

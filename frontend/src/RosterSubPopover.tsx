@@ -1,0 +1,293 @@
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useEffect, useState } from "react";
+import type { RosterPlayer } from "../../contracts/generated/http";
+import { KaironIcon, type KaironIconName } from "./components/icons";
+import type { WorkspaceSnapshot } from "./types";
+import { Badge, Button } from "./WorkspaceUi";
+import { MANUAL_SIX_PLAYER_PRESET } from "./ScenarioChooser";
+
+type Role = RosterPlayer["role"];
+const ROLES: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
+
+const ROLE_ICON: Record<Role, KaironIconName> = {
+  TOP: "role-top",
+  JUNGLE: "role-jungle",
+  MIDDLE: "role-mid",
+  BOTTOM: "role-bot",
+  SUPPORT: "role-support",
+};
+
+export function RosterSubPopover({
+  state,
+  disabled,
+  canManageLineup,
+  onClose,
+  onPatchLineup,
+}: {
+  state: WorkspaceSnapshot;
+  disabled: boolean;
+  canManageLineup: boolean;
+  onClose: () => void;
+  onPatchLineup: (
+    mapNo: number,
+    fields: {
+      starter_ids?: string[];
+      substitutions?: Record<string, string>;
+      players?: RosterPlayer[];
+    },
+  ) => Promise<void>;
+}) {
+  const { roster, series, draft } = state;
+  const mapNo = series.game_no;
+  const editable =
+    canManageLineup && state.stage === "DRAFT" && !draft.locked && !disabled;
+
+  const currentMapLineup = roster?.lineups.find((l) => l.game_no === mapNo);
+  const baseLineup = currentMapLineup ?? roster?.lineups.at(-1);
+
+  const buildRoleMap = (): Record<Role, string> => {
+    const out = {
+      TOP: "",
+      JUNGLE: "",
+      MIDDLE: "",
+      BOTTOM: "",
+      SUPPORT: "",
+    } as Record<Role, string>;
+    if (!roster) return out;
+    for (const role of ROLES) {
+      const activeId = roster.map_lineups?.[String(mapNo)]?.[role];
+      if (activeId) {
+        out[role] = activeId;
+        continue;
+      }
+      const fromBase = roster.players.find(
+        (p) => p.role === role && baseLineup?.starter_ids.includes(p.player_id),
+      );
+      out[role] =
+        fromBase?.player_id ??
+        roster.players.find((p) => p.role === role)?.player_id ??
+        "";
+    }
+    return out;
+  };
+
+  const [selectedByRole, setSelectedByRole] = useState<Record<Role, string>>(buildRoleMap);
+
+  useEffect(() => {
+    setSelectedByRole(buildRoleMap());
+  }, [state.context_ref.context_hash, mapNo]);
+
+  const benchPlayers =
+    roster?.players.filter(
+      (p) => !Object.values(selectedByRole).includes(p.player_id),
+    ) ?? [];
+
+  const baselineByRole = buildRoleMap();
+  const substitutions: Record<string, string> = {};
+  for (const role of ROLES) {
+    if (selectedByRole[role] && selectedByRole[role] !== baselineByRole[role]) {
+      substitutions[role] = selectedByRole[role];
+    }
+  }
+  const hasSubChanges = Object.keys(substitutions).length > 0;
+  const needsInitialMapConfirm = Boolean(roster && !currentMapLineup);
+
+  const historicalMapEntries = Object.entries(roster?.map_lineups ?? {})
+    .map(([key, mapRoles]) => ({ mapNo: Number(key), mapRoles }))
+    .filter((item) => Number.isFinite(item.mapNo))
+    .sort((a, b) => a.mapNo - b.mapNo);
+
+  const playerLabel = (playerId: string) => {
+    const player = roster?.players.find((p) => p.player_id === playerId);
+    if (!player) return playerId;
+    return player.display_name ? `${player.display_name} (${player.player_id})` : player.player_id;
+  };
+
+  async function applyLineup() {
+    if (!editable || !roster) return;
+    if (hasSubChanges) {
+      await onPatchLineup(mapNo, { substitutions });
+    } else if (needsInitialMapConfirm) {
+      await onPatchLineup(mapNo, {
+        starter_ids: ROLES.map((role) => selectedByRole[role]),
+      });
+    }
+  }
+
+  async function registerPreset() {
+    if (!editable || roster || mapNo !== 1) return;
+    const known = new Set(draft.pool.map((c) => c.champion_id));
+    const poolIds = draft.pool.map((c) => c.champion_id);
+    const toNonEmpty = (ids: string[], fallback: string[]): RosterPlayer["champion_ids"] => {
+      const list = ids.length > 0 ? ids : fallback;
+      return list as RosterPlayer["champion_ids"];
+    };
+    const players: RosterPlayer[] =
+      state.series.origin === "MANUAL"
+        ? MANUAL_SIX_PLAYER_PRESET.map((row, idx) => {
+            const declared = row.champions
+              .split(/[,\s]+/)
+              .map((item) => item.trim())
+              .filter((id) => known.has(id));
+            return {
+              player_id: row.player_id,
+              display_name: row.display_name,
+              role: row.role,
+              champion_ids: toNonEmpty(declared, poolIds.slice(idx * 4, idx * 4 + 4)),
+            };
+          })
+        : [
+            { player_id: "TOP_1", role: "TOP", champion_ids: toNonEmpty(["C07", "C13"].filter((id) => known.has(id)), poolIds.slice(0, 2)) },
+            { player_id: "JUNGLE_1", role: "JUNGLE", champion_ids: toNonEmpty(["C10", "C16", "C26"].filter((id) => known.has(id)), poolIds.slice(2, 4)) },
+            { player_id: "MIDDLE_1", role: "MIDDLE", champion_ids: toNonEmpty(["C11", "C21", "C31"].filter((id) => known.has(id)), poolIds.slice(4, 6)) },
+            { player_id: "BOTTOM_1", role: "BOTTOM", champion_ids: toNonEmpty(["C18", "C28", "C38"].filter((id) => known.has(id)), poolIds.slice(6, 8)) },
+            { player_id: "SUPPORT_1", role: "SUPPORT", champion_ids: toNonEmpty(["C19", "C29", "C39"].filter((id) => known.has(id)), poolIds.slice(8, 10)) },
+            { player_id: "TOP_2", role: "TOP", champion_ids: toNonEmpty(["C07", "C08", "C23"].filter((id) => known.has(id)), poolIds.slice(10, 12)) },
+          ];
+    await onPatchLineup(1, {
+      players,
+      starter_ids: players.slice(0, 5).map((p) => p.player_id),
+    });
+  }
+
+  return (
+    <section
+      className="kr-roster-popover"
+      role="dialog"
+      aria-label="Roster and substitutions"
+      data-testid="roster-sub-popover"
+    >
+      <div className="kr-peek-card-head">
+        <div>
+          <p className="section-kicker">MAP {mapNo} STARTING FIVE</p>
+          <h3>Roster &amp; Substitutions</h3>
+        </div>
+        <Button variant="ghost" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+
+      {!roster ? (
+        <>
+          <p className="body-muted">
+            No series roster is registered yet.
+            {mapNo === 1 && editable
+              ? " Load the 6-player roster preset to enable Map 1–5 substitutions."
+              : " Roster registration is only available before Map 1 draft lock."}
+          </p>
+          {mapNo === 1 && editable && (
+            <Button variant="secondary" onClick={() => void registerPreset()}>
+              Register 6-player preset for Map 1
+            </Button>
+          )}
+          {!canManageLineup && (
+            <p className="role-authority-hint">Coach authority required</p>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="kr-peek-card-head">
+            <Badge tone={roster.status === "POOL_FITS" ? "positive" : "warning"}>
+              {roster.status === "POOL_FITS" ? "Pool fits starting five" : "Pool conflict"}
+            </Badge>
+            <span className="kr-mono-meta">
+              {draft.locked
+                ? "Locked for this map"
+                : editable
+                  ? "Editable before draft lock"
+                  : !canManageLineup
+                    ? "Coach authority required"
+                    : "Read-only"}
+            </span>
+          </div>
+
+          {ROLES.map((role) => {
+            const rolePlayers = roster.players.filter((p) => p.role === role);
+            const activeId = selectedByRole[role];
+            const opts = roster.options_by_player[activeId] ?? [];
+            return (
+              <div className="kr-roster-sub-row" key={role}>
+                <span className="kr-roster-role-label">
+                  <KaironIcon name={ROLE_ICON[role]} size={15} />
+                  {role}
+                </span>
+                <div>
+                  <select
+                    aria-label={`${role} starter`}
+                    className="brief-control kr-bar-select"
+                    value={activeId}
+                    disabled={!editable || rolePlayers.length <= 1}
+                    onChange={(e) =>
+                      setSelectedByRole((prev) => ({
+                        ...prev,
+                        [role]: e.target.value,
+                      }))
+                    }
+                  >
+                    {rolePlayers.map((player) => (
+                      <option key={player.player_id} value={player.player_id}>
+                        {player.display_name
+                          ? `${player.display_name} (${player.player_id})`
+                          : player.player_id}{" "}
+                        · {(roster.options_by_player[player.player_id] ?? []).length} open
+                      </option>
+                    ))}
+                  </select>
+                  <div className="kr-mono-meta">
+                    {opts.slice(0, 5).join(", ") || "No open picks"}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+
+          {benchPlayers.length > 0 && (
+            <div>
+              <p className="section-kicker">BENCH ({benchPlayers.length})</p>
+              <p className="kr-mono-wrap">
+                {benchPlayers
+                  .map(
+                    (p) =>
+                      `${p.role} ${playerLabel(p.player_id)} (${(roster.options_by_player[p.player_id] ?? []).length} open)`,
+                  )
+                  .join(" · ")}
+              </p>
+            </div>
+          )}
+
+          {!canManageLineup ? (
+            <p className="role-authority-hint">Coach authority required</p>
+          ) : (
+            (hasSubChanges || needsInitialMapConfirm) && (
+              <Button
+                disabled={!editable}
+                onClick={() => void applyLineup()}
+              >
+                {hasSubChanges
+                  ? `Apply substitution for Map ${mapNo}`
+                  : `Confirm five for Map ${mapNo}`}
+              </Button>
+            )
+          )}
+
+          {historicalMapEntries.length > 0 && (
+            <div className="kr-roster-history">
+              <p className="section-kicker">MAP LINEUP HISTORY (IMMUTABLE PAST MAPS)</p>
+              {historicalMapEntries.map(({ mapNo: entryMapNo, mapRoles }) => (
+                <div
+                  key={entryMapNo}
+                  className="kr-mono-wrap"
+                  data-testid={`map-lineup-${entryMapNo}`}
+                >
+                  <strong>Map {entryMapNo}:</strong>{" "}
+                  {ROLES.map((r) => `${r} ${mapRoles[r] ?? "—"}`).join(" · ")}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

@@ -1,3 +1,4 @@
+import { useState, type FormEvent } from "react";
 import { LineupDecision } from "./LineupDecision";
 import { Icon } from "./Icons";
 import type { WorkspaceSnapshot } from "./types";
@@ -11,12 +12,15 @@ export function ReplayPanel({
   canControlReplay = true,
   canRespond = true,
   canConfirmReview = true,
+  canNote = true,
+  onPrev,
   onStep,
   onReset,
   onSeek,
   onReview,
   onPlan,
   onResponse,
+  onSaveNote,
   onAuthError,
 }: {
   state: WorkspaceSnapshot;
@@ -25,14 +29,25 @@ export function ReplayPanel({
   canControlReplay?: boolean;
   canRespond?: boolean;
   canConfirmReview?: boolean;
+  canNote?: boolean;
+  onPrev: () => void;
   onStep: () => void;
   onReset: () => void;
   onSeek: (cursor: number) => void;
   onReview: () => void;
   onPlan: () => void;
   onResponse: (recommendation: WorkspaceSnapshot["recommendations"][number], response: string) => void;
+  onSaveNote?: (fields: {
+    note_id?: string;
+    game_ms?: number | null;
+    text: string;
+    source: "MONITOR";
+    carry_to_next: boolean;
+  }) => Promise<void>;
   onAuthError?: (error: unknown) => void;
 }) {
+  const [noteText, setNoteText] = useState("");
+  const [noteCarry, setNoteCarry] = useState(false);
   const replay = state.replay;
   if (!replay)
     return (
@@ -180,15 +195,30 @@ export function ReplayPanel({
             Rewind
           </Button>
           <Button
+            variant="secondary"
+            onClick={onPrev}
+            disabled={disabled || !active || !canControlReplay || replay.cursor_game_ms === 0}
+            title={!canControlReplay ? "Coach authority required" : "Previous checkpoint (←)"}
+          >
+            ← Prev
+          </Button>
+          <Button
             onClick={onStep}
             disabled={
-              disabled || !active || !canControlReplay || replay.cursor_game_ms >= replay.max_game_ms
+              disabled ||
+              !active ||
+              !canControlReplay ||
+              Boolean(replay.at_end) ||
+              replay.cursor_game_ms >= replay.max_game_ms
             }
-            title={!canControlReplay ? "Coach authority required" : undefined}
+            title={!canControlReplay ? "Coach authority required" : "Next checkpoint (→)"}
             icon="play"
           >
             Next checkpoint
           </Button>
+          {(replay.at_end || replay.cursor_game_ms >= replay.max_game_ms) && (
+            <Badge tone="muted">End of replay</Badge>
+          )}
           {!canControlReplay && active && (
             <span className="role-authority-hint">Coach authority required</span>
           )}
@@ -241,6 +271,72 @@ export function ReplayPanel({
           </div>
         </div>}
       </section>
+
+      {!stale && onSaveNote && (
+        <details className="panel kr-roster-disclosure" aria-label="Replay map notes">
+          <summary>
+            Map notes at {time(replay.cursor_game_ms)} ({(state.map_notes ?? []).length})
+          </summary>
+          <form
+            className="kr-task-form"
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              if (!noteText.trim() || !canNote || disabled) return;
+              void onSaveNote({
+                game_ms: replay.cursor_game_ms,
+                text: noteText.trim(),
+                source: "MONITOR",
+                carry_to_next: noteCarry,
+              });
+              setNoteText("");
+              setNoteCarry(false);
+            }}
+          >
+            <label className="planning-field">
+              Note at {time(replay.cursor_game_ms)}
+              <input
+                type="text"
+                maxLength={400}
+                placeholder="Record a checkpoint observation for review or next map"
+                value={noteText}
+                disabled={disabled || !canNote}
+                onChange={(e) => setNoteText(e.target.value)}
+              />
+            </label>
+            <label className="kr-checkbox-row">
+              <input
+                type="checkbox"
+                checked={noteCarry}
+                disabled={disabled || !canNote}
+                onChange={(e) => setNoteCarry(e.target.checked)}
+              />
+              <span>Carry to next map</span>
+            </label>
+            <div>
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={disabled || !canNote || !noteText.trim()}
+              >
+                Save map note
+              </Button>
+            </div>
+          </form>
+          {(state.map_notes ?? []).length > 0 && (
+            <ul className="kr-notes-list" style={{ marginTop: "10px" }}>
+              {(state.map_notes ?? []).map((note) => (
+                <li key={note.note_id} className="kr-note-item">
+                  <span className="kr-mono-meta">
+                    {note.game_ms != null ? time(note.game_ms) : "Map note"} ·{" "}
+                    {note.carry_to_next ? "Carries next" : note.source}
+                  </span>
+                  <p>{note.text}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      )}
 
       {!stale && <PlanMonitorPanel key={state.workspace_id + ":" + state.context.map_id} state={state} mode="replay" disabled={disabled} onAuthError={onAuthError} />}
 
