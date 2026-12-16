@@ -28,7 +28,8 @@ def _authorize(body: WorkspaceExportRequest, context: dict) -> None:
                                  "Request a staff brief without raw payloads.")
     # Only this policy is provisioned for connected workspaces. Fail closed on new scopes.
     if (body.perspective_kind != "TEAM" or body.include_observer_only_telemetry
-            or context["perspective"]["kind"] != "TEAM" or context["visibility_scope"] != "synthetic-team-visible"):
+            or context["perspective"]["kind"] != "TEAM"
+            or context["visibility_scope"] not in ("synthetic-team-visible", "manual-team-visible")):
         raise domain.DomainError("POLICY_DENIED", "Workspace visibility does not permit this export.", 403,
                                  "Use TEAM without observer-only telemetry.")
 
@@ -117,10 +118,10 @@ def _monitor_sections(monitor: dict, corrections: bool) -> Sections:
 _PRINT = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>Kairon Rift Export</title><style>
-body{font:16px/1.5 Inter,sans-serif;color:#0B1726;background:white;margin:24px;overflow-wrap:anywhere}
-h1,h2{font-family:Poppins,sans-serif;color:#006A92;break-after:avoid}
+body{font:16px/1.5 'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#0A2458;background:#FFFFFF;margin:24px;overflow-wrap:anywhere}
+h1,h2{font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#0088CC;font-weight:700;break-after:avoid}
 h1{font-size:24px}h2{font-size:18px}p{margin:4px 0;break-inside:avoid}
-@media print{@page{margin:16mm}body{font-size:10pt;margin:0}h1,h2{color:#0B1726}}
+@media print{@page{size:A4;margin:16mm}body{font-size:10pt;margin:0;color:#0A2458}h1,h2{color:#0A2458}}
 </style></head><body><h1>Kairon Rift Export</h1>"""
 
 
