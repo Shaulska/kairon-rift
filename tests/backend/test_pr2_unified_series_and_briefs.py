@@ -1035,5 +1035,3 @@ def test_manual_patch_27_01_draft_range_regime_withheld_when_reset_active(postgr
         assert data["candidates"] == []
         assert data["serving_admission"] == "MODEL_NOT_ADMITTED"
         assert data["m01_map_win"]["estimate"] is None
-
-
