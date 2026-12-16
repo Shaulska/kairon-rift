@@ -65,8 +65,12 @@ function writeWorkspaceIdToUrl(workspaceId: string | null): void {
 function restoreCreation(): CreateSeriesBody | null {
   try {
     const body = JSON.parse(readStorage("sessionStorage", PENDING_CREATE_KEY) || "null");
-    return body?.schema_version === "1.0" && typeof body.fixture_id === "string" && typeof body.idempotency_key === "string"
-      ? body : null;
+    if (body?.schema_version !== "1.0" || typeof body.idempotency_key !== "string") return null;
+    if (body.origin === "MANUAL" && body.manual_setup && typeof body.manual_setup === "object") {
+      return body;
+    }
+    if (typeof body.fixture_id === "string") return body;
+    return null;
   } catch {
     return null;
   }
@@ -398,11 +402,41 @@ export default function App() {
   async function create(fixtureId: string) {
     if (commandInFlight.current) return;
     commandInFlight.current = true;
-    const body = pendingCreate ?? { schema_version: "1.0", fixture_id: fixtureId, idempotency_key: crypto.randomUUID() };
+    const body: CreateSeriesBody =
+      pendingCreate && "fixture_id" in pendingCreate
+        ? pendingCreate
+        : { schema_version: "1.0", fixture_id: fixtureId, idempotency_key: crypto.randomUUID() };
     setPendingCreate(body);
     writeStorage("sessionStorage", PENDING_CREATE_KEY, JSON.stringify(body));
     const sequence = ++requestSequence.current;
     setBusy("Creating synthetic series");
+    try {
+      const snapshot = await api.create(body);
+      if (sequence === requestSequence.current) {
+        accept(snapshot);
+        setNotice(null);
+        writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
+        setPendingCreate(null);
+        setView("draft");
+        setChoosingScenario(false);
+      }
+    } catch (error) {
+      if (sequence === requestSequence.current) report(error);
+    } finally {
+      commandInFlight.current = false;
+      if (sequence === requestSequence.current) setBusy(null);
+    }
+  }
+
+  async function retryPendingCreate(body: CreateSeriesBody) {
+    if ("fixture_id" in body) {
+      await create(body.fixture_id);
+      return;
+    }
+    if (commandInFlight.current) return;
+    commandInFlight.current = true;
+    const sequence = ++requestSequence.current;
+    setBusy("Creating manual series");
     try {
       const snapshot = await api.create(body);
       if (sequence === requestSequence.current) {
@@ -599,8 +633,14 @@ export default function App() {
           ) : pendingCreate && !busy ? (
             <section className="panel" aria-label="Pending series creation">
               <h2>Recover series creation</h2>
-              <p>The creation request for {pendingCreate.fixture_id} has no confirmed reply.</p>
-              <Button onClick={() => void create(pendingCreate.fixture_id)}>Retry series creation</Button>
+              <p>
+                The creation request for{" "}
+                {"fixture_id" in pendingCreate
+                  ? pendingCreate.fixture_id
+                  : `${pendingCreate.manual_setup.home_team_name} vs ${pendingCreate.manual_setup.away_team_name}`}
+                {" "}has no confirmed reply.
+              </p>
+              <Button onClick={() => void retryPendingCreate(pendingCreate)}>Retry series creation</Button>
               <Button variant="ghost" onClick={() => {
                 writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
                 setPendingCreate(null);

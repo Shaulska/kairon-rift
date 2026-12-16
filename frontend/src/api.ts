@@ -11,6 +11,8 @@ import type {
   ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
   PlanMonitorResponse, MonitorWindowDetailResponse,
   AgentAskRequest, AgentAnswerResponse,
+  ManualSeriesSetup, DualBriefExportResponse,
+  PatchMapLineupRequest, MapNoteRequest, RoleTaskRequest, RecordMapResultRequest,
 } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 
@@ -88,11 +90,12 @@ async function request(
   path: string,
   body?: Record<string, unknown>,
   signal?: AbortSignal,
+  method?: string,
 ): Promise<WorkspaceSnapshot> {
-  const data = await requestData(path, body, signal);
+  const data = await requestData(path, body, signal, undefined, method);
   if (
     !data ||
-    data.synthetic !== true ||
+    typeof data.synthetic !== "boolean" ||
     typeof data.workspace_id !== "string" ||
     !data.context_ref
   ) {
@@ -187,7 +190,23 @@ export const replayApi = {
     requestData(replayPath + "/" + encodeURIComponent(id), { command }),
 };
 
-export type CreateSeriesBody = { schema_version: "1.0"; idempotency_key: string; fixture_id: string };
+export type CreateSyntheticSeriesBody = {
+  schema_version: "1.0";
+  idempotency_key: string;
+  fixture_id: string;
+  origin?: "SYNTHETIC";
+};
+
+export type CreateManualSeriesBody = {
+  schema_version: "1.0";
+  idempotency_key: string;
+  origin: "MANUAL";
+  manual_setup: ManualSeriesSetup;
+};
+
+export type CreateSeriesBody = CreateSyntheticSeriesBody | CreateManualSeriesBody;
+
+type CommandBaseKeys = "schema_version" | "workspace_id" | "context_ref" | "expected_state_version" | "idempotency_key";
 
 export const api = {
   patchRegimes: (signal: AbortSignal): Promise<PatchRegimesResponse> =>
@@ -292,12 +311,96 @@ export const api = {
     request(`/v1/workspaces/${encodeURIComponent(workspace)}/reviews/${encodeURIComponent(map)}`, undefined, signal),
   load: (id: string, signal?: AbortSignal) =>
     request(`/v1/workspaces/${encodeURIComponent(id)}/snapshot`, undefined, signal),
-  create: (body: CreateSeriesBody) => request("/v1/workspaces", body),
+  create: (body: CreateSeriesBody) => request("/v1/workspaces", body as Record<string, unknown>),
+  createManual: (manualSetup: ManualSeriesSetup, idempotencyKey = crypto.randomUUID()) =>
+    request("/v1/workspaces", {
+      schema_version: "1.0",
+      idempotency_key: idempotencyKey,
+      origin: "MANUAL",
+      manual_setup: manualSetup,
+    }),
   command: (
     state: WorkspaceSnapshot,
     path: string,
     fields: Record<string, unknown> = {},
-  ) => request(path, commandBody(state, fields)),
+    method: "POST" | "PATCH" = "POST",
+  ) => request(path, commandBody(state, fields), undefined, method),
+  patchCommand: (
+    state: WorkspaceSnapshot,
+    path: string,
+    fields: Record<string, unknown> = {},
+  ) => request(path, commandBody(state, fields), undefined, "PATCH"),
+  patchMapLineup: (
+    state: WorkspaceSnapshot,
+    mapNo: number,
+    fields: Omit<PatchMapLineupRequest, CommandBaseKeys>,
+  ) =>
+    request(
+      `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/maps/${mapNo}/lineup`,
+      commandBody(state, fields as Record<string, unknown>),
+      undefined,
+      "PATCH",
+    ),
+  upsertMapNote: (
+    state: WorkspaceSnapshot,
+    mapNo: number,
+    fields: Omit<MapNoteRequest, CommandBaseKeys>,
+  ) =>
+    request(
+      `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/maps/${mapNo}/notes`,
+      commandBody(state, fields as Record<string, unknown>),
+    ),
+  upsertRoleTask: (
+    state: WorkspaceSnapshot,
+    mapNo: number,
+    fields: Omit<RoleTaskRequest, CommandBaseKeys>,
+  ) =>
+    request(
+      `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/maps/${mapNo}/tasks`,
+      commandBody(state, fields as Record<string, unknown>),
+    ),
+  recordMapResult: (
+    state: WorkspaceSnapshot,
+    mapNo: number,
+    fields: Omit<RecordMapResultRequest, CommandBaseKeys>,
+  ) =>
+    request(
+      `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/maps/${mapNo}/result`,
+      commandBody(state, fields as Record<string, unknown>),
+    ),
+  issueMapBrief: (state: WorkspaceSnapshot, mapNo: number) =>
+    request(
+      `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/maps/${mapNo}/brief/issue`,
+      commandBody(state, {}),
+    ),
+  revokeMapBrief: (state: WorkspaceSnapshot, mapNo: number, reason?: string) =>
+    request(
+      `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/maps/${mapNo}/brief/revoke`,
+      commandBody(state, reason ? { reason } : {}),
+    ),
+  exportMapBrief: (
+    workspaceId: string,
+    mapNo: number,
+    options: {
+      audience: DualBriefExportResponse["audience"];
+      format: DualBriefExportResponse["format"];
+      briefVersion?: number | null;
+    },
+    signal?: AbortSignal,
+  ): Promise<DualBriefExportResponse> => {
+    const params = new URLSearchParams({
+      audience: options.audience,
+      format: options.format,
+    });
+    if (typeof options.briefVersion === "number") {
+      params.set("brief_version", String(options.briefVersion));
+    }
+    return requestData(
+      `/v1/workspaces/${encodeURIComponent(workspaceId)}/maps/${mapNo}/brief/export?${params}`,
+      undefined,
+      signal,
+    );
+  },
   validateDraft: async (
     state: WorkspaceSnapshot,
     championId: string,
