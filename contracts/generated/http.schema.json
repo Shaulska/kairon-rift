@@ -1343,6 +1343,98 @@
       "title": "BlueprintVersion",
       "type": "object"
     },
+    "BriefSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "brief_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Brief Id",
+          "type": "string"
+        },
+        "brief_version": {
+          "minimum": 1,
+          "title": "Brief Version",
+          "type": "integer"
+        },
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "issued_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Issued At",
+          "type": "string"
+        },
+        "issued_by": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Issued By",
+          "type": "string"
+        },
+        "map_no": {
+          "minimum": 1,
+          "title": "Map No",
+          "type": "integer"
+        },
+        "plan_version": {
+          "minimum": 1,
+          "title": "Plan Version",
+          "type": "integer"
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revoked At"
+        },
+        "revoked_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revoked Reason"
+        },
+        "status": {
+          "enum": [
+            "ACTIVE",
+            "SUPERSEDED",
+            "REVOKED"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "brief_id",
+        "map_no",
+        "plan_version",
+        "brief_version",
+        "issued_by",
+        "issued_at",
+        "context_hash",
+        "status"
+      ],
+      "title": "BriefSnapshot",
+      "type": "object"
+    },
     "CandidateAction": {
       "additionalProperties": false,
       "properties": {
@@ -1859,6 +1951,13 @@
           "title": "Confirmed At",
           "type": "string"
         },
+        "corrections": {
+          "items": {
+            "$ref": "#/$defs/ResultCorrection"
+          },
+          "title": "Corrections",
+          "type": "array"
+        },
         "game_no": {
           "minimum": 1,
           "title": "Game No",
@@ -2237,6 +2336,27 @@
           "minLength": 1,
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
           "title": "Idempotency Key",
+          "type": "string"
+        },
+        "manual_setup": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ManualSeriesSetup"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "origin": {
+          "default": "SYNTHETIC",
+          "enum": [
+            "SYNTHETIC",
+            "MANUAL",
+            "GRID_IMPORT"
+          ],
+          "title": "Origin",
           "type": "string"
         },
         "schema_version": {
@@ -3822,6 +3942,73 @@
       "title": "DraftView",
       "type": "object"
     },
+    "DualBriefExportResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "enum": [
+            "staff",
+            "player"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "brief_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Brief Id",
+          "type": "string"
+        },
+        "brief_version": {
+          "minimum": 1,
+          "title": "Brief Version",
+          "type": "integer"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "export_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Export Id",
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "md",
+            "html",
+            "chat"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "map_no": {
+          "minimum": 1,
+          "title": "Map No",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "export_id",
+        "brief_id",
+        "brief_version",
+        "map_no",
+        "audience",
+        "format",
+        "context_hash",
+        "content"
+      ],
+      "title": "DualBriefExportResponse",
+      "type": "object"
+    },
     "EmailLoginRequest": {
       "additionalProperties": false,
       "properties": {
@@ -4479,6 +4666,47 @@
         }
       },
       "title": "ForkBlueprintRequest",
+      "type": "object"
+    },
+    "IssueBriefRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key"
+      ],
+      "title": "IssueBriefRequest",
       "type": "object"
     },
     "KbChampion": {
@@ -5630,6 +5858,163 @@
       "title": "MacroTimingWindow",
       "type": "object"
     },
+    "ManualSeriesSetup": {
+      "additionalProperties": false,
+      "properties": {
+        "away_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Away Team Id",
+          "type": "string"
+        },
+        "away_team_name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Away Team Name",
+          "type": "string"
+        },
+        "blue_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blue Team Id"
+        },
+        "champion_pool": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 160,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Champion Pool"
+        },
+        "first_pick_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Pick Team Id"
+        },
+        "home_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Home Team Id",
+          "type": "string"
+        },
+        "home_team_name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Home Team Name",
+          "type": "string"
+        },
+        "patch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "roster": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/RosterPlayer"
+              },
+              "maxItems": 15,
+              "minItems": 5,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Roster"
+        },
+        "ruleset_id": {
+          "default": "fearless-bo3-v1",
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Ruleset Id",
+          "type": "string"
+        },
+        "series_format": {
+          "default": "BO3",
+          "enum": [
+            "BO3",
+            "BO5"
+          ],
+          "title": "Series Format",
+          "type": "string"
+        },
+        "staff_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Staff Team Id",
+          "type": "string"
+        },
+        "starter_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 5,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Starter Ids"
+        }
+      },
+      "required": [
+        "home_team_id",
+        "home_team_name",
+        "away_team_id",
+        "away_team_name",
+        "staff_team_id",
+        "patch_id"
+      ],
+      "title": "ManualSeriesSetup",
+      "type": "object"
+    },
     "MapCohort": {
       "additionalProperties": false,
       "properties": {
@@ -5691,13 +6076,178 @@
       "title": "MapCohort",
       "type": "object"
     },
+    "MapNote": {
+      "additionalProperties": false,
+      "properties": {
+        "carry_to_next": {
+          "default": false,
+          "title": "Carry To Next",
+          "type": "boolean"
+        },
+        "created_by": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Created By",
+          "type": "string"
+        },
+        "game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Game Ms"
+        },
+        "map_no": {
+          "minimum": 1,
+          "title": "Map No",
+          "type": "integer"
+        },
+        "note_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Note Id",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "MONITOR",
+            "MANUAL"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 500,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Text",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "note_id",
+        "map_no",
+        "text",
+        "source",
+        "created_by",
+        "updated_at"
+      ],
+      "title": "MapNote",
+      "type": "object"
+    },
+    "MapNoteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "carry_to_next": {
+          "default": false,
+          "title": "Carry To Next",
+          "type": "boolean"
+        },
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "game_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Game Ms"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "note_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note Id"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source": {
+          "default": "MANUAL",
+          "enum": [
+            "MONITOR",
+            "MANUAL"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 500,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Text",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key",
+        "text"
+      ],
+      "title": "MapNoteRequest",
+      "type": "object"
+    },
     "MapSelection": {
       "additionalProperties": false,
       "properties": {
         "basis": {
           "enum": [
             "SYNTHETIC_FIXED_PROFILE",
-            "SYNTHETIC_FIRST_SELECTION"
+            "SYNTHETIC_FIRST_SELECTION",
+            "MANUAL_SELECTION"
           ],
           "title": "Basis",
           "type": "string"
@@ -7237,7 +7787,8 @@
         "source_mode": {
           "enum": [
             "SYNTHETIC_FIXTURE",
-            "LOCAL_GRID_ARCHIVE"
+            "LOCAL_GRID_ARCHIVE",
+            "MANUAL_NO_TELEMETRY"
           ],
           "title": "Source Mode",
           "type": "string"
@@ -7333,6 +7884,21 @@
     "NextMapRequest": {
       "additionalProperties": false,
       "properties": {
+        "blue_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blue Team Id"
+        },
         "context_ref": {
           "$ref": "#/$defs/ContextReference"
         },
@@ -7340,6 +7906,21 @@
           "minimum": 0,
           "title": "Expected State Version",
           "type": "integer"
+        },
+        "first_pick_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Pick Team Id"
         },
         "idempotency_key": {
           "maxLength": 160,
@@ -8363,6 +8944,107 @@
       "title": "PatchLookup",
       "type": "object"
     },
+    "PatchMapLineupRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "players": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/RosterPlayer"
+              },
+              "maxItems": 15,
+              "minItems": 5,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Players"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "starter_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 5,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Starter Ids"
+        },
+        "substitutions": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+                "type": "string"
+              },
+              "propertyNames": {
+                "enum": [
+                  "TOP",
+                  "JUNGLE",
+                  "MIDDLE",
+                  "BOTTOM",
+                  "SUPPORT"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Substitutions"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key"
+      ],
+      "title": "PatchMapLineupRequest",
+      "type": "object"
+    },
     "PatchNotes": {
       "additionalProperties": false,
       "properties": {
@@ -9049,7 +9731,8 @@
         "source_mode": {
           "enum": [
             "SYNTHETIC_FIXTURE",
-            "LOCAL_GRID_ARCHIVE"
+            "LOCAL_GRID_ARCHIVE",
+            "MANUAL_NO_TELEMETRY"
           ],
           "title": "Source Mode",
           "type": "string"
@@ -9195,6 +9878,13 @@
           "minimum": 1,
           "title": "Plan Version",
           "type": "integer"
+        },
+        "role_tasks": {
+          "items": {
+            "$ref": "#/$defs/RoleTask"
+          },
+          "title": "Role Tasks",
+          "type": "array"
         },
         "scenario_options": {
           "items": {
@@ -9359,6 +10049,13 @@
           "minimum": 1,
           "title": "Plan Version",
           "type": "integer"
+        },
+        "role_tasks": {
+          "items": {
+            "$ref": "#/$defs/RoleTask"
+          },
+          "title": "Role Tasks",
+          "type": "array"
         },
         "scenario_options": {
           "items": {
@@ -10771,6 +11468,70 @@
       "title": "RecommendationView",
       "type": "object"
     },
+    "RecordMapResultRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "pattern": "^[^\\x00]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "winner_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Winner Team Id",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key",
+        "winner_team_id"
+      ],
+      "title": "RecordMapResultRequest",
+      "type": "object"
+    },
     "ReplayCheckpoint": {
       "additionalProperties": false,
       "properties": {
@@ -11329,6 +12090,68 @@
         "promotion_decisions"
       ],
       "title": "ResearchRunsResponse",
+      "type": "object"
+    },
+    "ResultCorrection": {
+      "additionalProperties": false,
+      "properties": {
+        "correction_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Correction Id",
+          "type": "string"
+        },
+        "map_no": {
+          "minimum": 1,
+          "title": "Map No",
+          "type": "integer"
+        },
+        "new_winner_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "New Winner Team Id",
+          "type": "string"
+        },
+        "previous_winner_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Previous Winner Team Id",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Reason",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "recorded_by": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Recorded By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "correction_id",
+        "map_no",
+        "previous_winner_team_id",
+        "new_winner_team_id",
+        "reason",
+        "recorded_by",
+        "recorded_at"
+      ],
+      "title": "ResultCorrection",
       "type": "object"
     },
     "RetrospectiveFrame": {
@@ -12075,6 +12898,62 @@
       "title": "RevisionComparison",
       "type": "object"
     },
+    "RevokeBriefRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "pattern": "^[^\\x00]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key"
+      ],
+      "title": "RevokeBriefRequest",
+      "type": "object"
+    },
     "RolePoolEntry": {
       "additionalProperties": false,
       "properties": {
@@ -12171,6 +13050,203 @@
         "top_bans_against"
       ],
       "title": "RolePoolSummary",
+      "type": "object"
+    },
+    "RoleTask": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "default": "STAFF_ONLY",
+          "enum": [
+            "STAFF_ONLY",
+            "PLAYER_VISIBLE"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "fallback": {
+          "maxLength": 240,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Fallback",
+          "type": "string"
+        },
+        "phase": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Phase",
+          "type": "string"
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revoked At"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "task_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "trigger": {
+          "maxLength": 240,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Trigger",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "updated_by": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Updated By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "role",
+        "phase",
+        "trigger",
+        "fallback",
+        "updated_by",
+        "updated_at"
+      ],
+      "title": "RoleTask",
+      "type": "object"
+    },
+    "RoleTaskRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "default": "STAFF_ONLY",
+          "enum": [
+            "STAFF_ONLY",
+            "PLAYER_VISIBLE"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "fallback": {
+          "maxLength": 240,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Fallback",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "phase": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Phase",
+          "type": "string"
+        },
+        "revoke": {
+          "default": false,
+          "title": "Revoke",
+          "type": "boolean"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "trigger": {
+          "maxLength": 240,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Trigger",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key",
+        "role",
+        "phase",
+        "trigger",
+        "fallback"
+      ],
+      "title": "RoleTaskRequest",
       "type": "object"
     },
     "RosterComfortOverrideRequest": {
@@ -12402,6 +13478,21 @@
           "title": "Champion Ids",
           "type": "array"
         },
+        "display_name": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
+        },
         "player_id": {
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
           "title": "Player Id",
@@ -12436,6 +13527,26 @@
           },
           "title": "Lineups",
           "type": "array"
+        },
+        "map_lineups": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ]
+            },
+            "type": "object"
+          },
+          "title": "Map Lineups",
+          "type": "object"
         },
         "options_by_player": {
           "additionalProperties": {
@@ -12494,7 +13605,11 @@
           "type": "string"
         },
         "provenance": {
-          "const": "SYNTHETIC_FIXTURE",
+          "enum": [
+            "SYNTHETIC_FIXTURE",
+            "CUSTOM_SIMULATION",
+            "OFFICIAL_SOURCE"
+          ],
           "title": "Provenance",
           "type": "string"
         },
@@ -13731,12 +14846,29 @@
           "title": "Max Games",
           "type": "integer"
         },
+        "origin": {
+          "default": "SYNTHETIC",
+          "enum": [
+            "SYNTHETIC",
+            "MANUAL",
+            "GRID_IMPORT"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
         "reachable_games": {
           "items": {
             "minimum": 1,
             "type": "integer"
           },
           "title": "Reachable Games",
+          "type": "array"
+        },
+        "result_corrections": {
+          "items": {
+            "$ref": "#/$defs/ResultCorrection"
+          },
+          "title": "Result Corrections",
           "type": "array"
         },
         "series_id": {
@@ -15293,6 +16425,17 @@
     "WorkspaceSnapshot": {
       "additionalProperties": false,
       "properties": {
+        "active_brief": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BriefSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "active_series_plan": {
           "anyOf": [
             {
@@ -15322,6 +16465,13 @@
           "title": "Attached Scouting Findings",
           "type": "array"
         },
+        "briefs": {
+          "items": {
+            "$ref": "#/$defs/BriefSnapshot"
+          },
+          "title": "Briefs",
+          "type": "array"
+        },
         "carried_adaptation": {
           "anyOf": [
             {
@@ -15332,6 +16482,13 @@
             }
           ],
           "default": null
+        },
+        "carried_notes": {
+          "items": {
+            "$ref": "#/$defs/MapNote"
+          },
+          "title": "Carried Notes",
+          "type": "array"
         },
         "context": {
           "$ref": "#/$defs/DecisionContext"
@@ -15352,6 +16509,13 @@
             }
           ],
           "default": null
+        },
+        "map_notes": {
+          "items": {
+            "$ref": "#/$defs/MapNote"
+          },
+          "title": "Map Notes",
+          "type": "array"
         },
         "model_result": {
           "$ref": "#/$defs/ModelResultView"
@@ -15475,7 +16639,6 @@
           "type": "string"
         },
         "synthetic": {
-          "const": true,
           "title": "Synthetic",
           "type": "boolean"
         },
@@ -15522,6 +16685,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "anyOf": [
     {
+      "$ref": "#/$defs/ManualSeriesSetup"
+    },
+    {
       "$ref": "#/$defs/CreateWorkspaceRequest"
     },
     {
@@ -15529,6 +16695,9 @@
     },
     {
       "$ref": "#/$defs/ConfirmLineupRequest"
+    },
+    {
+      "$ref": "#/$defs/PatchMapLineupRequest"
     },
     {
       "$ref": "#/$defs/NextMapRequest"
@@ -15544,6 +16713,36 @@
     },
     {
       "$ref": "#/$defs/DraftLockRequest"
+    },
+    {
+      "$ref": "#/$defs/MapNote"
+    },
+    {
+      "$ref": "#/$defs/MapNoteRequest"
+    },
+    {
+      "$ref": "#/$defs/RoleTask"
+    },
+    {
+      "$ref": "#/$defs/RoleTaskRequest"
+    },
+    {
+      "$ref": "#/$defs/ResultCorrection"
+    },
+    {
+      "$ref": "#/$defs/RecordMapResultRequest"
+    },
+    {
+      "$ref": "#/$defs/BriefSnapshot"
+    },
+    {
+      "$ref": "#/$defs/IssueBriefRequest"
+    },
+    {
+      "$ref": "#/$defs/RevokeBriefRequest"
+    },
+    {
+      "$ref": "#/$defs/DualBriefExportResponse"
     },
     {
       "$ref": "#/$defs/ActivatePlanRequest"

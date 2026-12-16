@@ -128,6 +128,16 @@ export type MapObjectives = string[];
 export type ParentVersion = number | null;
 export type PlanId1 = string;
 export type PlanVersion1 = number;
+export type Audience = 'STAFF_ONLY' | 'PLAYER_VISIBLE';
+export type Fallback = string;
+export type Phase = string;
+export type RevokedAt = string | null;
+export type Role = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type TaskId = string;
+export type Trigger = string;
+export type UpdatedAt = string;
+export type UpdatedBy = string;
+export type RoleTasks = RoleTask[];
 export type ScenarioOptions = string[];
 export type SchemaVersion3 = '1.0';
 export type SeriesIntent = string;
@@ -141,7 +151,7 @@ export type ClosingConditions = Condition[];
 export type EarliestGameMs = number | null;
 export type EvidenceIds1 = string[];
 export type ExpiryCondition = string;
-export type Fallback = string;
+export type Fallback1 = string;
 export type Goal = string;
 export type LatestGameMs = number | null;
 export type ClockBasis1 = 'GAME' | 'WALL' | 'CONTEXT';
@@ -381,6 +391,7 @@ export interface PlanRevision {
   parent_version: ParentVersion;
   plan_id: PlanId1;
   plan_version: PlanVersion1;
+  role_tasks?: RoleTasks;
   scenario_options: ScenarioOptions;
   schema_version: SchemaVersion3;
   series_intent: SeriesIntent;
@@ -392,13 +403,24 @@ export interface ActivationRecord {
   actor_id: ActorId1;
   context_hash: ContextHash1;
 }
+export interface RoleTask {
+  audience?: Audience;
+  fallback: Fallback;
+  phase: Phase;
+  revoked_at?: RevokedAt;
+  role: Role;
+  task_id: TaskId;
+  trigger: Trigger;
+  updated_at: UpdatedAt;
+  updated_by: UpdatedBy;
+}
 export interface TimingWindow {
   clock_basis: ClockBasis;
   closing_conditions: ClosingConditions;
   earliest_game_ms: EarliestGameMs;
   evidence_ids: EvidenceIds1;
   expiry_condition: ExpiryCondition;
-  fallback: Fallback;
+  fallback: Fallback1;
   goal: Goal;
   latest_game_ms: LatestGameMs;
   missing_reasons: MissingReasons1;

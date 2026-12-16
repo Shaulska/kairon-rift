@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from datetime import datetime, timezone
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 
 Identifier = Annotated[str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")]
 Text = Annotated[str, Field(min_length=1)]
@@ -55,6 +56,15 @@ Probability = Annotated[FiniteNumber, Field(ge=0, le=1)]
 MissingReason = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]*$")]
 PoolBasis = Literal["OFFICIAL_VERIFIED", "PATCH_POOL_MINUS_FEARLESS"]
 EvidenceBasis = Literal["OBSERVED_OBJECTIVE", "OBSERVER_SPATIAL_PROXY", "MODEL_ESTIMATE"]
+RoleName = Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"]
+SeriesOrigin = Literal["SYNTHETIC", "MANUAL", "GRID_IMPORT"]
+RoleTaskAudience = Literal["STAFF_ONLY", "PLAYER_VISIBLE"]
+
+
+def sanitize_stop_prefix(value: str) -> str:
+    """Collapse repeated leading 'Stop' prefixes so briefs never print 'Stop Stop...'."""
+    cleaned = value.strip()
+    return re.sub(r"^(?:stop(?:\s*[:\-–—])?\s+){2,}", "Stop ", cleaned, flags=re.IGNORECASE)
 
 
 class Contract(BaseModel):
@@ -227,7 +237,7 @@ class MapSelection(Contract):
     first_pick_team_id: Identifier | None
     second_pick_team_id: Identifier | None
     selection_right_team_id: Identifier | None
-    basis: Literal["SYNTHETIC_FIXED_PROFILE", "SYNTHETIC_FIRST_SELECTION"]
+    basis: Literal["SYNTHETIC_FIXED_PROFILE", "SYNTHETIC_FIRST_SELECTION", "MANUAL_SELECTION"]
     source_id: Identifier
     missing_reason: Literal["DRAFT_PRIORITY_UNRESOLVED"] | None
     side_missing_reason: Literal["MAP_SIDE_UNRESOLVED"] | None = None
@@ -307,6 +317,18 @@ class ActivationRecord(Contract):
     context_hash: Digest
 
 
+class RoleTask(Contract):
+    task_id: Identifier
+    role: RoleName
+    phase: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$")]
+    trigger: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240, pattern=r"^[^\x00]+$")]
+    fallback: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240, pattern=r"^[^\x00]+$"), AfterValidator(sanitize_stop_prefix)]
+    audience: RoleTaskAudience = "STAFF_ONLY"
+    revoked_at: Timestamp | None = None
+    updated_by: Identifier
+    updated_at: Timestamp
+
+
 class PlanRevision(Contract):
     schema_version: Literal["1.0"]
     workspace_id: Identifier
@@ -326,6 +348,7 @@ class PlanRevision(Contract):
     evidence_ids: list[Identifier]
     change_reason: Text
     activation: ActivationRecord | None
+    role_tasks: list[RoleTask] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_activation(self) -> Self:

@@ -7,10 +7,10 @@ that workspace; no identity resolution against real accounts or other teams.
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, get_args
 
-from pydantic import Field, model_validator
+from pydantic import Field, StringConstraints, model_validator
 from rift_contracts.models import Contract, Identifier, PositiveInt, Timestamp
 
 from .fixture import rules_for, staff_team
@@ -20,8 +20,15 @@ PlayerId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")]
 ROLES = get_args(RoleName)
 
 
+PlayerDisplayName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=64, pattern=r"^[^\x00-\x1f\x7f]+$"),
+]
+
+
 class RosterPlayer(Contract):
     player_id: PlayerId
+    display_name: PlayerDisplayName | None = None
     role: RoleName
     champion_ids: list[Identifier] = Field(min_length=1, max_length=200)
 
@@ -42,6 +49,7 @@ class LineupRecord(Contract):
 class RosterView(Contract):
     players: list[RosterPlayer]
     lineups: list[LineupRecord]
+    map_lineups: dict[str, dict[RoleName, PlayerId]] = Field(default_factory=dict)
     status: Literal["NOT_CONFIRMED", "POOL_FITS", "POOL_CONFLICT"]
     options_by_player: dict[str, list[Identifier]]
 
@@ -184,6 +192,17 @@ def assessment_view(state: dict) -> dict | None:
     return {**current, "branches": [{**row, "readiness": readiness(state, row)} for row in current["branches"]]}
 
 
+def _next_confirmed_at(prior: dict | None, game_no: int) -> str:
+    now = datetime.now(UTC)
+    if prior:
+        existing = next((line["confirmed_at"] for line in prior.get("lineups", []) if line["game_no"] == game_no), None)
+        if existing:
+            prev_dt = datetime.fromisoformat(existing.replace("Z", "+00:00"))
+            if now <= prev_dt:
+                now = prev_dt + timedelta(microseconds=1)
+    return now.isoformat().replace("+00:00", "Z")
+
+
 def roster_view(state: dict, pool: list[dict], picks: dict[str, list[str]]) -> dict | None:
     roster = state.get("roster")
     if not roster:
@@ -196,7 +215,12 @@ def roster_view(state: dict, pool: list[dict], picks: dict[str, list[str]]) -> d
     if starters:
         fits = _can_fill([options[p["player_id"]] for p in starters], own)
         status = "POOL_FITS" if fits else "POOL_CONFLICT"
-    return {**roster, "status": status, "options_by_player": options}
+    by_id = {p["player_id"]: p for p in roster["players"]}
+    map_lineups = {
+        str(line["game_no"]): {by_id[pid]["role"]: pid for pid in line["starter_ids"] if pid in by_id}
+        for line in roster["lineups"]
+    }
+    return {**roster, "map_lineups": map_lineups, "status": status, "options_by_player": options}
 
 
 def confirm_lineup(state: dict, target: str, body: dict, *, actor_id: str) -> None:
@@ -232,7 +256,88 @@ def confirm_lineup(state: dict, target: str, body: dict, *, actor_id: str) -> No
         raise DomainError("LINEUP_UNAVAILABLE", "These five cannot cover five distinct remaining champions.",
                           recovery_hint="Review unavailable picks and choose a registered substitute.")
     record = LineupRecord(game_no=game, starter_ids=body["starter_ids"], confirmed_by=actor_id,
-                          confirmed_at=datetime.now(UTC).isoformat()).model_dump(mode="json")
+                          confirmed_at=_next_confirmed_at(prior, game)).model_dump(mode="json")
     history = [line for line in prior["lineups"] if line["game_no"] < game] if prior else []
     state["roster"] = {"players": players, "lineups": [*history, record]}
+    bump(state)
+
+
+def patch_map_lineup(state: dict, target: str, body: dict, *, actor_id: str) -> None:
+    """Substitute or confirm starters for the current uncompleted map before draft lock.
+
+    Leaves all prior maps' lineups, completed_maps, and Fearless exclusions 100% immutable,
+    recalculates readiness against the remaining pool, and marks prior assessments stale.
+    """
+    from .domain import DomainError, bump, picks_and_bans, pool, require_resource
+
+    ws_id, map_str = target.rsplit(":", 1)
+    require_resource(state["workspace_id"], ws_id)
+    map_no = int(map_str)
+    if any(m["game_no"] == map_no for m in state["completed_maps"]):
+        raise DomainError("ILLEGAL_ACTION", "Cannot modify the lineup of an already completed map.")
+    game = state["game_no"]
+    if map_no != game:
+        raise DomainError("STALE_CONTEXT", "The requested lineup is for a different map.", 409)
+    rules = rules_for(state)
+    if (state["stage"] != "DRAFT" or state["draft"]["locked"]
+            or max(state["scores"].values()) >= rules.wins_required or len(state["completed_maps"]) != game - 1):
+        raise DomainError("ILLEGAL_ACTION", "Substitute a lineup only before locking the current map draft.")
+    prior = state.get("roster")
+    if not prior:
+        if game != 1 or not body.get("players"):
+            raise DomainError("ROSTER_REQUIRED", "Register the entire series roster before confirming a lineup.")
+        players = body["players"]
+        if len({p["player_id"].casefold() for p in players}) != len(players):
+            raise DomainError("INVALID_ROSTER", "Player IDs must be distinct, including across the bench.")
+        if any(not set(p["champion_ids"]).issubset(rules.champion_universe) for p in players):
+            raise DomainError("INVALID_ROSTER", "Use only champion IDs from this series.")
+    else:
+        if body.get("players") is not None:
+            raise DomainError("ROSTER_FROZEN", "Use players from the original series roster.")
+        players = prior["players"]
+
+    by_id = {p["player_id"]: p for p in players}
+    starter_ids = body.get("starter_ids")
+    if starter_ids is None:
+        subs = body.get("substitutions") or {}
+        lineups = prior["lineups"] if prior else []
+        base_lineup = next((line for line in lineups if line["game_no"] == game), None)
+        if base_lineup is None and lineups:
+            base_lineup = max(lineups, key=lambda line: line["game_no"])
+        if base_lineup is None:
+            raise DomainError("INVALID_LINEUP", "Confirm an initial five-player lineup before substituting roles.")
+        role_map = {by_id[pid]["role"]: pid for pid in base_lineup["starter_ids"] if pid in by_id}
+        for role, new_pid in subs.items():
+            player = by_id.get(new_pid)
+            if player is None or player["role"] != role:
+                raise DomainError("INVALID_LINEUP", f"Substitute {new_pid} is not registered for role {role}.")
+            role_map[role] = new_pid
+        starter_ids = [role_map[r] for r in ROLES if r in role_map]
+
+    if len(starter_ids) != 5 or len(set(starter_ids)) != 5:
+        raise DomainError("INVALID_LINEUP", "Confirm one registered player per role, five in total.")
+    starters = [by_id[pid] for pid in starter_ids if pid in by_id]
+    if len(starters) != 5 or {p["role"] for p in starters} != set(ROLES):
+        raise DomainError("INVALID_LINEUP", "Confirm one registered player per role, five in total.")
+
+    picks, _ = picks_and_bans(state)
+    own_picks = picks[staff_team(state)]
+    available = {c["champion_id"] for c in pool(state) if c["available"]}.union(own_picks)
+    if not _can_fill([[c for c in p["champion_ids"] if c in available] for p in starters], own_picks):
+        raise DomainError(
+            "LINEUP_UNAVAILABLE",
+            "These five cannot cover committed picks and five distinct remaining champions.",
+            recovery_hint="Review unavailable picks and choose a registered substitute.",
+        )
+    record = LineupRecord(
+        game_no=game,
+        starter_ids=starter_ids,
+        confirmed_by=actor_id,
+        confirmed_at=_next_confirmed_at(prior, game),
+    ).model_dump(mode="json")
+    history = [line for line in (prior["lineups"] if prior else []) if line["game_no"] != game]
+    state["roster"] = {"players": players, "lineups": sorted([*history, record], key=lambda line: line["game_no"])}
+    current_assessment = state.get("assessment")
+    if current_assessment is not None and current_assessment.get("game_no") == game:
+        current_assessment["assessment_stale"] = True
     bump(state)

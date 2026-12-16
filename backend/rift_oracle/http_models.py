@@ -1,13 +1,14 @@
 """Typed HTTP projections and commands; domain records use canonical contracts."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from rift_contracts.models import (
-    Contract, ContextReference, DecisionContext, Identifier, MapSelection, ModelResult,
-    MissingReason, NonNegativeInt, PlanRevision, PositiveInt, Recommendation, Timestamp, TimingWindow,
+    Contract, ContextReference, DecisionContext, Digest, Identifier, MapSelection, ModelResult,
+    MissingReason, NonNegativeInt, PlanRevision, PositiveInt, Recommendation, RoleName, RoleTask,
+    RoleTaskAudience, SeriesOrigin, Timestamp, TimingWindow, sanitize_stop_prefix,
 )
 
 from .assessment_models import AssessmentOperation, AssessmentView, RevisionComparison
@@ -18,7 +19,7 @@ from .draft_forge_models import (
 from .draft_range_models import DraftRangeResponse
 from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
 from .research_lab_models import ResearchRunsResponse
-from .roster_rules import PlayerId, Readiness, RosterPlayer, RosterView
+from .roster_rules import ROLES, PlayerId, Readiness, RosterPlayer, RosterView
 from .scrim_models import ScrimImportRequest, ScrimListResponse, ScrimMetadata, ScrimDeleteResponse
 from .soloq_models import SoloqSignalsResponse
 from .kb_models import KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse
@@ -40,10 +41,79 @@ from .series_projection_models import LaterMapMeta, SeriesProjection
 from .strategic_agent_models import AgentAnswerResponse, AgentAskRequest
 
 
+TeamName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$")]
+NoteText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\x00]+$")]
+ReasonText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00]+$")]
+TaskPhaseText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$")]
+TaskBodyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240, pattern=r"^[^\x00]+$")]
+
+
+class ManualSeriesSetup(Contract):
+    home_team_id: Identifier
+    home_team_name: TeamName
+    away_team_id: Identifier
+    away_team_name: TeamName
+    staff_team_id: Identifier
+    series_format: Literal["BO3", "BO5"] = "BO3"
+    patch_id: Identifier
+    ruleset_id: Identifier = "fearless-bo3-v1"
+    blue_team_id: Identifier | None = None
+    first_pick_team_id: Identifier | None = None
+    champion_pool: list[Identifier] | None = None
+    roster: list[RosterPlayer] | None = Field(default=None, min_length=5, max_length=15)
+    starter_ids: list[PlayerId] | None = Field(default=None, min_length=5, max_length=5)
+
+    @model_validator(mode="after")
+    def validate_manual_setup(self):
+        if self.home_team_id.casefold() == self.away_team_id.casefold():
+            raise ValueError("home_team_id and away_team_id must be distinct case-insensitively.")
+        valid_teams = (self.home_team_id, self.away_team_id)
+        if self.staff_team_id not in valid_teams:
+            raise ValueError("staff_team_id must be either home_team_id or away_team_id.")
+        if self.blue_team_id is not None and self.blue_team_id not in valid_teams:
+            raise ValueError("blue_team_id must be either home_team_id or away_team_id.")
+        if self.first_pick_team_id is not None and self.first_pick_team_id not in valid_teams:
+            raise ValueError("first_pick_team_id must be either home_team_id or away_team_id.")
+        if self.champion_pool is not None:
+            min_pool = 40 if self.series_format == "BO3" else 60
+            if len(set(self.champion_pool)) != len(self.champion_pool):
+                raise ValueError("champion_pool must contain distinct champion IDs.")
+            if len(self.champion_pool) < min_pool:
+                raise ValueError(f"champion_pool requires at least {min_pool} distinct champions for {self.series_format}.")
+        if self.starter_ids is not None and self.roster is None:
+            raise ValueError("starter_ids requires an initial roster.")
+        if self.roster is not None:
+            if len({p.player_id.casefold() for p in self.roster}) != len(self.roster):
+                raise ValueError("Roster player_ids must be distinct case-insensitively.")
+            if self.champion_pool is not None:
+                allowed = set(self.champion_pool)
+                if any(not set(p.champion_ids).issubset(allowed) for p in self.roster):
+                    raise ValueError("Roster champion_ids must belong to the series champion_pool.")
+            if self.starter_ids is not None:
+                if len(set(self.starter_ids)) != 5:
+                    raise ValueError("starter_ids must list five distinct players.")
+                starters = [p for p in self.roster if p.player_id in self.starter_ids]
+                if len(starters) != 5 or {p.role for p in starters} != set(ROLES):
+                    raise ValueError("starter_ids must confirm one registered player per role, five in total.")
+        return self
+
+
 class CreateWorkspaceRequest(Contract):
+    origin: SeriesOrigin = "SYNTHETIC"
     fixture_id: Identifier = "connected-two-map-v1"
+    manual_setup: ManualSeriesSetup | None = None
     schema_version: Literal["1.0"]
     idempotency_key: Identifier
+
+    @model_validator(mode="after")
+    def validate_origin(self):
+        if self.origin == "MANUAL" and self.manual_setup is None:
+            raise ValueError("manual_setup is required when origin is MANUAL.")
+        if self.origin == "SYNTHETIC" and self.manual_setup is not None:
+            raise ValueError("manual_setup is forbidden when origin is SYNTHETIC.")
+        if self.origin == "GRID_IMPORT":
+            raise ValueError("GRID_IMPORT workspaces cannot be created via this endpoint.")
+        return self
 
 
 class WorkspaceCommand(Contract):
@@ -60,8 +130,100 @@ class ConfirmLineupRequest(WorkspaceCommand):
     starter_ids: list[PlayerId] = Field(min_length=5, max_length=5)
 
 
+class PatchMapLineupRequest(WorkspaceCommand):
+    players: list[RosterPlayer] | None = Field(default=None, min_length=5, max_length=15)
+    starter_ids: list[PlayerId] | None = Field(default=None, min_length=5, max_length=5)
+    substitutions: dict[RoleName, PlayerId] | None = None
+
+    @model_validator(mode="after")
+    def validate_lineup_patch(self):
+        if (self.starter_ids is None) == (self.substitutions is None):
+            raise ValueError("Provide either starter_ids or substitutions, not both.")
+        if self.substitutions is not None and not self.substitutions:
+            raise ValueError("substitutions must specify at least one role change.")
+        return self
+
+
 class NextMapRequest(WorkspaceCommand):
     reserve_pick: Identifier | None = None
+    blue_team_id: Identifier | None = None
+    first_pick_team_id: Identifier | None = None
+
+
+class MapNote(Contract):
+    note_id: Identifier
+    map_no: PositiveInt
+    game_ms: NonNegativeInt | None = None
+    text: NoteText
+    source: Literal["MONITOR", "MANUAL"]
+    carry_to_next: bool = False
+    created_by: Identifier
+    updated_at: Timestamp
+
+
+class MapNoteRequest(WorkspaceCommand):
+    note_id: Identifier | None = None
+    game_ms: NonNegativeInt | None = None
+    text: NoteText
+    source: Literal["MONITOR", "MANUAL"] = "MANUAL"
+    carry_to_next: bool = False
+
+
+class RoleTaskRequest(WorkspaceCommand):
+    task_id: Identifier | None = None
+    role: RoleName
+    phase: TaskPhaseText
+    trigger: TaskBodyText
+    fallback: Annotated[TaskBodyText, AfterValidator(sanitize_stop_prefix)]
+    audience: RoleTaskAudience = "STAFF_ONLY"
+    revoke: bool = False
+
+
+class ResultCorrection(Contract):
+    correction_id: Identifier
+    map_no: PositiveInt
+    previous_winner_team_id: Identifier
+    new_winner_team_id: Identifier
+    reason: ReasonText
+    recorded_by: Identifier
+    recorded_at: Timestamp
+
+
+class RecordMapResultRequest(WorkspaceCommand):
+    winner_team_id: Identifier
+    reason: ReasonText | None = None
+
+
+class BriefSnapshot(Contract):
+    brief_id: Identifier
+    map_no: PositiveInt
+    plan_version: PositiveInt
+    brief_version: PositiveInt
+    issued_by: Identifier
+    issued_at: Timestamp
+    context_hash: Digest
+    status: Literal["ACTIVE", "SUPERSEDED", "REVOKED"]
+    revoked_at: Timestamp | None = None
+    revoked_reason: str | None = None
+
+
+class IssueBriefRequest(WorkspaceCommand):
+    pass
+
+
+class RevokeBriefRequest(WorkspaceCommand):
+    reason: ReasonText | None = None
+
+
+class DualBriefExportResponse(Contract):
+    export_id: Identifier
+    brief_id: Identifier
+    brief_version: PositiveInt
+    map_no: PositiveInt
+    audience: Literal["staff", "player"]
+    format: Literal["md", "html", "chat"]
+    context_hash: Digest
+    content: str
 
 
 class AssessPlanRequest(WorkspaceCommand, AssessmentOperation):
@@ -126,9 +288,11 @@ class CompletedMapView(Contract):
     picks: dict[str, list[str]]
     bans: list[str]
     confirmed_at: Timestamp
+    corrections: list[ResultCorrection] = Field(default_factory=list)
 
 
 class SeriesView(Contract):
+    origin: SeriesOrigin = "SYNTHETIC"
     fixture_id: Identifier = "connected-two-map-v1"
     max_games: PositiveInt = 3
     reachable_games: list[PositiveInt] = Field(default_factory=list)
@@ -138,12 +302,13 @@ class SeriesView(Contract):
     wins_required: PositiveInt
     teams: list[TeamView]
     completed_maps: list[CompletedMapView]
+    result_corrections: list[ResultCorrection] = Field(default_factory=list)
 
 
 class RulesetView(Contract):
     ruleset_id: Identifier
     label: str
-    provenance: Literal["SYNTHETIC_FIXTURE"]
+    provenance: Literal["SYNTHETIC_FIXTURE", "CUSTOM_SIMULATION", "OFFICIAL_SOURCE"]
     history_pick_restriction: Literal["BOTH_TEAMS"]
     history_ban_restriction: Literal["NONE"]
 
@@ -293,9 +458,13 @@ class WorkspaceSnapshot(Contract):
     review_adaptation: ReviewAdaptationView | None = None
     carried_adaptation: ReviewAdaptationView | None = None
     active_series_plan: PlanRevision | None = None
+    map_notes: list[MapNote] = Field(default_factory=list)
+    carried_notes: list[MapNote] = Field(default_factory=list)
+    briefs: list[BriefSnapshot] = Field(default_factory=list)
+    active_brief: BriefSnapshot | None = None
     schema_version: Literal["1.0"]
     workspace_id: Identifier
-    synthetic: Literal[True]
+    synthetic: bool
     stage: Literal["DRAFT", "PLAN", "REPLAY", "REVIEW", "COMPLETE"]
     context: DecisionContext
     context_ref: ContextReference
@@ -498,7 +667,10 @@ class SendToWorkspaceResponse(Contract):
 
 
 HTTP_CONTRACTS = {model.__name__: model for model in (
-    CreateWorkspaceRequest, WorkspaceCommand, ConfirmLineupRequest, NextMapRequest, AssessPlanRequest, ReviewAdaptRequest, DraftActionRequest, DraftLockRequest,
+    ManualSeriesSetup, CreateWorkspaceRequest, WorkspaceCommand, ConfirmLineupRequest, PatchMapLineupRequest,
+    NextMapRequest, AssessPlanRequest, ReviewAdaptRequest, DraftActionRequest, DraftLockRequest,
+    MapNote, MapNoteRequest, RoleTask, RoleTaskRequest, ResultCorrection, RecordMapResultRequest,
+    BriefSnapshot, IssueBriefRequest, RevokeBriefRequest, DualBriefExportResponse,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
     WorkspaceSnapshot, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,

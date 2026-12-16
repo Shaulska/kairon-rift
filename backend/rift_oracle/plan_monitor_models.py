@@ -18,7 +18,7 @@ from rift_contracts.models import (
     Timestamp,
 )
 
-MonitorSourceMode = Literal["SYNTHETIC_FIXTURE", "LOCAL_GRID_ARCHIVE"]
+MonitorSourceMode = Literal["SYNTHETIC_FIXTURE", "LOCAL_GRID_ARCHIVE", "MANUAL_NO_TELEMETRY"]
 MonitorWindowStatus = Literal["NOT_STARTED", "OPEN", "CLOSED", "INVALIDATED", "UNKNOWN"]
 PrerequisiteStatus = Literal["SATISFIED", "UNMET", "UNKNOWN"]
 MonitorEvidenceBasis = Literal["OBSERVED_OBJECTIVE", "OBSERVER_SPATIAL_PROXY"]

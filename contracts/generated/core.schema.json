@@ -1400,6 +1400,13 @@
           "title": "Plan Version",
           "type": "integer"
         },
+        "role_tasks": {
+          "items": {
+            "$ref": "#/$defs/RoleTask"
+          },
+          "title": "Role Tasks",
+          "type": "array"
+        },
         "scenario_options": {
           "items": {
             "minLength": 1,
@@ -1719,6 +1726,97 @@
         "withdrawal_reason"
       ],
       "title": "Recommendation",
+      "type": "object"
+    },
+    "RoleTask": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "default": "STAFF_ONLY",
+          "enum": [
+            "STAFF_ONLY",
+            "PLAYER_VISIBLE"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "fallback": {
+          "maxLength": 240,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Fallback",
+          "type": "string"
+        },
+        "phase": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Phase",
+          "type": "string"
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revoked At"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "task_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "trigger": {
+          "maxLength": 240,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Trigger",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "updated_by": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Updated By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "role",
+        "phase",
+        "trigger",
+        "fallback",
+        "updated_by",
+        "updated_at"
+      ],
+      "title": "RoleTask",
       "type": "object"
     },
     "RuleSource": {
