@@ -154,11 +154,11 @@ try {
     console.log(filename, 'overflow', overflow, 'contrast', minimum.toFixed(2), 'columns', columns);
     assert.equal(overflow, 0);
     assert.ok(minimum >= 4.5, JSON.stringify(sample));
-    assert.equal(columns, zoom ? 1 : width >= 1200 ? 3 : width === 720 ? 2 : 1);
+    assert.equal(columns, zoom ? 1 : width >= 1200 ? 3 : width >= 1024 ? 2 : 1);
     metrics.push({ filename, overflow, measured, minimum, columns });
   }
   async function screens(state) {
-    for (const width of [1440,720,360]) {
+    for (const width of [1440, 1024, 720, 360]) {
       await page.setViewportSize({ width, height: 900 });
       for (const theme of ['light','dark']) {
         if (await page.locator('html').getAttribute('data-theme') !== theme) await button('Dark theme').click();
@@ -181,6 +181,7 @@ try {
   await label('Opponent').selectOption('MANUAL_DRAFT');
   await label('Enemy Top').selectOption('C06');
   await expect(button('Add to Top · C06')).toHaveCount(0);
+  await forge.getByRole('tab', { name: 'Playbooks', exact: true }).click();
   await label('Scope').selectOption('TEAM');
   await label('Champion ID').fill('C01');
   await button('Save comfort').click();

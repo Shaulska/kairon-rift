@@ -141,6 +141,7 @@
   border: 1px solid var(--border-strong);
   background: var(--z0-inset);
   color: var(--ro-text);
+  white-space: nowrap;
 }
 
 .matchups-badge-stage {

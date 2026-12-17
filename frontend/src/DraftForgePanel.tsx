@@ -506,13 +506,23 @@ export function DraftForgePanel(props: Props) {
         ? scoutingTeams[0]?.team_id ?? ""
         : "";
 
+  const workspacePoolIds = useMemo(
+    () => new Set(state?.draft.pool.map((c) => c.champion_id) ?? []),
+    [state],
+  );
+  const allSlotsInWorkspacePool =
+    Boolean(state) && slots.every((s) => workspacePoolIds.has(s.champion_id));
+  const bindWorkspacePool = Boolean(
+    state?.workspace_id && (allSlotsInWorkspacePool || (mode === "WORKSPACE_SCOUTING" && !effectiveScoutingTeamId)),
+  );
+
   const frame: OpponentFrame =
     mode === "MANUAL_DRAFT"
       ? { mode, slots: enemy as OpponentFrame["slots"] }
-      : mode === "WORKSPACE_SCOUTING" && (state?.workspace_id || effectiveScoutingTeamId)
+      : mode === "WORKSPACE_SCOUTING" && (bindWorkspacePool || effectiveScoutingTeamId)
         ? {
             mode,
-            ...(state?.workspace_id ? { workspace_id: state.workspace_id } : {}),
+            ...(bindWorkspacePool && state?.workspace_id ? { workspace_id: state.workspace_id } : {}),
             ...(effectiveScoutingTeamId ? { scouting_team_id: effectiveScoutingTeamId } : {}),
           }
         : { mode: "NONE" };
@@ -521,7 +531,7 @@ export function DraftForgePanel(props: Props) {
     league,
     from_patch: patch.from || null,
     to_patch: patch.to || null,
-    pool_workspace_id: state?.workspace_id,
+    pool_workspace_id: bindWorkspacePool ? state?.workspace_id : null,
     opponent_frame: frame,
     unavailable_champions: unavailable,
   };
@@ -1102,8 +1112,7 @@ export function DraftForgePanel(props: Props) {
                             </details>
                           )}
                           <div className="forge-row">
-                            <label className="forge-swap-label">
-                              <span className="sr-only">Swap {role} role</span>
+                            <div className="forge-swap-label">
                               <select
                                 aria-label={`Swap ${role} role`}
                                 value={role}
@@ -1115,7 +1124,7 @@ export function DraftForgePanel(props: Props) {
                                   </option>
                                 ))}
                               </select>
-                            </label>
+                            </div>
                             <Button
                               variant="ghost"
                               onClick={() => {

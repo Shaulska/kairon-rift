@@ -253,10 +253,8 @@
 
 .forge-rail-text strong {
   font-size: 13px;
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .forge-rail-tags {
@@ -571,27 +569,25 @@
   }
 }
 
-/* < 1024px: 1-column fallback */
+/* < 1024px (also covers 1440px at 200% zoom): 1-column fallback */
 @media (max-width: 1023.98px) {
   .forge .forge-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-/* Container query safeguard for 200% zoom or narrow split windows */
-@container (max-width: 900px) {
-  .forge .forge-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 
   .forge-right {
-    grid-column: 1 / -1;
+    grid-column: auto;
   }
 }
 
+/* Container query safeguard for narrow embedded panels */
 @container (max-width: 600px) {
   .forge .forge-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .forge-right {
+    grid-column: auto;
   }
 
   .forge .panel {

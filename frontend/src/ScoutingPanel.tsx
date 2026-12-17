@@ -595,7 +595,7 @@ export function ScoutingPanel({
       </div>
 
       {/* Sub-tabs: Overview & Pools | Early Game: Lvl 1 & Wards | Early Game: Jungle Clear | Early Game: Support Flow */}
-      <div className="scouting-subtabs" role="tablist" aria-label="Opponent scouting sections">
+      <div className="scouting-subtabs" role="tablist" aria-label="Scouting sections">
         {(
           [
             ["overview", "Overview & Pools"],
