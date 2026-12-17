@@ -1,0 +1,13 @@
+.git
+.venv
+.local
+.idea
+.test-artifacts
+skills
+frontend/node_modules
+contracts/node_modules
+**/__pycache__
+*.pyc
+.env
+.env.*
+!.env.example

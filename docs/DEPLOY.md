@@ -1,0 +1,210 @@
+# Self-Hosted Private Club Deployment Runbook
+
+**Kairon Rift** · Opt-In Multi-Tenant Hosted Mode (`RIFT_MODE=hosted`)
+
+This runbook covers private self-hosted deployment of Kairon Rift's single unified engine on a private host exposed over Tailscale HTTPS. Default local development (`scripts/dev.py` without `RIFT_MODE=hosted`) remains `LOCAL_LOOPBACK` single-user mode and requires no Docker or credentials.
+
+---
+
+## 1. Network & Trust Architecture
+
+```mermaid
+flowchart LR
+    TS["tailscale serve (HTTPS :443, private tailnet)"] --> NGX["nginx:1.27-alpine (127.0.0.1:8080)"]
+    NGX --> API["api:8000 (uvicorn hosted factory, non-root kairon)"]
+    API --> DB["postgres:16-alpine (db:5432, internal bridge only)"]
+    API --> INBOX["kairon_inbox (/var/lib/kairon/inbox, 0700)"]
+```
+
+Security invariants enforced by the stack:
+
+- **Zero public ports:** `db` publishes no host ports; `api` publishes no host ports; `nginx` binds strictly to `127.0.0.1:8080:8080`.
+- **Strict HTTPS boundary:** `RIFT_MODE=hosted` rejects non-HTTPS requests, mismatched `Host` headers, and mismatched `Origin` headers with `403 POLICY_DENIED`. `RIFT_TRUST_PROXY_PROTO=1` is set only behind the local `nginx` reverse proxy.
+- **Unified PostgreSQL engine:** Hosted authority tables (`hosted.*` in [hosted.sql](../backend/rift_oracle/hosted.sql)) layer cleanly alongside the unified `public.rift_*` tables with `FORBIDDEN_TEAM` masked as `404 NOT_FOUND` across teams.
+- **Governance boundaries preserved:** `MODEL_NOT_ADMITTED`, `M04`/`M08` `estimate: null`, `SCRIM_FEED_NOT_PROVISIONED`, `PA37` `TEAM` redaction, and `COACH` final authority remain enforced in hosted mode.
+
+---
+
+## 2. Environment & Secret Setup
+
+Copy [.env.example](../.env.example) to `.env` (`chmod 0600 .env`; never commit `.env`) and populate strong values:
+
+```bash
+cp .env.example .env
+chmod 0600 .env
+```
+
+Required hosted variables in `.env`:
+
+```bash
+POSTGRES_DB=kairon_rift
+POSTGRES_USER=kairon
+POSTGRES_PASSWORD=<generate-32-byte-random-password>
+
+RIFT_MODE=hosted
+RIFT_HOSTED_ORIGIN=https://<your-tailscale-node>.<tailnet>.ts.net
+RIFT_HOSTED_ENV=production
+RIFT_HOSTED_BUILD=0.1.0
+RIFT_HOSTED_INBOX=/var/lib/kairon/inbox
+RIFT_TRUST_PROXY_PROTO=1
+```
+
+Optional read-only external stores (Tier-1 Knowledge Base SQLite, Stage 2 scouting SQLite) can be bind-mounted `:ro` in [docker-compose.yml](../docker-compose.yml) and referenced via `RIFT_KB_DB_PATH` and `RIFT_SCOUTING_DB_PATH`.
+
+---
+
+## 3. First-Time Migration & Team Provisioning
+
+Build images and start PostgreSQL first:
+
+```bash
+docker compose build
+docker compose up -d db
+```
+
+Run the idempotent offline schema migration (initializes unified `public.rift_*` tables, `hosted.*` tables, `hosted.release`, and private `0700` inbox):
+
+```bash
+docker compose run --rm api python -m rift_oracle.hosted_ops migrate
+```
+
+Provision your first team and issue the initial single-use `MEMBERSHIP_ADMIN` invite ticket (written atomically as `0600` JSON inside `/var/lib/kairon/inbox/`):
+
+```bash
+docker compose run --rm api python -m rift_oracle.hosted_ops provision-team \
+  --team-id team-alpha \
+  --team-label "Team Alpha" \
+  --org-id org-alpha \
+  --org-name "Alpha Esports" \
+  --admin-email admin@alpha.example
+```
+
+Read the ticket file out-of-band from the private inbox volume and deliver the single-use `token` securely to the team administrator:
+
+```bash
+docker compose run --rm api ls -la /var/lib/kairon/inbox
+docker compose run --rm api cat /var/lib/kairon/inbox/<ticket_id>.json
+```
+
+Start the API and loopback reverse proxy:
+
+```bash
+docker compose up -d api nginx
+```
+
+Verify readiness through loopback `nginx` (supplying the configured `Host` header):
+
+```bash
+curl -fsS -H "Host: <your-tailscale-node>.<tailnet>.ts.net" http://127.0.0.1:8080/ready
+```
+
+Expected response:
+
+```json
+{
+  "release": "0.1.0",
+  "schema": 1,
+  "environment": "production",
+  "mode": "HOSTED_TEAM"
+}
+```
+
+The administrator redeems the invite in the **Accept invite** tab of Kairon Rift's sign-in screen (`POST /v1/auth/accept`), then invites coaching staff (`COACH`, `ANALYST`, `VIEWER`) via `POST /v1/team/invites`.
+
+---
+
+## 4. Private HTTPS Exposure via Tailscale Serve
+
+Expose the loopback `nginx` listener strictly to your private Tailscale network (zero public internet ports):
+
+```bash
+tailscale serve --bg --https=443 http://127.0.0.1:8080
+tailscale serve status
+```
+
+Confirm `RIFT_HOSTED_ORIGIN` matches the exact `https://<node>.<tailnet>.ts.net` URL served by `tailscale serve`.
+
+---
+
+## 5. Upload Bounds & Scrim Metadata Migrations
+
+- **Proxy upload limit:** [deploy/nginx.conf](../deploy/nginx.conf) enforces `client_max_body_size 2m;` across all routes.
+- **Application command bounds:** [app.py](../backend/rift_oracle/app.py) bounds standard JSON commands to `131072` bytes (`128 KiB`) and `/v1/scrims/import-csv` BYOD CSV imports to `_CSV_IMPORT_BYTES = 589824` bytes (`576 KiB`), safely within the `2m` proxy cap alongside `.rofl` header imports.
+- **Idempotent schema upgrades:** Running `python -m rift_oracle.hosted_ops migrate` applies `Store.initialize()` idempotently — including `rift_scrim_match_metadata` columns (`draft_id`, `draft_order_known`, `ORACLES_ELIXIR_CSV` source check) — while parking and reopening `hosted.release` cleanly.
+
+---
+
+## 6. Backups, Disaster Recovery & Operational Maintenance
+
+### 6.1. Encrypted / `0600` PostgreSQL Backup
+
+Create restricted backups using `umask 077` so dump files are never group- or world-readable:
+
+```bash
+mkdir -p -m 0700 /srv/kairon/backups
+(
+  umask 077
+  docker compose exec -T db pg_dump -U "${POSTGRES_USER:-kairon}" -Fc "${POSTGRES_DB:-kairon_rift}" \
+    > "/srv/kairon/backups/kairon_$(date -u +%Y%m%dT%H%M%SZ).dump"
+)
+```
+
+Encrypt the resulting `.dump` file at rest (for example with `age` or `gpg`) before copying to off-host backup storage.
+
+### 6.2. Maintenance Park (`close-release`)
+
+Park traffic cleanly before major maintenance or snapshot capture (causes `/ready` and `/v1/*` to fail closed with `503 UNAVAILABLE`):
+
+```bash
+docker compose run --rm api python -m rift_oracle.hosted_ops close-release
+```
+
+Re-open the release after maintenance by running `migrate`:
+
+```bash
+docker compose run --rm api python -m rift_oracle.hosted_ops migrate
+```
+
+### 6.3. Verified Disaster Recovery Reconciliation (`reconcile-restore`)
+
+To promote or recover onto a distinct replacement PostgreSQL database while enforcing monotonic audit checkpoints, deletion tombstones, member revisions, and command receipts:
+
+1. Run `migrate` against the fresh replacement PostgreSQL database (establishing a distinct `installation` ID with matching `environment` and `build`).
+2. Verify audit integrity on the authoritative database:
+
+```bash
+docker compose run --rm api python -m rift_oracle.hosted_ops verify-audit
+```
+
+3. Run `reconcile-restore` targeting the replacement database (`RIFT_DATABASE_URL` = target, `--authority-url` = authoritative source):
+
+```bash
+docker compose run --rm api python -m rift_oracle.hosted_ops reconcile-restore \
+  --authority-url "postgresql://kairon:<pw>@<authority-host>:5432/kairon_rift" \
+  --authority-inbox /var/lib/kairon/inbox
+```
+
+`reconcile-restore` acquires `REPEATABLE READ` + `LOCK TABLE hosted.release IN EXCLUSIVE MODE NOWAIT` on the authority, verifies history monotonicity (`409` on any tampered audit row, missing checkpoint, resurrected workspace, or reverted `REMOVED` member), copies the fixed unified + hosted table inventory via PostgreSQL `COPY`, wipes all `hosted.sessions`, cancels `PENDING` `hosted.tickets`, marks the target release ready, and logs a `reconcile` audit checkpoint.
+
+### 6.4. Workspace Deletion, Audit Retention & Session Revocation
+
+- **Workspace deletion with tombstone & replay protection:**
+
+```bash
+docker compose run --rm api python -m rift_oracle.hosted_ops delete-workspace \
+  --team-id team-alpha \
+  --workspace-id <workspace_id>
+```
+
+Removes `rift_workspaces`, `rift_contexts`, `rift_decision_ledger`, and workspace-scoped `rift_commands`, replaces the `workspace.create` receipt with `{"deleted": true}`, writes a `hosted.deleted` tombstone, rotates team session selections, and records a hashed `delete` audit entry.
+
+- **Audit log retention rotation (minimum 30 days):**
+
+```bash
+docker compose run --rm api python -m rift_oracle.hosted_ops retire-audit --retention-days 30
+```
+
+- **Session revocation & staff offboarding:**
+  - Any user can inspect and terminate individual sessions or all sessions from the topbar **Sessions** popover (`GET /v1/auth/sessions`, `POST /v1/auth/end`).
+  - A `MEMBERSHIP_ADMIN` immediately revokes all active sessions for a staff member by setting `status` to `"SUSPENDED"` or `"REMOVED"` via `PATCH /v1/team/members/{member_id}`.
+  - Completing password recovery (`POST /v1/auth/recover` + `POST /v1/auth/reset`) rotates the password hash and invalidates all prior sessions immediately.
