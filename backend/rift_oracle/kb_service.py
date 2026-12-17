@@ -14,13 +14,23 @@ import sqlite3
 
 from .domain import DomainError
 from .soloq_models import SoloqQuery, SoloqSignalsResponse
-from .kb_models import LEAGUES, KbChampionRelationsResponse, KbChampionsResponse, KbHorizon, KbQuery, KbStatusResponse
+from .kb_models import (
+    LEAGUES, KbChampionRelationsResponse, KbChampionsResponse, KbHorizon,
+    KbMatchupDetailAvailability, KbMatchupEntry, KbMatchupSampleMatch,
+    KbMatchupSoloqReference, KbMatchupsQuery, KbMatchupsResponse, KbQuery, KbStatusResponse,
+)
 from .patch_regimes import canonical_patch, evaluate_patch_horizon, parse_patch_version
 
 TOTALS = """
     sum(games) games, sum(wins) wins, sum(lane_delta_15m_n) lane_delta_15m_n,
     sum(lane_delta_15m_avg * lane_delta_15m_n) / nullif(sum(lane_delta_15m_n),0) lane_delta_15m_avg
 """
+_LANES_1V1 = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT")
+_ROLE_ORDER = {role: idx for idx, role in enumerate(_LANES_1V1)}
+_DUO_ROLES = {
+    "BOT_2V2": ("BOTTOM", "SUPPORT"),
+    "MID_JGL_2V2": ("MIDDLE", "JUNGLE"),
+}
 
 
 def summary(cid, n, wins):
@@ -228,6 +238,60 @@ class KbService:
                 structural_profile=profiles(db, limits, cid).get(cid),
                 synergies=pairs("synergy","b"), matchups=pairs("matchup","enemy"))
 
+    def matchups(self, query: KbMatchupsQuery, reset):
+        lane = query.lane or ("BOT_2V2" if query.mode == "2v2" else "TOP")
+        if query.mode == "1v1" and lane not in _LANES_1V1:
+            raise DomainError(
+                "INVALID_SCHEMA",
+                "1v1 matchups require a single role lane (TOP, JUNGLE, MIDDLE, BOTTOM, SUPPORT).",
+            )
+        if query.mode == "2v2" and lane not in _DUO_ROLES:
+            raise DomainError(
+                "INVALID_SCHEMA",
+                "2v2 matchups require BOT_2V2 or MID_JGL_2V2.",
+            )
+        limits = bounds(query, reset)
+        availability = KbMatchupDetailAvailability()
+        if self.path is None:
+            return KbMatchupsResponse(
+                **scope(query.league),
+                configured=False,
+                horizon=patch_horizon({}, reset, limits, stage=True),
+                mode=query.mode,
+                lane=lane,
+                detail_availability=availability,
+                matchups=[],
+            )
+        with self.read() as (db, digest):
+            base_query = KbQuery(
+                league=query.league, role="ALL",
+                from_patch=query.from_patch, to_patch=query.to_patch, limit=query.limit,
+            )
+            meta, where, params = window(db, base_query, reset, limits, digest)
+            meta.pop("role")
+            champ_filter = _resolve_champion_filter(db, query.champion_id)
+            opp_filter = _resolve_champion_filter(db, query.opponent_id)
+            if query.mode == "1v1":
+                entries = _matchups_1v1(db, where, params, lane, champ_filter, opp_filter, query.limit)
+            else:
+                entries = _matchups_2v2(db, where, params, _DUO_ROLES[lane], champ_filter, opp_filter, query.limit)
+            referenced = {cid for entry in entries for cid in (*entry["ally_champions"], *entry["enemy_champions"])}
+            soloq_refs = _soloq_reference_map(db, limits, query.league, referenced)
+            for entry in entries:
+                seen = []
+                for cid in (*entry["ally_champions"], *entry["enemy_champions"]):
+                    if cid not in seen:
+                        seen.append(cid)
+                entry["soloq_reference"] = [soloq_refs[cid] for cid in seen if cid in soloq_refs]
+            return KbMatchupsResponse(
+                **meta,
+                configured=True,
+                mode=query.mode,
+                lane=lane,
+                detail_availability=availability,
+                matchups=[KbMatchupEntry(**entry) for entry in entries],
+            )
+
     def soloq_signals(self, query: SoloqQuery, reset):
         limits = bounds(query, reset)
         reference = None
@@ -369,3 +433,276 @@ def _signals(query, reset, limits, reference, digest=None, synthetic=False, trac
         total_soloq_games=sum(g.games for g in champions.values()), sqlite_sha256=digest, synthetic=synthetic,
         as_of_reference_utc=reference.isoformat().replace("+00:00", "Z") if reference else None,
         horizon=horizon, champions=ranked[:query.limit], pocket_pick_alerts=alerts[:query.limit])
+
+
+def _resolve_champion_filter(db, raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    cleaned = raw.strip()
+    if not cleaned:
+        return None
+    exact = db.execute(
+        "SELECT champion_id FROM kb_champion_structural WHERE champion_id=? LIMIT 1", (cleaned,)
+    ).fetchone()
+    if exact:
+        return exact["champion_id"]
+    folded = db.execute(
+        "SELECT champion_id FROM kb_champion_structural WHERE lower(champion_id)=lower(?) LIMIT 1", (cleaned,)
+    ).fetchone()
+    if folded:
+        return folded["champion_id"]
+    action = db.execute(
+        "SELECT champion_id FROM kb_pro_draft_actions WHERE lower(champion_id)=lower(?) LIMIT 1", (cleaned,)
+    ).fetchone()
+    return action["champion_id"] if action else cleaned
+
+
+def _ordered_comp(picks_by_role: list[tuple[str | None, str]]) -> list[str]:
+    return [cid for _, cid in sorted(picks_by_role, key=lambda item: (_ROLE_ORDER.get(item[0] or "", 99), item[1]))]
+
+
+def _match_compositions(db, match_ids: set[str]) -> dict[str, dict[str, list[str]]]:
+    if not match_ids:
+        return {}
+    marks = ",".join("?" for _ in match_ids)
+    grouped: dict[str, dict[str, list[tuple[str | None, str]]]] = defaultdict(lambda: {"BLUE": [], "RED": []})
+    for row in db.execute(
+        f"SELECT match_id, side, role, champion_id FROM kb_pro_draft_actions "
+        f"WHERE action_type='PICK' AND match_id IN ({marks})",
+        sorted(match_ids),
+    ):
+        grouped[row["match_id"]][row["side"]].append((row["role"], row["champion_id"]))
+    return {
+        mid: {side: _ordered_comp(picks) for side, picks in sides.items()}
+        for mid, sides in grouped.items()
+    }
+
+
+def _matchups_1v1(db, where, params, lane, champ_filter, opp_filter, limit):
+    where_m = where + " AND role_a=? AND role_enemy=?"
+    params_m = [*params, lane, lane]
+    if champ_filter:
+        where_m += " AND champ_a=?"
+        params_m.append(champ_filter)
+    if opp_filter:
+        where_m += " AND champ_enemy=?"
+        params_m.append(opp_filter)
+    rows = db.execute(
+        f"SELECT champ_a, champ_enemy, {TOTALS} FROM kb_pairwise_matchup "
+        f"WHERE {where_m} GROUP BY champ_a, champ_enemy "
+        f"ORDER BY sum(games) DESC, sum(wins) DESC, champ_a, champ_enemy LIMIT ?",
+        [*params_m, limit],
+    ).fetchall()
+    if not rows:
+        return []
+    wanted = {(r["champ_a"], r["champ_enemy"]) for r in rows}
+    ally_ids = sorted({a for a, _ in wanted})
+    enemy_ids = sorted({e for _, e in wanted})
+    a_marks = ",".join("?" for _ in ally_ids)
+    e_marks = ",".join("?" for _ in enemy_ids)
+    sample_rows = db.execute(
+        f"""
+        SELECT m.match_id, m.league, m.patch_id, m.game_date_utc, m.blue_team, m.red_team, m.winner_side,
+               a.champion_id AS ally_cid, a.side AS ally_side, a.lane_delta_15m AS ally_delta,
+               b.champion_id AS enemy_cid
+        FROM kb_pro_matches m
+        JOIN kb_pro_draft_actions a ON a.match_id = m.match_id AND a.action_type='PICK' AND a.role=?
+        JOIN kb_pro_draft_actions b ON b.match_id = m.match_id AND b.action_type='PICK' AND b.role=? AND a.side != b.side
+        WHERE {where} AND a.champion_id IN ({a_marks}) AND b.champion_id IN ({e_marks})
+        ORDER BY m.game_date_utc DESC, m.match_id DESC
+        """,
+        [lane, lane, *params, *ally_ids, *enemy_ids],
+    ).fetchall()
+    samples_by_pair: dict[tuple[str, str], list[sqlite3.Row]] = defaultdict(list)
+    sample_match_ids: set[str] = set()
+    for srow in sample_rows:
+        pair_key = (srow["ally_cid"], srow["enemy_cid"])
+        if pair_key not in wanted or len(samples_by_pair[pair_key]) >= 5:
+            continue
+        samples_by_pair[pair_key].append(srow)
+        sample_match_ids.add(srow["match_id"])
+    comps = _match_compositions(db, sample_match_ids)
+    entries = []
+    for row in rows:
+        pair_key = (row["champ_a"], row["champ_enemy"])
+        stats = summary(row["champ_a"], row["games"], row["wins"])
+        samples = []
+        for srow in samples_by_pair.get(pair_key, []):
+            ally_side = srow["ally_side"]
+            enemy_side = "RED" if ally_side == "BLUE" else "BLUE"
+            comp = comps.get(srow["match_id"], {"BLUE": [], "RED": []})
+            samples.append(KbMatchupSampleMatch(
+                match_id=srow["match_id"],
+                league=srow["league"],
+                patch_id=srow["patch_id"],
+                game_date_utc=srow["game_date_utc"],
+                blue_team=srow["blue_team"],
+                red_team=srow["red_team"],
+                ally_side=ally_side,
+                win=(ally_side == srow["winner_side"]),
+                lane_delta_15m=srow["ally_delta"],
+                ally_comp=comp.get(ally_side, []),
+                enemy_comp=comp.get(enemy_side, []),
+            ))
+        entries.append(dict(
+            ally_champions=[row["champ_a"]],
+            enemy_champions=[row["champ_enemy"]],
+            games=stats["games"],
+            wins=stats["wins"],
+            prior_weight_m=stats["prior_weight_m"],
+            shrunk_win_rate=stats["shrunk_win_rate"],
+            wilson_95=stats["wilson_95"],
+            sparse_support=stats["sparse_support"],
+            lane_delta_15m_avg=row["lane_delta_15m_avg"],
+            lane_delta_15m_n=row["lane_delta_15m_n"],
+            sample_matches=samples,
+        ))
+    return entries
+
+
+def _matchups_2v2(db, where, params, duo_roles, champ_filter, opp_filter, limit):
+    role1, role2 = duo_roles
+    matches = db.execute(
+        f"SELECT match_id, league, patch_id, game_date_utc, blue_team, red_team, winner_side "
+        f"FROM kb_pro_matches WHERE {where} ORDER BY game_date_utc DESC, match_id DESC",
+        params,
+    ).fetchall()
+    if not matches:
+        return []
+    picks_by_match: dict[str, dict[str, dict[str, tuple[str, float | None]]]] = defaultdict(
+        lambda: {"BLUE": {}, "RED": {}}
+    )
+    comps_by_match: dict[str, dict[str, list[tuple[str | None, str]]]] = defaultdict(
+        lambda: {"BLUE": [], "RED": []}
+    )
+    for row in db.execute(
+        f"""
+        SELECT d.match_id, d.side, d.role, d.champion_id, d.lane_delta_15m
+        FROM kb_pro_draft_actions d
+        JOIN kb_pro_matches m ON m.match_id = d.match_id
+        WHERE {where} AND d.action_type='PICK'
+        """,
+        params,
+    ):
+        comps_by_match[row["match_id"]][row["side"]].append((row["role"], row["champion_id"]))
+        if row["role"]:
+            picks_by_match[row["match_id"]][row["side"]][row["role"]] = (
+                row["champion_id"], row["lane_delta_15m"]
+            )
+    agg: dict[tuple[tuple[str, str], tuple[str, str]], dict] = {}
+    for m in matches:
+        mid = m["match_id"]
+        sides = picks_by_match.get(mid)
+        if not sides:
+            continue
+        for ally_side, enemy_side in (("BLUE", "RED"), ("RED", "BLUE")):
+            a_roles = sides[ally_side]
+            e_roles = sides[enemy_side]
+            if role1 not in a_roles or role2 not in a_roles or role1 not in e_roles or role2 not in e_roles:
+                continue
+            a1, d1 = a_roles[role1]
+            a2, d2 = a_roles[role2]
+            e1, _ = e_roles[role1]
+            e2, _ = e_roles[role2]
+            ally_pair = (a1, a2)
+            enemy_pair = (e1, e2)
+            if champ_filter and champ_filter not in ally_pair:
+                continue
+            if opp_filter and opp_filter not in enemy_pair:
+                continue
+            key = (ally_pair, enemy_pair)
+            bucket = agg.get(key)
+            if bucket is None:
+                bucket = {"games": 0, "wins": 0, "delta_sum": 0.0, "delta_n": 0, "samples": []}
+                agg[key] = bucket
+            bucket["games"] += 1
+            won = ally_side == m["winner_side"]
+            bucket["wins"] += int(won)
+            observed = [d for d in (d1, d2) if d is not None]
+            pair_delta = sum(observed) / len(observed) if observed else None
+            if pair_delta is not None:
+                bucket["delta_sum"] += pair_delta
+                bucket["delta_n"] += 1
+            if len(bucket["samples"]) < 5:
+                comp = comps_by_match[mid]
+                bucket["samples"].append(KbMatchupSampleMatch(
+                    match_id=mid,
+                    league=m["league"],
+                    patch_id=m["patch_id"],
+                    game_date_utc=m["game_date_utc"],
+                    blue_team=m["blue_team"],
+                    red_team=m["red_team"],
+                    ally_side=ally_side,
+                    win=won,
+                    lane_delta_15m=pair_delta,
+                    ally_comp=_ordered_comp(comp[ally_side]),
+                    enemy_comp=_ordered_comp(comp[enemy_side]),
+                ))
+    ordered = sorted(
+        agg.items(),
+        key=lambda item: (-item[1]["games"], -item[1]["wins"], item[0][0], item[0][1]),
+    )[:limit]
+    entries = []
+    for (ally_pair, enemy_pair), bucket in ordered:
+        stats = summary(ally_pair[0], bucket["games"], bucket["wins"])
+        delta_n = bucket["delta_n"]
+        entries.append(dict(
+            ally_champions=list(ally_pair),
+            enemy_champions=list(enemy_pair),
+            games=stats["games"],
+            wins=stats["wins"],
+            prior_weight_m=stats["prior_weight_m"],
+            shrunk_win_rate=stats["shrunk_win_rate"],
+            wilson_95=stats["wilson_95"],
+            sparse_support=stats["sparse_support"],
+            lane_delta_15m_avg=(bucket["delta_sum"] / delta_n) if delta_n else None,
+            lane_delta_15m_n=delta_n,
+            sample_matches=bucket["samples"],
+        ))
+    return entries
+
+
+def _soloq_reference_map(db, limits, league, champ_ids: set[str]) -> dict[str, KbMatchupSoloqReference]:
+    if not champ_ids:
+        return {}
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if not {"kb_pro_player_accounts", "kb_pro_soloq_matches"}.issubset(tables):
+        return {}
+    _, _, low, high = limits
+    marks = ",".join("?" for _ in champ_ids)
+    where = [
+        "a.link_status = 'VERIFIED_PRO_ACCOUNT'",
+        "(m.patch_major, m.patch_minor) >= (?,?)",
+        "(m.patch_major, m.patch_minor) <= (?,?)",
+        "(a.verified_at_utc IS NULL OR rtrim(a.verified_at_utc,'Z') <= rtrim(m.played_at_utc,'Z'))",
+        f"m.champion_id IN ({marks})",
+    ]
+    params: list = [*low, *high, *sorted(champ_ids)]
+    if league != "ALL_TIER1":
+        where.append("a.league = ?")
+        params.append(league)
+    counts: dict[str, int] = Counter()
+    items: dict[str, Counter] = defaultdict(Counter)
+    runes: dict[str, Counter] = defaultdict(Counter)
+    for row in db.execute(
+        f"""
+        SELECT m.champion_id, m.items_json, m.runes_json
+        FROM kb_pro_soloq_matches m
+        JOIN kb_pro_player_accounts a USING(pro_player_id)
+        WHERE {' AND '.join(where)}
+        """,
+        params,
+    ):
+        cid = row["champion_id"]
+        counts[cid] += 1
+        items[cid].update(json.loads(row["items_json"]))
+        runes[cid].update(json.loads(row["runes_json"]))
+    return {
+        cid: KbMatchupSoloqReference(
+            champion_id=cid,
+            games=counts[cid],
+            top_items=sorted(items[cid], key=lambda k: (-items[cid][k], k))[:5],
+            top_runes=sorted(runes[cid], key=lambda k: (-runes[cid][k], k))[:5],
+        )
+        for cid in counts
+    }

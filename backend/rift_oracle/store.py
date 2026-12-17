@@ -81,15 +81,21 @@ class Store:
                     (auth_mode,owner_team_id,player_slot,champion_id) WHERE scope='TEAM';
                 CREATE TABLE IF NOT EXISTS rift_scrim_match_metadata (
                     scrim_id TEXT PRIMARY KEY, auth_mode TEXT NOT NULL, owner_team_id TEXT NOT NULL,
-                    source_format TEXT NOT NULL CHECK (source_format IN ('ROFL_HEADER','LCU_JSON','GRID_SCRIM')),
+                    source_format TEXT NOT NULL CHECK (source_format IN ('ROFL_HEADER','LCU_JSON','GRID_SCRIM','ORACLES_ELIXIR_CSV')),
                     ally_side TEXT NOT NULL CHECK (ally_side IN ('BLUE','RED')), opponent_label TEXT NOT NULL,
                     note TEXT NOT NULL, patch_id TEXT NOT NULL, played_at_utc TIMESTAMPTZ, duration_s INTEGER,
                     outcome TEXT NOT NULL CHECK (outcome IN ('WIN','LOSS')),
                     ally_picks_json JSONB NOT NULL, enemy_picks_json JSONB NOT NULL,
+                    draft_id TEXT NULL, draft_order_known BOOLEAN NOT NULL DEFAULT FALSE,
                     file_sha256 TEXT NOT NULL, ingested_by_user_id TEXT NOT NULL, author_display_name TEXT NOT NULL,
                     ingested_at_utc TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     UNIQUE (auth_mode,owner_team_id,file_sha256)
                 );
+                ALTER TABLE rift_scrim_match_metadata ADD COLUMN IF NOT EXISTS draft_id TEXT NULL;
+                ALTER TABLE rift_scrim_match_metadata ADD COLUMN IF NOT EXISTS draft_order_known BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE rift_scrim_match_metadata DROP CONSTRAINT IF EXISTS rift_scrim_match_metadata_source_format_check;
+                ALTER TABLE rift_scrim_match_metadata ADD CONSTRAINT rift_scrim_match_metadata_source_format_check
+                    CHECK (source_format IN ('ROFL_HEADER','LCU_JSON','GRID_SCRIM','ORACLES_ELIXIR_CSV'));
                 CREATE INDEX IF NOT EXISTS rift_scrim_team ON rift_scrim_match_metadata
                     (auth_mode,owner_team_id,played_at_utc DESC NULLS LAST,ingested_at_utc DESC);
                 CREATE TABLE IF NOT EXISTS rift_playbook_blueprints (

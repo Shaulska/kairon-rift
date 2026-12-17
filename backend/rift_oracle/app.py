@@ -88,8 +88,14 @@ from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
 from .export_service import export_brief
 from .research_lab import research_runs
 from .research_lab_models import ResearchRunsResponse
-from .kb_models import Cohort, KbQuery, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse
-from .scrim_models import ScrimQuery, ScrimImportRequest, ScrimListResponse, ScrimMetadata, ScrimDeleteResponse
+from .kb_models import (
+    Cohort, KbChampionRelationsResponse, KbChampionsResponse, KbMatchupsQuery,
+    KbMatchupsResponse, KbQuery, KbStatusResponse,
+)
+from .scrim_models import (
+    ScrimCsvImportRequest, ScrimCsvImportResponse, ScrimDeleteResponse,
+    ScrimImportRequest, ScrimListResponse, ScrimMetadata, ScrimQuery,
+)
 from .soloq_models import SoloqQuery, SoloqSignalsResponse
 from .scrim_store import ScrimStore
 from .kb_service import KbService
@@ -103,6 +109,7 @@ from .strategic_agent import LanguageRephraser, StrategicAgentService
 from .timed_replay import ReplayObserver
 
 _COMMAND_BYTES = 131072
+_CSV_IMPORT_BYTES = 589824
 _PUBLIC_AUTH_PATHS = frozenset({
     "/v1/auth/me", "/v1/auth/session", "/v1/auth/logout", "/v1/auth/register", "/v1/auth/login",
     "/v1/auth/oidc/google/start", "/v1/auth/oidc/google/callback",
@@ -151,7 +158,7 @@ class CoachingApp(FastAPI):
 
         if scope.get("method") in ("POST", "PUT", "PATCH"):
             # Bound chunked requests before Starlette buffers the JSON command.
-            remaining = _COMMAND_BYTES
+            remaining = _CSV_IMPORT_BYTES if path == "/v1/scrims/import-csv" else _COMMAND_BYTES
 
             async def bounded_receive() -> Message:
                 nonlocal remaining
@@ -449,6 +456,10 @@ def create_app(
     def import_scrim(request: Request, body: ScrimImportRequest):
         return scrims.add(authenticator.require_principal(request), body)
 
+    @app.post("/v1/scrims/import-csv", response_model=ScrimCsvImportResponse)
+    def import_scrim_csv(request: Request, body: ScrimCsvImportRequest):
+        return scrims.import_csv(authenticator.require_principal(request), body)
+
     @app.delete("/v1/scrims/{scrim_id}", response_model=ScrimDeleteResponse)
     def delete_scrim(request: Request, scrim_id: str):
         return scrims.delete(authenticator.require_principal(request), scrim_id)
@@ -464,6 +475,10 @@ def create_app(
     @app.get("/v1/kb/champions/{champion_id}/relations", response_model=KbChampionRelationsResponse)
     def kb_relations(request: Request, champion_id: str, query: KbQuery = Query()):
         return kb.relations(champion_id, query, kb_reset(request))
+
+    @app.get("/v1/kb/matchups", response_model=KbMatchupsResponse)
+    def kb_matchups(request: Request, query: KbMatchupsQuery = Query()):
+        return kb.matchups(query, kb_reset(request))
 
     @app.get("/v1/patch-regimes", response_model=PatchRegimesResponse)
     def read_patch_regimes(request: Request):
@@ -660,7 +675,8 @@ def create_app(
                     error_response("INVALID_SCHEMA", "A JSON request body is required.", 422),
                     cors_origin,
                 )
-            if len(raw) > _COMMAND_BYTES:
+            body_limit = _CSV_IMPORT_BYTES if path == "/v1/scrims/import-csv" else _COMMAND_BYTES
+            if len(raw) > body_limit:
                 return _with_cors(
                     error_response("INVALID_SCHEMA", "The local command exceeds the supported size.", 422),
                     cors_origin,

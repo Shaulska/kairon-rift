@@ -34,6 +34,7 @@ from .adapters.riot_catalog import DEFAULT_CACHE, read_catalog, refresh_catalog
 from .adapters.riot_static import CatalogError, newest_build
 from .ops_models import (
     AdmissionStatus,
+    DiscardedGamesSummary,
     FeedHealthState,
     FeedKind,
     GateId,
@@ -512,6 +513,18 @@ CREATE TABLE IF NOT EXISTS ops_alerts (
 CREATE TABLE IF NOT EXISTS ops_metadata (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ops_discarded_games (
+    game_id TEXT PRIMARY KEY,
+    source_name TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 1,
+    max_attempts INTEGER NOT NULL DEFAULT 4,
+    first_failed_at_utc TEXT NOT NULL,
+    last_failed_at_utc TEXT NOT NULL,
+    next_retry_at_utc TEXT,
+    status TEXT NOT NULL CHECK (status IN ('PENDING_RETRY', 'EXHAUSTED', 'RECOVERED'))
 );
 """
 
@@ -2241,6 +2254,168 @@ class OpsRunner:
             for r in rows
         ]
 
+    @staticmethod
+    def _discarded_row(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "game_id": row["game_id"],
+            "source_name": row["source_name"],
+            "reason": row["reason"],
+            "attempts": int(row["attempts"]),
+            "max_attempts": int(row["max_attempts"]),
+            "first_failed_at_utc": row["first_failed_at_utc"],
+            "last_failed_at_utc": row["last_failed_at_utc"],
+            "next_retry_at_utc": row["next_retry_at_utc"],
+            "status": row["status"],
+        }
+
+    def record_discarded_game(
+        self,
+        game_id: str,
+        source_name: str,
+        reason: str,
+        *,
+        now_utc: datetime | None = None,
+        backoff_days: int = 7,
+        max_attempts: int = 4,
+    ) -> dict[str, Any]:
+        if self._read_only:
+            raise PermissionError("Read-only ops store")
+        if not game_id or not game_id.strip():
+            raise ValueError("game_id is required.")
+        if not source_name or not source_name.strip():
+            raise ValueError("source_name is required.")
+        if not reason or not reason.strip():
+            raise ValueError("reason is required.")
+        if backoff_days < 1 or max_attempts < 1:
+            raise ValueError("backoff_days and max_attempts must be >= 1.")
+        now = _utc_now(now_utc)
+        now_iso = _iso_utc(now)
+        gid = game_id.strip()
+        src = source_name.strip()
+        why = reason.strip()
+
+        with closing(_connect_ops_db(self._db_path)) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT * FROM ops_discarded_games WHERE game_id = ?",
+                (gid,),
+            ).fetchone()
+            if existing is None or existing["status"] == "RECOVERED":
+                attempts = 1
+                first_failed = now_iso
+            else:
+                attempts = int(existing["attempts"]) + 1
+                first_failed = str(existing["first_failed_at_utc"])
+            if attempts >= max_attempts:
+                status = "EXHAUSTED"
+                next_retry: str | None = None
+            else:
+                status = "PENDING_RETRY"
+                next_retry = _iso_utc(now + timedelta(days=backoff_days))
+            conn.execute(
+                """
+                INSERT INTO ops_discarded_games (
+                    game_id, source_name, reason, attempts, max_attempts,
+                    first_failed_at_utc, last_failed_at_utc, next_retry_at_utc, status
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(game_id) DO UPDATE SET
+                    source_name=excluded.source_name,
+                    reason=excluded.reason,
+                    attempts=excluded.attempts,
+                    max_attempts=excluded.max_attempts,
+                    first_failed_at_utc=excluded.first_failed_at_utc,
+                    last_failed_at_utc=excluded.last_failed_at_utc,
+                    next_retry_at_utc=excluded.next_retry_at_utc,
+                    status=excluded.status
+                """,
+                (gid, src, why, attempts, max_attempts, first_failed, now_iso, next_retry, status),
+            )
+            saved = conn.execute("SELECT * FROM ops_discarded_games WHERE game_id = ?", (gid,)).fetchone()
+            conn.commit()
+        return self._discarded_row(saved)
+
+    def list_due_discarded_games(
+        self,
+        *,
+        now_utc: datetime | None = None,
+        source_name: str | None = None,
+    ) -> list[dict[str, Any]]:
+        if self._read_only and not self._db_path.is_file():
+            return []
+        now = _utc_now(now_utc)
+        connector = _connect_ops_db_ro if self._read_only else _connect_ops_db
+        with closing(connector(self._db_path)) as conn:
+            if not conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ops_discarded_games'"
+            ).fetchone():
+                return []
+            if source_name is None:
+                rows = conn.execute(
+                    "SELECT * FROM ops_discarded_games WHERE status = 'PENDING_RETRY' AND next_retry_at_utc IS NOT NULL"
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM ops_discarded_games WHERE status = 'PENDING_RETRY' "
+                    "AND next_retry_at_utc IS NOT NULL AND source_name = ?",
+                    (source_name,),
+                ).fetchall()
+        due = [
+            self._discarded_row(r)
+            for r in rows
+            if _parse_iso(str(r["next_retry_at_utc"])) <= now
+        ]
+        due.sort(key=lambda item: (item["next_retry_at_utc"] or "", item["game_id"]))
+        return due
+
+    def mark_discarded_game_recovered(
+        self,
+        game_id: str,
+        *,
+        now_utc: datetime | None = None,
+    ) -> dict[str, Any] | None:
+        if self._read_only:
+            raise PermissionError("Read-only ops store")
+        gid = game_id.strip()
+        with closing(_connect_ops_db(self._db_path)) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT * FROM ops_discarded_games WHERE game_id = ?",
+                (gid,),
+            ).fetchone()
+            if existing is None:
+                conn.rollback()
+                return None
+            conn.execute(
+                "UPDATE ops_discarded_games SET status = 'RECOVERED', next_retry_at_utc = NULL WHERE game_id = ?",
+                (gid,),
+            )
+            updated = conn.execute("SELECT * FROM ops_discarded_games WHERE game_id = ?", (gid,)).fetchone()
+            conn.commit()
+        return self._discarded_row(updated)
+
+    @staticmethod
+    def _query_discarded_summary(conn: sqlite3.Connection) -> DiscardedGamesSummary:
+        if not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ops_discarded_games'"
+        ).fetchone():
+            return DiscardedGamesSummary()
+        counts = dict(
+            conn.execute("SELECT status, COUNT(*) FROM ops_discarded_games GROUP BY status").fetchall()
+        )
+        return DiscardedGamesSummary(
+            pending_retry=int(counts.get("PENDING_RETRY", 0)),
+            exhausted=int(counts.get("EXHAUSTED", 0)),
+            recovered=int(counts.get("RECOVERED", 0)),
+        )
+
+    def discarded_games_summary(self) -> DiscardedGamesSummary:
+        if self._read_only and not self._db_path.is_file():
+            return DiscardedGamesSummary()
+        connector = _connect_ops_db_ro if self._read_only else _connect_ops_db
+        with closing(connector(self._db_path)) as conn:
+            return self._query_discarded_summary(conn)
+
     def build_health_response(self, *, now_utc: datetime | None = None) -> OpsHealthResponse:
         now = _utc_now(now_utc)
         now_iso = _iso_utc(now)
@@ -2262,6 +2437,7 @@ class OpsRunner:
             alert_rows = conn.execute(
                 "SELECT * FROM ops_alerts WHERE resolved = 0 ORDER BY created_at_utc DESC LIMIT 50"
             ).fetchall()
+            discarded_summary = self._query_discarded_summary(conn)
 
             feeds: list[OpsFeedStatus] = []
             for row in feed_rows:
@@ -2345,6 +2521,7 @@ class OpsRunner:
             models=models,
             active_alerts=active_alerts,
             active_regime=self.patch_analyzer.get_active_regime(),
+            discarded_games=discarded_summary,
             serving_admission_summary="PARTIALLY_ADMITTED" if any_admitted else "MODEL_NOT_ADMITTED",
             scrim_admission_status="SCRIM_FEED_NOT_PROVISIONED",
             m08_serving_admission="M08_MODEL_NOT_ADMITTED",
