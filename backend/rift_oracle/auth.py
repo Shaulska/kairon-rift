@@ -26,7 +26,7 @@ from fastapi import Request
 
 from .domain import ACTOR_ID, DomainError
 
-AuthMode = Literal["LOCAL_LOOPBACK", "SHARED_STAFF", "ACCOUNTS_OIDC_EMAIL"]
+AuthMode = Literal["LOCAL_LOOPBACK", "SHARED_STAFF", "ACCOUNTS_OIDC_EMAIL", "HOSTED_TEAM"]
 StaffRole = Literal["COACH", "ANALYST", "VIEWER"]
 
 SESSION_COOKIE_NAME = "kairon_staff_session"
@@ -91,12 +91,15 @@ class StaffPrincipal:
     actor_id: str
     display_name: str
     team_id: str | None
-    role: StaffRole
+    role: StaffRole | None
     auth_mode: AuthMode
     user_id: str | None = None
     email: str | None = None
     memberships: tuple[tuple[str, StaffRole], ...] = ()
     credential_fingerprint: str = ""
+    grants: tuple[str, ...] = ()
+    member_id: str | None = None
+    session_id: str | None = None
 
     def to_view(self) -> dict[str, object]:
         return {
@@ -116,17 +119,28 @@ LOCAL_PRINCIPAL = StaffPrincipal(
 )
 
 
-def allowed_operations(role: StaffRole) -> list[str]:
+def allowed_operations(role: StaffRole | None) -> list[str]:
+    if role is None:
+        return []
     return list(ROLE_OPERATIONS[role])
 
 
 def can_perform(principal: StaffPrincipal, operation: str) -> bool:
+    if principal.role is None:
+        return False
     return operation in ROLE_OPERATIONS[principal.role]
 
 
 def require_operation(principal: StaffPrincipal, operation: str) -> None:
     if can_perform(principal, operation):
         return
+    if principal.role is None:
+        raise DomainError(
+            "FORBIDDEN_ROLE",
+            "Membership administration accounts without a coaching role cannot access coaching workspace operations.",
+            403,
+            "Assign a COACH, ANALYST, or VIEWER role to perform coaching workspace operations.",
+        )
     if principal.role == "VIEWER":
         raise DomainError(
             "FORBIDDEN_ROLE",

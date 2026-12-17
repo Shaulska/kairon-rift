@@ -1097,7 +1097,8 @@
           "enum": [
             "LOCAL_LOOPBACK",
             "SHARED_STAFF",
-            "ACCOUNTS_OIDC_EMAIL"
+            "ACCOUNTS_OIDC_EMAIL",
+            "HOSTED_TEAM"
           ],
           "title": "Auth Mode",
           "type": "string"
@@ -1127,6 +1128,13 @@
           "default": false,
           "title": "Google Oidc Enabled",
           "type": "boolean"
+        },
+        "grants": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Grants",
+          "type": "array"
         },
         "memberships": {
           "items": {
@@ -4691,6 +4699,482 @@
         }
       },
       "title": "ForkBlueprintRequest",
+      "type": "object"
+    },
+    "HostedEndSessionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "all_sessions": {
+          "default": false,
+          "title": "All Sessions",
+          "type": "boolean"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        }
+      },
+      "title": "HostedEndSessionRequest",
+      "type": "object"
+    },
+    "HostedInviteResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "grants": {
+          "items": {
+            "enum": [
+              "EXPORT_STAFF",
+              "EXPORT_PLAYERS",
+              "MEMBERSHIP_ADMIN"
+            ],
+            "type": "string"
+          },
+          "title": "Grants",
+          "type": "array"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "COACH",
+                "ANALYST",
+                "VIEWER"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Role"
+        },
+        "status": {
+          "enum": [
+            "PENDING",
+            "ACCEPTED",
+            "EXPIRED",
+            "REPLACED",
+            "CANCELLED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        },
+        "ticket_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "email",
+        "team_id",
+        "role",
+        "grants",
+        "expires_at",
+        "status"
+      ],
+      "title": "HostedInviteResponse",
+      "type": "object"
+    },
+    "HostedMemberUpdateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "minimum": 1,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "grants": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "EXPORT_STAFF",
+                  "EXPORT_PLAYERS",
+                  "MEMBERSHIP_ADMIN"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grants"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "COACH",
+                "ANALYST",
+                "VIEWER"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED",
+                "REMOVED"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        }
+      },
+      "required": [
+        "expected_revision"
+      ],
+      "title": "HostedMemberUpdateRequest",
+      "type": "object"
+    },
+    "HostedMemberView": {
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "grants": {
+          "items": {
+            "enum": [
+              "EXPORT_STAFF",
+              "EXPORT_PLAYERS",
+              "MEMBERSHIP_ADMIN"
+            ],
+            "type": "string"
+          },
+          "title": "Grants",
+          "type": "array"
+        },
+        "member_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Member Id",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "COACH",
+                "ANALYST",
+                "VIEWER"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Role"
+        },
+        "status": {
+          "enum": [
+            "ACTIVE",
+            "SUSPENDED",
+            "REMOVED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        },
+        "user_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "member_id",
+        "team_id",
+        "user_id",
+        "email",
+        "display_name",
+        "role",
+        "grants",
+        "status",
+        "revision"
+      ],
+      "title": "HostedMemberView",
+      "type": "object"
+    },
+    "HostedMembersResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "members": {
+          "items": {
+            "$ref": "#/$defs/HostedMemberView"
+          },
+          "title": "Members",
+          "type": "array"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team_id",
+        "members"
+      ],
+      "title": "HostedMembersResponse",
+      "type": "object"
+    },
+    "HostedOkResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "default": true,
+          "title": "Ok",
+          "type": "boolean"
+        }
+      },
+      "title": "HostedOkResponse",
+      "type": "object"
+    },
+    "HostedRecoverRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "maxLength": 320,
+          "title": "Email",
+          "type": "string"
+        }
+      },
+      "required": [
+        "email"
+      ],
+      "title": "HostedRecoverRequest",
+      "type": "object"
+    },
+    "HostedRedeemTicketRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
+        },
+        "password": {
+          "maxLength": 128,
+          "minLength": 12,
+          "title": "Password",
+          "type": "string"
+        },
+        "ticket": {
+          "maxLength": 256,
+          "minLength": 16,
+          "title": "Ticket",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket",
+        "password"
+      ],
+      "title": "HostedRedeemTicketRequest",
+      "type": "object"
+    },
+    "HostedSessionView": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Created At",
+          "type": "string"
+        },
+        "current": {
+          "title": "Current",
+          "type": "boolean"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "COACH",
+                "ANALYST",
+                "VIEWER"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Role"
+        },
+        "session_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "team_id",
+        "role",
+        "created_at",
+        "expires_at",
+        "current"
+      ],
+      "title": "HostedSessionView",
+      "type": "object"
+    },
+    "HostedSessionsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "sessions": {
+          "items": {
+            "$ref": "#/$defs/HostedSessionView"
+          },
+          "title": "Sessions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "sessions"
+      ],
+      "title": "HostedSessionsResponse",
+      "type": "object"
+    },
+    "HostedTeamInviteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "maxLength": 320,
+          "title": "Email",
+          "type": "string"
+        },
+        "grants": {
+          "items": {
+            "enum": [
+              "EXPORT_STAFF",
+              "EXPORT_PLAYERS",
+              "MEMBERSHIP_ADMIN"
+            ],
+            "type": "string"
+          },
+          "title": "Grants",
+          "type": "array"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "COACH",
+                "ANALYST",
+                "VIEWER"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        }
+      },
+      "required": [
+        "email"
+      ],
+      "title": "HostedTeamInviteRequest",
       "type": "object"
     },
     "IssueBriefRequest": {
@@ -16044,13 +16528,20 @@
           "type": "string"
         },
         "role": {
-          "enum": [
-            "COACH",
-            "ANALYST",
-            "VIEWER"
+          "anyOf": [
+            {
+              "enum": [
+                "COACH",
+                "ANALYST",
+                "VIEWER"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Role",
-          "type": "string"
+          "title": "Role"
         },
         "team_id": {
           "anyOf": [
@@ -17509,6 +18000,39 @@
     },
     {
       "$ref": "#/$defs/TeamSwitchRequest"
+    },
+    {
+      "$ref": "#/$defs/HostedRedeemTicketRequest"
+    },
+    {
+      "$ref": "#/$defs/HostedRecoverRequest"
+    },
+    {
+      "$ref": "#/$defs/HostedEndSessionRequest"
+    },
+    {
+      "$ref": "#/$defs/HostedOkResponse"
+    },
+    {
+      "$ref": "#/$defs/HostedSessionView"
+    },
+    {
+      "$ref": "#/$defs/HostedSessionsResponse"
+    },
+    {
+      "$ref": "#/$defs/HostedTeamInviteRequest"
+    },
+    {
+      "$ref": "#/$defs/HostedInviteResponse"
+    },
+    {
+      "$ref": "#/$defs/HostedMemberUpdateRequest"
+    },
+    {
+      "$ref": "#/$defs/HostedMemberView"
+    },
+    {
+      "$ref": "#/$defs/HostedMembersResponse"
     },
     {
       "$ref": "#/$defs/OidcStartResponse"

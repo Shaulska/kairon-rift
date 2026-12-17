@@ -18,6 +18,19 @@ from .draft_forge_models import (
 )
 from .draft_range_models import DraftRangeResponse
 from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
+from .hosted_models import (
+    HostedEndSessionRequest,
+    HostedInviteResponse,
+    HostedMembersResponse,
+    HostedMemberUpdateRequest,
+    HostedMemberView,
+    HostedOkResponse,
+    HostedRecoverRequest,
+    HostedRedeemTicketRequest,
+    HostedSessionsResponse,
+    HostedSessionView,
+    HostedTeamInviteRequest,
+)
 from .research_lab_models import ResearchRunsResponse
 from .roster_rules import ROLES, PlayerId, Readiness, RosterPlayer, RosterView
 from .scrim_models import (
@@ -639,14 +652,14 @@ class DelayedSeriesView(Contract):
 
 
 StaffRole = Literal["COACH", "ANALYST", "VIEWER"]
-AuthMode = Literal["LOCAL_LOOPBACK", "SHARED_STAFF", "ACCOUNTS_OIDC_EMAIL"]
+AuthMode = Literal["LOCAL_LOOPBACK", "SHARED_STAFF", "ACCOUNTS_OIDC_EMAIL", "HOSTED_TEAM"]
 
 
 class StaffPrincipalView(Contract):
     actor_id: Identifier
     display_name: str = Field(min_length=1, max_length=160)
     team_id: Identifier | None
-    role: StaffRole
+    role: StaffRole | None
 
 
 class AuthSessionRequest(Contract):
@@ -662,6 +675,7 @@ class AuthStatusResponse(Contract):
     user_id: Identifier | None = None
     email: str | None = None
     memberships: list[TeamMembershipView] = Field(default_factory=list)
+    grants: list[str] = Field(default_factory=list)
     google_oidc_enabled: bool = False
     email_registration_enabled: bool = False
 
@@ -682,6 +696,9 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
     PlanMonitorResponse, MonitorWindowDetailResponse, ReviewAdaptationView,
     AuthSessionRequest, AuthStatusResponse, EmailLoginRequest, EmailRegisterRequest, TeamSwitchRequest,
+    HostedRedeemTicketRequest, HostedRecoverRequest, HostedEndSessionRequest, HostedOkResponse,
+    HostedSessionView, HostedSessionsResponse, HostedTeamInviteRequest, HostedInviteResponse,
+    HostedMemberUpdateRequest, HostedMemberView, HostedMembersResponse,
     OidcStartResponse, BlueprintListResponse, PlaybookBlueprintView, CreateBlueprintRequest,
     UpdateBlueprintRequest, BlueprintVersion, ForkBlueprintRequest, PublishBlueprintRequest,
     SendToWorkspaceRequest, SendToWorkspaceResponse,
