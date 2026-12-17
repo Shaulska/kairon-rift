@@ -1,8 +1,10 @@
 # System Architecture — One Adaptive Decision Loop
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.5 · 2026-12-05
+**Kairon Rift — Competitive Strategy Intelligence** · v0.6 · 2026-12-17
 
-Status: proposed architecture. The mechanisms described here are not yet confirmed by implementation or testing. This document records the owner's clarification of 2026-11-30: every part of Oracle participates in one continuous process of preparation, observation, adaptation and series review. The v0.4 clarifications are accepted design decisions, not completed engineering work.
+**Status:** **Core adaptive loop implemented & verified** across Stages 1–7, Phase A/B, and consolidation `PR 0`–`PR 5` on one unified React/TypeScript (`Visual System v1.1`), FastAPI, and PostgreSQL engine (Manual BO3/BO5 & synthetic series, Dual Staff/Player-Safe Briefs, Draft Forge & Tier-1 KB, 3-cohort Scouting, `MacroExtractor` Plan Monitor with `PA37` redaction, Claim-Verified Strategic Agent, `OpsRunner`, and opt-in `SHARED_STAFF` / `ACCOUNTS_OIDC_EMAIL` / `HOSTED_TEAM` access modes).
+
+**Explicitly gated / unadmitted boundaries:** `MODEL_NOT_ADMITTED` (`M01`/`M04`/`M08` `estimate: null`), `SCRIM_FEED_NOT_PROVISIONED`, `COORDINATE_FEED_NOT_PROVISIONED`, `human_coach_validation: NOT_RUN`, and `PENDING_CROSS_OS_MATRIX` remain strictly enforced. See [PROJECT_STATE.md](PROJECT_STATE.md) and [DEPLOY.md](DEPLOY.md) for verified implementation boundaries.
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [LIVE_CORE.md](LIVE_CORE.md), [STRATEGIC_AGENT.md](STRATEGIC_AGENT.md), [API_CONTRACTS.md](API_CONTRACTS.md).
 

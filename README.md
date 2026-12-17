@@ -2,15 +2,20 @@
 
 > Working product name since 2026-12-01 (formerly Rift Oracle). See [brand transition](docs/BRAND_TRANSITION.md). Technical identifiers and historical evidence are unchanged.
 
-**Competitive Strategy Intelligence** · Application 0.1.0 · English development baseline v0.6 · 2026-11-30
+**Competitive Strategy Intelligence** · Application 0.1.0 · Visual System v1.1 · 2026-12-17
 
-**Repository:** [Shaulska/kairon-rift](https://github.com/Shaulska/kairon-rift) · **Development visibility:** private, verified 2026-12-03.
+**Repository:** [Shaulska/kairon-rift](https://github.com/Shaulska/kairon-rift) · **Development visibility:** private until owner-authorized release.
 
 Kairon Rift helps a professional League of Legends coaching staff prepare a series, compare legal drafts, follow an active plan, and revise it between maps. The coach activates each revision. Staff can assess a submitted plan by comparing legal alternatives against roster fit, opponent responses, patch evidence and the champion reserve for later maps.
 
-**Product direction · 5 December 2026.** Staff will open the same team workspace in a browser on Windows, macOS or Linux. The server will own the series state, data permissions and model inference. The owner's Mac is the first research host for the full GRID corpus and local AutoML. The first use of the Strategy Monitor is to mark evidence during replay and authorized scrims for between-map review. [Architecture decision](docs/ENGINEERING_DECISIONS.md#adr-011) · [Live Core](docs/LIVE_CORE.md) · [Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+**Available today.** Kairon Rift runs as one unified React/TypeScript, FastAPI, and PostgreSQL platform built on **Visual System v1.1** (Zero-Black Sapphire Dark and Cold Glacial Ice Light themes, `Kairon Rift Heading` / `Plus Jakarta Sans` / `IBM Plex Mono`, 46 custom icons, and a 4-contour `100dvh` AppShell):
 
-**Available today.** Private [PR #9](https://github.com/Shaulska/kairon-rift/pull/9) is the verified application baseline. The local, single-user React/FastAPI/PostgreSQL application supports fictional BO3/BO5 workflows, bounded historical GRID replay and a read-only delayed observer. The first structural audit covers three complete feeds. Shared deployment, cross-browser team use, the full Mac research run and a real scrim pilot await verification. [Current state](docs/PROJECT_STATE.md) · [GRID coverage](docs/SOURCE_BACKED_COACHING.md)
+- **Unified Match Series & 90–120 s Between-Map Loop:** Manual Fearless BO3/BO5 series and synthetic rehearsals with 5–15 player roster substitutions, carried map notes, role tasks (`STAFF_ONLY` / `PLAYER_VISIBLE`), quick map results with audit corrections, and Dual Staff/Player-Safe Briefs with `BroadcastChannel` cross-tab revocation.
+- **Phase 0 Draft Forge, Tier-1 KB & Scouting:** 3-column Draft Forge on a `20px` dot-grid workbench with `1 -> 5` composition trees, `Matchups 1v1 & 2v2` explorer, 3-cohort opponent scouting (`PRO_STAGE`, `PRO_PLAYER_SOLOQ`, `PRIVATE_CLUB_SCRIM`) plus Early Game telemetry, BYOD `.rofl`/CSV/JSON scrim import with quarantine, Personal/Team Playbook spaces, and opt-in Leaguepedia Cargo and Riot Match-v5 SoloQ sync CLIs.
+- **Monitor, Grounded Agent & Ops:** `MacroExtractor` 10 s / 2 s spatial Plan Monitor with `PA37` `TEAM` redaction, read-only Strategic Agent guarded by deterministic `ClaimVerifier`, `27.01+` Patch Regime Reset engine, and `OpsRunner` with 7-day discard backoff and paired `H06` evaluation kit.
+- **Deployment & Access Modes:** Default `LOCAL_LOOPBACK` single-user mode via `scripts/dev.py` (zero credentials, bundled PostgreSQL), plus opt-in `SHARED_STAFF`, `ACCOUNTS_OIDC_EMAIL`, and self-hosted multi-tenant `HOSTED_TEAM` (`RIFT_MODE=hosted`) via [DEPLOY.md](docs/DEPLOY.md). Licensed under `AGPL-3.0-only` (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+
+**Explicitly gated boundaries (unchanged):** Predictive win-probability models remain `MODEL_NOT_ADMITTED` (`M01`/`M04`/`M08` `estimate: null`), live scrim telemetry remains `SCRIM_FEED_NOT_PROVISIONED`, `human_coach_validation` is `NOT_RUN`, and cross-OS browser validation remains `PENDING_CROSS_OS_MATRIX`. [Current state](docs/PROJECT_STATE.md) · [GRID coverage](docs/SOURCE_BACKED_COACHING.md)
 
 For coach-facing work, begin with the decision the information needs to support. Read [PA24–PA39](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) for behavior and [H06](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) for evaluation. The coach remains responsible for plan activation.
 
@@ -85,6 +90,7 @@ The owner has approved the readiness recommendations and an English-only reposit
 | [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) | What does a coach do, and how should P01–P11 behave? |
 | [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) | How do components maintain shared context and feedback? |
 | [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | How are data, provenance, availability, permissions, and versions represented? |
+| [DATA_POLICY](docs/DATA_POLICY.md) | Which source cohorts, attribution rules, and privacy boundaries govern ingested data? |
 | [DATA_AUDIT](docs/DATA_AUDIT.md) | How will actual source coverage be measured, and what remains unexamined? |
 | [GRID_SOURCE_ADMISSION](docs/GRID_SOURCE_ADMISSION.md) | Which pinned source terms and handling boundaries govern the first audit? |
 | [GRID_ADAPTER](docs/GRID_ADAPTER.md) | How do acquisition, bounded staging and reproducible audit commands work? |
@@ -98,6 +104,8 @@ The owner has approved the readiness recommendations and an English-only reposit
 | [FIRST_SLICE_API](docs/FIRST_SLICE_API.md) | Which endpoints and synthetic behaviors are implemented now? |
 | [CONTRACT_TOOLCHAIN](docs/CONTRACT_TOOLCHAIN.md) | How do Python contracts generate JSON Schema and TypeScript? |
 | [FIRST_SLICE_VERIFICATION](docs/FIRST_SLICE_VERIFICATION.md) | What was executed, what passed, and what remains outside this milestone? |
+| [QUALITY_PROTOCOL](docs/QUALITY_PROTOCOL.md) | Which verification gates, evidence standards, and UI QA rules govern releases? |
+| [DEPLOY](docs/DEPLOY.md) | How is opt-in self-hosted multi-tenant mode (`RIFT_MODE=hosted`) deployed and recovered? |
 | [COMPETITIVE_INTEGRITY](docs/COMPETITIVE_INTEGRITY.md) | Which modes and confirmed permissions govern data and advice? |
 | [HACKATHON_SCOPE](docs/HACKATHON_SCOPE.md) | How will the competition version demonstrate readiness and fit? |
 | [IMPLEMENTATION_ROADMAP](docs/IMPLEMENTATION_ROADMAP.md) | Which dependencies and evidence determine implementation order? |

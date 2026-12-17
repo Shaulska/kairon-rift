@@ -1,8 +1,10 @@
 # Draft Forge, Tier-1 Knowledge Base, Patch Regimes & Playbook Spaces
 
-**Kairon Rift — Competitive Strategy Intelligence** · v0.1 · 2026-12-07
+**Kairon Rift — Competitive Strategy Intelligence** · v0.2 · 2026-12-17
 
-**Status:** approved architectural direction (`ADR-013`, `WF-100`) — **NOT YET IMPLEMENTED**. This specification defines the Phase 0 blueprint-formation layer, patch-regime reset mechanics (`27.01+`), Tier-1 professional knowledge base, pro-player High-Elo SoloQ signal, personal/team Playbook spaces, and private scrim metadata import. Implementation follows the phased sequence in [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) (`v0.18`: Phase A gap closure and competition readiness first, Phase B Draft Forge and Knowledge Base next). Writing this specification does not establish implemented code, data ingestion, Riot API production approval, or model admission.
+**Status:** **Implemented & Verified** across Phase A (`WF-101`–`WF-104`), Phase B (`WF-105`–`WF-110`), and parallel feature consolidation (`PR 0`–`PR 5`, `WF-111`–`WF-116`) — including the `27.01+` Patch Regime Reset engine (`GET /v1/patch-regimes`), pluggable Tier-1 Pro Knowledge Base (`/v1/kb/*`, `Matchups 1v1 & 2v2`, `TIER1_MAJOR_ONLY` quarantine), 3-column Draft Forge on a `20px` dot-grid workbench with `COACH_OVERRIDE` roster comfort, `PRO_PLAYER_SOLOQ` separation and sync CLI, private club BYOD `.rofl`/CSV/JSON scrim metadata import, and Personal/Team Playbook spaces.
+
+**Explicitly gated / unadmitted capabilities (strictly preserved):** Predictive models remain `MODEL_NOT_ADMITTED` (`M01`/`M04`/`M08` `estimate: null`), live scrim telemetry remains `SCRIM_FEED_NOT_PROVISIONED`, stage coordinate feeds remain `COORDINATE_FEED_NOT_PROVISIONED`, Riot Match-v5 production approval remains `CI03` `NOT_VERIFIED_PRODUCTION_KEY_REQUIRED`, and `human_coach_validation` remains `NOT_RUN`. See [PROJECT_STATE.md](PROJECT_STATE.md) for verified commits and evidence.
 
 Related documents: [PRODUCT_VISION.md](PRODUCT_VISION.md), [PRODUCT_SPECIFICATION.md](PRODUCT_SPECIFICATION.md), [ENGINEERING_DECISIONS.md](ENGINEERING_DECISIONS.md#adr-013), [DATA_ARCHITECTURE.md](DATA_ARCHITECTURE.md), [MATHEMATICAL_CORE.md](MATHEMATICAL_CORE.md), [COMPETITIVE_INTEGRITY.md](COMPETITIVE_INTEGRITY.md), [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md), [DEVELOPMENT_BACKLOG.md](DEVELOPMENT_BACKLOG.md).
 

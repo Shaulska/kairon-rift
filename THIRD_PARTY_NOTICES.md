@@ -27,8 +27,10 @@ The web client bundles self-hosted fonts for Kairon Rift Visual System v1.1 at b
 
 Package integrity values are pinned in the frontend lockfile, and each Fontsource package's complete copyright and license text accompanies the distribution. Legacy Tactical Clarity v0.4 Google Font packages (`Poppins`, `Space Grotesk`, `Inter`) were removed in the v1.1 visual system upgrade.
 
-## Riot Data Dragon and Oracle Flow
+## First-party brand marks and custom icon set
 
-Champion names and portraits in the preparation catalog come from Riot Games' versioned, base-game Data Dragon service. The client serves the locally cached art with the application legal notice. Product registration/audit, event permission and public-demo clearance remain unverified. The project and its handoff omit the downloaded art collection. [Data Dragon documentation](https://developer.riotgames.com/docs/lol#data-dragon) · [Riot general policies](https://developer.riotgames.com/policies/general)
+- **Kairon Rift mark & 46 custom SVG/React icons** (`frontend/public/brand/v1.1/kairon-rift-mark.svg`, `frontend/src/components/icons/`): First-party owner-authored Visual System v1.1 vector assets (`Copyright (c) 2026-2027 Mykola Shaulskyi`). Source code is licensed under `AGPL-3.0-only`; trademarks, brand names, and visual marks remain reserved by the owner (see [NOTICE](NOTICE)).
 
-The owner supplied the Oracle Flow Rounded Edition and its outlined wordmarks in Tactical Clarity v0.4. The original trace, brand review and trademark clearance remain matters for the owner.
+## Riot Data Dragon
+
+Champion names and portraits in the preparation catalog come from Riot Games' versioned, base-game Data Dragon service. The client serves the locally cached art with the application legal notice. Product registration/audit, event permission and public-demo clearance remain unverified. The repository omits downloaded art collections. [Data Dragon documentation](https://developer.riotgames.com/docs/lol#data-dragon) · [Riot general policies](https://developer.riotgames.com/policies/general)

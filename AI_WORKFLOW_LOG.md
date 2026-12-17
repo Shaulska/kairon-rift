@@ -4,8 +4,8 @@
 **Competition:** Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL)  
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
-**Last updated:** 2026-12-13
-**Log version:** 0.92 (Phase B complete: WF-105 B1 Auth v2 & Playbooks, WF-106 B2 Tier-1 KB, WF-107 B3 P12 Draft Forge, WF-108 B4 Pro SoloQ & Scrims, WF-109 independent Junie Phase B audit, WF-110 full remediation of F1–F12)
+**Last updated:** 2026-12-17
+**Log version:** 0.98 (Parallel feature consolidation PR 0–PR 5 complete: WF-111 licensing/security hygiene, WF-112 Visual System v1.1 & core fixes, WF-113 unified manual BO3/BO5 & dual briefs, WF-114 4-contour AppShell & Match Series UI, WF-115 3-col Draft Forge, Matchups & BYOD scrims, WF-116 opt-in HOSTED_TEAM, self-hosted deploy & facade refresh)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -1572,6 +1572,92 @@ Verification passed: `.local/stage01-research-venv/bin/python` targeted suite (`
 - **Measured effect and measurement method, or not measured:** All `12/12` `WF-109` audit findings closed with `39` new regressions (`711` total pytest + `5/5` research-venv ML tests + `10/10` Playwright suites passing). Human coach benefit (`H06`) remains `NOT_MEASURED`.
 - **Follow-up that remains planned:** Owner confirmation for PR #24 merge, then proceed to **Stage 8 (`A3` Competition Packaging)** before the `2027-01-12 21:00 Kyiv` deadline.
 
+### WF-111 — PR 0: Licensing, NOTICE, SPDX headers & environment hygiene
+
+- **Date and time basis:** 2026-12-16 (Europe/Kyiv).
+- **Human direction / task summary:** Consolidate open-source licensing and repository security hygiene (`PR 0`, `chore/ip-licensing-security-foundation`, merged into `main@770b2fb`) as the first step of parallel feature consolidation into `kairon-rift`.
+- **Coach / operational decisions at stake:** Are license obligations, trademark exclusions, third-party notices, and environment templates truthful and aligned with runtime configuration before release preparation?
+- **Inputs and versions:** Merged Phase B baseline (`main@9180e79`). Commits `3915742`, `dee44a7`, `0eac462`, `770b2fb`. Zero new runtime dependencies.
+- **Tools actually used:** Git, Python/contract/doc verification checks, and `.env.example` runtime alignment review.
+- **AI contribution:** Added `AGPL-3.0-only` [LICENSE](LICENSE), [NOTICE](NOTICE), SPDX source headers, aligned [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), expanded [.env.example](.env.example) to match runtime auth and `scripts/dev.py` keys, and tightened `.gitignore` for personal IDE state.
+- **Human acceptance, rejection or correction:** Merged to `main@770b2fb`.
+- **Limitations / failure / unresolved issue:** Riot Games product registration and public competition release remain owner-controlled Stage 8 actions.
+- **Measured effect and measurement method, or not measured:** Repository legal/hygiene baseline established; no coach or developer time savings claimed.
+- **Follow-up that remains planned:** Continue parallel feature consolidation (`PR 1`–`PR 5`).
+
+### WF-112 — PR 1: Visual System v1.1, 46 custom icons, core bugfixes & quality policies
+
+- **Date and time basis:** 2026-12-16 (Europe/Kyiv).
+- **Human direction / task summary:** Consolidate Visual System v1.1, six core backend bugfixes, decision-integrity guards, ops freshness, series roster rules, and policy documentation (`PR 1`, `feat/consolidation-pr1-foundation-v11`, merged into `main@b3e0ab8`).
+- **Coach / operational decisions at stake:** Does the coaching UI meet Visual System v1.1 contrast, zero-black sapphire/glacial legibility, and truthful draft/roster/replay behavior across Dark and Light themes?
+- **Inputs and versions:** `main@770b2fb`. Commits `68ccd7e`, `2702f58`, `1eecfbf`, `b3e0ab8`. Zero new runtime dependencies.
+- **Tools actually used:** PostgreSQL `pytest` (including `test_pr1_core_bugfixes.py`), contract generation checks, `vite build`, CSS token/v0.4 import audit, and Playwright Visual QA verification.
+- **AI contribution:** Upgraded frontend design tokens and surfaces to `frontend/src/design/v1.1/` (removing runtime `v0.4`/`bridge.css` imports), integrated 46 custom SVG/React icons (`frontend/src/components/icons/`), resolved six core Draft Forge/replay/fixture packaging bugs, hardened decision-integrity and ops freshness rules, and added [DATA_POLICY.md](docs/DATA_POLICY.md), [QUALITY_PROTOCOL.md](docs/QUALITY_PROTOCOL.md), and v1.1 Visual QA guidelines.
+- **Human acceptance, rejection or correction:** Merged to `main@b3e0ab8`.
+- **Limitations / failure / unresolved issue:** Cross-OS browser verification remains `PENDING_CROSS_OS_MATRIX`; `MODEL_NOT_ADMITTED` and `human_coach_validation: NOT_RUN` remain unchanged.
+- **Measured effect and measurement method, or not measured:** Verified via PostgreSQL regressions, Vite production build, zero undefined CSS tokens, and Playwright checks; coach effectiveness `NOT_MEASURED`.
+- **Follow-up that remains planned:** Unify manual BO3/BO5 series engine and dual briefs (`PR 2`).
+
+### WF-113 — PR 2: Unified manual BO3/BO5 series engine, substitutions, role tasks & dual briefs
+
+- **Date and time basis:** 2026-12-16 (Europe/Kyiv).
+- **Human direction / task summary:** Consolidate manual BO3/BO5 coaching series, 5–15 player roster substitutions, carried map notes, audience-scoped role tasks, audited map result corrections, and Dual Staff/Player-Safe Briefs directly onto the unified `rift_workspaces` engine (`PR 2`, `feat/consolidation-pr2-unified-series-briefs`, merged into `main@d1d4be7`).
+- **Coach / operational decisions at stake:** Can a coaching staff run real Fearless BO3/BO5 matches with between-map substitutions and issue strictly separated Staff and Player-Safe briefs without leaking internal notes or auto-activating plans?
+- **Inputs and versions:** `main@b3e0ab8`. Commits `edf57d3`, `97e6fa6`, `0ce9027`, `839286c`, `d1d4be7`. Zero new runtime dependencies.
+- **Tools actually used:** Contract schema/TS generation, real PostgreSQL `pytest` (`test_pr2_unified_series_and_briefs.py`), and synthetic fixture parity check (`check_all.py`).
+- **AI contribution:** Extended shared HTTP/core contracts, implemented manual BO3/BO5 state transitions, map lineup substitutions, carried map notes, `STAFF_ONLY`/`PLAYER_VISIBLE` role tasks, audited result corrections, and whitelist-enforced [brief_service.py](backend/rift_oracle/brief_service.py) exports (`md`/`html`/`chat`) with `409 BRIEF_STALE_OR_REVOKED` revocation semantics, plus Visual System v1.1 print styling and PostgreSQL RBAC/brief tests.
+- **Human acceptance, rejection or correction:** Merged to `main@d1d4be7`.
+- **Limitations / failure / unresolved issue:** `MODEL_NOT_ADMITTED`, `SCRIM_FEED_NOT_PROVISIONED`, and `human_coach_validation: NOT_RUN` remain strictly intact.
+- **Measured effect and measurement method, or not measured:** Verified via contract checks, synthetic fixture parity, and PostgreSQL integration tests; real coach outcomes `NOT_MEASURED`.
+- **Follow-up that remains planned:** Build the 4-contour `100dvh` AppShell and Match Series UI (`PR 3`).
+
+### WF-114 — PR 3: 4-contour `100dvh` AppShell, Match Series UI & cross-tab brief revocation
+
+- **Date and time basis:** 2026-12-16 to 2026-12-17 (Europe/Kyiv).
+- **Human direction / task summary:** Consolidate the 4-contour `100dvh` AppShell, GlobalContextBar, PeekDrawer, CommandPalette, unified Match Series stepper, Roster/Sub popover, RoleTasks, Quick Map Log, and DualBriefModal with `BroadcastChannel` cross-tab revocation (`PR 3`, `feat/consolidation-pr3-appshell-match-series`, merged into `main@c2b51b9`).
+- **Coach / operational decisions at stake:** Can coaches execute the 90–120 s between-map transition cleanly in one locked desktop shell while preserving accessibility, keyboard navigation, and immediate cross-tab brief revocation?
+- **Inputs and versions:** `main@d1d4be7`. Commits `352cc43`, `aafa5f4`, `60a6cae`, `3721225`, `c2b51b9`. Zero new runtime dependencies.
+- **Tools actually used:** `tsc --noEmit && vite build`, Playwright Chromium `151.0.7922.34` E2E suite (`scripts/check_pr3_match_series_ui.mjs`) and all existing Playwright suites.
+- **AI contribution:** Built the 4-contour sidebar/topbar/subnav AppShell, workspace context store, `briefSync.ts` cross-tab revocation channel, manual BO3/BO5 Match Series UI components, single-row context bar and Riot portrait accessibility refinements, and end-to-end Playwright verification covering canary isolation, substitutions, audited result flips, and cross-tab revocation.
+- **Human acceptance, rejection or correction:** Merged to `main@c2b51b9`.
+- **Limitations / failure / unresolved issue:** Verified on macOS arm64 Chromium (`PENDING_CROSS_OS_MATRIX` for Windows/Edge and Linux/Firefox); `human_coach_validation: NOT_RUN`.
+- **Measured effect and measurement method, or not measured:** Verified via `vite build` and Playwright multi-viewport Light/Dark contrast/overflow checks (`0` page errors); human coach benefit `NOT_MEASURED`.
+- **Follow-up that remains planned:** Consolidate 3-column Draft Forge, Matchups 1v1/2v2, 3-cohort Scouting, and BYOD scrim/CLI adapters (`PR 4`).
+
+### WF-115 — PR 4: 3-column Draft Forge, Matchups 1v1/2v2, 3-cohort Scouting, BYOD CSV/ROFL & Sync CLIs
+
+- **Date and time basis:** 2026-12-17 (Europe/Kyiv).
+- **Human direction / task summary:** Consolidate lazy-split contour views, 3-column Draft Forge on a `20px` dot-grid workbench, `GET /v1/kb/matchups` 1v1/2v2 explorer, 3-cohort Scouting + Early Game tabs, BYOD CSV/ROFL scrim quarantine import, Leaguepedia Cargo & Riot Match-v5 SoloQ sync CLIs, and `OpsRunner` 7-day discard backoff (`PR 4`, `feat/consolidation-pr4-forge-intel-adapters`, merged into `main@5c6b54d`).
+- **Coach / operational decisions at stake:** Can coaches inspect separated Pro Stage, Pro SoloQ, and Private Club Scrim cohorts, stress-test 1v1/2v2 matchups in a 3-column Draft Forge, and safely ingest private club CSV/ROFL scrims without corrupting official cohorts or exceeding bundle/body bounds?
+- **Inputs and versions:** `main@c2b51b9`. Commits `f093605`, `879c540`, `7939bac`, `4745fb3`, `5c6b54d`. Zero new runtime dependencies.
+- **Tools actually used:** Contract generation/verification, PostgreSQL `pytest` (`test_pr4_intel_and_adapters.py`), `vite build` (code-split main chunk `< 500 kB`), and Playwright E2E suite (`scripts/check_pr4_forge_intel_ui.mjs`).
+- **AI contribution:** Added `KbMatchupsResponse`, BYOD CSV quarantine import (`_CSV_IMPORT_BYTES = 589824`), `draft_order_known` and `ops_discarded_games` schemas/logic, `scripts/sync_leaguepedia_cargo.py` and `scripts/sync_soloq.py`, lazy-loaded contour views, 3-column Draft Forge dot-grid workbench, `MatchupsPanel`, 3-cohort Scouting + Early Game UI, and backend/adapter/Playwright test suites.
+- **Human acceptance, rejection or correction:** Merged to `main@5c6b54d`.
+- **Limitations / failure / unresolved issue:** `MODEL_NOT_ADMITTED`, `M04` `estimate: null`, `SCRIM_FEED_NOT_PROVISIONED`, `CI03` Riot production key requirement, `human_coach_validation: NOT_RUN`, and `PENDING_CROSS_OS_MATRIX` remain intact.
+- **Measured effect and measurement method, or not measured:** Verified via contract checks, PostgreSQL pytest, Vite chunk audit, and Playwright E2E checks; coach effectiveness `NOT_MEASURED`.
+- **Follow-up that remains planned:** Add opt-in multi-tenant `RIFT_MODE=hosted`, self-hosted deployment artifacts, and documentation refresh (`PR 5`).
+
+### WF-116 — PR 5: Opt-in Multi-Tenant Hosted Mode (`RIFT_MODE=hosted`), Self-Hosted Deploy & Facade Refresh
+
+- **Date and time basis:** 2026-12-17 (Europe/Kyiv).
+- **Human direction / task summary:** Implement opt-in multi-tenant hosted mode (`RIFT_MODE=hosted`, `HOSTED_TEAM`) directly on Kairon Rift's unified PostgreSQL tables and `/v1/*` routes, add self-hosted private-club Docker/nginx/Compose deployment artifacts and [DEPLOY.md](docs/DEPLOY.md), refresh repository facade and architecture documentation, and verify all backend, contract, build, Playwright, and documentation gates (`PR 5`, `feat/consolidation-pr5-hosted-deploy-release`, base `main@5c6b54d`).
+- **Coach / operational decisions at stake:** Can a private coaching staff self-host Kairon Rift behind Tailscale HTTPS with strict multi-tenant team isolation, session revocation, tamper-evident audit checkpoints, and verified backup/restore reconciliation while preserving `LOCAL_LOOPBACK` as the zero-config default?
+- **Inputs and versions:** `main@5c6b54d04749f81a0e1cba239eb96e7bb2d60bd8`. Zero new Python or npm runtime dependencies; `skills/` and `.idea/` untouched; all `G1–G6` governance locks preserved.
+- **Tools actually used:** `scripts/generate_contracts.py --check` (`10` JSON schemas), `npm run check --prefix contracts` (`contracts.ts`, `http.ts`), `npm run build --prefix frontend` (`tsc --noEmit && vite build`, main JS chunk `430.40 kB < 500 kB`), CSS undefined-variable & zero-v0.4-import audit (`src_undef=0`, `bundle_undef=0`, `v04_or_bridge_imports=[]`), full PostgreSQL `pytest` (`806 passed, 5 skipped, 37 subtests passed`), `.local/stage01-research-venv` ML `pytest` (`25 passed`), synthetic fixture parity (`8/8` byte-identical), all `12/12` Playwright Chromium `151.0.7922.34` UI suites (`PASS`), clean-copy `scripts/check_docs.py` (`PASS`, `0` errors), and `git diff --check`.
+- **AI contribution:**
+  - **Contracts (`hosted_models.py`, `auth.py`, `http_models.py`, regenerated `contracts/generated/*`):** Added `HOSTED_TEAM` auth mode, nullable admin-only principal role, and typed hosted ticket/recovery/session/membership HTTP models.
+  - **Backend (`hosted.sql`, `hosted_store.py`, `hosted_ops.py`, `hosted.py`, `store.py`, `app.py`, `scripts/dev.py`):** Implemented idempotent `hosted.*` schema alongside unified `public.rift_*` tables, `HostedSettings`, `migrate`, `check_ready`, `provision_team` (`0o700` inbox / `0o600` ticket JSON), `__Host-kairon-team` strict cookie sessions, strict HTTPS/Host/Origin transport boundary (`RIFT_TRUST_PROXY_PROTO=1`), `FORBIDDEN_TEAM` -> `404 NOT_FOUND` masking, tamper-evident `hosted.audit` + `hosted.audit_checkpoints` (`30`-day minimum retention), `delete_workspace` tombstones + scrubbed `workspace.create` receipts, two-DB PostgreSQL `COPY` `reconcile_restore` + `verify_history`, `hosted_ops` CLI, and `--mode local|hosted` in `scripts/dev.py` (defaulting to `local`).
+  - **Frontend (`api.ts`, `ScenarioChooser.tsx`, `WorkspaceTopbar.tsx`, `App.tsx`, `styles.css`):** Added `HOSTED_TEAM` Sign in / Accept invite / Recover & Reset tabs inside `StaffSignIn` and topbar `Sessions` popover (`Sign out session` / `Sign out all sessions`) with zero duplicate app shell.
+  - **Self-Hosted Deploy & Docs (`Dockerfile`, `.dockerignore`, `deploy/nginx.conf`, `docker-compose.yml`, `docs/DEPLOY.md`, `.env.example`, `README.md`, `docs/PROJECT_STATE.md`, `docs/DRAFT_FORGE_AND_KNOWLEDGE_BASE.md`, `docs/SYSTEM_ARCHITECTURE.md`, `AGENTS.md`, `THIRD_PARTY_NOTICES.md`, `AI_WORKFLOW_LOG.md`):** Added multi-stage non-root `Dockerfile`, loopback `127.0.0.1:8080:8080` nginx/Compose stack (zero `db`/`api` published ports, `client_max_body_size 2m`, `Cache-Control: no-store`), operator deployment runbook, and refreshed facade/state/architecture headers.
+  - **Tests (`tests/backend/test_pr5_hosted_service.py`):** Added 5 real-PostgreSQL integration test suites covering provisioning, HTTPS/Host/Origin/proxy boundary, strict cross-team `404` masking across unified workspaces/briefs/scrims/playbooks, role RBAC, concurrent session revocation, suspension, password recovery, deletion tombstones + replay refusal, two-DB `reconcile_restore` + tamper/rollback `409` detection, multi-team switch, last-admin guard, `LOCAL_LOOPBACK` default preservation, and deployment config hygiene.
+- **Human acceptance, rejection or correction:** Pending owner review and merge of `feat/consolidation-pr5-hosted-deploy-release`.
+- **Limitations / failure / unresolved issue:**
+  - `human_coach_validation: NOT_RUN` and `PENDING_CROSS_OS_MATRIX` (Windows/Edge and Linux/Firefox not executed on this macOS arm64 host).
+  - `MODEL_NOT_ADMITTED`, `M01`/`M04`/`M08` `estimate: null`, `SCRIM_FEED_NOT_PROVISIONED`, `COORDINATE_FEED_NOT_PROVISIONED`, and `CI03` Riot production key gates remain strictly locked.
+  - Live Docker image build / container runtime (`docker compose up`) was not executed in this host session; deployment manifests and nginx/Dockerfile invariants were verified statically and hosted runtime behavior was verified end-to-end against real PostgreSQL.
+- **Measured effect and measurement method, or not measured:** `806` PostgreSQL pytest + `25` research-venv ML tests + `12/12` Playwright Chromium suites + `8/8` fixture parity + `430.40 kB` main JS chunk passing; human coach benefit and developer time savings remain `NOT_MEASURED`.
+- **Follow-up that remains planned:** Proceed to **PR 6 / Stage 8 (`A3`)**: demo guard flags (`DEMO_AUTH_ENABLED`, `RATE_LIMIT_ENABLED`), `HACKATHON_RELEASE_CHECKLIST.md`, standalone wheel cold-start check, and Independent Junie Milestone Audit (explicitly requesting `/caveman`).
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -1717,6 +1803,12 @@ The three-minute main product demo and the separate workflow story are different
 | 0.90 | 2026-12-13 | Completed WF-108 (Phase B4): scoped Tier-1 `PRO_PLAYER_SOLOQ` early signal (`queue_id = 420`, `PA43` strict separation from `PRO_STAGE`, `VERIFIED_PRO_ACCOUNT` default vs opt-in `UNVERIFIED_ALIAS`, hardened opt-in `RiotMatchV5Client` with `429 Retry-After` backoff, `CI03` lock), private club scrim metadata import (`.rofl` header / `LCU_JSON` / `GRID_SCRIM`, PostgreSQL `TEAM_PRIVATE` isolation, `PA37` export non-leak, `SCRIM_FEED_NOT_PROVISIONED` lock preserved), `Pro SoloQ & Scrims` UI, and Draft Forge secondary strips. |
 | 0.91 | 2026-12-13 | Recorded WF-109: independent Junie milestone audit of complete Phase B (`B-AUD`: `B1–B4` on `feat/phase-b1-auth-v2-and-playbooks`, Caveman `LOADED_FROM_FILE`, `0 CRITICAL`, `F1–F12`: `3 HIGH`, `6 MEDIUM`, `3 LOW`, verdict `READY_WITH_FIXES`, all `G1–G6` locks & `120` `--ro-*` CSS tokens `INTACT`). |
 | 0.92 | 2026-12-13 | Completed WF-110: remediated all `12/12` `WF-109` audit findings (`F1–F12`: wheel package inclusion, 3D rate-limiter without active-lockout eviction, all-`/v1/` streaming body cap, CLI/sidecar symlink refusal, closed WAL rejection + `immutable=1`, immutable `ARCHIVED` blueprints, custom-lobby empty scrim positions & nullable timestamps, NUL validation + regenerated contracts, Tier-1 PUUID leak-check isolation, OIDC NAT64/multicast IP check, nullable Leaguepedia first pick, bootstrap `status` constraints & `STATE_COOKIE` delete flags), verified across `711+5` pytest and `10/10` Playwright suites, completing Phase B (`B1–B4` + `B-AUD`) pending PR #24 merge. |
+| 0.93 | 2026-12-16 | Recorded WF-111 (PR 0 @ `770b2fb`): `AGPL-3.0-only` license, `NOTICE`, SPDX headers, `THIRD_PARTY_NOTICES.md` alignment, `.env.example` runtime alignment, and surgical JetBrains `.gitignore`. |
+| 0.94 | 2026-12-16 | Recorded WF-112 (PR 1 @ `b3e0ab8`): Visual System v1.1 upgrade (Zero-Black Sapphire Dark & Cold Glacial Ice Light, 46 custom icons, zero `v0.4`/`bridge.css` runtime imports), 6 core backend bugfixes, decision-integrity/ops freshness/roster rules, and `DATA_POLICY.md`/`QUALITY_PROTOCOL.md`. |
+| 0.95 | 2026-12-16 | Recorded WF-113 (PR 2 @ `d1d4be7`): Unified manual BO3/BO5 series engine on `rift_workspaces`, substitutions, carried notes, role tasks, audited result corrections, Dual Staff/Player-Safe Briefs (`brief_service.py`), v1.1 print export, and synthetic fixture parity checks. |
+| 0.96 | 2026-12-17 | Recorded WF-114 (PR 3 @ `c2b51b9`): 4-contour `100dvh` AppShell, GlobalContextBar, PeekDrawer, CommandPalette, Match Series stepper, Roster/Sub popover, RoleTasks, Quick Map Log, DualBriefModal with `BroadcastChannel` cross-tab revocation, and `check_pr3_match_series_ui.mjs`. |
+| 0.97 | 2026-12-17 | Recorded WF-115 (PR 4 @ `5c6b54d`): Lazy-split contour views, 3-column Draft Forge dot-grid workbench, `GET /v1/kb/matchups` 1v1/2v2 explorer, 3-cohort Scouting + Early Game tabs, BYOD CSV/ROFL scrim quarantine import, Leaguepedia & SoloQ sync CLIs, `OpsRunner` 7-day discard backoff, and `test_pr4_intel_and_adapters.py` + `check_pr4_forge_intel_ui.mjs`. |
+| 0.98 | 2026-12-17 | Completed WF-116 (PR 5 on `feat/consolidation-pr5-hosted-deploy-release`): Opt-in `RIFT_MODE=hosted` (`HOSTED_TEAM`) on unified PostgreSQL tables (`hosted.sql`, `hosted_store.py`, `hosted_ops.py`, `hosted.py`), strict HTTPS/Host/Origin boundary, `FORBIDDEN_TEAM` -> `404` masking, tamper-evident audit checkpoints & two-DB `reconcile_restore`, frontend hosted sign-in/sessions UI, self-hosted `Dockerfile`/`deploy/nginx.conf`/`docker-compose.yml`/`docs/DEPLOY.md`, facade/docs refresh, and full verification (`806` pytest, `25` research-venv, `12/12` Playwright, `430.40 kB` main chunk, clean-copy `check_docs.py` `PASS`). |
 
 ## 10. Provenance of the forwarded review summary
 
