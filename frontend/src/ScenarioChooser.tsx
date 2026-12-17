@@ -4,16 +4,21 @@ import { useState, type FormEvent } from "react";
 import type {
   AuthStatusResponse,
   EmailRegisterRequest,
+  HostedRedeemTicketRequest,
   ManualSeriesSetup,
   RosterPlayer,
 } from "../../contracts/generated/http";
+import { ApiError, authApi } from "./api";
 import { Icon } from "./Icons";
 import { KaironIcon } from "./components/icons";
 import { Button } from "./WorkspaceUi";
 
 export type SignIn =
   | string
-  | { action: "register" | "login"; body: EmailRegisterRequest };
+  | { action: "register"; body: EmailRegisterRequest }
+  | { action: "login"; body: EmailRegisterRequest }
+  | { action: "accept"; body: HostedRedeemTicketRequest }
+  | { action: "reset"; body: HostedRedeemTicketRequest };
 
 type Role = RosterPlayer["role"];
 const ROLES: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
@@ -59,6 +64,249 @@ export function StaffSignIn({
 }) {
   const [token, setToken] = useState("");
   const [register, setRegister] = useState(false);
+  const [hostedTab, setHostedTab] = useState<"signin" | "accept" | "recover">("signin");
+  const [recoverBusy, setRecoverBusy] = useState(false);
+  const [recoverStatus, setRecoverStatus] = useState<string | null>(null);
+  const [recoverError, setRecoverError] = useState<string | null>(null);
+
+  if (auth?.auth_mode === "HOSTED_TEAM") {
+    return (
+      <section className="panel auth-panel" aria-label="Hosted team sign-in">
+        <div className="section-kicker">HOSTED TEAM WORKSPACE</div>
+        <h2>
+          {hostedTab === "signin"
+            ? "Sign in to Kairon Rift"
+            : hostedTab === "accept"
+              ? "Accept team invite"
+              : "Recover and reset password"}
+        </h2>
+        <p className="body-muted">
+          Multi-tenant team deployment secured by HTTPS and strict HttpOnly cookies.
+        </p>
+        {requestedWorkspace && (
+          <p className="microcopy">
+            After signing in, you will open workspace <code>{requestedWorkspace}</code> if authorized for your team.
+          </p>
+        )}
+        <div className="auth-tabs" role="tablist" aria-label="Hosted authentication options">
+          {(
+            [
+              ["signin", "Sign in"],
+              ["accept", "Accept invite"],
+              ["recover", "Recover & Reset"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={hostedTab === key}
+              className={`auth-tab ${hostedTab === key ? "is-active" : ""}`}
+              onClick={() => {
+                setHostedTab(key);
+                setRecoverStatus(null);
+                setRecoverError(null);
+              }}
+              disabled={busy || recoverBusy}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {(error || recoverError) && (
+          <div className="notice" role="alert">
+            <Icon name="info" size={20} />
+            <div>
+              <strong>Authentication failed</strong>
+              <p>{recoverError ?? error}</p>
+            </div>
+          </div>
+        )}
+        {recoverStatus && (
+          <p className="copy-feedback" role="status" aria-live="polite">
+            {recoverStatus}
+          </p>
+        )}
+
+        {hostedTab === "signin" && (
+          <form
+            key="hosted-signin"
+            className="auth-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              void onSignIn({
+                action: "login",
+                body: {
+                  email: String(form.get("email") ?? ""),
+                  password: String(form.get("password") ?? ""),
+                },
+              });
+            }}
+          >
+            <label className="planning-field">
+              Email
+              <input name="email" type="email" autoComplete="email" maxLength={254} required disabled={busy} />
+            </label>
+            <label className="planning-field">
+              Password
+              <input
+                name="password"
+                type="password"
+                minLength={12}
+                maxLength={128}
+                required
+                autoComplete="current-password"
+                disabled={busy}
+              />
+            </label>
+            <Button type="submit" disabled={busy} icon="lock">
+              {busy ? "Signing in…" : "Sign in"}
+            </Button>
+          </form>
+        )}
+
+        {hostedTab === "accept" && (
+          <form
+            key="hosted-accept"
+            className="auth-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const display_name = String(form.get("display_name") ?? "").trim();
+              void onSignIn({
+                action: "accept",
+                body: {
+                  ticket: String(form.get("ticket") ?? "").trim(),
+                  password: String(form.get("password") ?? ""),
+                  ...(display_name ? { display_name } : {}),
+                },
+              });
+            }}
+          >
+            <label className="planning-field">
+              Invite ticket
+              <input
+                name="ticket"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                minLength={16}
+                maxLength={256}
+                required
+                placeholder="Paste your single-use team invite ticket"
+                disabled={busy}
+              />
+            </label>
+            <label className="planning-field">
+              Display name (optional)
+              <input name="display_name" maxLength={120} autoComplete="nickname" disabled={busy} />
+            </label>
+            <label className="planning-field">
+              New password
+              <input
+                name="password"
+                type="password"
+                minLength={12}
+                maxLength={128}
+                required
+                autoComplete="new-password"
+                aria-describedby="hosted-accept-pw"
+                disabled={busy}
+              />
+            </label>
+            <small id="hosted-accept-pw">Use 12–128 characters.</small>
+            <Button type="submit" disabled={busy} icon="lock">
+              {busy ? "Activating…" : "Accept invite & sign in"}
+            </Button>
+          </form>
+        )}
+
+        {hostedTab === "recover" && (
+          <div className="auth-form">
+            <form
+              key="hosted-recover-request"
+              className="auth-form"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                setRecoverBusy(true);
+                setRecoverError(null);
+                setRecoverStatus(null);
+                const form = new FormData(event.currentTarget);
+                try {
+                  await authApi.requestRecover({ email: String(form.get("email") ?? "").trim() });
+                  setRecoverStatus(
+                    "If an active team account matches that email, a single-use recovery ticket has been delivered to the configured operator inbox.",
+                  );
+                } catch (err) {
+                  setRecoverError(err instanceof ApiError ? err.message : "Could not request password recovery.");
+                } finally {
+                  setRecoverBusy(false);
+                }
+              }}
+            >
+              <label className="planning-field">
+                Account email
+                <input name="email" type="email" autoComplete="email" maxLength={254} required disabled={busy || recoverBusy} />
+              </label>
+              <Button type="submit" variant="secondary" disabled={busy || recoverBusy}>
+                {recoverBusy ? "Requesting…" : "Request recovery ticket"}
+              </Button>
+            </form>
+
+            <form
+              key="hosted-recover-reset"
+              className="auth-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                void onSignIn({
+                  action: "reset",
+                  body: {
+                    ticket: String(form.get("ticket") ?? "").trim(),
+                    password: String(form.get("password") ?? ""),
+                  },
+                });
+              }}
+            >
+              <label className="planning-field">
+                Recovery ticket
+                <input
+                  name="ticket"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  minLength={16}
+                  maxLength={256}
+                  required
+                  placeholder="Paste your single-use recovery ticket"
+                  disabled={busy}
+                />
+              </label>
+              <label className="planning-field">
+                New password
+                <input
+                  name="password"
+                  type="password"
+                  minLength={12}
+                  maxLength={128}
+                  required
+                  autoComplete="new-password"
+                  aria-describedby="hosted-reset-pw"
+                  disabled={busy}
+                />
+              </label>
+              <small id="hosted-reset-pw">Use 12–128 characters. Resetting ends all prior sessions.</small>
+              <Button type="submit" disabled={busy} icon="lock">
+                {busy ? "Resetting…" : "Reset password & sign in"}
+              </Button>
+            </form>
+          </div>
+        )}
+      </section>
+    );
+  }
 
   if (auth?.auth_mode === "ACCOUNTS_OIDC_EMAIL") {
     const action = register ? "register" : "login";

@@ -225,11 +225,44 @@ button { scroll-margin-block: 84px; }
 .staff-signout:not(:disabled):hover { background: var(--ro-selected); color: var(--ro-selection-text); }
 .auth-panel { display: grid; gap: 12px; max-width: 560px; }
 .auth-form { display: grid; gap: 12px; }
+.auth-tabs {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 4px;
+  border: 1px solid var(--ro-border); border-radius: var(--ro-radius-control);
+  background: var(--z0-inset);
+}
+.auth-tab {
+  flex: 1 1 120px; min-height: 36px; padding: 6px 10px;
+  border: 1px solid transparent; border-radius: var(--ro-radius-badge);
+  background: transparent; color: var(--ro-text-secondary);
+  font-size: var(--ro-type-caption-size); font-weight: 600; cursor: pointer;
+}
+.auth-tab.is-active {
+  background: var(--ro-selected); color: var(--ro-selection-text);
+  border-color: var(--border-strong);
+}
 .auth-form input[type="password"] {
   min-height: 44px; padding: 8px 12px; border: 1px solid var(--ro-control);
   border-radius: var(--ro-radius-control); background: var(--ro-surface); color: var(--ro-text);
   width: 100%;
 }
+.sessions-anchor { position: relative; display: inline-flex; align-items: center; }
+.sessions-popover {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 40;
+  width: min(380px, 90vw); padding: 14px; display: grid; gap: 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-panel);
+  background: var(--z3-overlay-bg); box-shadow: var(--shadow-z3);
+  color: var(--ro-text);
+}
+.sessions-popover-head, .sessions-popover-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.sessions-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.session-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border: 1px solid var(--ro-border); border-radius: var(--ro-radius-control);
+  background: var(--z0-surface-opaque);
+}
+.session-row-meta { display: grid; gap: 2px; min-width: 0; font-size: var(--ro-type-caption-size); }
 .role-action-group { display: grid; gap: 6px; justify-items: start; }
 .role-authority-hint {
   font-size: var(--ro-type-caption-size); font-weight: 600;

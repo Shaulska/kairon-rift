@@ -483,7 +483,11 @@ function AppShell() {
       const status =
         typeof token === "string"
           ? await authApi.signIn(token)
-          : await authApi.email(token.action, token.body);
+          : token.action === "accept"
+            ? await authApi.acceptInvite(token.body)
+            : token.action === "reset"
+              ? await authApi.resetPassword(token.body)
+              : await authApi.email(token.action, token.body);
       setAuth(status);
     } catch (error) {
       setAuthError(
@@ -493,6 +497,27 @@ function AppShell() {
       );
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function handleHostedSessionRevoked() {
+    requestSequence.current += 1;
+    setExportMode(null);
+    setLockModalOpen(false);
+    resetNavigationForSessionChange(false);
+    setForgeMountedFor(null);
+    stateRef.current = null;
+    setState(null);
+    setNotice(null);
+    setChoosingScenario(false);
+    setPendingCreate(null);
+    writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
+    writeStorage("localStorage", STORAGE_KEY, "");
+    try {
+      const status = await authApi.me();
+      setAuth(status);
+    } catch (error) {
+      report(error);
     }
   }
 
@@ -1142,6 +1167,7 @@ function AppShell() {
           refresh={() => void refresh()}
           handleSignOut={() => void changeSession()}
           onSwitchTeam={(team) => void changeSession(team)}
+          onSessionRevoked={() => void handleHostedSessionRevoked()}
           canRefresh={Boolean(
             state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY),
           )}

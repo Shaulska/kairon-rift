@@ -1,7 +1,8 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, useState } from "react";
-import type { AuthStatusResponse } from "../../contracts/generated/http";
+import type { AuthStatusResponse, HostedSessionView } from "../../contracts/generated/http";
+import { ApiError, authApi } from "./api";
 import { Icon } from "./Icons";
 import { ThemeToggle } from "./Design";
 import { KaironIcon } from "./components/icons";
@@ -31,6 +32,7 @@ export function WorkspaceTopbar({
   refresh,
   handleSignOut,
   onSwitchTeam,
+  onSessionRevoked,
   onExport,
   onOpenPalette,
   onTogglePeek,
@@ -53,6 +55,7 @@ export function WorkspaceTopbar({
   refresh: () => void;
   handleSignOut: () => void;
   onSwitchTeam: (team: string | null) => void;
+  onSessionRevoked?: () => void;
   onExport?: () => void;
   onOpenPalette: () => void;
   onTogglePeek: (tab: PeekTab) => void;
@@ -62,12 +65,59 @@ export function WorkspaceTopbar({
 }) {
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsBusy, setSessionsBusy] = useState(false);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<HostedSessionView[]>([]);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!sessionsOpen || auth?.auth_mode !== "HOSTED_TEAM" || !auth.authenticated) return;
+    const controller = new AbortController();
+    setSessionsLoading(true);
+    setSessionsError(null);
+    authApi
+      .listSessions(controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setSessions(res.sessions);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setSessionsError(err instanceof ApiError ? err.message : "Could not load active sessions.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSessionsLoading(false);
+      });
+    return () => controller.abort();
+  }, [sessionsOpen, auth?.auth_mode, auth?.authenticated]);
+
+  async function endHostedSession(sessionId: string | null, isCurrent: boolean) {
+    setSessionsBusy(true);
+    setSessionsError(null);
+    try {
+      await authApi.endSession(
+        sessionId === null ? { all_sessions: true } : { session_id: sessionId, all_sessions: false },
+      );
+      if (sessionId === null || isCurrent) {
+        setSessionsOpen(false);
+        setSessions([]);
+        onSessionRevoked?.();
+      } else {
+        setSessions((prev) => prev.filter((item) => item.session_id !== sessionId));
+      }
+    } catch (err) {
+      setSessionsError(err instanceof ApiError ? err.message : "Could not terminate session.");
+    } finally {
+      setSessionsBusy(false);
+    }
+  }
 
   async function copyWorkspaceLink() {
     if (!state) return;
@@ -243,7 +293,7 @@ export function WorkspaceTopbar({
           <>
             <span className="staff-pill" data-testid="staff-identity">
               <strong>{auth.principal.display_name}</strong>
-              <span>{auth.principal.role}</span>
+              <span>{auth.principal.role ?? "ADMIN"}</span>
               <span>{auth.principal.team_id ?? "Personal only"}</span>
             </span>
             {Boolean(auth.memberships?.length) && (
@@ -254,13 +304,83 @@ export function WorkspaceTopbar({
                 disabled={authBusy || Boolean(busy)}
                 onChange={(event) => onSwitchTeam(event.target.value || null)}
               >
-                <option value="">Personal only</option>
+                {auth.auth_mode !== "HOSTED_TEAM" && <option value="">Personal only</option>}
                 {auth.memberships?.map((m) => (
                   <option key={m.team_id} value={m.team_id}>
                     {m.team_id} · {m.role}
                   </option>
                 ))}
               </select>
+            )}
+            {auth.auth_mode === "HOSTED_TEAM" && (
+              <div className="sessions-anchor">
+                <button
+                  type="button"
+                  className={`kr-bar-pill ${sessionsOpen ? "is-active" : ""}`}
+                  aria-expanded={sessionsOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => setSessionsOpen((open) => !open)}
+                  disabled={authBusy || Boolean(busy)}
+                >
+                  <Icon name="lock" size={14} />
+                  <span>Sessions</span>
+                </button>
+                {sessionsOpen && (
+                  <div className="sessions-popover" role="dialog" aria-label="Active sessions">
+                    <div className="sessions-popover-head">
+                      <strong>Active sessions</strong>
+                      <button
+                        type="button"
+                        className="kr-bar-btn"
+                        onClick={() => setSessionsOpen(false)}
+                        aria-label="Close active sessions"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    {sessionsError && <p role="alert">{sessionsError}</p>}
+                    {sessionsLoading ? (
+                      <p className="microcopy">Loading active sessions…</p>
+                    ) : sessions.length === 0 ? (
+                      <p className="microcopy">No active sessions found.</p>
+                    ) : (
+                      <ul className="sessions-list">
+                        {sessions.map((item) => (
+                          <li key={item.session_id} className="session-row">
+                            <div className="session-row-meta">
+                              <strong>
+                                {item.team_id} · {item.role ?? "ADMIN"}
+                                {item.current ? " (Current)" : ""}
+                              </strong>
+                              <span className="kr-mono-meta">
+                                {item.session_id} · expires {item.expires_at.slice(0, 16).replace("T", " ")}Z
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="kr-bar-btn"
+                              disabled={sessionsBusy}
+                              onClick={() => void endHostedSession(item.session_id, item.current)}
+                            >
+                              Sign out session
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="sessions-popover-foot">
+                      <button
+                        type="button"
+                        className="staff-signout kr-bar-btn"
+                        disabled={sessionsBusy}
+                        onClick={() => void endHostedSession(null, true)}
+                      >
+                        Sign out all sessions
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
             <button
               type="button"

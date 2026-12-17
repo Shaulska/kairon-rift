@@ -7,6 +7,7 @@ import type {
   CatalogView, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse, KbMatchupsResponse,
   BlueprintListResponse, PlaybookBlueprintView, SendToWorkspaceResponse, EmailRegisterRequest,
   AuthStatusResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
+  HostedEndSessionRequest, HostedOkResponse, HostedRecoverRequest, HostedRedeemTicketRequest, HostedSessionsResponse,
   StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
   ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
   PlanMonitorResponse, MonitorWindowDetailResponse,
@@ -129,6 +130,16 @@ export const authApi = {
     requestData("/v1/auth/session", { token }),
   email: (action: "login" | "register", body: EmailRegisterRequest): Promise<AuthStatusResponse> =>
     requestData("/v1/auth/" + action, { ...body }),
+  acceptInvite: (body: HostedRedeemTicketRequest): Promise<AuthStatusResponse> =>
+    requestData("/v1/auth/accept", { ...body }),
+  requestRecover: (body: HostedRecoverRequest): Promise<HostedOkResponse> =>
+    requestData("/v1/auth/recover", { ...body }),
+  resetPassword: (body: HostedRedeemTicketRequest): Promise<AuthStatusResponse> =>
+    requestData("/v1/auth/reset", { ...body }),
+  listSessions: (signal?: AbortSignal): Promise<HostedSessionsResponse> =>
+    requestData("/v1/auth/sessions", undefined, signal),
+  endSession: (body: HostedEndSessionRequest): Promise<HostedOkResponse> =>
+    requestData("/v1/auth/end", { ...body }),
   switchTeam: (team_id: string | null): Promise<AuthStatusResponse> =>
     requestData("/v1/auth/team-switch", { team_id }),
   signOut: (): Promise<AuthStatusResponse> =>
