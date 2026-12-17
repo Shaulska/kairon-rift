@@ -118,6 +118,7 @@ function AppShell() {
   const [choosingScenario, setChoosingScenario] = useState(false);
   const [pendingCreate, setPendingCreate] = useState(restoreCreation);
   const [forgeMountedFor, setForgeMountedFor] = useState<string | null>(null);
+  const [forgeResetNonce, setForgeResetNonce] = useState(0);
 
   const requestSequence = useRef(0);
   const commandInFlight = useRef(false);
@@ -701,7 +702,7 @@ function AppShell() {
       note_id?: string;
       game_ms?: number | null;
       text: string;
-      source: "MANUAL" | "MONITOR" | "REVIEW";
+      source: "MANUAL" | "MONITOR";
       carry_to_next: boolean;
     }) => {
       const current = stateRef.current;
@@ -851,27 +852,33 @@ function AppShell() {
         const next = current.draft.next_action;
         const available = current.draft.pool.filter((champion) => champion.available);
         let choice = available[0];
-        if (
-          current.series.origin === "MANUAL" &&
-          current.roster &&
-          next &&
-          next.kind === "PICK" &&
-          next.acting_team_id === ownTeam
-        ) {
+        if (current.series.origin === "MANUAL" && current.roster && next) {
           const activeLineup =
             current.roster.lineups.find((l) => l.game_no === current!.series.game_no) ??
             current.roster.lineups.at(-1);
           const starterIds = activeLineup?.starter_ids ?? [];
-          const pickedSet = new Set(current.draft.picks[ownTeam] ?? []);
-          const rosterPool = new Set<string>();
+          const allStarterChamps = new Set<string>();
           for (const pid of starterIds) {
             for (const cid of current.roster.options_by_player[pid] ?? []) {
-              if (!pickedSet.has(cid)) rosterPool.add(cid);
+              allStarterChamps.add(cid);
             }
           }
-          choice = available.find((c) => rosterPool.has(c.champion_id)) ?? choice;
-        } else if (current.series.origin === "MANUAL" && current.roster && available.length > 1) {
-          choice = available.at(-1) ?? choice;
+          if (next.kind === "PICK" && next.acting_team_id === ownTeam) {
+            const ownPicks = current.draft.picks[ownTeam] ?? [];
+            const targetPid = starterIds[ownPicks.length];
+            const targetOpts = new Set(
+              targetPid ? current.roster.options_by_player[targetPid] ?? [] : [],
+            );
+            choice =
+              available.find((c) => targetOpts.has(c.champion_id)) ??
+              available.find((c) => allStarterChamps.has(c.champion_id)) ??
+              choice;
+          } else if (available.length > 1) {
+            choice =
+              [...available].reverse().find((c) => !allStarterChamps.has(c.champion_id)) ??
+              available.at(-1) ??
+              choice;
+          }
         }
         if (!next || !choice)
           throw new ApiError(
@@ -1050,6 +1057,7 @@ function AppShell() {
     (snapshot: WorkspaceSnapshot) => {
       requestSequence.current += 1;
       accept(snapshot);
+      setForgeResetNonce((n) => n + 1);
       navigateView("strategy", { syncSeriesUrl: false });
     },
     [accept, navigateView],
@@ -1304,10 +1312,11 @@ function AppShell() {
           {showKeepAliveForge && auth && (
             <div className="kr-keepalive-host" hidden={!forgeVisible}>
               <DraftForgePanel
-                key={sessionKey}
+                key={`${sessionKey}:${forgeResetNonce}`}
                 auth={auth}
                 state={state}
                 disabled={Boolean(actionBusy || stale)}
+                hidden={!forgeVisible}
                 onAuthError={report}
                 onProposal={handleProposal}
               />

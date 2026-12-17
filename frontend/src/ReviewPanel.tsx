@@ -303,7 +303,7 @@ export function ReviewPanel({
     note_id?: string;
     game_ms?: number | null;
     text: string;
-    source: "REVIEW" | "MANUAL";
+    source: "MANUAL" | "MONITOR";
     carry_to_next: boolean;
   }) => Promise<void>;
   onDraft: () => void;
@@ -408,7 +408,7 @@ export function ReviewPanel({
     if (!onSaveNote || disabled || !canNote || !postNoteText.trim()) return;
     await onSaveNote({
       text: postNoteText.trim(),
-      source: "REVIEW",
+      source: "MANUAL",
       carry_to_next: postNoteCarry,
     });
     setPostNoteText("");
@@ -553,7 +553,7 @@ export function ReviewPanel({
                               note_id: note.note_id,
                               game_ms: note.game_ms ?? null,
                               text: note.text,
-                              source: "REVIEW",
+                              source: note.source,
                               carry_to_next: e.target.checked,
                             })
                           }

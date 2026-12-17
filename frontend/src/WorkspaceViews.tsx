@@ -71,7 +71,7 @@ export function WorkspaceViews({
     note_id?: string;
     game_ms?: number | null;
     text: string;
-    source: "MANUAL" | "MONITOR" | "REVIEW";
+    source: "MANUAL" | "MONITOR";
     carry_to_next: boolean;
   }) => Promise<void>;
   onRecordResult: (winnerTeamId: string) => Promise<void>;

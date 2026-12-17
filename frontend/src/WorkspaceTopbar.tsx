@@ -112,10 +112,14 @@ export function WorkspaceTopbar({
     <header className="topbar kr-global-bar kr-liquid-z2">
       <div className="kr-bar-left">
         <div className="breadcrumb">
-          <span>{needsSignIn ? "Staff sign-in" : CONTOUR_META[contour].label}</span>
+          <span className={matchupLabel && !needsSignIn ? "kr-hide-narrow-desktop" : undefined}>
+            {needsSignIn ? "Staff sign-in" : CONTOUR_META[contour].label}
+          </span>
           {matchupLabel && !needsSignIn && (
             <>
-              <Icon name="chevron" size={12} />
+              <span className="kr-hide-narrow-desktop" aria-hidden="true">
+                <Icon name="chevron" size={12} />
+              </span>
               <span className="kr-bar-matchup">{matchupLabel}</span>
             </>
           )}
@@ -202,7 +206,7 @@ export function WorkspaceTopbar({
               title="Export brief"
             >
               <Icon name="external" size={14} />
-              <span>Export brief</span>
+              <span className="kr-hide-compact">Export brief</span>
             </button>
 
             <button

@@ -30,12 +30,14 @@ interface DraftWorkspaceProps {
   onAssess: () => void;
 }
 
-function exclusion(reason: string) {
+function exclusion(reason: string, synthetic = true) {
   if (reason === "CURRENT_MAP_BAN") return "Banned on this map";
   if (reason === "ALREADY_PICKED") return "Already picked on this map";
   const previous = /^FEARLESS_MAP_(\d+)_PICK$/.exec(reason);
   if (previous)
-    return `Picked on map ${previous[1]}. The fixture rules block this champion for both teams.`;
+    return synthetic
+      ? `Picked on map ${previous[1]}. The fixture rules block this champion for both teams.`
+      : `Picked on map ${previous[1]}. Manual global Fearless rules block this champion for both teams.`;
   return reason.replaceAll("_", " ");
 }
 
@@ -43,8 +45,10 @@ function TeamRail({
   state,
   team,
   championFor,
+  imageFor,
 }: Pick<DraftWorkspaceProps, "state" | "championFor"> & {
   team: WorkspaceSnapshot["series"]["teams"][number];
+  imageFor: (id: string) => string | undefined;
 }) {
   const { draft } = state;
   const assignment = draft.selection;
@@ -77,6 +81,8 @@ function TeamRail({
             <DraftSlot
               key={slot}
               name={pick && championFor(pick.champion_id)}
+              imagePath={pick ? imageFor(pick.champion_id) : undefined}
+              fallbackLabel={state.synthetic ? "Fictional champion" : "Portrait unavailable"}
               label={`Pick ${slot + 1}${pick ? ` · turn ${pick.turn}` : ""}`}
             />
           );
@@ -93,6 +99,8 @@ function TeamRail({
               compact
               label={`Ban ${i + 1} · turn ${ban.turn}`}
               name={championFor(ban.champion_id)}
+              imagePath={imageFor(ban.champion_id)}
+              fallbackLabel={state.synthetic ? "Fictional champion" : "Portrait unavailable"}
             />
           ))
         )}
@@ -333,6 +341,7 @@ export function DraftWorkspace({
   onStale,
 }: DraftWorkspaceProps) {
   const [mode, setMode] = useState<"pool" | "catalog">("pool");
+  const [catalogImages, setCatalogImages] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
   const [availability, setAvailability] = useState<Availability>("All");
   const [pageIndex, setPageIndex] = useState(0);
@@ -373,9 +382,39 @@ export function DraftWorkspace({
       : draft.complete
         ? "Ready to lock"
         : unresolved ? "Draft priority unknown" : "Waiting for a turn";
+  useEffect(() => {
+    if (state.synthetic) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    fetch("/v1/catalog/champions", {
+      credentials: "same-origin",
+      signal: controller.signal,
+      cache: "force-cache",
+      redirect: "error",
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<CatalogView>) : null))
+      .then((data) => {
+        if (cancelled || !data || !Array.isArray(data.champions)) return;
+        const nextMap: Record<string, string> = {};
+        for (const item of data.champions) {
+          if (item.image_url) nextMap[item.id] = item.image_url;
+        }
+        setCatalogImages(nextMap);
+      })
+      .catch(() => {
+        // Graceful offline/missing-portrait fallback uses clean monogram cards.
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [state.synthetic]);
+
+  const imageFor = (id: string) => (state.synthetic ? undefined : catalogImages[id]);
+
   const reason =
     selection && !selection.available
-      ? selection.reasons.map(exclusion).join(" · ") ||
+      ? selection.reasons.map((item) => exclusion(item, state.synthetic)).join(" · ") ||
         "Restricted by the current ruleset."
       : null;
 
@@ -466,7 +505,7 @@ export function DraftWorkspace({
           {state.series.teams.map(team => (
             <TeamRail
               key={team.team_id}
-              {...{ state, team, championFor }}
+              {...{ state, team, championFor, imageFor }}
             />
           ))}
         </div>
@@ -504,7 +543,10 @@ export function DraftWorkspace({
               <div>
                 <h2>Champion pool</h2>
                 <p>
-                  Fictional champions ·{" "}
+                  {state.synthetic
+                    ? "Fictional champions"
+                    : `Patch ${state.context.patch_id ?? "official"} champions`}{" "}
+                  ·{" "}
                   {draft.pool.filter((champion) => champion.available).length}{" "}
                   available
                 </p>
@@ -559,7 +601,8 @@ export function DraftWorkspace({
                   <ChampionCard
                     key={champion.champion_id}
                     name={champion.name}
-                    fallbackLabel="Fictional"
+                    imagePath={imageFor(champion.champion_id)}
+                    fallbackLabel={state.synthetic ? "Fictional" : "Portrait unavailable"}
                     detail={champion.available ? "Available" : "Unavailable"}
                     restricted={!champion.available}
                     selected={champion.champion_id === selection?.champion_id}
@@ -594,13 +637,19 @@ export function DraftWorkspace({
               <div className="dw-candidate">
                 <ChampionPortrait
                   name={selection.name}
-                  fallbackLabel="Fictional"
+                  imagePath={imageFor(selection.champion_id)}
+                  fallbackLabel={state.synthetic ? "Fictional" : "Portrait unavailable"}
                 />
                 <div>
                   <strong>
                     {selection.available ? "Available" : "Unavailable"}
                   </strong>
-                  <small>{selection.champion_id} · Fictional pool</small>
+                  <small>
+                    {selection.champion_id} ·{" "}
+                    {state.synthetic
+                      ? "Fictional pool"
+                      : `Patch ${state.context.patch_id ?? "manual"} pool`}
+                  </small>
                 </div>
               </div>
             )}

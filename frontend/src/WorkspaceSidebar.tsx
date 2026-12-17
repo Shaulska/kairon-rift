@@ -53,10 +53,8 @@ export function WorkspaceSidebar({
     action();
     setMenuOpen(false);
     if (wasOpen) {
-      requestAnimationFrame(() => {
-        const main = document.getElementById("main-content");
-        if (main && !main.contains(document.activeElement)) main.focus();
-      });
+      const main = document.getElementById("main-content");
+      if (main && !main.contains(document.activeElement)) main.focus();
     }
   }
 
@@ -116,27 +114,27 @@ export function WorkspaceSidebar({
         aria-label="Primary contours"
       >
         {!needsSignIn && (
-          <div className="kr-contour-group" role="list">
+          <ul className="kr-contour-group">
             {CONTOUR_ORDER.map((id) => {
               const meta = CONTOUR_META[id];
               const active = contour === id;
               return (
-                <button
-                  key={id}
-                  type="button"
-                  role="listitem"
-                  className={`nav-item kr-contour-btn ${active ? "is-active" : ""}`}
-                  aria-current={active ? "page" : undefined}
-                  aria-label={meta.label}
-                  title={collapsed ? meta.label : undefined}
-                  onClick={() => go(() => navigateContour(id))}
-                >
-                  <KaironIcon name={meta.icon} size={19} duotone={active} />
-                  <span className={collapsed ? "sr-only" : "kr-nav-label"}>{meta.label}</span>
-                </button>
+                <li key={id}>
+                  <button
+                    type="button"
+                    className={`nav-item kr-contour-btn ${active ? "is-active" : ""}`}
+                    aria-current={active ? "page" : undefined}
+                    aria-label={meta.label}
+                    title={collapsed ? meta.label : undefined}
+                    onClick={() => go(() => navigateContour(id))}
+                  >
+                    <KaironIcon name={meta.icon} size={19} duotone={active} />
+                    <span className={collapsed ? "sr-only" : "kr-nav-label"}>{meta.label}</span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
 
         {menuOpen && !needsSignIn && (

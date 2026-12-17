@@ -133,6 +133,7 @@ type Props = {
   auth: AuthStatusResponse;
   state: WorkspaceSnapshot | null;
   disabled?: boolean;
+  hidden?: boolean;
   onAuthError: (error: unknown) => void;
   onProposal?: (state: WorkspaceSnapshot) => void;
 };
@@ -203,7 +204,7 @@ function BlueprintActions({ auth, state, onProposal, write, canWrite, query, res
 }
 
 export function DraftForgePanel(props: Props) {
-  const { state, auth, onAuthError, disabled } = props;
+  const { state, auth, onAuthError, disabled, hidden = false } = props;
   const [branch, setBranch] = useState<Branch>("A");
   const [trees, setTrees] = useState<{ A: BlueprintSlot[]; B?: BlueprintSlot[] }>({ A: [] });
   const [target, setTarget] = useState<Role>("TOP");
@@ -316,6 +317,7 @@ export function DraftForgePanel(props: Props) {
       <b>{name}{name !== id && " · " + id}</b>
     </div>;
   }
+  if (hidden) return null;
   const free = universe.filter(id => !unavailable.includes(id) && !slots.some(s => s.champion_id === id)
     && !frame.slots?.some(s => s.champion_id === id));
   const range = result?.workspace_range;
@@ -343,8 +345,8 @@ export function DraftForgePanel(props: Props) {
           setPatch({ from: String(values.get("from")).trim(), to: String(values.get("to")).trim() });
         }}>
           <div className="forge-fields">
-            <label>From patch<input name="from" placeholder={result?.horizon.active_reset_patch ?? "All"} /></label>
-            <label>To patch<input name="to" placeholder="Latest" /></label>
+            <label>From patch<input name="from" defaultValue={patch.from} placeholder={result?.horizon.active_reset_patch ?? "All"} /></label>
+            <label>To patch<input name="to" defaultValue={patch.to} placeholder="Latest" /></label>
           </div>
           <Button type="submit" variant="secondary">Apply horizon</Button>
         </form>
