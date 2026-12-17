@@ -1,24 +1,51 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { lazy, Suspense } from "react";
 import type { AuthStatusResponse, RoleTask } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
-import { SoloqScrimsPanel } from "./SoloqScrimsPanel";
-import { PlaybookPanel } from "./PlaybookPanel";
 import { DraftWorkspace } from "./DraftWorkspace";
 import { SeriesRosterPanel } from "./SeriesRosterPanel";
 import { PlanAssessment, PlanRevisionComparison } from "./PlanAssessment";
 import { SeriesPlanning } from "./SeriesPlanning";
-import { ScoutingPanel } from "./ScoutingPanel";
-import { CarriedAdaptationBanner } from "./PlanMonitorPanel";
 import { RoleTasksAndBriefPanel } from "./RoleTasksAndBriefPanel";
-import { ManualMapLogPanel } from "./ManualMapLogPanel";
 import { Badge, Button } from "./WorkspaceUi";
 import { type PeekTab, type View, stageView } from "./WorkspaceShellContext";
 import { StrategyPanel } from "./StrategyPanel";
-import { ReplayPanel } from "./ReplayPanel";
-import { ReviewPanel } from "./ReviewPanel";
-import { ResearchLabPanel } from "./ResearchLabPanel";
-import { MetaPatchesPanel } from "./MetaPatchesPanel";
+
+const CarriedAdaptationBanner = lazy(() =>
+  import("./PlanMonitorPanel").then((m) => ({ default: m.CarriedAdaptationBanner })),
+);
+const ManualMapLogPanel = lazy(() =>
+  import("./ManualMapLogPanel").then((m) => ({ default: m.ManualMapLogPanel })),
+);
+const ReplayPanel = lazy(() =>
+  import("./ReplayPanel").then((m) => ({ default: m.ReplayPanel })),
+);
+const ReviewPanel = lazy(() =>
+  import("./ReviewPanel").then((m) => ({ default: m.ReviewPanel })),
+);
+
+const SoloqScrimsPanel = lazy(() =>
+  import("./SoloqScrimsPanel").then((m) => ({ default: m.SoloqScrimsPanel })),
+);
+const PlaybookPanel = lazy(() =>
+  import("./PlaybookPanel").then((m) => ({ default: m.PlaybookPanel })),
+);
+const ScoutingPanel = lazy(() =>
+  import("./ScoutingPanel").then((m) => ({ default: m.ScoutingPanel })),
+);
+const ResearchLabPanel = lazy(() =>
+  import("./ResearchLabPanel").then((m) => ({ default: m.ResearchLabPanel })),
+);
+const MetaPatchesPanel = lazy(() =>
+  import("./MetaPatchesPanel").then((m) => ({ default: m.MetaPatchesPanel })),
+);
+
+const LAZY_FALLBACK = (
+  <div className="operation-status" role="status">
+    Loading view…
+  </div>
+);
 
 export function WorkspaceViews({
   state,
@@ -114,29 +141,43 @@ export function WorkspaceViews({
     id;
 
   if (view === "signals" && auth) {
-    return <SoloqScrimsPanel auth={auth} onAuthError={report} />;
+    return (
+      <Suspense fallback={LAZY_FALLBACK}>
+        <SoloqScrimsPanel auth={auth} onAuthError={report} />
+      </Suspense>
+    );
   }
   if (view === "forge") return null;
   if (view === "playbook" && auth) {
     return (
-      <PlaybookPanel
-        auth={auth}
-        state={state}
-        disabled={disabled}
-        onAuthError={report}
-        onReview={onProposal}
-      />
+      <Suspense fallback={LAZY_FALLBACK}>
+        <PlaybookPanel
+          auth={auth}
+          state={state}
+          disabled={disabled}
+          onAuthError={report}
+          onReview={onProposal}
+        />
+      </Suspense>
     );
   }
-  if (view === "research") return <ResearchLabPanel onAuthError={report} />;
+  if (view === "research") {
+    return (
+      <Suspense fallback={LAZY_FALLBACK}>
+        <ResearchLabPanel onAuthError={report} />
+      </Suspense>
+    );
+  }
   if (view === "meta") {
     return (
-      <MetaPatchesPanel
-        onAuthError={report}
-        state={state}
-        nameFor={nameFor}
-        championFor={championFor}
-      />
+      <Suspense fallback={LAZY_FALLBACK}>
+        <MetaPatchesPanel
+          onAuthError={report}
+          state={state}
+          nameFor={nameFor}
+          championFor={championFor}
+        />
+      </Suspense>
     );
   }
 
@@ -191,7 +232,9 @@ export function WorkspaceViews({
           )}
 
           {state.carried_adaptation && (
-            <CarriedAdaptationBanner adaptation={state.carried_adaptation} />
+            <Suspense fallback={null}>
+              <CarriedAdaptationBanner adaptation={state.carried_adaptation} />
+            </Suspense>
           )}
 
           <SeriesRosterPanel
@@ -244,20 +287,23 @@ export function WorkspaceViews({
       )}
 
       {view === "scouting" && (
-        <ScoutingPanel
-          state={state}
-          disabled={disabled}
-          canAttachScouting={canAttachScouting}
-          onAttach={(finding) =>
-            void command(
-              "Attaching scouting finding",
-              `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`,
-              { operation: "ATTACH_SCOUTING", scouting_finding: finding },
-            )
-          }
-          onStrategy={() => setView("strategy")}
-          onAuthError={report}
-        />
+        <Suspense fallback={LAZY_FALLBACK}>
+          <ScoutingPanel
+            auth={auth}
+            state={state}
+            disabled={disabled}
+            canAttachScouting={canAttachScouting}
+            onAttach={(finding) =>
+              void command(
+                "Attaching scouting finding",
+                `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`,
+                { operation: "ATTACH_SCOUTING", scouting_finding: finding },
+              )
+            }
+            onStrategy={() => setView("strategy")}
+            onAuthError={report}
+          />
+        </Suspense>
       )}
 
       {view === "strategy" && (
@@ -389,146 +435,151 @@ export function WorkspaceViews({
         </div>
       )}
 
-      {view === "replay" &&
-        (showManualLog ? (
-          <ManualMapLogPanel
-            state={state}
-            disabled={disabled}
-            canNote={canNote}
-            canRecordResult={canRecordResult}
-            isCoach={isCoach}
-            onSaveNote={onSaveMapNote}
-            onRecordResult={onRecordResult}
-            onIssueBrief={onIssueBrief}
-            onOpenBrief={onOpenBriefModal}
-            onOpenPlan={() => setView("strategy")}
-          />
-        ) : (
-          <ReplayPanel
-            state={state}
-            stale={stale}
-            disabled={disabled}
-            canControlReplay={canControlReplay}
-            canRespond={canRespond}
-            canConfirmReview={canConfirmReview}
-            canNote={canNote}
-            onPrev={() => {
-              if (state.replay)
+      {view === "replay" && (
+        <Suspense fallback={LAZY_FALLBACK}>
+          {showManualLog ? (
+            <ManualMapLogPanel
+              state={state}
+              disabled={disabled}
+              canNote={canNote}
+              canRecordResult={canRecordResult}
+              isCoach={isCoach}
+              onSaveNote={onSaveMapNote}
+              onRecordResult={onRecordResult}
+              onIssueBrief={onIssueBrief}
+              onOpenBrief={onOpenBriefModal}
+              onOpenPlan={() => setView("strategy")}
+            />
+          ) : (
+            <ReplayPanel
+              state={state}
+              stale={stale}
+              disabled={disabled}
+              canControlReplay={canControlReplay}
+              canRespond={canRespond}
+              canConfirmReview={canConfirmReview}
+              canNote={canNote}
+              onPrev={() => {
+                if (state.replay)
+                  void command(
+                    "Previous checkpoint",
+                    `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
+                    { command: "prev" },
+                  );
+              }}
+              onStep={() => {
+                if (state.replay)
+                  void command(
+                    "Advancing replay",
+                    `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
+                    { command: "step" },
+                  );
+              }}
+              onReset={() => {
+                if (state.replay)
+                  void command(
+                    "Rewinding replay",
+                    `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
+                    { command: "reset" },
+                  );
+              }}
+              onSeek={(cursor) => {
+                if (state.replay)
+                  void command(
+                    "Seeking replay",
+                    `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
+                    { command: "seek", cursor_game_ms: cursor },
+                  );
+              }}
+              onReview={() =>
                 void command(
-                  "Previous checkpoint",
-                  `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
-                  { command: "prev" },
-                );
-            }}
-            onStep={() => {
-              if (state.replay)
+                  "Confirming map result",
+                  `/v1/maps/${encodeURIComponent(state.context.map_id ?? "")}/review`,
+                  {},
+                  "review",
+                )
+              }
+              onPlan={() => setView("strategy")}
+              onResponse={(recommendation, response) =>
                 void command(
-                  "Advancing replay",
-                  `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
-                  { command: "step" },
-                );
-            }}
-            onReset={() => {
-              if (state.replay)
-                void command(
-                  "Rewinding replay",
-                  `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
-                  { command: "reset" },
-                );
-            }}
-            onSeek={(cursor) => {
-              if (state.replay)
-                void command(
-                  "Seeking replay",
-                  `/v1/replay/sessions/${encodeURIComponent(state.replay.session_id)}/commands`,
-                  { command: "seek", cursor_game_ms: cursor },
-                );
-            }}
-            onReview={() =>
-              void command(
-                "Confirming map result",
-                `/v1/maps/${encodeURIComponent(state.context.map_id ?? "")}/review`,
-                {},
-                "review",
-              )
-            }
-            onPlan={() => setView("strategy")}
-            onResponse={(recommendation, response) =>
-              void command(
-                "Saving coach response",
-                `/v1/recommendations/${encodeURIComponent(recommendation.recommendation_id)}/responses`,
-                {
-                  response,
-                  expected_response_id:
-                    recommendation.latest_response_id ?? null,
-                },
-              )
-            }
-            onSaveNote={onSaveMapNote}
-            onAuthError={report}
-          />
-        ))}
+                  "Saving coach response",
+                  `/v1/recommendations/${encodeURIComponent(recommendation.recommendation_id)}/responses`,
+                  {
+                    response,
+                    expected_response_id:
+                      recommendation.latest_response_id ?? null,
+                  },
+                )
+              }
+              onSaveNote={onSaveMapNote}
+              onAuthError={report}
+            />
+          )}
+        </Suspense>
+      )}
 
       {view === "review" && (
-        <ReviewPanel
-          key={state.context.map_id}
-          state={state}
-          disabled={disabled}
-          canAdaptReview={canAdaptReview}
-          canActivatePlan={canActivatePlan}
-          canNextMap={canNextMap}
-          canCreate={canCreate}
-          canNote={canNote}
-          canRecordResult={canRecordResult}
-          nameFor={nameFor}
-          championFor={championFor}
-          onReplay={() => setView("replay")}
-          onDraft={() => setView("draft")}
-          onAdaptReview={(markId, alternativeId, coachNote) =>
-            void command(
-              "Proposing next-map adaptation",
-              `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/review/adapt`,
-              {
-                mark_id: markId,
-                alternative_id: alternativeId,
-                ...(coachNote ? { coach_note: coachNote } : {}),
-              },
-            )
-          }
-          onActivatePlan={() => {
-            if (state.plan)
+        <Suspense fallback={LAZY_FALLBACK}>
+          <ReviewPanel
+            key={state.context.map_id}
+            state={state}
+            disabled={disabled}
+            canAdaptReview={canAdaptReview}
+            canActivatePlan={canActivatePlan}
+            canNextMap={canNextMap}
+            canCreate={canCreate}
+            canNote={canNote}
+            canRecordResult={canRecordResult}
+            nameFor={nameFor}
+            championFor={championFor}
+            onReplay={() => setView("replay")}
+            onDraft={() => setView("draft")}
+            onAdaptReview={(markId, alternativeId, coachNote) =>
               void command(
-                "Activating adapted plan revision",
-                `/v1/plans/${encodeURIComponent(state.plan.plan_id)}/activate`,
+                "Proposing next-map adaptation",
+                `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/review/adapt`,
                 {
-                  expected_plan_version: state.plan.plan_version,
-                  selected_revision: state.plan.plan_version,
-                  originating_context_hash:
-                    state.plan.originating_context_ref.context_hash,
+                  mark_id: markId,
+                  alternative_id: alternativeId,
+                  ...(coachNote ? { coach_note: coachNote } : {}),
                 },
-              );
-          }}
-          onNext={(reserve) =>
-            void command(
-              "Preparing next map",
-              `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/next-map`,
-              reserve ? { reserve_pick: reserve } : {},
-              "draft",
-            )
-          }
-          onNextManual={(fields) =>
-            void command(
-              "Starting next map",
-              `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/next-map`,
-              fields,
-              "draft",
-            )
-          }
-          onCorrectResult={onCorrectResult}
-          onSaveNote={onSaveMapNote}
-          onCreate={choose}
-          onAuthError={report}
-        />
+              )
+            }
+            onActivatePlan={() => {
+              if (state.plan)
+                void command(
+                  "Activating adapted plan revision",
+                  `/v1/plans/${encodeURIComponent(state.plan.plan_id)}/activate`,
+                  {
+                    expected_plan_version: state.plan.plan_version,
+                    selected_revision: state.plan.plan_version,
+                    originating_context_hash:
+                      state.plan.originating_context_ref.context_hash,
+                  },
+                );
+            }}
+            onNext={(reserve) =>
+              void command(
+                "Preparing next map",
+                `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/next-map`,
+                reserve ? { reserve_pick: reserve } : {},
+                "draft",
+              )
+            }
+            onNextManual={(fields) =>
+              void command(
+                "Starting next map",
+                `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/next-map`,
+                fields,
+                "draft",
+              )
+            }
+            onCorrectResult={onCorrectResult}
+            onSaveNote={onSaveMapNote}
+            onCreate={choose}
+            onAuthError={report}
+          />
+        </Suspense>
       )}
     </>
   );

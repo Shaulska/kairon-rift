@@ -1,10 +1,10 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import type {
-  SoloqSignalsResponse, ScrimListResponse, ScrimImportRequest, ScrimDeleteResponse, ScrimMetadata,
+  SoloqSignalsResponse, ScrimListResponse, ScrimImportRequest, ScrimCsvImportRequest, ScrimCsvImportResponse, ScrimDeleteResponse, ScrimMetadata,
   DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
   RosterComfortOverrides, RosterComfortOverrideView,
-  CatalogView, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse,
+  CatalogView, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse, KbMatchupsResponse,
   BlueprintListResponse, PlaybookBlueprintView, SendToWorkspaceResponse, EmailRegisterRequest,
   AuthStatusResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
   StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
@@ -153,6 +153,12 @@ export const scrimsApi = {
     requestData("/v1/scrims?" + query, undefined, signal, actorHeaders(auth)),
   import: (auth: AuthStatusResponse, body: ScrimImportRequest, signal: AbortSignal): Promise<ScrimMetadata> =>
     requestData("/v1/scrims/import", { ...body }, signal, actorHeaders(auth)),
+  importCsv: (
+    auth: AuthStatusResponse,
+    body: ScrimCsvImportRequest,
+    signal: AbortSignal,
+  ): Promise<ScrimCsvImportResponse> =>
+    requestData("/v1/scrims/import-csv", { ...body }, signal, actorHeaders(auth)),
   remove: (auth: AuthStatusResponse, id: string, signal: AbortSignal): Promise<ScrimDeleteResponse> =>
     requestData("/v1/scrims/" + encodeURIComponent(id), undefined, signal, actorHeaders(auth), "DELETE"),
 };
@@ -429,4 +435,6 @@ export const kbApi = {
     requestData(`/v1/kb/champions?${filters}`, undefined, signal),
   relations: (signal: AbortSignal, filters: string, id: string): Promise<KbChampionRelationsResponse> =>
     requestData(`/v1/kb/champions/${encodeURIComponent(id)}/relations?${filters}`, undefined, signal),
+  matchups: (signal: AbortSignal, filters: string): Promise<KbMatchupsResponse> =>
+    requestData(`/v1/kb/matchups?${filters}`, undefined, signal),
 };

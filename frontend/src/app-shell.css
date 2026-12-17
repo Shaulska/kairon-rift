@@ -551,6 +551,21 @@
   display: none;
 }
 
+@media (min-width: 1200px) and (min-height: 600px) {
+  .main-content:has(.kr-keepalive-host:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .kr-keepalive-host:not([hidden]) {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
 /* Compact footer */
 .main-shell > .legal-notice {
   margin: 4px 18px 8px;

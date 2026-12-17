@@ -28,6 +28,23 @@ export type View =
 export type DensityMode = "coach" | "analyst";
 export type PeekTab = "pool" | "evidence" | "scouting";
 
+export type ForgeRole = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "SUPPORT";
+
+export interface ForgeHandoffSlot {
+  role: ForgeRole;
+  champion_id: string;
+}
+
+export interface ForgeHandoffPayload {
+  nonce: number;
+  sourceLabel: string;
+  league?: string;
+  fromPatch?: string;
+  toPatch?: string;
+  allySlots: ForgeHandoffSlot[];
+  enemySlots: ForgeHandoffSlot[];
+}
+
 export const RESERVED_WORKSPACES = new Set([
   "delayed-analysis",
   "timed-replay",
@@ -236,8 +253,11 @@ export interface WorkspaceShellContextValue {
   rosterPopoverOpen: boolean;
   patchFilter: string;
   opponentFilter: string;
+  forgeHandoff: ForgeHandoffPayload | null;
   navigateView: (next: View, options?: { syncSeriesUrl?: boolean }) => void;
   navigateContour: (next: Contour, hasWorkspace: boolean) => void;
+  handoffToDraftForge: (payload: Omit<ForgeHandoffPayload, "nonce">) => void;
+  clearForgeHandoff: () => void;
   setDensity: (next: DensityMode) => void;
   toggleRail: () => void;
   setRailCollapsed: (collapsed: boolean) => void;
@@ -267,6 +287,7 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
   const [rosterPopoverOpen, setRosterPopoverOpen] = useState(false);
   const [patchFilter, setPatchFilterState] = useState(initial.patch);
   const [opponentFilter, setOpponentFilterState] = useState(initial.opponent);
+  const [forgeHandoff, setForgeHandoff] = useState<ForgeHandoffPayload | null>(null);
 
   const contour = contourForView(view);
 
@@ -345,6 +366,18 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
     [navigateView],
   );
 
+  const handoffToDraftForge = useCallback(
+    (payload: Omit<ForgeHandoffPayload, "nonce">) => {
+      setForgeHandoff((prev) => ({ ...payload, nonce: (prev?.nonce ?? 0) + 1 }));
+      navigateView("forge", { syncSeriesUrl: false });
+    },
+    [navigateView],
+  );
+
+  const clearForgeHandoff = useCallback(() => {
+    setForgeHandoff(null);
+  }, []);
+
   const setDensity = useCallback(
     (next: DensityMode) => {
       setDensityState(next);
@@ -418,6 +451,7 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       setRosterPopoverOpen(false);
       setPatchFilterState("");
       setOpponentFilterState("");
+      setForgeHandoff(null);
       clearShellUrlParams(clearWorkspace);
     },
     [],
@@ -442,8 +476,11 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       rosterPopoverOpen,
       patchFilter,
       opponentFilter,
+      forgeHandoff,
       navigateView,
       navigateContour,
+      handoffToDraftForge,
+      clearForgeHandoff,
       setDensity,
       toggleRail,
       setRailCollapsed,
@@ -468,8 +505,11 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       rosterPopoverOpen,
       patchFilter,
       opponentFilter,
+      forgeHandoff,
       navigateView,
       navigateContour,
+      handoffToDraftForge,
+      clearForgeHandoff,
       setDensity,
       toggleRail,
       setRailCollapsed,

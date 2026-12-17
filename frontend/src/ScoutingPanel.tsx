@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type {
   AttachedScoutingFinding,
+  AuthStatusResponse,
   RateWithBounds,
   ScoutingFindingCandidate,
   ScoutingProfileResponse,
@@ -173,6 +174,7 @@ function FindingAttachCard({
 }
 
 export function ScoutingPanel({
+  auth: _auth = null,
   state,
   disabled,
   canAttachScouting = true,
@@ -180,6 +182,7 @@ export function ScoutingPanel({
   onStrategy,
   onAuthError,
 }: {
+  auth?: AuthStatusResponse | null;
   state: WorkspaceSnapshot;
   disabled: boolean;
   canAttachScouting?: boolean;

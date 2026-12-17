@@ -22,11 +22,6 @@ import { CommandPalette } from "./CommandPalette";
 import { RosterSubPopover } from "./RosterSubPopover";
 import { LockConfirmModal } from "./LockConfirmModal";
 import { DualBriefModal } from "./DualBriefModal";
-import { SoloqScrimsPanel } from "./SoloqScrimsPanel";
-import { DraftForgePanel } from "./DraftForgePanel";
-import { PlaybookPanel } from "./PlaybookPanel";
-import { MetaPatchesPanel } from "./MetaPatchesPanel";
-import { ResearchLabPanel } from "./ResearchLabPanel";
 import { StaffSignIn, Welcome, type SignIn } from "./ScenarioChooser";
 import { WorkspaceViews } from "./WorkspaceViews";
 import { ExportModal } from "./ExportModal";
@@ -41,6 +36,27 @@ import {
 } from "./WorkspaceShellContext";
 
 const StrategicAgentPanel = lazy(() => import("./StrategicAgentPanel"));
+const DraftForgePanel = lazy(() =>
+  import("./DraftForgePanel").then((m) => ({ default: m.DraftForgePanel })),
+);
+const PlaybookPanel = lazy(() =>
+  import("./PlaybookPanel").then((m) => ({ default: m.PlaybookPanel })),
+);
+const MetaPatchesPanel = lazy(() =>
+  import("./MetaPatchesPanel").then((m) => ({ default: m.MetaPatchesPanel })),
+);
+const SoloqScrimsPanel = lazy(() =>
+  import("./SoloqScrimsPanel").then((m) => ({ default: m.SoloqScrimsPanel })),
+);
+const ResearchLabPanel = lazy(() =>
+  import("./ResearchLabPanel").then((m) => ({ default: m.ResearchLabPanel })),
+);
+
+const LAZY_FALLBACK = (
+  <div className="operation-status" role="status">
+    Loading view…
+  </div>
+);
 
 type Notice = {
   title: string;
@@ -1311,15 +1327,17 @@ function AppShell() {
 
           {showKeepAliveForge && auth && (
             <div className="kr-keepalive-host" hidden={!forgeVisible}>
-              <DraftForgePanel
-                key={`${sessionKey}:${forgeResetNonce}`}
-                auth={auth}
-                state={state}
-                disabled={Boolean(actionBusy || stale)}
-                hidden={!forgeVisible}
-                onAuthError={report}
-                onProposal={handleProposal}
-              />
+              <Suspense fallback={LAZY_FALLBACK}>
+                <DraftForgePanel
+                  key={`${sessionKey}:${forgeResetNonce}`}
+                  auth={auth}
+                  state={state}
+                  disabled={Boolean(actionBusy || stale)}
+                  hidden={!forgeVisible}
+                  onAuthError={report}
+                  onProposal={handleProposal}
+                />
+              </Suspense>
             </div>
           )}
 
@@ -1369,23 +1387,31 @@ function AppShell() {
               </Button>
             </section>
           ) : forgeVisible ? null : !state && view === "signals" && !choosingScenario && auth?.authenticated ? (
-            <SoloqScrimsPanel auth={auth} onAuthError={report} />
+            <Suspense fallback={LAZY_FALLBACK}>
+              <SoloqScrimsPanel auth={auth} onAuthError={report} />
+            </Suspense>
           ) : !state && view === "meta" && !choosingScenario && auth?.authenticated ? (
-            <MetaPatchesPanel
-              state={null}
-              onAuthError={report}
-              nameFor={(id) => id}
-              championFor={(id) => id}
-            />
+            <Suspense fallback={LAZY_FALLBACK}>
+              <MetaPatchesPanel
+                state={null}
+                onAuthError={report}
+                nameFor={(id) => id}
+                championFor={(id) => id}
+              />
+            </Suspense>
           ) : !state && view === "research" && !choosingScenario && auth?.authenticated ? (
-            <ResearchLabPanel onAuthError={report} />
+            <Suspense fallback={LAZY_FALLBACK}>
+              <ResearchLabPanel onAuthError={report} />
+            </Suspense>
           ) : !state && view === "playbook" && !choosingScenario && auth?.authenticated ? (
-            <PlaybookPanel
-              auth={auth}
-              state={null}
-              onAuthError={report}
-              onReview={() => setChoosingScenario(true)}
-            />
+            <Suspense fallback={LAZY_FALLBACK}>
+              <PlaybookPanel
+                auth={auth}
+                state={null}
+                onAuthError={report}
+                onReview={() => setChoosingScenario(true)}
+              />
+            </Suspense>
           ) : !state || choosingScenario ? (
             <Welcome
               busy={Boolean(busy)}
