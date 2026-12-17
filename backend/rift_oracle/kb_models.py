@@ -103,3 +103,77 @@ class KbChampionRelationsResponse(KbScope):
     structural_profile: KbStructural | None
     synergies: list[KbRelation]
     matchups: list[KbRelation]
+
+
+MatchupMode = Literal["1v1", "2v2"]
+MatchupLane = Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT", "BOT_2V2", "MID_JGL_2V2"]
+
+
+class KbMatchupsQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mode: MatchupMode = "1v1"
+    lane: MatchupLane | None = None
+    champion_id: str | None = Field(default=None, min_length=1, max_length=64)
+    opponent_id: str | None = Field(default=None, min_length=1, max_length=64)
+    league: Cohort = "ALL_TIER1"
+    from_patch: str | None = None
+    to_patch: str | None = None
+    limit: int = Field(default=30, ge=1, le=100)
+
+
+class KbMatchupSampleMatch(Contract):
+    match_id: str
+    league: Cohort
+    patch_id: str
+    game_date_utc: str
+    blue_team: str | None
+    red_team: str | None
+    ally_side: Literal["BLUE", "RED"]
+    win: bool
+    lane_delta_15m: float | None
+    ally_comp: list[str]
+    enemy_comp: list[str]
+
+
+class KbMatchupDetailAvailability(Contract):
+    scoreboard_comp: Literal["AVAILABLE"] = "AVAILABLE"
+    lane_delta_15m: Literal["AVAILABLE_WHEN_OBSERVED"] = "AVAILABLE_WHEN_OBSERVED"
+    lane_delta_7m: Literal["NOT_AVAILABLE_IN_KB"] = "NOT_AVAILABLE_IN_KB"
+    pro_stage_builds_runes: Literal["NOT_AVAILABLE_IN_KB"] = "NOT_AVAILABLE_IN_KB"
+    soloq_top_items_runes: Literal["SEPARATE_SOLOQ_COHORT"] = "SEPARATE_SOLOQ_COHORT"
+
+
+class KbMatchupSoloqReference(Contract):
+    source_cohort: Literal["PRO_PLAYER_SOLOQ"] = "PRO_PLAYER_SOLOQ"
+    evidence_basis: Literal["SOLOQ_EARLY_SIGNAL"] = "SOLOQ_EARLY_SIGNAL"
+    champion_id: str
+    games: NonNegativeInt
+    top_items: list[int]
+    top_runes: list[int]
+
+
+class KbMatchupEntry(Contract):
+    ally_champions: list[str]
+    enemy_champions: list[str]
+    games: NonNegativeInt
+    wins: NonNegativeInt
+    prior_weight_m: float
+    shrunk_win_rate: float | None
+    wilson_95: list[float] | None
+    sparse_support: bool
+    lane_delta_15m_avg: float | None
+    lane_delta_15m_n: NonNegativeInt
+    source_cohort: Literal["PRO_STAGE"] = "PRO_STAGE"
+    evidence_basis: Literal["DESCRIPTIVE_PRO_COHORT"] = "DESCRIPTIVE_PRO_COHORT"
+    sample_matches: list[KbMatchupSampleMatch]
+    soloq_reference: list[KbMatchupSoloqReference] = Field(default_factory=list)
+
+
+class KbMatchupsResponse(KbScope):
+    configured: bool
+    horizon: KbHorizon
+    mode: MatchupMode
+    lane: MatchupLane
+    source_cohort: Literal["PRO_STAGE"] = "PRO_STAGE"
+    detail_availability: KbMatchupDetailAvailability
+    matchups: list[KbMatchupEntry]

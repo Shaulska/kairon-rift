@@ -2933,6 +2933,31 @@
       "title": "DescriptiveEstimate",
       "type": "object"
     },
+    "DiscardedGamesSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "exhausted": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Exhausted",
+          "type": "integer"
+        },
+        "pending_retry": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Pending Retry",
+          "type": "integer"
+        },
+        "recovered": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Recovered",
+          "type": "integer"
+        }
+      },
+      "title": "DiscardedGamesSummary",
+      "type": "object"
+    },
     "DraftActionInput": {
       "additionalProperties": false,
       "properties": {
@@ -5185,6 +5210,460 @@
         "warnings"
       ],
       "title": "KbHorizon",
+      "type": "object"
+    },
+    "KbMatchupDetailAvailability": {
+      "additionalProperties": false,
+      "properties": {
+        "lane_delta_15m": {
+          "const": "AVAILABLE_WHEN_OBSERVED",
+          "default": "AVAILABLE_WHEN_OBSERVED",
+          "title": "Lane Delta 15M",
+          "type": "string"
+        },
+        "lane_delta_7m": {
+          "const": "NOT_AVAILABLE_IN_KB",
+          "default": "NOT_AVAILABLE_IN_KB",
+          "title": "Lane Delta 7M",
+          "type": "string"
+        },
+        "pro_stage_builds_runes": {
+          "const": "NOT_AVAILABLE_IN_KB",
+          "default": "NOT_AVAILABLE_IN_KB",
+          "title": "Pro Stage Builds Runes",
+          "type": "string"
+        },
+        "scoreboard_comp": {
+          "const": "AVAILABLE",
+          "default": "AVAILABLE",
+          "title": "Scoreboard Comp",
+          "type": "string"
+        },
+        "soloq_top_items_runes": {
+          "const": "SEPARATE_SOLOQ_COHORT",
+          "default": "SEPARATE_SOLOQ_COHORT",
+          "title": "Soloq Top Items Runes",
+          "type": "string"
+        }
+      },
+      "title": "KbMatchupDetailAvailability",
+      "type": "object"
+    },
+    "KbMatchupEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_champions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ally Champions",
+          "type": "array"
+        },
+        "enemy_champions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Enemy Champions",
+          "type": "array"
+        },
+        "evidence_basis": {
+          "const": "DESCRIPTIVE_PRO_COHORT",
+          "default": "DESCRIPTIVE_PRO_COHORT",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "lane_delta_15m_avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lane Delta 15M Avg"
+        },
+        "lane_delta_15m_n": {
+          "minimum": 0,
+          "title": "Lane Delta 15M N",
+          "type": "integer"
+        },
+        "prior_weight_m": {
+          "title": "Prior Weight M",
+          "type": "number"
+        },
+        "sample_matches": {
+          "items": {
+            "$ref": "#/$defs/KbMatchupSampleMatch"
+          },
+          "title": "Sample Matches",
+          "type": "array"
+        },
+        "shrunk_win_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Shrunk Win Rate"
+        },
+        "soloq_reference": {
+          "items": {
+            "$ref": "#/$defs/KbMatchupSoloqReference"
+          },
+          "title": "Soloq Reference",
+          "type": "array"
+        },
+        "source_cohort": {
+          "const": "PRO_STAGE",
+          "default": "PRO_STAGE",
+          "title": "Source Cohort",
+          "type": "string"
+        },
+        "sparse_support": {
+          "title": "Sparse Support",
+          "type": "boolean"
+        },
+        "wilson_95": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wilson 95"
+        },
+        "wins": {
+          "minimum": 0,
+          "title": "Wins",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ally_champions",
+        "enemy_champions",
+        "games",
+        "wins",
+        "prior_weight_m",
+        "shrunk_win_rate",
+        "wilson_95",
+        "sparse_support",
+        "lane_delta_15m_avg",
+        "lane_delta_15m_n",
+        "sample_matches"
+      ],
+      "title": "KbMatchupEntry",
+      "type": "object"
+    },
+    "KbMatchupSampleMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_comp": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ally Comp",
+          "type": "array"
+        },
+        "ally_side": {
+          "enum": [
+            "BLUE",
+            "RED"
+          ],
+          "title": "Ally Side",
+          "type": "string"
+        },
+        "blue_team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Blue Team"
+        },
+        "enemy_comp": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Enemy Comp",
+          "type": "array"
+        },
+        "game_date_utc": {
+          "title": "Game Date Utc",
+          "type": "string"
+        },
+        "lane_delta_15m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lane Delta 15M"
+        },
+        "league": {
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "League",
+          "type": "string"
+        },
+        "match_id": {
+          "title": "Match Id",
+          "type": "string"
+        },
+        "patch_id": {
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "red_team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Red Team"
+        },
+        "win": {
+          "title": "Win",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "match_id",
+        "league",
+        "patch_id",
+        "game_date_utc",
+        "blue_team",
+        "red_team",
+        "ally_side",
+        "win",
+        "lane_delta_15m",
+        "ally_comp",
+        "enemy_comp"
+      ],
+      "title": "KbMatchupSampleMatch",
+      "type": "object"
+    },
+    "KbMatchupSoloqReference": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "const": "SOLOQ_EARLY_SIGNAL",
+          "default": "SOLOQ_EARLY_SIGNAL",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "source_cohort": {
+          "const": "PRO_PLAYER_SOLOQ",
+          "default": "PRO_PLAYER_SOLOQ",
+          "title": "Source Cohort",
+          "type": "string"
+        },
+        "top_items": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Top Items",
+          "type": "array"
+        },
+        "top_runes": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Top Runes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "champion_id",
+        "games",
+        "top_items",
+        "top_runes"
+      ],
+      "title": "KbMatchupSoloqReference",
+      "type": "object"
+    },
+    "KbMatchupsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "admitted_leagues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Admitted Leagues",
+          "type": "array"
+        },
+        "cohort_exclusion_policy": {
+          "const": "TIER1_MAJOR_ONLY",
+          "title": "Cohort Exclusion Policy",
+          "type": "string"
+        },
+        "configured": {
+          "title": "Configured",
+          "type": "boolean"
+        },
+        "detail_availability": {
+          "$ref": "#/$defs/KbMatchupDetailAvailability"
+        },
+        "evidence_basis": {
+          "const": "DESCRIPTIVE_PRO_COHORT",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "excluded_scope": {
+          "const": "NON_TIER1_AND_ACADEMY_EXCLUDED",
+          "title": "Excluded Scope",
+          "type": "string"
+        },
+        "horizon": {
+          "$ref": "#/$defs/KbHorizon"
+        },
+        "lane": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT",
+            "BOT_2V2",
+            "MID_JGL_2V2"
+          ],
+          "title": "Lane",
+          "type": "string"
+        },
+        "league_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "League Counts",
+          "type": "object"
+        },
+        "license_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "License Tags",
+          "type": "array"
+        },
+        "matchups": {
+          "items": {
+            "$ref": "#/$defs/KbMatchupEntry"
+          },
+          "title": "Matchups",
+          "type": "array"
+        },
+        "mode": {
+          "enum": [
+            "1v1",
+            "2v2"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "quarantine_summary": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Quarantine Summary",
+          "type": "object"
+        },
+        "selected_cohort": {
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "Selected Cohort",
+          "type": "string"
+        },
+        "source_cohort": {
+          "const": "PRO_STAGE",
+          "default": "PRO_STAGE",
+          "title": "Source Cohort",
+          "type": "string"
+        },
+        "sqlite_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sqlite Sha256"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "total_matches": {
+          "minimum": 0,
+          "title": "Total Matches",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cohort_exclusion_policy",
+        "admitted_leagues",
+        "selected_cohort",
+        "excluded_scope",
+        "license_tags",
+        "evidence_basis",
+        "league_counts",
+        "quarantine_summary",
+        "total_matches",
+        "sqlite_sha256",
+        "synthetic",
+        "configured",
+        "horizon",
+        "mode",
+        "lane",
+        "detail_availability",
+        "matchups"
+      ],
+      "title": "KbMatchupsResponse",
       "type": "object"
     },
     "KbRelation": {
@@ -8562,6 +9041,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/PatchRegimeRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "discarded_games": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DiscardedGamesSummary"
             },
             {
               "type": "null"
@@ -14234,6 +14724,182 @@
       "title": "ScoutingTeamsResponse",
       "type": "object"
     },
+    "ScrimCsvImportRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_team_name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Ally Team Name",
+          "type": "string"
+        },
+        "column_mapping": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Column Mapping"
+        },
+        "csv_text": {
+          "maxLength": 524288,
+          "minLength": 1,
+          "title": "Csv Text",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 2000,
+          "pattern": "^[^\\x00]*$",
+          "title": "Note",
+          "type": "string"
+        },
+        "opponent_label": {
+          "default": "",
+          "maxLength": 160,
+          "pattern": "^[^\\x00]*$",
+          "title": "Opponent Label",
+          "type": "string"
+        },
+        "preview_only": {
+          "default": false,
+          "title": "Preview Only",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "csv_text",
+        "ally_team_name"
+      ],
+      "title": "ScrimCsvImportRequest",
+      "type": "object"
+    },
+    "ScrimCsvImportResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "detected_headers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Detected Headers",
+          "type": "array"
+        },
+        "duplicate_count": {
+          "minimum": 0,
+          "title": "Duplicate Count",
+          "type": "integer"
+        },
+        "imported_count": {
+          "minimum": 0,
+          "title": "Imported Count",
+          "type": "integer"
+        },
+        "imported_scrims": {
+          "items": {
+            "$ref": "#/$defs/ScrimMetadata"
+          },
+          "title": "Imported Scrims",
+          "type": "array"
+        },
+        "live_scrim_telemetry_status": {
+          "const": "SCRIM_FEED_NOT_PROVISIONED",
+          "title": "Live Scrim Telemetry Status",
+          "type": "string"
+        },
+        "preview_only": {
+          "title": "Preview Only",
+          "type": "boolean"
+        },
+        "quarantined_count": {
+          "minimum": 0,
+          "title": "Quarantined Count",
+          "type": "integer"
+        },
+        "quarantined_rows": {
+          "items": {
+            "$ref": "#/$defs/ScrimCsvQuarantineRow"
+          },
+          "title": "Quarantined Rows",
+          "type": "array"
+        },
+        "resolved_mapping": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Resolved Mapping",
+          "type": "object"
+        },
+        "source_cohort": {
+          "const": "PRIVATE_CLUB_SCRIM",
+          "title": "Source Cohort",
+          "type": "string"
+        },
+        "total_games_seen": {
+          "minimum": 0,
+          "title": "Total Games Seen",
+          "type": "integer"
+        },
+        "visibility": {
+          "const": "TEAM_PRIVATE",
+          "title": "Visibility",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_cohort",
+        "visibility",
+        "live_scrim_telemetry_status",
+        "preview_only",
+        "detected_headers",
+        "resolved_mapping",
+        "total_games_seen",
+        "imported_count",
+        "duplicate_count",
+        "quarantined_count",
+        "quarantined_rows",
+        "imported_scrims"
+      ],
+      "title": "ScrimCsvImportResponse",
+      "type": "object"
+    },
+    "ScrimCsvQuarantineRow": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "row_no": {
+          "minimum": 1,
+          "title": "Row No",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "row_no",
+        "game_id",
+        "field",
+        "reason"
+      ],
+      "title": "ScrimCsvQuarantineRow",
+      "type": "object"
+    },
     "ScrimDeleteResponse": {
       "additionalProperties": false,
       "properties": {
@@ -14326,7 +14992,8 @@
           "enum": [
             "ROFL_HEADER",
             "LCU_JSON",
-            "GRID_SCRIM"
+            "GRID_SCRIM",
+            "ORACLES_ELIXIR_CSV"
           ],
           "title": "Source Format",
           "type": "string"
@@ -14367,6 +15034,12 @@
             }
           ],
           "title": "Owner Team Id"
+        },
+        "pick_order_eligible_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Pick Order Eligible Count",
+          "type": "integer"
         },
         "scrims": {
           "items": {
@@ -14424,6 +15097,23 @@
         "author_display_name": {
           "title": "Author Display Name",
           "type": "string"
+        },
+        "draft_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draft Id"
+        },
+        "draft_order_known": {
+          "default": false,
+          "title": "Draft Order Known",
+          "type": "boolean"
         },
         "duration_s": {
           "anyOf": [
@@ -14504,7 +15194,8 @@
           "enum": [
             "ROFL_HEADER",
             "LCU_JSON",
-            "GRID_SCRIM"
+            "GRID_SCRIM",
+            "ORACLES_ELIXIR_CSV"
           ],
           "title": "Source Format",
           "type": "string"
@@ -16880,10 +17571,19 @@
       "$ref": "#/$defs/KbChampionRelationsResponse"
     },
     {
+      "$ref": "#/$defs/KbMatchupsResponse"
+    },
+    {
       "$ref": "#/$defs/SoloqSignalsResponse"
     },
     {
       "$ref": "#/$defs/ScrimImportRequest"
+    },
+    {
+      "$ref": "#/$defs/ScrimCsvImportRequest"
+    },
+    {
+      "$ref": "#/$defs/ScrimCsvImportResponse"
     },
     {
       "$ref": "#/$defs/ScrimListResponse"
@@ -16893,6 +17593,9 @@
     },
     {
       "$ref": "#/$defs/ScrimDeleteResponse"
+    },
+    {
+      "$ref": "#/$defs/DiscardedGamesSummary"
     },
     {
       "$ref": "#/$defs/OpsHealthResponse"

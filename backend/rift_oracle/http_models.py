@@ -20,10 +20,15 @@ from .draft_range_models import DraftRangeResponse
 from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
 from .research_lab_models import ResearchRunsResponse
 from .roster_rules import ROLES, PlayerId, Readiness, RosterPlayer, RosterView
-from .scrim_models import ScrimImportRequest, ScrimListResponse, ScrimMetadata, ScrimDeleteResponse
+from .scrim_models import (
+    ScrimCsvImportRequest, ScrimCsvImportResponse, ScrimDeleteResponse,
+    ScrimImportRequest, ScrimListResponse, ScrimMetadata,
+)
 from .soloq_models import SoloqSignalsResponse
-from .kb_models import KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse
-from .ops_models import OpsHealthResponse, PatchRegimesResponse
+from .kb_models import (
+    KbChampionRelationsResponse, KbChampionsResponse, KbMatchupsResponse, KbStatusResponse,
+)
+from .ops_models import DiscardedGamesSummary, OpsHealthResponse, PatchRegimesResponse
 from .playbook_models import (
     BlueprintListResponse, BlueprintVersion, CreateBlueprintRequest, EmailLoginRequest,
     EmailRegisterRequest, ForkBlueprintRequest, OidcStartResponse, PlaybookBlueprintView,
@@ -683,7 +688,8 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     AgentAskRequest, AgentAnswerResponse,
     DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
     RosterComfortOverrides, RosterComfortOverrideView,
-    KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse,
-    SoloqSignalsResponse, ScrimImportRequest, ScrimListResponse, ScrimMetadata, ScrimDeleteResponse,
-    OpsHealthResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
+    KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse, KbMatchupsResponse,
+    SoloqSignalsResponse, ScrimImportRequest, ScrimCsvImportRequest, ScrimCsvImportResponse,
+    ScrimListResponse, ScrimMetadata, ScrimDeleteResponse,
+    DiscardedGamesSummary, OpsHealthResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
 )}

@@ -240,8 +240,15 @@ class PatchRegimesResponse(Contract):
     serving_admission: Literal["MODEL_NOT_ADMITTED"] = "MODEL_NOT_ADMITTED"
 
 
+class DiscardedGamesSummary(Contract):
+    pending_retry: NonNegativeInt = 0
+    exhausted: NonNegativeInt = 0
+    recovered: NonNegativeInt = 0
+
+
 class OpsHealthResponse(Contract):
     active_regime: PatchRegimeRecord | None = None
+    discarded_games: DiscardedGamesSummary | None = None
     schema_version: Literal["1.0"] = "1.0"
     status: Literal["HEALTHY", "DEGRADED", "UNCONFIGURED"]
     mode: Literal["SYNTHETIC", "CONFIGURED", "UNCONFIGURED"]
