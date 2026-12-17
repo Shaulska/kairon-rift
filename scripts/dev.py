@@ -33,7 +33,13 @@ def main() -> None:
     parser.add_argument("--source-root", type=Path, default=None, help="Optional path to a pinned local GRID starter archive directory for Stage 5 plan monitoring (defaults to SYNTHETIC_FIXTURE).")
     parser.add_argument("--ops-state-dir", type=Path, default=None, help="Optional directory containing Stage 7 ops_state.sqlite for /v1/ops/health (or set RIFT_OPS_STATE_DIR).")
     parser.add_argument("--shared-auth-config", type=Path, default=None, help="Optional path to JSON config enabling opt-in SHARED_STAFF authentication and team isolation.")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind address (defaults to 127.0.0.1; non-loopback requires --shared-auth-config or RIFT_SHARED_AUTH_JSON).")
+    parser.add_argument(
+        "--mode",
+        choices=("local", "hosted"),
+        default=os.environ.get("RIFT_MODE", "local").strip().lower() or "local",
+        help="Runtime mode: local (default LOCAL_LOOPBACK) or hosted (opt-in multi-tenant HOSTED_TEAM).",
+    )
+    parser.add_argument("--host", default="127.0.0.1", help="Bind address (defaults to 127.0.0.1; non-loopback requires --shared-auth-config, RIFT_SHARED_AUTH_JSON, or --mode hosted).")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
@@ -67,8 +73,11 @@ def main() -> None:
         except ValueError as exc:
             parser.error(f"{SHARED_AUTH_ENV} invalid: {exc}")
 
-    if staff_auth is None and args.host not in ("127.0.0.1", "localhost", "::1"):
-        parser.error("Non-loopback --host requires --shared-auth-config or RIFT_SHARED_AUTH_JSON.")
+    if args.mode == "hosted" and staff_auth is not None:
+        parser.error("--mode hosted cannot be combined with --shared-auth-config or RIFT_SHARED_AUTH_JSON.")
+
+    if args.mode != "hosted" and staff_auth is None and args.host not in ("127.0.0.1", "localhost", "::1"):
+        parser.error("Non-loopback --host requires --shared-auth-config, RIFT_SHARED_AUTH_JSON, or --mode hosted.")
 
     delayed_series = None
     if args.grid_series_id is not None:
@@ -132,6 +141,31 @@ def main() -> None:
             source = ROOT.parent / "stl-hackathon-2026-grid-starter"
             historical = load_episode(source, window=args.stage01_window)
             scorer = Stage01Scorer(source / "kairon-stage01-v016/kr-grid-01-v1/m01-integration.json")
+        if args.mode == "hosted":
+            from rift_oracle.hosted import create_hosted_app
+            from rift_oracle.hosted_store import HostedSettings
+            try:
+                hosted_cfg = HostedSettings.from_env()
+            except (RuntimeError, ValueError) as exc:
+                parser.error(f"Hosted mode configuration invalid: {exc}")
+            app = create_hosted_app(
+                hosted_cfg,
+                serve_static_dir=None if args.api_only else distribution,
+                scenario=scenario,
+                unavailable_reason=reason,
+                delayed_series=delayed_series,
+                replay_observer=ReplayObserver(historical),
+                stage01_scorer=scorer,
+                kb_db_path=args.kb_db,
+                scouting_db_path=scouting_db_path,
+                m02_frozen_dir=m02_frozen_dir,
+                monitor_source_root=monitor_source_root,
+                ops_state_dir=ops_state_dir,
+            )
+            print(f"Kairon Rift hosted mode ({hosted_cfg.environment}): origin {hosted_cfg.origin} on {args.host}:{args.port}", flush=True)
+            print("Multi-tenant HOSTED_TEAM mode active. Run offline migrate and provision-team before serving traffic.", flush=True)
+            uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+            return
         if not database_url:
             database = stack.enter_context(LocalPostgres(args.data_dir))
             database_url = database.get_uri()

@@ -112,6 +112,7 @@ _COMMAND_BYTES = 131072
 _CSV_IMPORT_BYTES = 589824
 _PUBLIC_AUTH_PATHS = frozenset({
     "/v1/auth/me", "/v1/auth/session", "/v1/auth/logout", "/v1/auth/register", "/v1/auth/login",
+    "/v1/auth/accept", "/v1/auth/reset", "/v1/auth/recover",
     "/v1/auth/oidc/google/start", "/v1/auth/oidc/google/callback",
 })
 
@@ -238,7 +239,8 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        store.initialize()
+        if authenticator.mode != "HOSTED_TEAM":
+            store.initialize()
         if isinstance(authenticator, AccountsAuthenticator):
             authenticator.initialize()
         poller = asyncio.create_task(series_observer.poll()) if series_observer.configured else None
@@ -313,10 +315,14 @@ def create_app(
 
     @app.post("/v1/auth/login", response_model=AuthStatusResponse)
     def login(body: EmailLoginRequest, request: Request, response: Response):
+        if authenticator.mode == "HOSTED_TEAM":
+            return authenticator.login_route(body, request, response)
         return sign_in(request, response, accounts().email_session(request, body))
 
     @app.post("/v1/auth/team-switch", response_model=AuthStatusResponse)
     def team_switch(body: TeamSwitchRequest, request: Request, response: Response):
+        if authenticator.mode == "HOSTED_TEAM":
+            return authenticator.team_switch_route(body, request, response)
         principal = accounts().switch(authenticator.require_principal(request), body.team_id)
         return sign_in(request, response, principal)
 
@@ -343,6 +349,8 @@ def create_app(
 
     @app.post("/v1/auth/logout", response_model=AuthStatusResponse)
     def auth_logout(request: Request, response: Response):
+        if authenticator.mode == "HOSTED_TEAM":
+            return authenticator.logout_route(request, response)
         if isinstance(authenticator, AccountsAuthenticator):
             clear_oidc_state(request, response)
         response.delete_cookie(
@@ -649,12 +657,26 @@ def create_app(
                         "UNAUTHENTICATED",
                         "Authentication is required to access this shared workspace.",
                         401,
-                        "Sign in again." if authenticator.mode == "ACCOUNTS_OIDC_EMAIL"
+                        "Sign in again." if authenticator.mode in ("ACCOUNTS_OIDC_EMAIL", "HOSTED_TEAM")
                         else "Sign in with your authorized staff token or send an Authorization: Bearer header.",
                     ),
                     cors_origin,
                 )
             request.state.staff_principal = principal
+            if (
+                authenticator.mode == "HOSTED_TEAM"
+                and principal.role is None
+                and not path.startswith(("/v1/auth/", "/v1/team/"))
+            ):
+                return _with_cors(
+                    error_response(
+                        "FORBIDDEN_ROLE",
+                        "Membership administration accounts without a coaching role cannot access coaching workspace routes.",
+                        403,
+                        "Assign a COACH, ANALYST, or VIEWER role to access coaching workspaces.",
+                    ),
+                    cors_origin,
+                )
             # A session cookie is shared across tabs. A stale editor must not publish to
             # a different team or create drafts under a different signed-in user.
             if (path + "/").startswith(("/v1/playbooks/", "/v1/draft-forge/", "/v1/scrims/")) and (
@@ -710,8 +732,16 @@ def create_app(
 
     @app.exception_handler(DomainError)
     async def handle_domain(request: Request, exc: DomainError):
-        response = error_response(exc.code, exc.message, exc.status, exc.recovery_hint)
-        if exc.code == "RATE_LIMITED":
+        code, message, status, hint = exc.code, exc.message, exc.status, exc.recovery_hint
+        if authenticator.mode == "HOSTED_TEAM" and code == "FORBIDDEN_TEAM":
+            code, message, status, hint = (
+                "NOT_FOUND",
+                "Requested resource does not exist.",
+                404,
+                "Verify the resource identifier within your authorized team.",
+            )
+        response = error_response(code, message, status, hint)
+        if code == "RATE_LIMITED":
             response.headers["Retry-After"] = "60"
         return response
 

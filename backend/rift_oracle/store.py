@@ -248,6 +248,8 @@ class Store:
                 actor_id=principal.actor_id,
             )
             if previous is not None:
+                if previous == {"deleted": True}:
+                    raise DomainError("NOT_FOUND", "Workspace was deleted and cannot be replayed.", 404)
                 return previous
             workspace_id = "ws-" + uuid4().hex
             if body.get("origin") == "MANUAL":
@@ -375,6 +377,8 @@ class Store:
                 actor_id=principal.actor_id,
             )
             if previous is not None:
+                if previous == {"deleted": True}:
+                    raise DomainError("NOT_FOUND", "Workspace was deleted and cannot be replayed.", 404)
                 return previous
             row = connection.execute(
                 "SELECT state, owner_team_id FROM rift_workspaces WHERE workspace_id=%s FOR UPDATE",
