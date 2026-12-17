@@ -187,9 +187,9 @@ try {
   const lockBtn = page.getByRole('button', { name: 'Lock draft' });
   await lockBtn.waitFor({ state: 'visible', timeout: 25000 });
   await lockBtn.click();
-  const activateBtn = page.getByRole('button', { name: 'Activate plan' });
-  await activateBtn.waitFor({ state: 'visible', timeout: 15000 });
-  await activateBtn.click();
+  const confirmActivateBtn = page.getByRole('button', { name: 'Confirm & Activate Plan', exact: true });
+  await confirmActivateBtn.waitFor({ state: 'visible', timeout: 15000 });
+  await confirmActivateBtn.click();
   await page.getByTestId('agent-chip-river-window').waitFor({ state: 'visible', timeout: 15000 });
   // Default perspective is TEAM (PA37 redacted)
   assert.equal(await page.locator('#strategic-agent-perspective').inputValue(), 'TEAM');

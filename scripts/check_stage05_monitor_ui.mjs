@@ -196,9 +196,9 @@ try {
   await lockBtn.waitFor({ state: 'visible', timeout: 25000 });
   await lockBtn.click();
 
-  const activateBtn = coachPage.getByRole('button', { name: 'Activate plan' });
-  await activateBtn.waitFor({ state: 'visible', timeout: 15000 });
-  await activateBtn.click();
+  const confirmActivateBtn = coachPage.getByRole('button', { name: 'Confirm & Activate Plan', exact: true });
+  await confirmActivateBtn.waitFor({ state: 'visible', timeout: 15000 });
+  await confirmActivateBtn.click();
 
   // 2. Replay view: advance replay cursor to 10:00 (600 s) so 09:00–10:00 is within AS_KNOWN_THEN, then inspect Plan Monitor.
   await coachPage.getByTestId('plan-monitor-panel').waitFor({ state: 'visible', timeout: 15000 });
@@ -372,13 +372,14 @@ try {
   assert.ok(bannerText.includes('CARRIED FROM MAP 1 REVIEW'), 'Expected Map 1 review carryover banner');
   assert.ok(bannerText.includes('Coach activated'), 'Expected Coach activated pill on Map 2 banner');
 
-  await analystPage.getByRole('button', { name: 'Draft workspace' }).click();
+  await analystPage.getByRole('button', { name: '1. Draft', exact: true }).click();
   await analystPage.getByTestId('carried-adaptation-banner').waitFor({ state: 'visible', timeout: 15000 });
 
   // A carried objective without adequate telemetry remains manually verified.
   await coachPage.getByRole('button', { name: 'Fill legal fixture draft' }).click();
   await lockBtn.click();
-  await activateBtn.click();
+  await confirmActivateBtn.waitFor({ state: 'visible', timeout: 15000 });
+  await confirmActivateBtn.click();
   await coachPage.getByRole('button', { name: 'Seek to 09:00' }).click();
   const manual = coachPage.getByTestId('manual-verification');
   await manual.waitFor({ state: 'visible', timeout: 10000 });

@@ -252,11 +252,12 @@ try {
   await pageCoachA.getByRole('button', { name: 'Fill legal fixture draft' }).click();
   await pageCoachA.getByRole('button', { name: 'Lock draft' }).waitFor({ state: 'visible', timeout: 25000 });
   await pageCoachA.getByRole('button', { name: 'Lock draft' }).click();
-  await pageCoachA.getByRole('button', { name: 'Activate plan' }).waitFor({ state: 'visible', timeout: 15000 });
+  await pageCoachA.getByRole('button', { name: 'Review full plan first', exact: true }).click();
+  await pageCoachA.getByRole('button', { name: 'Activate plan', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
 
   // Analyst navigates to Strategy plan -> live sync updates snapshot, Activate plan is disabled + 403 FORBIDDEN_ROLE via direct API.
-  await pageAnalystA.getByRole('button', { name: 'Strategy plan' }).click();
-  const analystActivateBtn = pageAnalystA.getByRole('button', { name: 'Activate plan' });
+  await pageAnalystA.getByRole('button', { name: '2. Active Plan', exact: true }).click();
+  const analystActivateBtn = pageAnalystA.getByRole('button', { name: 'Activate plan', exact: true });
   await analystActivateBtn.waitFor({ state: 'visible', timeout: 10000 });
   assert.equal(await analystActivateBtn.isDisabled(), true, 'Analyst Activate plan must be disabled');
 
@@ -284,7 +285,7 @@ try {
   checks.push({ name: 'analyst_plan_activation_blocked_ui_and_api', status: 'PASS' });
 
   // Coach activates plan -> Analyst live-syncs to "Coach activated" WITHOUT page reload!
-  await pageCoachA.getByRole('button', { name: 'Activate plan' }).click();
+  await pageCoachA.getByRole('button', { name: 'Activate plan', exact: true }).click();
   await pageCoachA.getByRole('heading', { name: 'Map replay' }).waitFor({ timeout: 10000 });
   await pageAnalystA.getByText('Coach activated').waitFor({ timeout: 10000 });
   checks.push({ name: 'multi_client_live_sync_without_reload', status: 'PASS' });
@@ -299,7 +300,7 @@ try {
   checks.push({ name: 'offline_online_reconnect_recovery', status: 'PASS' });
 
   // Stale-write 409 conflict recovery on Coach A (fresh workspace so draft is open).
-  await pageCoachA.getByRole('button', { name: 'Choose rehearsal' }).click();
+  await pageCoachA.getByRole('button', { name: 'New / Switch series', exact: true }).click();
   await pageCoachA.getByRole('button', { name: 'Create synthetic series' }).click();
   await pageCoachA.waitForFunction(
     (oldId) => {

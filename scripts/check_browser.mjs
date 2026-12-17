@@ -216,6 +216,7 @@ try {
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
   assert.equal((await snapshot()).draft.actions.length, 20);
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Review full plan first', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Activate plan', exact: true })).toBeVisible();
   assert.equal((await snapshot()).plan.lifecycle, 'PROPOSED');
   assert.equal((await snapshot()).context.plan_id, null);
@@ -286,6 +287,7 @@ try {
   await page.getByRole('button', { name: 'Fill legal fixture draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Review full plan first', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Activate plan', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Activate plan', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Seek to 09:00', exact: true })).toBeVisible();
@@ -331,6 +333,7 @@ try {
     const replay = await playback.newPage();
     replay.on('pageerror', err => scriptErrors.push(err.message));
     await replay.goto(base);
+    await replay.getByRole('button', { name: 'Lab & Verification', exact: true }).click();
     await replay.getByRole('link', { name: 'Timed replay', exact: true }).click();
     const open = replay.getByRole('button', { name: 'Open replay', exact: true });
     const source = replay.getByLabel('Replay source', { exact: true });
@@ -450,6 +453,7 @@ try {
       await route.continue();
     });
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('button', { name: 'Lab & Verification', exact: true }).click();
     await page.getByRole('link', { name: 'Source-backed review' }).click();
     await page.getByRole('button', { name: 'Open local retrospective' }).click();
     if (sourceCoaching) {

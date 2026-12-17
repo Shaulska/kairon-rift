@@ -21,6 +21,7 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
       return response.json();
     }
 
+    await page.getByRole('button', { name: 'Meta & Intel', exact: true }).click();
     await page.getByRole('button', { name: 'Opponent scouting', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Opponent scouting' });
     await expect(panel).toBeVisible();
@@ -118,6 +119,7 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
 
     // Reload page and confirm persistence, then test mobile 360px & 200%-zoom 720px layout + keyboard focus.
     await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Meta & Intel', exact: true }).click();
     await page.getByRole('button', { name: 'Opponent scouting', exact: true }).click();
     await expect(panel.getByRole('region', { name: 'Attached scouting findings' })).toBeVisible();
 

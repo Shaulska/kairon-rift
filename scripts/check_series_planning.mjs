@@ -35,7 +35,7 @@ async function checkCreateRecovery(browser, base, expect, checks) {
     assert.equal(await page.evaluate(() => localStorage.getItem('rift-oracle.workspace.v1')), ids[0]);
     assert.equal(bodies[0], bodies[1]);
     assert.equal(ids[0], ids[1]);
-    await page.getByRole('button', { name: 'Choose rehearsal' }).click();
+    await page.getByRole('button', { name: 'New / Switch series', exact: true }).click();
     await page.getByLabel('Rehearsal scenario').selectOption('rehearsal-bo5-b');
     await page.getByRole('button', { name: 'Create synthetic series' }).click();
     await expect(page.getByRole('region', { name: 'Confirmed draft' })).toBeVisible();
@@ -155,10 +155,10 @@ async function checkFirstSelection({ browser, base, expect, artifacts, checks })
         await expect(page.getByRole('button', { name: 'Fill legal fixture draft' })).toBeDisabled();
         await expect(page.getByRole('button', { name: 'Confirm action' })).toBeDisabled();
         await expect(page.getByRole('region', { name: 'Champion pool' })).toContainText('64 available');
-        await page.getByRole('button', { name: 'Strategy plan' }).click();
+        await page.getByRole('button', { name: '2. Active Plan', exact: true }).click();
         await expect(page.getByRole('region', { name: 'Coach plan' })).toContainText('Draft priority unknown');
         await expect(page.getByRole('button', { name: 'Compare legal branches' })).toHaveCount(0);
-        await page.getByRole('button', { name: 'Choose rehearsal' }).click();
+        await page.getByRole('button', { name: 'New / Switch series', exact: true }).click();
         const unknownSide = 'rehearsal-first-selection-unknown-side';
         await expect(scenario.locator(`option[value="${unknownSide}"]`)).toHaveCount(1);
         await scenario.selectOption(unknownSide);
@@ -179,6 +179,7 @@ async function checkFirstSelection({ browser, base, expect, artifacts, checks })
       await board.screenshot({ path: path.join(artifacts, 'first-selection-desktop.png') });
       await page.getByRole('button', { name: 'Fill legal fixture draft' }).click();
       await page.getByRole('button', { name: 'Lock draft' }).click();
+      await page.getByRole('button', { name: 'Review full plan first', exact: true }).click();
       await page.getByRole('button', { name: 'Activate plan', exact: true }).click();
       await page.getByRole('button', { name: 'Seek to 20:01' }).click();
       await page.getByRole('button', { name: 'Confirm result & review' }).click();
@@ -320,7 +321,7 @@ export async function checkSeriesPlanning({ browser, base, expect, artifacts, ch
         if (selectPrimary) {
           await page.getByRole('button', { name: 'Seek to 20:00' }).click();
           await expect(page.locator('.replay-clock strong')).toHaveText('20:00');
-          for (const view of ['Draft workspace', 'Strategy plan', 'Series review', 'Map replay']) {
+          for (const view of ['1. Draft', '2. Active Plan', '4. Review & Carry', '3. Monitor & Replay']) {
             await page.getByRole('button', { name: view, exact: true }).click();
             await expect(page.getByText(/wins map 1/i)).toHaveCount(0);
             await expect(page.getByRole('button', { name: 'Confirm result & review' })).toHaveCount(0);
@@ -366,7 +367,7 @@ export async function checkSeriesPlanning({ browser, base, expect, artifacts, ch
           if (selectPrimary) {
             assert.equal(next.plan.lifecycle, 'PROPOSED');
             assert.equal(next.active_series_plan.plan_version, confirmed.plan.plan_version);
-            await page.getByRole('button', { name: 'Series review' }).click();
+            await page.getByRole('button', { name: '4. Review & Carry', exact: true }).click();
             await page.getByLabel('Map to review').selectOption(confirmed.review.map_id);
             const saved = page.getByRole('region', { name: 'Saved map reviews' });
             await expect(saved).toContainText('Aurora won map 1');

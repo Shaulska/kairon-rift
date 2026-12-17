@@ -91,6 +91,7 @@ async function exercise(accounts) {
       await fill('Email','solo@example.org');
       await fill('Password',password);
       await button('Create account').click();
+      await button('Draft & Playbooks').click();
       await button('Playbook').click();
       await expect(button('New blueprint')).toBeEnabled();
       await expect(page.getByTestId('staff-identity')).toContainText('Personal only');
@@ -102,8 +103,9 @@ async function exercise(accounts) {
     const workspaceUrl = page.url();
     await page.setViewportSize({ width:720, height:900 });
     await button('Workspace').click();
-    await button('Playbook').press('Enter');
+    await button('Draft & Playbooks').press('Enter');
     await expect(page.locator('#main-content')).toBeFocused();
+    await button('Playbook').press('Enter');
     await expect(button('New blueprint')).toBeEnabled();
     await button('New blueprint').focus();
     await page.keyboard.press('Enter');
@@ -133,6 +135,7 @@ async function exercise(accounts) {
       await button('Sign out').click();
       await login('coach');
       await expect(page.getByRole('heading', { name:'Draft workspace', exact:true })).toBeVisible();
+      await button('Draft & Playbooks').click();
       await button('Playbook').click();
       await expect(page.getByText('No blueprints in this space yet.')).toBeVisible();
       await button('Team Playbook').click();
@@ -152,6 +155,7 @@ async function exercise(accounts) {
     await expect(page.getByRole('region', {name:'Legal draft branches'})).toBeVisible();
     assert.equal(page.url(), workspaceUrl);
     if (await button('Workspace').isVisible()) await button('Workspace').click();
+    await button('Draft & Playbooks').click();
     await button('Playbook').click();
     await button('Team Playbook').click();
     await expect(button('Edit')).toBeVisible();
@@ -164,6 +168,7 @@ async function exercise(accounts) {
       await page.getByLabel('Active team').selectOption('beta');
       await expect(page.getByTestId('staff-identity')).toContainText('beta');
       await expect(page).toHaveURL(base+'/');
+      await button('Draft & Playbooks').click();
       await button('Playbook').click();
       await button('Team Playbook').click();
       await expect(page.getByText('No blueprints in this space yet.')).toBeVisible();

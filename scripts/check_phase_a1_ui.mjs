@@ -57,13 +57,30 @@ try {
   await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
   const button = name => page.getByRole('button', { name, exact: true });
   const dialog = page.getByRole('dialog');
+  const navTarget = {
+    'Research lab': ['Lab & Verification', 'Research lab'],
+    'Meta & patches': ['Meta & Intel', 'Meta & patches'],
+    'Opponent scouting': ['Meta & Intel', 'Opponent scouting'],
+    'Pro SoloQ & Scrims': ['Meta & Intel', 'Pro SoloQ & Scrims'],
+    'Draft Forge': ['Draft & Playbooks', 'Draft Forge'],
+    'Playbook': ['Draft & Playbooks', 'Playbook'],
+    'Draft workspace': ['Match Series', '1. Draft'],
+    'Strategy plan': ['Match Series', '2. Active Plan'],
+    'Map replay': ['Match Series', '3. Monitor & Replay'],
+    'Series review': ['Match Series', '4. Review & Carry'],
+  };
   async function navigate(name) {
-    if (await button('Workspace').isVisible()) await button('Workspace').click();
-    await button(name).focus();
+    const [contourName, tabName] = navTarget[name] ?? [null, name];
+    if (contourName) {
+      if (await button('Workspace').isVisible()) await button('Workspace').click();
+      await button(contourName).click();
+    }
+    const target = button(tabName);
+    await target.focus();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Shift+Tab');
-    await expect(button(name)).toBeFocused();
-    assert.ok(await button(name).evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
+    await expect(target).toBeFocused();
+    assert.ok(await target.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   }

@@ -90,13 +90,26 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
   const button = name => page.getByRole('button', { name, exact: true });
+  const navTarget = {
+    'Research lab': ['Lab & Verification', 'Research lab'],
+    'Meta & patches': ['Meta & Intel', 'Meta & patches'],
+    'Opponent scouting': ['Meta & Intel', 'Opponent scouting'],
+    'Draft workspace': ['Match Series', '1. Draft'],
+    'Strategy plan': ['Match Series', '2. Active Plan'],
+    'Series review': ['Match Series', '4. Review & Carry'],
+  };
   async function navigate(name) {
-    if (await button('Workspace').isVisible()) await button('Workspace').click();
-    await button(name).focus();
+    const [contourName, tabName] = navTarget[name] ?? [null, name];
+    if (contourName) {
+      if (await button('Workspace').isVisible()) await button('Workspace').click();
+      await button(contourName).click();
+    }
+    const target = button(tabName);
+    await target.focus();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Shift+Tab');
-    await expect(button(name)).toBeFocused();
-    assert.ok(await button(name).evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
+    await expect(target).toBeFocused();
+    assert.ok(await target.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   }
@@ -250,7 +263,7 @@ try {
     }
   }
   await navigate('Draft workspace');
-  for (const name of ['Fill legal fixture draft', 'Lock draft', 'Activate plan', 'Seek to 20:01',
+  for (const name of ['Fill legal fixture draft', 'Lock draft', 'Review full plan first', 'Activate plan', 'Seek to 20:01',
                       'Confirm result & review', 'Prepare map 2']) {
     await button(name).click({ timeout: 20000 });
   }
@@ -305,7 +318,7 @@ try {
   await login();
   await expire('**/v1/research/runs');
   if (await button('Workspace').isVisible()) await button('Workspace').click();
-  await button('Research lab').click();
+  await button('Lab & Verification').click();
   await expect(signIn).toBeVisible();
   assert.deepEqual(errors, []);
   console.log('PASS keyboard, retry, 200% CSS zoom, export and research 401 sign-in');

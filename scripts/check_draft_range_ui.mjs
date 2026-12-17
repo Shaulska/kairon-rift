@@ -130,6 +130,7 @@ export async function checkDraftRangeUi({ browser, base, expect, artifacts, chec
     await expect(panel.getByTestId('dr-flex-strip')).toContainText('Entropy');
 
     await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Review full plan first', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Activate plan', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Activate plan', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Seek to 20:01', exact: true })).toBeVisible();
