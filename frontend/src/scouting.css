@@ -252,9 +252,199 @@
   margin-bottom: var(--ro-space-4);
 }
 
+.scouting-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-panel);
+  background: var(--z0-surface-opaque);
+}
+
+.scouting-subtab {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-control);
+  background: var(--z0-inset);
+  color: var(--ro-text);
+  font: 600 13px/1.2 var(--ro-font-body);
+}
+
+.scouting-subtab.is-active {
+  background: var(--ro-interactive);
+  border-color: var(--ro-interactive);
+  color: var(--ro-on-interactive);
+}
+
+.scouting-tabpanel {
+  display: grid;
+  gap: var(--ro-space-16);
+  min-width: 0;
+}
+
+.scouting-tabpanel[hidden] {
+  display: none;
+}
+
+.scouting-cohorts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ro-space-12);
+}
+
+.scouting-cohort-col {
+  display: grid;
+  align-content: start;
+  gap: var(--ro-space-8);
+  padding: var(--ro-space-12);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--z0-surface-opaque);
+  min-width: 0;
+}
+
+.scouting-cohort-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: var(--ro-type-caption-size);
+  color: var(--ro-text);
+}
+
+.scouting-cohort-list li {
+  padding-top: 4px;
+  border-top: 1px solid var(--border-glass);
+}
+
+.scouting-title-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scouting-early-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ro-space-8);
+  align-items: center;
+}
+
+.scouting-early-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  gap: var(--ro-space-16);
+  align-items: start;
+}
+
+.scouting-early-metrics {
+  display: grid;
+  gap: var(--ro-space-12);
+}
+
+.scouting-map-box {
+  padding: var(--ro-space-12);
+  display: grid;
+  place-items: center;
+}
+
+.scouting-rift-svg {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  display: block;
+}
+
+.scouting-rift-svg .rift-bg {
+  fill: var(--z0-dotgrid-bg);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.scouting-rift-svg .rift-lane {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scouting-rift-svg .rift-river {
+  fill: none;
+  stroke: var(--accent-cyan-soft);
+  stroke-width: 18;
+  stroke-linecap: round;
+}
+
+.scouting-rift-svg .rift-base-blue {
+  fill: #075985;
+  stroke: #7dd3fc;
+  stroke-width: 2;
+}
+
+.scouting-rift-svg .rift-base-red {
+  fill: #991b1b;
+  stroke: #fca5a5;
+  stroke-width: 2;
+}
+
+.scouting-rift-svg .rift-zone {
+  fill: var(--z0-surface-opaque);
+  stroke: var(--accent-cyan);
+  stroke-width: 1.5;
+}
+
+.scouting-rift-svg .rift-label {
+  fill: #f8fafc;
+  font: 700 10px/1 var(--ro-font-mono);
+}
+
+.scouting-rift-svg .rift-zone-title {
+  fill: var(--ro-text);
+  font: 700 9px/1 var(--ro-font-mono);
+}
+
+.scouting-rift-svg .rift-zone-val {
+  fill: var(--ro-text-secondary);
+  font: 600 9px/1 var(--ro-font-mono);
+}
+
+.scouting-rift-svg .rift-caption {
+  fill: var(--ro-text-secondary);
+  font: 600 9px/1 var(--ro-font-mono);
+}
+
+.scouting-slider-box {
+  display: grid;
+  gap: var(--ro-space-12);
+  padding: var(--ro-space-12);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-control);
+  background: var(--z0-surface-opaque);
+}
+
+.scouting-slider-box input[type="range"] {
+  accent-color: var(--ro-interactive);
+  min-height: 32px;
+}
+
+.scouting-phase-callout {
+  display: grid;
+  gap: 4px;
+  padding: var(--ro-space-8) var(--ro-space-12);
+  border-left: 3px solid var(--ro-interactive);
+  background: var(--ro-selected);
+  border-radius: var(--radius-control);
+}
+
 @media (max-width: 960px) {
   .scouting-grid,
-  .scouting-controls {
+  .scouting-controls,
+  .scouting-cohorts-grid,
+  .scouting-early-grid {
     grid-template-columns: 1fr;
   }
   .scouting-attach-form {

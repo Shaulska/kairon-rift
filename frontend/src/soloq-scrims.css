@@ -75,3 +75,89 @@
 .signals :focus-visible { outline: var(--ro-focus-width) solid var(--ro-focus); outline-offset: var(--ro-focus-offset); }
 .signal-row .champ-portrait { width: var(--ro-space-40); flex: none; }
 .signals input::placeholder { color: var(--ro-text-secondary); opacity: 1; }
+
+.signal-dropzone {
+  display: grid;
+  gap: 6px;
+  padding: var(--ro-space-12);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--z0-inset);
+}
+
+.signal-dropzone.is-drag {
+  border-color: var(--ro-interactive);
+  background: var(--ro-selected);
+}
+
+.signal-drop-meta,
+.signal-mono {
+  font: 500 var(--ro-type-caption-size)/1.4 var(--ro-font-mono);
+  color: var(--ro-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.signal-csv-preview {
+  display: grid;
+  gap: var(--ro-space-8);
+  padding: var(--ro-space-12);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--z0-surface-opaque);
+  font-size: var(--ro-type-label-size);
+}
+
+.signal-quarantine-box {
+  display: grid;
+  gap: 4px;
+  padding: var(--ro-space-8);
+  border-radius: var(--ro-radius-badge);
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #d97706;
+  font-size: var(--ro-type-caption-size);
+}
+
+[data-theme="dark"] .signal-quarantine-box {
+  background: #3b2a0c;
+  color: #fde68a;
+  border-color: #785517;
+}
+
+.signal-quarantine-box ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.signal-draft-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--ro-radius-badge);
+  font: 600 11px/1.35 var(--ro-font-mono);
+  border: 1px solid var(--border-strong);
+}
+
+.signal-draft-badge.is-pool-only {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #d97706;
+}
+
+[data-theme="dark"] .signal-draft-badge.is-pool-only {
+  background: #3b2a0c;
+  color: #fde68a;
+  border-color: #785517;
+}
+
+.signal-draft-badge.is-known {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #059669;
+}
+
+[data-theme="dark"] .signal-draft-badge.is-known {
+  background: #064e3b;
+  color: #a7f3d0;
+  border-color: #059669;
+}

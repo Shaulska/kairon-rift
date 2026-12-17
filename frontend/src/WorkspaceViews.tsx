@@ -40,6 +40,9 @@ const ResearchLabPanel = lazy(() =>
 const MetaPatchesPanel = lazy(() =>
   import("./MetaPatchesPanel").then((m) => ({ default: m.MetaPatchesPanel })),
 );
+const MatchupsPanel = lazy(() =>
+  import("./MatchupsPanel").then((m) => ({ default: m.MatchupsPanel })),
+);
 
 const LAZY_FALLBACK = (
   <div className="operation-status" role="status">
@@ -177,6 +180,13 @@ export function WorkspaceViews({
           nameFor={nameFor}
           championFor={championFor}
         />
+      </Suspense>
+    );
+  }
+  if (view === "matchups") {
+    return (
+      <Suspense fallback={LAZY_FALLBACK}>
+        <MatchupsPanel onAuthError={report} />
       </Suspense>
     );
   }

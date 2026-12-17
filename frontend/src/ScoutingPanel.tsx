@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type {
   AttachedScoutingFinding,
   AuthStatusResponse,
@@ -6,12 +8,16 @@ import type {
   ScoutingFindingCandidate,
   ScoutingProfileResponse,
   ScoutingTeamsResponse,
+  ScrimListResponse,
+  SoloqSignalsResponse,
 } from "../../contracts/generated/http";
-import { api, ApiError } from "./api";
+import { api, ApiError, scrimsApi, soloqApi } from "./api";
+import { KaironIcon } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
 import "./scouting.css";
 
 type DecisionEffect = AttachedScoutingFinding["decision_effect"];
+type ScoutingTab = "overview" | "lvl1_wards" | "jungle_clear" | "support_flow";
 
 function pct(value: number | null | undefined): string {
   if (value == null) return "Not observed";
@@ -26,6 +32,12 @@ function interval(bounds: number[] | null | undefined): string {
 function seconds(value: number | null | undefined): string {
   if (value == null) return "Not observed";
   return `${value.toFixed(0)} s`;
+}
+
+function clockMmSs(totalSec: number): string {
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 function num(value: number | null | undefined, digits = 2): string {
@@ -51,6 +63,25 @@ function effectTone(effect: DecisionEffect): "positive" | "warning" | "neutral" 
   return "neutral";
 }
 
+function junglePhaseSummary(sec: number): { label: string; detail: string } {
+  if (sec < 135) {
+    return {
+      label: "01:30–02:15 · Opening camp & leash commitment",
+      detail: "Evaluates starting quadrant commitment before first river vision timers.",
+    };
+  }
+  if (sec < 195) {
+    return {
+      label: "02:15–03:15 · 3-camp gank vs full-clear inflection",
+      detail: "Inspects early lane pressure vs tempo toward the 03:30 Scuttle Crab spawn.",
+    };
+  }
+  return {
+    label: "03:15–04:00 · First Scuttle & river-entry transition",
+    detail: "Links opening clear tempo to first river convergence and 0–10 min Dragon / Void Grubs priority.",
+  };
+}
+
 function RateSummary({ label, rate }: { label: string; rate: RateWithBounds }) {
   return (
     <div className="scouting-metric-box">
@@ -59,12 +90,8 @@ function RateSummary({ label, rate }: { label: string; rate: RateWithBounds }) {
       <span className="scouting-metric-sub">
         {rate.yes}/{rate.known_denominator} known (n={rate.total_denominator}, unk={rate.unknown})
       </span>
-      <span className="scouting-metric-sub">
-        Wilson 95%: {interval(rate.wilson_95)}
-      </span>
-      <span className="scouting-metric-sub">
-        Bounds: {interval(rate.censoring_bounds)}
-      </span>
+      <span className="scouting-metric-sub">Wilson 95%: {interval(rate.wilson_95)}</span>
+      <span className="scouting-metric-sub">Bounds: {interval(rate.censoring_bounds)}</span>
     </div>
   );
 }
@@ -84,12 +111,8 @@ function FindingAttachCard({
   disabled: boolean;
   onAttach: (finding: AttachedScoutingFinding) => void;
 }) {
-  const [effect, setEffect] = useState<DecisionEffect>(
-    attached?.decision_effect ?? "CHALLENGES",
-  );
-  const [assumption, setAssumption] = useState<string>(
-    attached?.target_assumption ?? finding.suggested_assumption,
-  );
+  const [effect, setEffect] = useState<DecisionEffect>(attached?.decision_effect ?? "CHALLENGES");
+  const [assumption, setAssumption] = useState<string>(attached?.target_assumption ?? finding.suggested_assumption);
 
   useEffect(() => {
     setEffect(attached?.decision_effect ?? "CHALLENGES");
@@ -123,7 +146,9 @@ function FindingAttachCard({
       <div className="scouting-card-head">
         <h3>{finding.title}</h3>
         <div className="scouting-badges">
-          <span className={`badge badge-${finding.evidence_basis === "OBSERVER_SPATIAL_PROXY" ? "warning" : "neutral"}`}>
+          <span
+            className={`badge badge-${finding.evidence_basis === "OBSERVER_SPATIAL_PROXY" ? "warning" : "neutral"}`}
+          >
             {finding.evidence_basis}
           </span>
           {finding.visibility === "TEAM_VISION_UNKNOWN" && (
@@ -173,8 +198,75 @@ function FindingAttachCard({
   );
 }
 
+function RiftSchematic({
+  profile,
+  toBluePerspective,
+}: {
+  profile: ScoutingProfileResponse;
+  toBluePerspective: boolean;
+}) {
+  const topLabelY = toBluePerspective ? 86 : 236;
+  const botLabelY = toBluePerspective ? 236 : 86;
+  const blueBasePos = toBluePerspective ? { x: 42, y: 278 } : { x: 278, y: 42 };
+  const redBasePos = toBluePerspective ? { x: 278, y: 42 } : { x: 42, y: 278 };
+  const grubPos = toBluePerspective ? { x: 108, y: 108 } : { x: 212, y: 212 };
+  const dragonPos = toBluePerspective ? { x: 212, y: 212 } : { x: 108, y: 108 };
+
+  return (
+    <div className="kr-surface-z0 scouting-map-box">
+      <svg
+        viewBox="0 0 320 320"
+        className="scouting-rift-svg"
+        role="img"
+        aria-label={`Summoner's Rift river-entry schematic (${toBluePerspective ? "Blue-normalized perspective" : "Canonical orientation"})`}
+      >
+        <rect x="8" y="8" width="304" height="304" rx="16" className="rift-bg" />
+        {/* Outer lanes + mid diagonal */}
+        <path d="M 36 284 L 36 36 L 284 36" className="rift-lane" />
+        <path d="M 36 284 L 284 284 L 284 36" className="rift-lane" />
+        <path d="M 42 278 L 278 42" className="rift-lane" />
+        {/* River diagonal */}
+        <path d="M 44 44 L 276 276" className="rift-river" />
+
+        {/* Bases */}
+        <circle cx={blueBasePos.x} cy={blueBasePos.y} r="16" className="rift-base-blue" />
+        <text x={blueBasePos.x} y={blueBasePos.y + 4} textAnchor="middle" className="rift-label">
+          BLU
+        </text>
+        <circle cx={redBasePos.x} cy={redBasePos.y} r="16" className="rift-base-red" />
+        <text x={redBasePos.x} y={redBasePos.y + 4} textAnchor="middle" className="rift-label">
+          RED
+        </text>
+
+        {/* Top river / Grubs zone */}
+        <circle cx={grubPos.x} cy={grubPos.y} r="28" className="rift-zone" />
+        <text x={grubPos.x} y={grubPos.y - 4} textAnchor="middle" className="rift-zone-title">
+          TOP RIVER
+        </text>
+        <text x={grubPos.x} y={grubPos.y + 11} textAnchor="middle" className="rift-zone-val">
+          2p: {seconds(profile.spatial.team.top_river_2p_median_sec)}
+        </text>
+
+        {/* Bot river / Dragon zone */}
+        <circle cx={dragonPos.x} cy={dragonPos.y} r="28" className="rift-zone" />
+        <text x={dragonPos.x} y={dragonPos.y - 4} textAnchor="middle" className="rift-zone-title">
+          BOT RIVER
+        </text>
+        <text x={dragonPos.x} y={dragonPos.y + 11} textAnchor="middle" className="rift-zone-val">
+          2p: {seconds(profile.spatial.team.bot_river_2p_median_sec)}
+        </text>
+
+        {/* Perspective indicator */}
+        <text x="160" y={topLabelY > botLabelY ? 26 : 302} textAnchor="middle" className="rift-caption">
+          {toBluePerspective ? "PERSPECTIVE: MIRRORED TO BLUE" : "PERSPECTIVE: CANONICAL MAP"}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
 export function ScoutingPanel({
-  auth: _auth = null,
+  auth = null,
   state,
   disabled,
   canAttachScouting = true,
@@ -190,6 +282,10 @@ export function ScoutingPanel({
   onStrategy: () => void;
   onAuthError?: (error: unknown) => void;
 }) {
+  const [activeTab, setActiveTab] = useState<ScoutingTab>("overview");
+  const [toBluePerspective, setToBluePerspective] = useState(true);
+  const [jungleSliceSec, setJungleSliceSec] = useState(195);
+
   const [teamsData, setTeamsData] = useState<ScoutingTeamsResponse | null>(null);
   const [teamsError, setTeamsError] = useState<string | null>(null);
   const defaultAsOf = state.context.history_cutoff;
@@ -202,6 +298,9 @@ export function ScoutingPanel({
   const [profile, setProfile] = useState<ScoutingProfileResponse | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+
+  const [scrimCohort, setScrimCohort] = useState<ScrimListResponse | null>(null);
+  const [soloqCohort, setSoloqCohort] = useState<SoloqSignalsResponse | null>(null);
 
   const opponentTeamId = state.series.teams[1]?.team_id ?? "";
 
@@ -227,8 +326,7 @@ export function ScoutingPanel({
       .then((data) => {
         if (controller.signal.aborted) return;
         setTeamsData(data);
-        const preferred =
-          data.teams.find((t) => t.team_id === opponentTeamId)?.team_id ?? "";
+        const preferred = data.teams.find((t) => t.team_id === opponentTeamId)?.team_id ?? "";
         setTeamId((current) =>
           current && data.teams.some((t) => t.team_id === current) ? current : preferred,
         );
@@ -241,11 +339,7 @@ export function ScoutingPanel({
         ) {
           onAuthError?.(error);
         }
-        setTeamsError(
-          error instanceof ApiError
-            ? error.message
-            : "Could not load opponent scouting index.",
-        );
+        setTeamsError(error instanceof ApiError ? error.message : "Could not load opponent scouting index.");
       });
     return () => controller.abort();
   }, [effectiveAsOf, opponentTeamId, reloadNonce, onAuthError]);
@@ -281,11 +375,7 @@ export function ScoutingPanel({
         ) {
           onAuthError?.(error);
         }
-        setProfileError(
-          error instanceof ApiError
-            ? error.message
-            : "Could not load opponent scouting profile.",
-        );
+        setProfileError(error instanceof ApiError ? error.message : "Could not load opponent scouting profile.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadingProfile(false);
@@ -293,15 +383,102 @@ export function ScoutingPanel({
     return () => controller.abort();
   }, [teamId, effectiveAsOf, patch, fromPatch, reloadNonce, onAuthError]);
 
-  const comparisonOnly = profile && (
-    profile.team_id !== opponentTeamId || profile.source_mode !== "SYNTHETIC_FIXTURE" ||
-    Date.parse(profile.as_of) > Date.parse(defaultAsOf) ||
-    profile.regime.crosses_regime_reset_boundary
-  );
+  // Auxiliary read-only reads for the separated Team Scrims & Pro SoloQ cohort columns.
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams();
+    if (fromPatch) params.set("from_patch", fromPatch);
+    if (auth) {
+      scrimsApi
+        .list(auth, params.toString(), controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted) setScrimCohort(res);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setScrimCohort(null);
+        });
+    } else {
+      setScrimCohort(null);
+    }
+
+    const soloqParams = new URLSearchParams({ limit: "8" });
+    if (selectedTeam?.name || teamId) soloqParams.set("team_id", selectedTeam?.name ?? teamId);
+    if (fromPatch) soloqParams.set("from_patch", fromPatch);
+    soloqApi
+      .signals(soloqParams.toString(), controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setSoloqCohort(res);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSoloqCohort(null);
+      });
+
+    return () => controller.abort();
+  }, [auth, fromPatch, selectedTeam?.name, teamId]);
+
+  const scrimPoolView = useMemo(() => {
+    if (!scrimCohort || scrimCohort.team_required) {
+      return { scopedToOpponent: false, count: 0, picks: [] as Array<{ champion_id: string; games: number; wins: number; wilson_95: number[]; sparse_support: boolean }> };
+    }
+    const targetName = (profile?.team_name ?? selectedTeam?.name ?? "").trim().toLowerCase();
+    const matching = targetName
+      ? scrimCohort.scrims.filter((s) => s.opponent_label.trim().toLowerCase().includes(targetName))
+      : [];
+    if (matching.length > 0) {
+      const counts = new Map<string, { games: number; wins: number }>();
+      for (const s of matching) {
+        for (const p of s.ally_picks) {
+          const entry = counts.get(p.champion_id) ?? { games: 0, wins: 0 };
+          entry.games += 1;
+          entry.wins += s.outcome === "WIN" ? 1 : 0;
+          counts.set(p.champion_id, entry);
+        }
+      }
+      const rows = [...counts.entries()]
+        .sort((a, b) => b[1].games - a[1].games || a[0].localeCompare(b[0]))
+        .slice(0, 8)
+        .map(([cid, st]) => {
+          const z = 1.959963984540054;
+          const p = st.wins / st.games;
+          const center = st.wins + (z * z) / 2;
+          const margin = z * Math.sqrt(st.games * p * (1 - p) + (z * z) / 4);
+          return {
+            champion_id: cid,
+            games: st.games,
+            wins: st.wins,
+            wilson_95: [Math.max(0, (center - margin) / (st.games + z * z)), Math.min(1, (center + margin) / (st.games + z * z))],
+            sparse_support: st.games < 5,
+          };
+        });
+      return { scopedToOpponent: true, count: matching.length, picks: rows };
+    }
+    return {
+      scopedToOpponent: false,
+      count: scrimCohort.scrims.length,
+      picks: scrimCohort.champion_summary.slice(0, 8).map((c) => ({
+        champion_id: c.champion_id,
+        games: c.games,
+        wins: c.wins,
+        wilson_95: c.wilson_95,
+        sparse_support: c.sparse_support,
+      })),
+    };
+  }, [profile?.team_name, scrimCohort, selectedTeam?.name]);
+
+  const comparisonOnly =
+    profile &&
+    (profile.team_id !== opponentTeamId ||
+      profile.source_mode !== "SYNTHETIC_FIXTURE" ||
+      Date.parse(profile.as_of) > Date.parse(defaultAsOf) ||
+      profile.regime.crosses_regime_reset_boundary);
   const canAttach = Boolean(
-    profile && !comparisonOnly && canAttachScouting && !loadingProfile &&
-    profile.team_id === teamId && profile.as_of === effectiveAsOf &&
-    (state.stage === "DRAFT" || state.stage === "PLAN")
+    profile &&
+      !comparisonOnly &&
+      canAttachScouting &&
+      !loadingProfile &&
+      profile.team_id === teamId &&
+      profile.as_of === effectiveAsOf &&
+      (state.stage === "DRAFT" || state.stage === "PLAN"),
   );
   const attachedFindings = state.attached_scouting_findings ?? [];
 
@@ -334,6 +511,8 @@ export function ScoutingPanel({
     );
   }
 
+  const junglePhase = junglePhaseSummary(jungleSliceSec);
+
   return (
     <section className="panel scouting-panel" aria-label="Opponent scouting">
       <div className="scouting-header">
@@ -349,14 +528,10 @@ export function ScoutingPanel({
         </div>
         <div className="scouting-badges">
           <span className={`badge ${teamsData.synthetic ? "badge-warning" : "badge-neutral"}`}>
-            {teamsData.source_mode === "LOCAL_GRID_ARCHIVE"
-              ? "LOCAL GRID ARCHIVE"
-              : "SYNTHETIC FIXTURE"}
+            {teamsData.source_mode === "LOCAL_GRID_ARCHIVE" ? "LOCAL GRID ARCHIVE" : "SYNTHETIC FIXTURE"}
           </span>
           <span className="badge badge-muted">{teamsData.model_admission}</span>
-          {profile?.exclusions.sparse_support && (
-            <span className="badge badge-warning">SPARSE SUPPORT</span>
-          )}
+          {profile?.exclusions.sparse_support && <span className="badge badge-warning">SPARSE SUPPORT</span>}
         </div>
       </div>
 
@@ -397,20 +572,18 @@ export function ScoutingPanel({
         </label>
         <label className="scouting-control">
           From patch
-          <select aria-label="From patch" value={fromPatch} onChange={event => setFromPatch(event.target.value)}>
+          <select aria-label="From patch" value={fromPatch} onChange={(event) => setFromPatch(event.target.value)}>
             <option value="">Active era default</option>
-            {(selectedTeam?.patches ?? teamsData.patches).map(code => (
-              <option key={code} value={code}>{code}</option>
+            {(selectedTeam?.patches ?? teamsData.patches).map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
             ))}
           </select>
         </label>
         <label className="scouting-control">
           Patch filter
-          <select
-            aria-label="Patch filter"
-            value={patch}
-            onChange={(event) => setPatch(event.target.value)}
-          >
+          <select aria-label="Patch filter" value={patch} onChange={(event) => setPatch(event.target.value)}>
             <option value="">All matched patches</option>
             {(selectedTeam?.patches ?? teamsData.patches).map((patchCode) => (
               <option key={patchCode} value={patchCode}>
@@ -419,6 +592,31 @@ export function ScoutingPanel({
             ))}
           </select>
         </label>
+      </div>
+
+      {/* Sub-tabs: Overview & Pools | Early Game: Lvl 1 & Wards | Early Game: Jungle Clear | Early Game: Support Flow */}
+      <div className="scouting-subtabs" role="tablist" aria-label="Opponent scouting sections">
+        {(
+          [
+            ["overview", "Overview & Pools"],
+            ["lvl1_wards", "Early Game: Lvl 1 & Wards"],
+            ["jungle_clear", "Early Game: Jungle Clear"],
+            ["support_flow", "Early Game: Support Flow"],
+          ] as const
+        ).map(([id, labelText]) => (
+          <button
+            key={id}
+            id={`scouting-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            aria-controls={`scouting-panel-${id}`}
+            className={`scouting-subtab ${activeTab === id ? "is-active" : ""}`}
+            onClick={() => setActiveTab(id)}
+          >
+            {labelText}
+          </button>
+        ))}
       </div>
 
       {teamsData.teams.length === 0 && (
@@ -433,11 +631,7 @@ export function ScoutingPanel({
             <strong>Profile could not be loaded</strong>
             <p>{profileError}</p>
           </div>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => setReloadNonce((n) => n + 1)}
-          >
+          <button type="button" className="button button-secondary" onClick={() => setReloadNonce((n) => n + 1)}>
             Retry
           </button>
         </div>
@@ -454,9 +648,9 @@ export function ScoutingPanel({
         <>
           {comparisonOnly && (
             <div className="scouting-caveat" role="status">
-              <strong>Comparison only.</strong> Plan assumptions require the current series opponent
-              {" "}({state.series.teams[1]?.name}), a matching source and active patch era, and
-              evidence available by {defaultAsOf}.
+              <strong>Comparison only.</strong> Plan assumptions require the current series opponent (
+              {state.series.teams[1]?.name}), a matching source and active patch era, and evidence available by{" "}
+              {defaultAsOf}.
             </div>
           )}
           {profile.regime.warnings.length > 0 && (
@@ -466,8 +660,11 @@ export function ScoutingPanel({
               ) : (
                 <strong>Earlier maps excluded · PRE_RESET_ARCHIVAL</strong>
               )}
-              <p>Reset at {profile.regime.active_reset_patch} · {profile.regime.active_era_maps} active maps ·{" "}
-                {profile.regime.pre_reset_maps} archival maps included · {profile.regime.pre_reset_excluded_maps} archival maps excluded.</p>
+              <p>
+                Reset at {profile.regime.active_reset_patch} · {profile.regime.active_era_maps} active maps ·{" "}
+                {profile.regime.pre_reset_maps} archival maps included · {profile.regime.pre_reset_excluded_maps}{" "}
+                archival maps excluded.
+              </p>
               {profile.regime.crosses_regime_reset_boundary
                 ? "Treat earlier tendencies as historical. Choose Active era default to isolate current play."
                 : "Choose an earlier From patch to inspect historical play."}
@@ -492,302 +689,611 @@ export function ScoutingPanel({
             </div>
           )}
 
-          <div className="scouting-grid">
-            <article className="scouting-card" aria-label="Role-resolved champion pools and blind picks">
+          {/* TAB 1: Overview & Pools */}
+          <div
+            id="scouting-panel-overview"
+            role="tabpanel"
+            aria-labelledby="scouting-tab-overview"
+            hidden={activeTab !== "overview"}
+            className="scouting-tabpanel"
+          >
+            {/* 3-Cohort Source-Separated Pool Comparison */}
+            <section className="scouting-card" aria-label="3-Cohort Pool Comparison">
               <div className="scouting-card-head">
-                <h3>1. Role pools (P1) &amp; blind picks</h3>
-                <span className="badge badge-neutral">{profile.role_pools.evidence_basis}</span>
+                <div>
+                  <h3>3-Cohort Pool Comparison</h3>
+                  <p className="body-muted">
+                    Strict cohort separation: Official Stage, Team Scrims, and Pro SoloQ are never merged or averaged.
+                  </p>
+                </div>
+                <span className="badge badge-muted">Zero cross-cohort blending</span>
               </div>
-              <p className="body-muted">
-                Completed-map role labels: {profile.role_pools.resolved_picks}/{profile.role_pools.total_picks} resolved
-                {" · "}unresolved {profile.role_pools.unresolved_picks}
-                {" · "}quarantined {profile.role_pools.quarantined_picks}.
-              </p>
-              <ul className="scouting-roles">
-                {profile.role_pools.roles.map((entry) => (
-                  <li key={entry.role} className="scouting-role-row">
-                    <span className="scouting-role-tag">{entry.role}</span>
-                    <span>
-                      {entry.top_champions.length > 0
-                        ? entry.top_champions
-                            .map((c) => `${c.champion_name} (${c.count}, ${(c.share * 100).toFixed(0)}%)`)
-                            .join(" · ")
-                        : "No resolved picks in cohort"}
+              <div className="scouting-cohorts-grid">
+                <article className="scouting-cohort-col" aria-label="Official Stage cohort">
+                  <div className="scouting-card-head">
+                    <strong>Official Stage</strong>
+                    <span className="badge badge-neutral">PRO_STAGE</span>
+                  </div>
+                  <span className="scouting-metric-sub">
+                    Blind pick Wilson 95%: {interval(profile.blind_picks.blind_wilson_95)}
+                    {profile.eligible_team_maps < 5 && " · Low sample"}
+                  </span>
+                  <ul className="scouting-cohort-list">
+                    {profile.role_pools.roles.map((r) => (
+                      <li key={r.role}>
+                        <span className="scouting-role-tag">{r.role}</span>{" "}
+                        {r.top_champions.length > 0
+                          ? r.top_champions
+                              .slice(0, 2)
+                              .map((c) => `${c.champion_name} (${c.count}${c.count < 5 ? ", Low sample" : ""})`)
+                              .join(" · ")
+                          : "No resolved picks"}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+
+                <article className="scouting-cohort-col" aria-label="Team Scrims cohort">
+                  <div className="scouting-card-head">
+                    <strong>Team Scrims</strong>
+                    <span className="badge badge-warning">PRIVATE_CLUB_SCRIM</span>
+                  </div>
+                  <span className="scouting-metric-sub">TEAM_PRIVATE · SCRIM_FEED_NOT_PROVISIONED</span>
+                  {scrimPoolView.picks.length === 0 ? (
+                    <p className="body-muted">No logged club scrims in this horizon.</p>
+                  ) : (
+                    <>
+                      <span className="scouting-metric-sub">
+                        {scrimPoolView.scopedToOpponent
+                          ? `Matched opponent scrims (${scrimPoolView.count})`
+                          : `Team scrim pool (${scrimPoolView.count} total)`}
+                      </span>
+                      <ul className="scouting-cohort-list">
+                        {scrimPoolView.picks.map((row) => (
+                          <li key={row.champion_id}>
+                            <strong>{row.champion_id}</strong>: {row.wins}/{row.games} · CI {interval(row.wilson_95)}
+                            {row.sparse_support && " · Low sample"}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </article>
+
+                <article className="scouting-cohort-col" aria-label="Pro SoloQ cohort">
+                  <div className="scouting-card-head">
+                    <strong>Pro SoloQ</strong>
+                    <span className="badge badge-muted">PRO_PLAYER_SOLOQ</span>
+                  </div>
+                  <span className="scouting-metric-sub">SOLOQ_EARLY_SIGNAL · Never mixed into PRO_STAGE</span>
+                  {!soloqCohort || soloqCohort.champions.length === 0 ? (
+                    <p className="body-muted">No verified Pro SoloQ games tracked for {profile.team_name}.</p>
+                  ) : (
+                    <ul className="scouting-cohort-list">
+                      {soloqCohort.champions.slice(0, 6).map((c) => (
+                        <li key={c.champion_id}>
+                          <strong>{c.champion_id}</strong>: {c.wins}/{c.games} · CI {interval(c.wilson_95)}
+                          {c.sparse_support && " · Low sample"}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </article>
+              </div>
+            </section>
+
+            <div className="scouting-grid">
+              <article className="scouting-card" aria-label="Role-resolved champion pools and blind picks">
+                <div className="scouting-card-head">
+                  <h3>1. Role pools (P1) &amp; blind picks</h3>
+                  <span className="badge badge-neutral">{profile.role_pools.evidence_basis}</span>
+                </div>
+                <p className="body-muted">
+                  Completed-map role labels: {profile.role_pools.resolved_picks}/{profile.role_pools.total_picks}{" "}
+                  resolved · unresolved {profile.role_pools.unresolved_picks} · quarantined{" "}
+                  {profile.role_pools.quarantined_picks}.
+                </p>
+                <ul className="scouting-roles">
+                  {profile.role_pools.roles.map((entry) => (
+                    <li key={entry.role} className="scouting-role-row">
+                      <span className="scouting-role-tag">{entry.role}</span>
+                      <span>
+                        {entry.top_champions.length > 0
+                          ? entry.top_champions
+                              .map((c) => `${c.champion_name} (${c.count}, ${(c.share * 100).toFixed(0)}%)`)
+                              .join(" · ")
+                          : "No resolved picks in cohort"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="scouting-metrics">
+                  <div className="scouting-metric-box">
+                    <span className="scouting-metric-label">Blind pick % (resolved at pick)</span>
+                    <span className="scouting-metric-value">
+                      {pct(profile.blind_picks.blind_rate_among_resolved)}
                     </span>
-                  </li>
+                    <span className="scouting-metric-sub">
+                      {profile.blind_picks.blind_picks} blind / {profile.blind_picks.response_picks} response (
+                      {profile.blind_picks.resolved_at_pick}/{profile.blind_picks.total_draft_picks} resolved)
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Wilson 95%: {interval(profile.blind_picks.blind_wilson_95)}
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Flex ambiguous: {profile.blind_picks.flex_ambiguous} · Unknown:{" "}
+                      {profile.blind_picks.unknown_role}
+                    </span>
+                  </div>
+                  <div className="scouting-metric-box">
+                    <span className="scouting-metric-label">Draft bans</span>
+                    <span className="scouting-metric-sub">
+                      <strong>Team bans:</strong>{" "}
+                      {profile.role_pools.top_team_bans.length
+                        ? profile.role_pools.top_team_bans.map((b) => `${b.champion_name} (${b.count})`).join(", ")
+                        : "None"}
+                    </span>
+                    <span className="scouting-metric-sub">
+                      <strong>Bans against:</strong>{" "}
+                      {profile.role_pools.top_bans_against.length
+                        ? profile.role_pools.top_bans_against.map((b) => `${b.champion_name} (${b.count})`).join(", ")
+                        : "None"}
+                    </span>
+                  </div>
+                </div>
+              </article>
+
+              <article className="scouting-card" aria-label="First Dragon and Void Grubs trade-off">
+                <div className="scouting-card-head">
+                  <h3>2. 0–10 min Dragon × Void Grubs</h3>
+                  <span className="badge badge-neutral">{profile.objectives.evidence_basis}</span>
+                </div>
+                <p className="body-muted">
+                  Matched-patch non-team peer cohort at identical cutoff:{" "}
+                  {profile.objectives.matched_patch_peers.team_maps} peer team-maps.
+                </p>
+                <div className="scouting-metrics">
+                  <RateSummary label="Team First Dragon" rate={profile.objectives.team.first_dragon} />
+                  <RateSummary label="Peer First Dragon" rate={profile.objectives.matched_patch_peers.first_dragon} />
+                  <RateSummary label="Team Void Grubs" rate={profile.objectives.team.void_grub} />
+                  <RateSummary label="Peer Void Grubs" rate={profile.objectives.matched_patch_peers.void_grub} />
+                </div>
+                <div className="scouting-metrics">
+                  <RateSummary
+                    label="Team P(Grubs | First Dragon YES)"
+                    rate={profile.objectives.team.grub_given_first_dragon_yes}
+                  />
+                  <RateSummary
+                    label="Team P(Grubs | First Dragon NO)"
+                    rate={profile.objectives.team.grub_given_first_dragon_no}
+                  />
+                </div>
+                <p className="scouting-metric-sub">
+                  Joint observed: Both {profile.objectives.team.joint_counts.dragon_YES_grub_YES ?? 0} · FD only{" "}
+                  {profile.objectives.team.joint_counts.dragon_YES_grub_NO ?? 0} · Grubs only{" "}
+                  {profile.objectives.team.joint_counts.dragon_NO_grub_YES ?? 0} · Neither{" "}
+                  {profile.objectives.team.joint_counts.dragon_NO_grub_NO ?? 0}
+                </p>
+              </article>
+
+              <article className="scouting-card scouting-card-wide" aria-label="Early river-entry proximity">
+                <div className="scouting-card-head">
+                  <h3>3. Early river-entry proximity (240–600 s)</h3>
+                  <div className="scouting-badges">
+                    <span className="badge badge-warning">{profile.spatial.evidence_basis}</span>
+                    <span className="badge badge-warning">{profile.spatial.visibility}</span>
+                  </div>
+                </div>
+                <div className="scouting-caveat">{profile.spatial.caveat}</div>
+                <div className="scouting-metrics">
+                  <div className="scouting-metric-box">
+                    <span className="scouting-metric-label">
+                      Team ({profile.spatial.team.observed_maps}/{profile.spatial.team.team_maps} maps observed)
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Bot river 2p median: <strong>{seconds(profile.spatial.team.bot_river_2p_median_sec)}</strong> (n=
+                      {profile.spatial.team.bot_river_2p_observed})
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Top river 2p median: <strong>{seconds(profile.spatial.team.top_river_2p_median_sec)}</strong> (n=
+                      {profile.spatial.team.top_river_2p_observed})
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Mean 300–360 s players: bot {num(profile.spatial.team.mean_bot_300_360)} · top{" "}
+                      {num(profile.spatial.team.mean_top_300_360)}
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Mean 480–540 s players: bot {num(profile.spatial.team.mean_bot_480_540)} · top{" "}
+                      {num(profile.spatial.team.mean_top_480_540)}
+                    </span>
+                  </div>
+                  <div className="scouting-metric-box">
+                    <span className="scouting-metric-label">
+                      Matched-patch peers ({profile.spatial.matched_patch_peers.observed_maps}/
+                      {profile.spatial.matched_patch_peers.team_maps} maps observed)
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Bot river 2p median:{" "}
+                      <strong>{seconds(profile.spatial.matched_patch_peers.bot_river_2p_median_sec)}</strong> (n=
+                      {profile.spatial.matched_patch_peers.bot_river_2p_observed})
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Top river 2p median:{" "}
+                      <strong>{seconds(profile.spatial.matched_patch_peers.top_river_2p_median_sec)}</strong> (n=
+                      {profile.spatial.matched_patch_peers.top_river_2p_observed})
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Mean 300–360 s players: bot {num(profile.spatial.matched_patch_peers.mean_bot_300_360)} · top{" "}
+                      {num(profile.spatial.matched_patch_peers.mean_top_300_360)}
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Mean 480–540 s players: bot {num(profile.spatial.matched_patch_peers.mean_bot_480_540)} · top{" "}
+                      {num(profile.spatial.matched_patch_peers.mean_top_480_540)}
+                    </span>
+                  </div>
+                </div>
+              </article>
+
+              <article
+                className="scouting-card scouting-card-wide"
+                aria-label="Attach dated scouting findings to plan assumptions"
+              >
+                <div className="scouting-card-head">
+                  <h3>4. Attach dated findings to series-plan assumptions</h3>
+                  <span className="badge badge-muted">Coach authority · never auto-activates</span>
+                </div>
+                <p className="body-muted">
+                  Attaching a finding records its cutoff, cohort denominator, and provenance on the active workspace plan
+                  assumptions. Activating a plan remains a separate coach command.
+                </p>
+                {!canAttach && (
+                  <div className="scouting-caveat">
+                    {comparisonOnly
+                      ? "Comparison evidence cannot be attached to this plan."
+                      : !canAttachScouting
+                        ? "Only a coach or analyst can attach evidence."
+                        : state.stage !== "DRAFT" && state.stage !== "PLAN"
+                          ? "Confirmed history is read-only. Attach evidence during draft or plan preparation."
+                          : "Wait for the selected profile to load."}
+                  </div>
+                )}
+                {profile.decision_findings.length === 0 ? (
+                  <p className="body-muted">
+                    No eligible maps exist before this cutoff; no scouting finding can be attached.
+                  </p>
+                ) : (
+                  <div className="scouting-findings-list">
+                    {profile.decision_findings.map((finding) => (
+                      <FindingAttachCard
+                        key={finding.finding_id}
+                        finding={finding}
+                        profile={profile}
+                        attached={attachedFindings.find((item) => item.finding_id === finding.finding_id)}
+                        canAttach={canAttach}
+                        disabled={disabled}
+                        onAttach={onAttach}
+                      />
+                    ))}
+                  </div>
+                )}
+              </article>
+            </div>
+
+            {attachedFindings.length > 0 && (
+              <section className="scouting-card" aria-label="Attached scouting findings">
+                <div className="scouting-card-head">
+                  <h3>Attached to current workspace ({attachedFindings.length})</h3>
+                  <button type="button" className="button button-secondary" onClick={onStrategy}>
+                    Review in strategy plan
+                  </button>
+                </div>
+                <ul className="scouting-attached-list">
+                  {attachedFindings.map((item) => (
+                    <li key={item.finding_id} className="scouting-attached-item">
+                      <div className="scouting-card-head">
+                        <strong>
+                          {effectLabel(item.decision_effect)} · {item.target_assumption}
+                        </strong>
+                        <div className="scouting-badges">
+                          <span className={`badge badge-${effectTone(item.decision_effect)}`}>
+                            {item.decision_effect}
+                          </span>
+                          <span className="badge badge-muted">{item.evidence_basis}</span>
+                          <span className="badge badge-muted">n={item.denominator}</span>
+                        </div>
+                      </div>
+                      <p className="body-muted">
+                        {item.team_name} · {axisLabel(item.axis)} · as of {item.as_of} · {item.summary}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <details className="planning-details">
+              <summary>
+                Traceable episodes &amp; exclusions ({profile.episodes.length} shown · {profile.eligible_team_maps}{" "}
+                total)
+              </summary>
+              <dl className="context-grid">
+                <div>
+                  <dt>Missing patch maps</dt>
+                  <dd>{profile.exclusions.missing_patch_maps}</dd>
+                </div>
+                <div>
+                  <dt>Incomplete draft maps</dt>
+                  <dd>{profile.exclusions.incomplete_draft_maps}</dd>
+                </div>
+                <div>
+                  <dt>Invalid outcome maps</dt>
+                  <dd>{profile.exclusions.invalid_outcome_maps}</dd>
+                </div>
+                <div>
+                  <dt>Unknown First Dragon</dt>
+                  <dd>{profile.exclusions.unknown_first_dragon_maps}</dd>
+                </div>
+                <div>
+                  <dt>Unknown Void Grubs</dt>
+                  <dd>{profile.exclusions.unknown_void_grub_maps}</dd>
+                </div>
+                <div>
+                  <dt>Unresolved / quarantined P1 roles</dt>
+                  <dd>
+                    {profile.exclusions.unresolved_role_picks} / {profile.exclusions.quarantined_role_picks}
+                  </dd>
+                </div>
+              </dl>
+              {profile.episodes.length > 0 && (
+                <>
+                  <p className="scouting-scroll-cue">Scroll horizontally to inspect all episode fields.</p>
+                  <div className="scouting-table-scroll">
+                    <table className="scouting-episodes-table">
+                      <thead>
+                        <tr>
+                          <th>Episode ref</th>
+                          <th>Patch</th>
+                          <th>Side</th>
+                          <th>Released (UTC)</th>
+                          <th>First Dragon</th>
+                          <th>Void Grubs</th>
+                          <th>Spatial bins</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {profile.episodes.map((ep) => (
+                          <tr key={ep.episode_ref}>
+                            <td>{ep.episode_ref}</td>
+                            <td>
+                              {ep.patch ?? "UNKNOWN"}
+                              {ep.archival_status === "PRE_RESET_ARCHIVAL" && " · Archival"}
+                            </td>
+                            <td>{ep.side}</td>
+                            <td>{ep.released_at.slice(0, 10)}</td>
+                            <td>{ep.first_dragon}</td>
+                            <td>{ep.void_grub}</td>
+                            <td>{ep.spatial_observed_bins ?? "Not observed"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </details>
+
+            <details className="planning-details">
+              <summary>Limitations &amp; evidence boundaries</summary>
+              <ul>
+                {profile.limitations.map((line) => (
+                  <li key={line}>{line}</li>
                 ))}
               </ul>
-              <div className="scouting-metrics">
-                <div className="scouting-metric-box">
-                  <span className="scouting-metric-label">Blind pick % (resolved at pick)</span>
-                  <span className="scouting-metric-value">
-                    {pct(profile.blind_picks.blind_rate_among_resolved)}
-                  </span>
-                  <span className="scouting-metric-sub">
-                    {profile.blind_picks.blind_picks} blind / {profile.blind_picks.response_picks} response
-                    {" "}({profile.blind_picks.resolved_at_pick}/{profile.blind_picks.total_draft_picks} resolved)
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Wilson 95%: {interval(profile.blind_picks.blind_wilson_95)}
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Flex ambiguous: {profile.blind_picks.flex_ambiguous} · Unknown: {profile.blind_picks.unknown_role}
-                  </span>
-                </div>
-                <div className="scouting-metric-box">
-                  <span className="scouting-metric-label">Draft bans</span>
-                  <span className="scouting-metric-sub">
-                    <strong>Team bans:</strong>{" "}
-                    {profile.role_pools.top_team_bans.length
-                      ? profile.role_pools.top_team_bans.map((b) => `${b.champion_name} (${b.count})`).join(", ")
-                      : "None"}
-                  </span>
-                  <span className="scouting-metric-sub">
-                    <strong>Bans against:</strong>{" "}
-                    {profile.role_pools.top_bans_against.length
-                      ? profile.role_pools.top_bans_against.map((b) => `${b.champion_name} (${b.count})`).join(", ")
-                      : "None"}
-                  </span>
-                </div>
-              </div>
-            </article>
-
-            <article className="scouting-card" aria-label="First Dragon and Void Grubs trade-off">
-              <div className="scouting-card-head">
-                <h3>2. 0–10 min Dragon × Void Grubs</h3>
-                <span className="badge badge-neutral">{profile.objectives.evidence_basis}</span>
-              </div>
-              <p className="body-muted">
-                Matched-patch non-team peer cohort at identical cutoff: {profile.objectives.matched_patch_peers.team_maps} peer team-maps.
-              </p>
-              <div className="scouting-metrics">
-                <RateSummary label="Team First Dragon" rate={profile.objectives.team.first_dragon} />
-                <RateSummary label="Peer First Dragon" rate={profile.objectives.matched_patch_peers.first_dragon} />
-                <RateSummary label="Team Void Grubs" rate={profile.objectives.team.void_grub} />
-                <RateSummary label="Peer Void Grubs" rate={profile.objectives.matched_patch_peers.void_grub} />
-              </div>
-              <div className="scouting-metrics">
-                <RateSummary
-                  label="Team P(Grubs | First Dragon YES)"
-                  rate={profile.objectives.team.grub_given_first_dragon_yes}
-                />
-                <RateSummary
-                  label="Team P(Grubs | First Dragon NO)"
-                  rate={profile.objectives.team.grub_given_first_dragon_no}
-                />
-              </div>
-              <p className="scouting-metric-sub">
-                Joint observed: Both {profile.objectives.team.joint_counts.dragon_YES_grub_YES ?? 0}
-                {" · "}FD only {profile.objectives.team.joint_counts.dragon_YES_grub_NO ?? 0}
-                {" · "}Grubs only {profile.objectives.team.joint_counts.dragon_NO_grub_YES ?? 0}
-                {" · "}Neither {profile.objectives.team.joint_counts.dragon_NO_grub_NO ?? 0}
-              </p>
-            </article>
-
-            <article className="scouting-card scouting-card-wide" aria-label="Early river-entry proximity">
-              <div className="scouting-card-head">
-                <h3>3. Early river-entry proximity (240–600 s)</h3>
-                <div className="scouting-badges">
-                  <span className="badge badge-warning">{profile.spatial.evidence_basis}</span>
-                  <span className="badge badge-warning">{profile.spatial.visibility}</span>
-                </div>
-              </div>
-              <div className="scouting-caveat">{profile.spatial.caveat}</div>
-              <div className="scouting-metrics">
-                <div className="scouting-metric-box">
-                  <span className="scouting-metric-label">
-                    Team ({profile.spatial.team.observed_maps}/{profile.spatial.team.team_maps} maps observed)
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Bot river 2p median: <strong>{seconds(profile.spatial.team.bot_river_2p_median_sec)}</strong>{" "}
-                    (n={profile.spatial.team.bot_river_2p_observed})
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Top river 2p median: <strong>{seconds(profile.spatial.team.top_river_2p_median_sec)}</strong>{" "}
-                    (n={profile.spatial.team.top_river_2p_observed})
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Mean 300–360 s players: bot {num(profile.spatial.team.mean_bot_300_360)} · top{" "}
-                    {num(profile.spatial.team.mean_top_300_360)}
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Mean 480–540 s players: bot {num(profile.spatial.team.mean_bot_480_540)} · top{" "}
-                    {num(profile.spatial.team.mean_top_480_540)}
-                  </span>
-                </div>
-                <div className="scouting-metric-box">
-                  <span className="scouting-metric-label">
-                    Matched-patch peers ({profile.spatial.matched_patch_peers.observed_maps}/{profile.spatial.matched_patch_peers.team_maps} maps observed)
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Bot river 2p median: <strong>{seconds(profile.spatial.matched_patch_peers.bot_river_2p_median_sec)}</strong>{" "}
-                    (n={profile.spatial.matched_patch_peers.bot_river_2p_observed})
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Top river 2p median: <strong>{seconds(profile.spatial.matched_patch_peers.top_river_2p_median_sec)}</strong>{" "}
-                    (n={profile.spatial.matched_patch_peers.top_river_2p_observed})
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Mean 300–360 s players: bot {num(profile.spatial.matched_patch_peers.mean_bot_300_360)} · top{" "}
-                    {num(profile.spatial.matched_patch_peers.mean_top_300_360)}
-                  </span>
-                  <span className="scouting-metric-sub">
-                    Mean 480–540 s players: bot {num(profile.spatial.matched_patch_peers.mean_bot_480_540)} · top{" "}
-                    {num(profile.spatial.matched_patch_peers.mean_top_480_540)}
-                  </span>
-                </div>
-              </div>
-            </article>
-
-            <article className="scouting-card scouting-card-wide" aria-label="Attach dated scouting findings to plan assumptions">
-              <div className="scouting-card-head">
-                <h3>4. Attach dated findings to series-plan assumptions</h3>
-                <span className="badge badge-muted">Coach authority · never auto-activates</span>
-              </div>
-              <p className="body-muted">
-                Attaching a finding records its cutoff, cohort denominator, and provenance on the active
-                workspace plan assumptions. Activating a plan remains a separate coach command.
-              </p>
-              {!canAttach && (
-                <div className="scouting-caveat">
-                  {comparisonOnly
-                    ? "Comparison evidence cannot be attached to this plan."
-                    : !canAttachScouting
-                      ? "Only a coach or analyst can attach evidence."
-                      : state.stage !== "DRAFT" && state.stage !== "PLAN"
-                        ? "Confirmed history is read-only. Attach evidence during draft or plan preparation."
-                        : "Wait for the selected profile to load."}
-                </div>
-              )}
-              {profile.decision_findings.length === 0 ? (
-                <p className="body-muted">
-                  No eligible maps exist before this cutoff; no scouting finding can be attached.
-                </p>
-              ) : (
-                <div className="scouting-findings-list">
-                  {profile.decision_findings.map((finding) => (
-                    <FindingAttachCard
-                      key={finding.finding_id}
-                      finding={finding}
-                      profile={profile}
-                      attached={attachedFindings.find((item) => item.finding_id === finding.finding_id)}
-                      canAttach={canAttach}
-                      disabled={disabled}
-                      onAttach={onAttach}
-                    />
-                  ))}
-                </div>
-              )}
-            </article>
+            </details>
           </div>
 
-          {attachedFindings.length > 0 && (
-            <section className="scouting-card" aria-label="Attached scouting findings">
+          {/* TAB 2: Early Game: Lvl 1 & Wards */}
+          <div
+            id="scouting-panel-lvl1_wards"
+            role="tabpanel"
+            aria-labelledby="scouting-tab-lvl1_wards"
+            hidden={activeTab !== "lvl1_wards"}
+            className="scouting-tabpanel"
+          >
+            <section className="scouting-card" aria-label="Early Game Level 1 and Wards">
               <div className="scouting-card-head">
-                <h3>Attached to current workspace ({attachedFindings.length})</h3>
-                <button type="button" className="button button-secondary" onClick={onStrategy}>
-                  Review in strategy plan
+                <div className="scouting-title-icon">
+                  <KaironIcon name="ward-add" size={18} />
+                  <h3>Early Game: Lvl 1 &amp; Wards</h3>
+                </div>
+                <div className="scouting-badges">
+                  <span className="badge badge-warning">OBSERVER_SPATIAL_PROXY</span>
+                  <span className="badge badge-warning">TEAM_VISION_UNKNOWN</span>
+                  <span className="badge badge-warning">COORDINATE_FEED_NOT_PROVISIONED</span>
+                </div>
+              </div>
+
+              <div className="scouting-early-toolbar">
+                <button
+                  type="button"
+                  className={`button ${toBluePerspective ? "button-primary" : "button-secondary"}`}
+                  aria-pressed={toBluePerspective}
+                  onClick={() => setToBluePerspective((v) => !v)}
+                >
+                  Mirror red-side to Blue perspective ({toBluePerspective ? "to_blue_perspective: ON" : "OFF"})
                 </button>
               </div>
-              <ul className="scouting-attached-list">
-                {attachedFindings.map((item) => (
-                  <li key={item.finding_id} className="scouting-attached-item">
-                    <div className="scouting-card-head">
-                      <strong>
-                        {effectLabel(item.decision_effect)} · {item.target_assumption}
-                      </strong>
-                      <div className="scouting-badges">
-                        <span className={`badge badge-${effectTone(item.decision_effect)}`}>
-                          {item.decision_effect}
-                        </span>
-                        <span className="badge badge-muted">{item.evidence_basis}</span>
-                        <span className="badge badge-muted">n={item.denominator}</span>
-                      </div>
-                    </div>
-                    <p className="body-muted">
-                      {item.team_name} · {axisLabel(item.axis)} · as of {item.as_of} · {item.summary}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
 
-          <details className="planning-details">
-            <summary>
-              Traceable episodes &amp; exclusions ({profile.episodes.length} shown · {profile.eligible_team_maps} total)
-            </summary>
-            <dl className="context-grid">
-              <div>
-                <dt>Missing patch maps</dt>
-                <dd>{profile.exclusions.missing_patch_maps}</dd>
+              <div className="scouting-caveat" role="status">
+                <strong>COORDINATE_FEED_NOT_PROVISIONED:</strong> Raw per-tick Level-1 pathing and ward-placement
+                coordinates are not attached to the current archive. No synthetic ward coordinates are rendered.
+                Verified aggregate river-entry timings from the observer spatial proxy are shown below.
               </div>
-              <div>
-                <dt>Incomplete draft maps</dt>
-                <dd>{profile.exclusions.incomplete_draft_maps}</dd>
-              </div>
-              <div>
-                <dt>Invalid outcome maps</dt>
-                <dd>{profile.exclusions.invalid_outcome_maps}</dd>
-              </div>
-              <div>
-                <dt>Unknown First Dragon</dt>
-                <dd>{profile.exclusions.unknown_first_dragon_maps}</dd>
-              </div>
-              <div>
-                <dt>Unknown Void Grubs</dt>
-                <dd>{profile.exclusions.unknown_void_grub_maps}</dd>
-              </div>
-              <div>
-                <dt>Unresolved / quarantined P1 roles</dt>
-                <dd>
-                  {profile.exclusions.unresolved_role_picks} / {profile.exclusions.quarantined_role_picks}
-                </dd>
-              </div>
-            </dl>
-            {profile.episodes.length > 0 && (
-              <>
-                <p className="scouting-scroll-cue">Scroll horizontally to inspect all episode fields.</p>
-                <div className="scouting-table-scroll">
-                  <table className="scouting-episodes-table">
-                    <thead>
-                      <tr>
-                        <th>Episode ref</th>
-                        <th>Patch</th>
-                        <th>Side</th>
-                        <th>Released (UTC)</th>
-                        <th>First Dragon</th>
-                        <th>Void Grubs</th>
-                        <th>Spatial bins</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {profile.episodes.map((ep) => (
-                        <tr key={ep.episode_ref}>
-                          <td>{ep.episode_ref}</td>
-                          <td>{ep.patch ?? "UNKNOWN"}{ep.archival_status === "PRE_RESET_ARCHIVAL" && " · Archival"}</td>
-                          <td>{ep.side}</td>
-                          <td>{ep.released_at.slice(0, 10)}</td>
-                          <td>{ep.first_dragon}</td>
-                          <td>{ep.void_grub}</td>
-                          <td>{ep.spatial_observed_bins ?? "Not observed"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+
+              <div className="scouting-early-grid">
+                <RiftSchematic profile={profile} toBluePerspective={toBluePerspective} />
+                <div className="scouting-early-metrics">
+                  <div className="scouting-metric-box">
+                    <span className="scouting-metric-label">Observed River Convergence (Team vs Peers)</span>
+                    <span className="scouting-metric-sub">
+                      Bot river 2p median: <strong>{seconds(profile.spatial.team.bot_river_2p_median_sec)}</strong> vs
+                      peers {seconds(profile.spatial.matched_patch_peers.bot_river_2p_median_sec)}
+                    </span>
+                    <span className="scouting-metric-sub">
+                      Top river 2p median: <strong>{seconds(profile.spatial.team.top_river_2p_median_sec)}</strong> vs
+                      peers {seconds(profile.spatial.matched_patch_peers.top_river_2p_median_sec)}
+                    </span>
+                  </div>
+                  <div className="scouting-metric-box">
+                    <span className="scouting-metric-label">River Density Windows (300–360 s &amp; 480–540 s)</span>
+                    <span className="scouting-metric-sub">
+                      300–360 s: bot {num(profile.spatial.team.mean_bot_300_360)} · top{" "}
+                      {num(profile.spatial.team.mean_top_300_360)} (peers: bot{" "}
+                      {num(profile.spatial.matched_patch_peers.mean_bot_300_360)} · top{" "}
+                      {num(profile.spatial.matched_patch_peers.mean_top_300_360)})
+                    </span>
+                    <span className="scouting-metric-sub">
+                      480–540 s: bot {num(profile.spatial.team.mean_bot_480_540)} · top{" "}
+                      {num(profile.spatial.team.mean_top_480_540)} (peers: bot{" "}
+                      {num(profile.spatial.matched_patch_peers.mean_bot_480_540)} · top{" "}
+                      {num(profile.spatial.matched_patch_peers.mean_top_480_540)})
+                    </span>
+                  </div>
                 </div>
-              </>
-            )}
-          </details>
+              </div>
+            </section>
+          </div>
 
-          <details className="planning-details">
-            <summary>Limitations &amp; evidence boundaries</summary>
-            <ul>
-              {profile.limitations.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </details>
+          {/* TAB 3: Early Game: Jungle Clear */}
+          <div
+            id="scouting-panel-jungle_clear"
+            role="tabpanel"
+            aria-labelledby="scouting-tab-jungle_clear"
+            hidden={activeTab !== "jungle_clear"}
+            className="scouting-tabpanel"
+          >
+            <section className="scouting-card" aria-label="Early Game Jungle Clear">
+              <div className="scouting-card-head">
+                <div className="scouting-title-icon">
+                  <KaironIcon name="jungle-clear" size={18} />
+                  <h3>Early Game: Jungle Clear (01:30 – 04:00)</h3>
+                </div>
+                <div className="scouting-badges">
+                  <span className="badge badge-neutral">OBSERVED_OBJECTIVE</span>
+                  <span className="badge badge-warning">COORDINATE_FEED_NOT_PROVISIONED</span>
+                </div>
+              </div>
+
+              <div className="scouting-slider-box">
+                <label className="scouting-control">
+                  <span>
+                    Early game time slice (01:30–04:00): <strong>{clockMmSs(jungleSliceSec)}</strong>
+                  </span>
+                  <input
+                    type="range"
+                    aria-label="Early game time slice (01:30–04:00)"
+                    min={90}
+                    max={240}
+                    step={15}
+                    value={jungleSliceSec}
+                    onChange={(e) => setJungleSliceSec(Number(e.target.value))}
+                  />
+                </label>
+                <div className="scouting-phase-callout">
+                  <strong>{junglePhase.label}</strong>
+                  <p className="body-muted">{junglePhase.detail}</p>
+                </div>
+              </div>
+
+              <div className="scouting-caveat" role="status">
+                <strong>COORDINATE_FEED_NOT_PROVISIONED:</strong> Per-camp jungle pathing families (e.g. Raptor start,
+                3-camp quadrant splits) require coordinate streams that are not attached to this archive. Zero synthetic
+                clear routes are fabricated.
+              </div>
+
+              <div className="scouting-metrics">
+                <RateSummary label="Team First Dragon (0–10m)" rate={profile.objectives.team.first_dragon} />
+                <RateSummary
+                  label="Peer First Dragon (0–10m)"
+                  rate={profile.objectives.matched_patch_peers.first_dragon}
+                />
+                <RateSummary label="Team Void Grubs (0–10m)" rate={profile.objectives.team.void_grub} />
+                <RateSummary label="Peer Void Grubs (0–10m)" rate={profile.objectives.matched_patch_peers.void_grub} />
+              </div>
+            </section>
+          </div>
+
+          {/* TAB 4: Early Game: Support Flow */}
+          <div
+            id="scouting-panel-support_flow"
+            role="tabpanel"
+            aria-labelledby="scouting-tab-support_flow"
+            hidden={activeTab !== "support_flow"}
+            className="scouting-tabpanel"
+          >
+            <section className="scouting-card" aria-label="Early Game Support Flow">
+              <div className="scouting-card-head">
+                <div className="scouting-title-icon">
+                  <KaironIcon name="support-flow" size={18} />
+                  <h3>Early Game: Support Flow (Plays vs Vision)</h3>
+                </div>
+                <div className="scouting-badges">
+                  <span className="badge badge-warning">OBSERVER_SPATIAL_PROXY</span>
+                  <span className="badge badge-warning">TEAM_VISION_UNKNOWN</span>
+                  <span className="badge badge-warning">COORDINATE_FEED_NOT_PROVISIONED</span>
+                </div>
+              </div>
+
+              <p className="body-muted">
+                Phase-separated table isolating Plays / Objective Setup from Vision / River Presence without raw roam
+                spaghetti overlays.
+              </p>
+
+              <div className="scouting-table-scroll">
+                <table className="scouting-episodes-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Game phase</th>
+                      <th scope="col">Plays / Objective Setup</th>
+                      <th scope="col">Vision / River Presence</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <strong>0–7 min</strong>
+                      </td>
+                      <td>
+                        Bot river 2p median: {seconds(profile.spatial.team.bot_river_2p_median_sec)} · Top river 2p:{" "}
+                        {seconds(profile.spatial.team.top_river_2p_median_sec)} · 300–360 s players (bot{" "}
+                        {num(profile.spatial.team.mean_bot_300_360)} / top {num(profile.spatial.team.mean_top_300_360)})
+                      </td>
+                      <td>TEAM_VISION_UNKNOWN · COORDINATE_FEED_NOT_PROVISIONED (no ward coordinates)</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <strong>7–15 min</strong>
+                      </td>
+                      <td>
+                        480–540 s river convergence: bot {num(profile.spatial.team.mean_bot_480_540)} / top{" "}
+                        {num(profile.spatial.team.mean_top_480_540)} · First Dragon{" "}
+                        {pct(profile.objectives.team.first_dragon.known_rate)} · Void Grubs{" "}
+                        {pct(profile.objectives.team.void_grub.known_rate)}
+                      </td>
+                      <td>TEAM_VISION_UNKNOWN · COORDINATE_FEED_NOT_PROVISIONED (observer proxy only)</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <strong>15+ min</strong>
+                      </td>
+                      <td>NOT_OBSERVED (mid/late roam telemetry outside 240–600 s window)</td>
+                      <td>NOT_OBSERVED · COORDINATE_FEED_NOT_PROVISIONED</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </>
       )}
     </section>

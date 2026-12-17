@@ -51,6 +51,9 @@ const SoloqScrimsPanel = lazy(() =>
 const ResearchLabPanel = lazy(() =>
   import("./ResearchLabPanel").then((m) => ({ default: m.ResearchLabPanel })),
 );
+const MatchupsPanel = lazy(() =>
+  import("./MatchupsPanel").then((m) => ({ default: m.MatchupsPanel })),
+);
 
 const LAZY_FALLBACK = (
   <div className="operation-status" role="status">
@@ -1057,6 +1060,7 @@ function AppShell() {
         view !== "forge" &&
         view !== "playbook" &&
         view !== "meta" &&
+        view !== "matchups" &&
         view !== "research"));
   const pageHeadingText = needsSignIn
     ? "Staff sign-in"
@@ -1399,6 +1403,10 @@ function AppShell() {
                 championFor={(id) => id}
               />
             </Suspense>
+          ) : !state && view === "matchups" && !choosingScenario && auth?.authenticated ? (
+            <Suspense fallback={LAZY_FALLBACK}>
+              <MatchupsPanel onAuthError={report} />
+            </Suspense>
           ) : !state && view === "research" && !choosingScenario && auth?.authenticated ? (
             <Suspense fallback={LAZY_FALLBACK}>
               <ResearchLabPanel onAuthError={report} />
@@ -1452,6 +1460,7 @@ function AppShell() {
                   {!stale &&
                     view !== "research" &&
                     view !== "meta" &&
+                    view !== "matchups" &&
                     view !== "playbook" &&
                     view !== "forge" &&
                     view !== "signals" && (

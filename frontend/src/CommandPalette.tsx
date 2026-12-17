@@ -80,6 +80,15 @@ export function CommandPalette({
         run: () => onNavigateView("meta"),
       },
       {
+        id: "view-matchups",
+        group: "Contours & Views",
+        label: "Matchups 1v1 & 2v2",
+        keywords: "meta intel matchups 1v1 2v2 lane duo bot mid jungle",
+        hint: "Meta & Intel",
+        icon: "matchup-versus",
+        run: () => onNavigateView("matchups"),
+      },
+      {
         id: "view-scouting",
         group: "Contours & Views",
         label: "Opponent scouting",

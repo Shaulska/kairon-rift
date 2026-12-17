@@ -16,6 +16,7 @@ import type { WorkspaceSnapshot } from "./types";
 export type Contour = "intel" | "draft_playbooks" | "series" | "lab";
 export type View =
   | "meta"
+  | "matchups"
   | "scouting"
   | "signals"
   | "forge"
@@ -63,7 +64,7 @@ export const CONTOUR_META: Record<
     shortLabel: "Intel",
     icon: "contour-intel",
     defaultView: "meta",
-    views: ["meta", "scouting", "signals"],
+    views: ["meta", "matchups", "scouting", "signals"],
   },
   draft_playbooks: {
     label: "Draft & Playbooks",
@@ -97,6 +98,7 @@ export const CONTOUR_ORDER: Contour[] = [
 
 export const VIEW_TITLES: Record<View, string> = {
   meta: "Meta & patches",
+  matchups: "Matchups 1v1 & 2v2",
   scouting: "Opponent scouting",
   signals: "Pro SoloQ & Scrims",
   forge: "Draft Forge",
@@ -128,7 +130,7 @@ export function viewTitle(view: View): string {
 }
 
 export function contourForView(view: View): Contour {
-  if (view === "meta" || view === "scouting" || view === "signals") return "intel";
+  if (view === "meta" || view === "matchups" || view === "scouting" || view === "signals") return "intel";
   if (view === "forge" || view === "playbook") return "draft_playbooks";
   if (view === "research") return "lab";
   return "series";

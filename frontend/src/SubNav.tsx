@@ -57,6 +57,14 @@ export function SubNav({
         </button>
         <button
           type="button"
+          className={`kr-subnav-tab ${view === "matchups" ? "is-active" : ""}`}
+          aria-current={view === "matchups" ? "page" : undefined}
+          onClick={() => onNavigate("matchups")}
+        >
+          Matchups 1v1 &amp; 2v2
+        </button>
+        <button
+          type="button"
           className={`kr-subnav-tab ${view === "scouting" ? "is-active" : ""}`}
           aria-current={view === "scouting" ? "page" : undefined}
           disabled={!state}
