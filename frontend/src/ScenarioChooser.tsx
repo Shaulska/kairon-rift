@@ -8,7 +8,7 @@ import type {
   ManualSeriesSetup,
   RosterPlayer,
 } from "../../contracts/generated/http";
-import { ApiError, authApi } from "./api";
+import { ApiError, authApi, type DemoUnlockPayload } from "./api";
 import { Icon } from "./Icons";
 import { KaironIcon } from "./components/icons";
 import { Button } from "./WorkspaceUi";
@@ -47,6 +47,150 @@ function slugifyTeamId(name: string, fallback: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
   return slug ? `team-${slug}` : fallback;
+}
+
+export function DemoAccessGate({
+  busy,
+  error,
+  onUnlock,
+}: {
+  busy: boolean;
+  error: string | null;
+  onUnlock: (payload: DemoUnlockPayload) => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"token" | "credentials">("token");
+  const [token, setToken] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+
+  async function submitToken(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleaned = token.trim();
+    if (!cleaned || busy) return;
+    setToken("");
+    await onUnlock({ token: cleaned });
+  }
+
+  async function submitCredentials(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanUser = username.trim();
+    if (!cleanUser || !password || busy) return;
+    const secret = password;
+    setPassword("");
+    await onUnlock({ username: cleanUser, password: secret });
+  }
+
+  return (
+    <section className="panel auth-panel" aria-label="Demo access gate">
+      <div className="section-kicker">PUBLIC DEMO ACCESS</div>
+      <h2>Unlock Kairon Rift demo</h2>
+      <p className="body-muted">
+        Enter the judge access token or username and password for this demo
+        instance. Access is kept in an HttpOnly server cookie.
+      </p>
+      <div className="auth-tabs" role="tablist" aria-label="Demo unlock methods">
+        {(
+          [
+            ["token", "Access token"],
+            ["credentials", "Username & password"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={mode === key}
+            className={`auth-tab ${mode === key ? "is-active" : ""}`}
+            onClick={() => setMode(key)}
+            disabled={busy}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {error && (
+        <div className="notice" role="alert">
+          <Icon name="info" size={20} />
+          <div>
+            <strong>Access denied</strong>
+            <p>{error}</p>
+          </div>
+        </div>
+      )}
+      {mode === "token" ? (
+        <form
+          key="demo-token-form"
+          className="auth-form"
+          onSubmit={(event) => void submitToken(event)}
+        >
+          <label className="planning-field">
+            Judge access token
+            <input
+              name="demo_token"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              minLength={12}
+              maxLength={256}
+              required
+              placeholder="Paste the judge access token"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <div className="recommendation-actions">
+            <Button type="submit" disabled={busy || !token.trim()} icon="lock">
+              {busy ? "Verifying…" : "Unlock demo"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <form
+          key="demo-credentials-form"
+          className="auth-form"
+          onSubmit={(event) => void submitCredentials(event)}
+        >
+          <label className="planning-field">
+            Username
+            <input
+              name="demo_username"
+              type="text"
+              autoComplete="username"
+              maxLength={128}
+              required
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <label className="planning-field">
+            Password
+            <input
+              name="demo_password"
+              type="password"
+              autoComplete="current-password"
+              minLength={12}
+              maxLength={256}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <div className="recommendation-actions">
+            <Button
+              type="submit"
+              disabled={busy || !username.trim() || !password}
+              icon="lock"
+            >
+              {busy ? "Verifying…" : "Unlock demo"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
 }
 
 export function StaffSignIn({

@@ -123,6 +123,26 @@ function commandBody(
   };
 }
 
+export type DemoGateStatus = {
+  demo_auth_enabled: boolean;
+  unlocked: boolean;
+  read_only_demo: boolean;
+  rate_limit_enabled: boolean;
+};
+
+export type DemoUnlockPayload =
+  | { token: string }
+  | { username: string; password: string };
+
+export const demoApi = {
+  status: (signal?: AbortSignal): Promise<DemoGateStatus> =>
+    requestData("/v1/demo/status", undefined, signal),
+  unlock: (body: DemoUnlockPayload): Promise<DemoGateStatus> =>
+    requestData("/v1/demo/unlock", body),
+  lock: (): Promise<DemoGateStatus> =>
+    requestData("/v1/demo/lock", {}),
+};
+
 export const authApi = {
   me: (signal?: AbortSignal): Promise<AuthStatusResponse> =>
     requestData("/v1/auth/me", undefined, signal),

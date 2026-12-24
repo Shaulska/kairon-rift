@@ -8,7 +8,14 @@ import type {
   RosterPlayer,
 } from "../../contracts/generated/http";
 import { readStorage, writeStorage } from "./storage";
-import { api, ApiError, authApi, type CreateSeriesBody } from "./api";
+import {
+  api,
+  ApiError,
+  authApi,
+  demoApi,
+  type CreateSeriesBody,
+  type DemoUnlockPayload,
+} from "./api";
 import { emitBriefEvent } from "./briefSync";
 import { Icon } from "./Icons";
 import { LegalNotice } from "./Design";
@@ -22,7 +29,7 @@ import { CommandPalette } from "./CommandPalette";
 import { RosterSubPopover } from "./RosterSubPopover";
 import { LockConfirmModal } from "./LockConfirmModal";
 import { DualBriefModal } from "./DualBriefModal";
-import { StaffSignIn, Welcome, type SignIn } from "./ScenarioChooser";
+import { DemoAccessGate, StaffSignIn, Welcome, type SignIn } from "./ScenarioChooser";
 import { WorkspaceViews } from "./WorkspaceViews";
 import { ExportModal } from "./ExportModal";
 import {
@@ -127,6 +134,10 @@ function AppShell() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authEpoch, setAuthEpoch] = useState(0);
+  const [demoGateRequired, setDemoGateRequired] = useState(false);
+  const [demoGateBusy, setDemoGateBusy] = useState(false);
+  const [demoGateError, setDemoGateError] = useState<string | null>(null);
   const [state, setState] = useState<WorkspaceSnapshot | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, renderNotice] = useState<Notice | null>(null);
@@ -146,6 +157,7 @@ function AppShell() {
   const busyRef = useRef<string | null>(null);
   const agentInputRef = useRef<HTMLInputElement | null>(null);
   const initialViewAppliedRef = useRef(false);
+  const authLoadedRef = useRef(false);
   const stale = Boolean(notice?.stale);
 
   useEffect(() => {
@@ -197,6 +209,22 @@ function AppShell() {
               "UNEXPECTED_ERROR",
               0,
             );
+      if (failure.status === 401 && failure.code === "DEMO_AUTH_REQUIRED") {
+        requestSequence.current += 1;
+        setBusy(null);
+        setExportMode(null);
+        setLockModalOpen(false);
+        setForgeMountedFor(null);
+        stateRef.current = null;
+        setState(null);
+        resetNavigationForSessionChange(false);
+        setAuth(null);
+        setAuthError(null);
+        setNotice(null);
+        setDemoGateRequired(true);
+        setDemoGateError(authLoadedRef.current ? failure.message : null);
+        return;
+      }
       if (failure.status === 401) {
         requestSequence.current += 1;
         setBusy(null);
@@ -232,6 +260,10 @@ function AppShell() {
         failure.status === 403 && failure.code === "FORBIDDEN_TEAM";
       const isForbiddenRole =
         failure.status === 403 && failure.code === "FORBIDDEN_ROLE";
+      const isDemoReadOnly =
+        failure.status === 403 && failure.code === "DEMO_READ_ONLY";
+      const isRateLimited =
+        failure.status === 429 && failure.code === "RATE_LIMITED";
       if (isForbiddenTeam) {
         requestSequence.current += 1;
         setBusy(null);
@@ -250,9 +282,13 @@ function AppShell() {
               ? "Team access denied"
               : isForbiddenRole
                 ? "Coach authority required"
-                : failure.status === 0
-                  ? "Connection needs attention"
-                  : "Action could not be completed",
+                : isDemoReadOnly
+                  ? "Read-only showcase mode"
+                  : isRateLimited
+                    ? "Rate limit reached"
+                    : failure.status === 0
+                      ? "Connection needs attention"
+                      : "Action could not be completed",
         message: failure.message,
         hint:
           failure.recoveryHint ??
@@ -280,7 +316,12 @@ function AppShell() {
     authApi
       .me(controller.signal)
       .then((status) => {
-        if (!controller.signal.aborted) setAuth(status);
+        if (!controller.signal.aborted) {
+          authLoadedRef.current = true;
+          setDemoGateRequired(false);
+          setDemoGateError(null);
+          setAuth(status);
+        }
       })
       .catch((error) => {
         if (!controller.signal.aborted) report(error);
@@ -289,7 +330,7 @@ function AppShell() {
         if (!controller.signal.aborted) setAuthLoading(false);
       });
     return () => controller.abort();
-  }, [report]);
+  }, [report, authEpoch]);
 
   useEffect(() => {
     if (!auth?.authenticated) return;
@@ -458,6 +499,7 @@ function AppShell() {
   const allowed = new Set(auth?.allowed_operations ?? []);
   const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
   const needsSignIn = isSharedMode && !auth?.authenticated;
+  const gateBlocked = demoGateRequired || needsSignIn;
   const canCreate = !auth || allowed.has("workspace.create");
   const canControlReplay = !auth || allowed.has("replay.command");
   const canManageLineup = !auth || allowed.has("workspace.map_lineup");
@@ -466,14 +508,34 @@ function AppShell() {
 
   // Keep-Alive tracker for DraftForgePanel (resets cleanly on team/account change).
   useEffect(() => {
-    if (!auth?.authenticated || needsSignIn) {
+    if (!auth?.authenticated || gateBlocked) {
       setForgeMountedFor(null);
       return;
     }
     if (view === "forge" && !choosingScenario && forgeMountedFor !== sessionKey) {
       setForgeMountedFor(sessionKey);
     }
-  }, [auth?.authenticated, choosingScenario, forgeMountedFor, needsSignIn, sessionKey, view]);
+  }, [auth?.authenticated, choosingScenario, forgeMountedFor, gateBlocked, sessionKey, view]);
+
+  async function handleDemoUnlock(payload: DemoUnlockPayload) {
+    setDemoGateBusy(true);
+    setDemoGateError(null);
+    try {
+      await demoApi.unlock(payload);
+      setDemoGateRequired(false);
+      setDemoGateError(null);
+      setNotice(null);
+      setAuthEpoch((epoch) => epoch + 1);
+    } catch (error) {
+      setDemoGateError(
+        error instanceof ApiError
+          ? error.message
+          : "Could not verify demo access credentials.",
+      );
+    } finally {
+      setDemoGateBusy(false);
+    }
+  }
 
   async function handleSignIn(token: SignIn) {
     setAuthBusy(true);
@@ -957,7 +1019,7 @@ function AppShell() {
 
   // Global keyboard shortcuts (strictly suppressed when focus is inside editable controls).
   useEffect(() => {
-    if (needsSignIn) return;
+    if (gateBlocked) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (isEditableTarget(event.target)) return;
 
@@ -1065,7 +1127,7 @@ function AppShell() {
     exportMode,
     lockModalOpen,
     navigateView,
-    needsSignIn,
+    gateBlocked,
     paletteOpen,
     peekTab,
     rosterPopoverOpen,
@@ -1078,7 +1140,7 @@ function AppShell() {
   ]);
 
   const showWelcomeHeading =
-    !needsSignIn &&
+    !gateBlocked &&
     (choosingScenario ||
       (!state &&
         view !== "signals" &&
@@ -1087,14 +1149,16 @@ function AppShell() {
         view !== "meta" &&
         view !== "matchups" &&
         view !== "research"));
-  const pageHeadingText = needsSignIn
-    ? "Staff sign-in"
-    : showWelcomeHeading
-      ? "Series preparation"
-      : viewTitle(view);
+  const pageHeadingText = demoGateRequired
+    ? "Demo access gate"
+    : needsSignIn
+      ? "Staff sign-in"
+      : showWelcomeHeading
+        ? "Series preparation"
+        : viewTitle(view);
 
   const showKeepAliveForge = Boolean(
-    forgeMountedFor === sessionKey && auth?.authenticated && !needsSignIn,
+    forgeMountedFor === sessionKey && auth?.authenticated && !gateBlocked,
   );
   const forgeVisible = showKeepAliveForge && view === "forge" && !choosingScenario;
 
@@ -1133,7 +1197,7 @@ function AppShell() {
         collapsed={railCollapsed}
         busy={Boolean(busy)}
         offline={Boolean(notice?.offline)}
-        needsSignIn={needsSignIn}
+        needsSignIn={gateBlocked}
         isSharedMode={isSharedMode}
         canCreate={canCreate}
         onToggleCollapse={toggleRail}
@@ -1163,7 +1227,7 @@ function AppShell() {
           peekTab={peekTab}
           agentOpen={agentOpen}
           stale={stale}
-          needsSignIn={needsSignIn}
+          needsSignIn={gateBlocked}
           refresh={() => void refresh()}
           handleSignOut={() => void changeSession()}
           onSwitchTeam={(team) => void changeSession(team)}
@@ -1198,7 +1262,7 @@ function AppShell() {
           view={view}
           state={state}
           choosingScenario={choosingScenario}
-          needsSignIn={needsSignIn}
+          needsSignIn={gateBlocked}
           onNavigate={(next) => {
             navigateView(next, { syncSeriesUrl: false });
             setChoosingScenario(false);
@@ -1210,7 +1274,7 @@ function AppShell() {
           onToggleRoster={() => setRosterPopoverOpen(!rosterPopoverOpen)}
           rosterOpen={rosterPopoverOpen}
           rosterPopover={
-            rosterPopoverOpen && state && !needsSignIn ? (
+            rosterPopoverOpen && state && !gateBlocked ? (
               <RosterSubPopover
                 state={state}
                 disabled={Boolean(actionBusy || stale)}
@@ -1222,7 +1286,7 @@ function AppShell() {
           }
         />
 
-        {state && !needsSignIn && !stale && exportMode === "legacy" && (
+        {state && !gateBlocked && !stale && exportMode === "legacy" && (
           <ExportModal
             onAuthError={report}
             key={state.workspace_id}
@@ -1232,7 +1296,7 @@ function AppShell() {
           />
         )}
 
-        {state && !needsSignIn && !stale && exportMode === "dual" && (
+        {state && !gateBlocked && !stale && exportMode === "dual" && (
           <DualBriefModal
             state={state}
             auth={auth}
@@ -1242,7 +1306,7 @@ function AppShell() {
           />
         )}
 
-        {state && !needsSignIn && lockModalOpen && (
+        {state && !gateBlocked && lockModalOpen && (
           <LockConfirmModal
             open={lockModalOpen}
             state={state}
@@ -1256,7 +1320,7 @@ function AppShell() {
           />
         )}
 
-        {state && !needsSignIn && (
+        {state && !gateBlocked && (
           <PeekDrawer
             state={state}
             activeTab={peekTab}
@@ -1269,7 +1333,7 @@ function AppShell() {
           />
         )}
 
-        {!needsSignIn && (
+        {!gateBlocked && (
           <CommandPalette
             open={paletteOpen}
             state={state}
@@ -1300,7 +1364,7 @@ function AppShell() {
             <h1>{pageHeadingText}</h1>
           </div>
 
-          {notice && !needsSignIn && (
+          {notice && !gateBlocked && (
             <div
               className={`notice ${notice.offline ? "notice-offline" : ""}`}
               role="alert"
@@ -1371,11 +1435,17 @@ function AppShell() {
             </div>
           )}
 
-          {authLoading && !auth ? (
+          {authLoading && !auth && !demoGateRequired ? (
             <div className="operation-status" role="status" aria-live="polite">
               <span className="loading-dot" />
               Checking staff session…
             </div>
+          ) : demoGateRequired ? (
+            <DemoAccessGate
+              busy={demoGateBusy}
+              error={demoGateError}
+              onUnlock={handleDemoUnlock}
+            />
           ) : needsSignIn ? (
             <StaffSignIn
               auth={auth}

@@ -38,6 +38,13 @@ from .playbook_models import (
 )
 from .brief_service import BriefAudience, BriefFormat, export_dual_brief
 from .catalog_routes import catalog_routes
+from .demo_guards import (
+    DEMO_GATE_EXEMPT_PATHS,
+    DemoGuard,
+    DemoGuardConfig,
+    DemoStatusResponse,
+    DemoUnlockRequest,
+)
 from .domain import DomainError, require_resource
 from .llm_rephraser import resolve_rephraser
 from .draft_forge_models import (
@@ -114,7 +121,7 @@ _PUBLIC_AUTH_PATHS = frozenset({
     "/v1/auth/me", "/v1/auth/session", "/v1/auth/logout", "/v1/auth/register", "/v1/auth/login",
     "/v1/auth/accept", "/v1/auth/reset", "/v1/auth/recover",
     "/v1/auth/oidc/google/start", "/v1/auth/oidc/google/callback",
-})
+}) | DEMO_GATE_EXEMPT_PATHS
 
 
 def error_response(
@@ -132,7 +139,7 @@ def error_response(
                 "request_id": "request-" + uuid4().hex,
                 "context_ref": None,
                 "recovery_hint": recovery_hint,
-                "retryable": status in (409, 503),
+                "retryable": status in (409, 429, 503),
             }
         },
     )
@@ -196,7 +203,11 @@ def create_app(
     ops_runner: OpsRunner | None = None,
     accounts_auth: dict | None = None,
     staff_auth: StaffAuthenticator | dict | Path | None = None,
+    demo_guard_config: DemoGuardConfig | None = None,
 ) -> FastAPI:
+    demo_guard = DemoGuard(
+        demo_guard_config if demo_guard_config is not None else DemoGuardConfig.from_env()
+    )
     url = database_url or os.environ.get("RIFT_DATABASE_URL")
     if not url:
         raise RuntimeError("RIFT_DATABASE_URL is required. Start the documented local PostgreSQL workflow.")
@@ -263,9 +274,31 @@ def create_app(
     app.state.strategic_agent = strategic_agent
     app.state.ops_runner = active_ops_runner
     app.state.staff_auth = authenticator
+    app.state.demo_guard = demo_guard
     app.include_router(catalog_routes(catalog_path))
     app.include_router(playback.routes(authenticator))
     app.include_router(observer_routes(store, scenario, unavailable_reason, authenticator=authenticator))
+
+    @app.get("/v1/demo/status", response_model=DemoStatusResponse)
+    def demo_status(request: Request):
+        return demo_guard.status_payload(request)
+
+    @app.post("/v1/demo/unlock", response_model=DemoStatusResponse)
+    def demo_unlock(body: DemoUnlockRequest, request: Request, response: Response):
+        return demo_guard.unlock(
+            request,
+            response,
+            body,
+            force_secure_cookie=authenticator.cookie_secure,
+        )
+
+    @app.post("/v1/demo/lock", response_model=DemoStatusResponse)
+    def demo_lock(request: Request, response: Response):
+        return demo_guard.lock(
+            request,
+            response,
+            force_secure_cookie=authenticator.cookie_secure,
+        )
 
     @app.get("/v1/auth/me", response_model=AuthStatusResponse)
     def auth_me(request: Request):
@@ -646,6 +679,48 @@ def create_app(
             )
 
         path = request.url.path
+        if demo_guard.config.rate_limit_enabled and path.startswith("/v1/"):
+            allowed, retry_after = demo_guard.check_rate_limit(request, path)
+            if not allowed:
+                limited = error_response(
+                    "RATE_LIMITED",
+                    "Too many requests for this demo endpoint.",
+                    429,
+                    f"Wait {retry_after} seconds and retry the request.",
+                )
+                limited.headers["Retry-After"] = str(retry_after)
+                limited.headers["Cache-Control"] = "no-store"
+                return _with_cors(limited, cors_origin)
+
+        if (
+            demo_guard.config.demo_auth_enabled
+            and path.startswith("/v1/")
+            and path not in DEMO_GATE_EXEMPT_PATHS
+            and not demo_guard.is_request_unlocked(request)
+        ):
+            blocked = error_response(
+                "DEMO_AUTH_REQUIRED",
+                "Demo access credentials are required to open this instance.",
+                401,
+                "Unlock the demo access gate with the judge token or username and password.",
+            )
+            blocked.headers["Cache-Control"] = "no-store"
+            return _with_cors(blocked, cors_origin)
+
+        if (
+            demo_guard.config.read_only_demo
+            and path.startswith("/v1/")
+            and not demo_guard.is_read_only_allowed(request.method, path)
+        ):
+            readonly = error_response(
+                "DEMO_READ_ONLY",
+                "Write operations are disabled in read-only showcase mode.",
+                403,
+                "This public demo instance is running in read-only showcase mode.",
+            )
+            readonly.headers["Cache-Control"] = "no-store"
+            return _with_cors(readonly, cors_origin)
+
         if authenticator.requires_authentication and path.startswith("/v1/") and path not in _PUBLIC_AUTH_PATHS:
             try:
                 principal = await run_in_threadpool(authenticator.authenticate_request, request)
