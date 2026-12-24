@@ -1035,3 +1035,102 @@ def test_manual_patch_27_01_draft_range_regime_withheld_when_reset_active(postgr
         assert data["candidates"] == []
         assert data["serving_admission"] == "MODEL_NOT_ADMITTED"
         assert data["m01_map_win"]["estimate"] is None
+
+
+def test_wf119_f5_analyst_cannot_unrevoke_staff_task_and_review_blocks_brief_issue(postgres):
+    """WF-119 F5: Analyst cannot un-revoke Coach-revoked STAFF_ONLY task; REVIEW/review_adaptation blocks brief.issue."""
+    from test_stage05_plan_monitor import _advance_to_replay, _advance_to_review
+
+    # 1. Coach revokes STAFF_ONLY task -> Analyst attempting to clear revoked_at gets 403 FORBIDDEN_ROLE.
+    tokens = _ephemeral_tokens()
+    with TestClient(create_app(postgres.get_uri(), staff_auth=_shared_config(tokens))) as client:
+        coach_a = _bearer(tokens["coach_a"])
+        analyst_a = _bearer(tokens["analyst_a"])
+        state = _create_manual_bo3(client, headers=coach_a, champion_pool=CHAMPIONS)
+        ws = f"/v1/workspaces/{state['workspace_id']}"
+        state = _activate(
+            client,
+            _lock(client, _fill_manual_draft(client, state, headers=coach_a, preferred_own_picks=CHAMPIONS[:5]), headers=coach_a),
+            headers=coach_a,
+        )
+        state = post(
+            client,
+            f"{ws}/maps/1/tasks",
+            command(state, task_id="task-staff-rev", role="JUNGLE", phase="04:00", trigger="Track path", fallback="Drop camp", audience="STAFF_ONLY"),
+            headers=analyst_a,
+        )
+        state = post(
+            client,
+            f"{ws}/maps/1/tasks",
+            command(state, task_id="task-staff-rev", role="JUNGLE", phase="04:00", trigger="Track path", fallback="Drop camp", audience="STAFF_ONLY", revoke=True),
+            headers=coach_a,
+        )
+        revoked_task = next(t for t in state["plan"]["role_tasks"] if t["task_id"] == "task-staff-rev")
+        assert revoked_task["revoked_at"] is not None
+
+        unrevoke_attempt = client.post(
+            f"{ws}/maps/1/tasks",
+            headers=analyst_a,
+            json=command(state, task_id="task-staff-rev", role="JUNGLE", phase="04:00", trigger="Track path", fallback="Drop camp", audience="STAFF_ONLY", revoke=False),
+        )
+        assert unrevoke_attempt.status_code == 403
+        assert unrevoke_attempt.json()["error"]["code"] == "FORBIDDEN_ROLE"
+        reloaded = client.get(f"{ws}/snapshot", headers=coach_a).json()
+        still_revoked = next(t for t in reloaded["plan"]["role_tasks"] if t["task_id"] == "task-staff-rev")
+        assert still_revoked["revoked_at"] == revoked_task["revoked_at"]
+
+    # 2. During Map 1 REVIEW with activated Map 2 review_adaptation, brief.issue fails 422 ILLEGAL_ACTION.
+    with TestClient(create_app(postgres.get_uri())) as local_client:
+        review = _advance_to_review(local_client, _advance_to_replay(local_client))
+        ws = f"/v1/workspaces/{review['workspace_id']}"
+        assert review["stage"] == "REVIEW"
+        r_plain = local_client.post(f"{ws}/maps/1/brief/issue", json=command(review))
+        assert r_plain.status_code == 422 and r_plain.json()["error"]["code"] == "ILLEGAL_ACTION"
+
+        mark = local_client.get(f"{ws}/monitor").json()["marks"][-1]
+        adapted = post(
+            local_client,
+            f"{ws}/review/adapt",
+            command(
+                review,
+                mark_id=mark["mark_id"],
+                alternative_id=mark["adaptation_alternatives"][0]["alternative_id"],
+                coach_note="Adapt for Map 2 river setup",
+            ),
+        )
+        activated_adapt = _activate(local_client, adapted)
+        assert activated_adapt["stage"] == "REVIEW"
+        assert activated_adapt["review_adaptation"]["status"] == "ACTIVATED"
+        r_adapt = local_client.post(f"{ws}/maps/1/brief/issue", json=command(activated_adapt))
+        assert r_adapt.status_code == 422 and r_adapt.json()["error"]["code"] == "ILLEGAL_ACTION"
+
+
+def test_wf119_f7_stop_prefix_punctuation_dedup_in_brief_exports(client):
+    """WF-119 F7: 'Stop:Stop: ...', 'Stop. Stop ...', and 'Stop. ...' never duplicate Stop in brief exports."""
+    state = _create_manual_bo3(client, with_roster=False)
+    ws = f"/v1/workspaces/{state['workspace_id']}"
+    state = _activate(client, _lock(client, _fill_manual_draft(client, state)))
+
+    for role, fallback in (
+        ("TOP", "Stop:Stop: give dragon"),
+        ("JUNGLE", "Stop. Stop giving dragon"),
+        ("MIDDLE", "Stop. Concede mid prio"),
+    ):
+        state = post(
+            client,
+            f"{ws}/maps/1/tasks",
+            command(state, role=role, phase="06:00", trigger=f"{role} trigger", fallback=fallback, audience="PLAYER_VISIBLE"),
+        )
+    state = post(client, f"{ws}/maps/1/brief/issue", command(state))
+
+    for audience in ("staff", "player"):
+        for fmt in ("md", "html", "chat"):
+            content = client.get(f"{ws}/maps/1/brief/export", params={"audience": audience, "format": fmt}).json()["content"]
+            lowered = content.lower()
+            assert "stop: stop" not in lowered, content
+            assert "stop:stop" not in lowered, content
+            assert "stop. stop" not in lowered, content
+            assert "stop stop" not in lowered, content
+            assert "Stop give dragon" in content
+            assert "Stop giving dragon" in content
+            assert "Stop. Concede mid prio" in content

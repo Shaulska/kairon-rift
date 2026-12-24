@@ -284,20 +284,98 @@ def test_rate_limiting_standard_and_heavy_buckets_independent(postgres):
 
 
 def test_rate_limiter_ignores_spoofed_xff_unless_proxy_trusted(postgres):
-    # Without RIFT_TRUST_PROXY_PROTO=1, changing X-Forwarded-For must NOT bypass the limit.
+    # Without RIFT_TRUST_PROXY_PROTO=1, changing X-Forwarded-For or X-Real-IP must NOT bypass the limit.
     untrusted_cfg = DemoGuardConfig(rate_limit_enabled=True, rate_limit_rpm=2, trust_proxy_proto=False)
     with TestClient(create_app(postgres.get_uri(), demo_guard_config=untrusted_cfg)) as client:
-        assert client.get("/v1/auth/me", headers={"X-Forwarded-For": "203.0.113.1"}).status_code == 200
-        assert client.get("/v1/auth/me", headers={"X-Forwarded-For": "203.0.113.2"}).status_code == 200
-        blocked = client.get("/v1/auth/me", headers={"X-Forwarded-For": "203.0.113.3"})
+        assert client.get("/v1/auth/me", headers={"X-Forwarded-For": "203.0.113.1", "X-Real-IP": "203.0.113.1"}).status_code == 200
+        assert client.get("/v1/auth/me", headers={"X-Forwarded-For": "203.0.113.2", "X-Real-IP": "203.0.113.2"}).status_code == 200
+        blocked = client.get("/v1/auth/me", headers={"X-Forwarded-For": "203.0.113.3", "X-Real-IP": "203.0.113.3"})
         assert blocked.status_code == 429
 
-    # With RIFT_TRUST_PROXY_PROTO=1, distinct client IPs get independent buckets.
+    # With RIFT_TRUST_PROXY_PROTO=1, spoofed leftmost X-Forwarded-For hops cannot bypass the limit.
     trusted_cfg = DemoGuardConfig(rate_limit_enabled=True, rate_limit_rpm=1, trust_proxy_proto=True)
     with TestClient(create_app(postgres.get_uri(), demo_guard_config=trusted_cfg)) as client:
-        assert client.get("/v1/auth/me", headers={"X-Forwarded-For": "203.0.113.10, 10.0.0.1"}).status_code == 200
-        assert client.get("/v1/auth/me", headers={"X-Forwarded-For": "203.0.113.10, 10.0.0.1"}).status_code == 429
-        assert client.get("/v1/auth/me", headers={"X-Forwarded-For": "203.0.113.11, 10.0.0.1"}).status_code == 200
+        # Constant rightmost hop (10.0.0.1) shares one bucket even when leftmost hop is spoofed.
+        assert client.get("/v1/auth/me", headers={"X-Forwarded-For": "198.51.100.1, 10.0.0.1"}).status_code == 200
+        spoofed_rightmost = client.get("/v1/auth/me", headers={"X-Forwarded-For": "198.51.100.2, 10.0.0.1"})
+        assert spoofed_rightmost.status_code == 429
+        assert spoofed_rightmost.json()["error"]["code"] == "RATE_LIMITED"
+        # Distinct rightmost hop (when X-Real-IP is absent) gets its own bucket.
+        assert client.get("/v1/auth/me", headers={"X-Forwarded-For": "198.51.100.3, 10.0.0.2"}).status_code == 200
+        # X-Real-IP takes precedence over X-Forwarded-For so spoofed leftmost XFF never bypasses it.
+        assert client.get(
+            "/v1/auth/me",
+            headers={"X-Real-IP": "203.0.113.50", "X-Forwarded-For": "198.51.100.10, 10.0.0.9"},
+        ).status_code == 200
+        spoofed_real = client.get(
+            "/v1/auth/me",
+            headers={"X-Real-IP": "203.0.113.50", "X-Forwarded-For": "198.51.100.11, 10.0.0.10"},
+        )
+        assert spoofed_real.status_code == 429
+        assert spoofed_real.json()["error"]["code"] == "RATE_LIMITED"
+        assert client.get("/v1/auth/me", headers={"X-Real-IP": "203.0.113.51"}).status_code == 200
+
+
+def test_wf119_f1_rate_limit_header_rotation_and_auth_header_brute_force(postgres):
+    # 1. Rotating bogus Cookie and Authorization headers cannot bypass IP rate limiting or bloat LRU keys.
+    rl_cfg = DemoGuardConfig(rate_limit_enabled=True, rate_limit_rpm=2)
+    rl_app = create_app(postgres.get_uri(), demo_guard_config=rl_cfg)
+    with TestClient(rl_app) as client:
+        r1 = client.get(
+            "/v1/auth/me",
+            headers={"Cookie": f"{DEMO_GATE_COOKIE_NAME}=bogus-1", "Authorization": "Bearer bogus-1"},
+        )
+        r2 = client.get(
+            "/v1/auth/me",
+            headers={"Cookie": f"{DEMO_GATE_COOKIE_NAME}=bogus-2", "Authorization": "Bearer bogus-2"},
+        )
+        r3 = client.get(
+            "/v1/auth/me",
+            headers={"Cookie": f"{DEMO_GATE_COOKIE_NAME}=bogus-3", "Authorization": "Bearer bogus-3"},
+        )
+        assert (r1.status_code, r2.status_code, r3.status_code) == (200, 200, 429)
+        assert r3.json()["error"]["code"] == "RATE_LIMITED"
+        assert r3.headers.get("cache-control") == "no-store"
+        assert int(r3.headers["retry-after"]) >= 1
+        assert len(rl_app.state.demo_guard.standard_limiter) == 1
+
+    # 2. Repeated invalid Authorization headers on GET /v1/auth/me trigger 429 RATE_LIMITED via Attempts.
+    auth_cfg = DemoGuardConfig(
+        demo_auth_enabled=True,
+        access_token=DEMO_TOKEN,
+        access_user=DEMO_USER,
+        access_password=DEMO_PASS,
+    )
+    with TestClient(create_app(postgres.get_uri(), demo_guard_config=auth_cfg)) as client:
+        for i in range(10):
+            hdr = {"Authorization": f"Bearer WrongBearerGuess{i:02d}!"} if i % 2 == 0 else _basic_header(DEMO_USER, f"WrongBasicGuess{i:02d}!")
+            resp = client.get("/v1/auth/me", headers=hdr)
+            assert resp.status_code == 401
+            assert resp.json()["error"]["code"] == "DEMO_AUTH_REQUIRED"
+        throttled = client.get("/v1/auth/me", headers={"Authorization": "Bearer WrongBearerGuess99!"})
+        assert throttled.status_code == 429
+        assert throttled.json()["error"]["code"] == "RATE_LIMITED"
+        assert throttled.headers.get("retry-after") == "60"
+        assert throttled.headers.get("cache-control") == "no-store"
+
+    # 3. With trust_proxy_proto=True, spoofing leftmost X-Forwarded-For cannot bypass /v1/demo/unlock Attempts.
+    proxy_auth_cfg = DemoGuardConfig(demo_auth_enabled=True, access_token=DEMO_TOKEN, trust_proxy_proto=True)
+    with TestClient(create_app(postgres.get_uri(), demo_guard_config=proxy_auth_cfg)) as client:
+        for i in range(10):
+            resp = client.post(
+                "/v1/demo/unlock",
+                json={"token": f"WrongUnlockToken{i:02d}!"},
+                headers={"X-Real-IP": "198.51.100.77", "X-Forwarded-For": f"198.51.100.{i + 1}, 10.0.0.1"},
+            )
+            assert resp.status_code == 401
+        blocked = client.post(
+            "/v1/demo/unlock",
+            json={"token": "WrongUnlockToken99!"},
+            headers={"X-Real-IP": "198.51.100.77", "X-Forwarded-For": "198.51.100.200, 10.0.0.1"},
+        )
+        assert blocked.status_code == 429
+        assert blocked.json()["error"]["code"] == "RATE_LIMITED"
+        assert int(blocked.headers["retry-after"]) >= 1
 
 
 def test_sliding_window_rate_limiter_bounded_lru_eviction():

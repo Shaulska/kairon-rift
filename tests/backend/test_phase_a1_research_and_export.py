@@ -158,7 +158,10 @@ def test_shared_staff(postgres):
         assert client.post(path, json=BRIEF).status_code == 401
         for header in headers[:3]:
             assert client.get(RUNS, headers=header).status_code == 200
-            assert client.post(path, headers=header, json=BRIEF).status_code == 200
+        assert client.post(path, headers=headers[0], json=BRIEF).status_code == 200
+        assert client.post(path, headers=headers[2], json=BRIEF).status_code == 200
+        viewer_denied = client.post(path, headers=headers[1], json=BRIEF)
+        assert viewer_denied.status_code == 403 and viewer_denied.json()["error"]["code"] == "FORBIDDEN_ROLE"
         denied = client.post(path, headers=headers[-1], json=BRIEF)
         assert denied.status_code == 403 and denied.json()["error"]["code"] == "FORBIDDEN_TEAM"
 

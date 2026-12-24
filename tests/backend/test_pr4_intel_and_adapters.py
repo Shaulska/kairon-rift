@@ -455,6 +455,65 @@ def test_leaguepedia_cargo_sync_cli_tier1_429_and_kb_ingestion(tmp_path):
         LeaguepediaCargoClient(base_url="https://lol.fandom.com/api.php", rate_limit_seconds=0.5)
 
 
+def test_wf119_f7_leaguepedia_sync_max_pages_bound_and_tier1_where_clause():
+    seen_queries: list[dict[str, list[str]]] = []
+
+    class PagingHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            qs = parse_qs(urlsplit(self.path).query)
+            seen_queries.append(qs)
+            offset = int(qs.get("offset", ["0"])[0])
+            # Return full page of 2 Tier-1 rows per request so pagination would continue unless bounded by max_pages.
+            batch = [
+                {
+                    "title": {
+                        "GameId": f"LCK_PAGE_{offset + idx}",
+                        "League": "LCK",
+                        "Patch": "27.01",
+                        "DateTime UTC": "2027-01-12T10:00:00Z",
+                        "Team1": "Aurora",
+                        "Team2": "Ember",
+                        "Winner": "1",
+                    }
+                }
+                for idx in range(2)
+            ]
+            raw = json.dumps({"cargoquery": batch}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), PagingHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        client = LeaguepediaCargoClient(
+            base_url=f"http://127.0.0.1:{port}/api.php",
+            rate_limit_seconds=0.0,
+            max_pages=2,
+        )
+        result = client.sync(limit=10, page_size=2, since_utc="2027-01-01T00:00:00Z")
+        assert result["pages_fetched"] == 2
+        assert result["truncated_by_max_pages"] is True
+        assert result["admitted_count"] == 4
+        assert len(seen_queries) == 2
+        where_clause = seen_queries[0]["where"][0]
+        assert "League IN ('LCK','LPL','LEC','LCP','LCS')" in where_clause
+        assert "DateTime_UTC >= '2027-01-01 00:00:00'" in where_clause
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    with pytest.raises(ValueError, match="max_pages"):
+        LeaguepediaCargoClient(base_url="http://127.0.0.1:9999/api.php", rate_limit_seconds=0.0, max_pages=0)
+
+
 def test_ops_runner_discarded_games_7_day_backoff_queue(postgres, tmp_path):
     ops_dir = tmp_path / "ops"
     runner = OpsRunner(ops_dir)

@@ -639,9 +639,10 @@ def test_hosted_audit_integrity_deletion_tombstone_and_reconcile_restore(postgre
                 ).fetchall()
                 assert sel_before
 
-            # Delete Team A workspace -> removes workspace, records tombstone, scrubs create receipt, rotates selection.
+            # Delete Team A workspace -> removes workspace, records tombstone, scrubs create receipt, invalidates sessions.
             deleted = delete_workspace(src_cfg, "team-alpha", ws_a_id)
             assert deleted["deleted"] is True and deleted["already_deleted"] is False
+            assert deleted["invalidated_sessions"] >= 1
             # Idempotent second call.
             deleted_again = delete_workspace(src_cfg, "team-alpha", ws_a_id)
             assert deleted_again["deleted"] is True and deleted_again["already_deleted"] is True
@@ -661,7 +662,11 @@ def test_hosted_audit_integrity_deletion_tombstone_and_reconcile_restore(postgre
                     WHERE m.team_id = 'team-alpha'
                     """
                 ).fetchall()
-                assert sel_after != sel_before
+                assert sel_after == []
+
+            # Active Team A session is genuinely invalidated immediately (401 on next request).
+            assert coach_a.get("/v1/demo/fixture").status_code == 401
+            assert coach_a.post("/v1/auth/login", json={"email": "coach@alpha.test", "password": PW_COACH_A}).status_code == 200
 
             # Replaying workspace.create with the same idempotency key fails closed with 404 (cannot recreate!).
             replay = coach_a.post("/v1/workspaces", json=ws_a_body)
@@ -852,7 +857,7 @@ def test_self_hosted_deployment_configs_and_hygiene():
     assert "RIFT_MODE: hosted" in compose_text
     assert "RIFT_TRUST_PROXY_PROTO: \"1\"" in compose_text
 
-    # 2. deploy/nginx.conf sets client_max_body_size >= 1m and Cache-Control: no-store.
+    # 2. deploy/nginx.conf sets client_max_body_size >= 1m, Cache-Control: no-store on API, and preserves image caching.
     body_match = re.search(r"client_max_body_size\s+(\d+)([mMkK])\s*;", nginx_text)
     assert body_match is not None
     size_val, unit = int(body_match.group(1)), body_match.group(2).lower()
@@ -862,12 +867,307 @@ def test_self_hosted_deployment_configs_and_hygiene():
     assert "X-Forwarded-Proto https" in nginx_text
     assert "X-Frame-Options" in nginx_text and "DENY" in nginx_text
     assert "X-Content-Type-Options" in nginx_text and "nosniff" in nginx_text
+    img_block = re.search(r"location\s+/v1/catalog/images/\s*\{([^}]*)\}", nginx_text, re.DOTALL)
+    assert img_block is not None
+    assert "proxy_pass http://api:8000;" in img_block.group(1)
+    assert "no-store" not in img_block.group(1)
+    v1_block = re.search(r"location\s+/v1/\s*\{([^}]*)\}", nginx_text, re.DOTALL)
+    assert v1_block is not None
+    assert "proxy_hide_header Cache-Control;" in v1_block.group(1)
 
-    # 3. Dockerfile builds frontend, installs runtime deps, runs as non-root kairon user, uses hosted factory.
+    # 3. Dockerfile copies AGPLv3 notices before pip install, builds frontend, runs as non-root kairon user, uses hosted factory.
     assert "USER kairon" in dockerfile_text
     assert "rift_oracle.hosted:create_hosted_app_from_env" in dockerfile_text
     assert "chmod 0700 /var/lib/kairon/inbox" in dockerfile_text
+    pip_pos = dockerfile_text.index("RUN pip install")
+    for notice_file in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"):
+        assert notice_file in dockerfile_text[:pip_pos], f"{notice_file} must be copied before pip install"
 
-    # 4. DEPLOY.md documents tailscale serve, migrate, provision-team, close-release, reconcile-restore.
-    for token in ("tailscale serve", "hosted_ops migrate", "provision-team", "close-release", "reconcile-restore", "delete-workspace"):
+    # 4. DEPLOY.md documents tailscale serve, migrate, provision-team, close-release, reconcile-restore, and session invalidation.
+    for token in ("tailscale serve", "hosted_ops migrate", "provision-team", "close-release", "reconcile-restore", "delete-workspace", "invalidates active team sessions"):
         assert token in deploy_doc
+
+
+def test_wf119_f2_cross_tenant_invite_takeover_and_disabled_user_protection(postgres, tmp_path):
+    with _isolated_hosted_db(postgres.get_uri(), tmp_path) as cfg:
+        migrate(cfg)
+        app = create_hosted_app(cfg)
+        clients = _provision_and_onboard_teams(cfg, app)
+        admin_b = clients["admin_b"]
+        try:
+            # Team B invites existing Team A Coach; wrong password MUST return 401 and preserve Coach A's password.
+            inv = admin_b.post(
+                "/v1/team/invites",
+                json={"email": "coach@alpha.test", "role": "ANALYST", "grants": []},
+            )
+            assert inv.status_code == 201
+            token = _read_inbox_ticket(cfg.inbox, inv.json()["ticket_id"])["token"]
+
+            with _client(app) as attacker:
+                hijack = attacker.post(
+                    "/v1/auth/accept",
+                    json={"ticket": token, "password": "AttackerHijackPassword999!", "display_name": "Hijacked"},
+                )
+                assert hijack.status_code == 401
+                assert hijack.json()["error"]["code"] == "UNAUTHENTICATED"
+
+            # Coach A's real password still works; hijacker password fails.
+            with _client(app) as verify:
+                assert verify.post(
+                    "/v1/auth/login",
+                    json={"email": "coach@alpha.test", "password": "AttackerHijackPassword999!"},
+                ).status_code == 401
+                assert verify.post(
+                    "/v1/auth/login",
+                    json={"email": "coach@alpha.test", "password": PW_COACH_A},
+                ).status_code == 200
+
+            # Redeeming with Coach A's real existing password succeeds without changing password_hash.
+            with psycopg.connect(cfg.url) as db:
+                hash_before = db.execute(
+                    "SELECT password_hash FROM public.rift_users WHERE email = 'coach@alpha.test'"
+                ).fetchone()[0]
+            with _client(app) as legitimate:
+                ok = legitimate.post("/v1/auth/accept", json={"ticket": token, "password": PW_COACH_A})
+                assert ok.status_code == 200
+                assert ok.json()["principal"]["team_id"] == "team-bravo"
+            with psycopg.connect(cfg.url) as db:
+                hash_after = db.execute(
+                    "SELECT password_hash FROM public.rift_users WHERE email = 'coach@alpha.test'"
+                ).fetchone()[0]
+            assert hash_after == hash_before
+
+            # Globally DISABLED user invited to another team fails 401 and stays DISABLED.
+            with psycopg.connect(cfg.url) as db:
+                with db.transaction():
+                    db.execute("UPDATE public.rift_users SET status = 'DISABLED' WHERE email = 'viewer@alpha.test'")
+            inv_disabled = admin_b.post(
+                "/v1/team/invites",
+                json={"email": "viewer@alpha.test", "role": "VIEWER", "grants": []},
+            )
+            assert inv_disabled.status_code == 201
+            disabled_tok = _read_inbox_ticket(cfg.inbox, inv_disabled.json()["ticket_id"])["token"]
+            with _client(app) as disabled_cli:
+                denied = disabled_cli.post(
+                    "/v1/auth/accept",
+                    json={"ticket": disabled_tok, "password": PW_VIEWER_A},
+                )
+                assert denied.status_code == 401
+            with psycopg.connect(cfg.url) as db:
+                status_after = db.execute(
+                    "SELECT status FROM public.rift_users WHERE email = 'viewer@alpha.test'"
+                ).fetchone()[0]
+            assert status_after == "DISABLED"
+        finally:
+            for cli in clients.values():
+                cli.close()
+
+
+def test_wf119_f3_ticket_rate_limits_zero_scrypt_and_recover_cooldown(postgres, tmp_path, monkeypatch):
+    import rift_oracle.hosted_store as hs
+
+    with _isolated_hosted_db(postgres.get_uri(), tmp_path) as cfg:
+        migrate(cfg)
+        app = create_hosted_app(cfg)
+        clients = _provision_and_onboard_teams(cfg, app)
+        try:
+            # 1. Invalid random tokens on /accept and /reset return 401 with ZERO scrypt hash_password calls.
+            hash_calls = []
+            real_hash = hs.hash_password
+
+            def spy_hash(pw: str) -> str:
+                hash_calls.append(pw)
+                return real_hash(pw)
+
+            monkeypatch.setattr(hs, "hash_password", spy_hash)
+
+            with _client(app) as anon:
+                for i in range(10):
+                    r = anon.post(
+                        "/v1/auth/accept",
+                        json={"ticket": f"invalid-accept-token-{i:02d}-padding", "password": "ValidLengthPassword123!"},
+                    )
+                    assert r.status_code == 401
+                assert len(hash_calls) == 0
+                r_accept_429 = anon.post(
+                    "/v1/auth/accept",
+                    json={"ticket": "invalid-accept-token-99-padding", "password": "ValidLengthPassword123!"},
+                )
+                assert r_accept_429.status_code == 429
+                assert r_accept_429.json()["error"]["code"] == "RATE_LIMITED"
+                assert int(r_accept_429.headers["retry-after"]) >= 1
+
+                for i in range(10):
+                    r = anon.post(
+                        "/v1/auth/reset",
+                        json={"ticket": f"invalid-reset-token-{i:02d}-padding", "password": "ValidLengthPassword123!"},
+                    )
+                    assert r.status_code == 401
+                assert len(hash_calls) == 0
+                r_reset_429 = anon.post(
+                    "/v1/auth/reset",
+                    json={"ticket": "invalid-reset-token-99-padding", "password": "ValidLengthPassword123!"},
+                )
+                assert r_reset_429.status_code == 429
+                assert r_reset_429.json()["error"]["code"] == "RATE_LIMITED"
+                assert int(r_reset_429.headers["retry-after"]) >= 1
+
+                # 2. Repeat /v1/auth/recover within 5 min keeps existing ticket, writes 1 inbox file, and throttles after 10 calls.
+                rec_files_before = set(cfg.inbox.glob("rec-*.json"))
+                assert rec_files_before == set()
+                for _ in range(10):
+                    r = anon.post("/v1/auth/recover", json={"email": "coach@alpha.test"})
+                    assert r.status_code == 200 and r.json() == {"ok": True}
+                rec_files_after = list(cfg.inbox.glob("rec-*.json"))
+                assert len(rec_files_after) == 1
+                with psycopg.connect(cfg.url) as db:
+                    pending_rows = db.execute(
+                        "SELECT id, status FROM hosted.tickets WHERE kind = 'RECOVER' AND email = 'coach@alpha.test'"
+                    ).fetchall()
+                    assert len(pending_rows) == 1 and pending_rows[0][1] == "PENDING"
+                    audit_count = db.execute(
+                        "SELECT COUNT(*) FROM hosted.audit WHERE action = 'recover.request'"
+                    ).fetchone()[0]
+                    assert audit_count == 1
+                r_recover_429 = anon.post("/v1/auth/recover", json={"email": "coach@alpha.test"})
+                assert r_recover_429.status_code == 429
+                assert r_recover_429.json()["error"]["code"] == "RATE_LIMITED"
+                assert int(r_recover_429.headers["retry-after"]) >= 1
+        finally:
+            for cli in clients.values():
+                cli.close()
+
+
+def test_wf119_f4_hosted_export_grants_and_viewer_legacy_export_block(postgres, tmp_path):
+    with _isolated_hosted_db(postgres.get_uri(), tmp_path) as cfg:
+        migrate(cfg)
+        app = create_hosted_app(cfg)
+        clients = _provision_and_onboard_teams(cfg, app)
+        admin_a = clients["admin_a"]
+        coach_a = clients["coach_a"]
+        viewer_a = clients["viewer_a"]
+        coach_no_grants = _client(app)
+        try:
+            # Invite second Coach on Team A with grants=[]
+            inv = admin_a.post(
+                "/v1/team/invites",
+                json={"email": "coach-nogrants@alpha.test", "role": "COACH", "grants": []},
+            )
+            assert inv.status_code == 201
+            assert coach_no_grants.post(
+                "/v1/auth/accept",
+                json={
+                    "ticket": _read_inbox_ticket(cfg.inbox, inv.json()["ticket_id"])["token"],
+                    "password": "CoachNoGrantsPassword123!",
+                    "display_name": "Coach NoGrants",
+                },
+            ).status_code == 200
+
+            # Coach A creates workspace, activates plan, issues brief.
+            ws_resp = coach_a.post(
+                "/v1/workspaces",
+                json={"schema_version": "1.0", "idempotency_key": uuid4().hex, "origin": "MANUAL", "manual_setup": _manual_setup()},
+            )
+            assert ws_resp.status_code == 201
+            state = _complete_draft_and_activate(coach_a, ws_resp.json())
+            ws_id = state["workspace_id"]
+            issued = coach_a.post(f"/v1/workspaces/{ws_id}/maps/1/brief/issue", json=command(state))
+            assert issued.status_code == 200
+
+            # Coach with grants=[] gets 403 FORBIDDEN_ROLE on staff brief, player brief, and legacy /export.
+            r_staff = coach_no_grants.get(f"/v1/workspaces/{ws_id}/maps/1/brief/export?audience=staff&format=md")
+            assert r_staff.status_code == 403 and r_staff.json()["error"]["code"] == "FORBIDDEN_ROLE"
+            r_player = coach_no_grants.get(f"/v1/workspaces/{ws_id}/maps/1/brief/export?audience=player&format=md")
+            assert r_player.status_code == 403 and r_player.json()["error"]["code"] == "FORBIDDEN_ROLE"
+            r_legacy = coach_no_grants.post(
+                f"/v1/workspaces/{ws_id}/export",
+                json={"format": "MARKDOWN", "scope": "FULL_BRIEF"},
+            )
+            assert r_legacy.status_code == 403 and r_legacy.json()["error"]["code"] == "FORBIDDEN_ROLE"
+
+            # Coach A with grants=["EXPORT_STAFF", "EXPORT_PLAYERS"] gets 200 on all three.
+            assert coach_a.get(f"/v1/workspaces/{ws_id}/maps/1/brief/export?audience=staff&format=md").status_code == 200
+            assert coach_a.get(f"/v1/workspaces/{ws_id}/maps/1/brief/export?audience=player&format=md").status_code == 200
+            assert coach_a.post(
+                f"/v1/workspaces/{ws_id}/export",
+                json={"format": "MARKDOWN", "scope": "FULL_BRIEF"},
+            ).status_code == 200
+
+            # Hosted VIEWER gets 403 FORBIDDEN_ROLE on legacy /export.
+            v_legacy = viewer_a.post(
+                f"/v1/workspaces/{ws_id}/export",
+                json={"format": "MARKDOWN", "scope": "FULL_BRIEF"},
+            )
+            assert v_legacy.status_code == 403 and v_legacy.json()["error"]["code"] == "FORBIDDEN_ROLE"
+        finally:
+            coach_no_grants.close()
+            for cli in clients.values():
+                cli.close()
+
+
+def test_wf119_f6_corrupted_source_overlap_and_proxy_ip_login_isolation(postgres, tmp_path):
+    # 1. Corrupted source_db with workspace in BOTH hosted.deleted and public.rift_workspaces fails 409 even on fresh target DB!
+    with (
+        _isolated_hosted_db(postgres.get_uri(), tmp_path, environment="test", build="0.1.0") as src_cfg,
+        _isolated_hosted_db(postgres.get_uri(), tmp_path, environment="test", build="0.1.0") as fresh_dst_cfg,
+    ):
+        migrate(src_cfg)
+        migrate(fresh_dst_cfg)
+        app = create_hosted_app(src_cfg)
+        clients = _provision_and_onboard_teams(src_cfg, app)
+        try:
+            ws = clients["coach_a"].post(
+                "/v1/workspaces",
+                json={"schema_version": "1.0", "idempotency_key": uuid4().hex, "origin": "MANUAL", "manual_setup": _manual_setup()},
+            )
+            assert ws.status_code == 201
+            ws_id = ws.json()["workspace_id"]
+            # Corrupt source_db: insert ws_id into hosted.deleted while it still exists in public.rift_workspaces.
+            with psycopg.connect(src_cfg.url) as src_db:
+                with src_db.transaction():
+                    src_db.execute("INSERT INTO hosted.deleted (workspace, team) VALUES (%s, 'team-alpha')", (ws_id,))
+            with psycopg.connect(src_cfg.url) as src_db, psycopg.connect(fresh_dst_cfg.url) as dst_db:
+                with pytest.raises(DomainError) as exc_v:
+                    verify_history(src_db, dst_db)
+                assert exc_v.value.status == 409
+                assert exc_v.value.code == "HISTORY_INTEGRITY_VIOLATION"
+            with pytest.raises(DomainError) as exc_r:
+                reconcile_restore(fresh_dst_cfg, src_cfg)
+            assert exc_r.value.status == 409
+            assert exc_r.value.code == "HISTORY_INTEGRITY_VIOLATION"
+        finally:
+            for cli in clients.values():
+                cli.close()
+
+    # 2. Behind trust_proxy_proto=True, distinct X-Real-IP clients have independent login attempt buckets.
+    with _isolated_hosted_db(postgres.get_uri(), tmp_path, trust_proxy=True) as proxy_cfg:
+        migrate(proxy_cfg)
+        proxy_app = create_hosted_app(proxy_cfg)
+        clients = _provision_and_onboard_teams(proxy_cfg, proxy_app)
+        try:
+            with TestClient(proxy_app, base_url="http://club.kairon.test") as c:
+                # Attacker on IP 1 exhausts the 30-attempt IP window across multiple emails -> IP 1 locked out (429).
+                for i in range(30):
+                    r = c.post(
+                        "/v1/auth/login",
+                        json={"email": f"probe{i % 5}@alpha.test", "password": "WrongPassword12345!"},
+                        headers={"Origin": ORIGIN, "X-Forwarded-Proto": "https", "X-Real-IP": "100.64.0.10"},
+                    )
+                    assert r.status_code == 401
+                locked = c.post(
+                    "/v1/auth/login",
+                    json={"email": "coach@bravo.test", "password": PW_COACH_B},
+                    headers={"Origin": ORIGIN, "X-Forwarded-Proto": "https", "X-Real-IP": "100.64.0.10"},
+                )
+                assert locked.status_code == 429 and locked.json()["error"]["code"] == "RATE_LIMITED"
+
+                # Legitimate user on distinct X-Real-IP 100.64.0.20 logs in cleanly with 200!
+                ok = c.post(
+                    "/v1/auth/login",
+                    json={"email": "coach@bravo.test", "password": PW_COACH_B},
+                    headers={"Origin": ORIGIN, "X-Forwarded-Proto": "https", "X-Real-IP": "100.64.0.20"},
+                )
+                assert ok.status_code == 200 and ok.json()["authenticated"] is True
+        finally:
+            for cli in clients.values():
+                cli.close()
