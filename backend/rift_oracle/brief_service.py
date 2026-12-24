@@ -24,7 +24,7 @@ from .roster_rules import ROLES, readiness
 BriefAudience = Literal["staff", "player"]
 BriefFormat = Literal["md", "html", "chat"]
 
-_STOP_PREFIX_RE = re.compile(r"^stop(?:\s|[:\-–—]|$)", re.IGNORECASE)
+_STOP_PREFIX_RE = re.compile(r"^stop(?:\s|[:.\-–—]|$)", re.IGNORECASE)
 
 _BRIEF_HTML_HEAD = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -92,6 +92,13 @@ def issue_brief(state: dict[str, Any], target: str, body: dict[str, Any], *, act
     map_no = int(map_str)
     if map_no != state["game_no"]:
         raise domain.DomainError("STALE_CONTEXT", "Brief issuance must target the current map.", 409)
+    if state.get("stage") in ("REVIEW", "COMPLETE") or state.get("review_adaptation") is not None:
+        raise domain.DomainError(
+            "ILLEGAL_ACTION",
+            "Cannot issue a map brief after map completion or from a next-map review adaptation.",
+            422,
+            "Advance to the next map and activate its plan before issuing a new map brief.",
+        )
     plan = state.get("plan")
     if not plan or plan.get("lifecycle") != "ACTIVE":
         raise domain.DomainError(

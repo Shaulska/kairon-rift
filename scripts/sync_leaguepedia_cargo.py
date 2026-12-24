@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Delay between requests in seconds (default 2.0; minimum 1.0 for non-loopback hosts).",
     )
     parser.add_argument("--max-retries", type=int, default=3, help="Max retries on HTTP 429 (0..5).")
+    parser.add_argument("--max-pages", type=int, default=50, help="Maximum Cargo API pages to fetch (1..500).")
     parser.add_argument("--timeout", type=float, default=15.0, help="Per-request timeout in seconds.")
     parser.add_argument(
         "--base-url",
@@ -53,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
             rate_limit_seconds=args.rate_limit_seconds,
             timeout=args.timeout,
             max_retries=args.max_retries,
+            max_pages=args.max_pages,
         )
         payload = client.sync(since_utc=args.since, limit=args.limit, page_size=args.page_size)
     except LeaguepediaRateLimitError as exc:
@@ -78,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
                 "license_tag": payload["license_tag"],
                 "admitted_count": payload["admitted_count"],
                 "excluded_counts": payload["excluded_counts"],
+                "pages_fetched": payload["pages_fetched"],
+                "truncated_by_max_pages": payload["truncated_by_max_pages"],
                 "since_utc": payload["since_utc"],
             },
             sort_keys=True,

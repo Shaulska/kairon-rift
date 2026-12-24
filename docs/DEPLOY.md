@@ -196,7 +196,7 @@ docker compose run --rm api python -m rift_oracle.hosted_ops delete-workspace \
   --workspace-id <workspace_id>
 ```
 
-Removes `rift_workspaces`, `rift_contexts`, `rift_decision_ledger`, and workspace-scoped `rift_commands`, replaces the `workspace.create` receipt with `{"deleted": true}`, writes a `hosted.deleted` tombstone, rotates team session selections, and records a hashed `delete` audit entry.
+Removes `rift_workspaces`, `rift_contexts`, `rift_decision_ledger`, and workspace-scoped `rift_commands`, replaces the `workspace.create` receipt with `{"deleted": true}`, writes a `hosted.deleted` tombstone, invalidates active team sessions, and records a hashed `delete` audit entry.
 
 - **Audit log retention rotation (minimum 30 days):**
 

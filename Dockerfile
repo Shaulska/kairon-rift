@@ -21,6 +21,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY pyproject.toml /app/pyproject.toml
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /app/
 COPY backend /app/backend
 COPY contracts/python /app/contracts/python
 RUN pip install --no-cache-dir .

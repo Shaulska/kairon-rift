@@ -410,12 +410,13 @@ class Store:
                         None,
                     )
                 existing_player_visible = existing_task is not None and existing_task.get("audience") == "PLAYER_VISIBLE"
-                if requested_audience == "PLAYER_VISIBLE" or existing_player_visible or requested_revoke:
+                existing_revoked = existing_task is not None and existing_task.get("revoked_at") is not None
+                if requested_audience == "PLAYER_VISIBLE" or existing_player_visible or requested_revoke or existing_revoked:
                     raise DomainError(
                         "FORBIDDEN_ROLE",
-                        "Coach authority is required to mark role tasks PLAYER_VISIBLE, toggle visibility, or revoke tasks.",
+                        "Coach authority is required to mark role tasks PLAYER_VISIBLE, toggle visibility, or modify revoked tasks.",
                         403,
-                        "Ask an authorized Coach on your team to approve player-visible role tasks.",
+                        "Ask an authorized Coach on your team to approve player-visible or revoked role tasks.",
                     )
             self._check_context(connection, state, body)
             # Check the same server-side source that served the profile, after

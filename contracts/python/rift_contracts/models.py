@@ -64,7 +64,7 @@ RoleTaskAudience = Literal["STAFF_ONLY", "PLAYER_VISIBLE"]
 def sanitize_stop_prefix(value: str) -> str:
     """Collapse repeated leading 'Stop' prefixes so briefs never print 'Stop Stop...'."""
     cleaned = value.strip()
-    return re.sub(r"^(?:stop(?:\s*[:\-–—])?\s+){2,}", "Stop ", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"^(?:stop(?:\s*[:.\-–—]\s*|\s+)){2,}", "Stop ", cleaned, flags=re.IGNORECASE)
 
 
 class Contract(BaseModel):

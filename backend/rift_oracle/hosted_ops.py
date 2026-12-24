@@ -8,7 +8,6 @@ from datetime import timedelta
 import hashlib
 import json
 from pathlib import Path
-import secrets
 from typing import Any
 
 import psycopg
@@ -73,7 +72,7 @@ def close_release(cfg: HostedSettings) -> dict[str, Any]:
 
 
 def delete_workspace(cfg: HostedSettings, team_id: str, workspace_id: str) -> dict[str, Any]:
-    """Delete a team workspace, record tombstone, scrub create receipt, rotate team sessions, and audit."""
+    """Delete a team workspace, record tombstone, scrub create receipt, invalidate team sessions, and audit."""
     ws_hash = hashlib.sha256(workspace_id.encode("utf-8")).hexdigest()
     with psycopg.connect(cfg.url, connect_timeout=5) as db:
         with db.transaction():
@@ -121,22 +120,23 @@ def delete_workspace(cfg: HostedSettings, team_id: str, workspace_id: str) -> di
             )
             db.execute("DELETE FROM public.rift_workspaces WHERE workspace_id = %s", (workspace_id,))
 
-            rotated = db.execute(
-                """
-                UPDATE hosted.sessions s
-                SET selection = %s
-                FROM hosted.members m
-                WHERE s.member = m.id AND m.team_id = %s
-                """,
-                ("sel-" + secrets.token_hex(12), team_id),
-            ).rowcount or 0
+            invalidated = (
+                db.execute(
+                    """
+                    DELETE FROM hosted.sessions
+                    WHERE member IN (SELECT id FROM hosted.members WHERE team_id = %s)
+                    """,
+                    (team_id,),
+                ).rowcount
+                or 0
+            )
 
             record_audit(
                 db,
                 "delete",
                 actor="system:delete",
                 team_id=team_id,
-                detail={"workspace_sha256": ws_hash, "rotated_sessions": int(rotated)},
+                detail={"workspace_sha256": ws_hash, "invalidated_sessions": int(invalidated)},
             )
     return {
         "workspace_id": workspace_id,
@@ -144,7 +144,7 @@ def delete_workspace(cfg: HostedSettings, team_id: str, workspace_id: str) -> di
         "deleted": True,
         "already_deleted": False,
         "workspace_sha256": ws_hash,
-        "rotated_sessions": int(rotated),
+        "invalidated_sessions": int(invalidated),
     }
 
 
@@ -257,6 +257,21 @@ def verify_history(source_db: psycopg.Connection, dest_db: psycopg.Connection) -
     """Verify monotonic, tamper-free history from dest_db into source_db (raises 409 on rollback/tamper)."""
     src_audit = verify_audit_integrity(source_db)
     dst_audit = verify_audit_integrity(dest_db)
+
+    overlap = source_db.execute(
+        """
+        SELECT d.workspace
+        FROM hosted.deleted d
+        JOIN public.rift_workspaces w ON w.workspace_id = d.workspace
+        LIMIT 1
+        """
+    ).fetchone()
+    if overlap is not None:
+        raise DomainError(
+            "HISTORY_INTEGRITY_VIOLATION",
+            "Source authority contains a workspace present in hosted.deleted.",
+            409,
+        )
 
     if _is_fresh_empty_installation(dest_db):
         return {

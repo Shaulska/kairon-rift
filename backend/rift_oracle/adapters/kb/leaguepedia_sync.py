@@ -131,6 +131,7 @@ class LeaguepediaCargoClient:
     timeout: float = 15.0
     max_retries: int = 3
     max_retry_after_seconds: float = 30.0
+    max_pages: int = 50
     sleeper: Callable[[float], None] = time.sleep
 
     def __post_init__(self) -> None:
@@ -143,19 +144,24 @@ class LeaguepediaCargoClient:
             raise ValueError("timeout must be in (0, 120].")
         if type(self.max_retries) is not int or not 0 <= self.max_retries <= 5:
             raise ValueError("max_retries must be an integer in [0, 5].")
+        if type(self.max_pages) is not int or not 1 <= self.max_pages <= 500:
+            raise ValueError("max_pages must be an integer in [1, 500].")
 
     def _request_page(self, *, offset: int, page_size: int, since_utc: str | None) -> list[dict[str, Any]]:
+        league_list = ",".join(f"'{league}'" for league in LEAGUES)
+        clauses = [f"League IN ({league_list})"]
+        if since_utc:
+            clauses.append(f"DateTime_UTC >= '{since_utc.replace('T', ' ').removesuffix('Z')}'")
         params: dict[str, str] = {
             "action": "cargoquery",
             "format": "json",
             "tables": "ScoreboardGames",
             "fields": _CARGO_FIELDS,
+            "where": " AND ".join(clauses),
             "order_by": "DateTime_UTC ASC, GameId ASC",
             "limit": str(page_size),
             "offset": str(offset),
         }
-        if since_utc:
-            params["where"] = f"DateTime_UTC >= '{since_utc.replace('T', ' ').removesuffix('Z')}'"
         sep = "&" if "?" in self.base_url else "?"
         url = f"{self.base_url}{sep}{urlencode(params)}"
         for attempt in range(self.max_retries + 1):
@@ -191,8 +197,12 @@ class LeaguepediaCargoClient:
         seen_ids: set[str] = set()
         offset = 0
         pages_fetched = 0
+        truncated_by_max_pages = False
 
         while len(admitted) < limit:
+            if pages_fetched >= self.max_pages:
+                truncated_by_max_pages = True
+                break
             if pages_fetched > 0 and self.rate_limit_seconds > 0:
                 self.sleeper(self.rate_limit_seconds)
             batch = self._request_page(offset=offset, page_size=min(page_size, limit), since_utc=since_norm)
@@ -243,5 +253,7 @@ class LeaguepediaCargoClient:
             "since_utc": since_norm,
             "admitted_count": len(admitted),
             "excluded_counts": dict(sorted(excluded.items())),
+            "pages_fetched": pages_fetched,
+            "truncated_by_max_pages": truncated_by_max_pages,
             "cargoquery": admitted,
         }
