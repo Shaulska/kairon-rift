@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from .accounts_auth import Attempts
 from .app import create_app, error_response
 from .auth import StaffAuthenticator, StaffPrincipal
+from .demo_guards import resolve_client_ip
 from .domain import DomainError
 from .hosted_models import (
     HostedEndSessionRequest,
@@ -73,6 +74,10 @@ def _normalize_origin_header(raw: str) -> str | None:
     ):
         return None
     return f"https://{parsed.netloc.lower()}"
+
+
+def _hosted_client_ip(request: Request, cfg: HostedSettings) -> str:
+    return resolve_client_ip(request, trust_proxy_proto=cfg.trust_proxy_proto)
 
 
 def _set_hosted_cookie(response: Response, token: str) -> None:
@@ -164,7 +169,7 @@ class HostedAuthAuthenticator(StaffAuthenticator):
         }
 
     def login_route(self, body: EmailLoginRequest, request: Request, response: Response) -> dict[str, object]:
-        client_ip = request.client.host if request.client else ""
+        client_ip = _hosted_client_ip(request, self.cfg)
         with self.store.connect() as db:
             with db.transaction():
                 principal, raw_session = login_password(
@@ -224,6 +229,9 @@ def create_hosted_app(
 
     @app.post("/v1/auth/accept", response_model=AuthStatusResponse)
     def hosted_accept(body: HostedRedeemTicketRequest, request: Request, response: Response):
+        client_ip = _hosted_client_ip(request, cfg)
+        attempt_key = (client_ip, "ticket:accept")
+        reservation = authenticator.attempts.reserve(attempt_key)
         with app.state.store.connect() as db:
             with db.transaction():
                 principal, raw_session = redeem_invite(
@@ -233,12 +241,15 @@ def create_hosted_app(
                     password=body.password,
                     display_name=body.display_name,
                 )
+        authenticator.attempts.success(attempt_key, reservation)
         _set_hosted_cookie(response, raw_session)
         request.state.staff_principal = principal
         return authenticator.status_payload(principal)
 
     @app.post("/v1/auth/recover", response_model=HostedOkResponse)
-    def hosted_recover(body: HostedRecoverRequest):
+    def hosted_recover(body: HostedRecoverRequest, request: Request):
+        client_ip = _hosted_client_ip(request, cfg)
+        authenticator.attempts.reserve((client_ip, "ticket:recover"))
         inbox_payload = None
         with app.state.store.connect() as db:
             with db.transaction():
@@ -249,6 +260,9 @@ def create_hosted_app(
 
     @app.post("/v1/auth/reset", response_model=AuthStatusResponse)
     def hosted_reset(body: HostedRedeemTicketRequest, request: Request, response: Response):
+        client_ip = _hosted_client_ip(request, cfg)
+        attempt_key = (client_ip, "ticket:reset")
+        reservation = authenticator.attempts.reserve(attempt_key)
         with app.state.store.connect() as db:
             with db.transaction():
                 principal, raw_session = redeem_recovery(
@@ -257,6 +271,7 @@ def create_hosted_app(
                     ticket_token=body.ticket,
                     password=body.password,
                 )
+        authenticator.attempts.success(attempt_key, reservation)
         _set_hosted_cookie(response, raw_session)
         request.state.staff_principal = principal
         return authenticator.status_payload(principal)

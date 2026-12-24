@@ -199,7 +199,7 @@ export function DualBriefModal({
           </h2>
         </div>
         <div className="kr-brief-actions">
-          {onSwitchLegacy && (
+          {onSwitchLegacy && !isViewer && (
             <Button variant="ghost" onClick={onSwitchLegacy}>
               Legacy Workspace Brief
             </Button>

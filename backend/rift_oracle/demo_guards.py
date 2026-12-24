@@ -25,9 +25,8 @@ from pydantic import Field, field_validator
 from rift_contracts.models import Contract
 
 from .accounts_auth import Attempts
-from .auth import DEFAULT_SESSION_TTL_SECONDS, SESSION_COOKIE_NAME
+from .auth import DEFAULT_SESSION_TTL_SECONDS
 from .domain import DomainError
-from .hosted_store import HOSTED_COOKIE
 
 DEMO_GATE_COOKIE_NAME = "kairon_demo_gate"
 MIN_CREDENTIAL_LENGTH = 12
@@ -141,6 +140,22 @@ def is_https_request(request: Request, *, trust_proxy_proto: bool = False) -> bo
         forwarded = request.headers.get("x-forwarded-proto", "").split(",", 1)[0].strip().lower()
         return forwarded == "https"
     return False
+
+
+def resolve_client_ip(request: Request, *, trust_proxy_proto: bool = False) -> str:
+    """Resolve client IP without trusting spoofable leftmost X-Forwarded-For hops."""
+    if trust_proxy_proto:
+        real_ip = request.headers.get("x-real-ip", "").strip()
+        if real_ip and not _has_control_chars(real_ip):
+            return real_ip[:128]
+        xff = request.headers.get("x-forwarded-for", "")
+        if xff:
+            last_hop = xff.rsplit(",", 1)[-1].strip()
+            if last_hop and not _has_control_chars(last_hop):
+                return last_hop[:128]
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
 
 
 class DemoStatusResponse(Contract):
@@ -339,29 +354,10 @@ class DemoGuard:
         return any(pattern.match(path) is not None for pattern in _READ_ONLY_ALLOWED_POST_PATTERNS)
 
     def client_ip(self, request: Request) -> str:
-        if self.config.trust_proxy_proto:
-            xff = request.headers.get("x-forwarded-for", "")
-            first_hop = xff.split(",", 1)[0].strip() if xff else ""
-            if first_hop and not _has_control_chars(first_hop):
-                return first_hop[:128]
-        if request.client and request.client.host:
-            return request.client.host
-        return "unknown"
+        return resolve_client_ip(request, trust_proxy_proto=self.config.trust_proxy_proto)
 
     def rate_limit_key(self, request: Request) -> str:
-        ip = self.client_ip(request)
-        identity = (
-            request.cookies.get(DEMO_GATE_COOKIE_NAME)
-            or request.cookies.get(HOSTED_COOKIE)
-            or request.cookies.get(SESSION_COOKIE_NAME)
-            or request.headers.get("authorization")
-            or ""
-        )
-        if identity:
-            fingerprint = hashlib.sha256(identity.encode("utf-8", errors="ignore")).hexdigest()[:16]
-        else:
-            fingerprint = "anon"
-        return f"{ip}:{fingerprint}"
+        return f"ip:{self.client_ip(request)}"
 
     def check_rate_limit(self, request: Request, path: str) -> tuple[bool, int]:
         if not self.config.rate_limit_enabled or not path.startswith("/v1/"):
@@ -454,7 +450,15 @@ class DemoGuard:
             return False
         if self.verify_gate_cookie(request.cookies.get(DEMO_GATE_COOKIE_NAME)):
             return True
-        return self._verify_authorization_header(request.headers.get("authorization"))
+        auth_header = request.headers.get("authorization")
+        if not auth_header:
+            return False
+        attempt_key = (self.client_ip(request), "auth-header")
+        attempt_token = self.attempts.reserve(attempt_key)
+        if self._verify_authorization_header(auth_header):
+            self.attempts.success(attempt_key, attempt_token)
+            return True
+        return False
 
     def status_payload(self, request: Request) -> dict[str, bool]:
         return {

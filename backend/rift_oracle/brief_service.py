@@ -559,7 +559,9 @@ def export_dual_brief(
     audience: BriefAudience,
     fmt: BriefFormat,
     brief_version: int | None = None,
-    principal_role: str = "COACH",
+    principal_role: str | None = "COACH",
+    auth_mode: str = "LOCAL_LOOPBACK",
+    principal_grants: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Export an ACTIVE brief for staff or player audience in md, html, or chat format.
 
@@ -575,6 +577,15 @@ def export_dual_brief(
             403,
             "Request the player-safe brief (audience=player) or sign in as Analyst or Coach.",
         )
+    if auth_mode == "HOSTED_TEAM" and principal_role == "COACH":
+        required_grant = "EXPORT_STAFF" if audience == "staff" else "EXPORT_PLAYERS"
+        if required_grant not in principal_grants:
+            raise domain.DomainError(
+                "FORBIDDEN_ROLE",
+                f"{required_grant} grant is required to export {audience} briefs in hosted mode.",
+                403,
+                f"Ask a team membership administrator to assign the {required_grant} grant.",
+            )
 
     map_briefs = [b for b in state.get("briefs") or [] if b["map_no"] == map_no]
     if not map_briefs:

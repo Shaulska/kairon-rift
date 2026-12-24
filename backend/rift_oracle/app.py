@@ -629,6 +629,24 @@ def create_app(
         principal = authenticator.require_principal(request)
         require_operation(principal, "workspace.read")
         state = store.read_state(workspace_id, principal=principal)
+        if principal.role not in ("COACH", "ANALYST"):
+            raise DomainError(
+                "FORBIDDEN_ROLE",
+                "Staff brief exports require Coach or Analyst authority.",
+                403,
+                "Sign in as a Coach or Analyst, or use the player-safe dual brief export.",
+            )
+        if (
+            principal.auth_mode == "HOSTED_TEAM"
+            and principal.role == "COACH"
+            and "EXPORT_STAFF" not in principal.grants
+        ):
+            raise DomainError(
+                "FORBIDDEN_ROLE",
+                "EXPORT_STAFF grant is required for staff brief exports in hosted mode.",
+                403,
+                "Ask a team membership administrator to assign the EXPORT_STAFF grant.",
+            )
         return export_brief(state, body, plan_monitor)
 
     @app.get("/v1/ops/health", response_model=OpsHealthResponse)
@@ -696,16 +714,30 @@ def create_app(
             demo_guard.config.demo_auth_enabled
             and path.startswith("/v1/")
             and path not in DEMO_GATE_EXEMPT_PATHS
-            and not demo_guard.is_request_unlocked(request)
         ):
-            blocked = error_response(
-                "DEMO_AUTH_REQUIRED",
-                "Demo access credentials are required to open this instance.",
-                401,
-                "Unlock the demo access gate with the judge token or username and password.",
-            )
-            blocked.headers["Cache-Control"] = "no-store"
-            return _with_cors(blocked, cors_origin)
+            try:
+                unlocked = demo_guard.is_request_unlocked(request)
+            except DomainError as exc:
+                if exc.code == "RATE_LIMITED":
+                    limited = error_response(
+                        "RATE_LIMITED",
+                        exc.message,
+                        429,
+                        exc.recovery_hint,
+                    )
+                    limited.headers["Retry-After"] = "60"
+                    limited.headers["Cache-Control"] = "no-store"
+                    return _with_cors(limited, cors_origin)
+                raise
+            if not unlocked:
+                blocked = error_response(
+                    "DEMO_AUTH_REQUIRED",
+                    "Demo access credentials are required to open this instance.",
+                    401,
+                    "Unlock the demo access gate with the judge token or username and password.",
+                )
+                blocked.headers["Cache-Control"] = "no-store"
+                return _with_cors(blocked, cors_origin)
 
         if (
             demo_guard.config.read_only_demo
@@ -1012,6 +1044,8 @@ def create_app(
             fmt=format,
             brief_version=brief_version,
             principal_role=principal.role,
+            auth_mode=principal.auth_mode,
+            principal_grants=principal.grants,
         )
 
     @app.post("/v1/drafts/validate")

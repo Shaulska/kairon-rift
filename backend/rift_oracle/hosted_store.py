@@ -41,6 +41,7 @@ HOSTED_SCHEMA_REV = 1
 SESSION_TTL_SECONDS = 8 * 3600
 INVITE_TTL_SECONDS = 24 * 3600
 RECOVER_TTL_SECONDS = 3600
+RECOVER_COOLDOWN_SECONDS = 300
 
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _UNSET = object()
@@ -663,10 +664,8 @@ def redeem_invite(
     """Redeem a single-use INVITE ticket, onboard account into hosted.accounts, and issue a session."""
     if not isinstance(ticket_token, str) or len(ticket_token.strip()) < 16:
         raise DomainError("UNAUTHENTICATED", "Invalid or expired invite ticket.", 401)
-    try:
-        pw_hash = hash_password(password)
-    except ValueError:
-        raise DomainError("INVALID_SCHEMA", "Password must be between 12 and 128 characters.", 422) from None
+    if not isinstance(password, str) or not (12 <= len(password) <= 128):
+        raise DomainError("INVALID_SCHEMA", "Password must be between 12 and 128 characters.", 422)
 
     row = db.execute(
         """
@@ -685,15 +684,13 @@ def redeem_invite(
         raise DomainError("UNAUTHENTICATED", "Invite ticket has expired.", 401)
 
     existing_user = db.execute(
-        "SELECT user_id, display_name FROM public.rift_users WHERE email = %s FOR UPDATE",
+        "SELECT user_id, display_name, password_hash, status FROM public.rift_users WHERE email = %s FOR UPDATE",
         (email,),
     ).fetchone()
-    chosen_display = (
-        display_name.strip()
-        if isinstance(display_name, str) and display_name.strip()
-        else (str(existing_user[1]) if existing_user else str(email).split("@", 1)[0])
-    )
+    explicit_display = display_name.strip() if isinstance(display_name, str) and display_name.strip() else None
     if existing_user is None:
+        chosen_display = explicit_display or str(email).split("@", 1)[0]
+        pw_hash = hash_password(password)
         uid = "usr-" + uuid4().hex[:16]
         db.execute(
             """
@@ -704,14 +701,38 @@ def redeem_invite(
         )
     else:
         uid = str(existing_user[0])
-        db.execute(
-            """
-            UPDATE public.rift_users
-            SET email_verified = TRUE, password_hash = %s, display_name = %s, status = 'ACTIVE'
-            WHERE user_id = %s
-            """,
-            (pw_hash, chosen_display, uid),
-        )
+        existing_display = str(existing_user[1])
+        existing_pw_hash = existing_user[2]
+        existing_status = str(existing_user[3])
+        if existing_status != "ACTIVE":
+            raise DomainError("UNAUTHENTICATED", "Account is disabled and cannot accept invitations.", 401)
+        chosen_display = explicit_display or existing_display
+        if existing_pw_hash is not None:
+            if not verify_password(password, existing_pw_hash):
+                raise DomainError(
+                    "UNAUTHENTICATED",
+                    "Verify your existing account password to join an additional team.",
+                    401,
+                )
+            db.execute(
+                """
+                UPDATE public.rift_users
+                SET email_verified = TRUE, display_name = %s
+                WHERE user_id = %s
+                """,
+                (chosen_display, uid),
+            )
+        else:
+            pw_hash = hash_password(password)
+            db.execute(
+                """
+                UPDATE public.rift_users
+                SET email_verified = TRUE, password_hash = %s, display_name = %s
+                WHERE user_id = %s
+                """,
+                (pw_hash, chosen_display, uid),
+            )
+            db.execute("DELETE FROM hosted.sessions WHERE uid = %s", (uid,))
     db.execute("INSERT INTO hosted.accounts (uid) VALUES (%s) ON CONFLICT (uid) DO NOTHING", (uid,))
 
     member_id = "mem-" + uuid4().hex[:16]
@@ -767,12 +788,28 @@ def request_recovery(db: psycopg.Connection, cfg: HostedSettings, *, email: str)
         JOIN hosted.accounts a ON a.uid = u.user_id
         WHERE u.email = %s AND u.status = 'ACTIVE'
           AND EXISTS (SELECT 1 FROM hosted.members m WHERE m.uid = u.user_id AND m.status = 'ACTIVE')
+        FOR UPDATE OF u
         """,
         (clean_email,),
     ).fetchone()
     if row is None:
         return None
     uid = str(row[0])
+    recent_pending = db.execute(
+        """
+        SELECT 1
+        FROM hosted.tickets
+        WHERE kind = 'RECOVER'
+          AND email = %s
+          AND status = 'PENDING'
+          AND expires_at > NOW()
+          AND created_at > NOW() - make_interval(secs => %s)
+        LIMIT 1
+        """,
+        (clean_email, RECOVER_COOLDOWN_SECONDS),
+    ).fetchone()
+    if recent_pending is not None:
+        return None
     db.execute(
         "UPDATE hosted.tickets SET status = 'REPLACED' WHERE kind = 'RECOVER' AND email = %s AND status = 'PENDING'",
         (clean_email,),
@@ -812,10 +849,8 @@ def redeem_recovery(
     """Redeem a RECOVER ticket, rotate password, wipe all prior sessions, and issue one fresh session."""
     if not isinstance(ticket_token, str) or len(ticket_token.strip()) < 16:
         raise DomainError("UNAUTHENTICATED", "Invalid or expired recovery ticket.", 401)
-    try:
-        pw_hash = hash_password(password)
-    except ValueError:
-        raise DomainError("INVALID_SCHEMA", "Password must be between 12 and 128 characters.", 422) from None
+    if not isinstance(password, str) or not (12 <= len(password) <= 128):
+        raise DomainError("INVALID_SCHEMA", "Password must be between 12 and 128 characters.", 422)
 
     row = db.execute(
         """
@@ -847,10 +882,6 @@ def redeem_recovery(
         raise DomainError("UNAUTHENTICATED", "Account is unavailable for password recovery.", 401)
     uid, display_name = str(user[0]), str(user[1])
 
-    db.execute("UPDATE public.rift_users SET password_hash = %s WHERE user_id = %s", (pw_hash, uid))
-    db.execute("UPDATE hosted.tickets SET status = 'ACCEPTED' WHERE id = %s", (ticket_id,))
-    revoked = db.execute("DELETE FROM hosted.sessions WHERE uid = %s", (uid,)).rowcount or 0
-
     member = db.execute(
         """
         SELECT id, team_id, role, grants
@@ -863,6 +894,12 @@ def redeem_recovery(
     ).fetchone()
     if member is None:
         raise DomainError("UNAUTHENTICATED", "No active team membership exists for this account.", 401)
+
+    pw_hash = hash_password(password)
+    db.execute("UPDATE public.rift_users SET password_hash = %s WHERE user_id = %s", (pw_hash, uid))
+    db.execute("UPDATE hosted.tickets SET status = 'ACCEPTED' WHERE id = %s", (ticket_id,))
+    revoked = db.execute("DELETE FROM hosted.sessions WHERE uid = %s", (uid,)).rowcount or 0
+
     member_id, team_id, role, grants = str(member[0]), str(member[1]), member[2], list(member[3] or ())
     raw_session, session_id, selection = _create_session_row(db, uid=uid, member_id=member_id)
     record_audit(

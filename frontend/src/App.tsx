@@ -504,6 +504,9 @@ function AppShell() {
   const canControlReplay = !auth || allowed.has("replay.command");
   const canManageLineup = !auth || allowed.has("workspace.map_lineup");
   const canActivatePlan = !auth || allowed.has("plan.activate");
+  const isViewerRole = Boolean(
+    auth && auth.auth_mode !== "LOCAL_LOOPBACK" && auth.principal?.role === "VIEWER",
+  );
   const sessionKey = `${auth?.principal?.actor_id ?? "local"}:${auth?.principal?.team_id ?? "personal"}`;
 
   // Keep-Alive tracker for DraftForgePanel (resets cleanly on team/account change).
@@ -1174,8 +1177,8 @@ function AppShell() {
 
   const openTopbarExport = useCallback(() => {
     if (!stateRef.current) return;
-    setExportMode(stateRef.current.active_brief ? "dual" : "legacy");
-  }, []);
+    setExportMode(stateRef.current.active_brief || isViewerRole ? "dual" : "legacy");
+  }, [isViewerRole]);
 
   const championFor = (id: string) =>
     state?.draft.pool.find((c) => c.champion_id === id)?.name ?? id;
@@ -1302,7 +1305,7 @@ function AppShell() {
             auth={auth}
             close={() => setExportMode(null)}
             onAuthError={report}
-            onSwitchLegacy={() => setExportMode("legacy")}
+            onSwitchLegacy={isViewerRole ? undefined : () => setExportMode("legacy")}
           />
         )}
 
