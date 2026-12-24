@@ -49,10 +49,11 @@ Close with changed paths, checks run, limitations and the next concrete task. Up
 | Candidate actions and explanations | [STRATEGIC_AGENT](docs/STRATEGIC_AGENT.md) | Live Core, Decision Methodology, active plan contract |
 | Autonomous ops, patch refresh & recovery | [OPERATOR_GUIDE](docs/OPERATOR_GUIDE.md), [ops_runner.py](backend/rift_oracle/ops_runner.py) | [ops_models.py](backend/rift_oracle/ops_models.py), [ops_daemon.py](scripts/ops_daemon.py), [recovery harness](scripts/check_stage07_ops_recovery.py) |
 | Self-hosted multi-tenant deployment | [DEPLOY](docs/DEPLOY.md), [hosted.py](backend/rift_oracle/hosted.py) | [hosted_store.py](backend/rift_oracle/hosted_store.py), [hosted_ops.py](backend/rift_oracle/hosted_ops.py), [hosted.sql](backend/rift_oracle/hosted.sql), [docker-compose.yml](docker-compose.yml) |
+| Public demo security guards & wheel packaging | [demo_guards.py](backend/rift_oracle/demo_guards.py), [wheel verifier](scripts/check_wheel_cold_start.py) | [PR 6 tests](tests/backend/test_pr6_demo_guards_and_packaging.py), [.env.example](.env.example) |
 | Paired H06 coaching evaluation | [H06_EVALUATION_PROTOCOL](docs/H06_EVALUATION_PROTOCOL.md), [h06_cases.py](backend/rift_oracle/h06_cases.py) | [H06 harness](scripts/check_stage07_h06_harness.py), [RESEARCH_PROTOCOL §12](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) |
 | Coach interface and user journeys | [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) | API contracts, Strategic Agent |
 | JetBrains setup and agent workflow | [JETBRAINS_WORKFLOW](docs/JETBRAINS_WORKFLOW.md) | [CONTRIBUTING](CONTRIBUTING.md) |
-| Contest submission | [HACKATHON_SCOPE](docs/HACKATHON_SCOPE.md) | Competitive Integrity, JetBrains Workflow |
+| Contest submission & release freeze | [HACKATHON_SCOPE](docs/HACKATHON_SCOPE.md), [HACKATHON_RELEASE_CHECKLIST](docs/HACKATHON_RELEASE_CHECKLIST.md) | Competitive Integrity, JetBrains Workflow, [wheel verifier](scripts/check_wheel_cold_start.py) |
 | Record completed AI-assisted work | Latest relevant entry in [AI_WORKFLOW_LOG](AI_WORKFLOW_LOG.md) | Referenced evidence only; do not reread the whole journal by default |
 | Documentation checks | [scripts/check_docs.py](scripts/check_docs.py) | [CONTRIBUTING](CONTRIBUTING.md) |
 | Documentation and artifact synchronization | [AI workflow and Drive policy](docs/AI_WORKFLOW_AND_DRIVE_POLICY.md) | Latest relevant WF entry and handoff manifest |
