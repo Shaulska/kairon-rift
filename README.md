@@ -38,9 +38,24 @@ uv run python scripts/check_all.py
 uv run python scripts/dev.py
 ```
 
+### Judge Evaluation Guide
+
+Choose whichever evaluation path fits your environment. A clean clone always boots offline with zero credentials or external files:
+
+| Path | Setup & Credentials | Command / Entry | What You Can Evaluate |
+|---|---|---|---|
+| **1. Hosted live demo** *(when provided in Devpost)* | Zero local setup; private judge credential from Devpost | Open submitted demo URL -> unlock `DemoAccessGate` | Live coach workspace on permitted public/synthetic data without installing Python or Node |
+| **2. Clean offline clone** *(default)* | Zero API keys, zero external datasets | `uv run python scripts/dev.py` (optional portraits: `uv run python scripts/refresh_riot_catalog.py`) | Full connected cycle on built-in `SYNTHETIC` fixtures + `Manual BO3/BO5`, Draft Forge, Plan Monitor + Timed Replay, Review-to-Next-Draft Fearless carryover, Dual Staff/Player Briefs, Strategic Agent, Playbooks, BYOD `.rofl`/CSV/JSON scrim import |
+| **3. Real Tier-1 pro teams** *(keyless, ~2 min)* | Zero API keys; outbound HTTPS to Riot Data Dragon + Leaguepedia | `uv run python scripts/sync_all_data.py --once` then `uv run python scripts/dev.py --local-data ../kairon-local-data` | Real Tier-1 major-league teams (`LCK/LPL/LEC/LCP/LCS`, e.g., Cloud9 vs FlyQuest) across `Meta & Patches`, `Matchups 1v1 & 2v2`, `Draft Forge`, and `Opponent scouting` (Games 1–5 pick/ban counts) |
+| **4. Judge-supplied GRID / Oracle's Elixir / Riot sources** | Your own local `stl-hackathon-2026-grid-starter`, `RIFT_GRID_OPEN_ACCESS_KEY`, CSV, or `RIFT_RIOT_API_KEY` | See [Connecting your own GRID, Oracle's Elixir, or Riot sources](#connecting-your-own-grid-oracles-elixir-or-riot-sources) below | Verified Cloud9 historical retrospective (`--source-coaching`), direct archive Plan Monitor (`--source-root`), read-only GRID Series State (`--grid-series-id`), `@15m` Oracle's Elixir KB enrichment, and scoped SoloQ |
+
 Open **http://127.0.0.1:8000**. Choose **Create synthetic series**, fill or enter the legal fixture draft, lock it, and explicitly activate the proposed plan. Use the replay checkpoints to inspect changing conditions, record a coach response, confirm the disclosed result, and prepare map 2. The second draft uses the reduced champion pool. [Frontend walkthrough](frontend/README.md)
 
-For an Open Access connection check, configure `RIFT_GRID_OPEN_ACCESS_KEY` in the local server environment and run `uv run python scripts/dev.py --build --grid-series-id 3`. Open **Source-backed review** and choose **Delayed series**. Series `3` is the LoL Loopfeed test series. [Delayed observer runtime](docs/LIVE_CORE.md#141-local-grid-series-state-observer)
+Without a local Data Dragon cache, champion cards gracefully display clean text fallbacks. To download official Riot champion portraits for offline use (~3 s, public CDN, no API key), run:
+
+```bash
+uv run python scripts/refresh_riot_catalog.py
+```
 
 The default runner starts a real PostgreSQL 16.2 process from the development dependency and retains local workspace data in the ignored `.local/postgres` directory. It needs no Docker service. The full installation and check path above is verified on Linux and on macOS 26.2 arm64 with the bundled database. Credentials and local state stay outside version control. The server binds to loopback and provides one local actor; it is not a shared deployment.
 
@@ -68,7 +83,29 @@ Then open **http://127.0.0.1:8000**, pick two archive teams under **Coach match 
 
 The first Leaguepedia sync starts at January 1 UTC of the current year, then uses a 14-day overlap; requests are spaced at least two seconds apart. Riot Data Dragon editions and the current champion catalog refresh from Riot's public static CDN. Databases, caches, downloaded portraits, and the CC BY-SA 3.0 Leaguepedia rows stay in `../kairon-local-data/`, outside Git. Leaguepedia publication timestamps are unavailable, so the 24-hour maturity proxy starts at match end; a row is additionally hidden until its first local receipt is at or before the requested `as_of`. Archive team IDs derive from normalized display names; rebrands are not merged automatically. A changed row for an already-seen `GameId` is withheld, reported, and does not replace the first local version. This work runs only when the CLI is invoked, never during an API request. `Open Kairon Rift.command` opts into discovery when it finds the sibling data directory or GRID starter; otherwise it starts without external archives.
 
-Oracle's Elixir is not downloaded: place authorized CSVs in `../kairon-local-data/oracles_elixir/` (or pass `--oracle-dir`) to rebuild the KB; its data remains `NON_COMMERCIAL_RESEARCH_ONLY`. Optional Riot SoloQ needs a local roster plus `RIFT_RIOT_API_KEY`; do not store the key in the repository. GRID source files are never downloaded by this CLI; a local starter is discovered if present, subject to its separate source-access and data-handling rules. A failed source refresh keeps the last good cache and is reported as a failed sync; judges can still launch the offline fixture path without any source access.
+### Connecting your own GRID, Oracle's Elixir, or Riot sources
+
+- **Raw `stl-hackathon-2026-grid-starter` checkout (no ML dependencies required):** Place the official GRID starter repository beside this checkout at `../stl-hackathon-2026-grid-starter` (outside Git):
+  - **Cloud9 historical retrospective & timed archive replay (pinned series `2953533`):**
+    ```bash
+    uv run python scripts/dev.py --build --source-coaching
+    ```
+    Open **Lab & Verification → Source-backed review** (or **Timed replay**) to inspect the verified 8-checkpoint historical prefixes. See [SOURCE_BACKED_COACHING.md](docs/SOURCE_BACKED_COACHING.md).
+  - **Stage 5 Plan Monitor directly on local `.jsonl.zst` archives:**
+    ```bash
+    uv run python scripts/dev.py --source-root ../stl-hackathon-2026-grid-starter
+    ```
+    (Combine with `--local-data ../kairon-local-data --grid-starter ../stl-hackathon-2026-grid-starter` to run archive telemetry alongside real Tier-1 KB and Leaguepedia scouting.)
+  - **GRID scouting store & frozen `M02_L2_cond` weights note:** A raw `stl-hackathon-2026-grid-starter` checkout does not bundle precomputed `scouting_stage02.sqlite` or `kr-grid-02-frozen/`. For fast real-team scouting without installing optional ML packages, use Path 3 (`scripts/sync_all_data.py --once`). Rebuilding GRID-backed scouting and frozen `M02` artifacts locally requires the optional research dependency group (`uv sync --frozen --group research`) plus the documented Stage 1/2 scripts (`scripts/stage01_kr_grid_02.py`, `scripts/build_stage02_scouting_store.py`), then passing `--scouting-db` / `--m02-frozen-dir`.
+- **Your own GRID Open Access API key (`RIFT_GRID_OPEN_ACCESS_KEY`):** Configure the key in the local server environment (never commit it) and pass `--grid-series-id`:
+  ```bash
+  RIFT_GRID_OPEN_ACCESS_KEY="<your-key>" uv run python scripts/dev.py --build --grid-series-id 3
+  ```
+  Open **Source-backed review → Delayed series**. Series `3` is the public LoL Loopfeed test series; replace it with any entitled LoL `series_id` available to your key. Open Access keys authorize read-only Series State GraphQL, whereas GRID File Download (`.jsonl.zst`) returns `HTTP 403 ACCESS_DENIED` without elevated entitlement. [Delayed observer runtime](docs/LIVE_CORE.md#141-local-grid-series-state-observer)
+- **Authorized Oracle's Elixir CSVs (`NON_COMMERCIAL_RESEARCH_ONLY`):** Oracle's Elixir is never downloaded automatically. Place authorized CSVs in `../kairon-local-data/oracles_elixir/` (or pass `--oracle-dir <external-dir>`) and run `uv run python scripts/sync_all_data.py --once` to add `@15m` lane deltas to `tier1_kb.sqlite`.
+- **Optional Riot Match-v5 SoloQ (`RIFT_RIOT_API_KEY`):** Supply an external Tier-1 roster JSON via `--soloq-roster <external-path>` with `RIFT_RIOT_API_KEY` set in the shell environment when running `scripts/sync_all_data.py --once`.
+
+A failed source refresh keeps the last good cache and is reported as a failed sync; judges can still launch the offline fixture path without any source access.
 
 The check command validates generated contracts, contract fixtures, PostgreSQL integration behavior, client types/build, documentation, and whitespace. Browser verification is separate:
 

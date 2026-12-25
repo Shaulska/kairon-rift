@@ -97,12 +97,14 @@ All public demo security guards default to `false` locally so local development 
   - Confirm excess traffic returns HTTP `429` (`error.code = "RATE_LIMITED"`) with a `Retry-After` header.
   - If `READ_ONLY_DEMO=true` is enabled, confirm mutating `POST /v1/workspaces` returns HTTP `403` (`error.code = "DEMO_READ_ONLY"`) while read-only `GET /v1/scouting/teams` and `POST /v1/draft-forge/evaluate` succeed.
 - [ ] **Credential handling:** Place judge demo credentials strictly in the Devpost private judge credentials field. NEVER commit judge credentials to Git, `.env.example`, docs, screenshots, or the walkthrough video.
+- [ ] **Public demo data-rights boundary:** Confirm any hosted judge demo serves only built-in `SYNTHETIC` fixtures + `Manual BO3/BO5` + (optionally) public `Riot Data Dragon` and `Leaguepedia Cargo` (`CC BY-SA 3.0`) with visible attribution. NEVER deploy or expose restricted GRID archives (`stl-hackathon-2026-grid-starter`, GRID-derived `scouting_stage02.sqlite`, `kr-grid-02-frozen/`) or `NON_COMMERCIAL_RESEARCH_ONLY` Oracle's Elixir CSVs on a public demo server.
 
 ---
 
 ## 5. Submission Packet & Video Consistency (`C05–C08`, `HG01–HG11`)
 
-- [ ] **Independent Junie Milestone Audit (`WF-118`):** Run the pre-submission independent Junie audit (explicitly requesting `/caveman` per `AGENTS.md`), confirm `0 CRITICAL` findings, and resolve all blocking findings before freezing the commit.
+- [ ] **Independent Junie Milestone Audit (`WF-118` / `WF-119`):** Confirm `WF-118` (`0 CRITICAL`) and remediation `WF-119` (`53613c8`) are merged on `main`, and re-verify before freezing if any additional code changes land after `WF-120`.
+- [ ] **Judge Evaluation Guide CLI parity (`README.md`):** Confirm every documented judge flag in [README.md](../README.md#judge-evaluation-guide) (`--source-coaching`, `--source-root`, `--local-data`, `--grid-starter`, `--grid-series-id`, `scripts/refresh_riot_catalog.py`, `scripts/sync_all_data.py --once`) matches `--help` output on the release commit.
 - [ ] **Public YouTube walkthrough (`C05`):** Verify the video is **under 3:00** (target **2:50**), in English, publicly viewable (or unlisted if permitted by the current Official Rules), matches actual deployed/local application behavior, and visibly preserves `MODEL_NOT_ADMITTED`, `SYNTHETIC`, and `MANUAL` provenance labels without overclaiming unverified win-rate lift or human coach validation (`human_coach_validation: NOT_RUN`).
 - [ ] **AI Workflow Story (`C08`):** Verify the direct URL for the `Best AI-Powered Workflow Story` aligns strictly with dated evidence in [AI_WORKFLOW_LOG.md](../AI_WORKFLOW_LOG.md) and actual JetBrains PyCharm, Air, and Junie records (no fabricated token savings or unexecuted claims).
 - [ ] **Governance locks intact (`G1–G6`):** Reconfirm `MODEL_NOT_ADMITTED`, `M01`/`M04`/`M08` `estimate: null`, `SCRIM_FEED_NOT_PROVISIONED`, `COORDINATE_FEED_NOT_PROVISIONED`, `PA37` (`OBSERVER_ONLY_REDACTED`), `AS_KNOWN_THEN`, `COACH` final authority, `human_coach_validation: NOT_RUN`, and `PENDING_CROSS_OS_MATRIX` remain accurately stated across UI, API, and submission text.

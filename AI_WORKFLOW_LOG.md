@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-25
-**Log version:** 1.02 (WF-120 local opt-in data sync and source-backed scouting implementation; no commit or publication)
+**Log version:** 1.03 (WF-121 Judge Evaluation Guide and external source attachment documentation)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -44,7 +44,7 @@ The recorded work covers competition research, documentation discovery and autho
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
 | Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current entry points distinguish synthetic application, source tooling and the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | WF-111 through WF-120 cover consolidation, Stage 8 audit/remediation, and the local data-backed scouting implementation | WF-120 is an uncommitted local checkpoint; no Drive, remote publication, or owner-acceptance claim is made. |
+| AI workflow journal | WF-111 through WF-121 cover consolidation, Stage 8 audit/remediation, local data-backed scouting, and the Judge Evaluation Guide | WF-120 is committed on `main` (`97e0bd7`, `9bd8964`); WF-121 is a documentation-only branch awaiting owner merge authorization. |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
 | GRID source-tooling publication | Merged into private main after explicit owner authorization | PR #2 is merged; its resulting tree exactly matches the verified 132-file source milestone |
@@ -1745,6 +1745,15 @@ Verification passed: `.local/stage01-research-venv/bin/python` targeted suite (`
 - **Measured effect and method, or not measured:** Counts above are local source-store/materialization counts only. No uplift, causal victory effect, coach utility, time saved, visual QA score, or model quality was measured; each remains `NOT_MEASURED`.
 - **Follow-up that remains planned:** On the owner's Mac, run the sync, start `Open Kairon Rift.command` and confirm that the GRID archive takes priority. Keep video and Devpost work deferred until core acceptance; implement versioned correction review under E05.
 
+### WF-121 — Judge Evaluation Guide & External Data Attachment Documentation
+
+- **Date and time basis:** 2026-12-25 (Europe/Kyiv).
+- **Human direction / task summary:** Owner approved adding a single scannable 4-path **Judge Evaluation Guide** and explicit external source attachment commands (raw GRID starter, GRID Open Access key, Data Dragon portrait cache, Oracle's Elixir CSV, Riot SoloQ) to `README.md`, plus public-demo data-rights guardrails in `docs/HACKATHON_RELEASE_CHECKLIST.md`.
+- **Inputs and versions:** Branched from clean `main@9bd89645d8e55e7dbabf596c76afeb637a2d1f7b` onto `docs/wf121-judge-evaluation-guide`. Verified live `--help` CLI flags on `scripts/dev.py`, `scripts/sync_all_data.py`, and `scripts/refresh_riot_catalog.py`.
+- **AI contribution:** Documentation-only edits across `README.md`, `docs/HACKATHON_RELEASE_CHECKLIST.md`, `docs/PROJECT_STATE.md`, and `AI_WORKFLOW_LOG.md`. Added the 4-path **Judge Evaluation Guide** table (`Hosted live demo`, `Clean offline clone` + `refresh_riot_catalog.py`, `Real Tier-1 pro teams` via `sync_all_data.py --once`, and `Judge-supplied GRID / Oracle's Elixir / Riot sources`), clarified raw `stl-hackathon-2026-grid-starter` capabilities (`--source-coaching`, `--source-root`) vs optional research-group rebuild (`scouting_stage02.sqlite`, `kr-grid-02-frozen/`), documented `RIFT_GRID_OPEN_ACCESS_KEY` (`--grid-series-id`) with the File Download `HTTP 403` boundary, and recorded the public-demo data-rights boundary in `docs/HACKATHON_RELEASE_CHECKLIST.md`.
+- **Verification:** Live `--help` verification (`dev.py`, `sync_all_data.py`, `refresh_riot_catalog.py`), clean-copy `scripts/check_docs.py` (`PASS`, `0` errors), `git diff --check`, zero-Cyrillic and privacy scrub, and 4-file diff scope check. Zero runtime, contract, frontend, or dependency changes.
+- **Limitations & evidence boundary:** Documentation-only change; no runtime tests, browser runs, live VPS deployment, or public release were performed in WF-121. All `G1–G6` governance locks remain unchanged.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -1899,6 +1908,8 @@ The three-minute main product demo and the separate workflow story are different
 | 0.99 | 2026-12-24 | Completed WF-117 (PR 6 / Stage 8 on `feat/stage08-demo-guards-and-packaging`): Feature-flagged `DEMO_AUTH_ENABLED`, `RATE_LIMIT_ENABLED`, and `READ_ONLY_DEMO` guards (`demo_guards.py`, `app.py`, Visual System v1.1 `DemoAccessGate`), `docs/HACKATHON_RELEASE_CHECKLIST.md`, standalone wheel cold-start verifier (`scripts/check_wheel_cold_start.py`), `10` new regression tests (`test_pr6_demo_guards_and_packaging.py`), and all 6 release gates passing (`816` pytest, `25` research-venv, `12/12` Playwright + `DemoAccessGate` E2E, `433.94 kB` main chunk, `0` secret hits, clean-copy `check_docs.py` `PASS`). Ready for WF-118 independent Junie audit. |
 | 1.00 | 2026-12-24 | Recorded WF-118: Independent Junie Milestone Audit of Stage 8 & unified consolidation on `main@576e758` (Caveman `LOADED_FROM_FILE`, `0 CRITICAL`, `F1–F8`: `4 HIGH`, `3 MEDIUM`, `1 LOW`, `G1–G6 INTACT`, verdict `READY_WITH_FIXES`). |
 | 1.01 | 2026-12-24 | Completed WF-119 on `fix/wf119-stage8-audit-remediation`: Remediated all `8/8` `WF-118` audit findings (`F1–F8`) with dedicated regressions (`824` PostgreSQL pytest, `25` research-venv ML tests, `12/12` Playwright suites, `434.04 kB` main chunk, `0` undefined CSS vars / `v0.4` imports, `check_wheel_cold_start.py` `PASS`, `8/8` fixture parity, `0` secret hits, clean-copy `check_docs.py` `PASS`). |
+| 1.02 | 2026-12-25 | Merged WF-120 (`97e0bd7`, `9bd8964`): Opt-in local real-data sync (`scripts/sync_all_data.py`), Leaguepedia game-numbered scouting (`LEAGUEPEDIA_ARCHIVE`), draft race fix, packaged `timed_replay.jsonl`, and sidebar icon scaling. |
+| 1.03 | 2026-12-25 | Completed WF-121 on `docs/wf121-judge-evaluation-guide`: Added 4-path Judge Evaluation Guide and external GRID / Data Dragon / Oracle's Elixir / SoloQ instructions to `README.md`, public-demo data-rights guardrails to `docs/HACKATHON_RELEASE_CHECKLIST.md`, and synchronized `docs/PROJECT_STATE.md` and `AI_WORKFLOW_LOG.md`. |
 
 ## 10. Provenance of the forwarded review summary
 
