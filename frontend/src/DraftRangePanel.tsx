@@ -8,6 +8,7 @@ import "./draft-range.css";
 
 interface DraftRangePanelProps {
   state: WorkspaceSnapshot;
+  busy: boolean;
   selectedChampionId: string | null;
   onPreviewCandidate: (championId: string) => void;
   onAuthError?: (error: ApiError) => void;
@@ -48,6 +49,7 @@ function flexPickSummary(pick: FlexPickMarginal): string {
 
 export function DraftRangePanel({
   state,
+  busy,
   selectedChampionId,
   onPreviewCandidate,
   onAuthError,
@@ -66,10 +68,12 @@ export function DraftRangePanel({
   const contextHash = state.context_ref.context_hash;
 
   useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
     setLoading(true);
     setError(null);
+    // The server may already hold this client's own next action; its reply would look like another session's change.
+    if (busy) return;
+    const controller = new AbortController();
+    let active = true;
     api
       .draftRange(workspaceId, topK, controller.signal)
       .then((response) => {
@@ -95,7 +99,7 @@ export function DraftRangePanel({
       active = false;
       controller.abort();
     };
-  }, [workspaceId, branchId, gameNo, draftVersion, contextId, contextHash, topK, attempt, onAuthError]);
+  }, [workspaceId, branchId, gameNo, draftVersion, contextId, contextHash, topK, attempt, busy, onAuthError]);
 
   const currentData = data && data.context_hash === contextHash ? data : null;
   const withheld = currentData?.status === "REGIME_WITHHELD";

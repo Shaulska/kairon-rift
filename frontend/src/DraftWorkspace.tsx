@@ -760,6 +760,7 @@ export function DraftWorkspace({
       {mode === "pool" && (
         <DraftRangePanel
           state={state}
+          busy={Boolean(busy)}
           selectedChampionId={selection?.champion_id ?? null}
           onPreviewCandidate={(championId) => {
             const match = draft.pool.find(
