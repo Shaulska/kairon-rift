@@ -48,7 +48,14 @@ function num(value: number | null | undefined, digits = 2): string {
 function axisLabel(axis: AttachedScoutingFinding["axis"]): string {
   if (axis === "ROLE_POOL_BLIND") return "Role pool & blind picks";
   if (axis === "OBJECTIVE_TRADEOFF") return "0-10 min objectives";
+  if (axis === "SERIES_ADAPTATION") return "Series-game draft pattern";
   return "Early river-entry proxy";
+}
+
+function evidenceBasisLabel(basis: AttachedScoutingFinding["evidence_basis"]): string {
+  if (basis === "OBSERVED_DRAFT") return "Recorded pro drafts";
+  if (basis === "OBSERVED_OBJECTIVE") return "Observed objectives";
+  return "Observer-only movement proxy";
 }
 
 function effectLabel(effect: DecisionEffect): string {
@@ -149,8 +156,11 @@ function FindingAttachCard({
           <span
             className={`badge badge-${finding.evidence_basis === "OBSERVER_SPATIAL_PROXY" ? "warning" : "neutral"}`}
           >
-            {finding.evidence_basis}
+            {evidenceBasisLabel(finding.evidence_basis)}
           </span>
+          {finding.visibility === "PUBLIC_DRAFT" && (
+            <span className="badge badge-neutral">Public draft history</span>
+          )}
           {finding.visibility === "TEAM_VISION_UNKNOWN" && (
             <span className="badge badge-warning">TEAM_VISION_UNKNOWN</span>
           )}
@@ -302,7 +312,9 @@ export function ScoutingPanel({
   const [scrimCohort, setScrimCohort] = useState<ScrimListResponse | null>(null);
   const [soloqCohort, setSoloqCohort] = useState<SoloqSignalsResponse | null>(null);
 
-  const opponentTeamId = state.series.teams[1]?.team_id ?? "";
+  const ourTeamId = state.context.perspective.team_id;
+  const opponentTeam = state.series.teams.find((team) => team.team_id !== ourTeamId) ?? null;
+  const opponentTeamId = opponentTeam?.team_id ?? "";
 
   // Start from the series' own cutoff. A later date is an explicit
   // comparison, not the source's most recent available snapshot by default.
@@ -351,6 +363,10 @@ export function ScoutingPanel({
     if (patch && !selectedTeam.patches.includes(patch)) setPatch("");
     if (fromPatch && !selectedTeam.patches.includes(fromPatch)) setFromPatch("");
   }, [patch, fromPatch, selectedTeam]);
+
+  useEffect(() => {
+    if (teamsData?.source_mode === "LEAGUEPEDIA_ARCHIVE") setActiveTab("overview");
+  }, [teamsData?.source_mode]);
 
   useEffect(() => {
     if (!teamId || !effectiveAsOf) {
@@ -468,7 +484,7 @@ export function ScoutingPanel({
   const comparisonOnly =
     profile &&
     (profile.team_id !== opponentTeamId ||
-      profile.source_mode !== "SYNTHETIC_FIXTURE" ||
+      Boolean(state.synthetic) !== (profile.source_mode === "SYNTHETIC_FIXTURE") ||
       Date.parse(profile.as_of) > Date.parse(defaultAsOf) ||
       profile.regime.crosses_regime_reset_boundary);
   const canAttach = Boolean(
@@ -512,6 +528,13 @@ export function ScoutingPanel({
   }
 
   const junglePhase = junglePhaseSummary(jungleSliceSec);
+  const tabOptions = [
+    ["overview", "Overview & Pools"],
+    ["lvl1_wards", "Early Game: Lvl 1 & Wards"],
+    ["jungle_clear", "Early Game: Jungle Clear"],
+    ["support_flow", "Early Game: Support Flow"],
+  ] as const;
+  const visibleTabs = teamsData.source_mode === "LEAGUEPEDIA_ARCHIVE" ? tabOptions.slice(0, 1) : tabOptions;
 
   return (
     <section className="panel scouting-panel" aria-label="Opponent scouting">
@@ -522,13 +545,18 @@ export function ScoutingPanel({
           </p>
           <h2>Opponent preparation profile</h2>
           <p className="body-muted">
-            Evaluate opponent role pools, blind-pick tendencies, and 0–10 min Dragon vs Void Grubs
-            trade-offs before locking draft or activating a series plan.
+            {teamsData.source_mode === "LEAGUEPEDIA_ARCHIVE"
+              ? "Review public pro-draft patterns by series game, with patch, sample size, release cutoff, and uncertainty visible before revising a plan."
+              : "Evaluate opponent role pools, blind-pick tendencies, and 0–10 min Dragon vs Void Grubs trade-offs before locking draft or activating a series plan."}
           </p>
         </div>
         <div className="scouting-badges">
           <span className={`badge ${teamsData.synthetic ? "badge-warning" : "badge-neutral"}`}>
-            {teamsData.source_mode === "LOCAL_GRID_ARCHIVE" ? "LOCAL GRID ARCHIVE" : "SYNTHETIC FIXTURE"}
+            {teamsData.source_mode === "LOCAL_GRID_ARCHIVE"
+              ? "LOCAL GRID ARCHIVE"
+              : teamsData.source_mode === "LEAGUEPEDIA_ARCHIVE"
+                ? "LEAGUEPEDIA PUBLIC DRAFTS"
+                : "SYNTHETIC FIXTURE"}
           </span>
           <span className="badge badge-muted">{teamsData.model_admission}</span>
           {profile?.exclusions.sparse_support && <span className="badge badge-warning">SPARSE SUPPORT</span>}
@@ -596,14 +624,7 @@ export function ScoutingPanel({
 
       {/* Sub-tabs: Overview & Pools | Early Game: Lvl 1 & Wards | Early Game: Jungle Clear | Early Game: Support Flow */}
       <div className="scouting-subtabs" role="tablist" aria-label="Scouting sections">
-        {(
-          [
-            ["overview", "Overview & Pools"],
-            ["lvl1_wards", "Early Game: Lvl 1 & Wards"],
-            ["jungle_clear", "Early Game: Jungle Clear"],
-            ["support_flow", "Early Game: Support Flow"],
-          ] as const
-        ).map(([id, labelText]) => (
+        {visibleTabs.map(([id, labelText]) => (
           <button
             key={id}
             id={`scouting-tab-${id}`}
@@ -621,7 +642,9 @@ export function ScoutingPanel({
 
       {teamsData.teams.length === 0 && (
         <div className="scouting-caveat" role="status">
-          No eligible teams or matches were released before this cutoff ({effectiveAsOf}).
+          {teamsData.source_mode === "LEAGUEPEDIA_ARCHIVE"
+            ? `No Leaguepedia draft rows have passed the 24-hour local-receipt cutoff yet (${effectiveAsOf}); source publication times are unavailable.`
+            : `No eligible teams or matches were released before this cutoff (${effectiveAsOf}).`}
         </div>
       )}
 
@@ -649,7 +672,7 @@ export function ScoutingPanel({
           {comparisonOnly && (
             <div className="scouting-caveat" role="status">
               <strong>Comparison only.</strong> Plan assumptions require the current series opponent (
-              {state.series.teams[1]?.name}), a matching source and active patch era, and evidence available by{" "}
+              {opponentTeam?.name ?? "unknown"}), a matching evidence mode and active patch era, and evidence available by{" "}
               {defaultAsOf}.
             </div>
           )}
@@ -672,6 +695,13 @@ export function ScoutingPanel({
           )}
           <div className="scouting-strip" aria-label="Point-in-time cohort summary">
             <span>Team: {profile.team_name}</span>
+            <span>
+              Source: {profile.source_mode === "LEAGUEPEDIA_ARCHIVE"
+                ? "Leaguepedia public pro drafts"
+                : profile.source_mode === "LOCAL_GRID_ARCHIVE"
+                  ? "Local GRID archive"
+                  : "Synthetic fixture"}
+            </span>
             <span>From patch: {profile.regime.effective_from_patch ?? "All available"}</span>
             <span>As-of: {profile.as_of}</span>
             <span>Released before: {profile.effective_release_cutoff}</span>
@@ -682,6 +712,12 @@ export function ScoutingPanel({
               Matched patches: {profile.matched_patches.length ? profile.matched_patches.join(", ") : "None"}
             </span>
           </div>
+
+          {profile.source_mode === "LEAGUEPEDIA_ARCHIVE" && (
+            <p className="scouting-caveat" role="note">
+              Leaguepedia publication time is unavailable. The 24-hour maturity proxy starts at match end, and a row stays hidden until its first local receipt is at or before this as-of time.
+            </p>
+          )}
 
           {profile.exclusions.warnings.length > 0 && (
             <div className="scouting-caveat" role="status">
@@ -697,8 +733,56 @@ export function ScoutingPanel({
             hidden={activeTab !== "overview"}
             className="scouting-tabpanel"
           >
+            {profile.series_adaptation.complete_draft_maps > 0 && (
+              <section className="scouting-card scouting-game-patterns" aria-label="Draft tendencies by game number">
+                <div className="scouting-card-head">
+                  <div>
+                    <h3>Draft tendencies by game number</h3>
+                    <p className="body-muted">
+                      How many maps contained each champion. Counts describe past drafts; they are not a forecast.
+                    </p>
+                  </div>
+                  <span className="badge badge-neutral">{profile.series_adaptation.complete_draft_maps} complete drafts</span>
+                </div>
+                <div className="scouting-game-pattern-grid">
+                  {profile.series_adaptation.games.map((game) => (
+                    <article key={game.game_number} className="scouting-game-pattern">
+                      <div className="scouting-card-head">
+                        <h4>Game {game.game_number}</h4>
+                        <span className="badge badge-muted">
+                          {game.maps ? `${game.maps} drafts · ${game.series} series` : "No complete drafts"}
+                        </span>
+                      </div>
+                      <p>
+                        <strong>Picks</strong>{" "}
+                        {game.top_picks.length
+                          ? game.top_picks.slice(0, 3).map((champion) =>
+                              `${champion.champion_name} ${champion.count}/${game.maps} (${Math.round(champion.share * 100)}%)`,
+                            ).join(" · ")
+                          : "No released picks"}
+                      </p>
+                      <p>
+                        <strong>Bans</strong>{" "}
+                        {game.top_bans.length
+                          ? game.top_bans.slice(0, 3).map((champion) =>
+                              `${champion.champion_name} ${champion.count}/${game.maps} (${Math.round(champion.share * 100)}%)`,
+                            ).join(" · ")
+                          : "No released bans"}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+                {profile.source_mode === "LEAGUEPEDIA_ARCHIVE" &&
+                  !profile.decision_findings.some((finding) => finding.axis === "SERIES_ADAPTATION") && (
+                    <p className="body-muted">
+                      No champion is kept for later games clearly enough to change a plan. The differences above can be chance.
+                    </p>
+                  )}
+              </section>
+            )}
+
             {/* 3-Cohort Source-Separated Pool Comparison */}
-            <section className="scouting-card" aria-label="3-Cohort Pool Comparison">
+            {profile.source_mode !== "LEAGUEPEDIA_ARCHIVE" && <section className="scouting-card" aria-label="3-Cohort Pool Comparison">
               <div className="scouting-card-head">
                 <div>
                   <h3>3-Cohort Pool Comparison</h3>
@@ -780,12 +864,15 @@ export function ScoutingPanel({
                   )}
                 </article>
               </div>
-            </section>
+            </section>}
 
             <div className="scouting-grid">
-              <article className="scouting-card" aria-label="Role-resolved champion pools and blind picks">
+              <article
+                className={`scouting-card ${profile.source_mode === "LEAGUEPEDIA_ARCHIVE" ? "scouting-card-wide" : ""}`}
+                aria-label="Role-resolved champion pools and blind picks"
+              >
                 <div className="scouting-card-head">
-                  <h3>1. Role pools (P1) &amp; blind picks</h3>
+                  <h3>{profile.source_mode === "LEAGUEPEDIA_ARCHIVE" ? "Role pools & blind picks" : "1. Role pools (P1) & blind picks"}</h3>
                   <span className="badge badge-neutral">{profile.role_pools.evidence_basis}</span>
                 </div>
                 <p className="body-muted">
@@ -843,6 +930,7 @@ export function ScoutingPanel({
                 </div>
               </article>
 
+              {profile.source_mode !== "LEAGUEPEDIA_ARCHIVE" && <>
               <article className="scouting-card" aria-label="First Dragon and Void Grubs trade-off">
                 <div className="scouting-card-head">
                   <h3>2. 0–10 min Dragon × Void Grubs</h3>
@@ -933,13 +1021,14 @@ export function ScoutingPanel({
                   </div>
                 </div>
               </article>
+              </>}
 
               <article
                 className="scouting-card scouting-card-wide"
                 aria-label="Attach dated scouting findings to plan assumptions"
               >
                 <div className="scouting-card-head">
-                  <h3>4. Attach dated findings to series-plan assumptions</h3>
+                  <h3>{profile.source_mode === "LEAGUEPEDIA_ARCHIVE" ? "" : "4. "}Attach dated findings to series-plan assumptions</h3>
                   <span className="badge badge-muted">Coach authority · never auto-activates</span>
                 </div>
                 <p className="body-muted">

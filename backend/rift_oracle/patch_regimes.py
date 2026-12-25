@@ -23,8 +23,22 @@ def strip_patch_build(raw: str) -> str:
     if raw.count(".") == 2:
         patch, build = raw.rsplit(".", 1)
         if re.fullmatch(r"0|[1-9][0-9]{0,9}", build):
-            return canonical_patch(patch)
+            raw = patch
     return canonical_patch(raw)
+
+
+def normalize_source_patch(raw: str) -> str:
+    """Normalize provider-era patch labels into the Kairon calendar-year domain."""
+    if raw.count(".") == 2:
+        patch, build = raw.rsplit(".", 1)
+        if re.fullmatch(r"0|[1-9][0-9]{0,9}", build):
+            raw = patch
+    major, minor = parse_patch_version(raw)
+    # Riot/Data Dragon used 15.x–24.x for game patches in calendar years
+    # 2025–2034; Kairon Rift records those years as 25.x–34.x.
+    if 15 <= major <= 24:
+        major += 10
+    return f"{major}.{minor:02d}"
 
 
 def classify_patch(patch: str, override: PatchRegimeClass | None = None) -> PatchRegimeClass:

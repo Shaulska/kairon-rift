@@ -15,6 +15,7 @@ from rift_oracle.adapters.kb.leaguepedia import LeaguepediaAdapter
 from rift_oracle.adapters.kb.models import LEAGUES, ROLES, Match, Quarantine
 from rift_oracle.adapters.kb.oracles_elixir import OraclesElixirAdapter
 from rift_oracle.kb_store import build_kb
+from rift_oracle.patch_regimes import normalize_source_patch
 
 
 def edition(folder, patch, size=20):
@@ -45,6 +46,46 @@ def source(folder, records):
     return OraclesElixirAdapter([path])
 
 
+def test_provider_patch_versions_map_to_calendar_year_domain():
+    assert normalize_source_patch("16.24.1") == "26.24"
+    assert normalize_source_patch("26.24") == "26.24"
+    assert normalize_source_patch("27.1.12") == "27.01"
+
+
+def test_leaguepedia_adapter_uses_specific_quarantine_reasons(tmp_path):
+    catalog = Catalog([edition(tmp_path, "27.1")])
+    row = {
+        "GameId": "leaguepedia-series_1",
+        "League": "LCK",
+        "Patch": "27.01",
+        "DateTime UTC": "2026-04-01T12:00:00Z",
+        "GameNumber": "1",
+        "Team1": "Team Blue",
+        "Team2": "Team Red",
+        "Winner": "1",
+        "FirstPickSide": "BLUE",
+    }
+    for side in (1, 2):
+        for slot in range(1, 6):
+            row[f"Team{side}Pick{slot}"] = f"C{(side - 1) * 5 + slot}"
+            row[f"Team{side}Role{slot}"] = ROLES[slot - 1]
+            row[f"Team{side}Ban{slot}"] = f"C{10 + (side - 1) * 5 + slot}"
+    missing_patch = {**row, "GameId": "leaguepedia-series_2", "Patch": ""}
+    unknown_champion = {**row, "GameId": "leaguepedia-series_3", "Team1Pick1": "Unknown Champion"}
+    invalid_game_number = {**row, "GameId": "leaguepedia-series_4", "GameNumber": "0"}
+    path = tmp_path / "leaguepedia.json"
+    path.write_text(json.dumps([row, missing_patch, unknown_champion, invalid_game_number]))
+
+    records = list(LeaguepediaAdapter(path).records(catalog))
+
+    assert isinstance(records[0], Match)
+    assert [record.reason for record in records[1:] if isinstance(record, Quarantine)] == [
+        "MISSING_PATCH",
+        "CHAMPION_NOT_IN_PATCH",
+        "INVALID_DRAFT_OR_MATCH",
+    ]
+
+
 def test_pa42(tmp_path):
     leagues = (*LEAGUES, "LCK CL", "LCKC", "LDL", "ERL", "NACL", "LFL", "PRM", "SL", "LVP",
                "LCK academy", "LCS Challengers", "Youth", "CBLOL", "PCS", "VCS", "LJL", "LLA",
@@ -72,7 +113,7 @@ def test_order_and_missingness(tmp_path):
     build_kb(db, Catalog([edition(tmp_path, "16.9")]), [source(tmp_path, records)])
     with sqlite3.connect(db) as conn:
         assert conn.execute("SELECT DISTINCT patch_id,game_date_utc,license_tag FROM kb_pro_matches").fetchall() == [
-            ("16.09", "2026-04-01T12:00:00Z", "NON_COMMERCIAL_RESEARCH_ONLY")]
+            ("26.09", "2026-04-01T12:00:00Z", "NON_COMMERCIAL_RESEARCH_ONLY")]
         assert conn.execute("SELECT count(*) FROM kb_pro_draft_actions WHERE action_type='BAN'").fetchone()[0] == 20
         assert conn.execute("SELECT champion_id FROM kb_pro_draft_actions WHERE blind_status='BLIND'").fetchall() == [("C1",)]
         assert conn.execute("SELECT count(*) FROM kb_pro_draft_actions WHERE blind_status='UNKNOWN' AND action_type='PICK'").fetchone()[0] >= 10

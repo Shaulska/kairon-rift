@@ -110,8 +110,11 @@ def champion_rows(data: bytes, build: str) -> list[SummaryRow]:
     rows = summary.get("data")
     if not isinstance(rows, dict) or not 1 <= len(rows) <= 512:
         raise CatalogError("INVALID_CHAMPION_COUNT")
+    alternate_ids = alternate_champion_form_ids(rows, build)
     result = []
     for identifier, row in rows.items():
+        if identifier in alternate_ids:
+            continue
         if (not IDENTIFIER.fullmatch(identifier) or not isinstance(row, dict)
                 or row.get("id") != identifier or row.get("version") != build):
             raise CatalogError("INVALID_CHAMPION_IDENTITY")
@@ -126,6 +129,25 @@ def champion_rows(data: bytes, build: str) -> list[SummaryRow]:
     if len({r.key for r in result}) != len(result) or len({r.filename for r in result}) != len(result):
         raise CatalogError("DUPLICATE_CHAMPION_IDENTITY")
     return sorted(result, key=lambda r: r.id)
+
+
+def alternate_champion_form_ids(rows: dict[str, object], build: str) -> set[str]:
+    """Find noncanonical Riot IDs only when a unique canonical entry has the same displayed name."""
+    canonical_names: dict[str, list[str]] = {}
+    for identifier, row in rows.items():
+        if ("_" not in identifier and isinstance(row, dict) and row.get("id") == identifier
+                and row.get("version") == build and isinstance(row.get("name"), str)):
+            canonical_names.setdefault(row["name"].casefold(), []).append(identifier)
+    return {
+        identifier
+        for identifier, row in rows.items()
+        if "_" in identifier
+        and isinstance(row, dict)
+        and row.get("id") == identifier
+        and row.get("version") == build
+        and isinstance(row.get("name"), str)
+        and len(canonical_names.get(row["name"].casefold(), ())) == 1
+    }
 
 
 def portrait_digest(data: bytes) -> str:

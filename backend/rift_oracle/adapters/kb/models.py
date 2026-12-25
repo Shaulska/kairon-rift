@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Protocol
 from ..grid.roles import ROLES
 from ...domain import DomainError
 from ...kb_models import LEAGUES
-from ...patch_regimes import strip_patch_build
+from ...patch_regimes import normalize_source_patch
 
 if TYPE_CHECKING:
     from .ddragon_structural import Catalog
@@ -80,7 +80,7 @@ def normalize(catalog: "Catalog", provider: str, license: str, identity: str, le
               patch: str, date: str, teams: tuple[str, str], winner: str, game_no,
               actions: list[Action], released: str | None = None) -> Match:
     source_patch = patch
-    patch = strip_patch_build(patch)
+    patch = normalize_source_patch(patch)
     number = int(game_no) if game_no else None
     if (not identity.strip() or league not in LEAGUES or winner not in SIDES or not all(teams)
             or teams[0] == teams[1] or (number is not None and not 1 <= number <= 99)):

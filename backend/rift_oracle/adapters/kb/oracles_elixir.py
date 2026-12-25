@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 import csv
 from pathlib import Path
 
-from ...patch_regimes import strip_patch_build
+from ...patch_regimes import normalize_source_patch
 from .models import (INVALID, INVALID_INPUT, ROLES, SIDES, Quarantine, exclusion,
                      normalize, ordered_actions)
 
@@ -29,7 +29,7 @@ def parse_game(catalog, identity, rows):
             return Quarantine(PROVIDER, reason)
     league = unique(rows, "league").upper()
     raw_patch, = {r["patch"] for r in rows}
-    patch = strip_patch_build(raw_patch)
+    patch = normalize_source_patch(raw_patch)
     date, = {r["date"] for r in rows}
     players = {}
     sides = {side: [] for side in SIDES}

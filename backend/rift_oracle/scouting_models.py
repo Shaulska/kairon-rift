@@ -10,10 +10,10 @@ from rift_contracts.models import (
 )
 
 CoachNote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
-ScoutingSourceMode = Literal["LOCAL_GRID_ARCHIVE", "SYNTHETIC_FIXTURE"]
-ScoutingAxis = Literal["ROLE_POOL_BLIND", "OBJECTIVE_TRADEOFF", "RIVER_ENTRY_PROXY"]
-ScoutingEvidenceBasis = Literal["OBSERVED_OBJECTIVE", "OBSERVER_SPATIAL_PROXY"]
-ScoutingVisibility = Literal["OBSERVER_OBJECTIVE", "TEAM_VISION_UNKNOWN"]
+ScoutingSourceMode = Literal["LOCAL_GRID_ARCHIVE", "LEAGUEPEDIA_ARCHIVE", "SYNTHETIC_FIXTURE"]
+ScoutingAxis = Literal["ROLE_POOL_BLIND", "OBJECTIVE_TRADEOFF", "RIVER_ENTRY_PROXY", "SERIES_ADAPTATION"]
+ScoutingEvidenceBasis = Literal["OBSERVED_OBJECTIVE", "OBSERVER_SPATIAL_PROXY", "OBSERVED_DRAFT"]
+ScoutingVisibility = Literal["OBSERVER_OBJECTIVE", "TEAM_VISION_UNKNOWN", "PUBLIC_DRAFT"]
 DecisionEffect = Literal["CONFIRMS", "CHALLENGES", "REOPENS"]
 RoleName = Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"]
 TriStateOutcome = Literal["YES", "NO", "UNKNOWN"]
@@ -72,7 +72,7 @@ class RolePoolEntry(Contract):
 
 
 class RolePoolSummary(Contract):
-    evidence_basis: Literal["OBSERVED_OBJECTIVE"]
+    evidence_basis: Literal["OBSERVED_OBJECTIVE", "OBSERVED_DRAFT"]
     total_picks: NonNegativeInt
     resolved_picks: NonNegativeInt
     unresolved_picks: NonNegativeInt
@@ -80,6 +80,23 @@ class RolePoolSummary(Contract):
     roles: list[RolePoolEntry]
     top_team_bans: list[ChampionFrequency]
     top_bans_against: list[ChampionFrequency]
+
+
+class SeriesGameDraftSummary(Contract):
+    game_number: PositiveInt
+    maps: NonNegativeInt
+    series: NonNegativeInt
+    pick_actions: NonNegativeInt
+    ban_actions: NonNegativeInt
+    top_picks: list[ChampionFrequency]
+    top_bans: list[ChampionFrequency]
+
+
+class SeriesAdaptationSummary(Contract):
+    evidence_basis: Literal["OBSERVED_DRAFT"]
+    complete_draft_maps: NonNegativeInt
+    complete_draft_series: NonNegativeInt
+    games: list[SeriesGameDraftSummary]
 
 
 class BlindPickSummary(Contract):
@@ -210,6 +227,7 @@ class ScoutingProfileResponse(Contract):
     eligible_series_count: NonNegativeInt
     eligible_team_maps: NonNegativeInt
     role_pools: RolePoolSummary
+    series_adaptation: SeriesAdaptationSummary
     blind_picks: BlindPickSummary
     objectives: ObjectiveTradeoffSummary
     spatial: SpatialProxySummary

@@ -83,7 +83,7 @@ def test_horizon(postgres, tmp_path, monkeypatch):
     with TestClient(create_app(postgres.get_uri(), ops_runner=runner)) as client:
         url = "/v1/kb/champions"
         status = client.get("/v1/kb/status").json()
-        assert status["available_patches"] == ["16.09","27.01"] and status["total_matches"] == 5
+        assert status["available_patches"] == ["26.09","27.01"] and status["total_matches"] == 5
         assert status["structural_champions_count"] == 20
         assert status["quarantine_summary"] == {"ACADEMY_OR_TIER2_EXCLUDED":4,"NON_TIER1_LEAGUE":1}
         assert client.get(url).json()["total_matches"] == 5
@@ -96,7 +96,7 @@ def test_horizon(postgres, tmp_path, monkeypatch):
         assert hero["games"] == 0 and hero["shrunk_win_rate"] is None and hero["wilson_95"] is None
         assert hero["structural_profile"]["patch_id"] == "27.01"
         assert not client.get(url+"?from_patch=27.2").json()["champions"]
-        params = "?from_patch=16.9&league=LCK&role=TOP"
+        params = "?from_patch=26.09&league=LCK&role=TOP"
         wide = client.get(url+params).json()
         assert wide["league_counts"] == {"LCK":1} and wide["selected_cohort"] == "LCK"
         assert wide["license_tags"] == ["NON_COMMERCIAL_RESEARCH_ONLY"]
@@ -113,10 +113,10 @@ def test_horizon(postgres, tmp_path, monkeypatch):
         assert len(pairs["synergies"]) == 4 and len(pairs["matchups"]) == 5
         assert pairs["horizon"] == wide["horizon"]
         assert [p["lane_delta_15m_avg"] for p in pairs["matchups"] if p["lane_delta_15m_n"]] == [42]
-        old = client.get(url+"?from_patch=16.09&to_patch=16.9").json()
+        old = client.get(url+"?from_patch=26.09&to_patch=26.9").json()
         assert not old["horizon"]["crosses_regime_reset_boundary"]
         assert not old["champions"][0]["sparse_support"]
-        assert old["champions"][0]["structural_profile"]["patch_id"] == "16.09"
+        assert old["champions"][0]["structural_profile"]["patch_id"] == "26.09"
         for query in ("league=CBLOL","league=LCK%20CL","league=ERL","league=LDL","league=NACL",
                       "from_patch=27.2&to_patch=27.01","to_patch=16.9","role=bad","limit=0","from_patch=x"):
             response = client.get(url+"?"+query)
@@ -178,7 +178,7 @@ def test_active_patch_and_weighted_lane_gold(tmp_path):
     assert active.total_matches == 3 and active.horizon.pre_reset_excluded_matches == 1
     assert active.horizon.warnings == ["PRE_RESET_ARCHIVAL"]
     assert active.champions[0].lane_delta_15m_avg == -30
-    both = service.relations("C1", KbQuery(from_patch="16.09", role="TOP"), "27.01")
+    both = service.relations("C1", KbQuery(from_patch="26.09", role="TOP"), "27.01")
     assert both.horizon.active_era_matches == 3 and both.horizon.pre_reset_matches == 1
     lane, = [r for r in both.matchups if r.role == "TOP"]
     assert lane.lane_delta_15m_n == 3 and lane.lane_delta_15m_avg == -10

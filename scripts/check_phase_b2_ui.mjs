@@ -127,7 +127,7 @@ try {
   await page.keyboard.press('Tab');
   await expect(from).toBeFocused();
   assert.ok(await from.evaluate(e => e.matches(':focus-visible') && getComputedStyle(e).outlineStyle !== 'none'));
-  await from.selectOption('16.09');
+  await from.selectOption('26.09');
   await expect(kb).toContainText('5 stage matches');
   await expect(kb).toContainText('NON_COMMERCIAL_RESEARCH_ONLY');
   await cohort.selectOption('LCK');
@@ -191,7 +191,7 @@ try {
       await kb.getByLabel('Find champion').fill('C2');
       await expect(kb.locator('article')).toHaveCount(2);
       await capture('day1', width, theme);
-      await from.selectOption('16.09');
+      await from.selectOption('26.09');
       await expect(kb).toContainText('CROSSES_REGIME_RESET_BOUNDARY');
       await expect(kb).toContainText('1 pre-reset · 0 active-era');
       await expect(kb).toContainText('SPARSE_SUPPORT');

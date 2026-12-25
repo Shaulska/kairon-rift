@@ -1,5 +1,5 @@
 """Deterministic offline materialization. No HTTP code opens a writer."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from contextlib import closing
 from hashlib import file_digest
@@ -116,6 +116,7 @@ def populate(db, catalog, adapters, synthetic):
                 del matches[match.match_id]
                 excluded.append((match.provider, "AMBIGUOUS_PROVIDER_OVERLAP"))
     db.executemany("INSERT INTO kb_quarantined_records VALUES (?,?)", sorted(excluded))
+    excluded_counts = Counter(excluded)
     for key, match in sorted(matches.items()):
         major, minor = parse_patch_version(match.patch_id)
         era = f"20{major}-S1" if major >= 25 else f"S{major}-S1"
@@ -128,7 +129,16 @@ def populate(db, catalog, adapters, synthetic):
              statuses.get(a.champion_id), a.prefix_role, a.side_slot, match.game_no, a.gold) for a in match.actions
         ])
     precompute(db)
-    return {"synthetic": synthetic, "total_matches": len(matches), "quarantined": len(excluded), "ddragon_builds": catalog.builds}
+    return {
+        "synthetic": synthetic,
+        "total_matches": len(matches),
+        "quarantined": len(excluded),
+        "quarantined_by_reason": {
+            f"{provider}:{reason}": count
+            for (provider, reason), count in sorted(excluded_counts.items())
+        },
+        "ddragon_builds": catalog.builds,
+    }
 
 
 def populate_soloq(db, catalog, adapter):

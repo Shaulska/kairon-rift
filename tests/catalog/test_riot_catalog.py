@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from rift_oracle.app import create_app
+from rift_oracle.adapters.riot_static import champion_rows
 
 
 NOW = datetime(2026, 1, 3, tzinfo=UTC)
@@ -22,6 +23,27 @@ def png():
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(b"\0\0\0\0")) + chunk(b"IEND", b""))
+
+
+def test_ddragon_alternate_forms_with_unique_canonical_names_are_not_draft_champions():
+    build = "16.15.1"
+    rows = {
+        identifier: {
+            "id": identifier,
+            "version": build,
+            "key": key,
+            "name": name,
+            "image": {"full": f"{identifier}.png", "group": "champion"},
+        }
+        for identifier, key, name in (
+            ("Ahri", "103", "Ahri"),
+            ("Jade_Ahri", "60103", "Ahri"),
+            ("Copper", "101", "Copper Star"),
+        )
+    }
+    data = json.dumps({"type": "champion", "version": build, "data": rows}).encode()
+
+    assert [row.id for row in champion_rows(data, build)] == ["Ahri", "Copper"]
 
 
 class PublicFiles:

@@ -3,8 +3,8 @@
 """Stage 2 precomputed local opponent scouting store and point-in-time query service.
 
 Serves strictly AS_KNOWN_THEN opponent profiles (released_at + 24h < as_of) from a
-read-only local SQLite analytical store outside Git, or from a self-contained
-SYNTHETIC_FIXTURE in-memory database when no external store is configured.
+read-only local SQLite archive outside Git, or from a self-contained SYNTHETIC_FIXTURE
+in-memory database when no external store is configured.
 """
 from __future__ import annotations
 
@@ -30,7 +30,9 @@ from .scouting_models import ScoutingProfileResponse, ScoutingTeamsResponse
 
 SPATIAL_CAVEAT = "Observer-perspective 2-second coordinates only. Team vision and ward placement are unknown."
 SPARSE_THRESHOLD = 5
+ADAPTATION_ALPHA = 0.05
 MAX_EPISODES = 20
+SCOUTING_SOURCE_MODES = frozenset({"LOCAL_GRID_ARCHIVE", "LEAGUEPEDIA_ARCHIVE", "SYNTHETIC_FIXTURE"})
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -51,6 +53,7 @@ CREATE TABLE IF NOT EXISTS team_maps (
     team_id TEXT NOT NULL,
     opponent_id TEXT NOT NULL,
     released_at TEXT NOT NULL,
+    source_received_at TEXT,
     as_of TEXT NOT NULL,
     patch TEXT,
     side TEXT NOT NULL,
@@ -78,6 +81,7 @@ CREATE TABLE IF NOT EXISTS role_picks (
     game_id TEXT NOT NULL,
     team_id TEXT NOT NULL,
     released_at TEXT NOT NULL,
+    source_received_at TEXT,
     patch TEXT,
     side TEXT NOT NULL,
     champion_name TEXT NOT NULL,
@@ -97,6 +101,7 @@ CREATE TABLE IF NOT EXISTS draft_actions (
     team_id TEXT NOT NULL,
     opponent_id TEXT NOT NULL,
     released_at TEXT NOT NULL,
+    source_received_at TEXT,
     patch TEXT,
     side TEXT NOT NULL,
     turn INTEGER NOT NULL,
@@ -104,12 +109,12 @@ CREATE TABLE IF NOT EXISTS draft_actions (
     champion_name TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_team_maps_team_rel ON team_maps(team_id, released_at);
-CREATE INDEX IF NOT EXISTS idx_team_maps_patch_rel ON team_maps(patch, released_at);
-CREATE INDEX IF NOT EXISTS idx_team_maps_rel ON team_maps(released_at);
-CREATE INDEX IF NOT EXISTS idx_role_picks_team_rel ON role_picks(team_id, released_at);
-CREATE INDEX IF NOT EXISTS idx_draft_actions_team_rel ON draft_actions(team_id, released_at, action_type);
-CREATE INDEX IF NOT EXISTS idx_draft_actions_opp_rel ON draft_actions(opponent_id, released_at, action_type);
+CREATE INDEX IF NOT EXISTS idx_team_maps_team_rel ON team_maps(team_id, released_at, source_received_at);
+CREATE INDEX IF NOT EXISTS idx_team_maps_patch_rel ON team_maps(patch, released_at, source_received_at);
+CREATE INDEX IF NOT EXISTS idx_team_maps_rel ON team_maps(released_at, source_received_at);
+CREATE INDEX IF NOT EXISTS idx_role_picks_team_rel ON role_picks(team_id, released_at, source_received_at);
+CREATE INDEX IF NOT EXISTS idx_draft_actions_team_rel ON draft_actions(team_id, released_at, source_received_at, action_type);
+CREATE INDEX IF NOT EXISTS idx_draft_actions_opp_rel ON draft_actions(opponent_id, released_at, source_received_at, action_type);
 """
 
 
@@ -226,6 +231,9 @@ def populate_scouting_db(
     corpus_sha256: str = "",
 ) -> dict[str, int]:
     """Populate a fresh Stage 2 scouting SQLite DB deterministically from extracted_corpus.json."""
+    source_mode = str(payload.get("source_mode") or "LOCAL_GRID_ARCHIVE")
+    if source_mode not in SCOUTING_SOURCE_MODES:
+        raise ValueError("Invalid scouting source mode.")
     conn.executescript(SCHEMA_SQL)
     names = dict(team_names or {})
     names.update({str(k): str(v) for k, v in (payload.get("team_names") or {}).items()})
@@ -238,12 +246,18 @@ def populate_scouting_db(
             continue
         sid = str(series["series_id"])
         admitted_series_ids.add(sid)
-        rel_dt = parse_utc(series["released_at"])
-        rel_iso = format_utc_sortable(rel_dt)
+        series_released_at = series["released_at"]
         for m in series.get("maps", ()):
+            rel_dt = parse_utc(m.get("released_at") or series_released_at)
+            rel_iso = format_utc_sortable(rel_dt)
+            source_received_at = m.get("source_received_at")
+            received_dt = parse_utc(source_received_at) if source_received_at else None
+            received_iso = format_utc_sortable(received_dt) if received_dt else None
             as_of_dt = parse_utc(m["as_of"])
             if as_of_dt > rel_dt:
                 raise ValueError("Scouting map cannot be released before it starts")
+            if received_dt is not None and received_dt < as_of_dt:
+                raise ValueError("Scouting source receipt cannot precede the map's event time")
             if m.get("draft_complete"):
                 # Validate before updating priors or aggregating either side.
                 actions = m.get("draft_actions") or []
@@ -311,8 +325,13 @@ def populate_scouting_db(
             sp = spatial_by_team.get(tid) or {}
             won = None if not outcome_valid or winner_team is None else (1 if winner_team == tid else 0)
             episode_ref = f"grid:{sid}:s{session}:g{gno}:{gid}"
+            if source_mode == "LEAGUEPEDIA_ARCHIVE":
+                # Page titles contain spaces and non-ASCII names that Identifier rejects.
+                episode_ref = f"leaguepedia:{quote(gid, safe='')}"
+                if len(episode_ref) > 160:
+                    episode_ref = f"leaguepedia:{digest(gid)[7:]}"
             team_map_rows.append((
-                sid, session, gid, gno, tid, opp_of[tid], rel_iso, as_of_iso, patch, side_of[tid],
+                sid, session, gid, gno, tid, opp_of[tid], rel_iso, received_iso, as_of_iso, patch, side_of[tid],
                 outcome_valid, won, draft_complete, f_lbl, a_lbl, g_lbl, g_basis,
                 sp.get("observed_bins_240_600"), sp.get("first_bot_river_2p_sec"),
                 sp.get("first_top_river_2p_sec"), sp.get("mean_bot_300_360"),
@@ -327,7 +346,7 @@ def populate_scouting_db(
             for step in sorted(actions, key=lambda item: int(item["turn"])):
                 draft_action_rows.append((
                     sid, session, gid, str(step["team_id"]), str(step["opponent_id"]),
-                    rel_iso, patch, str(step["side"]), int(step["turn"]),
+                    rel_iso, received_iso, patch, str(step["side"]), int(step["turn"]),
                     str(step["type"]), str(step["champion_name"]),
                 ))
 
@@ -348,7 +367,7 @@ def populate_scouting_db(
                     binfo = blind_by_pick.get((tid, cname))
                     handled_picks.add((tid, cname))
                     role_pick_rows.append((
-                        sid, session, gid, tid, rel_iso, patch, side_of[tid], cname,
+                        sid, session, gid, tid, rel_iso, received_iso, patch, side_of[tid], cname,
                         lbl.role, lbl.basis, 1 if raw_player.get("quarantined") else 0,
                         binfo["turn"] if binfo else None,
                         binfo["draft_role_status"] if binfo else None,
@@ -359,14 +378,18 @@ def populate_scouting_db(
                         new_obs.append(RoleObservation(pid, cname, lbl.role, rel_dt))
 
         # Preserve draft_complete blind classifications even when outcome_valid=0 or p1_players absent.
+        reported_roles = m.get("reported_roles") or {}
         for (tid, cname), binfo in sorted(blind_by_pick.items()):
             if (tid, cname) in handled_picks:
                 continue
+            role = (reported_roles.get(tid) or {}).get(cname)
             role_pick_rows.append((
-                sid, session, gid, tid, rel_iso, patch, binfo["side"], cname,
-                None, "OUTCOME_INVALID_OR_MISSING_P1", 0,
+                sid, session, gid, tid, rel_iso, received_iso, patch, binfo["side"], cname,
+                role, "SOURCE_REPORTED" if role else "OUTCOME_INVALID_OR_MISSING_P1", 0,
                 binfo["turn"], binfo["draft_role_status"], binfo["draft_resolved_role"], binfo["blind_status"],
             ))
+            if role:
+                new_obs.append(RoleObservation(None, cname, role, rel_dt))
 
         if new_obs:
             heap_seq += 1
@@ -374,23 +397,23 @@ def populate_scouting_db(
 
     # Deterministic insert ordering for reproducible SQLite files.
     team_map_rows.sort(key=lambda r: (r[6], r[0], r[1], r[2], r[4]))
-    role_pick_rows.sort(key=lambda r: (r[4], r[0], r[1], r[2], r[3], r[11] or 0, r[7]))
-    draft_action_rows.sort(key=lambda r: (r[5], r[0], r[1], r[2], r[8]))
+    role_pick_rows.sort(key=lambda r: (r[4], r[0], r[1], r[2], r[3], r[12] or 0, r[8]))
+    draft_action_rows.sort(key=lambda r: (r[5], r[0], r[1], r[2], r[9]))
 
     conn.executemany(
         "INSERT INTO teams(team_id, name) VALUES (?, ?)",
         [(tid, names.get(tid, f"Team {tid}")) for tid in sorted(seen_teams)],
     )
     conn.executemany(
-        """INSERT INTO team_maps VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        """INSERT INTO team_maps VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         team_map_rows,
     )
     conn.executemany(
-        """INSERT INTO role_picks VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        """INSERT INTO role_picks VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         role_pick_rows,
     )
     conn.executemany(
-        """INSERT INTO draft_actions VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+        """INSERT INTO draft_actions VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
         draft_action_rows,
     )
 
@@ -404,6 +427,7 @@ def populate_scouting_db(
     }
     meta_rows = [
         ("schema_version", "1.0"),
+        ("source_mode", source_mode),
         ("source_commit", str(payload.get("source_commit") or "")),
         ("corpus_sha256", corpus_sha256),
         *[(k, str(v)) for k, v in sorted(counts.items())],
@@ -682,6 +706,65 @@ def _top_champions(counts: Counter[str], total: int, limit: int = 5) -> list[dic
     ]
 
 
+def _series_adaptation_finding(
+    team_id: str,
+    team_name: str,
+    cutoff: str,
+    series_picks: dict[str, dict[int, list[str]]],
+) -> dict[str, Any] | None:
+    """Find a champion this team leaves for Games 2-5 more often than map order explains.
+
+    Within one series every order of the maps is equally likely under chance, so the
+    number of Game 1 picks has an exact distribution. The team pool holds dozens of
+    champions; the result is corrected for each one checked.
+    """
+    paired = [games for games in series_picks.values() if 1 in games and len(games) > 1]
+    early = Counter(champion for games in paired for champion in games[1])
+    later = Counter(champion for games in paired for number, picks in games.items() if number > 1 for champion in picks)
+    chances: dict[str, list[float]] = defaultdict(list)
+    for games in paired:
+        for champion, maps in Counter(champion for picks in games.values() for champion in picks).items():
+            chances[champion].append(maps / len(games))
+    tested = {champion: values for champion, values in chances.items() if len(values) >= SPARSE_THRESHOLD}
+    results = []
+    for champion, values in tested.items():
+        distribution = [1.0]
+        for chance in values:
+            distribution = [
+                (distribution[k] * (1 - chance) if k < len(distribution) else 0.0)
+                + (distribution[k - 1] * chance if k else 0.0)
+                for k in range(len(distribution) + 1)
+            ]
+        results.append((sum(distribution[:early[champion] + 1]) * len(tested), champion))
+    if not results or min(results)[0] > ADAPTATION_ALPHA:
+        return None
+    champion = min(results)[1]
+    later_maps = sum(len(games) - 1 for games in paired)
+    return {
+        "finding_id": f"scout:{team_id}:SERIES_ADAPTATION:{cutoff[:10]}",
+        "axis": "SERIES_ADAPTATION",
+        "title": "Champion kept for later games",
+        "summary": (
+            f"{team_name} picked {champion} in {early[champion]}/{len(paired)} Game 1 maps "
+            f"({_pct(early[champion] / len(paired))}) and {later[champion]}/{later_maps} maps in Games 2–5 "
+            f"({_pct(later[champion] / later_maps)}) of the same {len(paired)} series."
+        ),
+        "evidence_basis": "OBSERVED_DRAFT",
+        "visibility": "PUBLIC_DRAFT",
+        "denominator": len(paired) + later_maps,
+        "cutoff": cutoff,
+        "suggested_assumption": (
+            f"Review whether to reserve a ban for {champion} in later maps if it remains legal and available; "
+            "confirm against today's opponent pool before locking."
+        ),
+        "caveat": (
+            f"Map order alone would explain this in under {ADAPTATION_ALPHA:.0%} of cases after correcting for the "
+            f"{len(tested)} champions checked. Not adjusted for side, opponent, bans or roster changes. "
+            "Verify the current patch, roster and draft state."
+        ),
+    }
+
+
 def _pct(value: float | None) -> str:
     return "n/a" if value is None else f"{round(value * 100, 1)}%"
 
@@ -696,7 +779,10 @@ def _build_decision_findings(
     blind_summary: dict[str, Any],
     objectives: dict[str, Any],
     spatial: dict[str, Any],
+    *,
+    source_mode: str,
 ) -> list[dict[str, Any]]:
+    reported_roles = source_mode == "LEAGUEPEDIA_ARCHIVE"
     date_tag = as_of_wire[:10]
     findings: list[dict[str, Any]] = []
     if eligible_maps == 0:
@@ -729,7 +815,7 @@ def _build_decision_findings(
             "caveat": "Descriptive 0-10 min count only; censoring bounds reflect unknown maps and MODEL_NOT_ADMITTED applies.",
         })
 
-    # 2. Role pool & blind pick finding (OBSERVED_OBJECTIVE)
+    # 2. Role pool & blind pick finding
     top_role_bits = []
     for entry in role_summary["roles"]:
         if entry["top_champions"]:
@@ -743,18 +829,22 @@ def _build_decision_findings(
             "axis": "ROLE_POOL_BLIND",
             "title": "Role-resolved champion pool and Blind Pick %",
             "summary": (
-                f"{team_name} P1 pool leads: {lead_roles}. Point-in-time Blind Pick rate: "
+                f"{team_name} {'role' if reported_roles else 'P1'} pool leads: {lead_roles}. Point-in-time Blind Pick rate: "
                 f"{blind_summary['blind_picks']}/{blind_known} resolved picks ({_pct(blind_summary['blind_rate_among_resolved'])}; "
                 f"{blind_summary['flex_ambiguous']} flex-ambiguous, {blind_summary['unknown_role']} unknown)."
             ),
-            "evidence_basis": "OBSERVED_OBJECTIVE",
-            "visibility": "OBSERVER_OBJECTIVE",
+            "evidence_basis": "OBSERVED_DRAFT" if reported_roles else "OBSERVED_OBJECTIVE",
+            "visibility": "PUBLIC_DRAFT" if reported_roles else "OBSERVER_OBJECTIVE",
             "denominator": eligible_maps,
             "cutoff": cutoff_wire,
             "suggested_assumption": (
                 f"Account for {team_name}'s role-resolved comfort picks and blind-pick flexibility when locking opening bans."
             ),
-            "caveat": "P1 roles come from GRID telemetry heuristics (independent role accuracy NOT_MEASURED); flex uncertainty remains explicit.",
+            "caveat": (
+                "Roles are the ones Leaguepedia editors recorded for each pick; blind status is inferred from earlier maps only."
+                if reported_roles else
+                "P1 roles come from GRID telemetry heuristics (independent role accuracy NOT_MEASURED); flex uncertainty remains explicit."
+            ),
         })
 
     # 3. Spatial river-entry proxy finding (OBSERVER_SPATIAL_PROXY + TEAM_VISION_UNKNOWN)
@@ -797,12 +887,27 @@ class ScoutingService:
             if not resolved.is_file():
                 raise FileNotFoundError(f"Scouting SQLite store not found: {resolved}")
             self._db_path: Path | None = resolved
-            self.source_mode = "LOCAL_GRID_ARCHIVE"
+            quoted_path = quote(resolved.as_posix(), safe="/:")
+            with sqlite3.connect(f"file:{quoted_path}?mode=ro", uri=True) as conn:
+                row = conn.execute("SELECT value FROM meta WHERE key = 'source_mode'").fetchone()
+                receipt_schemas = []
+                for table in ("team_maps", "role_picks", "draft_actions"):
+                    columns = {column[1] for column in conn.execute(f"PRAGMA table_info({table})")}
+                    receipt_schemas.append("source_received_at" in columns)
+            self.source_mode = str(row[0]) if row else "LOCAL_GRID_ARCHIVE"
+            if self.source_mode not in SCOUTING_SOURCE_MODES - {"SYNTHETIC_FIXTURE"}:
+                raise ValueError("Scouting SQLite store has an unsupported source mode.")
+            if any(receipt_schemas) and not all(receipt_schemas):
+                raise ValueError("Scouting SQLite store has an incomplete receipt-time schema.")
+            self._source_received_available = all(receipt_schemas)
+            if self.source_mode == "LEAGUEPEDIA_ARCHIVE" and not self._source_received_available:
+                raise ValueError("Leaguepedia scouting store must be rebuilt with source receipt timestamps.")
             self.synthetic = False
         else:
             self._db_path = None
             self.source_mode = "SYNTHETIC_FIXTURE"
             self.synthetic = True
+            self._source_received_available = True
             conn = sqlite3.connect(":memory:", check_same_thread=False)
             conn.row_factory = sqlite3.Row
             populate_scouting_db(conn, _synthetic_scouting_payload(), corpus_sha256="synthetic-stage02-v1")
@@ -899,17 +1004,27 @@ class ScoutingService:
     def list_teams(self, as_of: str | None = None) -> dict[str, Any]:
         as_of_dt: datetime | None = None
         cutoff_iso: str | None = None
+        as_of_wire: str | None = None
+        receipt_join_filter = (
+            " AND (m.source_received_at IS NULL OR m.source_received_at <= ?)"
+            if self._source_received_available else ""
+        )
+        receipt_filter = (
+            " AND (source_received_at IS NULL OR source_received_at <= ?)"
+            if self._source_received_available else ""
+        )
         if as_of is not None and as_of.strip():
             try:
                 as_of_dt = parse_utc(as_of)
                 cutoff_iso = format_utc_sortable(as_of_dt - EMBARGO)
+                as_of_wire = format_utc_sortable(as_of_dt)
             except (ValueError, OverflowError) as exc:
                 raise DomainError("INVALID_SCHEMA", f"Invalid as_of timestamp: {exc}", 422) from exc
 
         with self._connection() as conn:
             if cutoff_iso is not None:
                 team_rows = conn.execute(
-                    """
+                    f"""
                     SELECT
                         t.team_id,
                         t.name,
@@ -918,20 +1033,20 @@ class ScoutingService:
                         MIN(m.released_at) AS earliest_release,
                         MAX(m.released_at) AS latest_release
                     FROM teams t
-                    INNER JOIN team_maps m ON m.team_id = t.team_id AND m.released_at < ?
+                    INNER JOIN team_maps m ON m.team_id = t.team_id AND m.released_at < ?{receipt_join_filter}
                     GROUP BY t.team_id, t.name
                     ORDER BY map_count DESC, t.name ASC, t.team_id ASC
                     """,
-                    (cutoff_iso,),
+                    (cutoff_iso, as_of_wire) if self._source_received_available else (cutoff_iso,),
                 ).fetchall()
                 patch_rows = conn.execute(
-                    """
+                    f"""
                     SELECT DISTINCT team_id, patch
                     FROM team_maps
-                    WHERE patch IS NOT NULL AND released_at < ?
+                    WHERE patch IS NOT NULL AND released_at < ?{receipt_filter}
                     ORDER BY patch ASC
                     """,
-                    (cutoff_iso,),
+                    (cutoff_iso, as_of_wire) if self._source_received_available else (cutoff_iso,),
                 ).fetchall()
             else:
                 team_rows = conn.execute(
@@ -952,6 +1067,10 @@ class ScoutingService:
                 patch_rows = conn.execute(
                     "SELECT DISTINCT team_id, patch FROM team_maps WHERE patch IS NOT NULL ORDER BY patch ASC"
                 ).fetchall()
+            receipt_row = (
+                conn.execute("SELECT MAX(source_received_at) AS latest_receipt FROM team_maps").fetchone()
+                if self._source_received_available else None
+            )
 
         patches_by_team: dict[str, list[str]] = defaultdict(list)
         all_patches: set[str] = set()
@@ -982,10 +1101,11 @@ class ScoutingService:
             default_as_of = format_utc_wire(as_of_dt)
         elif self.synthetic:
             default_as_of = "2026-11-30T11:59:59Z"
-        elif releases:
-            default_as_of = format_utc_wire(max(releases) + timedelta(hours=25))
         else:
-            default_as_of = "2026-11-30T11:59:59Z"
+            default_candidates = [max(releases) + timedelta(hours=25)] if releases else []
+            if receipt_row and receipt_row["latest_receipt"]:
+                default_candidates.append(parse_utc(receipt_row["latest_receipt"]) + timedelta(microseconds=1))
+            default_as_of = format_utc_wire(max(default_candidates)) if default_candidates else "2026-11-30T11:59:59Z"
 
         return ScoutingTeamsResponse.model_validate({
             "schema_version": "1.0",
@@ -1032,6 +1152,14 @@ class ScoutingService:
         cutoff_iso = format_utc_sortable(cutoff_dt)
         as_of_wire = format_utc_wire(as_of_dt)
         cutoff_wire = format_utc_wire(cutoff_dt)
+        receipt_filter = (
+            " AND (source_received_at IS NULL OR source_received_at <= ?)"
+            if self._source_received_available else ""
+        )
+        receipt_filter_named = (
+            " AND (source_received_at IS NULL OR source_received_at <= :as_of)"
+            if self._source_received_available else ""
+        )
         patch_filter = canonical_patch(patch) if patch is not None else None
         if from_patch is not None:
             from_patch = canonical_patch(from_patch)
@@ -1049,11 +1177,13 @@ class ScoutingService:
             team_name = str(team_row["name"])
 
             params: list[Any] = [team_id, cutoff_iso]
+            if self._source_received_available:
+                params.append(as_of_wire)
             # Count missing provenance before narrowing the cutoff-eligible cohort.
             team_maps = conn.execute(
-                """
+                f"""
                 SELECT * FROM team_maps
-                WHERE team_id = ? AND released_at < ?
+                WHERE team_id = ? AND released_at < ?{receipt_filter}
                 ORDER BY released_at DESC, series_id DESC, session DESC, game_number DESC
                 """,
                 params,
@@ -1072,12 +1202,12 @@ class ScoutingService:
             versions = {parse_patch_version(p) for p in matched_patches}
             peer_patches = [
                 row["patch"] for row in conn.execute(
-                    """
-                    SELECT patch FROM team_maps WHERE patch IS NOT NULL AND released_at < :cutoff
-                    UNION SELECT patch FROM role_picks WHERE patch IS NOT NULL AND released_at < :cutoff
-                    UNION SELECT patch FROM draft_actions WHERE patch IS NOT NULL AND released_at < :cutoff
+                    f"""
+                    SELECT patch FROM team_maps WHERE patch IS NOT NULL AND released_at < :cutoff{receipt_filter_named}
+                    UNION SELECT patch FROM role_picks WHERE patch IS NOT NULL AND released_at < :cutoff{receipt_filter_named}
+                    UNION SELECT patch FROM draft_actions WHERE patch IS NOT NULL AND released_at < :cutoff{receipt_filter_named}
                     """,
-                    {"cutoff": cutoff_iso},
+                    {"cutoff": cutoff_iso, **({"as_of": as_of_wire} if self._source_received_available else {})},
                 ) if parse_patch_version(row["patch"]) in versions
             ]
             patch_clause = ""
@@ -1090,9 +1220,10 @@ class ScoutingService:
                 peer_maps = conn.execute(
                     f"""
                     SELECT * FROM team_maps
-                    WHERE team_id != ? AND released_at < ? AND patch IN ({placeholders})
+                    WHERE team_id != ? AND released_at < ?{receipt_filter}
+                        AND patch IN ({placeholders})
                     """,
-                    (team_id, cutoff_iso, *peer_patches),
+                    (team_id, cutoff_iso, *((as_of_wire,) if self._source_received_available else ()), *peer_patches),
                 ).fetchall()
             else:
                 peer_maps = []
@@ -1100,7 +1231,7 @@ class ScoutingService:
             role_rows = conn.execute(
                 f"""
                 SELECT * FROM role_picks
-                WHERE team_id = ? AND released_at < ?{patch_clause}
+                WHERE team_id = ? AND released_at < ?{receipt_filter}{patch_clause}
                 """,
                 params,
             ).fetchall()
@@ -1108,7 +1239,7 @@ class ScoutingService:
             own_bans = conn.execute(
                 f"""
                 SELECT champion_name FROM draft_actions
-                WHERE team_id = ? AND released_at < ? AND action_type = 'ban'{patch_clause}
+                WHERE team_id = ? AND released_at < ? AND action_type = 'ban'{receipt_filter}{patch_clause}
                 """,
                 params,
             ).fetchall()
@@ -1116,10 +1247,71 @@ class ScoutingService:
             against_bans = conn.execute(
                 f"""
                 SELECT champion_name FROM draft_actions
-                WHERE opponent_id = ? AND released_at < ? AND action_type = 'ban'{patch_clause}
+                WHERE opponent_id = ? AND released_at < ? AND action_type = 'ban'{receipt_filter}{patch_clause}
                 """,
                 params,
             ).fetchall()
+
+            draft_action_rows = conn.execute(
+                f"""
+                SELECT series_id, session, game_id, action_type, champion_name
+                FROM draft_actions
+                WHERE team_id = ? AND released_at < ?{receipt_filter}
+                """,
+                (team_id, cutoff_iso, *((as_of_wire,) if self._source_received_available else ())),
+            ).fetchall()
+
+        complete_draft_maps = [row for row in team_maps if bool(row["draft_complete"])]
+        selected_maps = {
+            (str(row["series_id"]), int(row["session"]), str(row["game_id"])): int(row["game_number"])
+            for row in complete_draft_maps
+        }
+        actions_by_game: dict[int, dict[str, Counter[str]]] = defaultdict(
+            lambda: {"pick": Counter(), "ban": Counter()}
+        )
+        series_picks: dict[str, dict[int, list[str]]] = defaultdict(lambda: defaultdict(list))
+        for action in draft_action_rows:
+            game_number = selected_maps.get((str(action["series_id"]), int(action["session"]), str(action["game_id"])))
+            kind = str(action["action_type"])
+            if game_number in range(1, 6) and kind in ("pick", "ban"):
+                actions_by_game[game_number][kind][str(action["champion_name"])] += 1
+                if kind == "pick":
+                    series_picks[str(action["series_id"])][game_number].append(str(action["champion_name"]))
+
+        maps_by_game = Counter(
+            int(row["game_number"])
+            for row in complete_draft_maps
+            if 1 <= int(row["game_number"]) <= 5
+        )
+        series_ids_by_game = {
+            game_number: {
+                str(row["series_id"])
+                for row in complete_draft_maps
+                if int(row["game_number"]) == game_number
+            }
+            for game_number in range(1, 6)
+        }
+        series_adaptation = {
+            "evidence_basis": "OBSERVED_DRAFT",
+            "complete_draft_maps": sum(maps_by_game.values()),
+            "complete_draft_series": len({series_id for values in series_ids_by_game.values() for series_id in values}),
+            "games": [
+                {
+                    "game_number": game_number,
+                    "maps": maps_by_game[game_number],
+                    "series": len(series_ids_by_game[game_number]),
+                    "pick_actions": sum(actions_by_game[game_number]["pick"].values()),
+                    "ban_actions": sum(actions_by_game[game_number]["ban"].values()),
+                    "top_picks": _top_champions(
+                        actions_by_game[game_number]["pick"], maps_by_game[game_number],
+                    ),
+                    "top_bans": _top_champions(
+                        actions_by_game[game_number]["ban"], maps_by_game[game_number],
+                    ),
+                }
+                for game_number in range(1, 6)
+            ],
+        }
 
         # Axis 1: Role pools + Blind Pick %
         by_role: dict[str, Counter[str]] = {r: Counter() for r in ROLES}
@@ -1168,7 +1360,7 @@ class ScoutingService:
         own_ban_counts = Counter(str(r["champion_name"]) for r in own_bans)
         against_ban_counts = Counter(str(r["champion_name"]) for r in against_bans)
         role_summary = {
-            "evidence_basis": "OBSERVED_OBJECTIVE",
+            "evidence_basis": "OBSERVED_DRAFT" if self.source_mode == "LEAGUEPEDIA_ARCHIVE" else "OBSERVED_OBJECTIVE",
             "total_picks": len(role_rows),
             "resolved_picks": resolved_picks,
             "unresolved_picks": unresolved_picks,
@@ -1259,8 +1451,14 @@ class ScoutingService:
 
         findings = _build_decision_findings(
             team_id, team_name, as_of_wire, cutoff_wire, eligible_maps,
-            role_summary, blind_summary, objectives, spatial,
+            role_summary, blind_summary, objectives, spatial, source_mode=self.source_mode,
         )
+        if self.source_mode == "LEAGUEPEDIA_ARCHIVE":
+            adaptation_finding = _series_adaptation_finding(
+                team_id, team_name, cutoff_wire, series_picks,
+            )
+            if adaptation_finding is not None:
+                findings.append(adaptation_finding)
 
         if horizon.effective_from_patch or patch_filter:
             # Assessment merges by finding_id and retains the summary. Keep differently
@@ -1290,9 +1488,18 @@ class ScoutingService:
         limitations = [
             "MODEL_NOT_ADMITTED: Descriptive scouting evidence only; no win probability or causal lift is claimed.",
             f"Strict AS_KNOWN_THEN filter: only series with released_at + 24h < {as_of_wire} (released before {cutoff_wire}) enter this profile.",
-            "P1 completed-map roles come from GRID telemetry heuristics; accuracy against independently adjudicated roles is NOT_MEASURED.",
-            SPATIAL_CAVEAT,
         ]
+        if self.source_mode == "LEAGUEPEDIA_ARCHIVE":
+            limitations.extend([
+                "LEAGUEPEDIA_ARCHIVE: Public draft counts are grouped by game number across separate series; this is not a within-series trajectory or current draft recommendation.",
+                "Leaguepedia does not expose publication timestamps. The 24-hour maturity proxy starts at game end, and a row is also withheld until its first local receipt is at or before as_of.",
+                "Pick roles are the ones Leaguepedia editors recorded. Objectives, gold-at-15, live state, player-level performance, and spatial/vision evidence are unavailable from this source and remain UNKNOWN.",
+            ])
+        else:
+            limitations.extend([
+                "P1 completed-map roles come from GRID telemetry heuristics; accuracy against independently adjudicated roles is NOT_MEASURED.",
+                SPATIAL_CAVEAT,
+            ])
         if self.synthetic:
             limitations.insert(0, "SYNTHETIC_FIXTURE: Fictional teams, picks, objectives, and coordinates for offline rehearsal.")
 
@@ -1320,6 +1527,7 @@ class ScoutingService:
             "eligible_series_count": eligible_series,
             "eligible_team_maps": eligible_maps,
             "role_pools": role_summary,
+            "series_adaptation": series_adaptation,
             "blind_picks": blind_summary,
             "objectives": objectives,
             "spatial": spatial,

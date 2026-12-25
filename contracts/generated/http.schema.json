@@ -498,6 +498,7 @@
         "evidence_basis": {
           "enum": [
             "OBSERVED_OBJECTIVE",
+            "OBSERVED_DRAFT",
             "OBSERVER_SPATIAL_PROXY",
             "MODEL_ESTIMATE",
             "PLAN_FACT"
@@ -967,7 +968,8 @@
           "enum": [
             "ROLE_POOL_BLIND",
             "OBJECTIVE_TRADEOFF",
-            "RIVER_ENTRY_PROXY"
+            "RIVER_ENTRY_PROXY",
+            "SERIES_ADAPTATION"
           ],
           "title": "Axis",
           "type": "string"
@@ -995,7 +997,8 @@
         "evidence_basis": {
           "enum": [
             "OBSERVED_OBJECTIVE",
-            "OBSERVER_SPATIAL_PROXY"
+            "OBSERVER_SPATIAL_PROXY",
+            "OBSERVED_DRAFT"
           ],
           "title": "Evidence Basis",
           "type": "string"
@@ -1010,6 +1013,7 @@
         "source_mode": {
           "enum": [
             "LOCAL_GRID_ARCHIVE",
+            "LEAGUEPEDIA_ARCHIVE",
             "SYNTHETIC_FIXTURE"
           ],
           "title": "Source Mode",
@@ -1043,7 +1047,8 @@
         "visibility": {
           "enum": [
             "OBSERVER_OBJECTIVE",
-            "TEAM_VISION_UNKNOWN"
+            "TEAM_VISION_UNKNOWN",
+            "PUBLIC_DRAFT"
           ],
           "title": "Visibility",
           "type": "string"
@@ -3801,6 +3806,7 @@
         "source_mode": {
           "enum": [
             "LOCAL_GRID_ARCHIVE",
+            "LEAGUEPEDIA_ARCHIVE",
             "SYNTHETIC_FIXTURE"
           ],
           "title": "Source Mode",
@@ -13967,7 +13973,10 @@
       "additionalProperties": false,
       "properties": {
         "evidence_basis": {
-          "const": "OBSERVED_OBJECTIVE",
+          "enum": [
+            "OBSERVED_OBJECTIVE",
+            "OBSERVED_DRAFT"
+          ],
           "title": "Evidence Basis",
           "type": "string"
         },
@@ -14823,7 +14832,8 @@
           "enum": [
             "ROLE_POOL_BLIND",
             "OBJECTIVE_TRADEOFF",
-            "RIVER_ENTRY_PROXY"
+            "RIVER_ENTRY_PROXY",
+            "SERIES_ADAPTATION"
           ],
           "title": "Axis",
           "type": "string"
@@ -14846,7 +14856,8 @@
         "evidence_basis": {
           "enum": [
             "OBSERVED_OBJECTIVE",
-            "OBSERVER_SPATIAL_PROXY"
+            "OBSERVER_SPATIAL_PROXY",
+            "OBSERVED_DRAFT"
           ],
           "title": "Evidence Basis",
           "type": "string"
@@ -14877,7 +14888,8 @@
         "visibility": {
           "enum": [
             "OBSERVER_OBJECTIVE",
-            "TEAM_VISION_UNKNOWN"
+            "TEAM_VISION_UNKNOWN",
+            "PUBLIC_DRAFT"
           ],
           "title": "Visibility",
           "type": "string"
@@ -14992,9 +15004,13 @@
           "title": "Schema Version",
           "type": "string"
         },
+        "series_adaptation": {
+          "$ref": "#/$defs/SeriesAdaptationSummary"
+        },
         "source_mode": {
           "enum": [
             "LOCAL_GRID_ARCHIVE",
+            "LEAGUEPEDIA_ARCHIVE",
             "SYNTHETIC_FIXTURE"
           ],
           "title": "Source Mode",
@@ -15035,6 +15051,7 @@
         "eligible_series_count",
         "eligible_team_maps",
         "role_pools",
+        "series_adaptation",
         "blind_picks",
         "objectives",
         "spatial",
@@ -15176,6 +15193,7 @@
         "source_mode": {
           "enum": [
             "LOCAL_GRID_ARCHIVE",
+            "LEAGUEPEDIA_ARCHIVE",
             "SYNTHETIC_FIXTURE"
           ],
           "title": "Source Mode",
@@ -15835,6 +15853,41 @@
       "title": "SendToWorkspaceResponse",
       "type": "object"
     },
+    "SeriesAdaptationSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "complete_draft_maps": {
+          "minimum": 0,
+          "title": "Complete Draft Maps",
+          "type": "integer"
+        },
+        "complete_draft_series": {
+          "minimum": 0,
+          "title": "Complete Draft Series",
+          "type": "integer"
+        },
+        "evidence_basis": {
+          "const": "OBSERVED_DRAFT",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "games": {
+          "items": {
+            "$ref": "#/$defs/SeriesGameDraftSummary"
+          },
+          "title": "Games",
+          "type": "array"
+        }
+      },
+      "required": [
+        "evidence_basis",
+        "complete_draft_maps",
+        "complete_draft_series",
+        "games"
+      ],
+      "title": "SeriesAdaptationSummary",
+      "type": "object"
+    },
     "SeriesBranch": {
       "additionalProperties": false,
       "properties": {
@@ -15864,6 +15917,61 @@
         "games"
       ],
       "title": "SeriesBranch",
+      "type": "object"
+    },
+    "SeriesGameDraftSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "ban_actions": {
+          "minimum": 0,
+          "title": "Ban Actions",
+          "type": "integer"
+        },
+        "game_number": {
+          "minimum": 1,
+          "title": "Game Number",
+          "type": "integer"
+        },
+        "maps": {
+          "minimum": 0,
+          "title": "Maps",
+          "type": "integer"
+        },
+        "pick_actions": {
+          "minimum": 0,
+          "title": "Pick Actions",
+          "type": "integer"
+        },
+        "series": {
+          "minimum": 0,
+          "title": "Series",
+          "type": "integer"
+        },
+        "top_bans": {
+          "items": {
+            "$ref": "#/$defs/ChampionFrequency"
+          },
+          "title": "Top Bans",
+          "type": "array"
+        },
+        "top_picks": {
+          "items": {
+            "$ref": "#/$defs/ChampionFrequency"
+          },
+          "title": "Top Picks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "game_number",
+        "maps",
+        "series",
+        "pick_actions",
+        "ban_actions",
+        "top_picks",
+        "top_bans"
+      ],
+      "title": "SeriesGameDraftSummary",
       "type": "object"
     },
     "SeriesProjection": {

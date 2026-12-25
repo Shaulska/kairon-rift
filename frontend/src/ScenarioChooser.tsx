@@ -1,14 +1,15 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type {
   AuthStatusResponse,
   EmailRegisterRequest,
   HostedRedeemTicketRequest,
   ManualSeriesSetup,
   RosterPlayer,
+  ScoutingTeamsResponse,
 } from "../../contracts/generated/http";
-import { ApiError, authApi, type DemoUnlockPayload } from "./api";
+import { ApiError, api, authApi, type DemoUnlockPayload } from "./api";
 import { Icon } from "./Icons";
 import { KaironIcon } from "./components/icons";
 import { Button } from "./WorkspaceUi";
@@ -605,6 +606,30 @@ export function Welcome({
   const [firstPick, setFirstPick] = useState<"home" | "away">("home");
   const [rosterRows, setRosterRows] = useState<RosterRow[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const [archiveTeams, setArchiveTeams] = useState<ScoutingTeamsResponse | null>(null);
+  const [archiveTeamsLoaded, setArchiveTeamsLoaded] = useState(false);
+  const [homeArchiveTeamId, setHomeArchiveTeamId] = useState("");
+  const [awayArchiveTeamId, setAwayArchiveTeamId] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .scoutingTeams(new Date().toISOString(), controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setArchiveTeams(data.synthetic ? null : data);
+        setArchiveTeamsLoaded(true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setArchiveTeamsLoaded(true);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const homeArchiveTeam = archiveTeams?.teams.find((team) => team.team_id === homeArchiveTeamId);
+  const awayArchiveTeam = archiveTeams?.teams.find((team) => team.team_id === awayArchiveTeamId);
+  const homeTeamName = homeArchiveTeam?.name ?? homeName.trim();
+  const awayTeamName = awayArchiveTeam?.name ?? awayName.trim();
 
   function updateRow(index: number, patch: Partial<RosterRow>) {
     setRosterRows((prev) =>
@@ -616,17 +641,18 @@ export function Welcome({
     event.preventDefault();
     setFormError(null);
     if (!onCreateManual || busy || !canCreate) return;
-    const cleanHome = homeName.trim();
-    const cleanAway = awayName.trim();
+    const cleanHome = homeTeamName;
+    const cleanAway = awayTeamName;
     const cleanPatch = patchId.trim();
     if (!cleanHome || !cleanAway || !cleanPatch) {
       setFormError("Enter both team names and a patch version.");
       return;
     }
-    const homeTeamId = slugifyTeamId(cleanHome, "team-home");
-    let awayTeamId = slugifyTeamId(cleanAway, "team-away");
+    const homeTeamId = homeArchiveTeam?.team_id ?? slugifyTeamId(cleanHome, "team-home");
+    const awayTeamId = awayArchiveTeam?.team_id ?? slugifyTeamId(cleanAway, "team-away");
     if (awayTeamId.toLowerCase() === homeTeamId.toLowerCase()) {
-      awayTeamId = `${awayTeamId}-away`;
+      setFormError("Choose two distinct teams; archive identities must remain unambiguous.");
+      return;
     }
     const staffTeamId = yourTeam === "home" ? homeTeamId : awayTeamId;
     const blueTeamId = blueSide === "home" ? homeTeamId : awayTeamId;
@@ -698,27 +724,82 @@ export function Welcome({
             <div className="kr-form-row">
               <label className="planning-field">
                 Home team name
+                {archiveTeams && archiveTeams.teams.length > 0 && (
+                  <select
+                    aria-label="Choose home team from archive"
+                    value={homeArchiveTeamId}
+                    disabled={busy || !canCreate}
+                    onChange={(event) => {
+                      const nextTeamId = event.target.value;
+                      setHomeArchiveTeamId(nextTeamId);
+                      setHomeName(archiveTeams.teams.find((team) => team.team_id === nextTeamId)?.name ?? "");
+                      setFormError(null);
+                    }}
+                  >
+                    <option value="">Custom / enter a name</option>
+                    {archiveTeams.teams.map((team) => (
+                      <option key={team.team_id} value={team.team_id}>
+                        {team.name} · {team.map_count} maps
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   type="text"
                   required
                   maxLength={64}
-                  value={homeName}
+                  value={homeArchiveTeam?.name ?? homeName}
+                  readOnly={Boolean(homeArchiveTeamId)}
                   disabled={busy || !canCreate}
-                  onChange={(e) => setHomeName(e.target.value)}
+                  onChange={(e) => {
+                    setHomeName(e.target.value);
+                    setHomeArchiveTeamId("");
+                  }}
                 />
+                {homeArchiveTeam && <small>Archive team ID retained: {homeArchiveTeam.team_id}</small>}
               </label>
               <label className="planning-field">
                 Away team name
+                {archiveTeams && archiveTeams.teams.length > 0 && (
+                  <select
+                    aria-label="Choose away team from archive"
+                    value={awayArchiveTeamId}
+                    disabled={busy || !canCreate}
+                    onChange={(event) => {
+                      const nextTeamId = event.target.value;
+                      setAwayArchiveTeamId(nextTeamId);
+                      setAwayName(archiveTeams.teams.find((team) => team.team_id === nextTeamId)?.name ?? "");
+                      setFormError(null);
+                    }}
+                  >
+                    <option value="">Custom / enter a name</option>
+                    {archiveTeams.teams.map((team) => (
+                      <option key={team.team_id} value={team.team_id}>
+                        {team.name} · {team.map_count} maps
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   type="text"
                   required
                   maxLength={64}
-                  value={awayName}
+                  value={awayArchiveTeam?.name ?? awayName}
+                  readOnly={Boolean(awayArchiveTeamId)}
                   disabled={busy || !canCreate}
-                  onChange={(e) => setAwayName(e.target.value)}
+                  onChange={(e) => {
+                    setAwayName(e.target.value);
+                    setAwayArchiveTeamId("");
+                  }}
                 />
+                {awayArchiveTeam && <small>Archive team ID retained: {awayArchiveTeam.team_id}</small>}
               </label>
             </div>
+            {archiveTeamsLoaded && !archiveTeams && (
+              <p className="body-muted" role="status">
+                No verified real-draft archive is connected. Custom names remain available but cannot match archive evidence automatically.
+              </p>
+            )}
 
             <div className="kr-form-row-3">
               <label className="planning-field">
@@ -728,8 +809,8 @@ export function Welcome({
                   disabled={busy || !canCreate}
                   onChange={(e) => setYourTeam(e.target.value as "home" | "away")}
                 >
-                  <option value="home">Home ({homeName.trim() || "Home"})</option>
-                  <option value="away">Away ({awayName.trim() || "Away"})</option>
+                  <option value="home">Home ({homeTeamName || "Home"})</option>
+                  <option value="away">Away ({awayTeamName || "Away"})</option>
                 </select>
               </label>
               <label className="planning-field">
@@ -764,8 +845,8 @@ export function Welcome({
                   disabled={busy || !canCreate}
                   onChange={(e) => setBlueSide(e.target.value as "home" | "away")}
                 >
-                  <option value="home">Home ({homeName.trim() || "Home"})</option>
-                  <option value="away">Away ({awayName.trim() || "Away"})</option>
+                  <option value="home">Home ({homeTeamName || "Home"})</option>
+                  <option value="away">Away ({awayTeamName || "Away"})</option>
                 </select>
               </label>
               <label className="planning-field">
@@ -775,8 +856,8 @@ export function Welcome({
                   disabled={busy || !canCreate}
                   onChange={(e) => setFirstPick(e.target.value as "home" | "away")}
                 >
-                  <option value="home">Home ({homeName.trim() || "Home"})</option>
-                  <option value="away">Away ({awayName.trim() || "Away"})</option>
+                  <option value="home">Home ({homeTeamName || "Home"})</option>
+                  <option value="away">Away ({awayTeamName || "Away"})</option>
                 </select>
               </label>
             </div>

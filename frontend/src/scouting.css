@@ -92,6 +92,35 @@
   grid-column: 1 / -1;
 }
 
+.scouting-game-pattern-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--ro-space-12);
+}
+
+.scouting-game-pattern {
+  display: grid;
+  align-content: start;
+  gap: var(--ro-space-8);
+  padding: var(--ro-space-12);
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-control);
+  background: var(--ro-background);
+  min-width: 0;
+}
+
+.scouting-game-pattern h4,
+.scouting-game-pattern p {
+  margin: 0;
+}
+
+.scouting-game-pattern p {
+  color: var(--ro-text-secondary);
+  font-size: var(--ro-type-label-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .scouting-panel .regime-warning {
   overflow-wrap: anywhere;
   line-height: 1.5;
@@ -453,6 +482,9 @@
 }
 
 @media (max-width: 560px) {
+  .scouting-game-pattern-grid {
+    grid-template-columns: 1fr;
+  }
   .scouting-metrics {
     grid-template-columns: 1fr;
   }

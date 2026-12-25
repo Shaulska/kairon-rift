@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 import re
 
-from ...patch_regimes import strip_patch_build
+from ..riot_static import alternate_champion_form_ids
+from ...patch_regimes import normalize_source_patch
 
 
 def profile(row):
@@ -33,12 +34,15 @@ class Catalog:
         for path in paths:
             edition = json.loads(path.read_text(encoding="utf-8-sig"))
             build = edition["version"]
-            patch = strip_patch_build(build)
+            patch = normalize_source_patch(build)
             if patch in self.builds or not edition["data"]:
                 raise ValueError("Expected one nonempty edition per patch")
             self.builds[patch] = build
+            alternate_ids = alternate_champion_form_ids(edition["data"], build)
             for entry in edition["data"].values():
                 cid = entry["id"]
+                if cid in alternate_ids:
+                    continue
                 if not re.fullmatch("[A-Za-z0-9_]{1,64}", cid) or (patch, cid) in self.profiles:
                     raise ValueError("Invalid or duplicate Riot ID")
                 self.profiles[patch, cid] = profile(entry)

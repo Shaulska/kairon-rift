@@ -6,6 +6,7 @@ import argparse
 from contextlib import ExitStack
 import os
 from pathlib import Path
+import sqlite3
 import shutil
 import subprocess
 import sys
@@ -16,10 +17,83 @@ sys.path.insert(0, str(ROOT))
 from scripts.local_postgres import LocalPostgres
 
 
+def _scouting_store_status(path: Path) -> tuple[str | None, bool]:
+    if not path.is_file() or path.is_symlink():
+        return None, False
+    try:
+        with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=1) as conn:
+            meta = dict(conn.execute("SELECT key, value FROM meta WHERE key IN ('source_mode', 'source_commit')"))
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if not {"team_maps", "role_picks", "draft_actions"}.issubset(tables):
+                return meta.get("source_mode"), False
+            receipt_columns = []
+            for table in ("team_maps", "role_picks", "draft_actions"):
+                columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+                receipt_columns.append("source_received_at" in columns)
+    except sqlite3.Error:
+        return None, False
+    source_mode = meta.get("source_mode")
+    receipt_schema = all(receipt_columns)
+    if any(receipt_columns) and not receipt_schema:
+        return source_mode, False
+    if source_mode == "LEAGUEPEDIA_ARCHIVE":
+        return source_mode, receipt_schema
+    return source_mode, source_mode in {None, "LOCAL_GRID_ARCHIVE"}
+
+
+def discover_local_data(data_dir: Path, grid_starter: Path | None = None) -> dict[str, Path]:
+    """Find optional external stores without changing the clean-clone fixture defaults."""
+    resolved_data_dir = data_dir.resolve()
+    if resolved_data_dir == ROOT or resolved_data_dir.is_relative_to(ROOT):
+        raise ValueError("--local-data must point outside the Git repository.")
+    starter = (grid_starter or ROOT.parent / "stl-hackathon-2026-grid-starter").resolve()
+    if starter == ROOT or starter.is_relative_to(ROOT):
+        raise ValueError("--grid-starter must point outside the Git repository.")
+    discovered: dict[str, Path] = {}
+
+    def first_file(key: str, candidates: tuple[Path, ...]) -> None:
+        for candidate in candidates:
+            if candidate.is_file() and not candidate.is_symlink():
+                discovered[key] = candidate.resolve()
+                return
+
+    first_file("kb_db", (data_dir / "tier1_kb.sqlite",))
+    first_file("catalog_path", (data_dir / "riot" / "catalog.sqlite3",))
+    scouting_candidates = (
+        starter / "kairon-stage01-v016" / "scouting_stage02.sqlite",
+        data_dir / "scouting_stage02.sqlite",
+    )
+    for candidate in scouting_candidates:
+        if not candidate.is_file() or candidate.is_symlink():
+            continue
+        source_mode, compatible = _scouting_store_status(candidate)
+        if compatible:
+            discovered["scouting_db"] = candidate.resolve()
+            break
+        if source_mode == "LEAGUEPEDIA_ARCHIVE":
+            discovered["rebuild_scouting_db"] = candidate.resolve()
+    for candidate in (
+        data_dir / "kr-grid-02-frozen",
+        starter / "kairon-stage01-v016" / "kr-grid-02-frozen",
+        starter / "kr-grid-02-frozen",
+    ):
+        if (candidate / "frozen_manifest.json").is_file():
+            discovered["m02_frozen_dir"] = candidate.resolve()
+            break
+    if starter.is_dir():
+        discovered["source_root"] = starter.resolve()
+    if (data_dir / "ops").is_dir():
+        discovered["ops_state_dir"] = (data_dir / "ops").resolve()
+    return discovered
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--data-dir", type=Path, default=ROOT / ".local/postgres")
+    parser.add_argument("--local-data", type=Path, default=None, help="Opt in to discover private external data stores; omitted on a clean-clone fixture start.")
+    parser.add_argument("--grid-starter", type=Path, default=None, help="Optional local GRID starter root for --local-data discovery.")
+    parser.add_argument("--riot-catalog", type=Path, default=None, help="Optional external Data Dragon SQLite cache.")
     parser.add_argument("--build", action="store_true", help="Build the installed frontend dependencies before starting.")
     parser.add_argument("--api-only", action="store_true", help="Run only the API, for use with the Vite development server.")
     parser.add_argument("--source-coaching", action="store_true", help="Authenticate the local GRID sample and enable retrospective coaching.")
@@ -55,11 +129,22 @@ def main() -> None:
 
     import uvicorn
     from fastapi.staticfiles import StaticFiles
+    from rift_oracle.adapters.riot_catalog import DEFAULT_CACHE
     from rift_oracle.adapters.grid.series_state import OPEN_ACCESS_KEY_ENV, SeriesStateObserver
     from rift_oracle.app import create_app
     from rift_oracle.auth import SHARED_AUTH_ENV, StaffAuthenticator
     from rift_oracle.stage01_episode import load_episode
     from rift_oracle.stage01_model import Stage01Scorer
+
+    discovered = discover_local_data(args.local_data, args.grid_starter) if args.local_data else {}
+
+    def configured_path(cli_value: Path | None, env_name: str, discovery_key: str) -> Path | None:
+        if cli_value is not None:
+            return cli_value
+        env_value = os.environ.get(env_name, "").strip()
+        if env_value:
+            return Path(env_value)
+        return discovered.get(discovery_key)
 
     staff_auth = None
     if args.shared_auth_config is not None:
@@ -86,35 +171,32 @@ def main() -> None:
         except ValueError as exc:
             parser.error(str(exc))
 
-    scouting_db_path = args.scouting_db
-    if scouting_db_path is None:
-        env_scouting_db = os.environ.get("RIFT_SCOUTING_DB_PATH")
-        if env_scouting_db:
-            scouting_db_path = Path(env_scouting_db)
+    scouting_db_path = configured_path(args.scouting_db, "RIFT_SCOUTING_DB_PATH", "scouting_db")
     if scouting_db_path is not None and not scouting_db_path.is_file():
         parser.error(f"--scouting-db file not found: {scouting_db_path}")
 
-    m02_frozen_dir = args.m02_frozen_dir
-    if m02_frozen_dir is None:
-        env_m02_dir = os.environ.get("RIFT_M02_FROZEN_DIR")
-        if env_m02_dir:
-            m02_frozen_dir = Path(env_m02_dir)
+    m02_frozen_dir = configured_path(args.m02_frozen_dir, "RIFT_M02_FROZEN_DIR", "m02_frozen_dir")
     if m02_frozen_dir is not None and not (m02_frozen_dir / "frozen_manifest.json").is_file():
         parser.error(f"--m02-frozen-dir manifest not found: {m02_frozen_dir / 'frozen_manifest.json'}")
 
-    monitor_source_root = args.source_root
-    if monitor_source_root is None:
-        env_source_root = os.environ.get("RIFT_MONITOR_SOURCE_ROOT")
-        if env_source_root:
-            monitor_source_root = Path(env_source_root)
+    monitor_source_root = configured_path(args.source_root, "RIFT_MONITOR_SOURCE_ROOT", "source_root")
     if monitor_source_root is not None and not monitor_source_root.is_dir():
         parser.error(f"--source-root directory not found: {monitor_source_root}")
 
-    ops_state_dir = args.ops_state_dir
-    if ops_state_dir is None:
-        env_ops_dir = os.environ.get("RIFT_OPS_STATE_DIR", "").strip()
-        if env_ops_dir:
-            ops_state_dir = Path(env_ops_dir)
+    ops_state_dir = configured_path(args.ops_state_dir, "RIFT_OPS_STATE_DIR", "ops_state_dir")
+    catalog_path = configured_path(args.riot_catalog, "RIFT_RIOT_CATALOG_PATH", "catalog_path")
+    connected = {
+        "Tier-1 KB": configured_path(args.kb_db, "RIFT_KB_DB_PATH", "kb_db"),
+        "Scouting": scouting_db_path,
+        "M02": m02_frozen_dir,
+        "Data Dragon": catalog_path,
+        "GRID source": monitor_source_root,
+    }
+    active = [f"{name}={path}" for name, path in connected.items() if path is not None]
+    if active:
+        print("Connected local data: " + "; ".join(active), flush=True)
+    if discovered.get("rebuild_scouting_db"):
+        print("Leaguepedia scouting archive needs refresh; run scripts/sync_all_data.py --once before using real-draft scouting.", flush=True)
 
     with ExitStack() as stack:
         database_url = os.environ.get("RIFT_DATABASE_URL")
@@ -156,7 +238,7 @@ def main() -> None:
                 delayed_series=delayed_series,
                 replay_observer=ReplayObserver(historical),
                 stage01_scorer=scorer,
-                kb_db_path=args.kb_db,
+                kb_db_path=configured_path(args.kb_db, "RIFT_KB_DB_PATH", "kb_db"),
                 scouting_db_path=scouting_db_path,
                 m02_frozen_dir=m02_frozen_dir,
                 monitor_source_root=monitor_source_root,
@@ -169,9 +251,10 @@ def main() -> None:
         if not database_url:
             database = stack.enter_context(LocalPostgres(args.data_dir))
             database_url = database.get_uri()
-        app = create_app(database_url, scenario=scenario, unavailable_reason=reason, delayed_series=delayed_series,
+        app = create_app(database_url, catalog_path=catalog_path or DEFAULT_CACHE,
+                         scenario=scenario, unavailable_reason=reason, delayed_series=delayed_series,
                          replay_observer=ReplayObserver(historical), stage01_scorer=scorer,
-                         kb_db_path=args.kb_db,
+                         kb_db_path=configured_path(args.kb_db, "RIFT_KB_DB_PATH", "kb_db"),
                          scouting_db_path=scouting_db_path, m02_frozen_dir=m02_frozen_dir,
                          monitor_source_root=monitor_source_root,
                          ops_state_dir=ops_state_dir,

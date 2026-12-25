@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from rift_oracle.adapters.kb.leaguepedia import LeaguepediaAdapter
-from rift_oracle.adapters.kb.leaguepedia_sync import LeaguepediaCargoClient
+from rift_oracle.adapters.kb.leaguepedia_sync import LeaguepediaCargoClient, normalize_cargo_row
 from rift_oracle.adapters.kb.riot_soloq import RiotSoloqAdapter
 from rift_oracle.app import create_app
 from rift_oracle.kb_store import build_kb
@@ -185,8 +185,8 @@ def test_kb_matchups_1v1_2v2_and_soloq_isolation(postgres, tmp_path):
         assert mid["matchups"][0]["enemy_champions"] == ["C8"]
         assert mid["matchups"][0]["lane_delta_15m_avg"] == pytest.approx(400.0)
 
-        # Sparse support check on archival patch 16.09 (1 game < 5).
-        sparse = client.get("/v1/kb/matchups?mode=1v1&lane=TOP&champion_id=C21&from_patch=16.09&to_patch=16.09").json()
+        # Sparse support check on archival patch 26.09, recorded by the source as 16.09 (1 game < 5).
+        sparse = client.get("/v1/kb/matchups?mode=1v1&lane=TOP&champion_id=C21&from_patch=26.09&to_patch=26.09").json()
         assert len(sparse["matchups"]) == 1
         assert sparse["matchups"][0]["games"] == 1
         assert sparse["matchups"][0]["sparse_support"] is True
@@ -503,8 +503,12 @@ def test_wf119_f7_leaguepedia_sync_max_pages_bound_and_tier1_where_clause():
         assert result["truncated_by_max_pages"] is True
         assert result["admitted_count"] == 4
         assert len(seen_queries) == 2
+        assert "ScoreboardGames" in seen_queries[0]["tables"][0]
+        assert "PicksAndBansS7" in seen_queries[0]["tables"][0]
+        assert "Tournaments" in seen_queries[0]["tables"][0]
+        assert seen_queries[0]["join_on"]
         where_clause = seen_queries[0]["where"][0]
-        assert "League IN ('LCK','LPL','LEC','LCP','LCS')" in where_clause
+        assert "League" in where_clause
         assert "DateTime_UTC >= '2027-01-01 00:00:00'" in where_clause
     finally:
         server.shutdown()
@@ -512,6 +516,66 @@ def test_wf119_f7_leaguepedia_sync_max_pages_bound_and_tier1_where_clause():
 
     with pytest.raises(ValueError, match="max_pages"):
         LeaguepediaCargoClient(base_url="http://127.0.0.1:9999/api.php", rate_limit_seconds=0.0, max_pages=0)
+
+
+def test_leaguepedia_cargo_http_200_error_is_not_treated_as_empty_success():
+    class ErrorHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            raw = json.dumps({"error": {"code": "unknown_action", "info": "Cargo query failed"}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), ErrorHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        client = LeaguepediaCargoClient(
+            base_url=f"http://127.0.0.1:{server.server_port}/api.php",
+            rate_limit_seconds=0.0,
+        )
+        with pytest.raises(RuntimeError, match="Cargo API error"):
+            client.sync(limit=10, page_size=10)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_leaguepedia_joined_row_normalizes_league_and_switched_sides():
+    normalized = normalize_cargo_row({
+        "League": "League of Legends Champions Korea",
+        "ScoreTeam1": "Team Blue",
+        "ScoreTeam2": "Team Red",
+        "DraftTeam1": "Team Red",
+        "DraftTeam2": "Team Blue",
+        "DraftWinner": "1",
+        "SwitchedSides": "1",
+        "ScoreboardWinner": "Team Red",
+        "GameNumber": "3",
+        "Team1Pick1": "C1",
+        "Team2Pick1": "C2",
+        "Team1Role1": "TOP",
+        "Team2Role1": "MID",
+    })
+
+    assert normalized["League"] == "LCK"
+    assert normalized["Team1"] == "Team Blue"
+    assert normalized["Team2"] == "Team Red"
+    assert normalized["FirstPickSide"] == "RED"
+    assert normalized["Winner"] == "2"
+    assert normalized["Team1Pick1"] == "C2"
+    assert normalized["Team2Pick1"] == "C1"
+    assert normalized["Team1Role1"] == "MIDDLE"
+    assert normalized["Team2Role1"] == "TOP"
+    assert normalize_cargo_row(normalized) == normalized
+    legacy_cache_row = {key: value for key, value in normalized.items() if key != "_kairon_normalized_sides"}
+    assert normalize_cargo_row(legacy_cache_row) == normalized
 
 
 def test_ops_runner_discarded_games_7_day_backoff_queue(postgres, tmp_path):

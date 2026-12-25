@@ -18,7 +18,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import HTTPHandler, HTTPSHandler, ProxyHandler, Request, build_opener
 
 from ...llm_rephraser import _NoRedirects
-from ...patch_regimes import canonical_patch
+from ...patch_regimes import normalize_source_patch
 from .models import INVALID, INVALID_INPUT, ROLES, exclusion
 
 _POOL = ThreadPoolExecutor(max_workers=3)
@@ -153,7 +153,7 @@ class RiotMatchV5Client:
 def patch_version(raw):
     if not re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]{1,10}){0,2}", raw):
         raise ValueError
-    return canonical_patch(".".join(raw.split(".")[:2]))
+    return normalize_source_patch(".".join(raw.split(".")[:2]))
 
 
 def instant(value):
