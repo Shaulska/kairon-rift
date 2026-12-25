@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState } from "react";
+import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Icon } from "./Icons";
 import { Brand } from "./Design";
 import { KaironIcon } from "./components/icons";
@@ -16,6 +16,24 @@ import {
 } from "./WorkspaceShellContext";
 
 export { type View, stageView, viewTitle };
+
+function updateRailMagnification(event: ReactMouseEvent<HTMLElement>) {
+  const railButtons = event.currentTarget.querySelectorAll<HTMLElement>(
+    ".kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn",
+  );
+  for (const button of railButtons) {
+    const box = button.getBoundingClientRect();
+    const distance = Math.abs(event.clientY - (box.top + box.height / 2));
+    const proximity = button.matches(":disabled") ? 0 : Math.max(0, 1 - distance / 88);
+    button.style.setProperty("--kr-rail-proximity", proximity.toFixed(3));
+  }
+}
+
+function resetRailMagnification(event: ReactMouseEvent<HTMLElement>) {
+  event.currentTarget
+    .querySelectorAll<HTMLElement>(".kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn")
+    .forEach((button) => button.style.removeProperty("--kr-rail-proximity"));
+}
 
 export function WorkspaceSidebar({
   state,
@@ -73,7 +91,11 @@ export function WorkspaceSidebar({
       : "Create a series to begin";
 
   return (
-    <aside className={`sidebar kr-rail ${collapsed ? "is-collapsed" : ""}`}>
+    <aside
+      className={`sidebar kr-rail ${collapsed ? "is-collapsed" : ""}`}
+      onMouseMove={updateRailMagnification}
+      onMouseLeave={resetRailMagnification}
+    >
       <div className="kr-rail-head">
         <a
           href="#main-content"
@@ -94,7 +116,7 @@ export function WorkspaceSidebar({
           aria-expanded={!collapsed}
           title={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
         >
-          <Icon name="chevron" size={15} className={collapsed ? "kr-chevron-right" : "kr-chevron-left"} />
+          <Icon name="chevron" size={15} className={collapsed ? undefined : "kr-chevron-left"} />
         </button>
       </div>
 
@@ -128,7 +150,7 @@ export function WorkspaceSidebar({
                     title={collapsed ? meta.label : undefined}
                     onClick={() => go(() => navigateContour(id))}
                   >
-                    <KaironIcon name={meta.icon} size={19} duotone={active} />
+                    <KaironIcon name={meta.icon} size={20} duotone={active} />
                     <span className={collapsed ? "sr-only" : "kr-nav-label"}>{meta.label}</span>
                   </button>
                 </li>

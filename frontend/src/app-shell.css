@@ -28,6 +28,7 @@
     height: 100dvh;
     overflow-y: auto;
     overflow-x: hidden;
+    overscroll-behavior-y: contain;
     padding: 12px 10px;
     gap: 8px;
     border-right: 1px solid var(--border-glass);
@@ -151,12 +152,17 @@
   align-items: center;
 }
 
+.kr-rail-head .brand {
+  padding-inline: 0;
+}
+
 .kr-rail.is-collapsed .brand {
   padding: 4px;
 }
 
 .kr-rail-collapse {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 30px;
@@ -173,11 +179,7 @@
 }
 
 .kr-chevron-left {
-  transform: rotate(90deg);
-}
-
-.kr-chevron-right {
-  transform: rotate(-90deg);
+  transform: rotate(180deg);
 }
 
 .kr-contour-group {
@@ -199,6 +201,29 @@
   gap: 10px;
   border-radius: var(--radius-control);
   color: var(--ink-primary);
+}
+
+/* Dock effect: WorkspaceSidebar sets 0..1 by cursor distance; keyboard focus counts as 1. */
+.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn) {
+  scale: calc(1 + 0.03 * var(--kr-rail-proximity, 0));
+  transition: scale 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn) svg {
+  scale: calc(1 + 0.4 * var(--kr-rail-proximity, 0));
+  transition: scale 140ms ease;
+}
+
+.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn):focus-visible {
+  --kr-rail-proximity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
+  .kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn) svg {
+    scale: none;
+    transition: none;
+  }
 }
 
 .kr-rail.is-collapsed .kr-contour-btn,

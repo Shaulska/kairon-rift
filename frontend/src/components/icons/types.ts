@@ -5,7 +5,7 @@ export type KaironIconSize = 16 | 18 | 20 | 24 | 32 | number;
 export interface KaironIconProps extends SVGProps<SVGSVGElement> {
   /** Optical size in pixels (default: 24, UI standard: 18). */
   size?: KaironIconSize;
-  /** Stroke width override (1.75 for linear domain icons, 0.6 for hairline contour icons). */
+  /** Stroke width override (1.75 for linear domain icons, 1.3 for hairline contour icons). */
   strokeWidth?: number;
   /** Enable subtle 10% currentColor duotone surface fill on contour/navigation icons (default: false). */
   duotone?: boolean;
