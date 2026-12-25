@@ -53,6 +53,7 @@ stl-hackathon-2026-grid-starter/
 *.zst
 *.jsonl
 !fixtures/synthetic/timed_replay.jsonl
+!backend/rift_oracle/synthetic_fixtures/timed_replay.jsonl
 data/raw/
 data/private/
 data/local/
