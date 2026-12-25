@@ -472,6 +472,153 @@ def provision_team(
     }
 
 
+def provision_active_member(
+    cfg: HostedSettings,
+    *,
+    team_id: str,
+    team_label: str,
+    organization_id: str,
+    organization_name: str,
+    email: str,
+    password: str,
+    display_name: str | None = None,
+    role: HostedRole | None = "COACH",
+    grants: list[HostedGrant] | tuple[HostedGrant, ...] = ("EXPORT_STAFF", "EXPORT_PLAYERS"),
+) -> dict[str, Any]:
+    """Offline operator helper: create (or reuse) a team and activate a member directly without a 24 h ticket."""
+    tid = _validate_id(team_id, "team_id")
+    tlabel = _validate_label(team_label, "team_label")
+    oid = _validate_id(organization_id, "organization_id")
+    oname = _validate_label(organization_name, "organization_name")
+    normalized_email = _validate_email_or_422(email)
+    if not isinstance(password, str) or not (12 <= len(password) <= 128):
+        raise DomainError("INVALID_SCHEMA", "Password must be between 12 and 128 characters.", 422)
+    try:
+        canonical_grants = validate_hosted_role_grants(role, list(grants))
+    except ValueError as exc:
+        raise DomainError("INVALID_SCHEMA", str(exc), 422) from exc
+    explicit_display = display_name.strip() if isinstance(display_name, str) and display_name.strip() else None
+
+    with psycopg.connect(cfg.url, connect_timeout=5) as db:
+        with db.transaction():
+            check_ready(db, cfg, offline=True)
+            existing_team = db.execute(
+                "SELECT team_id FROM hosted.teams WHERE team_id = %s FOR UPDATE",
+                (tid,),
+            ).fetchone()
+            created_team = existing_team is None
+            if created_team:
+                db.execute(
+                    """
+                    INSERT INTO hosted.teams (team_id, team_label, organization_id, organization_name)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (tid, tlabel, oid, oname),
+                )
+                record_audit(
+                    db,
+                    "provision_team",
+                    actor="system:provision",
+                    team_id=tid,
+                    detail={
+                        "team_id": tid,
+                        "organization_id": oid,
+                        "email_sha256": hash_token(normalized_email),
+                        "mode": "direct_active_member",
+                    },
+                )
+
+            existing_user = db.execute(
+                "SELECT user_id, display_name, password_hash, status FROM public.rift_users WHERE email = %s FOR UPDATE",
+                (normalized_email,),
+            ).fetchone()
+            if existing_user is None:
+                chosen_display = explicit_display or normalized_email.split("@", 1)[0]
+                uid = "usr-" + uuid4().hex[:16]
+                db.execute(
+                    """
+                    INSERT INTO public.rift_users (user_id, email, email_verified, password_hash, display_name, status)
+                    VALUES (%s, %s, TRUE, %s, %s, 'ACTIVE')
+                    """,
+                    (uid, normalized_email, hash_password(password), chosen_display),
+                )
+            else:
+                uid = str(existing_user[0])
+                existing_display = str(existing_user[1])
+                existing_pw_hash = existing_user[2]
+                if str(existing_user[3]) != "ACTIVE":
+                    raise DomainError("UNAUTHENTICATED", "Account is disabled and cannot be provisioned.", 401)
+                chosen_display = explicit_display or existing_display
+                if existing_pw_hash is not None:
+                    if not verify_password(password, existing_pw_hash):
+                        raise DomainError(
+                            "UNAUTHENTICATED",
+                            "Existing account password does not match; refusing to overwrite password.",
+                            401,
+                        )
+                    db.execute(
+                        "UPDATE public.rift_users SET email_verified = TRUE, display_name = %s WHERE user_id = %s",
+                        (chosen_display, uid),
+                    )
+                else:
+                    db.execute(
+                        """
+                        UPDATE public.rift_users
+                        SET email_verified = TRUE, password_hash = %s, display_name = %s
+                        WHERE user_id = %s
+                        """,
+                        (hash_password(password), chosen_display, uid),
+                    )
+                    db.execute("DELETE FROM hosted.sessions WHERE uid = %s", (uid,))
+
+            db.execute("INSERT INTO hosted.accounts (uid) VALUES (%s) ON CONFLICT (uid) DO NOTHING", (uid,))
+            member_id = "mem-" + uuid4().hex[:16]
+            try:
+                db.execute(
+                    """
+                    INSERT INTO hosted.members (id, team_id, uid, role, grants, status, revision)
+                    VALUES (%s, %s, %s, %s, %s, 'ACTIVE', 1)
+                    """,
+                    (member_id, tid, uid, role, canonical_grants),
+                )
+            except UniqueViolation as exc:
+                raise DomainError(
+                    "CONFLICT",
+                    f"An active or suspended membership already exists for {normalized_email!r} in team {tid!r}.",
+                    409,
+                ) from exc
+
+            record_audit(
+                db,
+                "member.provision_active",
+                actor="system:provision",
+                team_id=tid,
+                detail={
+                    "member_id": member_id,
+                    "user_id": uid,
+                    "email_sha256": hash_token(normalized_email),
+                    "role": role,
+                    "grants": canonical_grants,
+                    "created_team": created_team,
+                },
+            )
+
+    return {
+        "team_id": tid,
+        "team_label": tlabel,
+        "organization_id": oid,
+        "organization_name": oname,
+        "created_team": created_team,
+        "user_id": uid,
+        "member_id": member_id,
+        "email": normalized_email,
+        "display_name": chosen_display,
+        "role": role,
+        "grants": canonical_grants,
+        "status": "ACTIVE",
+    }
+
+
 def _build_hosted_principal(
     db: psycopg.Connection,
     *,

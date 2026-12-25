@@ -28,8 +28,8 @@ RUN pip install --no-cache-dir .
 
 COPY --from=frontend-builder /build/frontend/dist /app/frontend/dist
 
-RUN groupadd -r kairon \
-    && useradd -r -g kairon -d /app -s /sbin/nologin kairon \
+RUN groupadd -r -g 10001 kairon \
+    && useradd -r -u 10001 -g 10001 -d /app -s /sbin/nologin kairon \
     && mkdir -p /var/lib/kairon/inbox \
     && chown -R kairon:kairon /app /var/lib/kairon \
     && chmod 0700 /var/lib/kairon/inbox

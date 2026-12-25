@@ -8,6 +8,7 @@ from datetime import timedelta
 import hashlib
 import json
 from pathlib import Path
+import sys
 from typing import Any
 
 import psycopg
@@ -20,6 +21,7 @@ from .hosted_store import (
     check_ready,
     compute_audit_hash,
     migrate,
+    provision_active_member,
     provision_team,
     record_audit,
 )
@@ -572,6 +574,29 @@ def main(argv: list[str] | None = None) -> int:
     prov.add_argument("--org-name", required=True)
     prov.add_argument("--admin-email", required=True)
 
+    active = sub.add_parser(
+        "provision-active-member",
+        help="Offline operator helper: create/reuse a team and immediately activate a member (reads password from stdin).",
+    )
+    active.add_argument("--team-id", required=True)
+    active.add_argument("--team-label", required=True)
+    active.add_argument("--org-id", required=True)
+    active.add_argument("--org-name", required=True)
+    active.add_argument("--email", required=True)
+    active.add_argument("--display-name", default=None)
+    active.add_argument("--role", choices=("COACH", "ANALYST", "VIEWER", "NONE"), default="COACH")
+    active.add_argument(
+        "--grants",
+        default="EXPORT_STAFF,EXPORT_PLAYERS",
+        help="Comma-separated grants (default EXPORT_STAFF,EXPORT_PLAYERS; empty string for none).",
+    )
+    active.add_argument(
+        "--password-stdin",
+        action="store_true",
+        required=True,
+        help="Read the account password from stdin (single line) so it never appears in process arguments.",
+    )
+
     sub.add_parser("close-release", help="Park hosted.release.ready=false for maintenance or backup.")
 
     del_ws = sub.add_parser("delete-workspace", help="Delete a workspace and write tombstone + scrubbed receipt.")
@@ -604,6 +629,22 @@ def main(argv: list[str] | None = None) -> int:
         )
         # Never print raw invite secrets to stdout; operator reads the 0o600 inbox file directly.
         out = {k: v for k, v in res.items() if k != "token"}
+    elif args.command == "provision-active-member":
+        raw_pw = sys.stdin.readline().rstrip("\r\n")
+        parsed_role = None if args.role == "NONE" else args.role
+        parsed_grants = [item.strip() for item in args.grants.split(",") if item.strip()]
+        out = provision_active_member(
+            cfg,
+            team_id=args.team_id,
+            team_label=args.team_label,
+            organization_id=args.org_id,
+            organization_name=args.org_name,
+            email=args.email,
+            password=raw_pw,
+            display_name=args.display_name,
+            role=parsed_role,
+            grants=parsed_grants,
+        )
     elif args.command == "close-release":
         out = close_release(cfg)
     elif args.command == "delete-workspace":

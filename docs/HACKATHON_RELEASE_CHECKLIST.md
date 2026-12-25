@@ -69,35 +69,35 @@ Use this checklist before making the repository public, deploying the judge demo
 
 ---
 
-## 4. Judge Demo Security Activation
+## 4. Judge Demo Deployment & Security Activation
 
-All public demo security guards default to `false` locally so local development requires zero credentials. Before exposing any judge demo host, export the Track D environment variables documented in [.env.example](../.env.example):
+The public judge demo runs in multi-tenant `RIFT_MODE=hosted` (`HOSTED_TEAM`) using `docker-compose.yml` + `docker-compose.demo.yml` (Caddy HTTPS edge -> internal `nginx:8080` -> `api:8000`) with one isolated team and pre-activated `COACH` account (`EXPORT_STAFF`, `EXPORT_PLAYERS`, no `MEMBERSHIP_ADMIN`) per judge so concurrent judges never collide on replay sessions, scrims, or playbooks:
 
-- [ ] **Configure judge access gate & rate limiting on the demo host:**
+- [ ] **Configure hosted demo environment & per-client rate limiting on the VPS (`.env`, `0600`):**
 
   ```bash
-  export DEMO_AUTH_ENABLED=true
-  export DEMO_ACCESS_TOKEN="<generate-strong-24-plus-char-judge-token>"
-  # Optional alternative or secondary login pair (password >= 12 chars):
-  # export DEMO_ACCESS_USER="judge"
-  # export DEMO_ACCESS_PASSWORD="<generate-strong-24-plus-char-judge-password>"
-  # Optional explicit HMAC cookie secret (derived deterministically from credentials if omitted):
-  # export DEMO_GATE_SECRET="<generate-32-byte-hex-secret>"
-  export RATE_LIMIT_ENABLED=true
-  export RATE_LIMIT_RPM=120
-  export RATE_LIMIT_HEAVY_RPM=20
-  # Optional: enable read-only showcase mode if the demo host should block workspace writes:
-  # export READ_ONLY_DEMO=true
+  KAIRON_DEMO_DOMAIN=<your-subdomain>.duckdns.org
+  KAIRON_DATA_DIR=/srv/kairon-data
+  RIFT_MODE=hosted
+  RIFT_HOSTED_ORIGIN=https://<your-subdomain>.duckdns.org
+  RIFT_HOSTED_ENV=production
+  RIFT_TRUST_PROXY_PROTO=1
+  RIFT_KB_DB_PATH=/data/tier1_kb.sqlite
+  RIFT_SCOUTING_DB_PATH=/data/scouting_stage02.sqlite
+  RIFT_CATALOG_PATH=/data/riot/catalog.sqlite3
+  RATE_LIMIT_ENABLED=true
+  RATE_LIMIT_RPM=600
+  RATE_LIMIT_HEAVY_RPM=20
   ```
 
-- [ ] **Verify end-to-end gate behavior on the deployed host:**
-  - Confirm `GET /v1/demo/status` returns `{"demo_auth_enabled": true, "unlocked": false, ...}` with `Cache-Control: no-store`.
-  - Confirm unauthenticated `GET /v1/auth/me` and `POST /v1/workspaces` fail closed with HTTP `401` (`error.code = "DEMO_AUTH_REQUIRED"`).
-  - Confirm opening the root UI renders the **Demo access gate** card (`aria-label="Demo access gate"`), unlocking with the judge credential sets the `HttpOnly` signed `kairon_demo_gate` cookie, and the workspace loads cleanly.
-  - Confirm excess traffic returns HTTP `429` (`error.code = "RATE_LIMITED"`) with a `Retry-After` header.
-  - If `READ_ONLY_DEMO=true` is enabled, confirm mutating `POST /v1/workspaces` returns HTTP `403` (`error.code = "DEMO_READ_ONLY"`) while read-only `GET /v1/scouting/teams` and `POST /v1/draft-forge/evaluate` succeed.
-- [ ] **Credential handling:** Place judge demo credentials strictly in the Devpost private judge credentials field. NEVER commit judge credentials to Git, `.env.example`, docs, screenshots, or the walkthrough video.
-- [ ] **Public demo data-rights boundary:** Confirm any hosted judge demo serves only built-in `SYNTHETIC` fixtures + `Manual BO3/BO5` + (optionally) public `Riot Data Dragon` and `Leaguepedia Cargo` (`CC BY-SA 3.0`) with visible attribution. NEVER deploy or expose restricted GRID archives (`stl-hackathon-2026-grid-starter`, GRID-derived `scouting_stage02.sqlite`, `kr-grid-02-frozen/`) or `NON_COMMERCIAL_RESEARCH_ONLY` Oracle's Elixir CSVs on a public demo server.
+- [ ] **Validate Caddyfile & verify per-judge isolation on the deployed HTTPS host:**
+  - Validate `deploy/Caddyfile.demo` with `caddy validate` before starting; confirm host port `8080` is not published externally (only `80`/`443` on Caddy).
+  - Confirm `GET /ready` returns `{"mode": "HOSTED_TEAM", ...}` over HTTPS and unauthenticated `GET /v1/auth/me` reports `authenticated: false` while `POST /v1/workspaces` rejects with HTTP `401`.
+  - Confirm two pre-activated judge accounts (`provision-active-member`, role `COACH`, grants `EXPORT_STAFF,EXPORT_PLAYERS`, no `MEMBERSHIP_ADMIN`) sign in concurrently by email + password, keep isolated workspaces and independent `timed_replay` sessions, render Data Dragon portraits via `/v1/catalog/images/`, export Staff and Player briefs, and cannot access each other's teams (`404 NOT_FOUND`) or `/v1/team/members` (`403`).
+  - Confirm `nginx` trusts only loopback + `172.30.0.0/24` (`set_real_ip_from`) so each judge's real IP gets its own `RATE_LIMIT_RPM=600` bucket, and excess traffic returns HTTP `429` (`error.code = "RATE_LIMITED"`) with `Retry-After`.
+  - *(Optional alternative for single-workspace deployments: `DEMO_AUTH_ENABLED=true` + `READ_ONLY_DEMO=true` remain available as opt-in guards in [.env.example](../.env.example).)*
+- [ ] **Credential handling & freeze:** Place judge email/password credentials strictly in the Devpost private judge instructions field. NEVER commit credentials to Git, `.env.example`, docs, screenshots, or the walkthrough video. Freeze `/srv/kairon-data` (with a verified backup) until judging ends (`2027-02-04 01:00 Europe/Kyiv`).
+- [ ] **Public demo data-rights boundary:** Confirm the hosted judge demo serves only built-in `SYNTHETIC` fixtures + `Manual BO3/BO5` + public `Riot Data Dragon` and `Leaguepedia Cargo` (`CC BY-SA 3.0`) with visible attribution. NEVER deploy or expose restricted GRID archives (`stl-hackathon-2026-grid-starter`, GRID-derived `scouting_stage02.sqlite`, `kr-grid-02-frozen/`) or `NON_COMMERCIAL_RESEARCH_ONLY` Oracle's Elixir CSVs on a public demo server.
 
 ---
 

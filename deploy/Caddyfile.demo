@@ -1,0 +1,13 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Public judge demo TLS edge proxy; forwards verified client IP to internal nginx over kairon_internal.
+
+{$KAIRON_DEMO_DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy nginx:8080 {
+		header_up Host {host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-For {remote_host}
+	}
+}

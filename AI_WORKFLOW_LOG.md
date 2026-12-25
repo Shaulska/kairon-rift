@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-25
-**Log version:** 1.03 (WF-121 Judge Evaluation Guide and external source attachment documentation)
+**Log version:** 1.04 (WF-122 hosted judge demo hardening: Caddy overlay, real-IP nginx, pinned UID 10001, active judge provisioning)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -44,7 +44,7 @@ The recorded work covers competition research, documentation discovery and autho
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
 | Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current entry points distinguish synthetic application, source tooling and the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | WF-111 through WF-121 cover consolidation, Stage 8 audit/remediation, local data-backed scouting, and the Judge Evaluation Guide | WF-120 is committed on `main` (`97e0bd7`, `9bd8964`); WF-121 is a documentation-only branch awaiting owner merge authorization. |
+| AI workflow journal | WF-111 through WF-122 cover consolidation, Stage 8 audit/remediation, local data-backed scouting, Judge Evaluation Guide, and VPS hosted judge demo hardening | WF-121 is merged on `main` (`be02ccc`); WF-122 prepares the isolated multi-judge hosted demo deployment. |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
 | GRID source-tooling publication | Merged into private main after explicit owner authorization | PR #2 is merged; its resulting tree exactly matches the verified 132-file source milestone |
@@ -1754,6 +1754,21 @@ Verification passed: `.local/stage01-research-venv/bin/python` targeted suite (`
 - **Verification:** Live `--help` verification (`dev.py`, `sync_all_data.py`, `refresh_riot_catalog.py`), clean-copy `scripts/check_docs.py` (`PASS`, `0` errors), `git diff --check`, zero-Cyrillic and privacy scrub, and 4-file diff scope check. Zero runtime, contract, frontend, or dependency changes.
 - **Limitations & evidence boundary:** Documentation-only change; no runtime tests, browser runs, live VPS deployment, or public release were performed in WF-121. All `G1–G6` governance locks remain unchanged.
 
+### WF-122 — Hosted Judge Demo Hardening (Caddy Overlay, Real-IP Nginx, Pinned UID 10001 & Per-Judge Provisioning)
+
+- **Date and time basis:** 2026-12-25 (Europe/Kyiv).
+- **Human direction / task summary:** Owner approved deploying the live judge demo on the Oracle ARM64 VPS in `RIFT_MODE=hosted` with 15 isolated judge teams/accounts (`COACH` + `EXPORT_STAFF` + `EXPORT_PLAYERS`, no `MEMBERSHIP_ADMIN`), frozen public Leaguepedia + Data Dragon data (no GRID/Oracle's Elixir), Caddy TLS termination in a shared internal Docker network, real client IP forwarding into `nginx`, `RATE_LIMIT_RPM=600`, pinned non-root UID permissions without `chmod 777`, and updated judge login docs.
+- **Inputs and versions:** Branched from `main@be02ccc5f27f2090dd275a77cd677a02a63d6f15` onto `feat/wf122-vps-hosted-demo-hardening`.
+- **AI contribution:**
+  - Pinned `kairon` UID/GID `10001:10001` in `Dockerfile` so `/srv/kairon-data` keeps `0700`/`0600` permissions on a `:ro` mount without `chmod 777`.
+  - Pinned `kairon_internal` subnet `172.30.0.0/24` in `docker-compose.yml`, forwarded `RIFT_CATALOG_PATH` / `RIFT_RIOT_CATALOG_PATH` and `RATE_LIMIT_*`, and added `ngx_http_realip_module` (`set_real_ip_from 127.0.0.1`, `::1`, `172.30.0.0/24`; `real_ip_header X-Forwarded-For`; `real_ip_recursive on`) in `deploy/nginx.conf`.
+  - Added `docker-compose.demo.yml` and `deploy/Caddyfile.demo` (Caddy `:80/:443` -> internal `nginx:8080` with `ports: !reset []`, `RATE_LIMIT_RPM=600`, whole-directory `:ro` mount).
+  - Supported both `RIFT_RIOT_CATALOG_PATH` and `RIFT_CATALOG_PATH` in `backend/rift_oracle/hosted.py` (`create_hosted_app_from_env`).
+  - Added `provision_active_member` (`hosted_store.py`) and offline CLI `provision-active-member --password-stdin` (`hosted_ops.py`) with atomic PostgreSQL audit checkpoints and zero password output.
+  - Updated `README.md`, `docs/DEPLOY.md`, `docs/HACKATHON_RELEASE_CHECKLIST.md`, `.env.example`, `docs/PROJECT_STATE.md`, and added PostgreSQL regression tests in `tests/backend/test_pr5_hosted_service.py`.
+- **Verification:** Hosted PostgreSQL regression tests (`test_pr5_hosted_service.py`), demo guard & wheel tests (`test_pr6_demo_guards_and_packaging.py`), `scripts/check_wheel_cold_start.py`, clean-copy `scripts/check_docs.py`, `git diff --check`, and zero-Cyrillic / privacy scrub.
+- **Limitations & evidence boundary:** Live external HTTPS verification on the Oracle VPS requires the owner-registered DuckDNS subdomain DNS record pointing to the VPS; `G1–G6` governance locks remain unchanged.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -1909,7 +1924,8 @@ The three-minute main product demo and the separate workflow story are different
 | 1.00 | 2026-12-24 | Recorded WF-118: Independent Junie Milestone Audit of Stage 8 & unified consolidation on `main@576e758` (Caveman `LOADED_FROM_FILE`, `0 CRITICAL`, `F1–F8`: `4 HIGH`, `3 MEDIUM`, `1 LOW`, `G1–G6 INTACT`, verdict `READY_WITH_FIXES`). |
 | 1.01 | 2026-12-24 | Completed WF-119 on `fix/wf119-stage8-audit-remediation`: Remediated all `8/8` `WF-118` audit findings (`F1–F8`) with dedicated regressions (`824` PostgreSQL pytest, `25` research-venv ML tests, `12/12` Playwright suites, `434.04 kB` main chunk, `0` undefined CSS vars / `v0.4` imports, `check_wheel_cold_start.py` `PASS`, `8/8` fixture parity, `0` secret hits, clean-copy `check_docs.py` `PASS`). |
 | 1.02 | 2026-12-25 | Merged WF-120 (`97e0bd7`, `9bd8964`): Opt-in local real-data sync (`scripts/sync_all_data.py`), Leaguepedia game-numbered scouting (`LEAGUEPEDIA_ARCHIVE`), draft race fix, packaged `timed_replay.jsonl`, and sidebar icon scaling. |
-| 1.03 | 2026-12-25 | Completed WF-121 on `docs/wf121-judge-evaluation-guide`: Added 4-path Judge Evaluation Guide and external GRID / Data Dragon / Oracle's Elixir / SoloQ instructions to `README.md`, public-demo data-rights guardrails to `docs/HACKATHON_RELEASE_CHECKLIST.md`, and synchronized `docs/PROJECT_STATE.md` and `AI_WORKFLOW_LOG.md`. |
+| 1.03 | 2026-12-25 | Completed WF-121 on `docs/wf121-judge-evaluation-guide` (merged `be02ccc`): Added 4-path Judge Evaluation Guide and external GRID / Data Dragon / Oracle's Elixir / SoloQ instructions to `README.md`, public-demo data-rights guardrails to `docs/HACKATHON_RELEASE_CHECKLIST.md`, and synchronized `docs/PROJECT_STATE.md` and `AI_WORKFLOW_LOG.md`. |
+| 1.04 | 2026-12-25 | Completed WF-122 on `feat/wf122-vps-hosted-demo-hardening`: Hardened VPS hosted judge demo stack (pinned UID `10001:10001`, Caddy overlay `docker-compose.demo.yml` + `deploy/Caddyfile.demo`, `nginx` real-IP trust for `172.30.0.0/24`, `RATE_LIMIT_RPM=600`, `RIFT_RIOT_CATALOG_PATH` + `RIFT_CATALOG_PATH` support, offline `provision-active-member` for isolated per-judge `COACH` accounts, updated docs, and PostgreSQL regression tests). |
 
 ## 10. Provenance of the forwarded review summary
 

@@ -38,12 +38,17 @@ services:
       RIFT_DATABASE_URL: postgresql://${POSTGRES_USER:-kairon}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/${POSTGRES_DB:-kairon_rift}
       RIFT_KB_DB_PATH: ${RIFT_KB_DB_PATH:-}
       RIFT_SCOUTING_DB_PATH: ${RIFT_SCOUTING_DB_PATH:-}
+      RIFT_CATALOG_PATH: ${RIFT_CATALOG_PATH:-}
+      RIFT_RIOT_CATALOG_PATH: ${RIFT_RIOT_CATALOG_PATH:-}
       RIFT_OPS_STATE_DIR: ${RIFT_OPS_STATE_DIR:-}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
+      RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-600}
+      RATE_LIMIT_HEAVY_RPM: ${RATE_LIMIT_HEAVY_RPM:-20}
     volumes:
       - kairon_inbox:/var/lib/kairon/inbox
-      # Optional read-only external stores (uncomment and set host paths when provisioned):
-      # - /srv/kairon/tier1_kb.sqlite:/data/tier1_kb.sqlite:ro
-      # - /srv/kairon/scouting_stage02.sqlite:/data/scouting_stage02.sqlite:ro
+      # Optional read-only external data directory (mount whole directory so .sha256.json receipts stay alongside SQLite stores;
+      # ensure directory/file ownership matches container UID/GID 10001:10001 with 0700/0600 permissions, never chmod 777):
+      # - /srv/kairon-data:/data:ro
     networks:
       - kairon_internal
 
@@ -62,6 +67,9 @@ services:
 networks:
   kairon_internal:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   kairon_pgdata:

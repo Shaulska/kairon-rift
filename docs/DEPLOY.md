@@ -208,3 +208,43 @@ docker compose run --rm api python -m rift_oracle.hosted_ops retire-audit --rete
   - Any user can inspect and terminate individual sessions or all sessions from the topbar **Sessions** popover (`GET /v1/auth/sessions`, `POST /v1/auth/end`).
   - A `MEMBERSHIP_ADMIN` immediately revokes all active sessions for a staff member by setting `status` to `"SUSPENDED"` or `"REMOVED"` via `PATCH /v1/team/members/{member_id}`.
   - Completing password recovery (`POST /v1/auth/recover` + `POST /v1/auth/reset`) rotates the password hash and invalidates all prior sessions immediately.
+
+---
+
+## 7. Public Judge Demo Overlay (`docker-compose.demo.yml`)
+
+For a dedicated HTTPS judge demo host with automatic Let's Encrypt certificates via Caddy and read-only public Leaguepedia + Data Dragon stores:
+
+1. Sync public data outside Git on the host using the runtime-only environment (no `pgserver` required on Linux ARM64):
+
+```bash
+uv sync --frozen --no-dev
+uv run --no-dev python scripts/sync_all_data.py --once --data-dir /srv/kairon-data
+sudo chown -R 10001:10001 /srv/kairon-data
+```
+
+Container user `kairon` runs with pinned UID/GID `10001:10001`, so `/srv/kairon-data` retains `0700`/`0600` permissions (never `chmod 777`) when mounted read-only at `/data:ro`.
+
+2. Validate [deploy/Caddyfile.demo](../deploy/Caddyfile.demo) and launch the overlay (publishes only `80`/`443` on Caddy; removes host port `8080` from `nginx` and proxies strictly over `kairon_internal` `172.30.0.0/24`):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps caddy \
+  caddy validate --config /etc/caddy/Caddyfile
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+```
+
+3. Provision isolated per-judge `COACH` accounts (`EXPORT_STAFF` and `EXPORT_PLAYERS`, without `MEMBERSHIP_ADMIN`, immediately active with no 24-hour ticket expiry; password supplied strictly via stdin):
+
+```bash
+printf '%s\n' "$JUDGE_PASSWORD" | docker compose -f docker-compose.yml -f docker-compose.demo.yml \
+  exec -T api python -m rift_oracle.hosted_ops provision-active-member \
+    --team-id judge-01 \
+    --team-label "Judge 01" \
+    --org-id org-judges \
+    --org-name "Hackathon Judges" \
+    --email judge01@demo.invalid \
+    --display-name "Judge 01" \
+    --role COACH \
+    --grants EXPORT_STAFF,EXPORT_PLAYERS \
+    --password-stdin
+```

@@ -18,7 +18,7 @@ import pytest
 
 from rift_oracle.domain import DomainError
 from rift_oracle.fixture import MANUAL_FALLBACK_CHAMPIONS
-from rift_oracle.hosted import create_hosted_app
+from rift_oracle.hosted import create_hosted_app, create_hosted_app_from_env
 from rift_oracle.hosted_ops import (
     close_release,
     delete_workspace,
@@ -32,6 +32,7 @@ from rift_oracle.hosted_store import (
     HOSTED_MODE,
     HostedSettings,
     migrate,
+    provision_active_member,
     provision_team,
 )
 from test_connected_workflow import command
@@ -1171,3 +1172,149 @@ def test_wf119_f6_corrupted_source_overlap_and_proxy_ip_login_isolation(postgres
         finally:
             for cli in clients.values():
                 cli.close()
+
+
+def test_wf122_provision_active_member_per_judge_isolation_and_concurrent_replay(postgres, tmp_path):
+    with _isolated_hosted_db(postgres.get_uri(), tmp_path) as cfg:
+        migrate(cfg)
+        j1 = provision_active_member(
+            cfg,
+            team_id="judge-01",
+            team_label="Judge 01",
+            organization_id="org-judges",
+            organization_name="Hackathon Judges",
+            email="judge01@demo.test",
+            password="JudgeOneStrongPassword!123",
+            display_name="Judge 01",
+            role="COACH",
+            grants=["EXPORT_STAFF", "EXPORT_PLAYERS"],
+        )
+        j2 = provision_active_member(
+            cfg,
+            team_id="judge-02",
+            team_label="Judge 02",
+            organization_id="org-judges",
+            organization_name="Hackathon Judges",
+            email="judge02@demo.test",
+            password="JudgeTwoStrongPassword!456",
+            display_name="Judge 02",
+            role="COACH",
+            grants=["EXPORT_STAFF", "EXPORT_PLAYERS"],
+        )
+        assert j1["status"] == "ACTIVE" and j1["created_team"] is True
+        assert j1["grants"] == ["EXPORT_PLAYERS", "EXPORT_STAFF"]
+        assert "password" not in j1
+        assert j2["team_id"] == "judge-02" and j2["created_team"] is True
+
+        # Reject duplicate membership or mismatched password on existing email without overwriting.
+        with pytest.raises(DomainError) as dup_exc:
+            provision_active_member(
+                cfg,
+                team_id="judge-01",
+                team_label="Judge 01",
+                organization_id="org-judges",
+                organization_name="Hackathon Judges",
+                email="judge01@demo.test",
+                password="JudgeOneStrongPassword!123",
+            )
+        assert dup_exc.value.status == 409
+        with pytest.raises(DomainError) as pw_exc:
+            provision_active_member(
+                cfg,
+                team_id="judge-03",
+                team_label="Judge 03",
+                organization_id="org-judges",
+                organization_name="Hackathon Judges",
+                email="judge01@demo.test",
+                password="WrongOtherPassword!789",
+            )
+        assert pw_exc.value.status == 401
+
+        app = create_hosted_app(cfg)
+        with (
+            TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN}) as c1,
+            TestClient(app, base_url=ORIGIN, headers={"Origin": ORIGIN}) as c2,
+        ):
+            l1 = c1.post("/v1/auth/login", json={"email": "judge01@demo.test", "password": "JudgeOneStrongPassword!123"})
+            l2 = c2.post("/v1/auth/login", json={"email": "judge02@demo.test", "password": "JudgeTwoStrongPassword!456"})
+            assert l1.status_code == 200 and l1.json()["principal"]["team_id"] == "judge-01"
+            assert l2.status_code == 200 and l2.json()["principal"]["team_id"] == "judge-02"
+            assert "MEMBERSHIP_ADMIN" not in l1.json()["grants"]
+
+            # No MEMBERSHIP_ADMIN access.
+            assert c1.get("/v1/team/members").status_code == 403
+
+            # Isolated workspaces + both Staff and Player briefs permitted by EXPORT_STAFF/EXPORT_PLAYERS grants.
+            w1 = c1.post(
+                "/v1/workspaces",
+                json={"schema_version": "1.0", "idempotency_key": uuid4().hex, "origin": "MANUAL", "manual_setup": _manual_setup()},
+            )
+            w2 = c2.post(
+                "/v1/workspaces",
+                json={"schema_version": "1.0", "idempotency_key": uuid4().hex, "origin": "MANUAL", "manual_setup": _manual_setup()},
+            )
+            assert w1.status_code == 201 and w2.status_code == 201
+            state1 = _complete_draft_and_activate(c1, w1.json())
+            ws1, ws2 = state1["workspace_id"], w2.json()["workspace_id"]
+            assert c1.get(f"/v1/workspaces/{ws2}").status_code == 404
+            assert c2.get(f"/v1/workspaces/{ws1}").status_code == 404
+            assert c1.post(f"/v1/workspaces/{ws1}/maps/1/brief/issue", json=command(state1)).status_code == 200
+            assert c1.get(f"/v1/workspaces/{ws1}/maps/1/brief/export?audience=staff&format=md").status_code == 200
+            assert c1.get(f"/v1/workspaces/{ws1}/maps/1/brief/export?audience=player&format=md").status_code == 200
+            assert c1.post(f"/v1/workspaces/{ws1}/export", json={"format": "MARKDOWN", "scope": "FULL_BRIEF"}).status_code == 200
+
+            # Concurrent timed_replay sessions remain strictly isolated between judges.
+            r1 = c1.post("/v1/retrospective/replay", json={"source": "SYNTHETIC"})
+            r2 = c2.post("/v1/retrospective/replay", json={"source": "SYNTHETIC"})
+            assert r1.status_code == 201 and r2.status_code == 201
+            s1, s2 = r1.json()["session_id"], r2.json()["session_id"]
+            assert s1 != s2
+            assert c2.post(f"/v1/retrospective/replay/{s2}", json={"command": "play"}).status_code == 200
+            # Judge 1's replay is still active and undisturbed.
+            chk1 = c1.get(f"/v1/retrospective/replay/{s1}")
+            assert chk1.status_code == 200 and chk1.json()["session_id"] == s1
+            # Cross-team replay access is masked as 404 NOT_FOUND.
+            assert c1.get(f"/v1/retrospective/replay/{s2}").status_code == 404
+
+        with psycopg.connect(cfg.url) as db:
+            integrity = verify_audit_integrity(db)
+            assert integrity["audit_rows"] == integrity["checkpoints"] >= 4
+
+
+def test_wf122_hosted_demo_env_catalog_fallback_and_deploy_hardening(postgres, tmp_path, monkeypatch):
+    with _isolated_hosted_db(postgres.get_uri(), tmp_path) as cfg:
+        migrate(cfg)
+        custom_cat = tmp_path / "riot" / "catalog.sqlite3"
+        monkeypatch.setenv("RIFT_DATABASE_URL", cfg.url)
+        monkeypatch.setenv("RIFT_HOSTED_ORIGIN", cfg.origin)
+        monkeypatch.setenv("RIFT_HOSTED_INBOX", str(cfg.inbox))
+        monkeypatch.setenv("RIFT_HOSTED_ENV", cfg.environment)
+        monkeypatch.setenv("RIFT_HOSTED_BUILD", cfg.build)
+        monkeypatch.delenv("RIFT_CATALOG_PATH", raising=False)
+        monkeypatch.setenv("RIFT_RIOT_CATALOG_PATH", str(custom_cat))
+        monkeypatch.setenv("RIFT_API_ONLY", "1")
+        app = create_hosted_app_from_env()
+        assert app.state.store.catalog_path == custom_cat
+
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "groupadd -r -g 10001 kairon" in dockerfile
+    assert "useradd -r -u 10001 -g 10001" in dockerfile
+
+    nginx_conf = (ROOT / "deploy/nginx.conf").read_text(encoding="utf-8")
+    assert "set_real_ip_from 172.30.0.0/24;" in nginx_conf
+    assert "real_ip_header X-Forwarded-For;" in nginx_conf
+    assert "real_ip_recursive on;" in nginx_conf
+
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "subnet: 172.30.0.0/24" in compose
+    assert "RIFT_CATALOG_PATH" in compose
+    assert "RATE_LIMIT_RPM" in compose
+
+    demo_compose = (ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8")
+    assert "ports: !reset []" in demo_compose
+    assert "RATE_LIMIT_RPM:-600" in demo_compose
+    assert ":/data:ro" in demo_compose
+
+    caddyfile = (ROOT / "deploy/Caddyfile.demo").read_text(encoding="utf-8")
+    assert "header_up X-Forwarded-For {remote_host}" in caddyfile
+    assert "reverse_proxy nginx:8080" in caddyfile

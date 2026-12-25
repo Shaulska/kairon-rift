@@ -1,0 +1,42 @@
+# Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Hosted judge demo overlay: Caddy HTTPS edge (:80/:443) -> internal nginx:8080 (no public :8080) -> api + read-only public data.
+# Launch with: docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+
+services:
+  api:
+    environment:
+      RIFT_KB_DB_PATH: ${RIFT_KB_DB_PATH:-/data/tier1_kb.sqlite}
+      RIFT_SCOUTING_DB_PATH: ${RIFT_SCOUTING_DB_PATH:-/data/scouting_stage02.sqlite}
+      RIFT_CATALOG_PATH: ${RIFT_CATALOG_PATH:-/data/riot/catalog.sqlite3}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-600}
+      RATE_LIMIT_HEAVY_RPM: ${RATE_LIMIT_HEAVY_RPM:-20}
+    volumes:
+      - kairon_inbox:/var/lib/kairon/inbox
+      - ${KAIRON_DATA_DIR:-/srv/kairon-data}:/data:ro
+
+  nginx:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - nginx
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      KAIRON_DEMO_DOMAIN: ${KAIRON_DEMO_DOMAIN:?KAIRON_DEMO_DOMAIN must be set in .env}
+    volumes:
+      - ./deploy/Caddyfile.demo:/etc/caddy/Caddyfile:ro
+      - kairon_caddy_data:/data
+      - kairon_caddy_config:/config
+    networks:
+      - kairon_internal
+
+volumes:
+  kairon_caddy_data:
+  kairon_caddy_config:

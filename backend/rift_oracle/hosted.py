@@ -444,6 +444,7 @@ def create_hosted_app_from_env() -> FastAPI:
         ("RIFT_MONITOR_SOURCE_ROOT", "monitor_source_root"),
         ("RIFT_OPS_STATE_DIR", "ops_state_dir"),
         ("RIFT_CATALOG_PATH", "catalog_path"),
+        ("RIFT_RIOT_CATALOG_PATH", "catalog_path"),
     )
     for env_key, kw_name in env_paths:
         raw = os.environ.get(env_key, "").strip()
