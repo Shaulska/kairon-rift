@@ -2,7 +2,7 @@
 
 > Working product name since 2026-12-01 (formerly Rift Oracle). See [brand transition](docs/BRAND_TRANSITION.md). Technical identifiers and historical evidence are unchanged.
 
-**Competitive Strategy Intelligence** · Application 0.1.0 · Visual System v1.1 · 2026-12-17
+**Competitive Strategy Intelligence** · Application 0.1.0 · Visual System v1.1 · 2026-12-25
 
 **Repository:** [Shaulska/kairon-rift](https://github.com/Shaulska/kairon-rift) · **Development visibility:** private until owner-authorized release.
 
@@ -54,6 +54,21 @@ uv run --no-dev python scripts/dev.py
 ```
 
 `.env.example` is a template and is not loaded automatically. The contract/backend/browser verification commands still require the bundled development database; setting an external URI does not redirect those isolated tests or establish cross-platform verification.
+
+### Optional local data-backed judge run
+
+A clean clone stays offline on `SYNTHETIC_FIXTURE`; it starts without API keys or public-data requests. To build an optional private local archive, run the opt-in CLI from the repository root:
+
+```bash
+uv run python scripts/sync_all_data.py --once
+uv run python scripts/dev.py --local-data ../kairon-local-data
+```
+
+Then open **http://127.0.0.1:8000**, pick two archive teams under **Coach match setup** (for example Cloud9 and FlyQuest), enter the patch you are preparing for, create the series, and open **Meta & Intel → Opponent scouting**. The opponent is preselected; Games 1–5 show separate pick and ban counts, and a finding can be attached to a plan assumption.
+
+The first Leaguepedia sync starts at January 1 UTC of the current year, then uses a 14-day overlap; requests are spaced at least two seconds apart. Riot Data Dragon editions and the current champion catalog refresh from Riot's public static CDN. Databases, caches, downloaded portraits, and the CC BY-SA 3.0 Leaguepedia rows stay in `../kairon-local-data/`, outside Git. Leaguepedia publication timestamps are unavailable, so the 24-hour maturity proxy starts at match end; a row is additionally hidden until its first local receipt is at or before the requested `as_of`. Archive team IDs derive from normalized display names; rebrands are not merged automatically. A changed row for an already-seen `GameId` is withheld, reported, and does not replace the first local version. This work runs only when the CLI is invoked, never during an API request. `Open Kairon Rift.command` opts into discovery when it finds the sibling data directory or GRID starter; otherwise it starts without external archives.
+
+Oracle's Elixir is not downloaded: place authorized CSVs in `../kairon-local-data/oracles_elixir/` (or pass `--oracle-dir`) to rebuild the KB; its data remains `NON_COMMERCIAL_RESEARCH_ONLY`. Optional Riot SoloQ needs a local roster plus `RIFT_RIOT_API_KEY`; do not store the key in the repository. GRID source files are never downloaded by this CLI; a local starter is discovered if present, subject to its separate source-access and data-handling rules. A failed source refresh keeps the last good cache and is reported as a failed sync; judges can still launch the offline fixture path without any source access.
 
 The check command validates generated contracts, contract fixtures, PostgreSQL integration behavior, client types/build, documentation, and whitespace. Browser verification is separate:
 
