@@ -221,9 +221,28 @@ try {
   await page.goto(origin);
   await button("Start Game 2 practice").waitFor();
   await snap("start");
+  const checkFooter = async () => {
+    assert.ok(await page.locator(".main-shell > .legal-notice").evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return box.height >= el.scrollHeight - 1 && box.bottom <= innerHeight && box.top >= 0;
+    }), "Riot notice must have room even when SubNav is absent");
+  };
+  await checkFooter();
   // Regression WF-123: clicking Meta & Intel before opening a series must open Meta & patches, not Pro SoloQ & Scrims.
   await page.locator("aside button").filter({hasText: /^Meta & Intel$/}).click();
   await page.getByRole("heading", {name: "Meta & patches", exact: true}).waitFor();
+  const evidenceLayout = async () => page.locator(".kb").evaluate(el => {
+    const { display, rowGap } = getComputedStyle(el);
+    return { display, rowGap };
+  });
+  const firstVisit = await evidenceLayout();
+  assert.equal(firstVisit.display, "grid");
+  assert.ok(parseFloat(firstVisit.rowGap) >= 8);
+  await checkFooter();
+  await button("Lab & Verification").click();
+  await page.getByRole("combobox", {name: "Model", exact: true}).waitFor();
+  await button("Meta & Intel").click();
+  assert.deepEqual(await evidenceLayout(), firstVisit, "Research CSS changed the Meta layout");
   await page.locator("aside button").filter({hasText: /^Match Series$/}).click();
   await button("Start Game 2 practice").waitFor();
   assert(await button("Start Game 2 practice").evaluate(el => {

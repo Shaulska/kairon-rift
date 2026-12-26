@@ -64,7 +64,12 @@ export function ReplayPanel({
       </section>
     );
   const active = state.stage === "REPLAY";
+  const seriesClosed = state.stage === "COMPLETE";
   const window = state.timing_window;
+  // The timing window can repeat both lines of the lineup decision verbatim.
+  const lineupExplainsWindow = active && state.readiness && state.draft.complete &&
+    (state.readiness.stale || state.readiness.status !== "POOL_FITS") &&
+    window?.status_reason === state.readiness.reason + " " + state.readiness.fallback;
   const preview = replay.outcome_preview;
   const relevant = stale ? [] : state.recommendations.filter(
     (recommendation) => recommendation.lifecycle === "ACTIVE",
@@ -96,7 +101,8 @@ export function ReplayPanel({
           <h3>{window?.goal ?? state.plan?.series_intent ?? "Manual review"}</h3>
           {!window && state.plan?.assumptions[0] && <p>Check · {state.plan.assumptions[0]}</p>}
           <strong>{disabled ? "Decision paused" : window ? words(window.status) : "No scheduled window"}</strong>
-          <p>{window?.status_reason ?? "Reassess manually. No automatic option is scheduled."}</p>
+          {lineupExplainsWindow ? <LineupDecision state={state} /> :
+            <p>{window?.status_reason ?? "Reassess manually. No automatic option is scheduled."}</p>}
           {window?.status === "OPEN" && !disabled && <p>Start {time(window.earliest_game_ms)}–{time(window.latest_start_game_ms)} · Ready by {time(window.latest_game_ms)} ({window.preparation_lead_time / 1000}s preparation)</p>}
           {window?.status !== "OPEN" && <p><strong>Fallback</strong> · {window?.fallback ?? state.plan?.scenario_options.at(-1)}</p>}
           {relevant.map(recommendation => <div key={recommendation.recommendation_id}>
@@ -159,7 +165,7 @@ export function ReplayPanel({
             )}
           </div>)}
         </section>}
-        {!stale && <LineupDecision state={state} />}
+        {!stale && !lineupExplainsWindow && <LineupDecision state={state} />}
         <div className="replay-timeline">
           <div className="timeline-track">
             <div
@@ -286,7 +292,7 @@ export function ReplayPanel({
                 game_ms: replay.cursor_game_ms,
                 text: noteText.trim(),
                 source: "MONITOR",
-                carry_to_next: noteCarry,
+                carry_to_next: !seriesClosed && noteCarry,
               });
               setNoteText("");
               setNoteCarry(false);
@@ -297,21 +303,25 @@ export function ReplayPanel({
               <input
                 type="text"
                 maxLength={400}
-                placeholder="Record a checkpoint observation for review or next map"
+                placeholder="Record a checkpoint observation for review"
                 value={noteText}
                 disabled={disabled || !canNote}
                 onChange={(e) => setNoteText(e.target.value)}
               />
             </label>
-            <label className="kr-checkbox-row">
-              <input
-                type="checkbox"
-                checked={noteCarry}
-                disabled={disabled || !canNote}
-                onChange={(e) => setNoteCarry(e.target.checked)}
-              />
-              <span>Carry to next map</span>
-            </label>
+            {seriesClosed ? (
+              <p className="body-muted">Series closed. New notes stay with Map {state.series.game_no} only.</p>
+            ) : (
+              <label className="kr-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={noteCarry}
+                  disabled={disabled || !canNote}
+                  onChange={(e) => setNoteCarry(e.target.checked)}
+                />
+                <span>Carry to next map</span>
+              </label>
+            )}
             <div>
               <Button
                 type="submit"
@@ -328,7 +338,7 @@ export function ReplayPanel({
                 <li key={note.note_id} className="kr-note-item">
                   <span className="kr-mono-meta">
                     {note.game_ms != null ? time(note.game_ms) : "Map note"} ·{" "}
-                    {note.carry_to_next ? "Carries next" : note.source}
+                    {!seriesClosed && note.carry_to_next ? "Carries next" : note.source}
                   </span>
                   <p>{note.text}</p>
                 </li>

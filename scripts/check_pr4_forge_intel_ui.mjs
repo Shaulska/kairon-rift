@@ -172,13 +172,25 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
+  await page.setViewportSize({width:1222, height:666});
+  await page.evaluate(() => document.fonts.ready);
+  const railItem = forge.locator('.forge-rail-item').first();
+  await expect(railItem.locator('.forge-slot-btn')).toBeEnabled();
+  await expect(railItem).toBeInViewport({ratio: 1});
+  await page.setViewportSize({width:1440, height:900});
+  const filters = forge.locator('.forge-filters summary');
+  await expect(filters).toContainText('All Tier 1');
+  await expect(filters).toContainText('Latest');
   const filter = forge.getByRole("group", {name:"Role filter"});
   for (const [label, lane] of [["Top","TOP"],["Jungle","JUNGLE"],["Middle","MIDDLE"],["Bottom","BOTTOM"],["Support","SUPPORT"]]) {
     const icon = filter.getByRole("button", {name:label,exact:true});
     await expect(icon.locator("[data-lane]")).toHaveAttribute("data-lane", lane);
   }
   await filter.getByRole("button",{name:"Jungle"}).press("Space");
+  await expect(filters).toContainText('Target: Jungle');
+  await filters.press('Enter');
   await expect(forge.getByRole("combobox",{name:"Target role",exact:true})).toHaveValue("JUNGLE");
+  await filters.press('Enter');
   await filter.getByRole("button",{name:"Top",exact:true}).press("Space");
   await filter.getByRole("button",{name:"All",exact:true}).press("Space");
 
@@ -251,13 +263,33 @@ try {
 
   await setTheme(page, 'dark');
   await snap(page, 'matchups-1440-dark.png');
+  async function checkMobileResults(width, count) {
+    await page.setViewportSize({width, height:844});
+    const region = matchups.locator('.matchups-table-scroll');
+    const row = region.locator('tbody tr').first();
+    await expect(row.locator('.matchups-champ-chip')).toHaveCount(count);
+    await expect(row.locator('.matchups-stat-label')).toHaveCount(5);
+    await row.evaluate(el => el.scrollIntoView({block:'start'}));
+    await expect(row.locator('.matchups-forge-btn')).toBeInViewport({ratio:1});
+    await expect(row.locator('.matchups-detail-btn')).toBeInViewport({ratio:1});
+    assert.ok(await region.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+      'Matchup details or row actions overflow the results pane at ' + width);
+  }
+  await checkMobileResults(390,2);
+  await matchups.locator('.matchups-detail-btn').first().press('Enter');
+  await expect(matchups.locator('.matchups-detail-row')).toHaveCount(0);
 
   // Switch to 2v2 Duo mode and click "Test in Draft Forge ->".
   await matchups.getByRole('button', { name: '2v2 Duo', exact: true }).click();
   await expect(lanes.getByRole("button",{name:"Bot + Sup (2v2)",exact:true}).locator("[data-lane]")).toHaveCount(2);
   await expect(matchups).toContainText('C4');
   await expect(matchups).toContainText('C5');
-  await matchups.locator('.matchups-forge-btn').first().click();
+  await matchups.locator('.matchups-detail-btn').first().press('Enter');
+  await expect(matchups.locator('.matchups-detail-row')).toBeVisible();
+  await checkMobileResults(360,4);
+  await checkMobileResults(320,4);
+  await matchups.locator('.matchups-forge-btn').first().press('Enter');
+  await page.setViewportSize({width:1440, height:900});
 
   await expect(forge).toBeVisible();
   // C4/C5 are historical KB IDs, distinct from synthetic series IDs C04/C05.

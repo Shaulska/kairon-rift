@@ -1,9 +1,32 @@
-.kb {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--ro-text);
-  font: var(--ro-type-body-size)/var(--ro-type-body-line) var(--ro-font-body);
+.kb-regime { position: relative; container-type: inline-size; gap: var(--ro-space-8); padding-block: var(--ro-space-16); }
+.kb-regime summary { color: var(--ro-interactive); font-weight: 600; }
+.kb-regime details[open] > p { margin-block-start: var(--ro-space-8); }
+/* Keep the full-width history below the note and its toggle beside the title. */
+@container (min-width: 48rem) {
+  .kb-regime > h2 { padding-inline-end: 14rem; }
+  .kb-regime > details { margin-block-start: calc(-1 * var(--ro-space-8)); }
+  .kb-regime summary {
+    position: absolute;
+    inset-block-start: var(--ro-space-4);
+    inset-inline-end: var(--ro-space-16);
+    min-height: var(--ro-target);
+    padding-block: var(--ro-space-12);
+  }
 }
+
+.kb { container-type: inline-size; }
+.kb > .kb-line { font-size: var(--ro-type-label-size); }
+.kb > .kb-line .kb-code, .kb-sources > p { color: var(--ro-text-secondary); }
+.kb-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ro-space-8) var(--ro-space-16);
+}
+.kb-sources > details[open] { flex-basis: 100%; }
+.kb-sources > p { font: var(--ro-type-label-size)/1.5 var(--ro-font-body); }
+.kb-sources details p { max-width: 80ch; }
 .kb h2 { color: var(--ro-section-title-high-contrast); }
 .kb-line { display: flex; flex-wrap: wrap; gap: var(--ro-space-8) var(--ro-space-16); align-items: center; }
 .kb-line .champ-portrait { width: var(--ro-target); }
@@ -16,15 +39,41 @@
 .kb-warning, .kb-sparse { background: var(--ro-color-warning-bg); color: var(--ro-color-warning); }
 .kb-warning { padding: var(--ro-space-12); border-inline-start: var(--ro-space-4) solid var(--ro-color-warning); }
 .kb-code, .kb-sparse, .kb-tag { font: var(--ro-type-caption-size)/var(--ro-type-caption-line) var(--ro-font-mono); }
-.kb-filters, .kb-pairs { display: grid; gap: var(--ro-space-12); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.kb-filters, .kb-pairs { display: grid; gap: var(--ro-space-12); }
+.kb-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kb-search { grid-column: 1 / -1; }
+@container (min-width: 630px) {
+  .kb-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 770px) {
+  .kb-filters { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); }
+  .kb-search { grid-column: auto; }
+}
+@container (max-width: 269px) {
+  .kb-filters { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 320px) {
+  .kb select { padding-inline: var(--ro-space-8) 26px; }
+  .kb .evidence-select::after { inset-inline-end: 10px; }
+}
 .kb-pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); background: var(--ro-background); padding: var(--ro-space-12); }
-.kb label { display: grid; gap: var(--ro-space-4); font-weight: 600; }
-.kb summary, .kb button, .kb input, .kb select { min-height: var(--ro-target); }
-.kb summary { padding-block: var(--ro-space-12); cursor: pointer; color: var(--ro-interactive); }
+.kb label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: var(--ro-type-label-size);
+  font-weight: 600;
+  color: var(--ro-text-secondary);
+}
+.kb summary { min-height: 32px; padding-block: var(--ro-space-4); color: var(--ro-interactive); }
 .kb input, .kb select {
-  width: 100%; min-width: 0; padding: var(--ro-space-8);
+  width: 100%; min-width: 0; min-height: var(--ro-target); padding-block: var(--ro-space-8);
   border: var(--ro-border-width) solid var(--ro-control); border-radius: var(--ro-radius-control);
-  color: var(--ro-text); background: var(--ro-surface); font: inherit;
+  color: var(--ro-text); background: var(--ro-surface);
+}
+.kb input { padding-inline: var(--ro-space-12); font: 500 var(--ro-type-body-size)/1.5 var(--ro-font-body); }
+@media (pointer: coarse) {
+  .kb summary, .kb-regime summary { min-height: var(--ro-target); padding-block: var(--ro-space-12); }
 }
 .kb-entry, .kb-pair { display: grid; gap: var(--ro-space-8); border-top: var(--ro-border-width) solid var(--ro-border); padding-block-start: var(--ro-space-12); }
 .kb-pair { margin-block-start: var(--ro-space-12); }

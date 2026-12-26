@@ -40,6 +40,10 @@ type Write = (action: (signal: AbortSignal) => Promise<void>) => void;
 const PINS_STORAGE_KEY = "kairon-rift.forge-pins.v1";
 const railRoles: RailRole[] = ["ALL", ...roles];
 const leagues: LeagueCohort[] = ["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"];
+const sortLabels: Record<SortBy, string> = {
+  PRESENCE: "Presence", BLIND_PICK: "Blind Pick", SYNERGY: "Synergy",
+  STRUCTURAL_FIT: "Structural Fit", COACH_COMFORT: "Roster Comfort",
+};
 const tiers = ["SIGNATURE", "COMFORT", "PRACTICING", "AVOID"] as const;
 const pct = (n: number | null) => (n == null ? "—" : (100 * n).toFixed(1) + "%");
 const numeric = (n: number | null) => (n == null ? "—" : n.toFixed(2));
@@ -831,6 +835,7 @@ export function DraftForgePanel(props: Props) {
   const railUniverse = universe.filter((id) => !pins.includes(id) && matchesSearch(id));
   const range = result?.workspace_range;
   const isDay1 = Boolean(result && result.total_matches === 0);
+  const startPatch = patch.from || result?.horizon.effective_from_patch || regimes?.active_regime?.reset_patch || (result ? "All" : "Default");
 
   function renderRailItem(id: string, isPinned: boolean) {
     const { art, name } = championMeta(id);
@@ -980,65 +985,73 @@ export function DraftForgePanel(props: Props) {
             })}
           </div>
 
-          <div className="forge-fields">
-            <label>
-              League cohort
-              <select value={league} onChange={(e) => setLeague(e.target.value as LeagueCohort)}>
-                {leagues.map((l) => (
-                  <option key={l}>{l}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Target role
-              <select disabled={!next} value={next ?? ""} onChange={(e) => setTarget(e.target.value as Role)}>
-                {!next && <option value="">Full</option>}
-                {open.map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <details className="forge-filters">
+            <summary>
+              Filters
+              <span>{league === "ALL_TIER1" ? "All Tier 1" : league} · {startPatch} – {patch.to || "Latest"}</span>
+              <span>Target: {next ? lanes[next].name : "Full"} · {sortLabels[sort]}</span>
+            </summary>
+            <div className="forge-filter-fields">
+              <div className="forge-fields">
+                <label>
+                  League cohort
+                  <select value={league} onChange={(e) => setLeague(e.target.value as LeagueCohort)}>
+                    {leagues.map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Target role
+                  <select disabled={!next} value={next ?? ""} onChange={(e) => setTarget(e.target.value as Role)}>
+                    {!next && <option value="">Full</option>}
+                    {open.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-          <label>
-            Sort by
-            <select value={sort} onChange={(e) => setSort(e.target.value as SortBy)}>
-              <option value="PRESENCE">Presence</option>
-              <option value="BLIND_PICK">Blind Pick</option>
-              <option value="SYNERGY">Synergy</option>
-              <option value="STRUCTURAL_FIT">Structural Fit</option>
-              <option value="COACH_COMFORT">Roster Comfort</option>
-            </select>
-          </label>
+              <label>
+                Sort by
+                <select value={sort} onChange={(e) => setSort(e.target.value as SortBy)}>
+                  {Object.entries(sortLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </label>
 
-          <form
-            className="forge-horizon-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const values = new FormData(e.currentTarget);
-              setPatch({
-                from: String(values.get("from")).trim(),
-                to: String(values.get("to")).trim(),
-              });
-            }}
-          >
-            <div className="forge-fields">
-              <label>
-                From patch
-                <input name="from" defaultValue={patch.from} placeholder={result?.horizon.active_reset_patch ?? "All"} />
-              </label>
-              <label>
-                To patch
-                <input name="to" defaultValue={patch.to} placeholder="Latest" />
-              </label>
+              <form
+                key={JSON.stringify(patch)}
+                className="forge-horizon-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const values = new FormData(e.currentTarget);
+                  setPatch({
+                    from: String(values.get("from")).trim(),
+                    to: String(values.get("to")).trim(),
+                  });
+                }}
+              >
+                <div className="forge-fields">
+                  <label>
+                    From patch
+                    <input name="from" defaultValue={patch.from} placeholder={result?.horizon.active_reset_patch ?? "All"} />
+                  </label>
+                  <label>
+                    To patch
+                    <input name="to" defaultValue={patch.to} placeholder="Latest" />
+                  </label>
+                </div>
+                <Button type="submit" variant="secondary">
+                  Apply horizon
+                </Button>
+              </form>
             </div>
-            <Button type="submit" variant="secondary">
-              Apply horizon
-            </Button>
-          </form>
+          </details>
 
           <details>
-            <summary>Availability · {result?.unavailable_champions.length ?? 0} excluded</summary>
+            <summary>
+              Availability · {result ? `${result.unavailable_champions.length} excluded` : error ? "Unavailable" : "Checking…"}
+            </summary>
             {state && <p>Game {state.series.game_no} · Fearless always on · {fearless.map(c => c.name).join(", ") || "No earlier picks"}</p>}
             <label>
               Manual ban
@@ -1059,23 +1072,23 @@ export function DraftForgePanel(props: Props) {
             {result && <p>Excluded IDs · {result.unavailable_champions.join(", ") || "None"}</p>}
           </details>
 
-          <div className="forge-pinned-section" aria-label="Pinned champions">
-            <div className="forge-rail-subhead">
-              <span>Pinned</span>
-              <span className="forge-mono-count">{railPinned.length}</span>
-            </div>
-            {railPinned.length === 0 ? (
-              <p className="forge-muted">Star any champion for 1-click slotting.</p>
-            ) : (
+          {railPinned.length > 0 && (
+            <div className="forge-pinned-section" aria-label="Pinned champions">
+              <div className="forge-rail-subhead">
+                <span>Pinned</span>
+                <span className="forge-mono-count">{railPinned.length}</span>
+              </div>
               <div className="forge-rail-items">{railPinned.map((id) => renderRailItem(id, true))}</div>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="forge-pool-section" aria-label="Champion pool">
-            <div className="forge-rail-subhead">
-              <span>Pool</span>
-              <span className="forge-mono-count">{railUniverse.length}</span>
-            </div>
+            {(railPinned.length > 0 || searchNeedle) && (
+              <div className="forge-rail-subhead">
+                <span>Pool</span>
+                <span className="forge-mono-count">{railUniverse.length}</span>
+              </div>
+            )}
             <div className="forge-rail-items">
               {railUniverse.slice(0, 80).map((id) => renderRailItem(id, false))}
               {railUniverse.length === 0 && <p className="forge-muted">No matching champions in rail.</p>}

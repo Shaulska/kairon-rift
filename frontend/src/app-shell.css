@@ -66,7 +66,11 @@
     overflow: clip;
   }
 
+  /* SubNav is absent on sign-in and series setup. Keep the scrollport in the flexible row. */
+  .main-shell > .legal-notice { grid-row: 4; }
+
   .main-content {
+    grid-row: 3;
     position: relative;
     width: 100%;
     overflow-y: auto;
@@ -884,13 +888,23 @@
 /* Series Chooser (Manual + Synthetic) */
 .kr-chooser-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 472px), 1fr));
   gap: var(--bento-gap);
   align-items: start;
 }
 
+.kr-chooser-grid > .panel { min-width: 0; overflow-wrap: anywhere; }
+.kr-chooser-grid .planning-field {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+}
+.kr-chooser-grid .planning-field small { color: var(--ro-text-secondary); }
+
 .kr-manual-form {
+  container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -902,7 +916,7 @@
 
 .kr-form-row-3 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.35fr) minmax(10rem, 1fr) minmax(6rem, .6fr);
   gap: 10px;
 }
 
@@ -916,6 +930,64 @@
   background: var(--z0-surface-opaque);
   color: var(--ink-primary);
   width: 100%;
+}
+
+/* Keep the native picker but size its closed control consistently in WebKit. */
+.kr-team-select {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+}
+
+.kr-team-select > select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  z-index: 1;
+}
+
+.kr-team-select > span {
+  display: flex;
+  align-items: center;
+  padding-block: var(--ro-space-8);
+  font-weight: 400;
+  border: 1px solid var(--ro-control);
+  background: var(--ro-surface);
+  border-radius: var(--ro-radius-control);
+}
+
+.kr-team-select select:focus-visible + span {
+  outline: 2px solid var(--ro-interactive);
+  outline-offset: 2px;
+}
+
+.kr-team-select select:disabled + span { color: var(--ro-text-secondary); }
+
+.app-shell :is(.kr-manual-form, .matchups-filter-form, .forge-rail) select,
+.kr-team-select > span {
+  appearance: none;
+  min-height: var(--ro-target);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding-inline: var(--ro-space-12) 30px;
+  text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 16px center, right 11px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+@media (forced-colors: active) {
+  .kr-team-select > select { opacity: 1; position: static; }
+  .kr-team-select > span { display: none; }
+  .app-shell :is(.kr-manual-form, .matchups-filter-form, .forge-rail) select {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: var(--ro-space-8);
+  }
 }
 
 .kr-roster-disclosure {
@@ -938,9 +1010,22 @@
 
 .kr-roster-editor-row {
   display: grid;
-  grid-template-columns: 92px 86px minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  grid-template-columns: 120px 86px minmax(0, 1fr) minmax(0, 1.3fr) auto;
   gap: 6px;
   align-items: center;
+}
+
+@container (max-width: 590px) {
+  .kr-manual-form .kr-roster-editor-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: var(--ro-space-8);
+    border-bottom: 1px solid var(--border-glass);
+  }
+  .kr-roster-editor-row input { min-width: 0; }
+}
+
+@container (max-width: 424px) {
+  .kr-manual-form .kr-form-row, .kr-manual-form .kr-form-row-3 { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Roster / Sub Popover */

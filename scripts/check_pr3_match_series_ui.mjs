@@ -123,6 +123,27 @@ try {
   const manualCard = page.getByRole('region', { name: 'Manual series setup' });
   await expect(manualCard).toBeVisible();
 
+  // The usable width changes with the navigation rail, even at the same viewport.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const setupTeam = manualCard.getByRole('combobox', {name:'Your team', exact:true});
+  const setupFormat = manualCard.getByRole('combobox', {name:'Format', exact:true});
+  await setupFormat.selectOption('BO5');
+  await expect(setupFormat).toHaveValue('BO5');
+  assert.ok((await setupTeam.boundingBox()).width > 160);
+  assert.ok((await setupFormat.boundingBox()).width >= 150);
+  assert.ok((await page.getByRole('region', {name:'Synthetic rehearsal'}).boundingBox()).y >=
+    (await manualCard.boundingBox()).y + (await manualCard.boundingBox()).height);
+  const longTeam = 'Long Example Team for Local Layout Testing';
+  await manualCard.getByLabel('Home team name').fill(longTeam);
+  await page.setViewportSize({width:320, height:760});
+  const selectedSide = manualCard.locator('.kr-form-row-3 .kr-team-select > span');
+  await expect(selectedSide).toHaveText('Home (' + longTeam + ')');
+  assert.ok(await selectedSide.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight));
+  await setupTeam.selectOption('away');
+  await expect(selectedSide).toHaveText('Away (Ember)');
+  await setupTeam.selectOption('home');
+  await page.setViewportSize({width:1440, height:900});
+
   await manualCard.getByLabel('Home team name').fill('Pine');
   await manualCard.getByLabel('Away team name').fill('Ember');
   await manualCard.getByLabel('Format').selectOption('BO3');
@@ -294,9 +315,26 @@ try {
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
   await page.getByRole('button', { name: 'Review full plan first', exact: true }).click();
   await page.getByRole('button', { name: '3. Map log & result', exact: true }).click();
+  await page.getByLabel('Map note text').fill('PRE_FINAL_FLAG_PR3');
+  await page.getByLabel('Carry to next map').check();
+  await page.getByRole('button', { name: 'Save note', exact: true }).click();
+  await expect(page.getByTestId('manual-map-log-panel')).toContainText('PRE_FINAL_FLAG_PR3');
   await page.getByRole('button', { name: 'We Won', exact: true }).click();
   await expect(page.getByTestId('review-result-card')).toContainText('2–0');
   await expect(page.getByTestId('review-result-card')).toContainText('Stage: COMPLETE');
+
+  const mapNotes = page.getByTestId('review-notes-card');
+  await expect(mapNotes).toContainText('New notes stay with Map 2 only');
+  await expect(mapNotes.getByRole('checkbox')).toHaveCount(0);
+  await page.getByTitle('Open Fearless pool and carried notes drawer').click();
+  const notesDrawer = page.getByRole('complementary', {name:'Contextual peek drawer'});
+  await expect(notesDrawer).toContainText('PRE_FINAL_FLAG_PR3');
+  await expect(notesDrawer).not.toContainText('Carries next');
+  await notesDrawer.getByRole('button', {name:'Close', exact:true}).click();
+  await mapNotes.getByLabel('Post-map note').fill('FINAL_MAP_ONLY_PR3');
+  await mapNotes.getByRole('button', {name:'Save review note'}).click();
+  await expect(mapNotes).toContainText('FINAL_MAP_ONLY_PR3');
+  await expect(mapNotes.getByRole('checkbox')).toHaveCount(0);
 
   // Audited Result Correction: empty reason blocked -> submit reason -> 1-1 & stage reopens to REVIEW!
   await page.getByRole('button', { name: 'Edit result', exact: true }).click();
@@ -312,6 +350,11 @@ try {
   );
   checks.push('Audited Result Correction blocks empty reason, records audit entry, flips 2-0 COMPLETE -> 1-1 REVIEW');
 
+  const finalNote = mapNotes.getByRole('listitem').filter({hasText:'FINAL_MAP_ONLY_PR3'});
+  await expect(finalNote.getByRole('checkbox')).not.toBeChecked();
+  await expect(mapNotes.getByRole('listitem').filter({hasText:'PRE_FINAL_FLAG_PR3'}).getByRole('checkbox')).toBeChecked();
+  await expect(mapNotes.locator('form').getByRole('checkbox')).toBeChecked();
+
   // Add Map 2 review note with Carry to next map checked (CARRY_CANARY_PR3) -> Start Map 3
   await page.getByLabel('Post-map note').fill('CARRY_CANARY_PR3 ban Ember engage duo');
   await page.getByRole('button', { name: 'Save review note', exact: true }).click();
@@ -321,6 +364,9 @@ try {
   // Map 3: 20 exclusions + CARRY_CANARY_PR3 in carried banner & Peek Drawer + Roster/Sub TOP P01 -> P06!
   await expect(page.locator('.topbar')).toContainText('20 excluded');
   await expect(page.getByTestId('carried-notes-banner')).toContainText('CARRY_CANARY_PR3');
+  await expect(page.getByTestId('carried-notes-banner')).toContainText('PRE_FINAL_FLAG_PR3');
+  await expect(page.getByTestId('carried-notes-banner')).not.toContainText('FINAL_MAP_ONLY_PR3');
+  checks.push('Closed-series notes stay on Map 2 while a correction restores the original carry flag');
   await page.getByRole('button', { name: 'Inspect all notes', exact: true }).click();
   await expect(page.getByRole('complementary', { name: 'Contextual peek drawer' })).toContainText('CARRY_CANARY_PR3');
   await page.getByRole('complementary', { name: 'Contextual peek drawer' }).getByRole('button', { name: 'Close', exact: true }).click();
@@ -459,12 +505,17 @@ try {
 
   // Keep-Alive check for Draft Forge across contour switch -> Match Series -> Draft Forge
   const forge = page.getByRole('region', { name: 'Draft Forge workbench' });
+  const filters = forge.locator('.forge-filters summary');
+  await filters.press('Enter');
   await forge.getByRole('combobox', { name: 'League cohort', exact: true }).selectOption('LCK');
   await forge.getByRole('combobox', { name: 'Target role', exact: true }).selectOption('MIDDLE');
   await expect(forge.getByRole('combobox', { name: 'Target role', exact: true })).toHaveValue('MIDDLE');
   await page.getByRole('button', { name: 'Match Series', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Draft workspace', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Draft & Playbooks', exact: true }).click();
+  await expect(filters).toContainText('LCK');
+  await expect(filters).toContainText('Target: Middle');
+  await filters.press('Enter');
   await expect(forge.getByRole('combobox', { name: 'League cohort', exact: true })).toHaveValue('LCK');
   await expect(forge.getByRole('combobox', { name: 'Target role', exact: true })).toHaveValue('MIDDLE');
 

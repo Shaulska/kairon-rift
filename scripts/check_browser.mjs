@@ -238,6 +238,9 @@ try {
   const checkRec = state.recommendations.find(item => item.kind === 'CHECK' && item.lifecycle === 'ACTIVE');
   assert.equal(checkRec.coach_response, 'ACKNOWLEDGED');
   assert.equal(checkRec.execution_status, 'UNKNOWN');
+  const decision = page.getByRole('region', {name:'Current plan decision'});
+  await expect(decision.getByRole('region', {name:'Lineup readiness'})).toBeVisible();
+  await expect(page.getByRole('region', {name:'Lineup readiness'})).toHaveCount(1);
   await capture('replay-desktop.png');
   await page.getByRole('button', { name: 'Seek to 11:00', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Acknowledge check', exact: true })).toBeVisible();
@@ -309,7 +312,15 @@ try {
   state = await snapshot();
   assert.equal(state.stage, 'COMPLETE');
   assert.deepEqual(state.series.teams.map(team => team.score), [2, 0]);
-  checks.push('Second map completes the connected series');
+  await expect(page.getByTestId('review-notes-card').getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('button', { name: '3. Monitor & Replay', exact: true }).click();
+  const replayNotes = page.locator('details[aria-label="Replay map notes"]');
+  await replayNotes.locator('summary').press('Enter');
+  await expect(replayNotes).toContainText('New notes stay with Map 2 only');
+  await expect(replayNotes.getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('button', { name: '4. Review & Carry', exact: true }).click();
+  await expect(page.getByTestId('review-notes-card')).toBeVisible();
+  checks.push('Second map completes the connected series. Review and replay notes are map-only.');
 
   for (const viewport of [{ width: 1024, height: 768 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);

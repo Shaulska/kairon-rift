@@ -44,7 +44,7 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
         <p className="body-muted">{state.ruleset.ruleset_id} · {state.ruleset.provenance} · DISABLEMENTS_UNVERIFIED</p>
       </section>
     )}
-    <section className="panel evidence-stack" aria-label="Patch regimes">
+    <section className="panel evidence-stack kb-regime" aria-label="Patch regimes">
       <h2>{active ? `Active era ${active.era_id} · From patch ${active.reset_patch}` : "Patch regimes"}</h2>
       {failed ? <div role="alert">
         Patch history unavailable. Check the scouting horizon before using earlier maps.{" "}
@@ -122,6 +122,8 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
   const [role, setRole] = useState("ALL");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState("");
   const filters = new URLSearchParams({ league, role });
   if (from) filters.set("from_patch", from);
   if (to) filters.set("to_patch", to);
@@ -142,25 +144,29 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
         <strong>{data.admitted_leagues.join(" · ")}</strong>
         <span className="kb-code">{data.excluded_scope}</span>
       </div>
-      <div className="kb-filters">
-        <label>League cohort<select value={league} onChange={e => setLeague(e.target.value)}>
+      <div className="kb-filters" onChange={() => setExpanded("")}>
+        <label className="evidence-select">League cohort<select value={league} onChange={e => setLeague(e.target.value)}>
           {["ALL_TIER1", ...data.admitted_leagues].map(l => <option key={l}>{l}</option>)}
         </select></label>
-        <label>From patch<select value={from} onChange={e => setFrom(e.target.value)}>
+        <label className="evidence-select">From patch<select value={from} onChange={e => setFrom(e.target.value)}>
           <option value="">{data.active_reset_patch ? data.active_reset_patch + " · reset" : "Earliest"}</option>
           {patches.filter(p => p !== data.active_reset_patch).map(p => <option key={p}>{p}</option>)}
         </select></label>
-        <label>To patch<select value={to} onChange={e => setTo(e.target.value)}>
+        <label className="evidence-select">To patch<select value={to} onChange={e => setTo(e.target.value)}>
           <option value="">Latest</option>
           {patches.map(p => <option key={p}>{p}</option>)}
         </select></label>
-        <label>Role<select value={role} onChange={e => setRole(e.target.value)}>
+        <label className="evidence-select">Role<select value={role} onChange={e => setRole(e.target.value)}>
           {["ALL", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"].map(r => <option key={r}>{r}</option>)}
         </select></label>
+        <label className="kb-search">Find champion
+          <input type="search" value={search} onChange={e => setSearch(e.target.value)} />
+        </label>
       </div>
       {invalid ? <p role="alert">Choose an end patch on or after the start patch.</p> :
         <KbResults generation={data.sqlite_sha256} reset={data.active_reset_patch} catalog={catalog?.champions}
-          key={filters.toString()} filters={filters.toString()} onAuthError={onAuthError} />}
+          key={filters.toString()} filters={filters.toString()} onAuthError={onAuthError}
+          search={search} expanded={expanded} setExpanded={setExpanded} />}
     </>}
   </section>;
 }
@@ -207,13 +213,11 @@ function Pairings({ id, filters, onAuthError, source }: ResultsProps & { id: str
   </div>;
 }
 
-function KbResults({ filters, onAuthError, generation, reset, catalog }: ResultsProps & {
+function KbResults({ filters, onAuthError, generation, reset, catalog, search, expanded, setExpanded }: ResultsProps & {
   generation: string | null; reset: string | null; catalog?: CatalogChampion[];
+  search: string; expanded: string; setExpanded: (id: string) => void;
 }) {
   const { data, pending } = useKb(kbApi.champions, onAuthError, filters);
-
-  const [expanded, setExpanded] = useState("");
-  const [search, setSearch] = useState("");
   if (!data) return pending;
   const h = data.horizon;
   if (data.sqlite_sha256 !== generation || h.active_reset_patch !== reset)
@@ -235,20 +239,20 @@ function KbResults({ filters, onAuthError, generation, reset, catalog }: Results
         <p>Archival only · {h.pre_reset_matches} matches before reset {h.active_reset_patch}.</p>}
       <span className="kb-code">{h.warnings.join(" · ")}</span>
     </div>}
-    <details>
-      <summary>Store quarantine · {quarantine.reduce((n, [, value]) => n + value, 0)} records · Evidence &amp; coverage</summary>
-      {quarantine.map(([reason, n]) => <p key={reason}>{reason} · {n}</p>)}
-      <p>{data.evidence_basis} · Rates shrink toward 50% with weight 10. Fewer than five games means sparse support.
-        Blind counts use known draft prefixes only. Bans cover all roles. Presence counts observed picks and bans and can understate pressure when bans are missing. Missing lane gold is unknown.</p>
-      <p>Structural scores are tag and stat heuristics. Portraits use the local cosmetic catalog.
-        This independent snapshot has no saved replay cutoff.</p>
-      <p className="kb-code">SQLite SHA-256 · {data.sqlite_sha256}</p>
-    </details>
-    <p className="kb-code">Match licenses · {data.license_tags.join(" · ") || "No matches in scope"}
-      {data.license_tags.includes("CC_BY_SA_3_0") && " · Leaguepedia contributors (adapted)"}</p>
+    <div className="kb-sources">
+      <details>
+        <summary>Store quarantine · {quarantine.reduce((n, [, value]) => n + value, 0)} records · Evidence &amp; coverage</summary>
+        {quarantine.map(([reason, n]) => <p key={reason}>{reason} · {n}</p>)}
+        <p>{data.evidence_basis} · Rates shrink toward 50% with weight 10. Fewer than five games means sparse support.
+          Blind counts use known draft prefixes only. Bans cover all roles. Presence counts observed picks and bans and can understate pressure when bans are missing. Missing lane gold is unknown.</p>
+        <p>Structural scores are tag and stat heuristics. Portraits use the local cosmetic catalog.
+          This independent snapshot has no saved replay cutoff.</p>
+        <p className="kb-code">SQLite SHA-256 · {data.sqlite_sha256}</p>
+      </details>
+      <p className="kb-code">Match licenses · {data.license_tags.join(" · ") || "No matches in scope"}
+        {data.license_tags.includes("CC_BY_SA_3_0") && " · Leaguepedia contributors (adapted)"}</p>
+    </div>
     {!data.total_matches && <p><strong>Structural profiles only</strong> · Data Dragon proxies across roles. No role or win-rate inference.</p>}
-    {data.champions.length > 0 && <label>Find champion<input type="search" value={search}
-      onChange={e => { setSearch(e.target.value); setExpanded(""); }} /></label>}
     {!visible.length && <p>No champions match these filters.</p>}
     {visible.map(row => {
       const id = row.champion_id;

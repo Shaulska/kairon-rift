@@ -110,6 +110,7 @@ export function MatchupsPanel({
         if (err instanceof ApiError && (err.status === 401 || err.code === "FORBIDDEN_TEAM")) {
           onAuthError(err);
         }
+        setData(null);
         setError(err instanceof Error ? err.message : "Could not load KB matchups.");
       })
       .finally(() => {
@@ -334,28 +335,28 @@ export function MatchupsPanel({
               </p>
             </div>
           ) : (
-            <div className="matchups-table-scroll" tabIndex={0} role="region" aria-label="Matchup results · scroll for more columns">
-              <table className="matchups-table">
+            <div className="matchups-table-scroll">
+              <table className="matchups-table" role="table" aria-label="Matchup results">
                 <caption>Map results for the first champion or duo shown. Lane gold is separate and only shown when recorded.</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Matchup {rolesForLane(data.lane).map(role => <RoleMark lane={role} key={role} />)}</th>
-                    <th scope="col">Map wins / games</th>
-                    <th scope="col">Smoothed map win rate</th>
-                    <th scope="col">Wilson 95% CI</th>
-                    <th scope="col">Sample</th>
-                    <th scope="col">@15m Gold Δ</th>
-                    <th scope="col">Actions</th>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th role="columnheader" scope="col">Matchup {rolesForLane(data.lane).map(role => <RoleMark lane={role} key={role} />)}</th>
+                    <th role="columnheader" scope="col">Map wins / games</th>
+                    <th role="columnheader" scope="col">Smoothed map win rate</th>
+                    <th role="columnheader" scope="col">Wilson 95% CI</th>
+                    <th role="columnheader" scope="col">Sample</th>
+                    <th role="columnheader" scope="col">@15m Gold Δ</th>
+                    <th role="columnheader" scope="col">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {data.matchups.map((entry) => {
                     const rowKey = `${entry.ally_champions.join("+")}::${entry.enemy_champions.join("+")}`;
                     const expanded = expandedKey === rowKey;
                     return (
                       <Fragment key={rowKey}>
-                        <tr className={expanded ? "is-expanded" : ""}>
-                          <td>
+                        <tr role="row" className={expanded ? "is-expanded" : ""}>
+                          <td role="cell">
                             <div className="matchups-pair-cell">
                               <div className="matchups-side-group">
                                 {entry.ally_champions.map((cid) => {
@@ -392,28 +393,35 @@ export function MatchupsPanel({
                               </div>
                             </div>
                           </td>
-                          <td className="matchups-mono">
+                          <td role="cell" className="matchups-mono">
+                            <span className="matchups-stat-label" aria-hidden="true">Map wins / games</span>
                             <strong>
                               {entry.wins} / {entry.games}
                             </strong>
                             <small className="matchups-sub">{pct(entry.wins / entry.games)} raw</small>
                           </td>
-                          <td className="matchups-mono">
+                          <td role="cell" className="matchups-mono">
+                            <span className="matchups-stat-label" aria-hidden="true">Smoothed win rate</span>
                             {pct(entry.shrunk_win_rate)}
                             <small className="matchups-sub">m={entry.prior_weight_m}</small>
                           </td>
-                          <td className="matchups-mono">
+                          <td role="cell" className="matchups-mono">
+                            <span className="matchups-stat-label" aria-hidden="true">Wilson 95% CI</span>
                             {entry.wilson_95 ? `${pct(entry.wilson_95[0])} – ${pct(entry.wilson_95[1])}` : "—"}
                           </td>
-                          <td>
+                          <td role="cell">
+                            <span className="matchups-stat-label" aria-hidden="true">Sample</span>
                             {entry.sparse_support ? (
                               <span className="matchups-badge matchups-badge-warn">Low sample</span>
                             ) : (
                               <span className="matchups-badge matchups-badge-ok">n={entry.games}</span>
                             )}
                           </td>
-                          <td className="matchups-mono">{delta15(entry.lane_delta_15m_avg, entry.lane_delta_15m_n)}</td>
-                          <td>
+                          <td role="cell" className="matchups-mono">
+                            <span className="matchups-stat-label" aria-hidden="true">Gold Δ at 15 min</span>
+                            {delta15(entry.lane_delta_15m_avg, entry.lane_delta_15m_n)}
+                          </td>
+                          <td role="cell">
                             <div className="matchups-row-actions">
                               <button
                                 type="button"
@@ -434,8 +442,8 @@ export function MatchupsPanel({
                           </td>
                         </tr>
                         {expanded && (
-                          <tr className="matchups-detail-row">
-                            <td colSpan={7}>
+                          <tr role="row" className="matchups-detail-row">
+                            <td role="cell" colSpan={7}>
                               <div className="matchups-detail-grid">
                                 <div className="matchups-samples-box">
                                   <h4>

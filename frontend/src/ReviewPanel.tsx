@@ -400,6 +400,7 @@ export function ReviewPanel({
     );
   }
 
+  const seriesClosed = state.stage === "COMPLETE";
   const mapNo = review.game_no;
   const otherTeam = state.series.teams.find(
     (t) => t.team_id !== review.winner_team_id,
@@ -436,7 +437,8 @@ export function ReviewPanel({
     await onSaveNote({
       text: postNoteText.trim(),
       source: "MANUAL",
-      carry_to_next: postNoteCarry,
+      // A score correction can reopen this review. Keep previous flags intact.
+      carry_to_next: !seriesClosed && postNoteCarry,
     });
     setPostNoteText("");
     setPostNoteCarry(true);
@@ -545,7 +547,7 @@ export function ReviewPanel({
             {newlyLockedPicks.map(championFor).join(", ") || "No picks recorded"}
           </p>
           <p className="body-muted">
-            {state.stage === "COMPLETE"
+            {seriesClosed
               ? "Series closed · no subsequent map."
               : `${nextPoolCount} open champions remaining for Map ${mapNo + 1}.`}
           </p>
@@ -554,7 +556,7 @@ export function ReviewPanel({
         {!!state.plan?.role_tasks?.some(task => !task.revoked_at) && (
           <article className="kr-review-card" aria-label="Review role tasks">
             <h3>Did the plan hold?</h3>
-            <p>Staff observations only · Saved as manual notes. Choose carryover in map notes.</p>
+            <p>Staff observations only · Saved as manual notes.{!seriesClosed && " Choose carryover in map notes."}</p>
             {state.plan.role_tasks.filter(t => !t.revoked_at).map(task => {
               const tag = task.role + " · " + task.phase + " [" + task.task_id + "] ";
               const existing = mapNotes.find(n => n.source === "MANUAL" && n.text.startsWith(tag));
@@ -572,7 +574,7 @@ export function ReviewPanel({
         <article className="kr-review-card" data-testid="review-notes-card">
           <div className="kr-peek-card-head">
             <div>
-              <p className="section-kicker">NOTES &amp; CARRYOVER</p>
+              <p className="section-kicker">{seriesClosed ? "FINAL REVIEW" : "NOTES & CARRYOVER"}</p>
               <h3>Map {mapNo} notes</h3>
             </div>
             <Badge tone="muted">{mapNotes.length}</Badge>
@@ -587,7 +589,7 @@ export function ReviewPanel({
                     <span className="kr-mono-meta">
                       {note.game_ms != null ? time(note.game_ms) : note.source}
                     </span>
-                    {onSaveNote && (
+                    {!seriesClosed && onSaveNote && (
                       <label className="kr-checkbox-row">
                         <input
                           type="checkbox"
@@ -621,21 +623,25 @@ export function ReviewPanel({
                   aria-label="Post-map note"
                   type="text"
                   maxLength={400}
-                  placeholder="Carry priority adjustment into next draft"
+                  placeholder={seriesClosed ? "What should the team remember?" : "Carry priority adjustment into next draft"}
                   value={postNoteText}
                   disabled={disabled}
                   onChange={(e) => setPostNoteText(e.target.value)}
                 />
               </label>
-              <label className="kr-checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={postNoteCarry}
-                  disabled={disabled}
-                  onChange={(e) => setPostNoteCarry(e.target.checked)}
-                />
-                <span>Carry to next map</span>
-              </label>
+              {seriesClosed ? (
+                <p className="body-muted">Series closed. New notes stay with Map {mapNo} only.</p>
+              ) : (
+                <label className="kr-checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={postNoteCarry}
+                    disabled={disabled}
+                    onChange={(e) => setPostNoteCarry(e.target.checked)}
+                  />
+                  <span>Carry to next map</span>
+                </label>
+              )}
               <Button
                 type="submit"
                 variant="secondary"
@@ -657,7 +663,7 @@ export function ReviewPanel({
             <h2>Map review</h2>
           </div>
           <Badge tone="positive" dot>
-            {state.stage === "COMPLETE" ? "Series complete" : "Map complete"}
+            {seriesClosed ? "Series complete" : "Map complete"}
           </Badge>
         </div>
         <div className="review-result">
@@ -714,7 +720,7 @@ export function ReviewPanel({
         </div>
         <div className="strategy-section">
           <h3>
-            {state.stage === "COMPLETE"
+            {seriesClosed
               ? "Series takeaways"
               : "What changes next"}
           </h3>
@@ -731,7 +737,7 @@ export function ReviewPanel({
           <div>
             <h3>Confirmed map picks</h3>
             <p>
-              {state.stage === "COMPLETE"
+              {seriesClosed
                 ? "This map closed the series."
                 : "Both teams’ picks leave the next pool. This map’s bans expire."}
             </p>
@@ -753,7 +759,7 @@ export function ReviewPanel({
             </div>
           ))}
         </div>
-        {!state.revision_comparison &&
+        {!seriesClosed && !state.revision_comparison &&
           review.next_pool &&
           review.next_pool.length > 0 && (
             <details className="planning-details">
@@ -779,21 +785,21 @@ export function ReviewPanel({
         <div className="review-next" id="draft-handoff" tabIndex={-1}>
           <div>
             <strong>
-              {state.stage === "COMPLETE"
+              {seriesClosed
                 ? isManual
                   ? "This series is complete."
                   : "The connected rehearsal is complete."
                 : "The next map starts from this evidence."}
             </strong>
             <p>
-              {state.stage === "COMPLETE"
+              {seriesClosed
                 ? "Your decisions and review remain saved in this workspace."
                 : pending
                   ? "The proposed change is not approved. Prepare with the last approved intent, or return to the comparison."
                   : "Lock the new draft, then review and activate its proposed map plan."}
             </p>
           </div>
-          {state.stage === "COMPLETE" ? (
+          {seriesClosed ? (
             <div className="role-action-group">
               <Button
                 onClick={onCreate}

@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-26
-**Log version:** 1.22 (WF-148, production domain cutover to kairon-rift.com, 301 redirects, and judge account refresh)
+**Log version:** 1.25 (WF-151, combined UI release preparation)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -1978,6 +1978,31 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Verification** — Local Vite build, contracts, targeted `pytest` (`test_riot_review.py`), clean-copy `check_docs.py`, `git diff --check`, and zero-Cyrillic/privacy scrub passed. Post-cutover HTTPS checks verified Let's Encrypt TLS on `kairon-rift.com`, `301` redirects from `www.kairon-rift.com` and `kairon-rift.duckdns.org`, `node scripts/check_riot_review.mjs https://kairon-rift.com`, signed-in live verification on `https://kairon-rift.com` with `judge15@kairon-rift.com` (and `401` refusal of superseded `@kairon-rift.duckdns.org` login), `hosted_ops verify-audit`, zero API restarts/errors, and `VPS_GIT_DIRTY=0`.
 - **Limits** — Cloudflare DNS remains `DNS only` (grey cloud) so Caddy handles TLS and real client IP rate limiting cleanly without Cloudflare proxy IP rewriting. `human_coach_validation: NOT_RUN`, `PENDING_CROSS_OS_MATRIX`, and `MODEL_NOT_ADMITTED` remain unchanged.
 
+### WF-149 — Stable Meta filters, research readability and the desktop legal notice · 2026-12-26
+
+- **Scope and input** — Codex at `31e37b66bc4b`. The owner supplied two Safari screenshots and approved a local first pass after the existing-screen audit. The initial working files matched HEAD despite pre-existing staged changes. Preserved the index, local skills and Visual System v1.1. No new dependencies.
+- **Coach decision** — Compare the same champion across Tier-1 cohorts, roles and patch windows before revising a preparation plan. Keep the query while replacing results and closing old pairs. Preserve cohort size, source, quarantine, reset and uncertainty information. Research admission, model behavior and draft density stay unchanged.
+- **Change** — Moved shared evidence layout out of the lazy Lab stylesheet. Grouped Meta filters with search, stabilized the patch-history toggle and separated source details. Increased explanatory line height and research fact spacing, corrected WebKit select heights and assigned explicit desktop rows for content and the Riot notice when secondary navigation is absent.
+- **Evidence** — Hosted public and signed-in inspection plus local build preview in an isolated Playwright context using the same read-only workspace data. At 1222 × 666 in WebKit 26.5, the Meta search field moved from y=511 to y=619 after visiting Lab on the hosted version. In the local preview it stayed at y=407 with identical first/return screenshots. The query Ryze persisted across LCK and LPL while the match counts changed from 501 to 669. Selects measured 44 CSS px instead of 23. The setup notice occupied 30 px within the viewport. Sampled Meta widths from 320 to 1440 had no document overflow.
+- **Checks** — Frontend typecheck and production build, hosted `check_riot_review.mjs`, isolated `check_phase_b2_ui.mjs`, `check_phase_a1_ui.mjs`, `check_coach_experience.mjs`, `check_browser.mjs`, `check_pr3_match_series_ui.mjs` and `check_pr4_forge_intel_ui.mjs` passed. Added layout, notice, history and query regressions. Updated the mobile export test to open Share when present. Reran restore on a fresh temporary database to isolate previous runs. Visual review included both themes, keyboard use, sampled contrast and 200% CSS zoom. Series mutations used local fixtures only.
+- **Limits and next step** — Local working tree only. No staging, commit, Drive sync or deployment. Human coach validation and advisory detector NOT_RUN. H06 and performance benefit NOT_MEASURED. Physical Safari devices, assistive technology and the cross-OS matrix remain unverified. Review final-map note carry controls and mobile matchup actions before expanding the UI scope.
+
+### WF-150 — Mobile matchups, Forge filters, series setup and final review · 2026-12-26
+
+- **Scope and input** — The owner requested the four follow-ups from the existing-screen audit and local checks only. Codex worked on the PyCharm checkout at `31e37b66bc4b` with WF-149 in place. Visual System v1.1, server logic, contracts and dependencies are unchanged.
+- **Coach decision** — Compare 1v1 or 2v2 evidence and test eligible candidates in Forge while keeping the league, patch window and role visible. Select teams and format for a series. Choose which notes to carry between maps, including when a corrected result reopens a series.
+- **Change** — Narrow matchup rows keep all metrics, examples and the Forge action together. Search and roles stay above a collapsible filter summary in Forge. The setup form reflows earlier and wraps long team names. Final review hides carry controls and saves new notes on the current map. Prior carry choices survive corrections. The replay shows identical lineup reasons once and preserves distinct explanations.
+- **Evidence** — Captured 13 local before/after pairs with controlled fixtures. At widths 390 and 360 CSS px the 1v1 and 2v2 results fit in 346 and 316 px respectively, down from 823 and 843 px. At 1222 × 666 in Chromium the first Forge champion moved from y=872 to y=462 in an active practice series. At width 1024 the team field grew from 105 to 325 px. The BO3 test closed at 2–0, corrected to 1–1 and finished at 2–1. Map 3 received previously marked and newly marked notes. The note added at 2–0 stayed on map 2.
+- **Checks** — Frontend typecheck and production build passed. Playwright passed `check_browser.mjs`, `check_coach_experience.mjs`, `check_pr3_match_series_ui.mjs`, `check_pr4_forge_intel_ui.mjs`, `check_phase_a1_ui.mjs`, `check_phase_b2_ui.mjs` and `check_phase_b3_ui.mjs` with isolated local data. Coverage included keyboard use, both themes, sampled contrast and 200% CSS zoom. WebKit 26.5 touch checks at 13 widths from 320 to 1440 px found no horizontal overflow in the sampled forms, Forge pool or expanded matchup results. Targeted pytest passed 86 tests and 34 subtests with one Starlette test client deprecation warning.
+- **Limits and next step** — Local only. No staging, commit, external sync or deployment. Model behavior unchanged. Human coach validation and advisory detector NOT_RUN. H06 and coach benefit NOT_MEASURED. Verify physical Safari devices and screen readers before drawing conclusions about real-device accessibility. The cross-OS matrix remains open.
+
+### WF-151 — Combined UI release preparation · 2026-12-26
+
+- **Decision** — The owner authorized committing and deploying the two verified UI passes in WF-149 and WF-150 to kairon-rift.com. OpenAI Codex used the existing PyCharm checkout on main, Git, the project toolchain and the hosted Docker Compose stack. The coach tasks, before/after evidence and coverage limits are recorded above.
+- **Reconciliation** — The original checkout was at 31e37b66bc4b. The entire staged tree was identical to 231a500. Backed up that index separately, reconciled it without changing the working files, and fast-forwarded to private main at 5db08f495e3f. The pending 23-file UI, test and documentation patch was byte-identical across the update. The current support address and domain configuration remain in place. The unrelated local skills directory is excluded.
+- **Preflight** — TypeScript and the Vite production build passed again with index-QC1rk_N9.js. Checked the three built pages for the updated support address. The clean VPS checkout matched 5db08f495e3f. The project host launcher supplied the correct deployment identity after an initial SSH identity was rejected. Verified HTTPS readiness, nginx configuration and the hosted audit before rollout.
+- **Handoff** — Publish the checked commit to private main and update the app container with rollback protection. Verify the public and signed-in views. Capture the final commit, runtime and post-release results in a separate release receipt. DRIVE_SYNC_PENDING. No schema changes. Human coach validation NOT_RUN and H06 NOT_MEASURED.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2153,6 +2178,9 @@ The three-minute main product demo and the separate workflow story are different
 | 1.20 | 2026-12-26 | WF-145–146. Registry receipt and Riot review preparation. |
 | 1.21 | 2026-12-26 | WF-147. Reconciled local index, fixed desktop 100dvh scroll-jump on `Assess a series plan` (`overflow: clip` + `position: relative`), added JS-free Riot legal notice fallback to public pages, verified 8 Playwright suites, and synchronized hosted VPS. |
 | 1.22 | 2026-12-26 | WF-148. Migrated hosted demo to `https://kairon-rift.com` with `301` redirects from `www.kairon-rift.com` and `kairon-rift.duckdns.org`, updated Privacy Policy and Riot review docs, refreshed isolated judge accounts (`@kairon-rift.com`), and verified live HTTPS + Riot checks. |
+| 1.23 | 2026-12-26 | WF-149. Stabilized Meta search and filter layout, clarified Lab evidence and restored the desktop setup notice. Local verification only. |
+| 1.24 | 2026-12-26 | WF-150. Reflowed mobile matchups and series setup, condensed Forge filters and verified final note handling across corrections. Local only. |
+| 1.25 | 2026-12-26 | WF-151. Prepared WF-149 and WF-150 for the owner-authorized hosted release on current private main. |
 
 ## 10. Provenance of the forwarded review summary
 

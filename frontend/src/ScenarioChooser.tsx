@@ -609,6 +609,20 @@ export function StaffSignIn({
   );
 }
 
+// Native select handles keyboard, touch and accessible value. Its closed label can span lines.
+function TeamSelect({ choices, ...props }: ComponentPropsWithoutRef<"select"> & {
+  choices: { value: string; label: string }[];
+}) {
+  return (
+    <span className="kr-team-select">
+      <select {...props}>
+        {choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+      </select>
+      <span aria-hidden="true">{choices.find(choice => choice.value === props.value)?.label}</span>
+    </span>
+  );
+}
+
 export function Welcome({
   busy,
   canCreate = true,
@@ -661,6 +675,16 @@ export function Welcome({
   const awayArchiveTeam = archiveTeams?.teams.find((team) => team.team_id === awayArchiveTeamId);
   const homeTeamName = homeArchiveTeam?.name ?? homeName.trim();
   const awayTeamName = awayArchiveTeam?.name ?? awayName.trim();
+
+  const teamFieldId = useId();
+  const teamChoices = [
+    { value: "home", label: homeTeamName ? `Home (${homeTeamName})` : "Home" },
+    { value: "away", label: awayTeamName ? `Away (${awayTeamName})` : "Away" },
+  ];
+  const archiveChoices = archiveTeams?.teams.length ? [
+    { value: "", label: "Custom / enter a name" },
+    ...archiveTeams.teams.map(team => ({ value: team.team_id, label: `${team.name} · ${team.map_count} maps` })),
+  ] : null;
 
   function updateRow(index: number, patch: Partial<RosterRow>) {
     setRosterRows((prev) =>
@@ -781,10 +805,12 @@ export function Welcome({
 
           <form className="kr-manual-form" onSubmit={submitManual}>
             <div className="kr-form-row">
-              <label className="planning-field">
-                Home team name
-                {archiveTeams && archiveTeams.teams.length > 0 && (
-                  <select
+              <div className="planning-field">
+                <label htmlFor={teamFieldId + (homeArchiveTeamId ? "-home-archive" : "-home")}>Home team name</label>
+                {archiveChoices && archiveTeams && (
+                  <TeamSelect
+                    choices={archiveChoices}
+                    id={teamFieldId + "-home-archive"}
                     aria-label="Choose home team from archive"
                     value={homeArchiveTeamId}
                     disabled={busy || !canCreate}
@@ -794,16 +820,10 @@ export function Welcome({
                       setHomeName(archiveTeams.teams.find((team) => team.team_id === nextTeamId)?.name ?? "");
                       setFormError(null);
                     }}
-                  >
-                    <option value="">Custom / enter a name</option>
-                    {archiveTeams.teams.map((team) => (
-                      <option key={team.team_id} value={team.team_id}>
-                        {team.name} · {team.map_count} maps
-                      </option>
-                    ))}
-                  </select>
+                  />
                 )}
                 <input
+                  id={teamFieldId + "-home"}
                   type="text"
                   required
                   maxLength={64}
@@ -816,11 +836,13 @@ export function Welcome({
                   }}
                 />
                 {homeArchiveTeam && <small>Linked to archive · Choose Custom to edit</small>}
-              </label>
-              <label className="planning-field">
-                Away team name
-                {archiveTeams && archiveTeams.teams.length > 0 && (
-                  <select
+              </div>
+              <div className="planning-field">
+                <label htmlFor={teamFieldId + (awayArchiveTeamId ? "-away-archive" : "-away")}>Away team name</label>
+                {archiveChoices && archiveTeams && (
+                  <TeamSelect
+                    choices={archiveChoices}
+                    id={teamFieldId + "-away-archive"}
                     aria-label="Choose away team from archive"
                     value={awayArchiveTeamId}
                     disabled={busy || !canCreate}
@@ -830,16 +852,10 @@ export function Welcome({
                       setAwayName(archiveTeams.teams.find((team) => team.team_id === nextTeamId)?.name ?? "");
                       setFormError(null);
                     }}
-                  >
-                    <option value="">Custom / enter a name</option>
-                    {archiveTeams.teams.map((team) => (
-                      <option key={team.team_id} value={team.team_id}>
-                        {team.name} · {team.map_count} maps
-                      </option>
-                    ))}
-                  </select>
+                  />
                 )}
                 <input
+                  id={teamFieldId + "-away"}
                   type="text"
                   required
                   maxLength={64}
@@ -852,7 +868,7 @@ export function Welcome({
                   }}
                 />
                 {awayArchiveTeam && <small>Linked to archive · Choose Custom to edit</small>}
-              </label>
+              </div>
             </div>
             {archiveTeamsLoaded && !archiveTeams && (
               <p className="body-muted" role="status">
@@ -863,14 +879,12 @@ export function Welcome({
             <div className="kr-form-row-3">
               <label className="planning-field">
                 Your team
-                <select
+                <TeamSelect
+                  choices={teamChoices}
                   value={yourTeam}
                   disabled={busy || !canCreate}
                   onChange={(e) => setYourTeam(e.target.value as "home" | "away")}
-                >
-                  <option value="home">Home ({homeTeamName || "Home"})</option>
-                  <option value="away">Away ({awayTeamName || "Away"})</option>
-                </select>
+                />
               </label>
               <label className="planning-field">
                 Format
@@ -899,25 +913,21 @@ export function Welcome({
             <div className="kr-form-row">
               <label className="planning-field">
                 Map 1 Blue Side
-                <select
+                <TeamSelect
+                  choices={teamChoices}
                   value={blueSide}
                   disabled={busy || !canCreate}
                   onChange={(e) => setBlueSide(e.target.value as "home" | "away")}
-                >
-                  <option value="home">Home ({homeTeamName || "Home"})</option>
-                  <option value="away">Away ({awayTeamName || "Away"})</option>
-                </select>
+                />
               </label>
               <label className="planning-field">
                 Map 1 First Pick
-                <select
+                <TeamSelect
+                  choices={teamChoices}
                   value={firstPick}
                   disabled={busy || !canCreate}
                   onChange={(e) => setFirstPick(e.target.value as "home" | "away")}
-                >
-                  <option value="home">Home ({homeTeamName || "Home"})</option>
-                  <option value="away">Away ({awayTeamName || "Away"})</option>
-                </select>
+                />
               </label>
             </div>
 

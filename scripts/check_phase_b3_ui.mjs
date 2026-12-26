@@ -219,9 +219,13 @@ try {
   await expect(forge).toContainText('1 / 1 profiles');
   await screens('day1');
   await button('Clear').click();
+  const filterSummary = forge.locator('.forge-filters summary');
+  await filterSummary.press('Enter');
   await label('League cohort').selectOption('LCK');
   await label('From patch').fill('16.09');
   await button('Apply horizon').click();
+  await filterSummary.press('Enter');
+  await expect(filterSummary).toContainText('LCK · 16.09');
   await expect(forge).toContainText('CROSSES_REGIME_RESET_BOUNDARY');
   await expect(forge).toContainText('1 / 1 wins');
   await expect(forge).toContainText('Shrunk 54.5%');
@@ -289,6 +293,7 @@ try {
     assert.equal(response.status(), 401);
     await route.fulfill({ response });
   }, { times: 1 });
+  await filterSummary.press('Enter');
   await label('League cohort').selectOption('LPL');
   await expect(signIn).toBeVisible();
   assert.deepEqual(errors, []);

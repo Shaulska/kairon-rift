@@ -120,6 +120,14 @@ try {
   await expect(kb).toContainText('Synthetic fixture');
   await expect(kb).toContainText('NON_TIER1_AND_ACADEMY_EXCLUDED');
   await expect(kb).toContainText('Store quarantine · 5 records');
+  const history = page.getByRole('region', { name: 'Patch regimes' }).locator('summary');
+  await page.evaluate(() => document.fonts.ready);
+  await history.scrollIntoViewIfNeeded();
+  const anchor = await history.boundingBox();
+  await history.click();
+  await expect(page.getByRole('region', { name: 'Registered patches' })).toBeVisible();
+  assert.deepEqual(await history.boundingBox(), anchor, 'Patch history toggle moved on expand');
+  await history.press('Enter');
   await kb.locator('summary').press('Enter');
   await expect(kb.getByText('ACADEMY_OR_TIER2_EXCLUDED · 4')).toBeVisible();
   await kb.locator('summary').press('Enter');
@@ -130,9 +138,15 @@ try {
   await from.selectOption('26.09');
   await expect(kb).toContainText('5 stage matches');
   await expect(kb).toContainText('NON_COMMERCIAL_RESEARCH_ONLY');
+  const search = kb.getByLabel('Find champion');
+  await search.fill('C1');
   await cohort.selectOption('LCK');
+  await expect(search).toHaveValue('C1');
   await expect(kb).toContainText('1 stage match');
   await role.selectOption('TOP');
+  await expect(search).toHaveValue('C1');
+  await expect(kb.locator('article')).toHaveCount(1);
+  await search.clear();
   await expect(kb.locator('article')).toHaveCount(2);
   // Hold one relation read and verify that collapsing the preview cancels its fetch.
   await page.evaluate(() => {
@@ -188,12 +202,14 @@ try {
       await expect(kb).toContainText('Active era n = 0');
       await expect(kb).toContainText('Data Dragon 27.1.1');
       await expect(kb).not.toContainText('Shrunk');
-      await kb.getByLabel('Find champion').fill('C2');
+      await search.fill('C2');
       await expect(kb.locator('article')).toHaveCount(2);
       await capture('day1', width, theme);
       await from.selectOption('26.09');
       await expect(kb).toContainText('CROSSES_REGIME_RESET_BOUNDARY');
       await expect(kb).toContainText('1 pre-reset · 0 active-era');
+      await expect(search).toHaveValue('C2');
+      await search.clear();
       await expect(kb).toContainText('SPARSE_SUPPORT');
       await button('Show pairs · C1').press('Enter');
       await expect(kb).toContainText('Synergies · C1');

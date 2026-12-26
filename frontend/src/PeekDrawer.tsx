@@ -32,6 +32,7 @@ export function PeekDrawer({
 
   const carriedNotes = state.carried_notes ?? [];
   const mapNotes = state.map_notes ?? [];
+  const seriesClosed = state.stage === "COMPLETE";
   const scoutingFindings = state.attached_scouting_findings ?? [];
   const roster = state.roster;
   const currentLineup =
@@ -155,8 +156,8 @@ export function PeekDrawer({
               {mapNotes.map((note) => (
                 <li key={note.note_id} className="kr-peek-card">
                   <div className="kr-peek-card-head">
-                    <Badge tone={note.carry_to_next ? "positive" : "muted"}>
-                      {note.carry_to_next ? "Carries next" : note.source}
+                    <Badge tone={!seriesClosed && note.carry_to_next ? "positive" : "muted"}>
+                      {!seriesClosed && note.carry_to_next ? "Carries next" : note.source}
                     </Badge>
                     {note.game_ms != null && (
                       <span className="kr-mono-meta">{time(note.game_ms)}</span>

@@ -146,6 +146,8 @@ try {
       await expect(patch).toContainText('Rank-one base cooldown');
       await expect(patch).toContainText('27.01');
       await capture('meta', patch);
+      const share = page.locator(".kr-secondary-tools > summary");
+      if (await share.isVisible()) await share.click();
       await button('Export brief').click();
       await expect(dialog.getByRole('combobox', { name: 'Perspective', exact: true })).toHaveValue('TEAM');
       await dialog.getByLabel('Monitor cutoff').fill('620');

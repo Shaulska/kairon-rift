@@ -93,6 +93,44 @@ button { scroll-margin-block: 84px; }
 .meta-divider { height: 16px; border-left: 1px solid var(--ro-border); }
 .workspace-primary { display: grid; gap: 16px; }
 .panel, .result-ready { border: 1px solid var(--ro-border); background: var(--ro-surface); border-radius: var(--ro-radius-panel); padding: 20px; }
+/* Both lazy views need the same layout on their first visit. */
+.evidence-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ro-space-12);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.evidence-stack :is(p, dd) { line-height: 1.65; }
+.evidence-stack > h2 + p:not([role]) { color: var(--ro-text-secondary); }
+.evidence-stack details[open] > p + p { margin-block-start: var(--ro-space-8); }
+
+/* WebKit's native menu appearance can override the target height. */
+.evidence-select { position: relative; min-width: 0; }
+.evidence-select select {
+  appearance: none;
+  min-height: var(--ro-target);
+  padding-inline: var(--ro-space-12) 32px;
+  font: 500 var(--ro-type-body-size)/1.5 var(--ro-font-body);
+  text-overflow: ellipsis;
+}
+.evidence-select::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 14px;
+  bottom: calc(var(--ro-target) / 2 - 2px);
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .evidence-select select { appearance: auto; padding-inline-end: var(--ro-space-8); }
+  .evidence-select::after { display: none; }
+}
+
 .context-grid, .fact-grid, .review-metrics { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%,180px),1fr)); }
 .context-grid, .fact-grid, .review-metrics, .replay-controls, .lessons-list { margin-block: 16px; }
 .context-grid dt, .timing-details dt { color: var(--ro-text-muted); font-size: 12px; }

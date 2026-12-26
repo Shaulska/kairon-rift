@@ -8,7 +8,7 @@ function RunCard({ run }: { run: ResearchRun }) {
   return <article className="panel evidence-stack">
     <p className="section-kicker">{run.protocol_id} · {run.run_id}</p>
     <h3>{run.model_id}</h3>
-    <p>{run.lifecycle_status} · {run.serving_admission}</p>
+    <p className="research-status">{run.lifecycle_status} · {run.serving_admission}</p>
     <strong>{run.rejection_reason}</strong>
     <p>{run.split_description}</p>
     <dl className="research-facts">
@@ -98,7 +98,7 @@ export function ResearchLabPanel({ onAuthError }: { onAuthError: (error: unknown
       <Registry data={data} />
       <div className="panel-heading">
         <h2>Offline archive</h2>
-        <label>Model <select className="brief-control" value={model} onChange={event => setModel(event.target.value)}>
+        <label className="evidence-select">Model <select className="brief-control" value={model} onChange={event => setModel(event.target.value)}>
           <option value="">All models</option>
           {[...new Set(data.runs.map(run => run.model_id))].map(id => <option key={id}>{id}</option>)}
         </select></label>
