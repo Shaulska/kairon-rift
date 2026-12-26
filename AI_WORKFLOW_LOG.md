@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-26
-**Log version:** 1.17 (WF-142, private GitHub and VPS release preparation)
+**Log version:** 1.18 (WF-143, hosted verification of the coach workflow)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -1928,6 +1928,15 @@ Owner asked for faster scanning across Match Series and other views while retain
 - **Recovery** — The VPS holds a private pre-release custom dump. pg_restore read it to completion and listed 22 table data entries. Tagged the existing API image locally for rollback. No database schema change. An initial SSH identity was rejected. The established deployment identity worked with the pinned host. A loopback readiness request without the canonical host returned 403. The existing HTTPS endpoint returned 200 with the hosted release ready. No transport guards changed.
 - **Checks** — Verified contract generation, frontend build and 25 tests in the research environment. See the subsequent hosted verification entry for final checks and release identity. Owner review and human coach validation pending. Time and benefit NOT_MEASURED.
 
+### WF-143 — Hosted release and signed-in coach verification · 2026-12-26
+
+- **Scope and identity** — Europe/Kyiv. The owner authorized the deployment and private GitHub sync in WF-142. OpenAI Codex desktop (GPT-6) used Git, SSH, Docker Compose, Playwright and Chrome in the same PyCharm project. The IDE contributions remain documented in WF-136–141. No Air or Junie run. The reviewed 71-file change reached private main and the clean VPS checkout at 4796d841bd9213d4c186ee0e8e14ba11ec24d110. The excluded local skill remains outside the release. This follow-up changes documentation only.
+- **Local gates** — Ten JSON schemas and both TypeScript outputs verified. npm run build --prefix frontend passed. The standard pytest suite passed 869 tests and 37 subtests with five missing-library skips. All 25 tests in the four affected modules passed using the research environment, including the five skipped cases. One Starlette TestClient deprecation warning in each run. The staged release export passed scripts/check_docs.py and git diff --cached --check.
+- **Rollout** — At 09:32:48 UTC the server started switching only the API container, which includes the UI. Reloaded nginx after a configuration check. The prior image and the pre-release PostgreSQL dump are on the VPS. No migrations, data refresh or restart of PostgreSQL or Caddy. The internal plain HTTP probe did not meet the hosted HTTPS requirement. The public and origin-local HTTPS checks returned 200, HOSTED_TEAM, schema 1. Image sha256:b914f5de8045153b5324d0479cd52e2f5d22df2f30c88f5674af502c8153873f served index-D1anGxoi.js. The public HTML, 15 JS and 12 CSS files matched the local build byte for byte. The API and nginx log checks since activation found zero 5xx entries, zero API tracebacks and zero API restarts at inspection.
+- **Hosted session** — Chrome 158.0.8127.108 on macOS used a fresh browser context and the designated test coach. Created one separate Game 2 rehearsal. Verified ten exclusions, the Game 1 result and 05:20 note, starter conflict, a substitution, reassessment, two pools with four shared rows, a denial with Ornn, cancellation before draft lock, accessible role preference persistence, theme switching and 320–1440 px table checks. Reopened the plan after reload. The test coach signed out. The rehearsal remains available with no new locked draft or activated plan. No existing series was edited.
+- **Additional checks** — Opened the real scouting sample and availability details, 1v1 and 2v2 matchups, Forge A/B comparison, Playbook, SoloQ and Scrims, Lab, evidence, catalog, reserves, palette and backup list. Two buttons shared the Ask Kairon name. Used the header entry and verified the deterministic next-game answer. Across 41 captured states the page had zero horizontal overflow and zero detected broken images. The browser recorded 418 HTTP 200 and one HTTP 201 response with zero HTTP, console or page errors. Screenshot masks cover the account area. No live imports, branch activation, player export or destructive recovery drill.
+- **Limits** — The VPS has scouting, Tier-1 and catalog data. RIFT_OPS_STATE_DIR is unset, so the patch and model registries are unconfigured. Pro SoloQ showed zero games and NOT_VERIFIED_PRODUCTION_KEY_REQUIRED. No external credentials or source access changed. These are data boundaries for the demo. Physical devices, other browsers, screen readers, independent audit and human coach validation remain pending. H06 NOT_RUN. Time, benefit and token savings NOT_MEASURED. No Drive changes or repository visibility changes. Next, confirm the authorized data sources before enabling additional feeds, and run the staff pilot.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2098,6 +2107,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.15 | 2026-12-26 | WF-136–139. Practice opener recovery, roster and reserve decisions, evidence transfer, brief protection and PyCharm verification. Local candidate. |
 | 1.16 | 2026-12-26 | WF-140–141. Role icons, draft comparisons, champion availability, scouting detail and local PyCharm evidence. |
 | 1.17 | 2026-12-26 | WF-142. Owner-authorized release preparation for the coach workflow and compact display. |
+| 1.18 | 2026-12-26 | WF-143. Deployed the coach workflow and compact UI, verified the signed-in site and recorded data limits. |
 
 ## 10. Provenance of the forwarded review summary
 

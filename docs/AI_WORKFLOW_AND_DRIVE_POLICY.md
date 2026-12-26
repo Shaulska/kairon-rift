@@ -16,6 +16,8 @@
 
 **PyCharm follow-up · 2026-12-26.** [WF-140 and WF-141](../AI_WORKFLOW_LOG.md#wf-140--role-display-and-information-density--2026-12-26) record the owner’s request to simplify coaching screens. The shared lane lookup in [RoleMark.tsx](../frontend/src/RoleMark.tsx) was edited and saved in PyCharm. See [the walkthrough](COACH_REHEARSAL.md) for the display preference and local checks. The journal separates IDE use from file edits and checks performed by Codex and shell tools.
 
+**Release evidence · 2026-12-26.** [WF-142 and WF-143](../AI_WORKFLOW_LOG.md#wf-142--release-preparation-for-the-hosted-coach-walkthrough--2026-12-26) connect the PyCharm work above to application commit 4796d84, private GitHub main, the deployed image and the signed-in Playwright check. The release used Git and Docker Compose. The browser run used a dedicated test coach. No Drive synchronization took place in this release.
+
 ## 2. Google Drive artifact preservation
 
 Project folder: https://drive.google.com/drive/folders/1F1v6h34iSVIAIfFYP3QhzXWoD69vgrsd

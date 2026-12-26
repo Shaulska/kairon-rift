@@ -6,6 +6,10 @@
 
 ## Current stage
 
+**WF-142–143 (2026-12-26)** — Released the [coach rehearsal](COACH_REHEARSAL.md) and compact display through private main and the hosted demo. Application revision 4796d84, followed by this documentation checkpoint. The [hosted verification](../AI_WORKFLOW_LOG.md#wf-143--hosted-release-and-signed-in-coach-verification--2026-12-26) covers release identity, rollback preparation, live browser checks and limits. Tier-1, scouting and champion data are connected. The optional ops registry is unconfigured. Pro SoloQ has no verified sample. The next task is a staff pilot and a review of authorized data inputs. Human benefit NOT_MEASURED.
+
+Earlier checkpoints below describe their own publication and index states.
+
 **WF-140–141 (2026-12-26)** — Uncommitted UI changes in the same PyCharm checkout on main at 58f07d9. [Role symbols](../frontend/src/RoleMark.tsx) default to compact display. The sidebar restores visible names. The [rehearsal](COACH_REHEARSAL.md) covers changed and shared picks, unavailable champions and scouting details. Forge preserves the second lineup during rapid branch switches. See [the workflow log](../AI_WORKFLOW_LOG.md#wf-140--role-display-and-information-density--2026-12-26) for tests and limitations. Preserve the existing index. Next, review the local screen pairs with the owner and run the independent staff pilot. No hosted changes.
 
 **WF-136–139 (2026-12-26)** — Local PyCharm candidate on main at 58f07d9, uncommitted. [Game 2 rehearsal](COACH_REHEARSAL.md) now links the saved opener to a staff task, starter coverage, next-game pools, scoped scouting evidence, a partial opponent response and explicit player visibility. Manual sessions use a map log. See [the workflow log](../AI_WORKFLOW_LOG.md#wf-136--coach-walkthrough-remediation-in-pycharm) for checks and evidence. The hosted version remains outside this change. Preserve the pre-existing staged changes. Next steps are owner review and the independent coach pilot. Human benefit NOT_MEASURED.
