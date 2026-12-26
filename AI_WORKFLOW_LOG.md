@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-26
-**Log version:** 1.13 (WF-134, icon-only theme control and project sync)
+**Log version:** 1.14 (WF-135, comprehensive UI/UX visual QA audit, accessibility reflow, and hosted sync)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -44,7 +44,7 @@ The recorded work covers competition research, documentation discovery and autho
 | Cross-document analysis | Completed | Product/scope, mathematical and event/replay reviews reconciled |
 | Existing specification edits | English baseline and implementation reconciliation | Earlier Drive specifications remain planning history; current entry points distinguish synthetic application, source tooling and the full design |
 | New documentation | English baseline, startup guides, and implementation records | Current route coverage, contract generation and executed verification supplement the full specifications |
-| AI workflow journal | WF-111 through WF-122 cover consolidation, Stage 8 audit/remediation, local data-backed scouting, Judge Evaluation Guide, and VPS hosted judge demo hardening | WF-121 is merged on `main` (`be02ccc`); WF-122 prepares the isolated multi-judge hosted demo deployment. |
+| AI workflow journal | WF-111 through WF-135 cover consolidation, Stage 8 audit/remediation, local data-backed scouting, Judge Evaluation Guide, hosted judge demo hardening, coach-first workflow polish, and comprehensive UI/UX Visual QA fixes | WF-135 closes 10 visual/UX and accessibility regressions across Light/Dark themes and 360px–1440px + 200% zoom, passes all 13/13 Playwright suites, and synchronizes GitHub `main` with the hosted demo checkout. |
 | Development-readiness review | Completed and owner-approved | The owner subsequently authorized development; executable schemas, fixtures and runtime now exist |
 | English repository and first implementation | Merged into private main after explicit owner authorization | PR #1 is merged; its resulting tree exactly matched the verified 116-file implementation tree |
 | GRID source-tooling publication | Merged into private main after explicit owner authorization | PR #2 is merged; its resulting tree exactly matches the verified 132-file source milestone |
@@ -1863,6 +1863,28 @@ Verification passed: `.local/stage01-research-venv/bin/python` targeted suite (`
 - **Reconciliation** — The private GitHub main initially matched local HEAD. PRs 4 and 5 are separate work and were left alone. Both Drive journal copies initially matched the WF-084 checksum. All 84 historical entry bodies and IDs are preserved in order. Old unpublished source checkpoints were compared against their receipts or subsequent integrated code. Current sources take precedence over superseded intermediate snapshots. The existing repository folder and file IDs are retained. No new sharing permissions. The separately verified synchronization receipt records final hashes and delivery results to avoid a self-referencing commit.
 - **Limits** — Private project synchronization only. No raw feeds, private databases, credentials, IDE state or dependencies belong in this handoff. Independent review pending. Unslop NOT_RUN. H06 and time savings NOT_MEASURED.
 
+### WF-135 — Comprehensive UI/UX visual QA audit, WCAG reflow fixes, and hosted sync
+
+- **Owner request and scope** — 2026-12-26. Following the WF-123–134 rollout, the owner requested a thorough live UI/UX and visual QA review of the hosted judge demo using the reserved verification account, root-cause fixes for any defects found, full gate verification, publication to `main`, and clean synchronization of the hosted VPS checkout with `origin/main`. Executed on branch `feat/wf135-ui-ux-visual-qa-polish` branched from `main@6d90f66`. Preserved all `G1–G6` governance locks, Visual System v1.1 tokens, zero new dependencies, and untouched local `skills/`.
+- **Live visual inspection** — Captured and visually inspected 29 Playwright screenshots across `1440×900`, `1280×720`, `768×1024`, and `390×844` in Light and Dark themes covering Sign-in, Home, Map 2 Draft, Strategy/Branches, Monitor/Replay, Review & Carry, Opponent Scouting, Meta & Patches, Matchups 1v1/2v2, Draft Forge, Playbook, Lab, Role Reserves, Practice Preview, Series Backups/Clear/Restore, Dual Brief Modal, PeekDrawer, Command Palette, Profile Menu, and Active Sessions.
+- **Root-cause UI/UX and accessibility fixes** —
+  1. Enforced `[hidden] { display: none !important; }` in `frontend/src/styles.css` so navigating to `4. Review & Carry` during a draft properly hides `.kr-plan-col` instead of stacking Draft Workspace above `ReviewPanel`.
+  2. Fixed `HOSTED_TEAM` Active Sessions popover clipping/overflow in `frontend/src/coach.css` and `frontend/src/styles.css` (reset inherited `white-space: nowrap`, sized `.kr-profile-menu:has(.sessions-popover)` cleanly up to `min(360px, 92vw)`, rendered nested static session cards with stacked metadata/actions).
+  3. Unified `.kr-password-wrap` into a single bordered input container with `:focus-within` ring and centered `.auth-panel` on wide desktop viewports; tightened compact laptop (`min-width: 1000px` and `max-height: 780px`) draft header padding so the first champion portrait row appears above the fold at `1280×720`.
+  4. Added `grid-template-columns: minmax(0, 1fr)` to `.main-shell` in `frontend/src/app-shell.css` so non-wrapping topbar controls no longer inflate the implicit grid column above `600px` under `200%` CSS zoom (restoring WCAG 2.1 1-column Draft Forge reflow with zero horizontal clipping).
+  5. Split topbar responsive hiding in `frontend/src/coach.css` (`max-width: 1400px` for `.kr-hide-narrow-desktop`, `max-width: 1570px` for `.kr-hide-compact`), preserving the 48 px single-row header at `1120–1366px` while keeping the contour breadcrumb visible and font-verified at `1440px`.
+  6. Updated `Meta & Intel` default view in `frontend/src/WorkspaceShellContext.tsx` to open `Meta & patches` (`2,133` Tier-1 matches) instead of empty `Pro SoloQ & Scrims` when no series is open.
+  7. Updated the topbar `Ask Kairon` toggle in `frontend/src/App.tsx` to scroll `#strategic-agent-panel` into view and focus the question input when already expanded below the fold instead of silently collapsing off-screen.
+  8. Separated `bannable` from enemy `free` champion options in `frontend/src/DraftForgePanel.tsx` so coaches can manually ban an eligible champion even if it was previously explored in the inactive comparison branch, while keeping enemy-slot conflict checks across both branches intact.
+  9. Fixed singular task count grammar (`1 task` vs `2 tasks`) in `frontend/src/RoleTasksAndBriefPanel.tsx`, hid zero-sample `· 0 blind / 0 known` suffixes, and displayed catalog champion names (`Jarvan IV`) on pair buttons in `frontend/src/MetaPatchesPanel.tsx`.
+  10. Added 4 regressions in `scripts/check_coach_experience.mjs` and aligned `scripts/check_stage06_agent_ui.mjs` (verifying plain-language summary + `MODEL_NOT_ADMITTED` in trace) and `scripts/check_phase_b3_ui.mjs` (`Fearless always on`) with WF-128 behavior without weakening assertions.
+- **Verification** —
+  - Contracts & build: `generate_contracts.py --check` (`Verified 10 JSON schemas`), `npm run check --prefix contracts` (`Verified contracts.ts`, `http.ts`), `npm run build --prefix frontend` (`tsc --noEmit && vite build`, `172 ms`, main chunk `464.30 kB < 500 kB`, zero warnings), CSS audit (`defined=197 used=147 undef=0`, zero legacy `v0.4`/`bridge.css` imports).
+  - Backend & contract pytest: `59 passed, 1 warning, 34 subtests passed` across `tests/contracts/`, `test_draft_practice.py`, `test_series_backup.py`, `test_pr5_hosted_service.py`, `test_pr6_demo_guards_and_packaging.py`, and `test_leaguepedia_archive_workflow.py`.
+  - Full Playwright Chromium `151.0.7922.34` suite (`13/13 PASS`): `check_browser.mjs`, `check_stage04_shared_ui.mjs`, `check_stage05_monitor_ui.mjs`, `check_stage06_agent_ui.mjs`, `check_phase_a1_ui.mjs`, `check_phase_a2_ui.mjs`, `check_phase_b1_ui.mjs`, `check_phase_b2_ui.mjs`, `check_phase_b3_ui.mjs`, `check_phase_b4_ui.mjs`, `check_pr3_match_series_ui.mjs`, `check_pr4_forge_intel_ui.mjs`, and `check_coach_experience.py` (`0` page errors, `0 px` overflow across 360–1440 px + 200% zoom, `>= 4.5:1` contrast across Light/Dark).
+  - Documentation & hygiene: clean-copy `scripts/check_docs.py` `PASS` (`0` errors), `git diff --check` clean, zero Cyrillic and zero disclosure hits across diff.
+- **Limits** — macOS Chromium only (`windows_edge` and `linux_firefox` remain `PENDING_CROSS_OS_MATRIX`); `human_coach_validation: NOT_RUN`; `MODEL_NOT_ADMITTED` remains locked; no measured coach benefit or time savings claimed.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2029,6 +2051,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.11 | 2026-12-26 | WF-132. Password visibility and reversible series clearing. |
 | 1.12 | 2026-12-26 | WF-133. Disposable database rehearsal, deployment and public verification. |
 | 1.13 | 2026-12-26 | WF-134. Theme control, hosted verification and private synchronization. |
+| 1.14 | 2026-12-26 | WF-135. Comprehensive live UI/UX Visual QA audit, 10 root-cause UI/WCAG reflow fixes, 13/13 Playwright verification, and clean hosted sync. |
 
 ## 10. Provenance of the forwarded review summary
 

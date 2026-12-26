@@ -22,12 +22,28 @@ try {
   await page.goto(origin);
   await button("Start Game 2 practice").waitFor();
   await snap("start");
+  // Regression WF-123: clicking Meta & Intel before opening a series must open Meta & patches, not Pro SoloQ & Scrims.
+  await page.locator("aside button").filter({hasText: /^Meta & Intel$/}).click();
+  await page.getByRole("heading", {name: "Meta & patches", exact: true}).waitFor();
+  await page.locator("aside button").filter({hasText: /^Match Series$/}).click();
+  await button("Start Game 2 practice").waitFor();
   assert(await button("Start Game 2 practice").evaluate(el => {
     const box = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
   }), "practice button is clipped");
   await button("Start Game 2 practice").click();
   await button("Assess a series plan").waitFor();
+  // Regression WF-123: Step 4 Review & Carry during Map 2 DRAFT must hide Draft workspace ([hidden] honored) and show ReviewPanel.
+  await page.getByRole("button", {name: /4\.\s*Review & Carry/}).click();
+  await page.getByRole("heading", {name: "Series review", exact: true}).waitFor();
+  assert.equal(await page.getByRole("searchbox", {name: "Search draft champions"}).isVisible(), false, "hidden draft leaked into review");
+  await button("1. Draft").click();
+  await button("Assess a series plan").waitFor();
+  // Regression WF-123: clicking Ask Kairon in topbar when below the fold scrolls to the panel instead of collapsing it off-screen.
+  await page.locator("header").getByRole("button", {name: "Ask Kairon", exact: true}).click();
+  await page.waitForTimeout(350);
+  assert.ok(await page.locator("#strategic-agent-panel").evaluate(el => el.getBoundingClientRect().top < innerHeight), "Ask Kairon did not scroll into view");
+  await page.evaluate(() => { const m = document.querySelector(".main-content"); if (m) m.scrollTop = 0; });
   const search = page.getByRole("searchbox", {name: "Search draft champions"});
   await page.getByTestId("carried-notes-banner").getByText(/Bot could not move/).waitFor();
   await snap("draft");
@@ -117,6 +133,7 @@ try {
   await page.getByLabel("Task fallback").fill("Give river and trade for a safe reset");
   await button("Save role task").click();
   await page.getByTestId("role-tasks-list").getByText(/Bot could not move/).waitFor();
+  await page.locator("#role-tasks").getByText("1 task", {exact: true}).waitFor();
   await page.setViewportSize({width:390,height:844});
   await button("Jump to role tasks · 1 saved ↓").click();
   assert.ok(await page.locator("#role-tasks").evaluate(el=>el.getBoundingClientRect().top < innerHeight / 2));

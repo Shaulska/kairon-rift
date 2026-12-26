@@ -1287,15 +1287,25 @@ function AppShell() {
           onOpenPalette={() => setPaletteOpen(true)}
           onTogglePeek={togglePeek}
           onToggleAgent={() => {
+            const panel = document.getElementById("strategic-agent-panel");
+            if (agentOpen && panel) {
+              const rect = panel.getBoundingClientRect();
+              const visible = rect.top < window.innerHeight - 60 && rect.bottom > 80;
+              if (!visible) {
+                panel.scrollIntoView({ behavior: "smooth", block: "start" });
+                agentInputRef.current?.focus({ preventScroll: true });
+                return;
+              }
+            }
             setAgentOpen((open) => {
               const next = !open;
               if (next) {
                 window.requestAnimationFrame(() => {
                   document.getElementById("strategic-agent-panel")?.scrollIntoView({
                     behavior: "smooth",
-                    block: "nearest",
+                    block: "start",
                   });
-                  agentInputRef.current?.focus();
+                  agentInputRef.current?.focus({ preventScroll: true });
                 });
               }
               return next;

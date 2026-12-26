@@ -131,7 +131,9 @@ export function RoleTasksAndBriefPanel({
           <p className="section-kicker">MAP {state.series.game_no} · EXECUTION TASKS</p>
           <h2>Role tasks &amp; Dual Brief</h2>
         </div>
-        <Badge tone="muted">{tasks.length} tasks</Badge>
+        <Badge tone="muted">
+          {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
+        </Badge>
       </div>
 
       {!plan ? (

@@ -179,8 +179,10 @@ try {
   assert.equal(winStatus.trim(), 'Abstained — unsupported');
   const winSummary = await page.getByTestId('agent-answer-summary').innerText();
   assert.doesNotMatch(winSummary, /\d+%/);
-  assert.match(winSummary, /MODEL_NOT_ADMITTED/);
-  checks.push('Win-probability request honestly abstains with MODEL_NOT_ADMITTED and zero fabricated %');
+  assert.match(winSummary, /no validated win probability|MODEL_NOT_ADMITTED/i);
+  const winTrace = await page.getByTestId('agent-trace-details').textContent();
+  assert.match(winTrace ?? '', /MODEL_NOT_ADMITTED/);
+  checks.push('Win-probability request honestly abstains with MODEL_NOT_ADMITTED in trace and zero fabricated %');
 
   // 4. Advance to Replay & test Replay Window Q&A + TEAM perspective redaction
   await page.getByRole('button', { name: 'Fill legal fixture draft' }).click();

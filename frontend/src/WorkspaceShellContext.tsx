@@ -358,12 +358,8 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
   );
 
   const navigateContour = useCallback(
-    (next: Contour, hasWorkspace: boolean) => {
-      let target = CONTOUR_META[next].defaultView;
-      if (!hasWorkspace && next === "intel") {
-        target = "signals";
-      }
-      navigateView(target, { syncSeriesUrl: false });
+    (next: Contour, _hasWorkspace: boolean) => {
+      navigateView(CONTOUR_META[next].defaultView, { syncSeriesUrl: false });
     },
     [navigateView],
   );

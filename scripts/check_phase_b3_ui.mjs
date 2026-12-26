@@ -169,7 +169,7 @@ try {
   }
   await expect(forge).toContainText('No measured rate');
   await forge.locator('summary').filter({ hasText: 'Availability' }).press('Enter');
-  await button('Import Series Fearless Pool').press('Enter');
+  await expect(forge).toContainText('Fearless always on');
   await expect(forge).toContainText('No earlier picks');
   await label('Manual ban').selectOption('C08');
   await expect(button('Add to Top · C08')).toHaveCount(0);

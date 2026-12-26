@@ -237,15 +237,17 @@ function KbResults({ filters, onAuthError, generation, reset, catalog }: Results
     {visible.map(row => {
       const id = row.champion_id;
       const champion = art.get(id);
+      const label = champion?.name ?? id;
+      const knownOrder = row.blind_picks + row.response_picks;
       const open = expanded === id;
       return <article className="kb-entry" key={id}>
         <div className="kb-line">
-          <ChampionPortrait name={champion?.name ?? id} imagePath={champion?.image_url} compact fallbackLabel="No local portrait" />
-          <h3>{champion?.name ?? id}</h3>
+          <ChampionPortrait name={label} imagePath={champion?.image_url} compact fallbackLabel="No local portrait" />
+          <h3>{label}</h3>
           {row.presence_rate !== null && <span>Picks {row.games} · Bans {row.bans} · {percent(row.presence_rate)} presence
-            {" · "}{row.blind_picks} blind / {row.blind_picks + row.response_picks} known</span>}
+            {knownOrder > 0 && ` · ${row.blind_picks} blind / ${knownOrder} known`}</span>}
           {row.games > 0 && <button className="button button-secondary" aria-expanded={open}
-            onClick={() => setExpanded(open ? "" : id)}>{open ? "Hide" : "Show"} pairs · {id}</button>}
+            onClick={() => setExpanded(open ? "" : id)}>{open ? "Hide" : "Show"} pairs · {label}</button>}
         </div>
         <RecordLine row={row} />
         {(!data.total_matches || open) && row.structural_profile && <Structure profile={row.structural_profile} />}

@@ -786,13 +786,13 @@ export function DraftForgePanel(props: Props) {
 
   if (hidden) return null;
 
-  const free = universe.filter(
+  const bannable = universe.filter(
     (id) =>
       eligible(id) &&
-      !trees[other]?.some(s => s.champion_id === id) &&
       !slots.some((s) => s.champion_id === id) &&
       !frame.slots?.some((s) => s.champion_id === id),
   );
+  const free = bannable.filter((id) => !trees[other]?.some((s) => s.champion_id === id));
   const lockedIds = new Set(slots.map((s) => s.champion_id));
   const enemyIds = new Set((frame.slots ?? []).map((s) => s.champion_id));
   const unavailableSet = new Set(result?.unavailable_champions ?? unavailable);
@@ -1015,7 +1015,7 @@ export function DraftForgePanel(props: Props) {
                 <option value="" disabled>
                   Exclude champion
                 </option>
-                {free.map((id) => (
+                {bannable.map((id) => (
                   <option key={id}>{id}</option>
                 ))}
               </select>
