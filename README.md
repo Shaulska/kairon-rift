@@ -269,7 +269,7 @@ Official references: [competition](https://cloud9.devpost.com/), [rules](https:/
 ## License, Commercial Use & Trademarks
 
 - **Open-source license:** Source code in this repository is licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)**. See [LICENSE](LICENSE) for the complete license text and [NOTICE](NOTICE) for copyright and legal disclosures.
-- **Commercial licensing:** Alternative commercial licensing (without GNU AGPLv3 copyleft obligations) is available directly from the copyright holder (`Mykola Shaulskyi`) via `nikolaj.shaulsky@gmail.com`.
+- **Commercial licensing:** Alternative commercial licensing (without GNU AGPLv3 copyleft obligations) is available directly from the copyright holder (`Mykola Shaulskyi`) via `support@kairon-rift.com`.
 - **Trademarks & brand exclusion:** [LICENSE](LICENSE) applies strictly to source code and grants no rights to use the **Kairon Rift** name, trademarks, wordmarks, Oracle Flow visual marks, or brand identity in third-party forks, products, or deployments.
 - **Third-party notices:** Attributions for third-party skills, fonts, and external data sources are recorded in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). They do not license restricted datasets.
 - **Riot Games notice:** Kairon Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
