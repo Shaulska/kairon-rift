@@ -69,6 +69,24 @@ async function setTheme(page, theme) {
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
+// Use the preview as a deterministic test script. Commit every turn on the original
+// workspace via the coach UI so the series, brief and revocation assertions stay linked.
+async function playManualDraft(page) {
+  const search = page.getByRole('searchbox', {name:'Search draft champions'});
+  const preview = page.waitForResponse(r => r.url().endsWith('/preview-practice'));
+  await page.getByRole('button', {name:'Preview practice draft'}).click();
+  const { actions, pool } = await (await preview).json();
+  await page.getByRole('button', {name:'Discard preview'}).click();
+  assert.equal(actions.length, 20);
+  for (const action of actions) {
+    const name = pool.find(c => c.champion_id === action.champion_id).name;
+    await search.fill(name);
+    await page.getByRole('button', {name:'Preview '+name+', Available', exact:true}).click();
+    await page.getByRole('button', {name:'Confirm '+action.kind.toLowerCase(),exact:true}).click();
+    await expect(search).toHaveValue('');
+  }
+}
+
 async function snap(page, filename) {
   const target = path.join(artifacts, filename);
   await page.evaluate(() => document.fonts.ready);
@@ -194,7 +212,7 @@ try {
   checks.push('Dark & Light contrast >= 4.5:1, desktop 100dvh outer scroll locked at 1440x900 & 1280x720, 0px overflow across 7 viewports + 200% zoom');
 
   // Map 1: complete draft -> Lock draft -> Z3 modal -> Confirm & Activate Plan -> Step 3 Quick Map Log
-  await page.getByRole('button', { name: 'Fill legal fixture draft', exact: true }).click();
+  await playManualDraft(page);
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
   await expect(page.getByTestId('lock-confirm-modal')).toBeVisible();
@@ -271,7 +289,7 @@ try {
   await map2Roster.getByRole('button', { name: 'Confirm five for Map 2', exact: true }).click();
   await expect(map2Roster.getByTestId('map-lineup-2')).toContainText('TOP P01');
   await map2Roster.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('button', { name: 'Fill legal fixture draft', exact: true }).click();
+  await playManualDraft(page);
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
   await page.getByRole('button', { name: 'Review full plan first', exact: true }).click();
@@ -319,7 +337,7 @@ try {
   checks.push('Map 3 verified 20 Fearless exclusions, CARRY_CANARY_PR3 carryover, and TOP P01->P06 substitution preserving Map 1 & 2 history');
 
   // Complete Map 3 draft -> Lock -> Activate -> We Won (2-1 COMPLETE)
-  await page.getByRole('button', { name: 'Fill legal fixture draft', exact: true }).click();
+  await playManualDraft(page);
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm & Activate Plan', exact: true }).click();
@@ -339,7 +357,7 @@ try {
   const syncWsId = new URL(syncUrl).searchParams.get('workspace');
   assert.notEqual(syncWsId, bo3WorkspaceId);
 
-  await page.getByRole('button', { name: 'Fill legal fixture draft', exact: true }).click();
+  await playManualDraft(page);
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm & Activate Plan', exact: true }).click();

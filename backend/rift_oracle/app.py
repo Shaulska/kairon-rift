@@ -19,8 +19,10 @@ import psycopg
 from rift_contracts.models import DecisionContext, ModelResult
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
+from starlette.requests import ClientDisconnect
 from starlette.types import Message, Receive, Scope, Send
 
+from .series_backup import change_series, series_history
 from .adapters.grid.coaching import CoachingScenario
 from .adapters.grid.series_state import SeriesStateObserver
 from .adapters.riot_catalog import DEFAULT_CACHE
@@ -69,6 +71,7 @@ from .http_models import (
     DelayedSeriesView,
     DraftActionRequest,
     DraftLockRequest,
+    PracticePreview, PracticeCopyRequest,
     DraftRangeResponse,
     DualBriefExportResponse,
     FixtureMetadata,
@@ -89,6 +92,7 @@ from .http_models import (
     ScoutingTeamsResponse,
     WorkspaceCommand,
     WorkspaceSnapshot,
+    SeriesHistory,
     SendToWorkspaceResponse,
 )
 from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
@@ -797,6 +801,9 @@ def create_app(
         if request.method in ("POST", "PUT", "PATCH"):
             try:
                 raw = await request.body()
+            except ClientDisconnect:
+                # No complete command reached the router. Preserve cancellation in the hosted audit.
+                return _with_cors(Response(status_code=499), cors_origin)
             except DomainError as exc:
                 return _with_cors(error_response(exc.code, exc.message, exc.status), cors_origin)
             if request.headers.get("content-type", "").split(";", 1)[0].strip() != "application/json":
@@ -947,6 +954,22 @@ def create_app(
                 store.read_state(workspace_id, principal=principal)
             raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
 
+    @app.get("/v1/series-backups", response_model=SeriesHistory)
+    def backups(request: Request, offset: int = Query(default=0, ge=0, le=2_147_483_647)):
+        return series_history(store, authenticator.require_principal(request), offset)
+
+    @app.post("/v1/workspaces/{workspace_id}/clear", response_model=WorkspaceSnapshot, status_code=201)
+    def clear_series(workspace_id: str, body: WorkspaceCommand, request: Request):
+        principal = authenticator.require_principal(request)
+        _require_workspace_scope(workspace_id, body.workspace_id, principal)
+        return change_series(store, principal, body.model_dump(mode="json"), restore=False)
+
+    @app.post("/v1/workspaces/{workspace_id}/restore", response_model=WorkspaceSnapshot)
+    def restore_series(workspace_id: str, body: WorkspaceCommand, request: Request):
+        principal = authenticator.require_principal(request)
+        _require_workspace_scope(workspace_id, body.workspace_id, principal)
+        return change_series(store, principal, body.model_dump(mode="json"), restore=True)
+
     def _require_map_no(map_no: int) -> int:
         if map_no < 1:
             raise DomainError("INVALID_SCHEMA", "map_no must be a positive integer.", 422)
@@ -1057,6 +1080,21 @@ def create_app(
     def draft_action(draft_id: str, body: DraftActionRequest, request: Request):
         principal = authenticator.require_principal(request)
         return store.mutate("draft.action", draft_id, body.model_dump(mode="json"), principal=principal)
+
+    @app.post("/v1/drafts/{draft_id}/preview-practice", response_model=PracticePreview)
+    def preview_practice(draft_id: str, body: DraftLockRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        return store.preview_practice(draft_id, body.model_dump(mode="json"), principal=principal)
+
+    @app.post("/v1/drafts/{draft_id}/apply-practice", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
+    def apply_practice(draft_id: str, body: PracticeCopyRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        return store.copy_practice(draft_id, body.model_dump(mode="json"), principal=principal)
+
+    @app.post("/v1/drafts/{draft_id}/undo", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
+    def undo_draft_action(draft_id: str, body: DraftLockRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        return store.mutate("draft.undo", draft_id, body.model_dump(mode="json"), principal=principal)
 
     @app.post("/v1/drafts/{draft_id}/lock", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
     def lock_draft(draft_id: str, body: DraftLockRequest, request: Request):

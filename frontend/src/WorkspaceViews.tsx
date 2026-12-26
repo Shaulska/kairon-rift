@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { AuthStatusResponse, RoleTask } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 import { DraftWorkspace } from "./DraftWorkspace";
@@ -51,6 +51,7 @@ const LAZY_FALLBACK = (
 );
 
 export function WorkspaceViews({
+  intentDraft, setIntentDraft,
   state,
   view,
   onProposal,
@@ -72,6 +73,8 @@ export function WorkspaceViews({
   report,
   choose,
 }: {
+  intentDraft: Record<string,string>;
+  setIntentDraft: (fields: Record<string,string>) => void;
   state: WorkspaceSnapshot;
   view: View;
   onProposal: (state: WorkspaceSnapshot) => void;
@@ -117,6 +120,7 @@ export function WorkspaceViews({
   report: (error: unknown) => void;
   choose: () => void;
 }) {
+  const [taskNoteId, setTaskNoteId] = useState<string | null>(null);
   const allowed = new Set(auth?.allowed_operations ?? []);
   const canCreate = !auth || allowed.has("workspace.create");
   const canValidate = !auth || allowed.has("draft.validate");
@@ -214,7 +218,12 @@ export function WorkspaceViews({
                 <div className="kr-carried-chips" style={{ marginTop: "4px" }}>
                   {carriedNotes.map((note) => (
                     <span key={note.note_id} className="kr-carried-chip">
-                      Map {note.map_no}: {note.text}
+                      Map {note.map_no} · {note.text}
+                      {canEditTasks && state.plan && state.stage !== "REVIEW" && state.stage !== "COMPLETE" &&
+                        <button type="button" className="kr-create-task" disabled={disabled}
+                          onClick={() => { setTaskNoteId(note.note_id); setView("strategy"); }}>
+                          Create task
+                        </button>}
                     </span>
                   ))}
                 </div>
@@ -276,6 +285,13 @@ export function WorkspaceViews({
             canLockDraft={canLockDraft}
             nameFor={nameFor}
             championFor={championFor}
+            onApplySimulation={(preview_hash) => void command("Opening a practice copy",
+              `/v1/drafts/${encodeURIComponent(state.draft.draft_id)}/apply-practice`,
+              { preview_hash, expected_draft_version: state.draft.draft_version })}
+            onUndo={() => void command("Correcting the last turn",
+              `/v1/drafts/${encodeURIComponent(state.draft.draft_id)}/undo`,
+              { expected_draft_version: state.draft.draft_version })}
+            onScout={() => setView("scouting")}
             onFill={completeDraft}
             onAssess={() => setView("strategy")}
             onPick={(championId) => {
@@ -310,6 +326,11 @@ export function WorkspaceViews({
                 { operation: "ATTACH_SCOUTING", scouting_finding: finding },
               )
             }
+            onCompare={canAssess && state.stage === "DRAFT" && !state.draft.actions.length && !state.assessment
+              ? champion => {
+                setIntentDraft({...intentDraft, shortlist:champion});
+                setView("strategy");
+              } : undefined}
             onStrategy={() => setView("strategy")}
             onAuthError={report}
           />
@@ -319,6 +340,11 @@ export function WorkspaceViews({
       {view === "strategy" && (
         <div className="kr-plan-grid">
           <div className="kr-plan-col">
+            <button type="button" className="dw-control kr-task-shortcut" onClick={() => {
+              const target = document.getElementById("role-tasks");
+              target?.focus({preventScroll:true});
+              target?.scrollIntoView({block:"start"});
+            }}>Jump to role tasks · {state.plan?.role_tasks?.length ?? 0} saved ↓</button>
             {(state.plan || state.draft.actions.length > 0) &&
               !(state.assessment && state.stage === "DRAFT") && (
                 <StrategyPanel
@@ -396,7 +422,7 @@ export function WorkspaceViews({
                         </div>
                       </div>
                       <p className="body-muted">
-                        {item.team_name} · as of {item.as_of} · {item.summary}
+                        {item.team_name} · Through {item.cutoff.slice(0, 10)} UTC · {item.summary}
                       </p>
                     </li>
                   ))}
@@ -404,6 +430,7 @@ export function WorkspaceViews({
               </section>
             )}
             <PlanAssessment
+              intentDraft={intentDraft} setIntentDraft={setIntentDraft}
               key={state.draft.draft_id}
               state={state}
               disabled={disabled}
@@ -433,6 +460,8 @@ export function WorkspaceViews({
           <div className="kr-plan-col">
             <RoleTasksAndBriefPanel
               state={state}
+              initialNoteId={taskNoteId}
+              clearNote={() => setTaskNoteId(null)}
               disabled={disabled}
               canEditTasks={canEditTasks}
               isCoach={isCoach}

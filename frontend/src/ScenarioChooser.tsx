@@ -1,6 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useState, type FormEvent } from "react";
+import { ChampionPortrait, useCatalogPortraits } from "./Champion";
+import { useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type FormEvent } from "react";
 import type {
   AuthStatusResponse,
   EmailRegisterRequest,
@@ -13,6 +14,53 @@ import { ApiError, api, authApi, type DemoUnlockPayload } from "./api";
 import { Icon } from "./Icons";
 import { KaironIcon } from "./components/icons";
 import { Button } from "./WorkspaceUi";
+
+function PasswordField({ label, ...props }: ComponentPropsWithoutRef<"input"> & { label: string }) {
+  const id = useId();
+  const field = useRef<HTMLInputElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [length, setLength] = useState(0);
+  const shown = visible && !props.disabled;
+  const action = shown ? "Hide password" : "Show password";
+
+  useEffect(() => {
+    const form = field.current?.form;
+    const hide = () => setVisible(false);
+    const handleKey = (event: KeyboardEvent) => { if (event.key === "Escape") hide(); };
+    form?.addEventListener("submit", hide, true);
+    window.addEventListener("keydown", handleKey);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("blur", hide);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      form?.removeEventListener("submit", hide, true);
+      window.removeEventListener("keydown", handleKey);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("blur", hide);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, []);
+
+  return (
+    <div className="planning-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="kr-password-wrap">
+        <input {...props} ref={field} id={id} type={shown ? "text" : "password"}
+          autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          onInput={e => setLength(e.currentTarget.value.length)} />
+        <button type="button" title={action} aria-label={action} aria-controls={id}
+          disabled={props.disabled} onMouseDown={e => e.preventDefault()}
+          onClick={() => {
+            setLength(field.current?.value.length ?? 0);
+            setVisible(!shown);
+          }}>
+          <Icon name={shown ? "eye-off" : "eye"} size={20} />
+        </button>
+      </div>
+      {shown && <small className="kr-password-length">{length} {length === 1 ? "character" : "characters"}</small>}
+    </div>
+  );
+}
 
 export type SignIn =
   | string
@@ -165,20 +213,15 @@ export function DemoAccessGate({
               disabled={busy}
             />
           </label>
-          <label className="planning-field">
-            Password
-            <input
-              name="demo_password"
-              type="password"
-              autoComplete="current-password"
-              minLength={12}
-              maxLength={256}
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              disabled={busy}
-            />
-          </label>
+          <PasswordField label="Password" name="demo_password"
+            autoComplete="current-password"
+            minLength={12}
+            maxLength={256}
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            disabled={busy}
+          />
           <div className="recommendation-actions">
             <Button
               type="submit"
@@ -226,7 +269,7 @@ export function StaffSignIn({
               : "Recover and reset password"}
         </h2>
         <p className="body-muted">
-          Multi-tenant team deployment secured by HTTPS and strict HttpOnly cookies.
+          Prepare your next draft, review opponent picks and carry decisions between maps.
         </p>
         {requestedWorkspace && (
           <p className="microcopy">
@@ -294,18 +337,13 @@ export function StaffSignIn({
               Email
               <input name="email" type="email" autoComplete="email" maxLength={254} required disabled={busy} />
             </label>
-            <label className="planning-field">
-              Password
-              <input
-                name="password"
-                type="password"
-                minLength={12}
-                maxLength={128}
-                required
-                autoComplete="current-password"
-                disabled={busy}
-              />
-            </label>
+            <PasswordField label="Password" name="password"
+              minLength={12}
+              maxLength={128}
+              required
+              autoComplete="current-password"
+              disabled={busy}
+            />
             <Button type="submit" disabled={busy} icon="lock">
               {busy ? "Signing in…" : "Sign in"}
             </Button>
@@ -348,19 +386,14 @@ export function StaffSignIn({
               Display name (optional)
               <input name="display_name" maxLength={120} autoComplete="nickname" disabled={busy} />
             </label>
-            <label className="planning-field">
-              New password
-              <input
-                name="password"
-                type="password"
-                minLength={12}
-                maxLength={128}
-                required
-                autoComplete="new-password"
-                aria-describedby="hosted-accept-pw"
-                disabled={busy}
-              />
-            </label>
+            <PasswordField label="New password" name="password"
+              minLength={12}
+              maxLength={128}
+              required
+              autoComplete="new-password"
+              aria-describedby="hosted-accept-pw"
+              disabled={busy}
+            />
             <small id="hosted-accept-pw">Use 12–128 characters.</small>
             <Button type="submit" disabled={busy} icon="lock">
               {busy ? "Activating…" : "Accept invite & sign in"}
@@ -429,19 +462,14 @@ export function StaffSignIn({
                   disabled={busy}
                 />
               </label>
-              <label className="planning-field">
-                New password
-                <input
-                  name="password"
-                  type="password"
-                  minLength={12}
-                  maxLength={128}
-                  required
-                  autoComplete="new-password"
-                  aria-describedby="hosted-reset-pw"
-                  disabled={busy}
-                />
-              </label>
+              <PasswordField label="New password" name="password"
+                minLength={12}
+                maxLength={128}
+                required
+                autoComplete="new-password"
+                aria-describedby="hosted-reset-pw"
+                disabled={busy}
+              />
               <small id="hosted-reset-pw">Use 12–128 characters. Resetting ends all prior sessions.</small>
               <Button type="submit" disabled={busy} icon="lock">
                 {busy ? "Resetting…" : "Reset password & sign in"}
@@ -488,18 +516,13 @@ export function StaffSignIn({
             Email
             <input name="email" type="email" autoComplete="email" maxLength={254} required />
           </label>
-          <label className="planning-field">
-            Password
-            <input
-              name="password"
-              type="password"
-              minLength={12}
-              maxLength={128}
-              required
-              autoComplete={register ? "new-password" : "current-password"}
-              aria-describedby="password-length"
-            />
-          </label>
+          <PasswordField key={action} label="Password" name="password"
+            minLength={12}
+            maxLength={128}
+            required
+            autoComplete={register ? "new-password" : "current-password"}
+            aria-describedby="password-length"
+          />
           <small id="password-length">Use 12–128 characters.</small>
           <Button type="submit" disabled={busy}>
             {register ? "Create account" : "Sign in"}
@@ -588,14 +611,19 @@ export function Welcome({
   canCreate = true,
   onCreate,
   onCreateManual,
+  hosted,
+  canPractice,
   onReturn,
 }: {
   busy: boolean;
   canCreate?: boolean;
   onCreate: (fixtureId: string) => void;
-  onCreateManual?: (setup: ManualSeriesSetup) => void;
+  onCreateManual?: (setup: ManualSeriesSetup, practice?: boolean) => void;
+  hosted?: boolean;
+  canPractice?: boolean;
   onReturn?: () => void;
 }) {
+  const portraits = useCatalogPortraits(Boolean(canPractice && onCreateManual));
   const [fixtureId, setFixtureId] = useState("connected-two-map-v1");
   const [homeName, setHomeName] = useState("Pine");
   const [awayName, setAwayName] = useState("Ember");
@@ -709,6 +737,34 @@ export function Welcome({
 
   return (
     <>
+      {canPractice && onCreateManual && (
+        <section className="kr-opening" aria-label="Cloud9 practice">
+          <div>
+            <div className="kr-overline">Practice scenario · Fearless BO5 · Patch 26.17</div>
+            <h2>Cloud9 <span>vs</span> FlyQuest</h2>
+            <p>Cloud9 lost the opener. If Rumble goes, can you spend Jayce now and still cover top in Game 3?</p>
+            <div className="kr-actions">
+              {onReturn && <Button onClick={onReturn} disabled={busy}>Continue current series</Button>}
+              <Button variant={onReturn ? "secondary" : "primary"} disabled={busy || !canCreate}
+                onClick={() => onCreateManual({
+                  home_team_id: "team-cloud9", home_team_name: "Cloud9",
+                  away_team_id: "team-flyquest", away_team_name: "FlyQuest",
+                  staff_team_id: "team-cloud9", series_format: "BO5", patch_id: "26.17",
+                  ruleset_id: "fearless-bo5-v1",
+                }, true)}>Start Game 2 practice <Icon name="arrow" size={16} /></Button>
+            </div>
+            <small>Simulated opener and note · No plan activated · Register starters before the first Game 2 turn</small>
+          </div>
+          <div className="kr-scorecard">
+            <div className="kr-overline">Game 2 · FlyQuest first pick</div>
+            <div className="kr-scoreline">C9 <strong>0 <span>–</span> 1</strong> FLY</div>
+            <div>10 picks out <span> / </span> 10 bans back in</div>
+            <div className="kr-pair">{["Rumble", "Jayce"].map(name =>
+              <div key={name}><ChampionPortrait name={name} imagePath={portraits[name]} fallbackLabel="Portrait unavailable" compact />{name}</div>)}
+            </div>
+          </div>
+        </section>
+      )}
       <div className="kr-chooser-grid">
         <section className="panel" aria-label="Manual series setup">
           <div className="section-kicker">
@@ -748,15 +804,15 @@ export function Welcome({
                   type="text"
                   required
                   maxLength={64}
-                  value={homeArchiveTeam?.name ?? homeName}
-                  readOnly={Boolean(homeArchiveTeamId)}
+                  value={homeName}
+                  hidden={Boolean(homeArchiveTeamId)}
                   disabled={busy || !canCreate}
                   onChange={(e) => {
                     setHomeName(e.target.value);
                     setHomeArchiveTeamId("");
                   }}
                 />
-                {homeArchiveTeam && <small>Archive team ID retained: {homeArchiveTeam.team_id}</small>}
+                {homeArchiveTeam && <small>Linked to archive · Choose Custom to edit</small>}
               </label>
               <label className="planning-field">
                 Away team name
@@ -784,15 +840,15 @@ export function Welcome({
                   type="text"
                   required
                   maxLength={64}
-                  value={awayArchiveTeam?.name ?? awayName}
-                  readOnly={Boolean(awayArchiveTeamId)}
+                  value={awayName}
+                  hidden={Boolean(awayArchiveTeamId)}
                   disabled={busy || !canCreate}
                   onChange={(e) => {
                     setAwayName(e.target.value);
                     setAwayArchiveTeamId("");
                   }}
                 />
-                {awayArchiveTeam && <small>Archive team ID retained: {awayArchiveTeam.team_id}</small>}
+                {awayArchiveTeam && <small>Linked to archive · Choose Custom to edit</small>}
               </label>
             </div>
             {archiveTeamsLoaded && !archiveTeams && (
@@ -1064,13 +1120,11 @@ export function Welcome({
       <section className="panel prepare-observer">
         <Icon name="eye" size={24} />
         <div>
-          <h2>Local retrospective</h2>
-          <p>
-            Inspect an admitted map at its recorded cutoff. Available with the source-enabled server.
-          </p>
+          <h2>{hosted ? "Practice replay" : "Local retrospective"}</h2>
+          <p>{hosted ? "Step through a fictional archive at your own pace." : "A verified local sample requires a source-enabled server."}</p>
         </div>
-        <a className="button button-secondary" href="?workspace=retrospective">
-          Open observer <Icon name="arrow" size={16} />
+        <a className="button button-secondary" href={hosted ? "?workspace=timed-replay" : "?workspace=retrospective"}>
+          {hosted ? "Open practice replay" : "Open observer"} <Icon name="arrow" size={16} />
         </a>
       </section>
     </>

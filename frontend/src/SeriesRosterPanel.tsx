@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { RosterPlayer, WorkspaceSnapshot } from "../../contracts/generated/http";
+import { MANUAL_SIX_PLAYER_PRESET } from "./ScenarioChooser";
 import { Badge, Button } from "./WorkspaceUi";
 import "./series-roster.css";
 
@@ -10,10 +11,17 @@ type Save = (body: Record<string, unknown>) => void;
 
 function Register({ state, disabled, save }: { state: WorkspaceSnapshot; disabled: boolean; save: Save }) {
   const [rows, setRows] = useState<Row[]>(() => roles.map(role => ({ role, alias: "", pool: "" })));
+  const catalog = new Map(state.draft.pool.flatMap(c =>
+    [c.champion_id, c.name].map(name => [name.toLowerCase(), c.champion_id] as const)));
+  const parsePool = (value: string) => value.split(",").flatMap(part => {
+    const text = part.trim().toLowerCase();
+    const whole = catalog.get(text);
+    return whole ? [whole] : text.split(/\s+/).filter(Boolean).map(id => catalog.get(id) ?? id);
+  });
   const players = rows.map(row => ({
     role: row.role,
     player_id: row.alias.trim(),
-    champion_ids: row.pool.toUpperCase().split(/[,\s]+/).filter(Boolean),
+    champion_ids: parsePool(row.pool),
   }));
   const known = new Set(state.draft.pool.map(c => c.champion_id));
   const duplicate = new Set(players.map(p => p.player_id.toLowerCase()).filter(Boolean)).size <
@@ -24,6 +32,10 @@ function Register({ state, disabled, save }: { state: WorkspaceSnapshot; disable
   const update = (index: number, changes: Partial<Row>) =>
     setRows(rows.map((row, i) => i === index ? { ...row, ...changes } : row));
   function example() {
+    if (!state.synthetic) {
+      setRows(MANUAL_SIX_PLAYER_PRESET.map(p => ({role:p.role, alias:p.player_id, pool:p.champions})));
+      return;
+    }
     const pools = ["C07, C13", "C10, C16, C26", "C11, C21, C31", "C18, C28, C38", "C19, C29, C39"];
     setRows([...roles.map((role, i) => ({ role, alias: role + "_1", pool: pools[i] })),
       { role: "TOP", alias: "TOP_2", pool: "C07, C08, C23" }]);
@@ -33,7 +45,7 @@ function Register({ state, disabled, save }: { state: WorkspaceSnapshot; disable
     if (!disabled && !duplicate && !invalid && !incomplete)
       save({ players, starter_ids: players.slice(0, 5).map(p => p.player_id) });
   }}>
-    <p>Use fictional aliases, not personal details. Add one champion pool per player using comma-separated IDs
+    <p>Use fictional aliases, not personal details. Add one champion pool per player using comma-separated names or IDs
       ({state.draft.pool[0].champion_id}–{state.draft.pool.at(-1)?.champion_id}).
       The first five start. Registration freezes all players and pools for this series.</p>
     <fieldset disabled={disabled}>
@@ -50,7 +62,7 @@ function Register({ state, disabled, save }: { state: WorkspaceSnapshot; disable
             title="Use letters, digits, hyphens or underscores. Start with a letter or digit."
             value={row.alias} onChange={e => update(i, { alias: e.target.value })} /></label>
           <label>Champion pool<input aria-label={title + " champion pool"} required autoComplete="off"
-            maxLength={400} placeholder="C07, C13" value={row.pool} onChange={e => update(i, { pool: e.target.value })} /></label>
+            maxLength={400} placeholder={state.synthetic ? "C07, C13" : "Rumble, Jayce"} value={row.pool} onChange={e => update(i, { pool: e.target.value })} /></label>
           {i >= 5 && <Button variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
             Remove {title.toLowerCase()}
           </Button>}
@@ -80,7 +92,8 @@ export function SeriesRosterPanel({ state, disabled, canConfirm, save }: {
   const base = current ?? previous ?? roster?.lineups.at(-1);
   const [selection, setSelection] = useState<string[]>(() => roles.map(role =>
     roster?.players.find(p => p.role === role && base?.starter_ids.includes(p.player_id))?.player_id ?? ""));
-  if (!roster && (!editable || game !== 1)) return null;
+  const practiceStart = game === 2 && series.fixture_id === "practice-cloud9-g2";
+  if (!roster && (!editable || (game !== 1 && !practiceStart))) return null;
   const confirmed = current?.starter_ids;
   const changed = !confirmed || !selection.every(id => confirmed.includes(id));
   const priorPicks = new Set(series.completed_maps.filter(m => m.game_no < game)

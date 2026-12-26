@@ -240,7 +240,21 @@ button { scroll-margin-block: 84px; }
   background: var(--ro-selected); color: var(--ro-selection-text);
   border-color: var(--border-strong);
 }
-.auth-form input[type="password"] {
+.kr-password-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 46px; }
+.auth-form .kr-password-wrap input:is([type="text"],[type="password"]) {
+  min-width: 0; border-radius: var(--ro-radius-control) 0 0 var(--ro-radius-control);
+  font-variant-ligatures: none;
+}
+.kr-password-wrap button {
+  border: 1px solid var(--ro-control); border-left: 0; background: var(--ro-surface);
+  display: grid; place-items: center; color: var(--ro-text-muted); min-height: 44px;
+  border-radius: 0 var(--ro-radius-control) var(--ro-radius-control) 0;
+}
+.kr-password-wrap button:is(:hover,:focus-visible), .kr-password-wrap input[type="text"] + button {
+  color: var(--ro-interactive); background: var(--ro-selected);
+}
+.kr-password-length { font-weight: 500; color: var(--ro-text-muted); }
+.auth-form input[type="password"], .auth-form .kr-password-wrap input {
   min-height: 44px; padding: 8px 12px; border: 1px solid var(--ro-control);
   border-radius: var(--ro-radius-control); background: var(--ro-surface); color: var(--ro-text);
   width: 100%;

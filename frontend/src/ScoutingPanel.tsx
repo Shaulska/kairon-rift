@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { useWorkspaceShell } from "./WorkspaceShellContext";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type {
   AttachedScoutingFinding,
@@ -14,6 +15,7 @@ import type {
 import { api, ApiError, scrimsApi, soloqApi } from "./api";
 import { KaironIcon } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
+import { CoachEvidence } from "./CoachEvidence";
 import "./scouting.css";
 
 type DecisionEffect = AttachedScoutingFinding["decision_effect"];
@@ -282,6 +284,7 @@ export function ScoutingPanel({
   canAttachScouting = true,
   onAttach,
   onStrategy,
+  onCompare,
   onAuthError,
 }: {
   auth?: AuthStatusResponse | null;
@@ -290,8 +293,14 @@ export function ScoutingPanel({
   canAttachScouting?: boolean;
   onAttach: (finding: AttachedScoutingFinding) => void;
   onStrategy: () => void;
+  onCompare?: (champion: string) => void;
   onAuthError?: (error: unknown) => void;
 }) {
+  const { density } = useWorkspaceShell();
+  const coaching = density === "coach" && !state.synthetic;
+  const localTime = (value: string) => new Date(value).toLocaleString(undefined, {
+    dateStyle: "medium", timeStyle: "long",
+  });
   const [activeTab, setActiveTab] = useState<ScoutingTab>("overview");
   const [toBluePerspective, setToBluePerspective] = useState(true);
   const [jungleSliceSec, setJungleSliceSec] = useState(195);
@@ -527,6 +536,14 @@ export function ScoutingPanel({
     );
   }
 
+  if (coaching && teamsData.synthetic) {
+    return <section className="panel scouting-panel" aria-label="Opponent scouting">
+      <h2>No match archive connected</h2>
+      <p>There is no observed opponent history here. You can still compare legal picks and record staff observations in the match log.</p>
+      <button type="button" className="button button-secondary" onClick={onStrategy}>Open strategy plan</button>
+    </section>;
+  }
+
   const junglePhase = junglePhaseSummary(jungleSliceSec);
   const tabOptions = [
     ["overview", "Overview & Pools"],
@@ -541,7 +558,7 @@ export function ScoutingPanel({
       <div className="scouting-header">
         <div>
           <p className="section-kicker">
-            STAGE 2 · AS_KNOWN_THEN · {teamsData.embargo_hours}H RELEASE EMBARGO
+            Opponent history · {teamsData.embargo_hours}h release delay
           </p>
           <h2>Opponent preparation profile</h2>
           <p className="body-muted">
@@ -558,7 +575,7 @@ export function ScoutingPanel({
                 ? "LEAGUEPEDIA PUBLIC DRAFTS"
                 : "SYNTHETIC FIXTURE"}
           </span>
-          <span className="badge badge-muted">{teamsData.model_admission}</span>
+          <span className="badge badge-muted">{coaching ? "Observed patterns only" : teamsData.model_admission}</span>
           {profile?.exclusions.sparse_support && <span className="badge badge-warning">SPARSE SUPPORT</span>}
         </div>
       </div>
@@ -673,7 +690,7 @@ export function ScoutingPanel({
             <div className="scouting-caveat" role="status">
               <strong>Comparison only.</strong> Plan assumptions require the current series opponent (
               {opponentTeam?.name ?? "unknown"}), a matching evidence mode and active patch era, and evidence available by{" "}
-              {defaultAsOf}.
+              {coaching ? localTime(defaultAsOf) : defaultAsOf}.
             </div>
           )}
           {profile.regime.warnings.length > 0 && (
@@ -693,6 +710,11 @@ export function ScoutingPanel({
                 : "Choose an earlier From patch to inspect historical play."}
             </div>
           )}
+          {activeTab === "overview" && <CoachEvidence state={state} profile={profile} canAttach={canAttach}
+            key={[profile.team_id,profile.as_of,patch,fromPatch,state.series.game_no].join(":")}
+            onCompare={!comparisonOnly && !disabled && profile.team_id === teamId && profile.as_of === effectiveAsOf ? onCompare : undefined} />}
+          <details className="planning-details" open={!coaching}>
+            <summary>{profile.eligible_team_maps} maps · {profile.eligible_series_count} series · Released by {localTime(profile.effective_release_cutoff)} · Source and filters</summary>
           <div className="scouting-strip" aria-label="Point-in-time cohort summary">
             <span>Team: {profile.team_name}</span>
             <span>
@@ -719,6 +741,7 @@ export function ScoutingPanel({
             </p>
           )}
 
+          </details>
           {profile.exclusions.warnings.length > 0 && (
             <div className="scouting-caveat" role="status">
               {profile.exclusions.warnings.join(" · ")}
@@ -1023,7 +1046,7 @@ export function ScoutingPanel({
               </article>
               </>}
 
-              <article
+              <article id="link-finding" tabIndex={-1}
                 className="scouting-card scouting-card-wide"
                 aria-label="Attach dated scouting findings to plan assumptions"
               >

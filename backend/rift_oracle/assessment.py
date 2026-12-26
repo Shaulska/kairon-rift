@@ -59,7 +59,7 @@ def _scouting(state: dict, required: str) -> dict:
     }
 
 
-def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, evidence_ids: list[str]) -> dict:
+def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, evidence_ids: list[str], pools=None) -> dict:
     from . import domain
 
     rules = fixture.rules_for(state)
@@ -76,10 +76,19 @@ def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, e
     pick_turns = [i for i, step in enumerate(order) if step.team_id == team and step.kind == "PICK"]
     opponent_ban = next(i for i, step in enumerate(order) if step.team_id == opponent and step.kind == "BAN")
     pick_turn = pick_turns[0 if intent["pick_order"] == "FIRST" else 1]
+    simulated, assignments = {}, None
+    if fixture.is_manual(state):
+        from .draft_simulation import continuation
+        reserved = {pick_turn: key}
+        if substitute:
+            reserved[opponent_ban] = primary
+        simulated, assignments = continuation(trial, pools=pools, reserved=reserved, excluded=(primary, flexible))
     ordinary = iter(champion for champion in available if champion not in (primary, flexible))
     actions = []
     for index, step in enumerate(order):
-        if index == pick_turn:
+        if simulated:
+            champion = simulated[index]
+        elif index == pick_turn:
             champion = key
         elif substitute and index == opponent_ban:
             champion = primary
@@ -107,6 +116,7 @@ def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, e
     elif next_pool:
         assumption += f" Preserve {flexible} if a later map is reached."
     return {
+        **({"assignments": assignments} if assignments else {}),
         "branch_id": branch_id, "label": f"Use {key} if {primary} is banned" if substitute else f"Secure {primary}",
         "pick_id": key, "patch_effect": patch_effect, "actions": actions, "next_pool": next_pool,
         "assumption": assumption,
@@ -147,7 +157,7 @@ def scouting_plan_assumptions(state: dict) -> tuple[list[str], list[str]]:
     return assumptions, evidence_ids
 
 
-def _assessment(state: dict, intent: dict, author_kind: str) -> dict:
+def _assessment(state: dict, intent: dict, author_kind: str, pools=None) -> dict:
     from .domain import DomainError
 
     if fixture.is_manual(state):
@@ -194,9 +204,9 @@ def _assessment(state: dict, intent: dict, author_kind: str) -> dict:
         "ruleset_id": rules.ruleset_id, "patch_id": match_patch,
         "side": fixture.map_selection(state).side_for(fixture.staff_team(state)),
         "tendency": tendency, "patch": patch,
-        "branches": [_branch(state, intent, branch_id, patch, evidence_ids) for branch_id in ("primary", "substitute")],
+        "branches": [_branch(state, intent, branch_id, patch, evidence_ids, pools) for branch_id in ("primary", "substitute")],
         "limitations": [
-            "Both drafts simulate coach-authored choices and hold each opponent response fixed."
+            "Both drafts are hypothetical. Other roles use declared pools, matching patch history where available and illustrative fillers. Responses can change with role coverage."
             if fixture.is_manual(state)
             else "Both drafts simulate fictional choices and hold each opponent response fixed.",
             "Later pools assume the simulated picks become confirmed and another map is reached. Bans expire.",
@@ -211,7 +221,7 @@ def _assessment(state: dict, intent: dict, author_kind: str) -> dict:
     }).model_dump(mode="json")
 
 
-def assess(state: dict, target: str, body: dict) -> None:
+def assess(state: dict, target: str, body: dict, *, scouting=None) -> None:
     from . import domain
 
     domain.require_resource(state["workspace_id"], target)
@@ -235,10 +245,12 @@ def assess(state: dict, target: str, body: dict) -> None:
         if body.get("attached_scouting_findings"):
             _merge_scouting_findings(state, body["attached_scouting_findings"])
         intent = CoachIntent.model_validate(body["intent"]).model_dump()
-        state["assessment"] = _assessment(state, intent, "HUMAN")
+        from .draft_simulation import archive_pools
+        pools = archive_pools(state, scouting)
+        state["assessment"] = _assessment(state, intent, "HUMAN", pools)
         if "_playbook_review" in body:
             from .playbook_assessment import apply_review
-            apply_review(state, body["_playbook_review"])
+            apply_review(state, body["_playbook_review"], pools)
         carried = state.get("carried_adaptation")
         if carried and any(intent[key] != value for key, value in adaptation_intent(carried).items()):
             # A deliberate strategy edit supersedes the carried route, not the historical approval.
@@ -386,7 +398,12 @@ def prepare_revision(state: dict) -> dict | None:
     if primary not in next_pool:
         proposed["required_pick"] = flexible
     if flexible == proposed["required_pick"] or flexible not in next_pool:
-        proposed["flexible_pick"] = next(champion for champion in next_pool if champion != proposed["required_pick"])
+        candidates = [cid for cid in next_pool if cid != proposed["required_pick"]]
+        if fixture.is_manual(state):
+            from .draft_simulation import reserve_example
+            proposed["flexible_pick"] = reserve_example(candidates, selected_pick)
+        else:
+            proposed["flexible_pick"] = candidates[0]
     spent_action = next(action for action in state["draft"]["actions"]
                         if action["kind"] == "PICK" and action["champion_id"] == selected_pick)
     evidence = [spent_action["action_id"], assessment["ruleset_id"]]

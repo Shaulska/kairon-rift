@@ -1,4 +1,28 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { CatalogView } from "../../contracts/generated/http";
+
+export function useCatalogPortraits(enabled: boolean) {
+  const [images, setImages] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    fetch("/v1/catalog/champions", {
+      credentials: "same-origin", signal: controller.signal, cache: "force-cache", redirect: "error",
+    })
+      .then(res => res.ok ? res.json() as Promise<CatalogView> : null)
+      .then(data => {
+        if (controller.signal.aborted || !Array.isArray(data?.champions)) return;
+        const paths: Record<string, string> = {};
+        for (const item of data.champions) {
+          if (item.image_url) paths[item.id] = item.image_url;
+        }
+        setImages(paths);
+      })
+      .catch(() => { /* Portraits have a local monogram fallback. */ });
+    return () => controller.abort();
+  }, [enabled]);
+  return enabled ? images : {};
+}
 import "./champion.css";
 
 interface PortraitProps {

@@ -6,6 +6,7 @@ import type {
 } from "../../contracts/generated/http";
 import { api, ApiError, isWorkspaceError, requireCurrentContext } from "./api";
 import type { WorkspaceSnapshot } from "./types";
+import { useWorkspaceShell } from "./WorkspaceShellContext";
 import "./strategic-agent.css";
 
 type StageView = "draft" | "scouting" | "strategy" | "replay" | "review";
@@ -250,7 +251,7 @@ export default function StrategicAgentPanel({
 
   function handleChipClick(chip: QuestionChip) {
     setQuestion(chip.question);
-    const allyTeamId = state.series.teams[0]?.team_id ?? "team-aurora";
+    const allyTeamId = state.context.perspective.team_id ?? state.series.teams[0]?.team_id ?? "team-aurora";
     const perspective =
       activeView === "replay"
         ? perspectiveKind === "TEAM"
@@ -270,7 +271,7 @@ export default function StrategicAgentPanel({
     event.preventDefault();
     const trimmed = question.trim();
     if (!trimmed || loading) return;
-    const allyTeamId = state.series.teams[0]?.team_id ?? "team-aurora";
+    const allyTeamId = state.context.perspective.team_id ?? state.series.teams[0]?.team_id ?? "team-aurora";
     const perspective =
       activeView === "replay"
         ? perspectiveKind === "TEAM"
@@ -284,7 +285,30 @@ export default function StrategicAgentPanel({
     });
   }
 
-  const chips = chipsForView(activeView);
+  const { density, navigateView } = useWorkspaceShell();
+  const missingFinding = !isStaleAnswer && answer?.abstain_reason_codes?.includes("SCOUTING_DATA_UNAVAILABLE");
+  const [coverage, setCoverage] = useState<string | null>(null);
+  useEffect(() => {
+    setCoverage(null);
+    if (!missingFinding || state.synthetic) return;
+    const controller = new AbortController();
+    const enemy = state.series.teams.find(t => t.team_id !== state.context.perspective.team_id);
+    api.scoutingTeams(state.context.history_cutoff, controller.signal)
+      .then(data => {
+        const team = data.teams.find(t => t.team_id === enemy?.team_id);
+        if (!controller.signal.aborted && !data.synthetic && team) {
+          setCoverage(`${team.name} · ${team.map_count} archived maps before filters`);
+        }
+      })
+      .catch(() => { /* A missing coverage count must not hide the grounded answer. */ });
+    return () => controller.abort();
+  }, [missingFinding, state]);
+  const linked = !isStaleAnswer && answer?.intent === "SCOUTING"
+    ? state.attached_scouting_findings?.filter(item => answer.evidence_ids.includes(item.finding_id))
+    : [];
+  const chips = chipsForView(activeView).filter(chip =>
+    state.synthetic || !["river-window", "later-correction", "ward-placement"].includes(chip.id)
+  );
   const badge = answer ? statusBadge(answer.status) : null;
 
   return (
@@ -447,9 +471,30 @@ export default function StrategicAgentPanel({
 
               <p className="sa-question-echo">Question: “{answer.question}”</p>
               <p className="sa-summary" data-testid="agent-answer-summary">
-                {answer.summary}
+                {density === "analyst" || state.synthetic ? answer.summary : answer.summary
+                  .replace(/\s*\(MODEL_NOT_ADMITTED\)/g, "")
+                  .replace(/M01 map-win remains ABSTAIN\.?/g, "Win probability is unavailable.")
+                  .replace(/shadow M02_L2_cond/gi, "the experimental draft estimate")
+                  .replace(/M08 dynamic win is ABSTAIN \(M08_MODEL_NOT_ADMITTED\)/g, "Live win probability is unavailable")
+                  .replace(/M01 map-win probability is ABSTAIN/g, "Win probability is unavailable")
+                  .replace(/MODEL_NOT_ADMITTED_NEW_REGIME: shadow M02 scores and 5! flex priors are withheld\./g, "No verified draft estimate for this patch.")}
               </p>
 
+              {linked?.map(item => <p key={item.finding_id} className="kr-next-step">
+                <strong>{item.team_name} · n={item.denominator}</strong> · {item.summary}
+                <br />{item.target_assumption} · Through {item.cutoff.slice(0,10)} UTC
+              </p>)}
+              {missingFinding && <div className="kr-actions">
+                {coverage && <span>{coverage}</span>}
+                <button className="button button-secondary" onClick={() => {
+                  const findings = document.getElementById("link-finding");
+                  if (activeView !== "scouting") navigateView("scouting");
+                  else (findings ?? document.querySelector<HTMLSelectElement>('select[aria-label="Opponent"]'))?.focus();
+                }}>{activeView === "scouting" ? "Review opponent evidence" : "Open opponent scouting"}</button>
+              </div>}
+              {density === "coach" && !isStaleAnswer && <p className="kr-next-step">{answer.sections.available_option}</p>}
+              <details open={density === "analyst" || state.synthetic}>
+              <summary>Decision, alternatives and limits</summary>
               <div className="sa-sections-grid">
                 <div className="sa-section-box">
                   <h3>What changed</h3>
@@ -477,6 +522,7 @@ export default function StrategicAgentPanel({
                 </div>
               </div>
 
+              </details>
               <div className="sa-authority-bar" data-testid="agent-authority-notice">
                 <span>Read-only guidance — only a Coach can activate plan changes</span>
                 <span>{answer.citations.length} cited record(s)</span>

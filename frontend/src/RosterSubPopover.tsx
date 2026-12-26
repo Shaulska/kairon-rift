@@ -43,6 +43,8 @@ export function RosterSubPopover({
   const editable =
     canManageLineup && state.stage === "DRAFT" && !draft.locked && !disabled;
 
+  const canRegister = editable && draft.actions.length === 0 &&
+    (mapNo === 1 || (mapNo === 2 && series.fixture_id === "practice-cloud9-g2"));
   const currentMapLineup = roster?.lineups.find((l) => l.game_no === mapNo);
   const baseLineup = currentMapLineup ?? roster?.lineups.at(-1);
 
@@ -116,7 +118,7 @@ export function RosterSubPopover({
   }
 
   async function registerPreset() {
-    if (!editable || roster || mapNo !== 1) return;
+    if (!canRegister || roster) return;
     const known = new Set(draft.pool.map((c) => c.champion_id));
     const poolIds = draft.pool.map((c) => c.champion_id);
     const toNonEmpty = (ids: string[], fallback: string[]): RosterPlayer["champion_ids"] => {
@@ -145,7 +147,7 @@ export function RosterSubPopover({
             { player_id: "SUPPORT_1", role: "SUPPORT", champion_ids: toNonEmpty(["C19", "C29", "C39"].filter((id) => known.has(id)), poolIds.slice(8, 10)) },
             { player_id: "TOP_2", role: "TOP", champion_ids: toNonEmpty(["C07", "C08", "C23"].filter((id) => known.has(id)), poolIds.slice(10, 12)) },
           ];
-    await onPatchLineup(1, {
+    await onPatchLineup(mapNo, {
       players,
       starter_ids: players.slice(0, 5).map((p) => p.player_id),
     });
@@ -172,13 +174,13 @@ export function RosterSubPopover({
         <>
           <p className="body-muted">
             No series roster is registered yet.
-            {mapNo === 1 && editable
-              ? " Load the 6-player roster preset to enable Map 1–5 substitutions."
-              : " Roster registration is only available before Map 1 draft lock."}
+            {canRegister
+              ? " Use the fictional preset or enter your own pools in Team lineup before the first turn."
+              : " Register before the first turn of a new series or Game 2 practice."}
           </p>
-          {mapNo === 1 && editable && (
+          {canRegister && (
             <Button variant="secondary" onClick={() => void registerPreset()}>
-              Register 6-player preset for Map 1
+              Register 6-player preset for Map {mapNo}
             </Button>
           )}
           {!canManageLineup && (

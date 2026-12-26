@@ -244,9 +244,11 @@ try {
   await matchups.locator('.matchups-forge-btn').first().click();
 
   await expect(forge).toBeVisible();
-  await expect(forge.getByTestId('forge-handoff-banner')).toBeVisible();
-  await expect(forge.getByRole('button', { name: 'Remove C4', exact: true })).toBeVisible();
-  await expect(forge.getByRole('button', { name: 'Remove C5', exact: true })).toBeVisible();
+  // C4/C5 are historical KB IDs, distinct from synthetic series IDs C04/C05.
+  await expect(forge.getByTestId('forge-blocked')).toContainText('C4 (outside this series pool)');
+  await expect(forge.getByTestId('forge-blocked')).toContainText('C5 (outside this series pool)');
+  await expect(forge.getByRole('button', { name: 'Remove C4', exact: true })).toHaveCount(0);
+  await expect(forge.getByRole('button', { name: 'Remove C5', exact: true })).toHaveCount(0);
   checks.push('Matchups 1v1 & 2v2 explorer, inline row expansion, SoloQ separation & Test in Draft Forge handoff');
 
   // =========================================================================

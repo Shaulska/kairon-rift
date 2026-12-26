@@ -38,7 +38,6 @@ export function ThemeToggle() {
   return (
     <button type="button" className="theme-toggle" aria-label="Dark theme" aria-pressed={dark} onClick={toggle}>
       <Icon name={dark ? "moon" : "sun"} size={16} />
-      {dark ? "Dark" : "Light"}
     </button>
   );
 }

@@ -1134,3 +1134,51 @@ def test_wf119_f7_stop_prefix_punctuation_dedup_in_brief_exports(client):
             assert "Stop give dragon" in content
             assert "Stop giving dragon" in content
             assert "Stop. Concede mid prio" in content
+
+
+def test_cloud9_practice_and_audited_undo(client):
+    setup = {
+        "home_team_id": "team-cloud9", "home_team_name": "Cloud9",
+        "away_team_id": "team-flyquest", "away_team_name": "FlyQuest",
+        "series_format": "BO5", "ruleset_id": "fearless-bo5-v1",
+        "patch_id": "26.17", "staff_team_id": "team-cloud9",
+    }
+    request = {"origin": "MANUAL", "schema_version": "1.0", "idempotency_key": uuid4().hex,
+               "manual_setup": setup, "fixture_id": "practice-cloud9-g2"}
+    result = client.post("/v1/workspaces", json=request)
+    assert result.status_code == 201, result.text
+    state = result.json()
+    assert client.post("/v1/workspaces", json=request).json() == state
+    assert state["series"]["game_no"] == 2
+    assert state["series"]["teams"][1]["score"] == 1
+    assert state["carried_notes"][0]["game_ms"] == 320_000
+    assert state["plan"]["lifecycle"] == "PROPOSED"
+    assert sum(not c["available"] for c in state["draft"]["pool"]) == 10
+    root = f"/v1/drafts/{state['draft']['draft_id']}"
+    def undo(s):
+        return client.post(root + "/undo", json=command(s, expected_draft_version=s["draft"]["draft_version"]))
+    assert undo(state).status_code >= 400
+    action = {**state["draft"]["next_action"], "champion_id": "Rumble"}
+    first = client.post(root + "/actions", json=command(state, expected_draft_version=0, action=action)).json()
+    assert undo(state).status_code == 409
+    corrected = undo(first).json()
+    assert corrected["draft"]["actions"] == []
+    assert corrected["draft"]["draft_version"] == 2
+    assert corrected["draft"]["pool"] == state["draft"]["pool"]
+    request = command(corrected, expected_draft_version=2)
+    preview = client.post(root + "/preview-practice", json=request)
+    assert preview.status_code == 200, preview.text
+    assert not client.get(f"/v1/workspaces/{state['workspace_id']}/snapshot").json()["draft"]["actions"]
+    filled = client.post(root + "/apply-practice", json=request).json()
+    assert filled["draft"]["actions"] == preview.json()["actions"]
+    assert filled["workspace_id"] != corrected["workspace_id"]
+    assert filled["series"]["practice_source_id"] == corrected["workspace_id"]
+    assert filled["plan"] is None and not filled["briefs"]
+    assert filled["carried_notes"] == corrected["carried_notes"]
+    assert client.post(root + "/apply-practice", json=request).json() == filled
+    assert client.get(f"/v1/workspaces/{state['workspace_id']}/snapshot").json() == corrected
+    assert client.post(root + "/apply-practice", json=command(first, expected_draft_version=1)).status_code == 409
+    assert len(filled["draft"]["actions"]) == 20
+    root = f"/v1/drafts/{filled['draft']['draft_id']}"
+    locked = _lock(client, filled)
+    assert undo(locked).status_code >= 400

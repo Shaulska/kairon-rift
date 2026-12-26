@@ -2,6 +2,40 @@
 
 This document describes the bounded first implementation. It includes the original fictional two-map fixture and additional BO3/BO5 rehearsals under versioned custom global Fearless rules. It does not establish official tournament legality, real match knowledge, or a validated model.
 
+## Series backups
+
+A coach with both `draft.lock` and `workspace.create` can use these routes within the owning team. POST bodies use `WorkspaceCommand` with the workspace ID, expected state version, context reference and a fresh idempotency key. Reuse the same body for a retry after a lost response.
+
+| Method and path | Effect |
+| --- | --- |
+| POST `/v1/workspaces/{workspace_id}/clear` | Returns 201 and the new workspace snapshot. Locks the saved original against edits, creates an empty series, and records both changes in one transaction. |
+| GET `/v1/series-backups?offset=0` | Lists up to 20 team entries plus `has_more`. Each entry identifies a frozen backup, a new series, or a restored original. |
+| POST `/v1/workspaces/{workspace_id}/restore` | With the frozen workspace's current version, returns 200 and the editable original. The newer workspace remains separate. |
+
+A frozen snapshot contains `series.backup.saved_at` and `successor_id`. An unlocked original adds `restored_at`. A successor points back through `series.reset_from`. A stale version, a stale reference, a write against a frozen series or restoration of a live series returns 409 with a fresh command key. Reload the current snapshot before deciding whether to retry.
+
+A manual reset preserves teams, staff side, rules, format, patch, Game 1 side selection and champion catalog. The new draft starts at 0–0 without prior picks, bans or Fearless exclusions. Rosters, completed maps, approvals, tasks, notes and issued briefs stay with the original. Clearing does not revoke a brief. A restored original becomes editable, and a subsequent clear protects its latest saved position. The team history uses the same PostgreSQL database and cannot recover unsaved local input or replace disaster recovery.
+
+## Manual practice and correction
+
+An opt-in POST `/v1/workspaces` with `origin=MANUAL`, `fixture_id=practice-cloud9-g2` and the Cloud9/FlyQuest BO5 setup runs a scripted opening draft, staff note and game result. It requires create and draft-lock permissions. The second map remains uncommitted. Its result is unknown. In this scenario only, an initial roster may also be registered before the first action of Game 2. This leaves the opening game unchanged.
+
+The following POST routes use the existing `DraftLockRequest` envelope with workspace and draft versions, context reference and idempotency key. All require coach draft authority and workspace access.
+
+| Route under /v1/drafts/{draft_id} | Result |
+| --- | --- |
+| preview-practice | Computes a deterministic legal continuation of the unfinished manual draft in memory. Returns a PracticePreview extending DraftView with per-team role assignments and a preview_hash. No command or new workspace is persisted. |
+| apply-practice | Also requires creation authority. PracticeCopyRequest adds an optional preview_hash. The browser sends it. A mismatch returns 409 STALE_CONTEXT. Revalidates under the source row lock and creates a separate workspace owned by the same team. Returns a WorkspaceSnapshot with series.practice_source_id. A retry with the same key returns the original creation receipt. Source versions and actions stay unchanged. |
+| undo | Removes the last action of an unlocked manual draft and increments both versions. Previous ledger snapshots remain intact. |
+
+Role assignment matches five distinct picks per team. Earlier picks, the current prefix, submitted roles and exclusions constrain the allocation. Confirmed staff player pools have precedence. Only eligible Leaguepedia role observations for the exact team, patch and cutoff can contribute counts. Counts are historical team role picks among resolved observations. Example roles are editable assumptions. UNVERIFIED slots remain open for coaching purposes and carry a placeholder only to compute a complete legal projection. The simulation allocates the staff side first, then the opponent. Bans use remaining observed team bans and rotating role examples. An available practice reserve is illustrative and requires review.
+
+Draft Forge checks ally and manual opponent slots against the current server pool when a workspace is bound through either the pool or scouting frame. A spent, already picked, banned or out-of-pool slot returns 422 INVALID_SCHEMA. The historical matchup view remains accessible without adding any unavailable slot to the active tree.
+
+The detached draft keeps the position, roster, map history and notes. Plans, approval history, linked assumptions and publication state remain in the source. Practice does not imply legal tournament conditions, viable roles or a validated win forecast.
+
+For a released Leaguepedia cohort, game-number summaries may include `opening_access` and `recall`. Opening access checks bans and earlier opposing picks before the team's first pick under an assumed global prior-pick lockout. Missing or conflicting histories are unknown. Recall compares the latest eligible complete draft with frequent picks from strictly earlier releases in other series. The full profile still includes the latest draft. No calibrated performance or historical service availability is claimed.
+
 The optional observer session has its own typed routes, admission gate and file-order cutoffs. [Local retrospective API](SOURCE_BACKED_COACHING.md)
 
 ## Local transport

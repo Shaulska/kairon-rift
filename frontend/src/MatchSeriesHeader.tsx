@@ -37,6 +37,7 @@ export function MatchSeriesHeader({
     return false;
   };
 
+  const confirmed = state.roster?.lineups.some(l => l.game_no === state.series.game_no);
   const teamA = state.series.teams[0];
   const teamB = state.series.teams[1];
   const noRemainingMaps =
@@ -47,6 +48,9 @@ export function MatchSeriesHeader({
     <div className="kr-series-header" role="region" aria-label="Match series navigation">
       <div className="kr-map-strip">
         <div className="kr-map-strip-matchup matchup">
+          {state.series.practice_source_id
+            ? <a className="kr-overline" href={`?workspace=${encodeURIComponent(state.series.practice_source_id)}`}>Practice copy · Return to original</a>
+            : state.series.fixture_id === "practice-cloud9-g2" && <span className="kr-overline">Practice</span>}
           <span className="team-name">{teamA?.name ?? "Team A"}</span>
           <div className="series-score" aria-label="Series score">
             <strong>{teamA?.score ?? 0}</strong>
@@ -88,12 +92,13 @@ export function MatchSeriesHeader({
               <button
                 type="button"
                 className={`kr-bar-pill ${rosterOpen ? "is-active" : ""}`}
+                aria-label="Roster / Sub"
                 aria-expanded={Boolean(rosterOpen)}
                 aria-haspopup="dialog"
                 onClick={onToggleRoster}
               >
                 <KaironIcon name="coach-override" size={14} />
-                <span>Roster / Sub</span>
+                <span>{state.synthetic ? "Roster / Sub" : confirmed ? "Starting five ✓" : "No starters · Practice"}</span>
               </button>
               {rosterPopover}
             </div>

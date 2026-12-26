@@ -82,7 +82,26 @@ class RolePoolSummary(Contract):
     top_bans_against: list[ChampionFrequency]
 
 
+class OpeningAccess(Contract):
+    champion_name: str
+    picked_when_open: NonNegativeInt
+    open_maps: NonNegativeInt
+    prior_pick: NonNegativeInt
+    banned: NonNegativeInt
+    taken: NonNegativeInt
+    unknown: NonNegativeInt
+
+
+class DraftRecall(Contract):
+    released_at: Timestamp
+    earlier_maps: PositiveInt
+    frequent_picks: list[str]
+    actual_picks: list[str]
+
+
 class SeriesGameDraftSummary(Contract):
+    opening_access: list[OpeningAccess] = Field(default_factory=list)
+    recall: DraftRecall | None = None
     game_number: PositiveInt
     maps: NonNegativeInt
     series: NonNegativeInt

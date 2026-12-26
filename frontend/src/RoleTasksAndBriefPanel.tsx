@@ -1,7 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState, type FormEvent } from "react";
-import type { RoleTask } from "../../contracts/generated/http";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { MapNote, RoleTask } from "../../contracts/generated/http";
 import { KaironIcon, type KaironIconName } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge, Button } from "./WorkspaceUi";
@@ -17,7 +17,16 @@ const ROLE_ICON: Record<Role, KaironIconName> = {
   SUPPORT: "role-support",
 };
 
+function notePhase(note: MapNote) {
+  if (note.game_ms == null) return `Map ${note.map_no} review`;
+  const time = [Math.floor(note.game_ms / 60000), Math.floor(note.game_ms / 1000) % 60]
+    .map(value => String(value).padStart(2, "0")).join(":");
+  return `Map ${note.map_no} review · ${time}`;
+}
+
 export function RoleTasksAndBriefPanel({
+  initialNoteId,
+  clearNote,
   state,
   disabled,
   canEditTasks,
@@ -27,6 +36,8 @@ export function RoleTasksAndBriefPanel({
   onRevokeBrief,
   onOpenBriefModal,
 }: {
+  initialNoteId: string | null;
+  clearNote: () => void;
   state: WorkspaceSnapshot;
   disabled: boolean;
   canEditTasks: boolean;
@@ -48,8 +59,16 @@ export function RoleTasksAndBriefPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingWasPlayerVisible, setEditingWasPlayerVisible] = useState(false);
   const [role, setRole] = useState<Role>("TOP");
-  const [phase, setPhase] = useState("05:00-06:00 · First Grubs");
-  const [trigger, setTrigger] = useState("");
+  const initialNote = state.carried_notes?.find(note => note.note_id === initialNoteId);
+  const [phase, setPhase] = useState(() => initialNote ? notePhase(initialNote) : "05:00-06:00 · First Grubs");
+  const [trigger, setTrigger] = useState(() => initialNote?.text.slice(0, 240) ?? "");
+  const [truncated, setTruncated] = useState(() => (initialNote?.text.length ?? 0) > 240);
+  const roleSelect = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (!initialNoteId) return;
+    roleSelect.current?.focus();
+    clearNote();
+  }, [initialNoteId, clearNote]);
   const [fallback, setFallback] = useState("");
   const [shareWithPlayers, setShareWithPlayers] = useState(false);
 
@@ -70,6 +89,7 @@ export function RoleTasksAndBriefPanel({
     setEditingWasPlayerVisible(false);
     setRole("TOP");
     setPhase("05:00-06:00 · First Grubs");
+    setTruncated(false);
     setTrigger("");
     setFallback("");
     setShareWithPlayers(false);
@@ -105,7 +125,7 @@ export function RoleTasksAndBriefPanel({
   }
 
   return (
-    <section className="panel" aria-label="Role tasks and dual brief">
+    <section id="role-tasks" tabIndex={-1} className="panel" aria-label="Role tasks and dual brief">
       <div className="panel-heading">
         <div>
           <p className="section-kicker">MAP {state.series.game_no} · EXECUTION TASKS</p>
@@ -214,10 +234,22 @@ export function RoleTasksAndBriefPanel({
           {canEditTasks && stageEditable && (
             <form className="kr-task-form" onSubmit={(e) => void submitTask(e)}>
               <h3>{editingId ? "Edit role task" : "Add role task"}</h3>
+              {!editingId && state.carried_notes?.map(note => (
+                <button key={note.note_id} type="button" className="button button-secondary"
+                  disabled={!formAllowed || Boolean(trigger || fallback)}
+                  onClick={() => {
+                    setPhase(notePhase(note));
+                    setTrigger(note.text.slice(0, 240));
+                    setTruncated(note.text.length > 240);
+                    roleSelect.current?.focus();
+                    setShareWithPlayers(false);
+                  }}>Use Map {note.map_no} note · {note.text.slice(0,60)}{note.text.length > 60 && "…"}</button>
+              ))}
               <div className="kr-form-row">
                 <label className="planning-field">
                   Role
                   <select
+                    ref={roleSelect}
                     aria-label="Task role"
                     value={role}
                     disabled={!formAllowed}
@@ -243,6 +275,7 @@ export function RoleTasksAndBriefPanel({
                   />
                 </label>
               </div>
+              {truncated && <p role="status">Only the first 240 characters were copied. Check the trigger before saving.</p>}
               <label className="planning-field">
                 Trigger
                 <input

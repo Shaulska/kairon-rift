@@ -65,6 +65,19 @@ export function WorkspaceTopbar({
 }) {
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const profile = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function closeOutside(event: Event) {
+      const menu = profile.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, []);
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionsBusy, setSessionsBusy] = useState(false);
@@ -291,7 +304,19 @@ export function WorkspaceTopbar({
 
         {isSharedMode && auth?.authenticated && auth.principal && (
           <>
-            <span className="staff-pill" data-testid="staff-identity">
+            <details ref={profile} className="kr-profile" onKeyDown={event => {
+              if (event.key === "Escape" && event.currentTarget.open) {
+                event.stopPropagation();
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }
+            }}>
+              <summary className="kr-bar-pill" data-testid="staff-identity">
+                {auth.principal.display_name} ▾
+                <span className="sr-only">{auth.principal.role ?? "ADMIN"} · {auth.principal.team_id ?? "Personal only"}</span>
+              </summary>
+              <div className="kr-profile-menu">
+            <span className="staff-pill">
               <strong>{auth.principal.display_name}</strong>
               <span>{auth.principal.role ?? "ADMIN"}</span>
               <span>{auth.principal.team_id ?? "Personal only"}</span>
@@ -390,6 +415,8 @@ export function WorkspaceTopbar({
             >
               Sign out
             </button>
+              </div>
+            </details>
           </>
         )}
 

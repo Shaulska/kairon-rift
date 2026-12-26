@@ -11,7 +11,7 @@ from rift_contracts.models import (
     RoleTaskAudience, SeriesOrigin, Timestamp, TimingWindow, sanitize_stop_prefix,
 )
 
-from .assessment_models import AssessmentOperation, AssessmentView, RevisionComparison
+from .assessment_models import AssessmentOperation, AssessmentView, PracticeSlot, RevisionComparison
 from .draft_forge_models import (
     DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
     RosterComfortOverrides, RosterComfortOverrideView,
@@ -309,7 +309,32 @@ class CompletedMapView(Contract):
     corrections: list[ResultCorrection] = Field(default_factory=list)
 
 
+class SeriesBackup(Contract):
+    saved_at: Timestamp
+    successor_id: Identifier
+    restored_at: Timestamp | None = None
+
+
+class SeriesHistoryItem(Contract):
+    workspace_id: Identifier
+    label: str
+    score: str
+    game_no: PositiveInt
+    patch_id: str | None
+    stage: str
+    saved_at: Timestamp
+    status: Literal["BACKUP", "ACTIVE", "RESTORED"]
+
+
+class SeriesHistory(Contract):
+    entries: list[SeriesHistoryItem]
+    has_more: bool
+
+
 class SeriesView(Contract):
+    backup: SeriesBackup | None = None
+    reset_from: Identifier | None = None
+    practice_source_id: Identifier | None = None
     origin: SeriesOrigin = "SYNTHETIC"
     fixture_id: Identifier = "connected-two-map-v1"
     max_games: PositiveInt = 3
@@ -358,6 +383,15 @@ class DraftView(Contract):
     pool: list[ChampionView]
     picks: dict[str, list[str]]
     bans: list[str]
+
+
+class PracticePreview(DraftView):
+    assignments: dict[str, list[PracticeSlot]]
+    preview_hash: str
+
+
+class PracticeCopyRequest(DraftLockRequest):
+    preview_hash: str | None = Field(default=None, pattern=r"^sha256:[0-9a-f]{64}$")
 
 
 class PlanView(PlanRevision):
@@ -687,11 +721,11 @@ class SendToWorkspaceResponse(Contract):
 
 HTTP_CONTRACTS = {model.__name__: model for model in (
     ManualSeriesSetup, CreateWorkspaceRequest, WorkspaceCommand, ConfirmLineupRequest, PatchMapLineupRequest,
-    NextMapRequest, AssessPlanRequest, ReviewAdaptRequest, DraftActionRequest, DraftLockRequest,
+    NextMapRequest, AssessPlanRequest, ReviewAdaptRequest, DraftActionRequest, DraftLockRequest, PracticeCopyRequest, PracticePreview,
     MapNote, MapNoteRequest, RoleTask, RoleTaskRequest, ResultCorrection, RecordMapResultRequest,
     BriefSnapshot, IssueBriefRequest, RevokeBriefRequest, DualBriefExportResponse,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
-    WorkspaceSnapshot, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
+    WorkspaceSnapshot, SeriesHistory, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,
     AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
     PlanMonitorResponse, MonitorWindowDetailResponse, ReviewAdaptationView,

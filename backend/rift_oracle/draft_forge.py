@@ -224,6 +224,11 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
     workspace_id = frame.workspace_id or body.pool_workspace_id
     state = comfort.store.read_state(workspace_id, principal=actor) if workspace_id else None
     threats = {s.champion_id: s.role for s in frame.slots}
+    if state is not None:
+        available = {row["champion_id"] for row in domain.pool(state) if row["available"]}
+        if (set(allies) | set(threats)) - available:
+            raise domain.DomainError("INVALID_SCHEMA", "Choose available champions for both sides of this map.",
+                                     recovery_hint="Check earlier Fearless picks, current bans and picks, then replace the slot.")
     excluded = set(body.unavailable_champions) | set(frame.preparation_exclusions) | set(threats)
     shadow, scouting_picks = None, []
     if frame.workspace_id:

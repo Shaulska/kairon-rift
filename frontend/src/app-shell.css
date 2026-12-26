@@ -337,9 +337,17 @@
 }
 
 .kr-global-bar .theme-toggle {
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: 12px;
+  width: 34px;
+  min-height: 34px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .kr-global-bar .theme-toggle {
+    width: 44px;
+    min-height: 44px;
+  }
 }
 
 .kr-kbd-trigger kbd {

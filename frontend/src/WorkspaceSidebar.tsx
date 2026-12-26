@@ -45,6 +45,8 @@ export function WorkspaceSidebar({
   isSharedMode,
   needsSignIn,
   canCreate,
+  manageSeries,
+  clearDisabled,
   onToggleCollapse,
   navigateContour,
   navigateView,
@@ -59,6 +61,8 @@ export function WorkspaceSidebar({
   isSharedMode: boolean;
   needsSignIn: boolean;
   canCreate: boolean;
+  manageSeries?: (mode: "clear" | "history") => void;
+  clearDisabled: boolean;
   onToggleCollapse: () => void;
   navigateContour: (contour: Contour) => void;
   navigateView: (view: View) => void;
@@ -190,6 +194,20 @@ export function WorkspaceSidebar({
             <span className={collapsed ? "sr-only" : "kr-nav-label"}>New / Switch series</span>
           </button>
         )}
+        {manageSeries && <>
+          <button type="button" className="nav-item kr-switch-series-btn kr-series-action"
+            title="Series backups" aria-label="Series backups" disabled={busy}
+            onClick={() => go(() => manageSeries("history"))}>
+            <Icon name="shield" size={18} />
+            <span className={collapsed ? "sr-only" : "kr-nav-label"}>Series backups</span>
+          </button>
+          {state && <button type="button" className="nav-item kr-switch-series-btn kr-series-action"
+            title="Back up this series and restart at Game 1" aria-label="Clear series"
+            disabled={busy || offline || clearDisabled} onClick={() => go(() => manageSeries("clear"))}>
+            <Icon name="rewind" size={18} />
+            <span className={collapsed ? "sr-only" : "kr-nav-label"}>Clear series</span>
+          </button>}
+        </>}
       </nav>
 
       {!collapsed && (

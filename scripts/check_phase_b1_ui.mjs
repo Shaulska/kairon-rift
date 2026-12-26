@@ -95,7 +95,8 @@ async function exercise(accounts) {
       await button('Playbook').click();
       await expect(button('New blueprint')).toBeEnabled();
       await expect(page.getByTestId('staff-identity')).toContainText('Personal only');
-      await button('Sign out').click();
+      await page.getByTestId('staff-identity').click();
+      await button("Sign out").click();
       await login('analyst');
     }
     await button('Create synthetic series').click();
@@ -132,7 +133,8 @@ async function exercise(accounts) {
       await page.evaluate(() => { document.body.style.zoom = '200%'; });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await page.evaluate(() => { document.body.style.zoom = ''; });
-      await button('Sign out').click();
+      await page.getByTestId('staff-identity').click();
+      await button("Sign out").click();
       await login('coach');
       await expect(page.getByRole('heading', { name:'Draft workspace', exact:true })).toBeVisible();
       await button('Draft & Playbooks').click();
@@ -165,6 +167,7 @@ async function exercise(accounts) {
     if (accounts) await visual(page, 'archived');
     await expect(button('Edit')).toHaveCount(0);
     if (accounts) {
+      await page.getByTestId('staff-identity').click();
       await page.getByLabel('Active team').selectOption('beta');
       await expect(page.getByTestId('staff-identity')).toContainText('beta');
       await expect(page).toHaveURL(base+'/');

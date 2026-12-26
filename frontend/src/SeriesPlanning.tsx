@@ -19,16 +19,17 @@ export function SeriesPlanning({ state, championFor, nameFor }: {
       <p className="section-kicker">Hypothetical · Best of {projection.max_games} · First to {projection.wins_required}</p>
       <h2>Reserve a later-map fallback</h2>
       <p>From map {projection.start_game_no} at {score(projection.confirmed_score)}, compare when each route uses {championFor(projection.fallback_pick_id)}.</p>
-      <p className="body-muted">Scores follow {projection.team_ids.map(nameFor).join(" / ")}. Each path assumes its own results and picks. Role feasibility is unknown.</p>
+      <p className="body-muted">Compare reserve availability if each game is reached. Results are illustrative. Role feasibility is unknown.</p>
       <div className="plan-columns">{projection.branches.map(branch =>
         <article className="plan-branch" key={branch.branch_id}>
           <h3>{state.assessment?.branches.find(item => item.branch_id === branch.branch_id)?.label ?? branch.branch_id}</h3>
-          <p>{branch.assumption}</p>
+          <p>{state.series.teams.reduce((text, team) => text.replaceAll(team.team_id, team.name), branch.assumption)}</p>
           <ol className="series-path">{branch.games.map(game =>
             <li key={game.game_no}>
-              <div className="path-heading"><strong>Map {game.game_no}</strong><span>{score(game.score_before)} → {score(game.score_after)}</span></div>
-              <p>If {nameFor(game.assumed_winner_team_id)} wins · {championFor(projection.fallback_pick_id)} · {reservation[game.fallback_status]}</p>
+              <div className="path-heading"><strong>Map {game.game_no}</strong><span>{reservation[game.fallback_status]}</span></div>
+              <p>{championFor(projection.fallback_pick_id)}</p>
               <details className="planning-details"><summary>Reach conditions, picks and pools</summary>
+                <p>Illustration only · If {nameFor(game.assumed_winner_team_id)} wins · {score(game.score_before)} → {score(game.score_after)}</p>
                 <p>Reachable starting scores · {game.reachable_scores.map(score).join(" or ")}</p>
                 {game.selection?.basis === "SYNTHETIC_FIRST_SELECTION" && <p>
                   Assumed first pick · {game.selection.first_pick_team_id ? nameFor(game.selection.first_pick_team_id) : "Unknown"}

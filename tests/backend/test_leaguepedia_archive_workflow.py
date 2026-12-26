@@ -46,6 +46,17 @@ def test_leaguepedia_finding_attaches_to_manual_series_plan(postgres, tmp_path, 
         path = f"/v1/workspaces/{state['workspace_id']}/assessment"
         as_of = state["context"]["history_cutoff"]
 
+        before = client.post(
+            f"/v1/workspaces/{state['workspace_id']}/agent/ask",
+            json=_ask_body(state, "What does the opponent scouting profile support or challenge?"),
+        )
+        assert before.status_code == 200, before.text
+        missing = before.json()
+        assert missing["status"] == "ABSTAIN_MISSING_EVIDENCE"
+        assert "COACH_AUTHORITY_REQUIRED" not in before.text
+        assert "attach a finding" in missing["sections"]["available_option"]
+        assert missing["verification"]["passed"]
+
         own = client.get("/v1/scouting/profile", params={"team_id": "team-beta", "as_of": as_of}).json()
         rejected = client.post(path, json=command(
             state, operation="ATTACH_SCOUTING", scouting_finding=_finding(own, "ROLE_POOL_BLIND"),

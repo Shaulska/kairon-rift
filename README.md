@@ -26,6 +26,18 @@ For coach-facing work, begin with the decision the information needs to support.
 - **Developers:** read [CONTRIBUTING.md](CONTRIBUTING.md), [ENGINEERING_DECISIONS.md](docs/ENGINEERING_DECISIONS.md), and the relevant item in [DEVELOPMENT_BACKLOG.md](docs/DEVELOPMENT_BACKLOG.md).
 - **Product review:** start with [PRODUCT_VISION.md](docs/PRODUCT_VISION.md) and [PRODUCT_SPECIFICATION.md](docs/PRODUCT_SPECIFICATION.md).
 
+### Coach walkthrough for the local candidate
+
+Select **Start Game 2 practice**. The fictional Cloud9–FlyQuest opener leaves a 0–1 score, ten spent picks and a staff note at 05:20. The real team names identify the matchup for this exercise. The opener and note were scripted.
+
+1. In **Draft**, search for Rumble and confirm the ban for FlyQuest. Review **Role reserves** for remaining choices. Unknown samples stay unknown.
+2. Choose **Preview practice draft** and inspect both sides. Discard it, or open an independent copy and use **Return to original**. Undo the original ban before comparing plans.
+3. Choose **Assess a series plan** and compare Rumble with Jayce. Inspect what remains for Game 3. The alternatives illustrate costs under global Fearless rules. They do not estimate the winner.
+4. Turn the carried note into a staff task. Check the role, trigger and fallback. Lock and activation are separate decisions. A player brief requires explicit player visibility.
+5. With a matching local archive, open **Scout opponent**. Review game-number samples, patch coverage and availability. **Test … in plan** prefills a choice. Attaching an observation to an assumption is a separate action. Ask Kairon works with its deterministic templates and no API key.
+
+After building the frontend, run `.venv/bin/python scripts/check_coach_experience.py` with Playwright Chromium installed or point `RIFT_BROWSER_EXECUTABLE` to an installed Chrome executable. This starts a temporary loopback database, creates 36 fictional maps and checks the workflow in Chrome. Screenshots stay under `.test-artifacts/coach/`. The test does not need external source credentials.
+
 ## Run locally
 
 Use Python **3.12.14**, Node.js **24.22.3**, npm and uv. Runtime pins and exact dependency locks are committed. From the repository root:

@@ -7,6 +7,7 @@ import "./design/v1.1/tokens.css";
 import "./styles.css";
 import "./design/v1.1/surfaces.css";
 import "./app-shell.css";
+import "./coach.css";
 import { initializeTheme } from "./Design";
 import App from "./App";
 

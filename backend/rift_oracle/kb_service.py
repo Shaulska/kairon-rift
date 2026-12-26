@@ -446,15 +446,16 @@ def _resolve_champion_filter(db, raw: str | None) -> str | None:
     ).fetchone()
     if exact:
         return exact["champion_id"]
-    folded = db.execute(
-        "SELECT champion_id FROM kb_champion_structural WHERE lower(champion_id)=lower(?) LIMIT 1", (cleaned,)
-    ).fetchone()
-    if folded:
-        return folded["champion_id"]
-    action = db.execute(
-        "SELECT champion_id FROM kb_pro_draft_actions WHERE lower(champion_id)=lower(?) LIMIT 1", (cleaned,)
-    ).fetchone()
-    return action["champion_id"] if action else cleaned
+    from .champion_names import champion_key
+    key = champion_key(cleaned)
+    if not key:
+        return cleaned
+    for sql in ("SELECT champion_id FROM kb_champion_structural",
+                "SELECT DISTINCT champion_id FROM kb_pro_draft_actions WHERE champion_id IS NOT NULL"):
+        matches = {row["champion_id"] for row in db.execute(sql) if champion_key(row["champion_id"]) == key}
+        if matches:
+            return next(iter(matches)) if len(matches) == 1 else cleaned
+    return cleaned
 
 
 def _ordered_comp(picks_by_role: list[tuple[str | None, str]]) -> list[str]:

@@ -238,6 +238,7 @@ export type CreateManualSeriesBody = {
   schema_version: "1.0";
   idempotency_key: string;
   origin: "MANUAL";
+  fixture_id?: "practice-cloud9-g2";
   manual_setup: ManualSeriesSetup;
 };
 
@@ -246,6 +247,8 @@ export type CreateSeriesBody = CreateSyntheticSeriesBody | CreateManualSeriesBod
 type CommandBaseKeys = "schema_version" | "workspace_id" | "context_ref" | "expected_state_version" | "idempotency_key";
 
 export const api = {
+  seriesBackups: (offset: number, signal: AbortSignal): Promise<import("../../contracts/generated/http").SeriesHistory> =>
+    requestData("/v1/series-backups?offset=" + offset, undefined, signal),
   patchRegimes: (signal: AbortSignal): Promise<PatchRegimesResponse> =>
     requestData("/v1/patch-regimes", undefined, signal),
   researchRuns: (signal: AbortSignal): Promise<ResearchRunsResponse> =>
@@ -349,6 +352,9 @@ export const api = {
   load: (id: string, signal?: AbortSignal) =>
     request(`/v1/workspaces/${encodeURIComponent(id)}/snapshot`, undefined, signal),
   create: (body: CreateSeriesBody) => request("/v1/workspaces", body as Record<string, unknown>),
+  simulateDraft: (state: WorkspaceSnapshot): Promise<import("../../contracts/generated/http").PracticePreview> =>
+    requestData(`/v1/drafts/${encodeURIComponent(state.draft.draft_id)}/preview-practice`,
+      commandBody(state, { expected_draft_version: state.draft.draft_version })),
   createManual: (manualSetup: ManualSeriesSetup, idempotencyKey = crypto.randomUUID()) =>
     request("/v1/workspaces", {
       schema_version: "1.0",

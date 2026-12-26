@@ -11,6 +11,8 @@ export type RiftOracleHttpContract =
   | ReviewAdaptRequest
   | DraftActionRequest
   | DraftLockRequest
+  | PracticeCopyRequest
+  | PracticePreview
   | MapNote
   | MapNoteRequest
   | RoleTask
@@ -25,6 +27,7 @@ export type RiftOracleHttpContract =
   | ReplayCommandRequest
   | CoachResponseRequest
   | WorkspaceSnapshot
+  | SeriesHistory
   | FixtureMetadata
   | CatalogView
   | PatchLookup
@@ -559,6 +562,46 @@ export type ExpectedStateVersion7 = number;
 export type IdempotencyKey8 = string;
 export type SchemaVersion8 = '1.0';
 export type WorkspaceId7 = string;
+export type ExpectedDraftVersion2 = number;
+export type ExpectedStateVersion8 = number;
+export type IdempotencyKey9 = string;
+export type PreviewHash = string | null;
+export type SchemaVersion9 = '1.0';
+export type WorkspaceId8 = string;
+export type ActingTeamId1 = string;
+export type ActionId = string;
+export type ChampionId1 = string;
+export type Kind1 = 'PICK' | 'BAN';
+export type Actions = DraftActionView[];
+export type Basis = 'STARTER' | 'ARCHIVE' | 'EXAMPLE' | 'UNVERIFIED';
+export type ChampionId2 = string;
+export type Count = number;
+export type Fixed = boolean;
+export type OutsidePool = boolean;
+export type Role1 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Total = number;
+export type Bans = string[];
+export type Complete = boolean;
+export type DraftId = string;
+export type DraftVersion = number;
+export type Locked = boolean;
+export type ActingTeamId2 = string;
+export type Kind2 = 'PICK' | 'BAN';
+export type Available = boolean;
+export type ChampionId3 = string;
+export type Name = string;
+export type Reasons = string[];
+export type Pool = ChampionView[];
+export type PreviewHash1 = string;
+export type Basis1 = 'SYNTHETIC_FIXED_PROFILE' | 'SYNTHETIC_FIRST_SELECTION' | 'MANUAL_SELECTION';
+export type BlueTeamId2 = string | null;
+export type FirstPickTeamId2 = string | null;
+export type MissingReason = 'DRAFT_PRIORITY_UNRESOLVED' | null;
+export type RedTeamId = string | null;
+export type SecondPickTeamId = string | null;
+export type SelectionRightTeamId = string | null;
+export type SideMissingReason = 'MAP_SIDE_UNRESOLVED' | null;
+export type SourceId = string;
 export type CarryToNext = boolean;
 export type CreatedBy = string;
 export type GameMs = number | null;
@@ -568,34 +611,34 @@ export type Source = 'MONITOR' | 'MANUAL';
 export type Text = string;
 export type UpdatedAt = string;
 export type CarryToNext1 = boolean;
-export type ExpectedStateVersion8 = number;
+export type ExpectedStateVersion9 = number;
 export type GameMs1 = number | null;
-export type IdempotencyKey9 = string;
+export type IdempotencyKey10 = string;
 export type NoteId1 = string | null;
-export type SchemaVersion9 = '1.0';
+export type SchemaVersion10 = '1.0';
 export type Source1 = 'MONITOR' | 'MANUAL';
 export type Text1 = string;
-export type WorkspaceId8 = string;
+export type WorkspaceId9 = string;
 export type Audience = 'STAFF_ONLY' | 'PLAYER_VISIBLE';
 export type Fallback1 = string;
 export type Phase = string;
 export type RevokedAt = string | null;
-export type Role1 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role2 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type TaskId = string;
 export type Trigger = string;
 export type UpdatedAt1 = string;
 export type UpdatedBy = string;
 export type Audience1 = 'STAFF_ONLY' | 'PLAYER_VISIBLE';
-export type ExpectedStateVersion9 = number;
+export type ExpectedStateVersion10 = number;
 export type Fallback2 = string;
-export type IdempotencyKey10 = string;
+export type IdempotencyKey11 = string;
 export type Phase1 = string;
 export type Revoke = boolean;
-export type Role2 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
-export type SchemaVersion10 = '1.0';
+export type Role3 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type SchemaVersion11 = '1.0';
 export type TaskId1 = string | null;
 export type Trigger1 = string;
-export type WorkspaceId9 = string;
+export type WorkspaceId10 = string;
 export type CorrectionId = string;
 export type MapNo1 = number;
 export type NewWinnerTeamId = string;
@@ -603,12 +646,12 @@ export type PreviousWinnerTeamId = string;
 export type Reason = string;
 export type RecordedAt = string;
 export type RecordedBy = string;
-export type ExpectedStateVersion10 = number;
-export type IdempotencyKey11 = string;
+export type ExpectedStateVersion11 = number;
+export type IdempotencyKey12 = string;
 export type Reason1 = string | null;
-export type SchemaVersion11 = '1.0';
+export type SchemaVersion12 = '1.0';
 export type WinnerTeamId = string;
-export type WorkspaceId10 = string;
+export type WorkspaceId11 = string;
 export type BriefId = string;
 export type BriefVersion = number;
 export type ContextHash1 = string;
@@ -619,15 +662,15 @@ export type PlanVersion = number;
 export type RevokedAt1 = string | null;
 export type RevokedReason = string | null;
 export type Status = 'ACTIVE' | 'SUPERSEDED' | 'REVOKED';
-export type ExpectedStateVersion11 = number;
-export type IdempotencyKey12 = string;
-export type SchemaVersion12 = '1.0';
-export type WorkspaceId11 = string;
 export type ExpectedStateVersion12 = number;
 export type IdempotencyKey13 = string;
-export type Reason2 = string | null;
 export type SchemaVersion13 = '1.0';
 export type WorkspaceId12 = string;
+export type ExpectedStateVersion13 = number;
+export type IdempotencyKey14 = string;
+export type Reason2 = string | null;
+export type SchemaVersion14 = '1.0';
+export type WorkspaceId13 = string;
 export type Audience2 = 'staff' | 'player';
 export type BriefId1 = string;
 export type BriefVersion1 = number;
@@ -637,25 +680,25 @@ export type ExportId = string;
 export type Format = 'md' | 'html' | 'chat';
 export type MapNo3 = number;
 export type ExpectedPlanVersion = number;
-export type ExpectedStateVersion13 = number;
-export type IdempotencyKey14 = string;
-export type OriginatingContextHash = string;
-export type RecordOnly = boolean;
-export type SchemaVersion14 = '1.0';
-export type SelectedRevision = number;
-export type WorkspaceId13 = string;
-export type Command = 'step' | 'next' | 'prev' | 'seek' | 'reset';
-export type CursorGameMs = number | null;
 export type ExpectedStateVersion14 = number;
 export type IdempotencyKey15 = string;
+export type OriginatingContextHash = string;
+export type RecordOnly = boolean;
 export type SchemaVersion15 = '1.0';
+export type SelectedRevision = number;
 export type WorkspaceId14 = string;
-export type ExpectedResponseId = string | null;
+export type Command = 'step' | 'next' | 'prev' | 'seek' | 'reset';
+export type CursorGameMs = number | null;
 export type ExpectedStateVersion15 = number;
 export type IdempotencyKey16 = string;
-export type Response = 'ACKNOWLEDGED' | 'ACCEPTED' | 'DEFERRED' | 'REJECTED';
 export type SchemaVersion16 = '1.0';
 export type WorkspaceId15 = string;
+export type ExpectedResponseId = string | null;
+export type ExpectedStateVersion16 = number;
+export type IdempotencyKey17 = string;
+export type Response = 'ACKNOWLEDGED' | 'ACCEPTED' | 'DEFERRED' | 'REJECTED';
+export type SchemaVersion17 = '1.0';
+export type WorkspaceId16 = string;
 export type ActivatedAt = string;
 export type ActorId = string;
 export type ContextHash3 = string;
@@ -672,17 +715,20 @@ export type PlanId = string;
 export type PlanVersion1 = number;
 export type RoleTasks = RoleTask[];
 export type ScenarioOptions = string[];
-export type SchemaVersion17 = '1.0';
+export type SchemaVersion18 = '1.0';
 export type SeriesIntent = string;
 export type TimingWindowIds = string[];
-export type WorkspaceId16 = string;
+export type WorkspaceId17 = string;
 export type AssessmentStale = boolean;
 export type AttachedScoutingFindings1 = AttachedScoutingFinding[];
 export type AuthorKind1 = 'HUMAN' | 'SYSTEM';
-export type ActingTeamId1 = string;
-export type ChampionId1 = string;
-export type Kind1 = 'PICK' | 'BAN';
-export type Actions = AssessedDraftAction[];
+export type ActingTeamId3 = string;
+export type ChampionId4 = string;
+export type Kind3 = 'PICK' | 'BAN';
+export type Actions1 = AssessedDraftAction[];
+export type Assignments1 = {
+  [k: string]: PracticeSlot[];
+} | null;
 export type Assumption = string;
 export type BranchId2 = 'primary' | 'substitute';
 export type EvidenceIds1 = string[];
@@ -702,12 +748,12 @@ export type Limitations = string[];
 export type LineupConfirmedAt1 = string | null;
 export type ManualDraft = boolean;
 export type AvailableAt = string;
-export type ChampionId2 = string;
+export type ChampionId5 = string;
 export type Change = string;
 export type CurrentReadyMs = number;
 export type FromPatch = string;
 export type PreviousReadyMs = number;
-export type SourceId = string;
+export type SourceId1 = string;
 export type ToPatch = string;
 export type PatchId1 = string;
 /**
@@ -720,9 +766,9 @@ export type AllySlots =
   | [BlueprintSlot, BlueprintSlot, BlueprintSlot]
   | [BlueprintSlot, BlueprintSlot, BlueprintSlot, BlueprintSlot]
   | [BlueprintSlot, BlueprintSlot, BlueprintSlot, BlueprintSlot, BlueprintSlot];
-export type ChampionId3 = string;
+export type ChampionId6 = string;
 export type Note = string;
-export type Role3 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role4 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type BlueprintId = string;
 export type EraId = string | null;
 export type FallbackPlan = string;
@@ -745,7 +791,7 @@ export type Slots =
   | [BlueprintSlot, BlueprintSlot, BlueprintSlot]
   | [BlueprintSlot, BlueprintSlot, BlueprintSlot, BlueprintSlot]
   | [BlueprintSlot, BlueprintSlot, BlueprintSlot, BlueprintSlot, BlueprintSlot];
-export type WorkspaceId17 = string | null;
+export type WorkspaceId18 = string | null;
 export type PassportBasis = 'SUBMITTED_NOT_VERIFIED';
 export type PatchId2 = string;
 export type PickOrder1 = 'FIRST' | 'SECOND';
@@ -794,7 +840,7 @@ export type GameId = string;
 export type OpeningBans = string[];
 export type Games = ScoutGame[];
 export type Numerator = number | null;
-export type SourceId1 = string;
+export type SourceId2 = string;
 export type AttachedScoutingFindings2 = AttachedScoutingFinding[];
 export type Briefs = BriefSnapshot[];
 export type ActivatedAt1 = string | null;
@@ -846,7 +892,7 @@ export type Mode1 =
 export type ModelBundleVersion = string | null;
 export type OpponentBeliefVersion = string | null;
 export type PatchId3 = string | null;
-export type Kind2 = 'TEAM' | 'OBSERVER';
+export type Kind4 = 'TEAM' | 'OBSERVER';
 export type TeamId1 = string | null;
 export type PlanId2 = string | null;
 export type PlanVersion2 = number | null;
@@ -854,7 +900,7 @@ export type PolicyId = string;
 export type PolicyVersion = number;
 export type ReplaySessionId = string | null;
 export type RulesetId2 = string;
-export type SchemaVersion18 = '1.0';
+export type SchemaVersion19 = '1.0';
 export type SeriesContextId = string;
 export type SeriesContextVersion = number;
 export type SeriesId = string;
@@ -862,34 +908,15 @@ export type SnapshotHash = string;
 export type StateId = string;
 export type StateVersion = number;
 export type VisibilityScope = string;
-export type WorkspaceId18 = string;
-export type ActingTeamId2 = string;
-export type ActionId = string;
-export type ChampionId4 = string;
-export type Kind3 = 'PICK' | 'BAN';
-export type Actions1 = DraftActionView[];
-export type Bans = string[];
-export type Complete = boolean;
-export type DraftId = string;
-export type DraftVersion = number;
-export type Locked = boolean;
-export type ActingTeamId3 = string;
-export type Kind4 = 'PICK' | 'BAN';
-export type Available = boolean;
-export type ChampionId5 = string;
-export type Name = string;
-export type Reasons = string[];
-export type Pool = ChampionView[];
-export type Basis = 'SYNTHETIC_FIXED_PROFILE' | 'SYNTHETIC_FIRST_SELECTION' | 'MANUAL_SELECTION';
-export type BlueTeamId2 = string | null;
-export type FirstPickTeamId2 = string | null;
-export type MissingReason = 'DRAFT_PRIORITY_UNRESOLVED' | null;
-export type RedTeamId = string | null;
-export type SecondPickTeamId = string | null;
-export type SelectionRightTeamId = string | null;
-export type SideMissingReason = 'MAP_SIDE_UNRESOLVED' | null;
-export type SourceId2 = string;
-export type ChampionId6 = string;
+export type WorkspaceId19 = string;
+export type Actions2 = DraftActionView[];
+export type Bans1 = string[];
+export type Complete1 = boolean;
+export type DraftId1 = string;
+export type DraftVersion1 = number;
+export type Locked1 = boolean;
+export type Pool1 = ChampionView[];
+export type ChampionId7 = string;
 export type AvailableGames = number;
 export type EligibleGames = number;
 export type GameIds1 = string[];
@@ -941,7 +968,7 @@ export type ModelVersion = string;
 export type ReasonCodes = string[];
 export type RequestId = string;
 export type ResultId = string;
-export type SchemaVersion19 = '1.0';
+export type SchemaVersion20 = '1.0';
 export type Status3 = 'OK' | 'DESCRIPTIVE_ONLY' | 'NO_RECOMMENDATION';
 export type Coverage = number | null;
 export type Cutoff4 = string | null;
@@ -977,11 +1004,11 @@ export type PlanId3 = string;
 export type PlanVersion3 = number;
 export type RoleTasks1 = RoleTask[];
 export type ScenarioOptions1 = string[];
-export type SchemaVersion20 = '1.0';
+export type SchemaVersion21 = '1.0';
 export type SeriesIntent1 = string;
 export type TimingWindowIds1 = string[];
 export type Title1 = string;
-export type WorkspaceId19 = string;
+export type WorkspaceId20 = string;
 export type ActionBasis = ('PLAN_DERIVED' | 'DETERMINISTIC_RULE' | 'MODEL_DERIVED') | null;
 export type ActionText = string;
 export type CoachResponse = 'PENDING' | 'ACKNOWLEDGED' | 'ACCEPTED' | 'DEFERRED' | 'REJECTED';
@@ -1022,7 +1049,7 @@ export type PlanVersion4 = number | null;
 export type Prerequisites1 = Condition1[];
 export type RecommendationId1 = string;
 export type Revision = number;
-export type SchemaVersion21 = '1.0';
+export type SchemaVersion22 = '1.0';
 export type SupersedesId = string | null;
 export type TimingWindowIds2 = string[];
 export type UncertaintySummary = string;
@@ -1058,7 +1085,7 @@ export type ObservedExecutions = number | null;
 export type Summary2 = string;
 export type WinnerTeamId2 = string;
 export type After1 = string;
-export type Basis1 = 'CONFIRMED_HISTORY' | 'COACH_EDIT' | 'AVAILABLE_CANDIDATE';
+export type Basis2 = 'CONFIRMED_HISTORY' | 'COACH_EDIT' | 'AVAILABLE_CANDIDATE';
 export type Before1 = string;
 export type EvidenceIds8 = string[];
 export type Field1 = string;
@@ -1087,8 +1114,11 @@ export type HistoryPickRestriction = 'BOTH_TEAMS';
 export type Label6 = string;
 export type Provenance = 'SYNTHETIC_FIXTURE' | 'CUSTOM_SIMULATION' | 'OFFICIAL_SOURCE';
 export type RulesetId4 = string;
-export type SchemaVersion22 = '1.0';
-export type Bans1 = string[];
+export type SchemaVersion23 = '1.0';
+export type RestoredAt = string | null;
+export type SavedAt = string;
+export type SuccessorId = string;
+export type Bans2 = string[];
 export type ConfirmedAt1 = string;
 export type Corrections = ResultCorrection[];
 export type GameNo8 = number;
@@ -1100,7 +1130,9 @@ export type GameNo9 = number;
 export type Label7 = string;
 export type MaxGames1 = number;
 export type Origin1 = 'SYNTHETIC' | 'MANUAL' | 'GRID_IMPORT';
+export type PracticeSourceId = string | null;
 export type ReachableGames = number[];
+export type ResetFrom = string | null;
 export type ResultCorrections = ResultCorrection[];
 export type SeriesId1 = string;
 export type Name1 = string;
@@ -1161,19 +1193,29 @@ export type PlanId5 = string;
 export type PlanVersion5 = number;
 export type PreparationLeadTime = number;
 export type Prerequisites2 = Condition1[];
-export type SchemaVersion23 = '1.0';
+export type SchemaVersion24 = '1.0';
 export type Status5 = 'NOT_STARTED' | 'OPEN' | 'CLOSED' | 'INVALIDATED' | 'UNKNOWN';
 export type StatusReason = string | null;
 export type WindowId = string;
-export type WorkspaceId20 = string;
-export type ChampionId7 = string;
+export type WorkspaceId21 = string;
+export type GameNo11 = number;
+export type Label8 = string;
+export type PatchId5 = string | null;
+export type SavedAt1 = string;
+export type Score1 = string;
+export type Stage1 = string;
+export type Status6 = 'BACKUP' | 'ACTIVE' | 'RESTORED';
+export type WorkspaceId22 = string;
+export type Entries = SeriesHistoryItem[];
+export type HasMore = boolean;
+export type ChampionId8 = string;
 export type Name2 = string;
 export type Champions = FixtureChampion[];
 export type Description2 = string;
 export type DraftSteps = number;
 export type FixtureId2 = string;
-export type Label8 = string;
-export type SchemaVersion24 = '1.0';
+export type Label9 = string;
+export type SchemaVersion25 = '1.0';
 export type Synthetic2 = true;
 export type Teams1 = TeamView[];
 export type Id = string;
@@ -1184,7 +1226,7 @@ export type Champions1 = CatalogChampion[];
 export type CheckedAt = string | null;
 export type Locale = string;
 export type Scope1 = 'current' | 'historical';
-export type Status6 = 'ready' | 'stale' | 'unavailable' | 'unknown_patch';
+export type Status7 = 'ready' | 'stale' | 'unavailable' | 'unknown_patch';
 export type Version1 = string | null;
 export type Cutoff6 = string;
 export type Mode2 = string | null;
@@ -1204,7 +1246,7 @@ export type ObservedAt = string;
 export type Sha256 = string;
 export type Url = string;
 export type AvailableAt2 = string;
-export type ChampionId8 = string;
+export type ChampionId9 = string;
 export type ChampionKey = string;
 export type EvidenceId = string;
 export type Mode3 = string;
@@ -1226,7 +1268,7 @@ export type SecondCastReadyAfter = boolean;
 export type SecondCastReadyBefore = boolean;
 export type UnaffectedAlternative = string;
 export type Reason6 = string | null;
-export type Status7 = 'VERIFIED' | 'PENDING';
+export type Status8 = 'VERIFIED' | 'PENDING';
 export type Availability = 'VIRTUAL_FILE_ORDER';
 export type CheckpointCount = number;
 export type ContextHash4 = string;
@@ -1261,7 +1303,7 @@ export type Winner = string | null;
 export type Generation = number;
 export type OfficialPool = 'ABSTAIN_RULES_AND_UNIVERSE_UNVERIFIED';
 export type Perspective1 = 'RETROSPECTIVE_OBSERVER';
-export type SchemaVersion25 = '1.0';
+export type SchemaVersion26 = '1.0';
 export type SessionId1 = string;
 export type SourceFileSha256 = string;
 export type SourceRevision = string;
@@ -1271,8 +1313,8 @@ export type Command1 = 'seek' | 'reset';
 export type ContextHash5 = string;
 export type Cursor1 = number;
 export type ExpectedVersion = number;
-export type IdempotencyKey17 = string;
-export type SchemaVersion26 = '1.0';
+export type IdempotencyKey18 = string;
+export type SchemaVersion27 = '1.0';
 export type DeclaredSourceDelaySeconds = 300 | null;
 export type Failure =
   | (
@@ -1287,17 +1329,17 @@ export type LastSuccessfulFetchAgeSeconds = number | null;
 export type LastSuccessfulFetchAt = string | null;
 export type Mode4 = ('LOOPFEED' | 'DELAYED_ANALYSIS') | null;
 export type Revision3 = number;
-export type SchemaVersion27 = '1.0';
+export type SchemaVersion28 = '1.0';
 export type SeriesId2 = string | null;
 export type Finished = boolean;
 export type GamesObserved = number;
 export type Started = boolean;
 export type Kills = number | null;
 export type Name5 = string | null;
-export type Score1 = number | null;
+export type Score2 = number | null;
 export type TeamId3 = string;
 export type Teams3 = DelayedSeriesTeam[];
-export type Status8 = 'disabled' | 'key_missing' | 'waiting' | 'ready' | 'stale' | 'unavailable';
+export type Status9 = 'disabled' | 'key_missing' | 'waiting' | 'ready' | 'stale' | 'unavailable';
 export type Source2 = 'SYNTHETIC' | 'HISTORICAL';
 export type Command2 = 'play' | 'pause' | 'speed_1' | 'speed_2' | 'earlier_cutoff' | 'later_cutoff';
 export type Availability1 = 'VIRTUAL_FILE_ORDER';
@@ -1311,14 +1353,14 @@ export type Source3 = 'SYNTHETIC' | 'HISTORICAL';
 export type SourceFileSha2561 = string;
 export type SourceRevision1 = string;
 export type Speed = 1 | 2;
-export type Status9 = 'PAUSED' | 'PLAYING' | 'EOF' | 'ERROR';
+export type Status10 = 'PAUSED' | 'PLAYING' | 'EOF' | 'ERROR';
 export type DefaultAsOf = string;
 export type EarliestRelease = string | null;
 export type EmbargoHours = 24;
 export type LatestRelease = string | null;
 export type ModelAdmission = 'MODEL_NOT_ADMITTED';
 export type Patches = string[];
-export type SchemaVersion28 = '1.0';
+export type SchemaVersion29 = '1.0';
 export type SourceMode1 = 'LOCAL_GRID_ARCHIVE' | 'LEAGUEPEDIA_ARCHIVE' | 'SYNTHETIC_FIXTURE';
 export type Synthetic3 = boolean;
 export type EarliestRelease1 = string | null;
@@ -1405,9 +1447,9 @@ export type EvidenceBasis5 = 'OBSERVED_OBJECTIVE' | 'OBSERVED_DRAFT';
 export type QuarantinedPicks = number;
 export type ResolvedPicks = number;
 export type ResolvedPicks1 = number;
-export type Role4 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role5 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type ChampionName = string;
-export type Count = number;
+export type Count1 = number;
 export type Share = number;
 export type TopChampions = ChampionFrequency[];
 export type Roles = RolePoolEntry[];
@@ -1415,14 +1457,26 @@ export type TopBansAgainst = ChampionFrequency[];
 export type TopTeamBans = ChampionFrequency[];
 export type TotalPicks = number;
 export type UnresolvedPicks = number;
-export type SchemaVersion29 = '1.0';
+export type SchemaVersion30 = '1.0';
 export type CompleteDraftMaps = number;
 export type CompleteDraftSeries = number;
 export type EvidenceBasis6 = 'OBSERVED_DRAFT';
 export type BanActions = number;
 export type GameNumber1 = number;
 export type Maps = number;
+export type Banned = number;
+export type ChampionName1 = string;
+export type OpenMaps = number;
+export type PickedWhenOpen = number;
+export type PriorPick = number;
+export type Taken = number;
+export type Unknown1 = number;
+export type OpeningAccess = OpeningAccess1[];
 export type PickActions = number;
+export type ActualPicks = string[];
+export type EarlierMaps = number;
+export type FrequentPicks = string[];
+export type ReleasedAt1 = string;
 export type Series = number;
 export type TopBans = ChampionFrequency[];
 export type TopPicks = ChampionFrequency[];
@@ -1449,60 +1503,60 @@ export type ActingTeamName = string | null;
 export type ActionKind = ('PICK' | 'BAN') | null;
 export type AsOf3 = string;
 export type BranchId6 = string;
-export type ChampionId9 = string;
-export type ChampionName1 = string;
+export type ChampionId10 = string;
+export type ChampionName2 = string;
 export type Probability1 = number;
 export type Rank = number;
 export type RiotCatalogImageUrl = string | null;
 export type Candidates = DraftRangeCandidate[];
 export type ContextHash6 = string;
-export type DraftId1 = string;
-export type DraftVersion1 = number;
+export type DraftId2 = string;
+export type DraftVersion2 = number;
 export type EffectiveReleaseCutoff1 = string;
 export type EmbargoHours2 = 24;
 export type AssignmentCount = number;
 export type EntropyBits = number;
-export type Basis2 = 'PLAYER_CHAMPION' | 'PLAYER' | 'CHAMPION' | 'UNKNOWN';
-export type ChampionId10 = string;
-export type ChampionName2 = string;
+export type Basis3 = 'PLAYER_CHAMPION' | 'PLAYER' | 'CHAMPION' | 'UNKNOWN';
+export type ChampionId11 = string;
+export type ChampionName3 = string;
 export type ResolvedRole = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
-export type Status10 = 'RESOLVED' | 'FLEX_AMBIGUOUS' | 'UNKNOWN';
-export type Picks2 = FlexPickMarginal[];
-export type Side4 = 'BLUE' | 'RED' | 'UNKNOWN';
 export type Status11 = 'RESOLVED' | 'FLEX_AMBIGUOUS' | 'UNKNOWN';
+export type Picks3 = FlexPickMarginal[];
+export type Side4 = 'BLUE' | 'RED' | 'UNKNOWN';
+export type Status12 = 'RESOLVED' | 'FLEX_AMBIGUOUS' | 'UNKNOWN';
 export type TeamId6 = string;
 export type TeamName2 = string;
 export type TopAssignmentProbability = number | null;
 export type UnassignedMass = number;
 export type FlexByTeam = TeamFlexAssignment[];
-export type GameNo11 = number;
+export type GameNo12 = number;
 export type LegalPoolSize = number;
 export type Limitations4 = string[];
 export type Estimate1 = null;
 export type Message1 = string;
 export type ReasonCode = 'KR_GRID_03_AWAITING_SEALED_HOLDOUT';
 export type ServingAdmission = 'MODEL_NOT_ADMITTED';
-export type Status12 = 'ABSTAIN';
+export type Status13 = 'ABSTAIN';
 export type ModelId1 = 'M02_L2_cond';
 export type ModelWeightsSha256 = string;
 export type OtherCount = number;
 export type OtherMass = number | null;
-export type PatchId5 = string | null;
+export type PatchId6 = string | null;
 export type Phase3 = string | null;
 export type PoolBasis2 = 'OFFICIAL_VERIFIED' | 'PATCH_POOL_MINUS_FEARLESS';
 export type PoolBasisCaveats2 = string[];
 export type ProbabilitySum = number | null;
 export type RegimeAdmissionStatus = 'SAME_REGIME' | 'MODEL_NOT_ADMITTED_NEW_REGIME';
-export type SchemaVersion30 = '1.0';
+export type SchemaVersion31 = '1.0';
 export type ServingAdmission1 = 'MODEL_NOT_ADMITTED';
 export type ShadowStatus = 'OFFLINE_PROSPECTIVE_CANDIDATE_PENDING_G0_G8';
 export type SourceMode3 = 'LOCAL_GRID_ARCHIVE' | 'LEAGUEPEDIA_ARCHIVE' | 'SYNTHETIC_FIXTURE';
-export type Status13 =
+export type Status14 =
   'ACTIVE_TURN' | 'DRAFT_COMPLETE' | 'PRIORITY_UNRESOLVED' | 'EMPTY_LEGAL_POOL' | 'REGIME_WITHHELD';
 export type Synthetic5 = boolean;
 export type TopK = number;
 export type Turn = number | null;
-export type WorkspaceId21 = string;
+export type WorkspaceId23 = string;
 export type ChangedPrerequisite = string | null;
 export type Consequence = string;
 export type EarliestGameMs2 = number | null;
@@ -1516,18 +1570,18 @@ export type PreparationLeadTimeMs = number | null;
 export type Detail = string;
 export type EvidenceBasis9 = 'OBSERVED_OBJECTIVE' | 'OBSERVER_SPATIAL_PROXY';
 export type EvidenceIds10 = string[];
-export type Label9 = string;
+export type Label10 = string;
 export type ObservedAtSeconds = number | null;
 export type PrerequisiteId = string;
 export type ReasonCode1 = string | null;
 export type RequiredForWindow = boolean;
 export type Satisfied = boolean;
-export type Status14 = 'SATISFIED' | 'UNMET' | 'UNKNOWN';
+export type Status15 = 'SATISFIED' | 'UNMET' | 'UNKNOWN';
 export type VisibilityBasis = 'TEAM_VISION_UNKNOWN' | 'OBSERVER_ONLY_REDACTED';
 export type Prerequisites3 = MonitorPrerequisite[];
 export type ReadyDeadlineMs = number | null;
 export type RecommendationLifecycle = 'ACTIVE' | 'REVOKED' | 'SUPERSEDED' | 'EXPIRED';
-export type Status15 = 'NOT_STARTED' | 'OPEN' | 'CLOSED' | 'INVALIDATED' | 'UNKNOWN';
+export type Status16 = 'NOT_STARTED' | 'OPEN' | 'CLOSED' | 'INVALIDATED' | 'UNKNOWN';
 export type StatusReason1 = string;
 export type VisibilityBasis1 = 'TEAM_VISION_UNKNOWN' | 'OBSERVER_ONLY_REDACTED';
 export type WindowId1 = string;
@@ -1536,19 +1590,19 @@ export type AvailabilityBasis1 = string;
 export type BranchId7 = string;
 export type ContextHash7 = string;
 export type DetailStepSeconds = 2;
-export type GameNo12 = number;
+export type GameNo13 = number;
 export type IncludeCorrection = boolean;
 export type Limitations5 = string[];
 export type Estimate2 = null;
 export type Message2 = string;
 export type ReasonCode2 = 'M08_MODEL_NOT_ADMITTED';
 export type ServingAdmission2 = 'MODEL_NOT_ADMITTED';
-export type Status16 = 'ABSTAIN';
+export type Status17 = 'ABSTAIN';
 export type MapId3 = string;
 export type AlternativeId2 = string;
 export type EvidenceBasis10 = 'OBSERVED_OBJECTIVE' | 'OBSERVER_SPATIAL_PROXY';
 export type EvidenceIds11 = string[];
-export type Label10 = string;
+export type Label11 = string;
 export type ProposedFallback = string;
 export type ProposedObjectiveFocus = string;
 export type ProposedPrerequisiteThreshold = string;
@@ -1605,11 +1659,11 @@ export type OverviewTimeline = MonitorOverviewBin[];
 export type RecommendedDetailEndSeconds = number;
 export type RecommendedDetailStartSeconds = number;
 export type RedactedObserverFields = string[];
-export type SchemaVersion31 = '1.0';
+export type SchemaVersion32 = '1.0';
 export type ScrimAdmissionStatus = 'SCRIM_FEED_NOT_PROVISIONED';
 export type SourceMode4 = 'SYNTHETIC_FIXTURE' | 'LOCAL_GRID_ARCHIVE' | 'MANUAL_NO_TELEMETRY';
 export type Synthetic6 = boolean;
-export type WorkspaceId22 = string;
+export type WorkspaceId24 = string;
 export type ContextHash8 = string;
 export type EndSeconds = number;
 export type EvidenceBasis14 = 'OBSERVED_OBJECTIVE' | 'OBSERVER_SPATIAL_PROXY';
@@ -1625,7 +1679,7 @@ export type Npcs = MonitorDetailNpc[];
 export type PitProximity = string | null;
 export type PlayerLabel = string;
 export type RedactionStatus1 = 'OBSERVER_ONLY_REDACTED' | null;
-export type Role5 = string | null;
+export type Role6 = string | null;
 export type Sector = string | null;
 export type TeamSide = 'ALLY' | 'ENEMY';
 export type VisionScore = number | null;
@@ -1636,17 +1690,17 @@ export type Reason8 = string | null;
 export type Seconds1 = number;
 export type VisibilityBasis5 = 'TEAM_VISION_UNKNOWN' | 'OBSERVER_ONLY_REDACTED';
 export type Frames = MonitorDetailFrame[];
-export type GameNo13 = number;
+export type GameNo14 = number;
 export type MapId4 = string;
 export type MaxSpanSeconds = 120;
 export type RedactedObserverFields1 = string[];
-export type SchemaVersion32 = '1.0';
+export type SchemaVersion33 = '1.0';
 export type SourceMode5 = 'SYNTHETIC_FIXTURE' | 'LOCAL_GRID_ARCHIVE' | 'MANUAL_NO_TELEMETRY';
 export type StartSeconds = number;
 export type StepSeconds = 2;
 export type Synthetic7 = boolean;
 export type VisibilityBasis6 = 'TEAM_VISION_UNKNOWN' | 'OBSERVER_ONLY_REDACTED';
-export type WorkspaceId23 = string;
+export type WorkspaceId25 = string;
 export type Token = string;
 export type AllowedOperations = string[];
 export type AuthMode = 'LOCAL_LOOPBACK' | 'SHARED_STAFF' | 'ACCOUNTS_OIDC_EMAIL' | 'HOSTED_TEAM';
@@ -1655,14 +1709,14 @@ export type Email = string | null;
 export type EmailRegistrationEnabled = boolean;
 export type GoogleOidcEnabled = boolean;
 export type Grants = string[];
-export type Role6 = 'COACH' | 'ANALYST' | 'VIEWER';
+export type Role7 = 'COACH' | 'ANALYST' | 'VIEWER';
 export type TeamId7 = string;
 export type Memberships = TeamMembershipView[];
 export type ActorId1 = string;
 export type DisplayName1 = string;
-export type Role7 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
+export type Role8 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
 export type TeamId8 = string | null;
-export type SchemaVersion33 = '1.0';
+export type SchemaVersion34 = '1.0';
 export type UserId = string | null;
 export type Email1 = string;
 export type Password = string;
@@ -1680,31 +1734,31 @@ export type Ok = boolean;
 export type CreatedAt = string;
 export type Current = boolean;
 export type ExpiresAt = string;
-export type Role8 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
+export type Role9 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
 export type SessionId4 = string;
 export type TeamId10 = string;
 export type Sessions = HostedSessionView[];
 export type Email4 = string;
 export type Grants1 = ('EXPORT_STAFF' | 'EXPORT_PLAYERS' | 'MEMBERSHIP_ADMIN')[];
-export type Role9 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
+export type Role10 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
 export type Email5 = string;
 export type ExpiresAt1 = string;
 export type Grants2 = ('EXPORT_STAFF' | 'EXPORT_PLAYERS' | 'MEMBERSHIP_ADMIN')[];
-export type Role10 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
-export type Status17 = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REPLACED' | 'CANCELLED';
+export type Role11 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
+export type Status18 = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REPLACED' | 'CANCELLED';
 export type TeamId11 = string;
 export type TicketId = string;
 export type ExpectedRevision = number;
 export type Grants3 = ('EXPORT_STAFF' | 'EXPORT_PLAYERS' | 'MEMBERSHIP_ADMIN')[] | null;
-export type Role11 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
-export type Status18 = ('ACTIVE' | 'SUSPENDED' | 'REMOVED') | null;
+export type Role12 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
+export type Status19 = ('ACTIVE' | 'SUSPENDED' | 'REMOVED') | null;
 export type DisplayName4 = string;
 export type Email6 = string;
 export type Grants4 = ('EXPORT_STAFF' | 'EXPORT_PLAYERS' | 'MEMBERSHIP_ADMIN')[];
 export type MemberId = string;
 export type Revision4 = number;
-export type Role12 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
-export type Status19 = 'ACTIVE' | 'SUSPENDED' | 'REMOVED';
+export type Role13 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
+export type Status20 = 'ACTIVE' | 'SUSPENDED' | 'REMOVED';
 export type TeamId12 = string;
 export type UserId1 = string;
 export type Members = HostedMemberView[];
@@ -1732,11 +1786,11 @@ export type LeagueCohort1 = 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1';
 export type LinkedWorkspaceId = string | null;
 export type OwnerTeamId = string | null;
 export type OwnerUserId = string;
-export type PatchId6 = string;
+export type PatchId7 = string;
 export type Scope3 = 'PERSONAL' | 'TEAM';
 export type SourceBlueprintId1 = string | null;
 export type SourceVersion1 = number | null;
-export type Status20 = 'DRAFT' | 'PROPOSED' | 'APPROVED' | 'ARCHIVED';
+export type Status21 = 'DRAFT' | 'PROPOSED' | 'APPROVED' | 'ARCHIVED';
 export type Title3 = string;
 export type UpdatedAtUtc = string;
 export type Version3 = number;
@@ -1757,7 +1811,7 @@ export type EraId2 = string | null;
 export type FallbackPlan2 = string;
 export type FromPatch3 = string | null;
 export type LeagueCohort2 = 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1';
-export type PatchId7 = string;
+export type PatchId8 = string;
 export type Scope4 = 'PERSONAL' | 'TEAM';
 export type Title4 = string;
 export type WinCondition3 = string;
@@ -1774,24 +1828,24 @@ export type ExpectedVersion1 = number;
 export type FallbackPlan3 = string | null;
 export type FromPatch4 = string | null;
 export type LeagueCohort3 = ('LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1') | null;
-export type PatchId8 = string | null;
+export type PatchId9 = string | null;
 export type Title5 = string | null;
 export type WinCondition4 = string | null;
 export type ExpectedVersion2 = number;
 export type ExpectedVersion3 = number | null;
 export type Approve1 = boolean;
 export type ExpectedVersion4 = number | null;
-export type ExpectedStateVersion16 = number | null;
+export type ExpectedStateVersion17 = number | null;
 export type ExpectedVersion5 = number;
 export type PickOrder2 = 'FIRST' | 'SECOND';
 export type ReservePick1 = string | null;
-export type WorkspaceId24 = string;
+export type WorkspaceId26 = string;
 export type AsOfSeconds1 = number | null;
-export type ExpectedStateVersion17 = number;
+export type ExpectedStateVersion18 = number;
 export type Focus = 'AUTO' | 'DRAFT_BRANCH' | 'TIMING_WINDOW' | 'SCOUTING' | 'REVIEW_ADAPTATION';
 export type IncludeCorrection1 = boolean;
 export type Question = string;
-export type SchemaVersion34 = '1.0';
+export type SchemaVersion35 = '1.0';
 export type AbstainReasonCodes = string[];
 export type ActionBasis2 = 'PLAN_DERIVED' | 'DETERMINISTIC_RULE' | 'NONE';
 export type AnswerId = string;
@@ -1812,7 +1866,7 @@ export type VisibilityBasis7 = string;
 export type Citations = AgentCitation[];
 export type CoachAuthorityNotice = string;
 export type EvidenceIds13 = string[];
-export type GameNo14 = number;
+export type GameNo15 = number;
 export type GenerationId1 = string;
 export type Intent =
   | 'DRAFT_BRANCH'
@@ -1826,7 +1880,7 @@ export type Limitations6 = string[];
 export type PoolBasis4 = 'OFFICIAL_VERIFIED' | 'PATCH_POOL_MINUS_FEARLESS';
 export type PoolBasisCaveats3 = string[];
 export type Question1 = string;
-export type SchemaVersion35 = '1.0';
+export type SchemaVersion36 = '1.0';
 export type Alternative = string;
 export type AvailableOption = string;
 export type ConditionOrDeadline = string;
@@ -1834,9 +1888,9 @@ export type PlanImpact = string;
 export type UnknownsAndLimitations = string;
 export type WhatChanged = string;
 export type ServingAdmission3 = 'MODEL_NOT_ADMITTED';
-export type Stage1 = 'DRAFT' | 'PLAN' | 'REPLAY' | 'REVIEW' | 'COMPLETE';
+export type Stage2 = 'DRAFT' | 'PLAN' | 'REPLAY' | 'REVIEW' | 'COMPLETE';
 export type StateVersion1 = number;
-export type Status21 =
+export type Status22 =
   'ANSWERED' | 'ABSTAIN_UNSUPPORTED' | 'ABSTAIN_STALE_CONTEXT' | 'ABSTAIN_MISSING_EVIDENCE';
 export type Summary6 = string;
 export type FallbackUsed = boolean;
@@ -1845,7 +1899,7 @@ export type LanguageMode =
 export type Passed = boolean;
 export type RejectionReasons = string[];
 export type VerifiedNumbers = string[];
-export type WorkspaceId25 = string;
+export type WorkspaceId27 = string;
 /**
  * @maxItems 5
  */
@@ -1871,13 +1925,13 @@ export type ToPatch1 = string | null;
 export type UnavailableChampions = string[];
 export type ActiveRole = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
 export type AdmittedLeagues = string[];
-export type Bans2 = number;
+export type Bans3 = number;
 export type BlindPicks1 = number;
 export type BlindRate = number | null;
-export type ChampionId11 = string;
+export type ChampionId12 = string;
 export type AuthorDisplayName1 = string;
 export type AuthorUserId1 = string;
-export type ChampionId12 = string;
+export type ChampionId13 = string;
 export type CoachWeightDelta = number;
 export type ComfortTier = 'SIGNATURE' | 'COMFORT' | 'PRACTICING' | 'AVOID';
 export type Note1 = string;
@@ -1894,7 +1948,7 @@ export type LaneDelta15MAvg = number | null;
 export type LaneDelta15MN = number;
 export type AllyId = string;
 export type AllyRole = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
-export type ChampionId13 = string;
+export type ChampionId14 = string;
 export type Games4 = number;
 export type LaneDelta15MAvg1 = number | null;
 export type LaneDelta15MN1 = number;
@@ -1912,13 +1966,13 @@ export type ResponsePicks1 = number;
 export type ShrunkWinRate1 = number | null;
 export type SparseSupport2 = boolean;
 export type StructuralFit = number;
-export type ChampionId14 = string;
+export type ChampionId15 = string;
 export type DamageAdPct = number;
 export type DamageApPct = number;
 export type DdragonBuild1 = string;
 export type DisengageScore = number;
 export type EngageScore = number;
-export type PatchId9 = string;
+export type PatchId10 = string;
 export type ProfileBasis = 'DDRAGON_DETERMINISTIC_STRUCTURAL';
 export type RangeBand = 'MELEE' | 'SHORT' | 'MEDIUM' | 'LONG';
 export type ScalingProfile = 'EARLY' | 'MID' | 'LATE' | 'BALANCED';
@@ -1932,10 +1986,10 @@ export type CohortExclusionPolicy = 'TIER1_MAJOR_ONLY';
 export type EvidenceBasis17 = 'DESCRIPTIVE_PRO_COHORT';
 export type ExcludedScope = 'NON_TIER1_AND_ACADEMY_EXCLUDED';
 export type AnchorReasons = string[];
-export type ChampionId15 = string;
-export type SinglePointOfFailure = boolean;
 export type ChampionId16 = string;
-export type Role13 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type SinglePointOfFailure = boolean;
+export type ChampionId17 = string;
+export type Role14 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type Substitutes = ForgePick[];
 export type FearlessResilience = FearlessResilience1[];
 export type ActiveEraMatches = number;
@@ -1948,7 +2002,7 @@ export type ToPatch2 = string | null;
 export type Warnings2 = string[];
 export type KbConfigured = boolean;
 export type LicenseTags = string[];
-export type Locked1 = ForgePick[];
+export type Locked2 = ForgePick[];
 export type AdmissionStatus = 'MODEL_NOT_ADMITTED' | 'MODEL_NOT_ADMITTED_NEW_REGIME';
 export type Estimate3 = null;
 export type ModelId2 = 'M04_factorized_comp';
@@ -1963,7 +2017,7 @@ export type Synthetic8 = boolean;
 export type TotalMatches = number;
 export type UnavailableChampions1 = string[];
 export type Universe = string[];
-export type ChampionId17 = string;
+export type ChampionId18 = string;
 export type CoachWeightDelta1 = number;
 export type ComfortTier1 = 'SIGNATURE' | 'COMFORT' | 'PRACTICING' | 'AVOID';
 export type Note2 = string;
@@ -1985,10 +2039,10 @@ export type StructuralChampionsCount = number;
 export type Synthetic9 = boolean;
 export type TotalMatches1 = number;
 export type AdmittedLeagues2 = string[];
-export type Bans3 = number;
+export type Bans4 = number;
 export type BlindPicks2 = number;
 export type BlindRate1 = number | null;
-export type ChampionId18 = string;
+export type ChampionId19 = string;
 export type Games5 = number;
 export type LaneDelta15MAvg2 = number | null;
 export type LaneDelta15MN2 = number;
@@ -2004,29 +2058,29 @@ export type CohortExclusionPolicy2 = 'TIER1_MAJOR_ONLY';
 export type EvidenceBasis19 = 'DESCRIPTIVE_PRO_COHORT';
 export type ExcludedScope2 = 'NON_TIER1_AND_ACADEMY_EXCLUDED';
 export type LicenseTags2 = string[];
-export type Role14 = 'ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role15 = 'ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type SelectedCohort2 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
 export type SqliteSha2562 = string | null;
 export type Synthetic10 = boolean;
 export type TotalMatches2 = number;
 export type AdmittedLeagues3 = string[];
-export type ChampionId19 = string;
+export type ChampionId20 = string;
 export type CohortExclusionPolicy3 = 'TIER1_MAJOR_ONLY';
 export type EvidenceBasis20 = 'DESCRIPTIVE_PRO_COHORT';
 export type ExcludedScope3 = 'NON_TIER1_AND_ACADEMY_EXCLUDED';
 export type LicenseTags3 = string[];
-export type ChampionId20 = string;
+export type ChampionId21 = string;
 export type Games6 = number;
 export type LaneDelta15MAvg3 = number | null;
 export type LaneDelta15MN3 = number;
 export type PriorWeightM3 = number;
-export type Role15 = 'ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role16 = 'ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type ShrunkWinRate3 = number | null;
 export type SparseSupport4 = boolean;
 export type Wilson954 = number[] | null;
 export type Wins3 = number;
 export type Matchups2 = KbRelation[];
-export type Role16 = 'ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role17 = 'ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type SelectedCohort3 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
 export type SqliteSha2563 = string | null;
 export type Synergies2 = KbRelation[];
@@ -2059,12 +2113,12 @@ export type GameDateUtc = string;
 export type LaneDelta15M1 = number | null;
 export type League1 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
 export type MatchId = string;
-export type PatchId10 = string;
+export type PatchId11 = string;
 export type RedTeam = string | null;
 export type Win = boolean;
 export type SampleMatches = KbMatchupSampleMatch[];
 export type ShrunkWinRate4 = number | null;
-export type ChampionId21 = string;
+export type ChampionId22 = string;
 export type EvidenceBasis23 = 'SOLOQ_EARLY_SIGNAL';
 export type Games8 = number;
 export type SourceCohort = 'PRO_PLAYER_SOLOQ';
@@ -2084,7 +2138,7 @@ export type Synthetic12 = boolean;
 export type TotalMatches4 = number;
 export type AdmittedLeagues5 = string[];
 export type AsOfReferenceUtc = string | null;
-export type ChampionId22 = string;
+export type ChampionId23 = string;
 export type DistinctPros = number;
 export type FirstSeenOnPatch = string;
 export type Games9 = number;
@@ -2106,7 +2160,7 @@ export type ExcludedRetiredGames = number;
 export type ExcludedScope5 = 'NON_TIER1_AND_ACADEMY_EXCLUDED';
 export type ExcludedUnverifiedAliasGames = number;
 export type IncludeUnverifiedAliases = boolean;
-export type ChampionId23 = string;
+export type ChampionId24 = string;
 export type FirstSeenOnPatch1 = string;
 export type Games10 = number;
 export type Last7DGames1 = number;
@@ -2114,7 +2168,7 @@ export type League2 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
 export type LinkStatus = 'VERIFIED_PRO_ACCOUNT' | 'UNVERIFIED_ALIAS';
 export type PlayerName = string;
 export type ProPlayerId = string;
-export type Role17 = 'ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role18 = 'ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type TeamId14 = string;
 export type TopItems2 = number[];
 export type TopRunes2 = number[];
@@ -2149,12 +2203,12 @@ export type PreviewOnly = boolean;
 export type DetectedHeaders = string[];
 export type DuplicateCount = number;
 export type ImportedCount = number;
-export type ChampionId24 = string;
-export type Role18 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+export type ChampionId25 = string;
+export type Role19 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
 export type AllyPicks = ScrimPick[];
 export type AllySide2 = 'BLUE' | 'RED';
 export type AuthorDisplayName2 = string;
-export type DraftId2 = string | null;
+export type DraftId3 = string | null;
 export type DraftOrderKnown = boolean;
 export type DurationS = number | null;
 export type EnemyPicks = ScrimPick[];
@@ -2165,7 +2219,7 @@ export type Note5 = string;
 export type OpponentLabel2 = string;
 export type Outcome = 'WIN' | 'LOSS';
 export type OwnerTeamId2 = string;
-export type PatchId11 = string;
+export type PatchId12 = string;
 export type PlayedAtUtc = string | null;
 export type ScrimId = string;
 export type SourceCohort4 = 'PRIVATE_CLUB_SCRIM';
@@ -2183,7 +2237,7 @@ export type QuarantinedRows = ScrimCsvQuarantineRow[];
 export type SourceCohort5 = 'PRIVATE_CLUB_SCRIM';
 export type TotalGamesSeen = number;
 export type Visibility4 = 'TEAM_PRIVATE';
-export type ChampionId25 = string;
+export type ChampionId26 = string;
 export type Games11 = number;
 export type PriorWeightM6 = number;
 export type ShrunkWinRate6 = number;
@@ -2230,7 +2284,7 @@ export type EraId4 = string;
 export type Notes = string;
 export type RegimeClass = 'MINOR_BALANCE' | 'MID_SEASON_SHIFT' | 'MAJOR_REGIME_RESET';
 export type ResetPatch = string;
-export type Status22 = 'ACTIVE' | 'ARCHIVED' | 'RECORDED';
+export type Status23 = 'ACTIVE' | 'ARCHIVED' | 'RECORDED';
 export type AdmittedCount = number;
 export type Cursor3 = string | null;
 export type DuplicateSkippedCount = number;
@@ -2244,7 +2298,7 @@ export type LastPollAtUtc = string | null;
 export type LastSuccessAtUtc = string | null;
 export type QuarantinedCount1 = number;
 export type SourceName1 = string;
-export type Status23 =
+export type Status24 =
   'HEALTHY' | 'NO_DATA' | 'DEGRADED' | 'STALE' | 'UNCONFIGURED' | 'AUTH_BLOCKED';
 export type Feeds = OpsFeedStatus[];
 export type FileDownloadEntitlementStatus =
@@ -2269,7 +2323,7 @@ export type PrequentialUpdatesCount = number;
 export type PromotedAtUtc = string | null;
 export type RegisteredAtUtc = string;
 export type RetiredAtUtc = string | null;
-export type Status24 = 'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
+export type Status25 = 'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
 export type TargetDomain = string;
 export type Version4 = string;
 export type WeightsSha256 = string;
@@ -2283,17 +2337,17 @@ export type LatestDdragonBuild = string | null;
 export type PendingHotfixCount = number;
 export type PendingSeriesCount = number;
 export type UnknownTournamentPatchCount = number;
-export type SchemaVersion36 = '1.0';
+export type SchemaVersion37 = '1.0';
 export type ScrimAdmissionStatus1 = 'SCRIM_FEED_NOT_PROVISIONED';
 export type ServingAdmissionSummary = 'MODEL_NOT_ADMITTED' | 'PARTIALLY_ADMITTED';
-export type Status25 = 'HEALTHY' | 'DEGRADED' | 'UNCONFIGURED';
+export type Status26 = 'HEALTHY' | 'DEGRADED' | 'UNCONFIGURED';
 export type Unattended24HSoakStatus = 'PENDING_DEPLOYMENT';
 export type Configured3 = boolean;
 export type DefaultFloorPolicy = 'LATEST_MAJOR_REGIME_RESET';
 export type DefaultFromPatch = string | null;
 export type PreResetStatus = 'PRE_RESET_ARCHIVAL';
 export type Regimes = PatchRegimeRecord[];
-export type SchemaVersion37 = '1.0';
+export type SchemaVersion38 = '1.0';
 export type ServingAdmission4 = 'MODEL_NOT_ADMITTED';
 export type ActiveVersion = string | null;
 export type CandidateVersion = string;
@@ -2319,7 +2373,7 @@ export type DatasetScope = string;
 export type FeatureSummary = string;
 export type GateId1 = 'G0' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8';
 export type Name8 = string;
-export type Status26 = 'OPEN' | 'PASS_OFFLINE' | 'FAIL_OFFLINE' | 'NOT_REPORTED';
+export type Status27 = 'OPEN' | 'PASS_OFFLINE' | 'FAIL_OFFLINE' | 'NOT_REPORTED';
 export type GateResults2 = ResearchGate[];
 export type LifecycleStatus =
   'PROPOSED' | 'EXPERIMENTAL' | 'VALIDATED_FOR_SPECIFIC_USE' | 'RETIRED';
@@ -2333,7 +2387,7 @@ export type ServingAdmission6 =
 export type SourceAuditDoc = string;
 export type SplitDescription = string;
 export type Runs = ResearchRun[];
-export type SchemaVersion38 = '1.0';
+export type SchemaVersion39 = '1.0';
 export type AsOfSeconds2 = number | null;
 export type Format1 = 'MARKDOWN' | 'PRINT_HTML';
 export type IncludeCorrection2 = boolean;
@@ -2341,13 +2395,13 @@ export type IncludeMonitor = boolean;
 export type IncludeObserverOnlyTelemetry = boolean;
 export type IncludeRawPayload = boolean;
 export type PerspectiveKind = 'TEAM' | 'OBSERVER';
-export type SchemaVersion39 = '1.0';
+export type SchemaVersion40 = '1.0';
 export type Scope7 = 'PLAN' | 'DECISION_REVIEW' | 'FULL_BRIEF';
 export type Content1 = string;
 export type ContextHash9 = string;
 export type ExportId1 = string;
 export type Format2 = 'MARKDOWN' | 'PRINT_HTML';
-export type SchemaVersion40 = '1.0';
+export type SchemaVersion41 = '1.0';
 
 export interface ManualSeriesSetup {
   away_team_id: AwayTeamId;
@@ -2488,6 +2542,71 @@ export interface DraftLockRequest {
   schema_version: SchemaVersion8;
   workspace_id: WorkspaceId7;
 }
+export interface PracticeCopyRequest {
+  context_ref: ContextReference;
+  expected_draft_version: ExpectedDraftVersion2;
+  expected_state_version: ExpectedStateVersion8;
+  idempotency_key: IdempotencyKey9;
+  preview_hash?: PreviewHash;
+  schema_version: SchemaVersion9;
+  workspace_id: WorkspaceId8;
+}
+export interface PracticePreview {
+  actions: Actions;
+  assignments: Assignments;
+  bans: Bans;
+  complete: Complete;
+  draft_id: DraftId;
+  draft_version: DraftVersion;
+  locked: Locked;
+  next_action: DraftNextAction | null;
+  picks: Picks;
+  pool: Pool;
+  preview_hash: PreviewHash1;
+  selection?: MapSelection | null;
+}
+export interface DraftActionView {
+  acting_team_id: ActingTeamId1;
+  action_id: ActionId;
+  champion_id: ChampionId1;
+  kind: Kind1;
+}
+export interface Assignments {
+  [k: string]: PracticeSlot[];
+}
+export interface PracticeSlot {
+  basis: Basis;
+  champion_id: ChampionId2;
+  count: Count;
+  fixed: Fixed;
+  outside_pool: OutsidePool;
+  role: Role1;
+  total: Total;
+}
+export interface DraftNextAction {
+  acting_team_id: ActingTeamId2;
+  kind: Kind2;
+}
+export interface Picks {
+  [k: string]: string[];
+}
+export interface ChampionView {
+  available: Available;
+  champion_id: ChampionId3;
+  name: Name;
+  reasons: Reasons;
+}
+export interface MapSelection {
+  basis: Basis1;
+  blue_team_id: BlueTeamId2;
+  first_pick_team_id: FirstPickTeamId2;
+  missing_reason: MissingReason;
+  red_team_id: RedTeamId;
+  second_pick_team_id: SecondPickTeamId;
+  selection_right_team_id: SelectionRightTeamId;
+  side_missing_reason?: SideMissingReason;
+  source_id: SourceId;
+}
 export interface MapNote {
   carry_to_next?: CarryToNext;
   created_by: CreatedBy;
@@ -2501,21 +2620,21 @@ export interface MapNote {
 export interface MapNoteRequest {
   carry_to_next?: CarryToNext1;
   context_ref: ContextReference;
-  expected_state_version: ExpectedStateVersion8;
+  expected_state_version: ExpectedStateVersion9;
   game_ms?: GameMs1;
-  idempotency_key: IdempotencyKey9;
+  idempotency_key: IdempotencyKey10;
   note_id?: NoteId1;
-  schema_version: SchemaVersion9;
+  schema_version: SchemaVersion10;
   source?: Source1;
   text: Text1;
-  workspace_id: WorkspaceId8;
+  workspace_id: WorkspaceId9;
 }
 export interface RoleTask {
   audience?: Audience;
   fallback: Fallback1;
   phase: Phase;
   revoked_at?: RevokedAt;
-  role: Role1;
+  role: Role2;
   task_id: TaskId;
   trigger: Trigger;
   updated_at: UpdatedAt1;
@@ -2524,16 +2643,16 @@ export interface RoleTask {
 export interface RoleTaskRequest {
   audience?: Audience1;
   context_ref: ContextReference;
-  expected_state_version: ExpectedStateVersion9;
+  expected_state_version: ExpectedStateVersion10;
   fallback: Fallback2;
-  idempotency_key: IdempotencyKey10;
+  idempotency_key: IdempotencyKey11;
   phase: Phase1;
   revoke?: Revoke;
-  role: Role2;
-  schema_version: SchemaVersion10;
+  role: Role3;
+  schema_version: SchemaVersion11;
   task_id?: TaskId1;
   trigger: Trigger1;
-  workspace_id: WorkspaceId9;
+  workspace_id: WorkspaceId10;
 }
 export interface ResultCorrection {
   correction_id: CorrectionId;
@@ -2546,12 +2665,12 @@ export interface ResultCorrection {
 }
 export interface RecordMapResultRequest {
   context_ref: ContextReference;
-  expected_state_version: ExpectedStateVersion10;
-  idempotency_key: IdempotencyKey11;
+  expected_state_version: ExpectedStateVersion11;
+  idempotency_key: IdempotencyKey12;
   reason?: Reason1;
-  schema_version: SchemaVersion11;
+  schema_version: SchemaVersion12;
   winner_team_id: WinnerTeamId;
-  workspace_id: WorkspaceId10;
+  workspace_id: WorkspaceId11;
 }
 export interface BriefSnapshot {
   brief_id: BriefId;
@@ -2567,18 +2686,18 @@ export interface BriefSnapshot {
 }
 export interface IssueBriefRequest {
   context_ref: ContextReference;
-  expected_state_version: ExpectedStateVersion11;
-  idempotency_key: IdempotencyKey12;
-  schema_version: SchemaVersion12;
-  workspace_id: WorkspaceId11;
+  expected_state_version: ExpectedStateVersion12;
+  idempotency_key: IdempotencyKey13;
+  schema_version: SchemaVersion13;
+  workspace_id: WorkspaceId12;
 }
 export interface RevokeBriefRequest {
   context_ref: ContextReference;
-  expected_state_version: ExpectedStateVersion12;
-  idempotency_key: IdempotencyKey13;
+  expected_state_version: ExpectedStateVersion13;
+  idempotency_key: IdempotencyKey14;
   reason?: Reason2;
-  schema_version: SchemaVersion13;
-  workspace_id: WorkspaceId12;
+  schema_version: SchemaVersion14;
+  workspace_id: WorkspaceId13;
 }
 export interface DualBriefExportResponse {
   audience: Audience2;
@@ -2593,31 +2712,31 @@ export interface DualBriefExportResponse {
 export interface ActivatePlanRequest {
   context_ref: ContextReference;
   expected_plan_version: ExpectedPlanVersion;
-  expected_state_version: ExpectedStateVersion13;
-  idempotency_key: IdempotencyKey14;
+  expected_state_version: ExpectedStateVersion14;
+  idempotency_key: IdempotencyKey15;
   originating_context_hash: OriginatingContextHash;
   record_only?: RecordOnly;
-  schema_version: SchemaVersion14;
+  schema_version: SchemaVersion15;
   selected_revision: SelectedRevision;
-  workspace_id: WorkspaceId13;
+  workspace_id: WorkspaceId14;
 }
 export interface ReplayCommandRequest {
   command: Command;
   context_ref: ContextReference;
   cursor_game_ms?: CursorGameMs;
-  expected_state_version: ExpectedStateVersion14;
-  idempotency_key: IdempotencyKey15;
-  schema_version: SchemaVersion15;
-  workspace_id: WorkspaceId14;
+  expected_state_version: ExpectedStateVersion15;
+  idempotency_key: IdempotencyKey16;
+  schema_version: SchemaVersion16;
+  workspace_id: WorkspaceId15;
 }
 export interface CoachResponseRequest {
   context_ref: ContextReference;
   expected_response_id?: ExpectedResponseId;
-  expected_state_version: ExpectedStateVersion15;
-  idempotency_key: IdempotencyKey16;
+  expected_state_version: ExpectedStateVersion16;
+  idempotency_key: IdempotencyKey17;
   response: Response;
-  schema_version: SchemaVersion16;
-  workspace_id: WorkspaceId15;
+  schema_version: SchemaVersion17;
+  workspace_id: WorkspaceId16;
 }
 export interface WorkspaceSnapshot {
   active_brief?: BriefSnapshot | null;
@@ -2643,13 +2762,13 @@ export interface WorkspaceSnapshot {
   revision_comparison?: RevisionComparison | null;
   roster?: RosterView | null;
   ruleset: RulesetView;
-  schema_version: SchemaVersion22;
+  schema_version: SchemaVersion23;
   series: SeriesView;
   series_projection?: SeriesProjection | null;
   stage: Stage;
   synthetic: Synthetic1;
   timing_window: ReplayWindow | null;
-  workspace_id: WorkspaceId20;
+  workspace_id: WorkspaceId21;
 }
 export interface PlanRevision {
   activation: ActivationRecord | null;
@@ -2667,10 +2786,10 @@ export interface PlanRevision {
   plan_version: PlanVersion1;
   role_tasks?: RoleTasks;
   scenario_options: ScenarioOptions;
-  schema_version: SchemaVersion17;
+  schema_version: SchemaVersion18;
   series_intent: SeriesIntent;
   timing_window_ids: TimingWindowIds;
-  workspace_id: WorkspaceId16;
+  workspace_id: WorkspaceId17;
 }
 export interface ActivationRecord {
   activated_at: ActivatedAt;
@@ -2699,7 +2818,8 @@ export interface AssessmentView {
   tendency: OpponentTendency;
 }
 export interface AssessedBranch {
-  actions: Actions;
+  actions: Actions1;
+  assignments?: Assignments1;
   assumption: Assumption;
   branch_id: BranchId2;
   evidence_ids: EvidenceIds1;
@@ -2710,29 +2830,29 @@ export interface AssessedBranch {
   readiness?: Readiness | null;
 }
 export interface AssessedDraftAction {
-  acting_team_id: ActingTeamId1;
-  champion_id: ChampionId1;
-  kind: Kind1;
+  acting_team_id: ActingTeamId3;
+  champion_id: ChampionId4;
+  kind: Kind3;
 }
 export interface Readiness {
-  assignments: Assignments;
+  assignments: Assignments2;
   fallback: Fallback3;
   lineup_confirmed_at: LineupConfirmedAt;
   reason: Reason3;
   stale: Stale;
   status: Status1;
 }
-export interface Assignments {
+export interface Assignments2 {
   [k: string]: string;
 }
 export interface PatchDependency {
   available_at: AvailableAt;
-  champion_id: ChampionId2;
+  champion_id: ChampionId5;
   change: Change;
   current_ready_ms: CurrentReadyMs;
   from_patch: FromPatch;
   previous_ready_ms: PreviousReadyMs;
-  source_id: SourceId;
+  source_id: SourceId1;
   to_patch: ToPatch;
 }
 /**
@@ -2762,16 +2882,16 @@ export interface PlaybookReview {
   win_condition: WinCondition1;
 }
 export interface BlueprintSlot {
-  champion_id: ChampionId3;
+  champion_id: ChampionId6;
   note?: Note;
-  role: Role3;
+  role: Role4;
 }
 export interface OpponentFrame {
   mode?: Mode;
   preparation_exclusions?: PreparationExclusions;
   scouting_team_id?: ScoutingTeamId;
   slots?: Slots;
-  workspace_id?: WorkspaceId17;
+  workspace_id?: WorkspaceId18;
 }
 export interface StructuralPassport {
   damage_ad_avg_pct: DamageAdAvgPct;
@@ -2812,7 +2932,7 @@ export interface OpponentTendency {
   game_ids: GameIds;
   games: Games;
   numerator: Numerator;
-  source_id: SourceId1;
+  source_id: SourceId2;
 }
 export interface ScoutGame {
   available_at: AvailableAt1;
@@ -2872,7 +2992,7 @@ export interface DecisionContext {
   policy_version: PolicyVersion;
   replay_session_id: ReplaySessionId;
   ruleset_id: RulesetId2;
-  schema_version: SchemaVersion18;
+  schema_version: SchemaVersion19;
   series_context_id: SeriesContextId;
   series_context_version: SeriesContextVersion;
   series_id: SeriesId;
@@ -2880,59 +3000,32 @@ export interface DecisionContext {
   state_id: StateId;
   state_version: StateVersion;
   visibility_scope: VisibilityScope;
-  workspace_id: WorkspaceId18;
+  workspace_id: WorkspaceId19;
 }
 export interface ContextMissingReasons {
   [k: string]: string;
 }
 export interface Perspective {
-  kind: Kind2;
+  kind: Kind4;
   team_id: TeamId1;
 }
 export interface DraftView {
-  actions: Actions1;
-  bans: Bans;
-  complete: Complete;
-  draft_id: DraftId;
-  draft_version: DraftVersion;
-  locked: Locked;
+  actions: Actions2;
+  bans: Bans1;
+  complete: Complete1;
+  draft_id: DraftId1;
+  draft_version: DraftVersion1;
+  locked: Locked1;
   next_action: DraftNextAction | null;
-  picks: Picks;
-  pool: Pool;
+  picks: Picks1;
+  pool: Pool1;
   selection?: MapSelection | null;
 }
-export interface DraftActionView {
-  acting_team_id: ActingTeamId2;
-  action_id: ActionId;
-  champion_id: ChampionId4;
-  kind: Kind3;
-}
-export interface DraftNextAction {
-  acting_team_id: ActingTeamId3;
-  kind: Kind4;
-}
-export interface Picks {
+export interface Picks1 {
   [k: string]: string[];
 }
-export interface ChampionView {
-  available: Available;
-  champion_id: ChampionId5;
-  name: Name;
-  reasons: Reasons;
-}
-export interface MapSelection {
-  basis: Basis;
-  blue_team_id: BlueTeamId2;
-  first_pick_team_id: FirstPickTeamId2;
-  missing_reason: MissingReason;
-  red_team_id: RedTeamId;
-  second_pick_team_id: SecondPickTeamId;
-  selection_right_team_id: SelectionRightTeamId;
-  side_missing_reason?: SideMissingReason;
-  source_id: SourceId2;
-}
 export interface LaterMapMeta {
-  champion_id: ChampionId6;
+  champion_id: ChampionId7;
   cohorts: Cohorts;
   cutoff: Cutoff3;
   max_games: MaxGames;
@@ -2964,7 +3057,7 @@ export interface ModelResultView {
   reason_codes: ReasonCodes;
   request_id: RequestId;
   result_id: ResultId;
-  schema_version: SchemaVersion19;
+  schema_version: SchemaVersion20;
   status: Status3;
   support: Support;
   synthetic: Synthetic;
@@ -3041,11 +3134,11 @@ export interface PlanView {
   plan_version: PlanVersion3;
   role_tasks?: RoleTasks1;
   scenario_options: ScenarioOptions1;
-  schema_version: SchemaVersion20;
+  schema_version: SchemaVersion21;
   series_intent: SeriesIntent1;
   timing_window_ids: TimingWindowIds1;
   title: Title1;
-  workspace_id: WorkspaceId19;
+  workspace_id: WorkspaceId20;
 }
 export interface RecommendationView {
   action_basis: ActionBasis;
@@ -3083,7 +3176,7 @@ export interface Recommendation {
   prerequisites: Prerequisites1;
   recommendation_id: RecommendationId1;
   revision: Revision;
-  schema_version: SchemaVersion21;
+  schema_version: SchemaVersion22;
   supersedes_id: SupersedesId;
   timing_window_ids: TimingWindowIds2;
   uncertainty_summary: UncertaintySummary;
@@ -3183,7 +3276,7 @@ export interface RevisionComparison {
 }
 export interface RevisionChange {
   after: After1;
-  basis: Basis1;
+  basis: Basis2;
   before: Before1;
   evidence_ids: EvidenceIds8;
   field: Field1;
@@ -3218,29 +3311,37 @@ export interface RulesetView {
   ruleset_id: RulesetId4;
 }
 export interface SeriesView {
+  backup?: SeriesBackup | null;
   completed_maps: CompletedMaps;
   fixture_id?: FixtureId1;
   game_no: GameNo9;
   label: Label7;
   max_games?: MaxGames1;
   origin?: Origin1;
+  practice_source_id?: PracticeSourceId;
   reachable_games?: ReachableGames;
+  reset_from?: ResetFrom;
   result_corrections?: ResultCorrections;
   series_id: SeriesId1;
   teams: Teams;
   wins_required: WinsRequired;
 }
+export interface SeriesBackup {
+  restored_at?: RestoredAt;
+  saved_at: SavedAt;
+  successor_id: SuccessorId;
+}
 export interface CompletedMapView {
-  bans: Bans1;
+  bans: Bans2;
   confirmed_at: ConfirmedAt1;
   corrections?: Corrections;
   game_no: GameNo8;
   map_id: MapId2;
-  picks: Picks1;
+  picks: Picks2;
   selection?: MapSelection | null;
   winner_team_id: WinnerTeamId3;
 }
-export interface Picks1 {
+export interface Picks2 {
   [k: string]: string[];
 }
 export interface TeamView {
@@ -3303,7 +3404,7 @@ export interface ReplayWindow {
   plan_version: PlanVersion5;
   preparation_lead_time: PreparationLeadTime;
   prerequisites: Prerequisites2;
-  schema_version: SchemaVersion23;
+  schema_version: SchemaVersion24;
   status: Status5;
   status_reason?: StatusReason;
   window_id: WindowId;
@@ -3316,18 +3417,32 @@ export interface NextCheck {
   condition: Condition2;
   game_ms: GameMs4;
 }
+export interface SeriesHistory {
+  entries: Entries;
+  has_more: HasMore;
+}
+export interface SeriesHistoryItem {
+  game_no: GameNo11;
+  label: Label8;
+  patch_id: PatchId5;
+  saved_at: SavedAt1;
+  score: Score1;
+  stage: Stage1;
+  status: Status6;
+  workspace_id: WorkspaceId22;
+}
 export interface FixtureMetadata {
   champions: Champions;
   description: Description2;
   draft_steps: DraftSteps;
   fixture_id: FixtureId2;
-  label: Label8;
-  schema_version: SchemaVersion24;
+  label: Label9;
+  schema_version: SchemaVersion25;
   synthetic: Synthetic2;
   teams: Teams1;
 }
 export interface FixtureChampion {
-  champion_id: ChampionId7;
+  champion_id: ChampionId8;
   name: Name2;
 }
 export interface CatalogView {
@@ -3335,7 +3450,7 @@ export interface CatalogView {
   checked_at: CheckedAt;
   locale: Locale;
   scope: Scope1;
-  status: Status6;
+  status: Status7;
   version: Version1;
 }
 export interface CatalogChampion {
@@ -3349,7 +3464,7 @@ export interface PatchLookup {
   evidence?: PatchEvidence | null;
   fictional_plan_case?: FictionalPlanCase | null;
   reason?: Reason6;
-  status: Status7;
+  status: Status8;
 }
 export interface PatchQuery {
   cutoff: Cutoff6;
@@ -3365,7 +3480,7 @@ export interface PatchEvidence {
   after: SpellSnapshot;
   available_at: AvailableAt2;
   before: SpellSnapshot;
-  champion_id: ChampionId8;
+  champion_id: ChampionId9;
   champion_key: ChampionKey;
   evidence_id: EvidenceId;
   mode: Mode3;
@@ -3408,7 +3523,7 @@ export interface RetrospectiveView {
   generation: Generation;
   official_pool: OfficialPool;
   perspective: Perspective1;
-  schema_version: SchemaVersion25;
+  schema_version: SchemaVersion26;
   session_id: SessionId1;
   source_file_sha256: SourceFileSha256;
   source_revision: SourceRevision;
@@ -3444,8 +3559,8 @@ export interface RetrospectiveSeek {
   context_hash: ContextHash5;
   cursor: Cursor1;
   expected_version: ExpectedVersion;
-  idempotency_key: IdempotencyKey17;
-  schema_version: SchemaVersion26;
+  idempotency_key: IdempotencyKey18;
+  schema_version: SchemaVersion27;
 }
 export interface DelayedSeriesView {
   declared_source_delay_seconds: DeclaredSourceDelaySeconds;
@@ -3454,10 +3569,10 @@ export interface DelayedSeriesView {
   last_successful_fetch_at: LastSuccessfulFetchAt;
   mode: Mode4;
   revision: Revision3;
-  schema_version: SchemaVersion27;
+  schema_version: SchemaVersion28;
   series_id: SeriesId2;
   snapshot: DelayedSeriesSnapshot | null;
-  status: Status8;
+  status: Status9;
 }
 export interface DelayedSeriesSnapshot {
   finished: Finished;
@@ -3468,7 +3583,7 @@ export interface DelayedSeriesSnapshot {
 export interface DelayedSeriesTeam {
   kills: Kills;
   name: Name5;
-  score: Score1;
+  score: Score2;
   team_id: TeamId3;
 }
 export interface StartTimedReplay {
@@ -3490,7 +3605,7 @@ export interface TimedReplayView {
   source_file_sha256: SourceFileSha2561;
   source_revision: SourceRevision1;
   speed: Speed;
-  status: Status9;
+  status: Status10;
 }
 export interface ScoutingTeamsResponse {
   default_as_of: DefaultAsOf;
@@ -3499,7 +3614,7 @@ export interface ScoutingTeamsResponse {
   latest_release: LatestRelease;
   model_admission: ModelAdmission;
   patches: Patches;
-  schema_version: SchemaVersion28;
+  schema_version: SchemaVersion29;
   source_mode: SourceMode1;
   synthetic: Synthetic3;
   teams: Teams4;
@@ -3530,7 +3645,7 @@ export interface ScoutingProfileResponse {
   patch_filter: PatchFilter;
   regime: PatchRegimeContext;
   role_pools: RolePoolSummary;
-  schema_version: SchemaVersion29;
+  schema_version: SchemaVersion30;
   series_adaptation: SeriesAdaptationSummary;
   source_mode: SourceMode2;
   spatial: SpatialProxySummary;
@@ -3636,12 +3751,12 @@ export interface RolePoolSummary {
 }
 export interface RolePoolEntry {
   resolved_picks: ResolvedPicks1;
-  role: Role4;
+  role: Role5;
   top_champions: TopChampions;
 }
 export interface ChampionFrequency {
   champion_name: ChampionName;
-  count: Count;
+  count: Count1;
   share: Share;
 }
 export interface SeriesAdaptationSummary {
@@ -3654,10 +3769,27 @@ export interface SeriesGameDraftSummary {
   ban_actions: BanActions;
   game_number: GameNumber1;
   maps: Maps;
+  opening_access?: OpeningAccess;
   pick_actions: PickActions;
+  recall?: DraftRecall | null;
   series: Series;
   top_bans: TopBans;
   top_picks: TopPicks;
+}
+export interface OpeningAccess1 {
+  banned: Banned;
+  champion_name: ChampionName1;
+  open_maps: OpenMaps;
+  picked_when_open: PickedWhenOpen;
+  prior_pick: PriorPick;
+  taken: Taken;
+  unknown: Unknown1;
+}
+export interface DraftRecall {
+  actual_picks: ActualPicks;
+  earlier_maps: EarlierMaps;
+  frequent_picks: FrequentPicks;
+  released_at: ReleasedAt1;
 }
 export interface SpatialProxySummary {
   caveat: Caveat1;
@@ -3686,12 +3818,12 @@ export interface DraftRangeResponse {
   branch_id: BranchId6;
   candidates: Candidates;
   context_hash: ContextHash6;
-  draft_id: DraftId1;
-  draft_version: DraftVersion1;
+  draft_id: DraftId2;
+  draft_version: DraftVersion2;
   effective_release_cutoff: EffectiveReleaseCutoff1;
   embargo_hours: EmbargoHours2;
   flex_by_team: FlexByTeam;
-  game_no: GameNo11;
+  game_no: GameNo12;
   legal_pool_size: LegalPoolSize;
   limitations: Limitations4;
   m01_map_win: M01MapWinAbstention;
@@ -3699,25 +3831,25 @@ export interface DraftRangeResponse {
   model_weights_sha256: ModelWeightsSha256;
   other_count: OtherCount;
   other_mass: OtherMass;
-  patch_id: PatchId5;
+  patch_id: PatchId6;
   phase: Phase3;
   pool_basis: PoolBasis2;
   pool_basis_caveats: PoolBasisCaveats2;
   probability_sum: ProbabilitySum;
   regime_admission_status?: RegimeAdmissionStatus;
-  schema_version: SchemaVersion30;
+  schema_version: SchemaVersion31;
   serving_admission: ServingAdmission1;
   shadow_status: ShadowStatus;
   source_mode: SourceMode3;
-  status: Status13;
+  status: Status14;
   synthetic: Synthetic5;
   top_k: TopK;
   turn: Turn;
-  workspace_id: WorkspaceId21;
+  workspace_id: WorkspaceId23;
 }
 export interface DraftRangeCandidate {
-  champion_id: ChampionId9;
-  champion_name: ChampionName1;
+  champion_id: ChampionId10;
+  champion_name: ChampionName2;
   probability: Probability1;
   rank: Rank;
   riot_catalog_image_url?: RiotCatalogImageUrl;
@@ -3725,21 +3857,21 @@ export interface DraftRangeCandidate {
 export interface TeamFlexAssignment {
   assignment_count: AssignmentCount;
   entropy_bits: EntropyBits;
-  picks: Picks2;
+  picks: Picks3;
   side: Side4;
-  status: Status11;
+  status: Status12;
   team_id: TeamId6;
   team_name: TeamName2;
   top_assignment_probability?: TopAssignmentProbability;
   unassigned_mass: UnassignedMass;
 }
 export interface FlexPickMarginal {
-  basis: Basis2;
-  champion_id: ChampionId10;
-  champion_name: ChampionName2;
+  basis: Basis3;
+  champion_id: ChampionId11;
+  champion_name: ChampionName3;
   resolved_role?: ResolvedRole;
   role_marginals: RoleMarginals;
-  status: Status10;
+  status: Status11;
 }
 export interface RoleMarginals {
   [k: string]: number;
@@ -3749,7 +3881,7 @@ export interface M01MapWinAbstention {
   message?: Message1;
   reason_code?: ReasonCode;
   serving_admission?: ServingAdmission;
-  status?: Status12;
+  status?: Status13;
 }
 export interface PlanMonitorResponse {
   active_window: MacroTimingWindow;
@@ -3758,7 +3890,7 @@ export interface PlanMonitorResponse {
   branch_id: BranchId7;
   context_hash: ContextHash7;
   detail_step_seconds?: DetailStepSeconds;
-  game_no: GameNo12;
+  game_no: GameNo13;
   include_correction: IncludeCorrection;
   limitations: Limitations5;
   m08_dynamic_win: M08DynamicWinAbstention;
@@ -3771,11 +3903,11 @@ export interface PlanMonitorResponse {
   recommended_detail_end_seconds: RecommendedDetailEndSeconds;
   recommended_detail_start_seconds: RecommendedDetailStartSeconds;
   redacted_observer_fields?: RedactedObserverFields;
-  schema_version: SchemaVersion31;
+  schema_version: SchemaVersion32;
   scrim_admission_status?: ScrimAdmissionStatus;
   source_mode: SourceMode4;
   synthetic: Synthetic6;
-  workspace_id: WorkspaceId22;
+  workspace_id: WorkspaceId24;
 }
 export interface MacroTimingWindow {
   changed_prerequisite: ChangedPrerequisite;
@@ -3791,7 +3923,7 @@ export interface MacroTimingWindow {
   prerequisites: Prerequisites3;
   ready_deadline_ms: ReadyDeadlineMs;
   recommendation_lifecycle: RecommendationLifecycle;
-  status: Status15;
+  status: Status16;
   status_reason: StatusReason1;
   visibility_basis: VisibilityBasis1;
   window_id: WindowId1;
@@ -3800,13 +3932,13 @@ export interface MonitorPrerequisite {
   detail: Detail;
   evidence_basis: EvidenceBasis9;
   evidence_ids?: EvidenceIds10;
-  label: Label9;
+  label: Label10;
   observed_at_seconds?: ObservedAtSeconds;
   prerequisite_id: PrerequisiteId;
   reason_code?: ReasonCode1;
   required_for_window: RequiredForWindow;
   satisfied: Satisfied;
-  status: Status14;
+  status: Status15;
   visibility_basis: VisibilityBasis;
 }
 export interface M08DynamicWinAbstention {
@@ -3814,7 +3946,7 @@ export interface M08DynamicWinAbstention {
   message?: Message2;
   reason_code?: ReasonCode2;
   serving_admission?: ServingAdmission2;
-  status?: Status16;
+  status?: Status17;
 }
 export interface MonitorEpisodeMark {
   adaptation_alternatives?: AdaptationAlternatives;
@@ -3838,7 +3970,7 @@ export interface AdaptationAlternative {
   alternative_id: AlternativeId2;
   evidence_basis: EvidenceBasis10;
   evidence_ids: EvidenceIds11;
-  label: Label10;
+  label: Label11;
   proposed_fallback: ProposedFallback;
   proposed_objective_focus: ProposedObjectiveFocus;
   proposed_prerequisite_threshold: ProposedPrerequisiteThreshold;
@@ -3888,18 +4020,18 @@ export interface MonitorWindowDetailResponse {
   evidence_basis: EvidenceBasis14;
   frame_count: FrameCount;
   frames: Frames;
-  game_no: GameNo13;
+  game_no: GameNo14;
   map_id: MapId4;
   max_span_seconds?: MaxSpanSeconds;
   perspective: Perspective;
   redacted_observer_fields?: RedactedObserverFields1;
-  schema_version: SchemaVersion32;
+  schema_version: SchemaVersion33;
   source_mode: SourceMode5;
   start_seconds: StartSeconds;
   step_seconds?: StepSeconds;
   synthetic: Synthetic7;
   visibility_basis: VisibilityBasis6;
-  workspace_id: WorkspaceId23;
+  workspace_id: WorkspaceId25;
 }
 export interface MonitorDetailFrame {
   evidence_basis: EvidenceBasis15;
@@ -3921,7 +4053,7 @@ export interface MonitorDetailPlayer {
   pit_proximity?: PitProximity;
   player_label: PlayerLabel;
   redaction_status?: RedactionStatus1;
-  role?: Role5;
+  role?: Role6;
   sector?: Sector;
   team_side: TeamSide;
   vision_score?: VisionScore;
@@ -3941,17 +4073,17 @@ export interface AuthStatusResponse {
   grants?: Grants;
   memberships?: Memberships;
   principal: StaffPrincipalView | null;
-  schema_version: SchemaVersion33;
+  schema_version: SchemaVersion34;
   user_id?: UserId;
 }
 export interface TeamMembershipView {
-  role: Role6;
+  role: Role7;
   team_id: TeamId7;
 }
 export interface StaffPrincipalView {
   actor_id: ActorId1;
   display_name: DisplayName1;
-  role: Role7;
+  role: Role8;
   team_id: TeamId8;
 }
 export interface EmailLoginRequest {
@@ -3985,7 +4117,7 @@ export interface HostedSessionView {
   created_at: CreatedAt;
   current: Current;
   expires_at: ExpiresAt;
-  role: Role8;
+  role: Role9;
   session_id: SessionId4;
   team_id: TeamId10;
 }
@@ -3995,22 +4127,22 @@ export interface HostedSessionsResponse {
 export interface HostedTeamInviteRequest {
   email: Email4;
   grants?: Grants1;
-  role?: Role9;
+  role?: Role10;
 }
 export interface HostedInviteResponse {
   email: Email5;
   expires_at: ExpiresAt1;
   grants: Grants2;
-  role: Role10;
-  status: Status17;
+  role: Role11;
+  status: Status18;
   team_id: TeamId11;
   ticket_id: TicketId;
 }
 export interface HostedMemberUpdateRequest {
   expected_revision: ExpectedRevision;
   grants?: Grants3;
-  role?: Role11;
-  status?: Status18;
+  role?: Role12;
+  status?: Status19;
 }
 export interface HostedMemberView {
   display_name: DisplayName4;
@@ -4018,8 +4150,8 @@ export interface HostedMemberView {
   grants: Grants4;
   member_id: MemberId;
   revision: Revision4;
-  role: Role12;
-  status: Status19;
+  role: Role13;
+  status: Status20;
   team_id: TeamId12;
   user_id: UserId1;
 }
@@ -4048,11 +4180,11 @@ export interface PlaybookBlueprintView {
   opponent_frame?: OpponentFrame | null;
   owner_team_id: OwnerTeamId;
   owner_user_id: OwnerUserId;
-  patch_id: PatchId6;
+  patch_id: PatchId7;
   scope: Scope3;
   source_blueprint_id: SourceBlueprintId1;
   source_version: SourceVersion1;
-  status: Status20;
+  status: Status21;
   structural_passport?: StructuralPassport | null;
   title: Title3;
   updated_at_utc: UpdatedAtUtc;
@@ -4067,7 +4199,7 @@ export interface CreateBlueprintRequest {
   from_patch?: FromPatch3;
   league_cohort?: LeagueCohort2;
   opponent_frame?: OpponentFrame | null;
-  patch_id: PatchId7;
+  patch_id: PatchId8;
   scope?: Scope4;
   structural_passport?: StructuralPassport | null;
   title: Title4;
@@ -4081,7 +4213,7 @@ export interface UpdateBlueprintRequest {
   from_patch?: FromPatch4;
   league_cohort?: LeagueCohort3;
   opponent_frame?: OpponentFrame | null;
-  patch_id?: PatchId8;
+  patch_id?: PatchId9;
   structural_passport?: StructuralPassport | null;
   title?: Title5;
   win_condition?: WinCondition4;
@@ -4098,11 +4230,11 @@ export interface PublishBlueprintRequest {
 }
 export interface SendToWorkspaceRequest {
   context_ref?: ContextReference | null;
-  expected_state_version?: ExpectedStateVersion16;
+  expected_state_version?: ExpectedStateVersion17;
   expected_version: ExpectedVersion5;
   pick_order?: PickOrder2;
   reserve_pick?: ReservePick1;
-  workspace_id: WorkspaceId24;
+  workspace_id: WorkspaceId26;
 }
 export interface SendToWorkspaceResponse {
   blueprint: PlaybookBlueprintView;
@@ -4111,12 +4243,12 @@ export interface SendToWorkspaceResponse {
 export interface AgentAskRequest {
   as_of_seconds?: AsOfSeconds1;
   context_ref: ContextReference;
-  expected_state_version: ExpectedStateVersion17;
+  expected_state_version: ExpectedStateVersion18;
   focus?: Focus;
   include_correction?: IncludeCorrection1;
   perspective?: Perspective | null;
   question: Question;
-  schema_version?: SchemaVersion34;
+  schema_version?: SchemaVersion35;
 }
 export interface AgentAnswerResponse {
   abstain_reason_codes?: AbstainReasonCodes;
@@ -4127,22 +4259,22 @@ export interface AgentAnswerResponse {
   coach_authority_notice: CoachAuthorityNotice;
   context_ref: ContextReference;
   evidence_ids: EvidenceIds13;
-  game_no: GameNo14;
+  game_no: GameNo15;
   generation_id: GenerationId1;
   intent: Intent;
   limitations?: Limitations6;
   pool_basis: PoolBasis4;
   pool_basis_caveats: PoolBasisCaveats3;
   question: Question1;
-  schema_version?: SchemaVersion35;
+  schema_version?: SchemaVersion36;
   sections: AgentAnswerSections;
   serving_admission?: ServingAdmission3;
-  stage: Stage1;
+  stage: Stage2;
   state_version: StateVersion1;
-  status: Status21;
+  status: Status22;
   summary: Summary6;
   verification: ClaimVerificationResult;
-  workspace_id: WorkspaceId25;
+  workspace_id: WorkspaceId27;
 }
 export interface AgentCitation {
   as_of: AsOf4;
@@ -4199,7 +4331,7 @@ export interface DraftForgeEvaluateResponse {
   kb_configured: KbConfigured;
   league_counts: LeagueCounts;
   license_tags: LicenseTags;
-  locked: Locked1;
+  locked: Locked2;
   m04_composition_model: CompositionAdmission;
   matchups: Matchups1;
   pool_basis: PoolBasis5;
@@ -4216,10 +4348,10 @@ export interface DraftForgeEvaluateResponse {
   workspace_range: DraftRangeResponse | null;
 }
 export interface ForgeCandidate {
-  bans: Bans2;
+  bans: Bans3;
   blind_picks: BlindPicks1;
   blind_rate: BlindRate;
-  champion_id: ChampionId11;
+  champion_id: ChampionId12;
   coach_override: RosterComfortOverrideView | null;
   games: Games3;
   lane_delta_15m_avg: LaneDelta15MAvg;
@@ -4240,7 +4372,7 @@ export interface ForgeCandidate {
 export interface RosterComfortOverrideView {
   author_display_name: AuthorDisplayName1;
   author_user_id: AuthorUserId1;
-  champion_id: ChampionId12;
+  champion_id: ChampionId13;
   coach_weight_delta?: CoachWeightDelta;
   comfort_tier: ComfortTier;
   note?: Note1;
@@ -4256,7 +4388,7 @@ export interface RosterComfortOverrideView {
 export interface ForgePair {
   ally_id: AllyId;
   ally_role: AllyRole;
-  champion_id: ChampionId13;
+  champion_id: ChampionId14;
   games: Games4;
   lane_delta_15m_avg: LaneDelta15MAvg1;
   lane_delta_15m_n: LaneDelta15MN1;
@@ -4268,13 +4400,13 @@ export interface ForgePair {
   wins: Wins;
 }
 export interface KbStructural {
-  champion_id: ChampionId14;
+  champion_id: ChampionId15;
   damage_ad_pct: DamageAdPct;
   damage_ap_pct: DamageApPct;
   ddragon_build: DdragonBuild1;
   disengage_score: DisengageScore;
   engage_score: EngageScore;
-  patch_id: PatchId9;
+  patch_id: PatchId10;
   profile_basis: ProfileBasis;
   range_band: RangeBand;
   scaling_profile: ScalingProfile;
@@ -4283,14 +4415,14 @@ export interface KbStructural {
 }
 export interface FearlessResilience1 {
   anchor_reasons: AnchorReasons;
-  champion_id: ChampionId15;
+  champion_id: ChampionId16;
   single_point_of_failure: SinglePointOfFailure;
   substitutes: Substitutes;
 }
 export interface ForgePick {
-  champion_id: ChampionId16;
+  champion_id: ChampionId17;
   coach_override: RosterComfortOverrideView | null;
-  role: Role13;
+  role: Role14;
   structural_profile: KbStructural | null;
 }
 export interface KbHorizon {
@@ -4316,7 +4448,7 @@ export interface QuarantineSummary {
   [k: string]: number;
 }
 export interface RosterComfortOverrideRequest {
-  champion_id: ChampionId17;
+  champion_id: ChampionId18;
   coach_weight_delta?: CoachWeightDelta1;
   comfort_tier: ComfortTier1;
   note?: Note2;
@@ -4360,17 +4492,17 @@ export interface KbChampionsResponse {
   league_counts: LeagueCounts2;
   license_tags: LicenseTags2;
   quarantine_summary: QuarantineSummary2;
-  role: Role14;
+  role: Role15;
   selected_cohort: SelectedCohort2;
   sqlite_sha256: SqliteSha2562;
   synthetic: Synthetic10;
   total_matches: TotalMatches2;
 }
 export interface KbChampion {
-  bans: Bans3;
+  bans: Bans4;
   blind_picks: BlindPicks2;
   blind_rate: BlindRate1;
-  champion_id: ChampionId18;
+  champion_id: ChampionId19;
   games: Games5;
   lane_delta_15m_avg: LaneDelta15MAvg2;
   lane_delta_15m_n: LaneDelta15MN2;
@@ -4391,7 +4523,7 @@ export interface QuarantineSummary2 {
 }
 export interface KbChampionRelationsResponse {
   admitted_leagues: AdmittedLeagues3;
-  champion_id: ChampionId19;
+  champion_id: ChampionId20;
   cohort_exclusion_policy: CohortExclusionPolicy3;
   evidence_basis: EvidenceBasis20;
   excluded_scope: ExcludedScope3;
@@ -4400,7 +4532,7 @@ export interface KbChampionRelationsResponse {
   license_tags: LicenseTags3;
   matchups: Matchups2;
   quarantine_summary: QuarantineSummary3;
-  role: Role16;
+  role: Role17;
   selected_cohort: SelectedCohort3;
   sqlite_sha256: SqliteSha2563;
   structural_profile: KbStructural | null;
@@ -4412,12 +4544,12 @@ export interface LeagueCounts3 {
   [k: string]: number;
 }
 export interface KbRelation {
-  champion_id: ChampionId20;
+  champion_id: ChampionId21;
   games: Games6;
   lane_delta_15m_avg: LaneDelta15MAvg3;
   lane_delta_15m_n: LaneDelta15MN3;
   prior_weight_m: PriorWeightM3;
-  role: Role15;
+  role: Role16;
   shrunk_win_rate: ShrunkWinRate3;
   sparse_support: SparseSupport4;
   wilson_95: Wilson954;
@@ -4481,12 +4613,12 @@ export interface KbMatchupSampleMatch {
   lane_delta_15m: LaneDelta15M1;
   league: League1;
   match_id: MatchId;
-  patch_id: PatchId10;
+  patch_id: PatchId11;
   red_team: RedTeam;
   win: Win;
 }
 export interface KbMatchupSoloqReference {
-  champion_id: ChampionId21;
+  champion_id: ChampionId22;
   evidence_basis?: EvidenceBasis23;
   games: Games8;
   source_cohort?: SourceCohort;
@@ -4519,7 +4651,7 @@ export interface SoloqSignalsResponse {
   tracked_verified_accounts: TrackedVerifiedAccounts;
 }
 export interface SoloqChampion {
-  champion_id: ChampionId22;
+  champion_id: ChampionId23;
   distinct_pros: DistinctPros;
   first_seen_on_patch: FirstSeenOnPatch;
   games: Games9;
@@ -4535,7 +4667,7 @@ export interface SoloqChampion {
   wins: Wins5;
 }
 export interface PocketPickAlert {
-  champion_id: ChampionId23;
+  champion_id: ChampionId24;
   first_seen_on_patch: FirstSeenOnPatch1;
   games: Games10;
   last_7d_games: Last7DGames1;
@@ -4543,7 +4675,7 @@ export interface PocketPickAlert {
   link_status: LinkStatus;
   player_name: PlayerName;
   pro_player_id: ProPlayerId;
-  role: Role17;
+  role: Role18;
   team_id: TeamId14;
   top_items: TopItems2;
   top_runes: TopRunes2;
@@ -4585,7 +4717,7 @@ export interface ScrimMetadata {
   ally_picks: AllyPicks;
   ally_side: AllySide2;
   author_display_name: AuthorDisplayName2;
-  draft_id?: DraftId2;
+  draft_id?: DraftId3;
   draft_order_known?: DraftOrderKnown;
   duration_s: DurationS;
   enemy_picks: EnemyPicks;
@@ -4596,7 +4728,7 @@ export interface ScrimMetadata {
   opponent_label: OpponentLabel2;
   outcome: Outcome;
   owner_team_id: OwnerTeamId2;
-  patch_id: PatchId11;
+  patch_id: PatchId12;
   played_at_utc: PlayedAtUtc;
   scrim_id: ScrimId;
   source_cohort: SourceCohort4;
@@ -4604,8 +4736,8 @@ export interface ScrimMetadata {
   visibility: Visibility3;
 }
 export interface ScrimPick {
-  champion_id: ChampionId24;
-  role: Role18;
+  champion_id: ChampionId25;
+  role: Role19;
 }
 export interface ScrimCsvQuarantineRow {
   field: Field2;
@@ -4628,7 +4760,7 @@ export interface ScrimListResponse {
   visibility: Visibility5;
 }
 export interface PracticeSummary {
-  champion_id: ChampionId25;
+  champion_id: ChampionId26;
   games: Games11;
   prior_weight_m: PriorWeightM6;
   shrunk_win_rate: ShrunkWinRate6;
@@ -4660,10 +4792,10 @@ export interface OpsHealthResponse {
   models?: Models;
   notes?: Notes1;
   patch_sync: PatchSyncStatus;
-  schema_version?: SchemaVersion36;
+  schema_version?: SchemaVersion37;
   scrim_admission_status?: ScrimAdmissionStatus1;
   serving_admission_summary?: ServingAdmissionSummary;
-  status: Status25;
+  status: Status26;
   unattended_24h_soak_status?: Unattended24HSoakStatus;
 }
 export interface OpsAlert {
@@ -4687,7 +4819,7 @@ export interface PatchRegimeRecord {
   notes: Notes;
   regime_class: RegimeClass;
   reset_patch: ResetPatch;
-  status: Status22;
+  status: Status23;
 }
 export interface OpsFeedStatus {
   admitted_count?: AdmittedCount;
@@ -4702,7 +4834,7 @@ export interface OpsFeedStatus {
   last_success_at_utc?: LastSuccessAtUtc;
   quarantined_count?: QuarantinedCount1;
   source_name: SourceName1;
-  status: Status23;
+  status: Status24;
 }
 export interface ModelRegistryEntry {
   as_of_cutoff_utc: AsOfCutoffUtc;
@@ -4718,7 +4850,7 @@ export interface ModelRegistryEntry {
   promoted_at_utc?: PromotedAtUtc;
   registered_at_utc: RegisteredAtUtc;
   retired_at_utc?: RetiredAtUtc;
-  status: Status24;
+  status: Status25;
   target_domain: TargetDomain;
   version: Version4;
   weights_sha256: WeightsSha256;
@@ -4747,7 +4879,7 @@ export interface PatchRegimesResponse {
   model_regime_status: ModelRegimeStatus;
   pre_reset_status?: PreResetStatus;
   regimes: Regimes;
-  schema_version?: SchemaVersion37;
+  schema_version?: SchemaVersion38;
   serving_admission?: ServingAdmission4;
 }
 export interface ModelRegimeStatus {
@@ -4758,7 +4890,7 @@ export interface ResearchRunsResponse {
   registry_models: RegistryModels;
   registry_status: RegistryStatus;
   runs: Runs;
-  schema_version?: SchemaVersion38;
+  schema_version?: SchemaVersion39;
 }
 export interface ModelPromotionDecision {
   active_version?: ActiveVersion;
@@ -4795,7 +4927,7 @@ export interface ResearchRun {
 export interface ResearchGate {
   gate_id: GateId1;
   name: Name8;
-  status: Status26;
+  status: Status27;
 }
 export interface WorkspaceExportRequest {
   as_of_seconds?: AsOfSeconds2;
@@ -4805,7 +4937,7 @@ export interface WorkspaceExportRequest {
   include_observer_only_telemetry?: IncludeObserverOnlyTelemetry;
   include_raw_payload?: IncludeRawPayload;
   perspective_kind?: PerspectiveKind;
-  schema_version?: SchemaVersion39;
+  schema_version?: SchemaVersion40;
   scope: Scope7;
 }
 export interface WorkspaceExportResponse {
@@ -4813,5 +4945,5 @@ export interface WorkspaceExportResponse {
   context_hash: ContextHash9;
   export_id: ExportId1;
   format: Format2;
-  schema_version?: SchemaVersion40;
+  schema_version?: SchemaVersion41;
 }

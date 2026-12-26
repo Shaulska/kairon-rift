@@ -19,6 +19,7 @@ export type IconName =
   | "pause"
   | "play"
   | "rewind"
+  | "eye-off"
   | "eye"
   | "spark"
   | "lock"
@@ -45,6 +46,7 @@ const paths: Record<IconName, string> = {
   pause: "M8 5v14 M16 5v14",
   play: "M7 4l14 8-14 8z",
   rewind: "M11 5L2 12l9 7z M22 5l-9 7 9 7z",
+  "eye-off": "M3 3l18 18 M9 5.6a10 10 0 0 1 3-.6c6 0 10 7 10 7a21 21 0 0 1-3 3.8 M6 7a22 22 0 0 0-4 5s4 7 10 7a10 10 0 0 0 5-1.4 M10 10a3 3 0 0 0 4 4",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   spark: "M12 2l2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7z",
   lock: "M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4 M12 14v3",

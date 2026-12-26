@@ -4,6 +4,16 @@
 
 The owner approved the readiness recommendations and the `WF-100` two-phase v0.18 expansion plan. This backlog translates them into bounded executor tasks. W01–W14 in [IMPLEMENTATION_ROADMAP](IMPLEMENTATION_ROADMAP.md) remain the broader dependency map.
 
+## Hosted walkthrough follow-up (WF-127–131)
+
+The implementation, deployed image, signed-in checks and limitations are recorded in [WF-128](../AI_WORKFLOW_LOG.md#wf-128--draft-legality-coach-practice-and-usability-regressions) through WF-131. Next review asymmetric roster coverage and novel flex assignments on late maps. Compare time to decision and illegal actions in independent moderated H06 trials. Keep practice lineups labeled as hypothetical.
+
+## Coach workflow follow-up (WF-123–126 local candidate)
+
+- Test the submitted journey with coaches and analysts on the judge configuration. Measure time to the first legal decision, unassisted return to the original, mistakes on the next-map pool and whether the coach distinguishes a historical rate from a forecast. Record anonymized observations only with consent. H06 remains NOT_MEASURED.
+- Verify the hosted team boundaries, review the detached practice workflow, exercise real patch gaps and recheck the judge guide against the exact release before deployment. Keep the Leaguepedia exercise descriptive. The held-out map is excluded from its comparison set but still appears in the broader profile.
+- Confirm the new UI with keyboard and phone users, including longer team names, staff-only note editing, signed-in navigation and player briefs. Conduct independent review before claiming release readiness.
+
 ## Post-Stage-7 prioritized backlog (v0.18 · `ADR-013`, planned)
 
 ### Phase A — Core Gap Closure, Patch `27.01` Readiness & Competition Delivery (Priority 1)

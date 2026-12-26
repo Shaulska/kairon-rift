@@ -1,0 +1,66 @@
+.kr-backup-dialog, .kr-backup-saved {
+  width: min(34rem, calc(100% - 24px));
+  max-height: 90dvh;
+  padding: 0;
+  border: 1px solid var(--ro-control);
+  border-radius: var(--ro-radius-panel);
+  background: var(--ro-surface);
+  color: var(--ro-text);
+  box-shadow: var(--shadow-z3);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.kr-backup-dialog::backdrop { background: rgb(1 9 22 / 70%); }
+.kr-backup-saved { margin: 6vh auto; max-height: none; align-self: start; }
+.kr-backup-body {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+  padding: clamp(16px, 3vw, 28px);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.kr-backup-body .kr-overline, .kr-backup-actions, .kr-backup-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kr-backup-body .kr-overline, .kr-backup-list a > span { color: var(--ro-interactive); }
+.kr-backup-body small, .kr-backup-list a small { display: block; color: var(--ro-text-muted); font-weight: 500; }
+.kr-backup-actions { justify-content: flex-end; }
+.kr-backup-actions .button { min-height: 44px; text-decoration: none; }
+.kr-backup-position, .kr-backup-list a, .kr-backup-result {
+  border: 1px solid var(--ro-border);
+  border-radius: var(--ro-radius-control);
+  padding: 12px 14px;
+}
+.kr-backup-position, .kr-backup-result, .kr-backup-list a:hover { background: var(--ro-selected); }
+.kr-backup-position { display: grid; gap: 4px; }
+.kr-backup-list { display: grid; gap: 8px; max-height: 49dvh; overflow-y: auto; padding: 5px; }
+.kr-backup-list a {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  text-decoration: none; color: var(--ro-text);
+}
+.kr-backup-list a > span { font-weight: 600; flex: none; text-align: end; font-size: 13px; }
+.kr-backup-result { margin-bottom: 10px; align-self: start; }
+.kr-backup-result button { background: none; border: 0; display: grid; place-items: center; margin-left: auto; min-height: 36px; min-width: 36px; }
+.kr-rail .nav-item.kr-series-action { min-height: 40px; margin-top: 0; border-color: transparent; }
+@media (max-width: 540px) {
+  .kr-backup-actions .button { flex: 1 1 auto; }
+  .kr-backup-result { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; }
+  .kr-backup-result a { grid-column: 2; }
+  .kr-backup-result button { grid-column: 3; grid-row: 1 / span 2; }
+  .kr-backup-list { max-height: 40dvh; }
+  .kr-rail .nav-item.kr-series-action { min-height: 44px; }
+}
+.kr-backup-page > header, .kr-backup-page > p {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-bottom: 1px solid var(--ro-border);
+}
+.kr-backup-page { height: 100dvh; overflow-y: auto; }

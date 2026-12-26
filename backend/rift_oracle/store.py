@@ -15,7 +15,8 @@ from .fixture import DEFAULT_FIXTURE
 from .scouting import ScoutingService
 from .domain import (
     DomainError, TRANSITIONS, context_reference, current_context, digest,
-    new_manual_state, new_state, restore_open_replay, snapshot,
+    new_manual_state, new_state, restore_open_replay, snapshot, seed_cloud9_practice,
+    fill_practice, detach_practice,
 )
 
 
@@ -259,6 +260,9 @@ class Store:
                     actor_id=principal.actor_id,
                     catalog_path=self.catalog_path,
                 )
+                if body.get("fixture_id") == "practice-cloud9-g2":
+                    require_operation(principal, "draft.lock")
+                    seed_cloud9_practice(state, principal.actor_id)
             else:
                 state = new_state(workspace_id, body.get("fixture_id", DEFAULT_FIXTURE))
             response = snapshot(state)
@@ -322,7 +326,13 @@ class Store:
             return {"context": row[0], "context_ref": {"immutable_context_id": context_id, "context_hash": row[1]}}
 
     @staticmethod
-    def _check_context(connection, state: dict, body: dict) -> None:
+    def _check_context(connection, state: dict, body: dict, *, restoring: bool = False) -> None:
+        backup = state.get("series_backup")
+        frozen = bool(backup and not backup.get("restored_at"))
+        if frozen != restoring:
+            message = ("Series is backed up and read-only. Restore it before editing." if frozen
+                       else "Only a read-only backup can be restored.")
+            raise DomainError("VERSION_CONFLICT", message, 409)
         if state["state_version"] != body["expected_state_version"]:
             raise DomainError("VERSION_CONFLICT", "Workspace state changed after this command was prepared.", 409)
         current = context_reference(current_context(state))
@@ -337,7 +347,7 @@ class Store:
 
     @staticmethod
     def _permission_for_mutation(operation: str, body: dict) -> str:
-        if operation == "workspace.lineup":
+        if operation in ("workspace.lineup", "draft.undo"):
             return "draft.lock"  # Coach authority, not the analyst assessment capability.
         if operation == "workspace.assess":
             assess_op = body.get("operation")
@@ -436,7 +446,8 @@ class Store:
                         self.scouting.validate_plan_findings(state, existing, attaching=False)
                     else:
                         withdrawn = self.scouting.refresh_plan_findings(state)
-            TRANSITIONS[operation](state, target, body, actor_id=principal.actor_id)
+            options = {"scouting": self.scouting} if operation == "workspace.assess" else {}
+            TRANSITIONS[operation](state, target, body, actor_id=principal.actor_id, **options)
             if withdrawn and state.get("plan") and state["plan"]["lifecycle"] == "PROPOSED":
                 state["plan"]["change_reason"] += (
                     f" Withdrawn scouting findings: {withdrawn}. The evidence no longer matches the current scope."
@@ -456,6 +467,58 @@ class Store:
             connection.execute(
                 "INSERT INTO rift_decision_ledger(workspace_id,operation,request_hash,snapshot,actor_id,actor_role) VALUES (%s,%s,%s,%s,%s,%s)",
                 (workspace_id, operation, request_hash, Jsonb(response), principal.actor_id, principal.role),
+            )
+            return response
+
+    def preview_practice(self, target: str, body: dict, *, principal: StaffPrincipal) -> dict:
+        require_operation(principal, "draft.lock")
+        state = self.read_state(body["workspace_id"], principal=principal)
+        with self.connect() as connection:
+            self._check_context(connection, state, body)
+        preview = fill_practice(state, target, body, actor_id=principal.actor_id, scouting=self.scouting)
+        return {**snapshot(state)["draft"], **preview}
+
+    def copy_practice(self, target: str, body: dict, *, principal: StaffPrincipal) -> dict:
+        """Create a separate draft under the source owner. Lock the source only for the version check."""
+        require_operation(principal, "workspace.create")
+        require_operation(principal, "draft.lock")
+        source = body["workspace_id"]
+        request_hash = digest({"target": target, "body": body})
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT state, owner_team_id FROM rift_workspaces WHERE workspace_id=%s FOR UPDATE",
+                (source,),
+            ).fetchone()
+            if row is None:
+                raise DomainError("NOT_FOUND", "Workspace does not exist.", 404)
+            require_team_access(principal, row[1])
+            # A creation receipt also participates in the normal deletion tombstone protocol.
+            previous = self._lookup_command(
+                connection, "workspace.create", source, body["idempotency_key"], request_hash,
+                actor_id=principal.actor_id,
+            )
+            if previous == {"deleted": True}:
+                raise DomainError("NOT_FOUND", "Practice copy was deleted.", 404)
+            if previous is not None:
+                return previous
+            state = restore_open_replay(row[0])
+            self._check_context(connection, state, body)
+            fill_practice(state, target, body, actor_id=principal.actor_id, scouting=self.scouting)
+            workspace_id = "ws-" + uuid4().hex
+            detach_practice(state, workspace_id)
+            response = snapshot(state)
+            connection.execute(
+                "INSERT INTO rift_workspaces(workspace_id,state,owner_team_id) VALUES (%s,%s,%s)",
+                (workspace_id, Jsonb(state), row[1]),
+            )
+            self._save_context(connection, workspace_id, response)
+            self._save_command(
+                connection, "workspace.create", source, body["idempotency_key"], request_hash,
+                response, actor_id=principal.actor_id,
+            )
+            connection.execute(
+                "INSERT INTO rift_decision_ledger(workspace_id,operation,request_hash,snapshot,actor_id,actor_role) VALUES (%s,%s,%s,%s,%s,%s)",
+                (workspace_id, "draft.practice", request_hash, Jsonb(response), principal.actor_id, principal.role),
             )
             return response
 

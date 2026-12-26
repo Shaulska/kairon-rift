@@ -676,6 +676,24 @@
           "title": "Actions",
           "type": "array"
         },
+        "assignments": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "items": {
+                  "$ref": "#/$defs/PracticeSlot"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assignments"
+        },
         "assumption": {
           "title": "Assumption",
           "type": "string"
@@ -3889,6 +3907,44 @@
         "limitations"
       ],
       "title": "DraftRangeResponse",
+      "type": "object"
+    },
+    "DraftRecall": {
+      "additionalProperties": false,
+      "properties": {
+        "actual_picks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Actual Picks",
+          "type": "array"
+        },
+        "earlier_maps": {
+          "minimum": 1,
+          "title": "Earlier Maps",
+          "type": "integer"
+        },
+        "frequent_picks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Frequent Picks",
+          "type": "array"
+        },
+        "released_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Released At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "released_at",
+        "earlier_maps",
+        "frequent_picks",
+        "actual_picks"
+      ],
+      "title": "DraftRecall",
       "type": "object"
     },
     "DraftView": {
@@ -9150,6 +9206,56 @@
       "title": "OidcStartResponse",
       "type": "object"
     },
+    "OpeningAccess": {
+      "additionalProperties": false,
+      "properties": {
+        "banned": {
+          "minimum": 0,
+          "title": "Banned",
+          "type": "integer"
+        },
+        "champion_name": {
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "open_maps": {
+          "minimum": 0,
+          "title": "Open Maps",
+          "type": "integer"
+        },
+        "picked_when_open": {
+          "minimum": 0,
+          "title": "Picked When Open",
+          "type": "integer"
+        },
+        "prior_pick": {
+          "minimum": 0,
+          "title": "Prior Pick",
+          "type": "integer"
+        },
+        "taken": {
+          "minimum": 0,
+          "title": "Taken",
+          "type": "integer"
+        },
+        "unknown": {
+          "minimum": 0,
+          "title": "Unknown",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion_name",
+        "picked_when_open",
+        "open_maps",
+        "prior_pick",
+        "banned",
+        "taken",
+        "unknown"
+      ],
+      "title": "OpeningAccess",
+      "type": "object"
+    },
     "OpponentFrame": {
       "additionalProperties": false,
       "properties": {
@@ -11685,6 +11791,234 @@
         "top_runes"
       ],
       "title": "PocketPickAlert",
+      "type": "object"
+    },
+    "PracticeCopyRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_draft_version": {
+          "minimum": 0,
+          "title": "Expected Draft Version",
+          "type": "integer"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "preview_hash": {
+          "anyOf": [
+            {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preview Hash"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key",
+        "expected_draft_version"
+      ],
+      "title": "PracticeCopyRequest",
+      "type": "object"
+    },
+    "PracticePreview": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/DraftActionView"
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "assignments": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/PracticeSlot"
+            },
+            "type": "array"
+          },
+          "title": "Assignments",
+          "type": "object"
+        },
+        "bans": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Bans",
+          "type": "array"
+        },
+        "complete": {
+          "title": "Complete",
+          "type": "boolean"
+        },
+        "draft_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Draft Id",
+          "type": "string"
+        },
+        "draft_version": {
+          "minimum": 0,
+          "title": "Draft Version",
+          "type": "integer"
+        },
+        "locked": {
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "next_action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DraftNextAction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "picks": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Picks",
+          "type": "object"
+        },
+        "pool": {
+          "items": {
+            "$ref": "#/$defs/ChampionView"
+          },
+          "title": "Pool",
+          "type": "array"
+        },
+        "preview_hash": {
+          "title": "Preview Hash",
+          "type": "string"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MapSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "draft_id",
+        "draft_version",
+        "locked",
+        "complete",
+        "actions",
+        "next_action",
+        "pool",
+        "picks",
+        "bans",
+        "assignments",
+        "preview_hash"
+      ],
+      "title": "PracticePreview",
+      "type": "object"
+    },
+    "PracticeSlot": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "enum": [
+            "STARTER",
+            "ARCHIVE",
+            "EXAMPLE",
+            "UNVERIFIED"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "fixed": {
+          "title": "Fixed",
+          "type": "boolean"
+        },
+        "outside_pool": {
+          "title": "Outside Pool",
+          "type": "boolean"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "role",
+        "champion_id",
+        "basis",
+        "fixed",
+        "count",
+        "total",
+        "outside_pool"
+      ],
+      "title": "PracticeSlot",
       "type": "object"
     },
     "PracticeSummary": {
@@ -15888,6 +16222,44 @@
       "title": "SeriesAdaptationSummary",
       "type": "object"
     },
+    "SeriesBackup": {
+      "additionalProperties": false,
+      "properties": {
+        "restored_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Restored At"
+        },
+        "saved_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Saved At",
+          "type": "string"
+        },
+        "successor_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Successor Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saved_at",
+        "successor_id"
+      ],
+      "title": "SeriesBackup",
+      "type": "object"
+    },
     "SeriesBranch": {
       "additionalProperties": false,
       "properties": {
@@ -15937,10 +16309,28 @@
           "title": "Maps",
           "type": "integer"
         },
+        "opening_access": {
+          "items": {
+            "$ref": "#/$defs/OpeningAccess"
+          },
+          "title": "Opening Access",
+          "type": "array"
+        },
         "pick_actions": {
           "minimum": 0,
           "title": "Pick Actions",
           "type": "integer"
+        },
+        "recall": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DraftRecall"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "series": {
           "minimum": 0,
@@ -15972,6 +16362,95 @@
         "top_bans"
       ],
       "title": "SeriesGameDraftSummary",
+      "type": "object"
+    },
+    "SeriesHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/SeriesHistoryItem"
+          },
+          "title": "Entries",
+          "type": "array"
+        },
+        "has_more": {
+          "title": "Has More",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entries",
+        "has_more"
+      ],
+      "title": "SeriesHistory",
+      "type": "object"
+    },
+    "SeriesHistoryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "patch_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Patch Id"
+        },
+        "saved_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Saved At",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "BACKUP",
+            "ACTIVE",
+            "RESTORED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "label",
+        "score",
+        "game_no",
+        "patch_id",
+        "stage",
+        "saved_at",
+        "status"
+      ],
+      "title": "SeriesHistoryItem",
       "type": "object"
     },
     "SeriesProjection": {
@@ -16099,6 +16578,17 @@
     "SeriesView": {
       "additionalProperties": false,
       "properties": {
+        "backup": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeriesBackup"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "completed_maps": {
           "items": {
             "$ref": "#/$defs/CompletedMapView"
@@ -16139,6 +16629,21 @@
           "title": "Origin",
           "type": "string"
         },
+        "practice_source_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Practice Source Id"
+        },
         "reachable_games": {
           "items": {
             "minimum": 1,
@@ -16146,6 +16651,21 @@
           },
           "title": "Reachable Games",
           "type": "array"
+        },
+        "reset_from": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reset From"
         },
         "result_corrections": {
           "items": {
@@ -18005,6 +18525,12 @@
       "$ref": "#/$defs/DraftLockRequest"
     },
     {
+      "$ref": "#/$defs/PracticeCopyRequest"
+    },
+    {
+      "$ref": "#/$defs/PracticePreview"
+    },
+    {
       "$ref": "#/$defs/MapNote"
     },
     {
@@ -18045,6 +18571,9 @@
     },
     {
       "$ref": "#/$defs/WorkspaceSnapshot"
+    },
+    {
+      "$ref": "#/$defs/SeriesHistory"
     },
     {
       "$ref": "#/$defs/FixtureMetadata"

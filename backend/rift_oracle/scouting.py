@@ -696,6 +696,66 @@ def _aggregate_spatial(rows: list[sqlite3.Row]) -> dict[str, Any]:
     }
 
 
+def _draft_exercise(team_id, selected_maps, rows, games):
+    """Descriptive replay on already disclosed public rows. No claim of historical service access."""
+    turns = defaultdict(list)
+    for row in rows:
+        key = (str(row["series_id"]), int(row["session"]), str(row["game_id"]))
+        if key in selected_maps:
+            turns[key].append(row)
+    history = defaultdict(list)
+    by_game = defaultdict(list)
+    for key, number in selected_maps.items():
+        ordered = sorted(turns[key], key=lambda row: row["turn"])
+        valid = ([r["turn"] for r in ordered] == list(range(1, 21))
+                 and len({r["champion_name"] for r in ordered}) == 20
+                 and sum(r["action_type"] == "pick" for r in ordered) == 10
+                 and sum(r["action_type"] == "pick" and r["team_id"] == team_id for r in ordered) == 5)
+        if valid:
+            history[key[0], number].append(ordered)
+            by_game[number].append((ordered[0]["released_at"], key[0], ordered))
+    for game in games:
+        number = game["game_number"]
+        examples = sorted(by_game[number], key=lambda item: (item[0], item[1]))
+        for candidate in game["top_picks"]:
+            name = candidate["champion_name"]
+            counts = dict.fromkeys(("open_maps", "picked_when_open", "prior_pick", "banned", "taken"), 0)
+            unknown = game["maps"] - len(examples)
+            for stamp, sid, actions in examples:
+                previous = [history[sid, i] for i in range(1, number)]
+                if any(len(m) != 1 or m[0][0]["released_at"] >= stamp for m in previous):
+                    unknown += 1
+                    continue
+                spent = {a["champion_name"] for m in previous for a in m[0] if a["action_type"] == "pick"}
+                if any(a["champion_name"] in spent for a in actions if a["action_type"] == "pick"):
+                    unknown += 1  # Observed picks contradict the assumed global lockout.
+                    continue
+                first = next(a["turn"] for a in actions if a["team_id"] == team_id and a["action_type"] == "pick")
+                early = next((a for a in actions if a["turn"] < first and a["champion_name"] == name), None)
+                if name in spent:
+                    counts["prior_pick"] += 1
+                elif early:
+                    counts["banned" if early["action_type"] == "ban" else "taken"] += 1
+                else:
+                    counts["open_maps"] += 1
+                    counts["picked_when_open"] += int(any(a["champion_name"] == name and
+                        a["action_type"] == "pick" and a["team_id"] == team_id for a in actions))
+            game["opening_access"].append(dict(champion_name=name, unknown=unknown, **counts))
+        if not examples:
+            continue
+        stamp, sid, last = examples[-1]
+        earlier = [actions for date, series, actions in examples if date < stamp and series != sid]
+        if earlier:
+            def own_picks(actions):
+                return [a["champion_name"] for a in actions if a["team_id"] == team_id and a["action_type"] == "pick"]
+            frequency = Counter(c for actions in earlier for c in own_picks(actions))
+            game["recall"] = {
+                "released_at": stamp, "earlier_maps": len(earlier),
+                "frequent_picks": [row["champion_name"] for row in _top_champions(frequency, len(earlier))],
+                "actual_picks": own_picks(last),
+            }
+
+
 def _top_champions(counts: Counter[str], total: int, limit: int = 5) -> list[dict[str, Any]]:
     if total <= 0:
         return []
@@ -1252,6 +1312,13 @@ class ScoutingService:
                 params,
             ).fetchall()
 
+            exercise_rows = []
+            if self.source_mode == "LEAGUEPEDIA_ARCHIVE":
+                exercise_rows = conn.execute(
+                    f"""SELECT series_id, session, game_id, team_id, turn, action_type, champion_name, released_at
+                        FROM draft_actions WHERE (team_id = ? OR opponent_id = ?) AND released_at < ?{receipt_filter}""",
+                    (team_id, team_id, cutoff_iso, *((as_of_wire,) if self._source_received_available else ())),
+                ).fetchall()
             draft_action_rows = conn.execute(
                 f"""
                 SELECT series_id, session, game_id, action_type, champion_name
@@ -1312,6 +1379,11 @@ class ScoutingService:
                 for game_number in range(1, 6)
             ],
         }
+
+        if exercise_rows:
+            for game in series_adaptation["games"]:
+                game["opening_access"] = []
+            _draft_exercise(team_id, selected_maps, exercise_rows, series_adaptation["games"])
 
         # Axis 1: Role pools + Blind Pick %
         by_role: dict[str, Counter[str]] = {r: Counter() for r in ROLES}

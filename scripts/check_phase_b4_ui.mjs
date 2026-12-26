@@ -200,6 +200,7 @@ try {
   await expect(panel).toContainText('Synthetic Moon');
   await button('Remove').first().click();
   await expect(panel).toContainText('Scrim history · 1');
+  await page.getByTestId('staff-identity').click();
   await label('Active team').selectOption('beta');
   await expect(page.getByTestId('staff-identity')).toContainText('beta');
   await navigate(screen);

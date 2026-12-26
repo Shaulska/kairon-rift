@@ -21,6 +21,7 @@ import { Icon } from "./Icons";
 import { LegalNotice } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
 import { Button, EmptyPanel } from "./WorkspaceUi";
+import { SeriesBackupDialog, SavedSeries, type SeriesAction } from "./SeriesBackupDialog";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { WorkspaceTopbar } from "./WorkspaceTopbar";
 import { SubNav } from "./SubNav";
@@ -139,12 +140,23 @@ function AppShell() {
   const [demoGateBusy, setDemoGateBusy] = useState(false);
   const [demoGateError, setDemoGateError] = useState<string | null>(null);
   const [state, setState] = useState<WorkspaceSnapshot | null>(null);
+  // Staff drafts live in memory for one map only. Do not write them to browser storage.
+  const [intentDraft, setIntentDraft] = useState<Record<string,string>>({});
+  useEffect(() => { setIntentDraft({}); }, [authEpoch, state?.draft.draft_id, state?.assessment?.game_no]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.querySelector(".main-content")?.scrollTo(0, 0);
+  }, [view, state?.draft.draft_id]);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, renderNotice] = useState<Notice | null>(null);
   const [lastVerified, setLastVerified] = useState<string | null>(null);
   const [agentOpen, setAgentOpen] = useState(true);
   const [exportMode, setExportMode] = useState<ExportMode>(null);
   const [lockModalOpen, setLockModalOpen] = useState(false);
+  const [seriesDialog, setSeriesDialog] = useState<{
+    mode: SeriesAction; source: WorkspaceSnapshot | null; owner: string;
+  } | null>(null);
+  const [seriesResult, setSeriesResult] = useState<{ id: string; restored: boolean } | null>(null);
   const [choosingScenario, setChoosingScenario] = useState(false);
   const [pendingCreate, setPendingCreate] = useState(restoreCreation);
   const [forgeMountedFor, setForgeMountedFor] = useState<string | null>(null);
@@ -501,6 +513,8 @@ function AppShell() {
   const needsSignIn = isSharedMode && !auth?.authenticated;
   const gateBlocked = demoGateRequired || needsSignIn;
   const canCreate = !auth || allowed.has("workspace.create");
+  const archived = Boolean(state?.series.backup && !state.series.backup.restored_at);
+  const canManageSeries = Boolean(!gateBlocked && auth?.authenticated && canCreate && allowed.has("draft.lock"));
   const canControlReplay = !auth || allowed.has("replay.command");
   const canManageLineup = !auth || allowed.has("workspace.map_lineup");
   const canActivatePlan = !auth || allowed.has("plan.activate");
@@ -508,6 +522,11 @@ function AppShell() {
     auth && auth.auth_mode !== "LOCAL_LOOPBACK" && auth.principal?.role === "VIEWER",
   );
   const sessionKey = `${auth?.principal?.actor_id ?? "local"}:${auth?.principal?.team_id ?? "personal"}`;
+
+  useEffect(() => {
+    setSeriesDialog(null);
+    setSeriesResult(null);
+  }, [sessionKey, gateBlocked]);
 
   // Keep-Alive tracker for DraftForgePanel (resets cleanly on team/account change).
   useEffect(() => {
@@ -646,7 +665,7 @@ function AppShell() {
     }
   }
 
-  async function createManual(manualSetup: ManualSeriesSetup) {
+  async function createManual(manualSetup: ManualSeriesSetup, practice = false) {
     if (commandInFlight.current) return;
     commandInFlight.current = true;
     const body: CreateSeriesBody = {
@@ -654,6 +673,7 @@ function AppShell() {
       idempotency_key: crypto.randomUUID(),
       origin: "MANUAL",
       manual_setup: manualSetup,
+      ...(practice ? { fixture_id: "practice-cloud9-g2" as const } : {}),
     };
     setPendingCreate(body);
     writeStorage("sessionStorage", PENDING_CREATE_KEY, JSON.stringify(body));
@@ -678,7 +698,7 @@ function AppShell() {
   }
 
   async function retryPendingCreate(body: CreateSeriesBody) {
-    if ("fixture_id" in body) {
+    if (body.origin !== "MANUAL") {
       await create(body.fixture_id);
       return;
     }
@@ -950,45 +970,17 @@ function AppShell() {
 
   async function completeDraft() {
     let current = stateRef.current;
-    if (!current || actionBusy || commandInFlight.current || notice?.stale) return;
+    if (!current?.synthetic || actionBusy || commandInFlight.current || notice?.stale) return;
     commandInFlight.current = true;
     const sequence = ++requestSequence.current;
     setBusy("Completing legal fixture draft");
     setNotice(null);
     try {
-      const ownTeam = current.context.perspective.team_id;
+
       for (let action = 0; action < 20 && !current.draft.complete; action += 1) {
         const next = current.draft.next_action;
         const available = current.draft.pool.filter((champion) => champion.available);
-        let choice = available[0];
-        if (current.series.origin === "MANUAL" && current.roster && next) {
-          const activeLineup =
-            current.roster.lineups.find((l) => l.game_no === current!.series.game_no) ??
-            current.roster.lineups.at(-1);
-          const starterIds = activeLineup?.starter_ids ?? [];
-          const allStarterChamps = new Set<string>();
-          for (const pid of starterIds) {
-            for (const cid of current.roster.options_by_player[pid] ?? []) {
-              allStarterChamps.add(cid);
-            }
-          }
-          if (next.kind === "PICK" && next.acting_team_id === ownTeam) {
-            const ownPicks = current.draft.picks[ownTeam] ?? [];
-            const targetPid = starterIds[ownPicks.length];
-            const targetOpts = new Set(
-              targetPid ? current.roster.options_by_player[targetPid] ?? [] : [],
-            );
-            choice =
-              available.find((c) => targetOpts.has(c.champion_id)) ??
-              available.find((c) => allStarterChamps.has(c.champion_id)) ??
-              choice;
-          } else if (available.length > 1) {
-            choice =
-              [...available].reverse().find((c) => !allStarterChamps.has(c.champion_id)) ??
-              available.at(-1) ??
-              choice;
-          }
-        }
+        const choice = available[0];
         if (!next || !choice)
           throw new ApiError(
             "No legal fixture action is available. Refresh and inspect the draft restrictions.",
@@ -1022,9 +1014,9 @@ function AppShell() {
 
   // Global keyboard shortcuts (strictly suppressed when focus is inside editable controls).
   useEffect(() => {
-    if (gateBlocked) return;
+    if (gateBlocked || archived) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) return;
+      if (document.querySelector("dialog[open]") || isEditableTarget(event.target)) return;
 
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -1131,6 +1123,7 @@ function AppShell() {
     lockModalOpen,
     navigateView,
     gateBlocked,
+    archived,
     paletteOpen,
     peekTab,
     rosterPopoverOpen,
@@ -1180,6 +1173,55 @@ function AppShell() {
     setExportMode(stateRef.current.active_brief || isViewerRole ? "dual" : "legacy");
   }, [isViewerRole]);
 
+  const manageSeries = canManageSeries ? (mode: SeriesAction) => {
+    setSeriesDialog({ mode, source: state, owner: sessionKey });
+  } : undefined;
+  const confirmSeries = async () => {
+    const source = seriesDialog?.source;
+    if (!source || !manageSeries || actionBusy || stale || source.workspace_id !== stateRef.current?.workspace_id) return;
+    const restore = seriesDialog.mode === "restore";
+    const next = await command(
+      restore ? "Restoring series" : "Saving backup and clearing series",
+      `/v1/workspaces/${encodeURIComponent(source.workspace_id)}/${restore ? "restore" : "clear"}`,
+      { expected_state_version: source.context.state_version, context_ref: source.context_ref },
+    );
+    setSeriesDialog(null);
+    if (!next) return;
+    setSeriesResult({ id: next.workspace_id, restored: restore });
+    setChoosingScenario(false);
+    setForgeResetNonce(n => n + 1);
+    setRosterPopoverOpen(false);
+    setLockModalOpen(false);
+    setExportMode(null);
+    closePeek();
+    navigateView(stageView(next.stage), { syncSeriesUrl: true });
+  };
+  const seriesModal = manageSeries && seriesDialog?.owner === sessionKey && (
+    <SeriesBackupDialog mode={seriesDialog.mode} state={seriesDialog.source}
+      changed={stale || state?.workspace_id !== seriesDialog.source?.workspace_id ||
+        state?.context_ref.context_hash !== seriesDialog.source?.context_ref.context_hash ||
+        state?.context.state_version !== seriesDialog.source?.context.state_version}
+      busy={Boolean(actionBusy)} close={() => setSeriesDialog(null)} confirm={() => void confirmSeries()} />
+  );
+
+  if (archived && state && !gateBlocked) {
+    return (
+      <main className="kr-backup-page">
+        <header>
+          <h1>Kairon Rift</h1>
+          <div className="kr-backup-actions">
+            {manageSeries && <Button variant="secondary" onClick={() => manageSeries("history")}>Series backups</Button>}
+            <Button variant="secondary" disabled={Boolean(busy)} onClick={() => void refresh()}>Refresh</Button>
+            {isSharedMode && <Button variant="ghost" disabled={authBusy} onClick={() => void changeSession()}>Sign out</Button>}
+          </div>
+        </header>
+        {notice && <p role="alert">{notice.message} {notice.hint}</p>}
+        <SavedSeries state={state} manage={manageSeries} disabled={Boolean(actionBusy || stale)} />
+        {seriesModal}
+      </main>
+    );
+  }
+
   const championFor = (id: string) =>
     state?.draft.pool.find((c) => c.champion_id === id)?.name ?? id;
 
@@ -1193,6 +1235,7 @@ function AppShell() {
         Skip to workspace
       </a>
 
+      {seriesModal}
       <WorkspaceSidebar
         state={state}
         contour={contour}
@@ -1203,6 +1246,8 @@ function AppShell() {
         needsSignIn={gateBlocked}
         isSharedMode={isSharedMode}
         canCreate={canCreate}
+        manageSeries={manageSeries}
+        clearDisabled={Boolean(stale || choosingScenario)}
         onToggleCollapse={toggleRail}
         navigateContour={(nextContour) => {
           navigateContour(nextContour, Boolean(state));
@@ -1367,6 +1412,17 @@ function AppShell() {
             <h1>{pageHeadingText}</h1>
           </div>
 
+          {seriesResult && seriesResult.id === state?.workspace_id && manageSeries && (
+            <div className="kr-backup-result" role="status">
+              <Icon name="shield" size={18}/>
+              <strong>{seriesResult.restored ? "Series restored" : "Series cleared · Backup saved"}</strong>
+              {!seriesResult.restored && state?.series.reset_from &&
+                <a href={"?workspace=" + encodeURIComponent(state.series.reset_from)}>Open backup</a>}
+              <button type="button" aria-label="Dismiss series update" onClick={() => setSeriesResult(null)}>
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+          )}
           {notice && !gateBlocked && (
             <div
               className={`notice ${notice.offline ? "notice-offline" : ""}`}
@@ -1524,6 +1580,8 @@ function AppShell() {
               busy={Boolean(busy)}
               canCreate={canCreate}
               onCreate={create}
+              hosted={auth?.auth_mode === "HOSTED_TEAM"}
+              canPractice={!auth || allowed.has("draft.lock")}
               onCreateManual={createManual}
               onReturn={state ? () => setChoosingScenario(false) : undefined}
             />
@@ -1532,6 +1590,7 @@ function AppShell() {
               <div className="workspace-layout">
                 <div className="workspace-primary">
                   <WorkspaceViews
+                    intentDraft={intentDraft} setIntentDraft={setIntentDraft}
                     onProposal={handleProposal}
                     state={state}
                     view={view}

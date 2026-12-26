@@ -1065,21 +1065,39 @@ class StrategicAgentService:
                 )
             )
             summary = (
-                "Abstained: no validated win-probability estimate or victory guarantee is available "
-                "(MODEL_NOT_ADMITTED). M01 pre-draft win and M08 dynamic win both abstain."
+                "There is no validated win probability for this game. Check which picks you can still use "
+                "and agree on a fallback before committing."
             )
             sections = AgentAnswerSections(
-                what_changed=f"Map {state['game_no']} model serving remains gated at MODEL_NOT_ADMITTED.",
-                plan_impact="Evaluate choices using deterministic legal pools, Fearless reserves, dated scouting trade-offs, and prerequisite status rather than an invented AI score.",
-                available_option="Inspect the shadow draft range (M02_L2_cond, non-admitted) or active prerequisite timing window.",
-                condition_or_deadline="Numeric win forecasts require passing G0–G8 admission on a sealed holdout.",
-                alternative="Compare concrete draft branches and objective fallback trade-offs in the Strategy and Replay panels.",
-                unknowns_and_limitations="No causal victory claim or win-rate percentage is supported (MODEL_NOT_ADMITTED, CAUSAL_CLAIM_PROHIBITED).",
+                what_changed=f"Game {state['game_no']} has no validated win forecast.",
+                plan_impact="Use the legal pool and remaining role cover to judge the trade-off.",
+                available_option="Compare the required pick with a substitute and check what each leaves for the next game.",
+                condition_or_deadline="Before locking, confirm who can play each pick.",
+                alternative="If the draft is locked, check the active plan and its fallback before contesting the objective.",
+                unknowns_and_limitations="No pick or plan guarantees a victory.",
             )
             limitations = [
                 "M01 map-win and M08 dynamic-win models have not passed G0–G8 serving admission (MODEL_NOT_ADMITTED).",
                 "Causal victory guarantees are prohibited (STRATEGIC_AGENT.md §13).",
             ]
+        elif "SCOUTING_DATA_UNAVAILABLE" in abstain_reasons:
+            summary = "No opponent finding is linked to this plan yet."
+            citations.append(AgentCitation(
+                citation_id="cit-scouting-links",
+                evidence_id=f"scouting-links-{state['workspace_id']}-v{state['state_version']}",
+                source_module="WORKSPACE", evidence_basis="PLAN_FACT",
+                visibility_basis=context["visibility_scope"], as_of=context["as_of"],
+                summary=summary, immutable_values={"attached_count": 0},
+            ))
+            sections = AgentAnswerSections(
+                what_changed=summary,
+                plan_impact="There is no linked evidence to confirm or challenge your assumption.",
+                available_option="Open Opponent scouting, check the sample and attach a finding to your plan.",
+                condition_or_deadline="Check the opponent, patch and release cutoff before attaching.",
+                alternative="Keep your assumption open if the archive lacks a matching sample.",
+                unknowns_and_limitations="Unlinked observations are not evidence for this plan.",
+            )
+            limitations = [sections.unknowns_and_limitations]
         elif "TEAM_VISION_UNKNOWN" in abstain_reasons:
             has_spatial_proxy = True
             has_team_vision_unknown = True
@@ -1277,7 +1295,7 @@ class StrategicAgentService:
         withheld = (dr["status"] == "REGIME_WITHHELD"
                     or dr.get("regime_admission_status") == "MODEL_NOT_ADMITTED_NEW_REGIME")
         notice = "MODEL_NOT_ADMITTED_NEW_REGIME: shadow M02 scores and 5! flex priors are withheld."
-        top_cand = dr["candidates"][0] if dr["candidates"] and not withheld else None
+        top_cand = dr["candidates"][0] if dr["candidates"] and not withheld and state.get("origin") != "MANUAL" else None
         flex_entries = dr["flex_by_team"]
         raw_entropy = max((float(item["entropy_bits"]) for item in flex_entries), default=0.0)
         raw_unassigned = max((float(item["unassigned_mass"]) for item in flex_entries), default=0.0)
@@ -1457,6 +1475,8 @@ class StrategicAgentService:
             action_basis = "PLAN_DERIVED" if state.get("plan") else "DETERMINISTIC_RULE"
 
         if dr["turn"] is not None:
+            if state.get("origin") == "MANUAL":
+                available_option = "Check opponent picks and the remaining role pool before committing this turn."
             condition_or_deadline = f"Manual Coach confirmation is required on turn {dr['turn']} before the draft locks."
             if not dr["legal_pool_size"]:
                 available_option = "Check the draft constraints before continuing. The legal pool is empty."
@@ -1488,7 +1508,12 @@ class StrategicAgentService:
             unknowns_and_limitations=unknowns,
         )
 
-        if withheld:
+        if state.get("origin") == "MANUAL" and not withheld:
+            summary = (
+                f"Map {state['game_no']} has {dr['legal_pool_size']} available champions. "
+                f"Earlier maps removed {len(fearless_spent)} picks for both teams. Bans expire after each map."
+            )
+        elif withheld:
             summary = f"{notice} {available_option} {condition_or_deadline} M01 map-win remains ABSTAIN."
         elif dr["status"] == "ACTIVE_TURN" and top_cand is not None:
             summary = (
@@ -2104,7 +2129,7 @@ class StrategicAgentService:
         else:
             summary = (
                 f"{len(attached)} dated scouting finding(s) are attached to workspace plan assumptions. "
-                f"No win-probability model is admitted (MODEL_NOT_ADMITTED)."
+                "These observations cannot predict a win."
             )
             available_option = "Inspect attached findings in Strategy Plan before activating a revision."
 

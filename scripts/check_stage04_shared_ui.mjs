@@ -149,7 +149,7 @@ try {
 
   await waitReady(baseUrl);
 
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, executablePath: process.env.RIFT_BROWSER_EXECUTABLE });
   const chromiumVersion = browser.version();
 
   const attachErrorTrap = (ctxName, page) => {
@@ -186,6 +186,18 @@ try {
   await pageCoachA.getByRole('button', { name: 'Create synthetic series' }).click();
   await pageCoachA.waitForURL(/\?workspace=ws-/);
   const sharedUrl = pageCoachA.url();
+  await pageCoachA.getByRole('button', {name:'Copy workspace link'}).waitFor();
+  const beforeHeaderTest = pageCoachA.viewportSize();
+  for (const width of [1366,1280,1120]) {
+    await pageCoachA.setViewportSize({width,height:768});
+    await pageCoachA.evaluate(() => document.fonts.ready);
+    const bar = await pageCoachA.locator('header.kr-global-bar').evaluate(el => ({
+      height:el.getBoundingClientRect().height, overflow:el.scrollWidth - el.clientWidth,
+      labels:[...el.querySelectorAll('.kr-density-toggle button, .theme-toggle')].map(b => b.getBoundingClientRect().height)
+    }));
+    assert.ok(bar.height <= 52 && bar.overflow <= 1 && bar.labels.every(height => height <= 34), JSON.stringify({width,bar}));
+  }
+  await pageCoachA.setViewportSize(beforeHeaderTest);
   const workspaceId = new URL(sharedUrl).searchParams.get('workspace');
   assert.ok(workspaceId && workspaceId.startsWith('ws-'));
 

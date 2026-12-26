@@ -455,10 +455,10 @@ function BlueprintActions({
 
 export function DraftForgePanel(props: Props) {
   const { state, auth, onAuthError, disabled, hidden = false } = props;
-  const { forgeHandoff, clearForgeHandoff } = useWorkspaceShell();
+  const { forgeHandoff, clearForgeHandoff, navigateView } = useWorkspaceShell();
 
   const [branch, setBranch] = useState<Branch>("A");
-  const [trees, setTrees] = useState<{ A: BlueprintSlot[]; B?: BlueprintSlot[] }>({ A: [] });
+  const [savedTrees, setTrees] = useState<{ A: BlueprintSlot[]; B?: BlueprintSlot[] }>({ A: [] });
   const [target, setTarget] = useState<Role>("TOP");
   const [railRole, setRailRole] = useState<RailRole>("ALL");
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("opponent");
@@ -469,9 +469,9 @@ export function DraftForgePanel(props: Props) {
   const [scoutingTeamId, setScoutingTeamId] = useState<string>("");
   const [scoutingTeams, setScoutingTeams] = useState<ScoutingTeamsResponse["teams"]>([]);
   const [regimes, setRegimes] = useState<PatchRegimesResponse | null>(null);
-  const [enemy, setEnemy] = useState<BlueprintSlot[]>([]);
+  const [savedEnemy, setEnemy] = useState<BlueprintSlot[]>([]);
   const [bans, setBans] = useState<string[]>([]);
-  const [imported, setImported] = useState(false);
+  const [blocked, setBlocked] = useState<string[]>([]);
   const [league, setLeague] = useState<LeagueCohort>("ALL_TIER1");
   const [sort, setSort] = useState<SortBy>("PRESENCE");
   const [patch, setPatch] = useState({ from: "", to: "" });
@@ -485,19 +485,40 @@ export function DraftForgePanel(props: Props) {
   const [refresh, setRefresh] = useState(0);
   const [writing, setWriting] = useState(false);
   const pending = useRef<AbortController | null>(null);
-  const lastHandoffNonce = useRef<number>(0);
+  const lastHandoff = useRef<typeof forgeHandoff>(null);
 
   const api = draftForgeApi(auth);
   const canWrite =
     auth.allowed_operations.includes("workspace.assess") &&
     Boolean(auth.auth_mode === "LOCAL_LOOPBACK" || auth.principal?.team_id);
+  const seriesPool = useMemo(() => new Map(state?.draft.pool.map(c => [c.champion_id, c])), [state]);
+  const eligible = (id: string) => !bans.includes(id) && (!state || !!seriesPool.get(id)?.available);
+  function explain(id: string) {
+    const row = seriesPool.get(id);
+    const prior = row?.reasons.find(reason => reason.startsWith("FEARLESS_"));
+    const reason = prior ? "Fearless · picked in Game " + prior.split("_")[2]
+      : bans.includes(id) ? "manual exclusion" : !row ? "outside this series pool"
+      : row.reasons.includes("CURRENT_MAP_BAN") ? "banned this game" : "picked this game";
+    return (row?.name ?? id) + " (" + reason + ")";
+  }
+  // Sanitize synchronously, including the hidden comparison and the first render after a map change.
+  const valid = (s: BlueprintSlot) => eligible(s.champion_id);
+  const trees = { A: savedTrees.A.filter(valid), B: savedTrees.B?.filter(valid) };
   const slots = trees[branch] ?? [];
   const other = branch === "A" ? "B" : "A";
   const open = roles.filter((role) => !slots.some((s) => s.role === role));
   const next = open.includes(target) ? target : open[0] ?? null;
-  const fearless =
-    state?.draft.pool.filter((c) => c.reasons.some((r) => r.startsWith("FEARLESS_"))).map((c) => c.champion_id) ?? [];
-  const unavailable = [...new Set([...bans, ...(imported ? fearless : [])])];
+  const enemy = savedEnemy.filter(s => valid(s) && !slots.some(a => a.champion_id === s.champion_id));
+  const fearless = state?.draft.pool.filter(c => c.reasons.some(r => r.startsWith("FEARLESS_"))) ?? [];
+  // Keep map restrictions separate from reusable playbook exclusions. The server reads the current pool.
+  const unavailable = [...new Set(bans)];
+  useEffect(() => {
+    const removed = [...savedTrees.A, ...(savedTrees.B ?? []), ...savedEnemy].filter(s => !valid(s));
+    if (!removed.length) return;
+    setBlocked([...new Set(removed.map(s => explain(s.champion_id)))]);
+    setTrees(trees);
+    setEnemy(savedEnemy.filter(valid));
+  }, [savedTrees, savedEnemy, seriesPool, bans]);
 
   const effectiveScoutingTeamId =
     scoutingTeamId && scoutingTeams.some((t) => t.team_id === scoutingTeamId)
@@ -506,15 +527,7 @@ export function DraftForgePanel(props: Props) {
         ? scoutingTeams[0]?.team_id ?? ""
         : "";
 
-  const workspacePoolIds = useMemo(
-    () => new Set(state?.draft.pool.map((c) => c.champion_id) ?? []),
-    [state],
-  );
-  const allSlotsInWorkspacePool =
-    Boolean(state) && slots.every((s) => workspacePoolIds.has(s.champion_id));
-  const bindWorkspacePool = Boolean(
-    state?.workspace_id && (allSlotsInWorkspacePool || (mode === "WORKSPACE_SCOUTING" && !effectiveScoutingTeamId)),
-  );
+  const bindWorkspacePool = Boolean(state?.workspace_id);
 
   const frame: OpponentFrame =
     mode === "MANUAL_DRAFT"
@@ -577,8 +590,8 @@ export function DraftForgePanel(props: Props) {
 
   // Consume incoming Matchups 1v1/2v2 -> Draft Forge handoff payload cleanly.
   useEffect(() => {
-    if (!forgeHandoff || forgeHandoff.nonce === lastHandoffNonce.current) return;
-    lastHandoffNonce.current = forgeHandoff.nonce;
+    if (!forgeHandoff || forgeHandoff === lastHandoff.current) return;
+    lastHandoff.current = forgeHandoff;
     const incomingAllies: BlueprintSlot[] = forgeHandoff.allySlots.map((s) => ({
       role: s.role,
       champion_id: s.champion_id,
@@ -589,13 +602,19 @@ export function DraftForgePanel(props: Props) {
       champion_id: s.champion_id,
       note: "",
     }));
-    const allIncoming = new Set([...incomingAllies, ...incomingEnemies].map((s) => s.champion_id));
-    setTrees((prev) => ({ ...prev, [branch]: incomingAllies }));
-    setBans((prev) => prev.filter((id) => !allIncoming.has(id)));
-    if (incomingEnemies.length > 0) {
-      setMode("MANUAL_DRAFT");
-      setEnemy(incomingEnemies);
-    }
+    const rejected = [...incomingAllies, ...incomingEnemies].filter(s => !valid(s));
+    setBlocked(rejected.map(s => words(s.role) + " · " + explain(s.champion_id)));
+    const imported = incomingAllies.filter(valid);
+    const opponents = incomingEnemies.filter(valid);
+    const usedIds = new Set([...imported, ...opponents].map(s => s.champion_id));
+    // Preserve other prepared roles, including an existing legal replacement for a rejected slot.
+    const merged = [...imported, ...slots.filter(s => !usedIds.has(s.champion_id) &&
+      !imported.some(i => i.role === s.role))];
+    setTrees({ ...trees, [branch]: merged });
+    setMode("MANUAL_DRAFT");
+    setEnemy(opponents);
+    setRailRole("ALL");
+    setSearch("");
     if (forgeHandoff.league && leagues.includes(forgeHandoff.league as LeagueCohort)) {
       setLeague(forgeHandoff.league as LeagueCohort);
     }
@@ -605,7 +624,7 @@ export function DraftForgePanel(props: Props) {
         to: forgeHandoff.toPatch ?? "",
       });
     }
-    const nextOpen = roles.find((r) => !incomingAllies.some((s) => s.role === r));
+    const nextOpen = incomingAllies.find(s => !valid(s) && !merged.some(m => m.role === s.role))?.role ?? roles.find((r) => !merged.some((s) => s.role === r));
     if (nextOpen) setTarget(nextOpen);
     setHandoffBanner(forgeHandoff.sourceLabel);
     setDrawerTab("opponent");
@@ -734,7 +753,7 @@ export function DraftForgePanel(props: Props) {
     setScoutingTeamId("");
     setEnemy([]);
     setBans([]);
-    setImported(false);
+    setBlocked([]);
     setSearch("");
     setHandoffBanner("");
   }
@@ -769,7 +788,8 @@ export function DraftForgePanel(props: Props) {
 
   const free = universe.filter(
     (id) =>
-      !unavailable.includes(id) &&
+      eligible(id) &&
+      !trees[other]?.some(s => s.champion_id === id) &&
       !slots.some((s) => s.champion_id === id) &&
       !frame.slots?.some((s) => s.champion_id === id),
   );
@@ -792,10 +812,10 @@ export function DraftForgePanel(props: Props) {
   function renderRailItem(id: string, isPinned: boolean) {
     const { art, name } = championMeta(id);
     const override = overrideByChampion.get(id);
-    const isExcluded = unavailableSet.has(id);
+    const isExcluded = !eligible(id) || unavailableSet.has(id);
     const isLocked = lockedIds.has(id);
     const isEnemy = enemyIds.has(id);
-    const canSlot = Boolean(next && !isExcluded && !isLocked && !isEnemy);
+    const canSlot = Boolean(result && universe.includes(id) && next && !isExcluded && !isLocked && !isEnemy);
     return (
       <div
         key={(isPinned ? "pin-" : "pool-") + id}
@@ -843,6 +863,7 @@ export function DraftForgePanel(props: Props) {
         <strong>
           Preparation · Branch {branch} · {slots.length} / 5
         </strong>
+        {state && <span>G{state.series.game_no} · Fearless · {fearless.length} spent</span>}
         <span>{next ? "Next pick · " + words(next) : "Composition complete"}</span>
         <span>
           {writing
@@ -855,10 +876,19 @@ export function DraftForgePanel(props: Props) {
         </span>
       </div>
 
-      {handoffBanner && (
+      {blocked.length > 0 && (
+        <div className="forge-handoff-banner" role="status" data-testid="forge-blocked">
+          <span><strong>Unavailable on this map</strong> · {blocked.join(" · ")}. Legal slots kept.</span>
+          <Button variant="secondary" onClick={() => { setSearch(""); setRailRole("ALL"); searchBox.current?.focus(); }}>Find replacement</Button>
+          <Button variant="ghost" onClick={() => navigateView("matchups")}>Review in Matchups</Button>
+          <Button variant="ghost" onClick={() => setBlocked([])}>Got it</Button>
+        </div>
+      )}
+
+      {handoffBanner && !blocked.length && (
         <div className="forge-handoff-banner" role="status" data-testid="forge-handoff-banner">
           <span>
-            <strong>Loaded from Matchups:</strong> {handoffBanner}
+            <strong>Matchups reference</strong> · {handoffBanner}
           </span>
           <Button variant="ghost" onClick={() => setHandoffBanner("")}>
             Dismiss
@@ -978,12 +1008,7 @@ export function DraftForgePanel(props: Props) {
 
           <details>
             <summary>Availability · {result?.unavailable_champions.length ?? 0} excluded</summary>
-            {state && (
-              <Button variant="secondary" onClick={() => setImported(!imported)}>
-                {imported ? "Remove Series Fearless Pool" : "Import Series Fearless Pool"}
-              </Button>
-            )}
-            {imported && <p>Prior maps · {fearless.join(", ") || "No earlier picks"}</p>}
+            {state && <p>Game {state.series.game_no} · Fearless always on · {fearless.map(c => c.name).join(", ") || "No earlier picks"}</p>}
             <label>
               Manual ban
               <select value="" onChange={(e) => setBans([...bans, e.target.value])}>

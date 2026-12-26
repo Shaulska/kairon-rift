@@ -33,7 +33,11 @@ def proposal(state, record, body) -> tuple[dict, str]:
         reserve, basis = allies[1], "TWO_PICK_ALTERNATIVE"
     else:
         remaining = [cid for cid in available if cid not in allies + enemies and cid not in excluded]
-        reserve = body.reserve_pick or next(iter(remaining), None)
+        if fixture.is_manual(state) and remaining and not body.reserve_pick:
+            from .draft_simulation import reserve_example
+            reserve = reserve_example(remaining, allies[0], record.ally_slots[0].role)
+        else:
+            reserve = body.reserve_pick or next(iter(remaining), None)
         if reserve not in remaining:
             raise domain.DomainError("ILLEGAL_ACTION", "Choose an available reserve outside both lineups.")
         basis = "STAFF_SELECTED" if body.reserve_pick else "SYNTHETIC_PLACEHOLDER"
@@ -52,7 +56,7 @@ def proposal(state, record, body) -> tuple[dict, str]:
     return review.model_dump(mode="json"), reserve
 
 
-def _compose(state, review, intent, branch):
+def _compose(state, review, intent, branch, pools):
     """Reserve every named slot before allocating fictional picks and bans."""
     own, other = fixture.staff_team(state), fixture.opponent_team(state)
     anchor, reserve = intent["required_pick"], intent["flexible_pick"]
@@ -76,6 +80,13 @@ def _compose(state, review, intent, branch):
     reserved = dict(zip(own_turns, allied)) | dict(zip(enemy_turns, enemy))
     if alternative:
         reserved[next(i for i, step in enumerate(order) if step.team_id == other and step.kind == "BAN")] = anchor
+    if fixture.is_manual(state):
+        from .draft_simulation import continuation
+        roles = {cid: slot.role for cid, slot in zip(allied, review.ally_slots)}
+        if review.opponent_frame:
+            roles.update({slot.champion_id: slot.role for slot in review.opponent_frame.slots})
+        reserved, assignments = continuation(trial, pools=pools, reserved=reserved, excluded=forbidden, roles=roles)
+        branch = {**branch, "assignments": assignments}
     fillers = iter(entry["champion_id"] for entry in domain.pool(trial)
                    if entry["available"] and entry["champion_id"] not in forbidden)
     actions = []
@@ -102,11 +113,11 @@ def _compose(state, review, intent, branch):
             "assumption": branch["assumption"] + warning + " Opponent picks and unfilled slots are hypothetical."}
 
 
-def apply_review(state: dict, raw: dict) -> None:
+def apply_review(state: dict, raw: dict, pools=None) -> None:
     """Keep historical provenance in the versioned assessment, not in the live source row."""
     review = PlaybookReview.model_validate(raw)
     current = state["assessment"]
-    current["branches"] = [_compose(state, review, current["intent"], branch) for branch in current["branches"]]
+    current["branches"] = [_compose(state, review, current["intent"], branch, pools) for branch in current["branches"]]
     current["playbook_review"] = review.model_dump(mode="json")
     current["limitations"].append(
         "Saved roles and structural passport are submitted context, not proof of player readiness or strength."

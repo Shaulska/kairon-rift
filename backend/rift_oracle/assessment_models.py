@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from rift_contracts.models import Contract, Identifier, NonNegativeInt, PoolBasis, PositiveInt, Timestamp
+from rift_contracts.models import Contract, Identifier, NonNegativeInt, PoolBasis, PositiveInt, RoleName, Timestamp
 
 from .playbook_models import CoachText, PlaybookReview
 from .roster_rules import Readiness
@@ -83,7 +83,18 @@ class AssessedDraftAction(Contract):
     champion_id: Identifier
 
 
+class PracticeSlot(Contract):
+    role: RoleName
+    champion_id: Identifier
+    basis: Literal["STARTER", "ARCHIVE", "EXAMPLE", "UNVERIFIED"]
+    fixed: bool
+    count: NonNegativeInt
+    total: NonNegativeInt
+    outside_pool: bool
+
+
 class AssessedBranch(Contract):
+    assignments: dict[str, list[PracticeSlot]] | None = None
     readiness: Readiness | None = None
     branch_id: BranchId
     label: str

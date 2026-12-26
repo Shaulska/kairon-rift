@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import type { CatalogView, ChampionView } from "../../contracts/generated/http";
+import type { CatalogView, ChampionView, PracticePreview } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
-import { ChampionCard, ChampionPortrait, DraftSlot } from "./Champion";
+import { useCatalogPortraits, ChampionCard, ChampionPortrait, DraftSlot } from "./Champion";
 import { DraftRangePanel } from "./DraftRangePanel";
 import { PatchReference } from "./PatchReference";
 import { Icon } from "./Icons";
 import { api, ApiError } from "./api";
+import { useWorkspaceShell } from "./WorkspaceShellContext";
+import { RoleReserves } from "./CoachEvidence";
 import "./draft.css";
 
 const PAGE_SIZE = 16;
@@ -25,6 +27,9 @@ interface DraftWorkspaceProps {
   onPick: (id: string) => void;
   onStale: (error: ApiError) => void;
   onFill: () => void;
+  onScout: () => void;
+  onUndo: () => void;
+  onApplySimulation: (hash: string) => void;
   onLock: () => void;
   onContinue: () => void;
   onAssess: () => void;
@@ -335,13 +340,16 @@ export function DraftWorkspace({
   championFor,
   onPick,
   onFill,
+  onUndo,
+  onApplySimulation,
+  onScout,
   onLock,
   onContinue,
   onAssess,
   onStale,
 }: DraftWorkspaceProps) {
-  const [mode, setMode] = useState<"pool" | "catalog">("pool");
-  const [catalogImages, setCatalogImages] = useState<Record<string, string>>({});
+  const [mode, setMode] = useState<"pool" | "catalog" | "roles">("pool");
+  const catalogImages = useCatalogPortraits(!state.synthetic);
   const [query, setQuery] = useState("");
   const [availability, setAvailability] = useState<Availability>("All");
   const [pageIndex, setPageIndex] = useState(0);
@@ -356,7 +364,31 @@ export function DraftWorkspace({
   } | null>(null);
   const inspector = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const { density } = useWorkspaceShell();
   const { draft } = state;
+  useEffect(() => {
+    setQuery("");
+    setPageIndex(0);
+    setPreview(null);
+  }, [draft.draft_version]);
+  const [simulation, setSimulation] = useState<{version: number; draft: PracticePreview} | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const simulationDialog = useRef<HTMLDialogElement>(null);
+  async function simulate() {
+    setLoadingPreview(true);
+    setPreviewError("");
+    try {
+      const result = await api.simulateDraft(state);
+      setSimulation({version: state.context.state_version, draft: result});
+      simulationDialog.current?.showModal();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) onStale(error);
+      setPreviewError("Could not simulate the remaining turns. Refresh this draft and try again.");
+    } finally {
+      setLoadingPreview(false);
+    }
+  }
   const next = draft.next_action;
   const unresolved = draft.selection?.missing_reason === "DRAFT_PRIORITY_UNRESOLVED";
   const needsBranch = Boolean(state.assessment && !state.assessment.manual_draft && !state.assessment.selected_branch_id && state.stage === "DRAFT");
@@ -382,34 +414,6 @@ export function DraftWorkspace({
       : draft.complete
         ? "Ready to lock"
         : unresolved ? "Draft priority unknown" : "Waiting for a turn";
-  useEffect(() => {
-    if (state.synthetic) return;
-    let cancelled = false;
-    const controller = new AbortController();
-    fetch("/v1/catalog/champions", {
-      credentials: "same-origin",
-      signal: controller.signal,
-      cache: "force-cache",
-      redirect: "error",
-    })
-      .then((res) => (res.ok ? (res.json() as Promise<CatalogView>) : null))
-      .then((data) => {
-        if (cancelled || !data || !Array.isArray(data.champions)) return;
-        const nextMap: Record<string, string> = {};
-        for (const item of data.champions) {
-          if (item.image_url) nextMap[item.id] = item.image_url;
-        }
-        setCatalogImages(nextMap);
-      })
-      .catch(() => {
-        // Graceful offline/missing-portrait fallback uses clean monogram cards.
-      });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [state.synthetic]);
-
   const imageFor = (id: string) => (state.synthetic ? undefined : catalogImages[id]);
 
   const reason =
@@ -497,6 +501,12 @@ export function DraftWorkspace({
           {state.stage === "DRAFT" && !draft.actions.length && !unresolved && <button type="button" className="dw-control" onClick={onAssess}>
             {needsBranch ? "Review assessed branches" : "Assess a series plan"}
           </button>}
+          {!state.synthetic && state.stage === "DRAFT" && !draft.locked && draft.actions.length > 0 && (
+            <button type="button" className="dw-control" disabled={disabled || !canLockDraft}
+              onClick={() => {
+                if (window.confirm(`Undo ${draft.actions.at(-1)?.champion_id}? The original turn stays in the history.`)) onUndo();
+              }}>Undo last turn</button>
+          )}
           <span className="dw-revision">
             Draft revision {draft.draft_version}
           </span>
@@ -532,9 +542,11 @@ export function DraftWorkspace({
         >
           Preparation catalog
         </button>
+        <button type="button" aria-pressed={mode === "roles"} onClick={() => setMode("roles")}>Role reserves</button>
+        <button type="button" onClick={onScout}>Scout opponent ↗</button>
       </div>
 
-      {mode === "catalog" ? (
+      {mode === "roles" ? <RoleReserves key={state.workspace_id} state={state}/> : mode === "catalog" ? (
         <PreparationCatalog />
       ) : (
         <div className="dw-work">
@@ -628,7 +640,7 @@ export function DraftWorkspace({
             aria-label="Candidate preview"
           >
             <div>
-              <p className="dw-eyebrow">Candidate preview</p>
+              <p className="dw-eyebrow kr-current-actor">{next ? turn : "Candidate preview"}</p>
               <h2 ref={inspector} tabIndex={-1}>
                 {selection?.name ?? (next ? "Choose a champion" : turn)}
               </h2>
@@ -723,13 +735,42 @@ export function DraftWorkspace({
               <button
                 className="dw-control"
                 type="button"
-                onClick={onFill}
-                disabled={disabled || !canCommitDraft || !next}
+                onClick={state.synthetic ? onFill : simulate}
+                disabled={disabled || !canCommitDraft || !next || loadingPreview || (!state.synthetic && !canLockDraft)}
                 title={!canCommitDraft ? "Coach authority required" : undefined}
               >
-                Fill legal fixture draft
+                {state.synthetic ? "Fill legal fixture draft" : loadingPreview ? "Simulating…" : "Preview practice draft"}
               </button>
             )}
+            {previewError && <p role="alert">{previewError}</p>}
+            <dialog ref={simulationDialog} className="kr-simulation" aria-label="Practice draft preview">
+              {simulation && <>
+                <div className="kr-overline">Practice · Unsaved copy</div>
+                <h2>Review both lineups</h2>
+                <p>Practice only · Patch {state.context.patch_id}. Fixed picks stay in place. Counts show team picks / role observations on this patch. Examples and bans are illustrative.</p>
+                                {state.series.teams.map(team => <section key={team.team_id}>
+                  <h3>{team.name}</h3>
+                  {simulation.draft.assignments[team.team_id].map(slot => <div className="kr-sim-slot" key={slot.role}>
+                    <small>{slot.basis === "UNVERIFIED" ? "OPEN" : slot.role}</small>
+                    <strong>{championFor(slot.champion_id)}</strong>
+                    <span>{slot.fixed && "Fixed · "}{slot.outside_pool && "Outside starter pool · "}
+                      {slot.basis === "STARTER" ? "Starter pool" : slot.basis === "EXAMPLE" ? "Role example"
+                        : slot.basis === "UNVERIFIED" ? "Role unverified" : "Team history"}
+                      {slot.count > 0 && " · " + slot.count + "/" + slot.total}</span>
+                  </div>)}
+                  <p>Bans · {simulation.draft.actions.filter(a => a.acting_team_id === team.team_id && a.kind === "BAN").map(a => championFor(a.champion_id)).join(" · ")}</p>
+                </section>)}
+                <p>Your original stays unchanged. The copy keeps scores, lineups and staff notes. Plans, linked findings and briefs stay in the original.</p>
+                {simulation.version !== state.context.state_version && <p role="alert">Draft changed. Close and preview again.</p>}
+                <div className="kr-actions">
+                  <button type="button" className="dw-control" onClick={() => simulationDialog.current?.close()}>Discard preview</button>
+                  <button type="button" className="dw-primary" disabled={disabled || !canLockDraft || simulation.version !== state.context.state_version}
+                    onClick={() => { simulationDialog.current?.close(); onApplySimulation(simulation.draft.preview_hash); }}>
+                    Open practice copy · {20 - draft.actions.length} new turns
+                  </button>
+                </div>
+              </>}
+            </dialog>
             <details className="dw-details">
               <summary>Draft rules and history</summary>
               <p>
@@ -737,8 +778,7 @@ export function DraftWorkspace({
                 expire between maps.
               </p>
               <p>
-                Undo, redo and reset are unavailable. This server records
-                confirmed draft actions in order.
+                {state.synthetic ? "Rehearsal turns are recorded in order." : "A coach can undo the last turn until lock. Previous revisions remain in the audit history."}
               </p>
               <dl>
                 <dt>Ruleset</dt>
@@ -757,7 +797,7 @@ export function DraftWorkspace({
         </div>
       )}
 
-      {mode === "pool" && (
+      {!stale && mode === "pool" && (density === "analyst" || state.synthetic) && (
         <DraftRangePanel
           state={state}
           busy={Boolean(busy)}

@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 
 from rift_oracle.adapters.kb.leaguepedia_scouting import game_numbered_rows, scouting_payload
-from rift_oracle.scouting import ScoutingService, populate_scouting_db
+from rift_oracle.scouting import ScoutingService, _draft_exercise, populate_scouting_db
 
 RECEIVED = "2026-09-20T00:00:00Z"
 ROLE_LABELS = ("Top", "Jungle", "Mid", "Bot", "Support")
@@ -40,6 +40,32 @@ def cargo_rows(first_picks: list[tuple[str, str, str]]) -> list[dict[str, str]]:
                     row[f"Team{side}Ban{slot}"] = f"S{series}G{game}T{side}B{slot}"
             rows.append(row)
     return rows
+
+
+def test_first_pick_access_partitions_previously_spent_banned_taken_and_unknown():
+    rows, selected = [], {}
+    for series in ("open", "banned", "taken", "spent", "missing", "conflict"):
+        for game in (1, 2):
+            if series == "missing" and game == 1:
+                continue
+            selected[series, 1, str(game)] = game
+            for turn in range(1, 21):
+                is_pick = 7 <= turn <= 12 or turn >= 17
+                target = (game == 1 and series in ("spent", "conflict") and turn == 7) or (
+                    game == 2 and turn == {"open": 8, "banned": 4, "taken": 7, "conflict": 8}.get(series)
+                )
+                rows.append(dict(
+                    series_id=series, session=1, game_id=str(game), turn=turn,
+                    team_id="home" if turn % 2 == 0 else "away",
+                    action_type="pick" if is_pick else "ban", released_at=f"2026-09-0{game}",
+                    champion_name="Rumble" if target else f"other-{game}-{turn}",
+                ))
+    game = dict(game_number=2, maps=6, top_picks=[{"champion_name": "Rumble"}], opening_access=[])
+    _draft_exercise("home", selected, rows, [game])
+    assert game["opening_access"] == [dict(
+        champion_name="Rumble", open_maps=1, picked_when_open=1, prior_pick=1, banned=1, taken=1, unknown=2,
+    )]
+    assert "recall" not in game  # Same-release drafts are not earlier training examples.
 
 
 def later_game_rows() -> list[dict[str, str]]:
@@ -84,6 +110,12 @@ def test_leaguepedia_rows_build_game_numbered_archive_and_plan_finding(tmp_path)
     profile = service.build_profile("team-alpha", "2026-09-22T00:00:00Z", patch="26.24")
     adaptation = profile["series_adaptation"]
     assert adaptation["complete_draft_maps"] == 36
+    second = adaptation["games"][1]
+    assert second["recall"]["earlier_maps"] == 11
+    assert "LaterChamp" in second["recall"]["actual_picks"]
+    assert second["opening_access"][0]["open_maps"] == 12
+    assert second["opening_access"][0]["picked_when_open"] == 12
+    assert all(game["recall"] is None for game in before_first_receipt["series_adaptation"]["games"])
     assert adaptation["complete_draft_series"] == 12
     assert [(game["maps"], game["series"]) for game in adaptation["games"]] == [(12, 12)] * 3 + [(0, 0)] * 2
     assert adaptation["games"][1]["top_picks"][0] == {"champion_name": "LaterChamp", "count": 12, "share": 1.0}

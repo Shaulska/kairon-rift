@@ -132,6 +132,10 @@ export function MatchupsPanel({
     setExpandedKey(null);
   }
 
+  const keyFor = (name: string) => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const unrecognized = catalog.length ? [applied.champion, applied.opponent].filter(value =>
+    value && !catalog.some(c => [c.id, c.name].some(n => keyFor(n) === keyFor(value)))) : [];
+
   function submitFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setApplied({
@@ -166,7 +170,7 @@ export function MatchupsPanel({
       champion_id: cid,
     }));
     handoffToDraftForge({
-      sourceLabel: `${entry.ally_champions.join(" + ")} vs ${entry.enemy_champions.join(" + ")} (${data?.lane ?? lane})`,
+      sourceLabel: `${entry.ally_champions.map(cid => champArt(cid).name).join(" + ")} vs ${entry.enemy_champions.map(cid => champArt(cid).name).join(" + ")} (${data?.lane ?? lane})`,
       league,
       fromPatch: applied.fromPatch || data?.horizon.effective_from_patch || "",
       toPatch: applied.toPatch || data?.horizon.to_patch || "",
@@ -227,11 +231,15 @@ export function MatchupsPanel({
           })}
         </div>
 
+        <datalist id="matchup-catalog">
+          {catalog.map(c => <option key={c.id} value={c.name}>{c.id}</option>)}
+        </datalist>
         <form className="matchups-filter-form" onSubmit={submitFilters}>
           <label>
             Champion
             <input
               type="search"
+              list="matchup-catalog"
               placeholder="e.g. Ahri, C1"
               value={championInput}
               onChange={(e) => setChampionInput(e.target.value)}
@@ -241,6 +249,7 @@ export function MatchupsPanel({
             Opponent
             <input
               type="search"
+              list="matchup-catalog"
               placeholder="e.g. Orianna, C6"
               value={opponentInput}
               onChange={(e) => setOpponentInput(e.target.value)}
@@ -331,20 +340,22 @@ export function MatchupsPanel({
           {data.matchups.length === 0 ? (
             <div className="matchups-empty">
               <strong>No matchups recorded for these filters.</strong>
+              {unrecognized.length > 0 && <p role="status">Check spelling · {unrecognized.join(", ")} could not be matched to the current catalog.</p>}
               <p className="matchups-muted">
-                Clear the champion filter or widen From patch (active reset floor:{" "}
+                Check both names or use a catalog ID (for example, K'Sante or KSante). Clear a filter or widen From patch (active reset floor:{" "}
                 {data.horizon.active_reset_patch ?? "none"}) to inspect archival Tier-1 matches.
               </p>
             </div>
           ) : (
             <div className="matchups-table-scroll">
               <table className="matchups-table">
+                <caption>Map results for the first champion or duo shown. Lane gold is separate and only shown when recorded.</caption>
                 <thead>
                   <tr>
                     <th scope="col">Matchup ({data.mode === "1v1" ? data.lane : data.lane.replace("_", " ")})</th>
                     <th scope="col">Source</th>
-                    <th scope="col">Wins / Games</th>
-                    <th scope="col">Shrunk WR</th>
+                    <th scope="col">Map wins / games</th>
+                    <th scope="col">Smoothed map win rate</th>
                     <th scope="col">Wilson 95% CI</th>
                     <th scope="col">Support</th>
                     <th scope="col">@15m Gold Δ</th>
@@ -405,6 +416,7 @@ export function MatchupsPanel({
                             <strong>
                               {entry.wins} / {entry.games}
                             </strong>
+                            <small className="matchups-sub">{pct(entry.wins / entry.games)} raw</small>
                           </td>
                           <td className="matchups-mono">
                             {pct(entry.shrunk_win_rate)}
@@ -463,23 +475,23 @@ export function MatchupsPanel({
                                             <span
                                               className={`matchups-badge ${m.win ? "matchups-badge-ok" : "matchups-badge-warn"}`}
                                             >
-                                              {m.ally_side} · {m.win ? "WIN" : "LOSS"}
+                                              {entry.ally_champions.map(cid => champArt(cid).name).join(" + ")} · {m.ally_side === "BLUE" ? m.blue_team ?? "Blue" : m.red_team ?? "Red"} · {m.win ? "MAP WIN" : "MAP LOSS"}
                                             </span>
                                             <span className="matchups-mono">
                                               {m.league} · Patch {m.patch_id} · {m.game_date_utc.slice(0, 10)}
                                               {m.lane_delta_15m != null
                                                 ? ` · @15m ${m.lane_delta_15m > 0 ? "+" : ""}${m.lane_delta_15m.toFixed(0)}g`
-                                                : " · @15m N/A"}
+                                                : " · No gold data at 15 min"}
                                             </span>
                                           </div>
                                           <div className="matchups-comps">
                                             <div>
                                               <span className="matchups-comp-label">Ally 5:</span>{" "}
-                                              {m.ally_comp.join(" · ") || "Unknown"}
+                                              {m.ally_comp.map(cid => champArt(cid).name).join(" · ") || "Unknown"}
                                             </div>
                                             <div>
                                               <span className="matchups-comp-label">Enemy 5:</span>{" "}
-                                              {m.enemy_comp.join(" · ") || "Unknown"}
+                                              {m.enemy_comp.map(cid => champArt(cid).name).join(" · ") || "Unknown"}
                                             </div>
                                           </div>
                                         </li>

@@ -717,6 +717,8 @@ def snapshot(state: dict) -> dict:
         "roster": roster_view(state, champion_pool, picks),
         "context": context, "context_ref": context_reference(context),
         "series": {"origin": state.get("origin", "SYNTHETIC"), "series_id": state["series_id"], "fixture_id": fixture_id,
+            "backup": state.get("series_backup"), "reset_from": state.get("reset_from"),
+            **({"practice_source_id": state["practice_source_id"]} if state.get("practice_source_id") else {}),
             "label": series_label,
             "game_no": state["game_no"], "wins_required": rules.wins_required, "max_games": rules.max_games,
             "reachable_games": reachable,
@@ -797,7 +799,94 @@ def draft_action(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_
     if compared and not compared.get("manual_draft") and compared["selected_branch_id"] is None:
         compared["manual_draft"] = True
         compared["assessment_stale"] = True
-    draft["actions"].append({**action, "action_id": f"{draft['draft_id']}-action-{len(draft['actions']) + 1}"})
+    draft["actions"].append({**action, "action_id": f"{draft['draft_id']}-action-{draft['draft_version'] + 1}"})
+    draft["draft_version"] += 1
+    bump(state)
+
+
+def seed_cloud9_practice(state: dict, actor_id: str) -> None:
+    """Replay an explicitly requested fictional first map, without activating any plan."""
+    home, away = team_ids_for(state)
+    if ((home, away) != ("team-cloud9", "team-flyquest") or state["staff_team_id"] != home
+            or state["manual_series"]["series_format"] != "BO5"):
+        raise DomainError("ILLEGAL_ACTION", "The practice scenario requires Cloud9 vs FlyQuest BO5.")
+    state["fixture_id"] = "practice-cloud9-g2"
+    draft = state["draft"]
+    script = (
+        "Rumble", "Azir", "Caitlyn", "Nocturne", "Aurora", "Vi",
+        "Orianna", "Ezreal", "Karma", "Jinx", "Braum", "Taliyah",
+        "Jax", "Sejuani", "Gwen", "Viego",
+        "Maokai", "Gnar", "JarvanIV", "KSante",
+    )
+    for step, champion in zip(require_draft_order(state), script, strict=True):
+        draft_action(state, draft["draft_id"], {
+            "expected_draft_version": draft["draft_version"],
+            "action": {"kind": step.kind, "acting_team_id": step.team_id, "champion_id": champion},
+        }, actor_id=actor_id)
+    lock_draft(state, draft["draft_id"], {"expected_draft_version": draft["draft_version"]}, actor_id=actor_id)
+    ws = state["workspace_id"]
+    upsert_map_note(state, f"{ws}:1", {
+        "source": "MANUAL", "carry_to_next": True, "game_ms": 320_000,
+        "text": "Practice · Bot could not move. Check mid and bot priority before entering river.",
+    }, actor_id=actor_id)
+    record_map_result(state, f"{ws}:1", {"winner_team_id": away}, actor_id=actor_id)
+    next_map(state, ws, {"blue_team_id": away, "first_pick_team_id": away}, actor_id=actor_id)
+
+
+def fill_practice(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID, scouting=None) -> dict:
+    """Apply the same deterministic continuation to a private preview or a locked transaction."""
+    draft = state["draft"]
+    require_resource(draft["draft_id"], target)
+    if body["expected_draft_version"] != draft["draft_version"]:
+        raise DomainError("VERSION_CONFLICT", "Refresh the practice preview.", 409)
+    order = require_draft_order(state)
+    if not is_manual(state) or draft["locked"] or len(draft["actions"]) >= len(order):
+        raise DomainError("ILLEGAL_ACTION", "Select an unfinished manual draft.")
+    from .draft_simulation import archive_pools, continuation
+
+    turns, assignments = continuation(state, pools=archive_pools(state, scouting))
+    preview_hash = digest([draft["draft_version"], turns, assignments])
+    if body.get("preview_hash") and body["preview_hash"] != preview_hash:
+        raise DomainError("STALE_CONTEXT", "The practice scenario changed. Preview the draft again.", 409)
+    for i in range(len(draft["actions"]), len(order)):
+        step = order[i]
+        draft_action(state, target, {
+            "expected_draft_version": draft["draft_version"],
+            "action": {"kind": step.kind, "acting_team_id": step.team_id, "champion_id": turns[i]},
+        }, actor_id=actor_id)
+    return {"assignments": assignments, "preview_hash": preview_hash}
+
+
+def detach_practice(state: dict, workspace_id: str) -> None:
+    """Keep the position and staff notes, never carry approvals or publication into a rehearsal."""
+    for key in ("series_backup", "reset_from", "reset_at"):
+        state.pop(key, None)
+    state.update(
+        practice_source_id=state["workspace_id"],
+        workspace_id=workspace_id,
+        branch_id=f"{workspace_id}-practice",
+        series_id=f"{workspace_id}-series",
+        map_id=f"{workspace_id}-map-{state['game_no']}",
+        generation_id="gen-" + uuid4().hex,
+        plan=None, plan_history=[], last_plan_version=0,
+        briefs=[], brief_bundles={}, recommendations=[], coach_responses=[],
+    )
+    state["draft"]["draft_id"] = new_draft(workspace_id, state["game_no"])["draft_id"]
+    for key in ("prior_active_plan", "assessment", "revision_comparison", "carried_adaptation",
+                "review_adaptation", "attached_scouting_findings"):
+        state.pop(key, None)
+
+
+def undo_draft_action(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
+    """Correct the last manual turn. The decision ledger retains the original snapshot."""
+    draft = state["draft"]
+    require_resource(draft["draft_id"], target)
+    if body["expected_draft_version"] != draft["draft_version"]:
+        raise DomainError("VERSION_CONFLICT", "The draft version changed.", 409)
+    if (state.get("origin") != "MANUAL" or state["stage"] != "DRAFT"
+            or draft["locked"] or not draft["actions"]):
+        raise DomainError("ILLEGAL_ACTION", "Only an unlocked manual turn can be corrected.")
+    draft["actions"].pop()
     draft["draft_version"] += 1
     bump(state)
 
@@ -1378,8 +1467,8 @@ def next_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) 
     )
 
 
-def assess_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
-    assessment.assess(state, target, body)
+def assess_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID, scouting=None) -> None:
+    assessment.assess(state, target, body, scouting=scouting)
 
 
 TRANSITIONS = {
@@ -1390,6 +1479,7 @@ TRANSITIONS = {
     "workspace.assess": assess_plan,
     "workspace.review_adapt": review_adapt,
     "draft.action": draft_action,
+    "draft.undo": undo_draft_action,
     "draft.lock": lock_draft,
     "plan.activate": activate_plan,
     "replay.command": replay_command,
