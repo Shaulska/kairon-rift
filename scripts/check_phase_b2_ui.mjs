@@ -220,6 +220,13 @@ try {
       await expect(pair.locator('.kr-role-mark')).toBeVisible();
       await expect(pair.locator('.kb-pair-interval')).toContainText('Wilson 95% CI');
       await expect(pair.locator('.kb-pair-summary')).toContainText('Smoothed');
+      for (const column of await kb.locator('.kb-pair-column').all()) {
+        const rate = column.locator('.kb-pair-summary .matchups-rate').first();
+        await expect(rate).toHaveText('54.5%');
+        await expect(rate).toHaveAttribute('data-band', 'above');
+        assert.ok(await rate.evaluate(el => getComputedStyle(el).color !== getComputedStyle(el.parentElement).color));
+        await expect(column.locator('.kb-pair-interval .matchups-rate')).toHaveCount(0);
+      }
       const columns = await kb.locator('.kb-pair-column').evaluateAll(nodes =>
         nodes.map(node => node.getBoundingClientRect().x));
       assert.equal(columns.length, 2);

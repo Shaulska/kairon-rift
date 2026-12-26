@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-26
-**Log version:** 1.27 (WF-153, Meta and scouting UI release)
+**Log version:** 1.29 (WF-155, Meta pair win rate release)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2018,6 +2018,19 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Evidence** — The frontend typecheck and Vite build passed again. All output files matched the previously tested distribution, including index-BJ3nlRTP.js. The three Playwright suites, before/after comparisons and layout checks are recorded in WF-152. HTTPS readiness, nginx configuration and hosted audit verification passed before the release.
 - **Rollout** — Preserve the previous app image and a verified private database backup. Update the app only, reload nginx and compare the served assets with the local build. Record the final commit, running image and hosted browser checks in a separate receipt. No schema, scoring or model changes. Human coach validation NOT_RUN. H06 NOT_MEASURED. DRIVE_SYNC_PENDING.
 
+### WF-154 — Shared win rate colors in Meta pair lists · 2026-12-26
+
+- **Scope** — OpenAI Codex on main at e4cebe01d678. The owner approved a local change to help coaches compare partners and opponents for the selected champion. The Synergies and Matchups lists now use the same WinRate component and five color bands as the 1v1 and 2v2 tables. Only the smoothed percentage changes color. Counts, intervals, missing values and all calculations are unchanged.
+- **Verification** — Frontend typecheck, build, check_phase_b2_ui.mjs (PA42, both columns, keyboard, error recovery and 200% CSS zoom) and check_pr4_forge_intel_ui.mjs passed. No dedicated frontend lint script. Compared WebKit screenshots in both themes at 1250 and 390 px. Chromium 151 and WebKit 26.5 showed the same five colors across Meta and the matchup scale within each theme. Checked rounding boundaries, missing data and 16 widths from 320 to 1680 px with role names on and off. Sampled minimum contrast for the synthetic Meta rates was 7.15 in dark mode and 5.15 in light mode.
+- **Checkout** — The PyCharm build matched the tested distribution. Documentation checks passed in a clean copy with these changes. The full working directory also includes an ignored test baseline with 30 broken relative links and an untracked skill missing a final newline. Those files were left untouched.
+- **Limits and next step** — Local review only. No commit, external sync or deployment. Owner review precedes release. Physical Safari, screen readers and advisory detector NOT_RUN. H06 and coaching benefit NOT_MEASURED.
+
+### WF-155 — Release of the Meta pair win rate colors · 2026-12-26
+
+- **Scope** — The owner authorized committing and publishing WF-154 to kairon-rift.com. OpenAI Codex verified the eight local files against the tested copy and confirmed that PyCharm, private main and the clean VPS checkout shared e4cebe01d678. Unrelated local files remain excluded.
+- **Preflight** — See WF-154 for browser checks, build comparison and local documentation limitations. Before rollout the hosted service reported schema 1, nginx configuration passed and the audit verified 5,275 rows and checkpoints. No scoring, schema, catalog or worker changes.
+- **Rollout** — Keep a rollback image and verified server backup. Update the app only, reload nginx, compare the served files and check both pair columns against the matchup scale. Record the final commit and live results in the release receipt. Human coaching benefit and H06 NOT_MEASURED. DRIVE_SYNC_PENDING.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2198,6 +2211,8 @@ The three-minute main product demo and the separate workflow story are different
 | 1.25 | 2026-12-26 | WF-151. Prepared WF-149 and WF-150 for the owner-authorized hosted release on current private main. |
 | 1.26 | 2026-12-26 | WF-152. Added pair portraits, separated rate and interval rows, colored matchup rates and adjusted dark scouting icons. Local only. |
 | 1.27 | 2026-12-26 | WF-153. Prepared the owner-authorized release of the WF-152 interface and regression checks. |
+| 1.28 | 2026-12-26 | WF-154. Applied the matchup color scale to smoothed pair rates in Meta. Local verification only. |
+| 1.29 | 2026-12-26 | WF-155. Prepared the owner-authorized release of WF-154. |
 
 ## 10. Provenance of the forwarded review summary
 

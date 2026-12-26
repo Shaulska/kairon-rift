@@ -9,6 +9,7 @@ import type {
 } from "../../contracts/generated/http";
 import { ApiError, kbApi } from "./api";
 import { ChampionPortrait } from "./Champion";
+import { WinRate } from "./WinRate";
 import { RoleMark, lanes, roleOrder } from "./RoleMark";
 import { type ForgeHandoffSlot, type ForgeRole, useWorkspaceShell } from "./WorkspaceShellContext";
 import { Button, words } from "./WorkspaceUi";
@@ -27,16 +28,6 @@ const LANES_2V2: Array<{ id: MatchupLane; label: string }> = [
 
 function pct(value: number | null | undefined): string {
   return value == null ? "—" : `${(value * 100).toFixed(1)}%`;
-}
-
-function WinRate({ value }: { value: number | null }) {
-  if (value === null) return <>—</>;
-  // Compare at the same precision as the printed rate, including at band edges.
-  const rate = (value * 100).toFixed(1);
-  const points = Number(rate);
-  const band = points <= 45 ? "low" : points < 48 ? "below" :
-    points <= 52 ? "even" : points < 55 ? "above" : "high";
-  return <span className="matchups-rate" data-band={band}>{rate}%</span>;
 }
 
 function GoldDelta({ value, n }: { value: number | null; n: number }) {

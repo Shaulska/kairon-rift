@@ -2,6 +2,7 @@ import { RoleMark } from "./RoleMark";
 import { useEffect, useState } from "react";
 import type { CatalogChampion, KbChampion, KbChampionsResponse, KbRelation, KbStructural, PatchRegimesResponse } from "../../contracts/generated/http";
 import { ChampionPortrait } from "./Champion";
+import { WinRate } from "./WinRate";
 import "./kb.css";
 import { api, ApiError, kbApi } from "./api";
 import { Button } from "./WorkspaceUi";
@@ -231,7 +232,7 @@ function Pairings({ id, filters, onAuthError, source, art }: ResultsProps & {
             <div className="kb-pair-summary">
               <span>Wins / games <b>{r.wins} / {r.games}</b></span>
               {r.shrunk_win_rate !== null ?
-                <span>Smoothed <b>{percent(r.shrunk_win_rate)}</b></span> : <span>No measured rate</span>}
+                <span>Smoothed <b><WinRate value={r.shrunk_win_rate} /></b></span> : <span>No measured rate</span>}
             </div>
             {r.wilson_95 && <span className="kb-pair-interval">Wilson 95% CI <span>{r.wilson_95.map(percent).join(" – ")}</span></span>}
             <RecordDetails row={r} />

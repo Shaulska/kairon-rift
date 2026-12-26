@@ -1,0 +1,13 @@
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
+import "./win-rate.css";
+
+export function WinRate({ value }: { value: number | null }) {
+  if (value === null) return <>—</>;
+  // Compare at the same precision as the printed rate, including at band edges.
+  const rate = (value * 100).toFixed(1);
+  const points = Number(rate);
+  const band = points <= 45 ? "low" : points < 48 ? "below" :
+    points <= 52 ? "even" : points < 55 ? "above" : "high";
+  return <span className="matchups-rate" data-band={band}>{rate}%</span>;
+}

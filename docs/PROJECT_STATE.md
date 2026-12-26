@@ -6,6 +6,10 @@
 
 ## Current stage
 
+**WF-155 (2026-12-26)** — The owner authorized release of WF-154 on top of e4cebe0. The [workflow log](../AI_WORKFLOW_LOG.md) covers the scope and preflight. The release receipt records the final commit, served assets and live checks.
+
+**WF-154 (2026-12-26)** — The local Meta pair lists use the 1v1 and 2v2 color scale for smoothed win rates. Counts and intervals remain neutral. See the [workflow log](../AI_WORKFLOW_LOG.md) for browser checks. The hosted release remains WF-153.
+
 **WF-153 (2026-12-26)** — The owner authorized the WF-152 release on top of 861e2e7. See the [workflow log](../AI_WORKFLOW_LOG.md) for local evidence and preflight. The release receipt records the final commit, running image and live verification. No server data model or calculation changes.
 
 **WF-152 (2026-12-26)** — Local changes on top of the hosted WF-151 commit 861e2e7. Pair rows show catalog portraits with role icons, scoped wins and a separate interval. The 1v1 and 2v2 tables distinguish raw and smoothed rates by value. Dark scouting icons use primary ink. Typecheck, build, three Playwright suites and the two-engine layout sweep passed. See the [workflow log](../AI_WORKFLOW_LOG.md). Local review only. No publication.
