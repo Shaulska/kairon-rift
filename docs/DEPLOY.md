@@ -233,6 +233,20 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-de
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 ```
 
+The [patch registry worker](../backend/rift_oracle/patch_registry.py) reads the public [Riot Data Dragon index](https://ddragon.leagueoflegends.com/api/versions.json) at startup and every 24 hours. It retries failures after an hour. Only the worker can write the dedicated kairon_patches volume. The API reads it through RIFT_OPS_STATE_DIR. Leave this override unset for the demo default. If a separate operator store is already mounted, keep its path and consolidate sources explicitly. Never point this job at a private ops database.
+
+For a rolling update, build both images first. Start the worker and check the first successful batch before recreating the API. Preserve other services and reload the proxy if the API address changes.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml build api patch-registry
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps patch-registry
+docker compose -f docker-compose.yml -f docker-compose.demo.yml logs --tail 5 patch-registry
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps api
+docker compose -f docker-compose.yml -f docker-compose.demo.yml exec -T nginx nginx -s reload
+```
+
+Confirm that authenticated GET /v1/patch-regimes returns configured=true, exactly one active reset and the expected newest published build. Check the worker log's checked_at separately from the first observation timestamps. The calendar mapping covers Data Dragon majors 15–24 through the current UTC year. Kairon treats X.01 as the season boundary. The version list does not establish patch release dates, competition adoption, disablements or model admission. A failed import leaves the last complete transaction available. This job requires no Riot API key and imports no SoloQ records.
+
 3. Provision isolated per-judge `COACH` accounts (`EXPORT_STAFF` and `EXPORT_PLAYERS`, without `MEMBERSHIP_ADMIN`, immediately active with no 24-hour ticket expiry; password supplied strictly via stdin):
 
 ```bash

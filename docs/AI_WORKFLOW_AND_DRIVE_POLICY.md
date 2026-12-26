@@ -18,6 +18,8 @@
 
 **Release evidence · 2026-12-26.** [WF-142 and WF-143](../AI_WORKFLOW_LOG.md#wf-142--release-preparation-for-the-hosted-coach-walkthrough--2026-12-26) connect the PyCharm work above to application commit 4796d84, private GitHub main, the deployed image and the signed-in Playwright check. The release used Git and Docker Compose. The browser run used a dedicated test coach. No Drive synchronization took place in this release.
 
+**PyCharm evidence · 2026-12-26.** [WF-144](../AI_WORKFLOW_LOG.md#wf-144--patch-registry-and-soloq-access-review--2026-12-26) records the JetBrains formatter run against the registry worker and its tests, the local verification and publication scope. This evidence excludes account details and API credentials.
+
 ## 2. Google Drive artifact preservation
 
 Project folder: https://drive.google.com/drive/folders/1F1v6h34iSVIAIfFYP3QhzXWoD69vgrsd

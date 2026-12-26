@@ -31,3 +31,30 @@
 .kb-record { font-family: var(--ro-font-analysis); font-variant-numeric: tabular-nums; }
 .kb-structure { color: var(--ro-text-secondary); }
 .kb :focus-visible { outline: var(--ro-focus-width) solid var(--ro-focus); outline-offset: var(--ro-focus-offset); }
+
+.kr-patch-history {
+  max-block-size: 20rem;
+  margin-block-start: 8px;
+  overflow: auto;
+  border: 1px solid var(--ro-border);
+  border-radius: var(--radius-slot);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.kr-patch-history table { width: 100%; border-spacing: 0; table-layout: fixed; }
+.kr-patch-history :is(td, th) {
+  text-align: start;
+  padding: 7px;
+  border-bottom: 1px solid var(--ro-border);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.kr-patch-history thead th { position: sticky; top: 0; background: var(--z0-surface-opaque); }
+.kr-patch-history th:first-child { width: 19%; }
+.kr-patch-history th:nth-child(3) { width: 34%; }
+@media (max-width: 480px) {
+  .kr-patch-history :is(td, th) { padding-inline: 4px; }
+  .kr-patch-history th:first-child { width: 18%; }
+  .kr-patch-history th:nth-child(3) { width: 25%; }
+}
+.kr-patch-history:focus-visible { outline: 2px solid var(--ro-interactive); outline-offset: 2px; }

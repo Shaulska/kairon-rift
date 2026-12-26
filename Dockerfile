@@ -32,7 +32,8 @@ RUN groupadd -r -g 10001 kairon \
     && useradd -r -u 10001 -g 10001 -d /app -s /sbin/nologin kairon \
     && mkdir -p /var/lib/kairon/inbox \
     && chown -R kairon:kairon /app /var/lib/kairon \
-    && chmod 0700 /var/lib/kairon/inbox
+    && chmod 0700 /var/lib/kairon/inbox \
+    && install -d -m 0700 -o kairon -g kairon /var/lib/kairon/patch-registry
 
 USER kairon
 EXPOSE 8000

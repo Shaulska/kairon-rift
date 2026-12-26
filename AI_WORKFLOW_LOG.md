@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-26
-**Log version:** 1.18 (WF-143, hosted verification of the coach workflow)
+**Log version:** 1.19 (WF-144, patch registry and SoloQ access review)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -1937,6 +1937,15 @@ Owner asked for faster scanning across Match Series and other views while retain
 - **Additional checks** — Opened the real scouting sample and availability details, 1v1 and 2v2 matchups, Forge A/B comparison, Playbook, SoloQ and Scrims, Lab, evidence, catalog, reserves, palette and backup list. Two buttons shared the Ask Kairon name. Used the header entry and verified the deterministic next-game answer. Across 41 captured states the page had zero horizontal overflow and zero detected broken images. The browser recorded 418 HTTP 200 and one HTTP 201 response with zero HTTP, console or page errors. Screenshot masks cover the account area. No live imports, branch activation, player export or destructive recovery drill.
 - **Limits** — The VPS has scouting, Tier-1 and catalog data. RIFT_OPS_STATE_DIR is unset, so the patch and model registries are unconfigured. Pro SoloQ showed zero games and NOT_VERIFIED_PRODUCTION_KEY_REQUIRED. No external credentials or source access changed. These are data boundaries for the demo. Physical devices, other browsers, screen readers, independent audit and human coach validation remain pending. H06 NOT_RUN. Time, benefit and token savings NOT_MEASURED. No Drive changes or repository visibility changes. Next, confirm the authorized data sources before enabling additional feeds, and run the staff pilot.
 
+### WF-144 — Patch registry and SoloQ access review · 2026-12-26
+
+- **Basis** — Europe/Kyiv. The owner requested a working registry and an assessment of required SoloQ access. The owner explicitly authorized one commit, private GitHub sync and server deployment. OpenAI Codex desktop (GPT-6) worked on main from 95ccc24000edfc143468c76c22c91c87e2dbbced. Code changes were scripted in the PyCharm checkout. PyCharm 2026.3.2 (PY-263.9005.85) first skipped both new Python files without a configured style. Its isolated formatter with -allowDefaults then reported OK for patch_registry.py and test_patch_registry.py. No Junie or Air run claimed.
+- **Implementation** — The demo Compose overlay isolates a daily Data Dragon index job with an hourly retry from the read-only app. Each validated batch publishes in one SQLite transaction. Calendar boundaries, operator overrides, first observation dates and existing model admission rules remain distinct. The frozen model coverage now uses calendar units for the reset comparison. The coach panel distinguishes the latest observed patch from the default floor and keeps history expandable.
+- **Access review** — Reviewed the official [portal](https://developer.riotgames.com/docs/portal), [game policy](https://developer.riotgames.com/docs/lol#game-policy), signed-in product inventory and existing Account-V1 and Match-V5 adapter. Product approval and professional account attribution remain unresolved. A static status in the KB is not a live permission check. No key renewal, credential capture, player query, application submission or product registration.
+- **Integration** — First official import returned 48 patches across 2025 and 2026. Compared HEAD with the candidate in Chrome on the same index at 1440 and 360 px in both themes. The first A2 run attempted to export during a deliberately disabled manual refresh. Added a disabled-state assertion and triggered the stale response through the real reconnect listener. The second A2 run passed, including late response rejection. B2 passed. No product permission changes.
+- **Final local checks** — Full pytest 879 passed, 5 research-dependent skips, 37 subtests passed. The four affected files passed all 25 tests in the research environment. Registry tests passed again after formatting (10). Frontend typecheck, production build and git diff --check passed. No separate frontend lint script. Two Data Dragon imports kept 48 rows, floor 26.01 and newest 26.24 (16.24.1). Keyboard scrolling, light and dark screenshots, no overflow in the 48-row test. At 360 px the revised date now fits one line. Existing shared shell and tokens are unchanged.
+- **Handoff** — One authorized release candidate, to be published after staged tree validation. Hosted checks and commit identity belong in the separate release receipt. The unrelated untracked skill is excluded. DRIVE_SYNC_PENDING. No private input belongs in the release. H06 NOT_RUN. Human coaching benefit and time savings NOT_MEASURED.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2108,6 +2117,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.16 | 2026-12-26 | WF-140–141. Role icons, draft comparisons, champion availability, scouting detail and local PyCharm evidence. |
 | 1.17 | 2026-12-26 | WF-142. Owner-authorized release preparation for the coach workflow and compact display. |
 | 1.18 | 2026-12-26 | WF-143. Deployed the coach workflow and compact UI, verified the signed-in site and recorded data limits. |
+| 1.19 | 2026-12-26 | WF-144. Public patch registry, coach-facing patch history and Riot access review. |
 
 ## 10. Provenance of the forwarded review summary
 

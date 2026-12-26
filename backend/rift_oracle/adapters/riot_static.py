@@ -82,14 +82,18 @@ def parse_json(data: bytes):
         raise CatalogError("INVALID_JSON") from exc
 
 
-def newest_build(data: bytes, patch: str | None) -> str:
+def version_builds(data: bytes) -> list[str]:
     versions = parse_json(data)
     if not isinstance(versions, list) or not 1 <= len(versions) <= 8192:
         raise CatalogError("INVALID_VERSION_LIST")
     if not all(isinstance(v, str) and re.fullmatch(r"[a-zA-Z0-9._-]{1,48}", v) for v in versions):
         raise CatalogError("INVALID_VERSION_LIST")
     # The official index also includes named legacy aliases. Only numeric versioned builds are supported.
-    builds = [v for v in versions if BUILD.fullmatch(v) and (patch is None or v.rsplit(".", 1)[0] == patch)]
+    return [v for v in versions if BUILD.fullmatch(v)]
+
+
+def newest_build(data: bytes, patch: str | None) -> str:
+    builds = [v for v in version_builds(data) if patch is None or v.rsplit(".", 1)[0] == patch]
     if not builds:
         raise CatalogError("NO_COMPATIBLE_BUILD")
     return max(builds, key=lambda v: tuple(map(int, v.split("."))))

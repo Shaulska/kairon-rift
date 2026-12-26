@@ -288,7 +288,21 @@ try {
   await page.reload();
   await expect(button('Fill legal fixture draft')).toBeVisible();
 
-  // A refresh issued before a team denial must never restore that workspace.
+  // Manual refresh blocks export until it resolves. A reconnect can still overlap export.
+  const manual = Promise.withResolvers();
+  await page.route('**/snapshot', async route => {
+    await manual.promise;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await button('Refresh workspace').click();
+    await expect(button('Export brief')).toBeDisabled();
+  } finally {
+    manual.resolve();
+  }
+  await expect(button('Export brief')).toBeEnabled();
+
+  // A reconnect snapshot issued before a team denial must never restore that workspace.
   const held = Promise.withResolvers();
   const release = Promise.withResolvers();
   await page.route('**/snapshot', async route => {
@@ -297,7 +311,7 @@ try {
     await release.promise;
     await route.fulfill({ response });
   }, { times: 1 });
-  await button('Refresh workspace').click();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await held.promise;
   try {
     await deny(exportUrl);

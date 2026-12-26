@@ -57,7 +57,7 @@ from .ops_models import (
     SeriesPatchBinding,
     OpsHealthResponse,
 )
-from .patch_regimes import canonical_patch, classify_patch, parse_patch_version
+from .patch_regimes import canonical_patch, classify_patch, normalize_source_patch, parse_patch_version
 from .patch_crosswalk import PatchQuery, lookup_patch
 
 
@@ -617,6 +617,21 @@ class PatchAnalyzer:
             conn.commit()
             return record
 
+    def register_dragon_history(self, builds: list[str], *, observed_at_utc: str) -> None:
+        """Publish a whole validated version index without replacing operator decisions."""
+        if self._read_only:
+            raise PermissionError("Read-only ops store")
+        with closing(_connect_ops_db(self._db_path)) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            for build in builds:
+                self._record_regime(
+                    conn, normalize_source_patch(build), build, observed_at_utc, None,
+                    "Riot Data Dragon versions index. Season boundaries use Kairon's X.01 rule.",
+                )
+            conn.execute("INSERT OR REPLACE INTO ops_metadata (key, value) VALUES (?, ?)",
+                         ("dragon_index_checked_at", observed_at_utc))
+            conn.commit()
+
     def _record_regime(
         self, conn: sqlite3.Connection, patch: str, build: str | None, detected: str,
         override: PatchRegimeClass | None, notes: str, era_id: str | None = None,
@@ -625,7 +640,8 @@ class PatchAnalyzer:
         patch = f"{major}.{minor:02d}"
         if build is not None and (
             not _PATCH_BUILD.fullmatch(build)
-            or parse_patch_version(build.rsplit(".", 1)[0]) != (major, minor)
+            or (parse_patch_version(build.rsplit(".", 1)[0]) != (major, minor)
+                and normalize_source_patch(build) != patch)
         ):
             raise ValueError("Patch and build disagree")
         kind = classify_patch(patch, override)

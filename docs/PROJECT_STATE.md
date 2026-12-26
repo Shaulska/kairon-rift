@@ -6,6 +6,8 @@
 
 ## Current stage
 
+**WF-144 (2026-12-26)** — [Demo patch registry](DEPLOY.md#7-public-judge-demo-overlay-docker-composedemoyml) uses the public Data Dragon version index. Local verification found 48 distinct patches, active floor 26.01 and newest 26.24. This floor scopes default scouting and stage evidence. Explicit archival comparisons and historical replay cutoffs remain separate. Production SoloQ access and player attribution remain unverified. No key was deployed or application submitted.
+
 **WF-142–143 (2026-12-26)** — Released the [coach rehearsal](COACH_REHEARSAL.md) and compact display through private main and the hosted demo. Application revision 4796d84, followed by this documentation checkpoint. The [hosted verification](../AI_WORKFLOW_LOG.md#wf-143--hosted-release-and-signed-in-coach-verification--2026-12-26) covers release identity, rollback preparation, live browser checks and limits. Tier-1, scouting and champion data are connected. The optional ops registry is unconfigured. Pro SoloQ has no verified sample. The next task is a staff pilot and a review of authorized data inputs. Human benefit NOT_MEASURED.
 
 Earlier checkpoints below describe their own publication and index states.

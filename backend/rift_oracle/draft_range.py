@@ -20,12 +20,13 @@ from rift_contracts.models import PoolBasis
 from . import domain, fixture
 from .adapters.grid.roles import EMBARGO, ROLES, resolve_flex
 from .adapters.riot_catalog import DEFAULT_CACHE, read_catalog
-from .patch_regimes import evaluate_model_regime_status, parse_patch_version, strip_patch_build
+from .patch_regimes import evaluate_model_regime_status, normalize_source_patch, parse_patch_version, strip_patch_build
 from .draft_range_models import DraftRangeResponse, M01MapWinAbstention
 from .scouting import ScoutingService, format_utc_sortable, format_utc_wire, parse_utc
 
 MODEL_ID = "M02_L2_cond"
-MODEL_PATCH_DOMAIN = "15.1-16.17"  # WF-088 frozen starter coverage
+# WF-088 uses Data Dragon builds. Compare the same coverage in calendar patch numbers.
+MODEL_PATCH_DOMAIN = "-".join(normalize_source_patch(v) for v in ("15.1", "16.17"))
 SERVING_ADMISSION = "MODEL_NOT_ADMITTED"
 SHADOW_STATUS = "OFFLINE_PROSPECTIVE_CANDIDATE_PENDING_G0_G8"
 

@@ -31,6 +31,7 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
   }, [attempt, onAuthError]);
 
   const active = data?.active_regime;
+  const latestPatch = data?.regimes[0];
   return <>
     {state && (
       <section className="panel evidence-stack" aria-label="Workspace rules">
@@ -52,15 +53,29 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
         {!data.configured ? <p>Local patch registry unconfigured. No default floor is connected.</p>
           : !active && <p>No major reset recorded. All available patches remain in scope.</p>}
         {active && <>
-          <p>Scouting excludes earlier maps by default. Widen From patch to compare archival play.
-            Saved replays keep their original cutoff.</p>
-          <p className="body-muted">PRE_RESET_ARCHIVAL · M02 · {data.model_regime_status.M02_L2_cond}</p>
+          <p>Latest registered patch <strong>{latestPatch?.reset_patch}</strong>. Use <b>From patch</b> to
+            include earlier games. Saved replays keep their original cutoff.</p>
+          {data.model_regime_status.M02_L2_cond === "MODEL_NOT_ADMITTED_NEW_REGIME" &&
+            <p className="body-muted">Earlier model withheld · MODEL_NOT_ADMITTED_NEW_REGIME</p>}
         </>}
         {data.regimes.length > 0 && <details>
           <summary>Patch history ({data.regimes.length})</summary>
-          {data.regimes.map(item => <p key={item.reset_patch}>
-            {item.reset_patch} · {item.regime_class} · {item.status} · {item.detected_at_utc}
-          </p>)}
+          <p className="body-muted">M02 · {data.model_regime_status.M02_L2_cond}. Dates show when the registry first observed each patch.</p>
+          <div className="kr-patch-history" role="region" aria-label="Registered patches" tabIndex={0}>
+            <table>
+              <thead><tr><th scope="col">Patch</th><th scope="col">Data Dragon</th>
+                <th scope="col">Change</th><th scope="col">Seen (UTC)</th></tr></thead>
+              <tbody>{data.regimes.map(item => <tr key={item.reset_patch}>
+                <th scope="row">{item.reset_patch}</th>
+                <td>{item.ddragon_build ?? "—"}</td>
+                <td title={item.notes || undefined}>
+                  {item.regime_class === "MINOR_BALANCE" ? "Balance" : item.regime_class}
+                  {item.status !== "RECORDED" && <> · {item.status}</>}
+                </td>
+                <td><time dateTime={item.detected_at_utc} title={item.detected_at_utc}>{item.detected_at_utc.slice(0,10)}</time></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
         </details>}
       </>}
     </section>
