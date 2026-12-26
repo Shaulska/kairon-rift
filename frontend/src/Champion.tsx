@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Icon } from "./Icons";
 import type { CatalogView } from "../../contracts/generated/http";
 
 export function useCatalogPortraits(enabled: boolean) {
@@ -83,7 +84,7 @@ export function ChampionPortrait({
 
 interface DraftSlotProps extends Omit<PortraitProps, "name" | "fallbackLabel"> {
   name?: string;
-  label: string;
+  label: ReactNode;
   fallbackLabel?: string;
 }
 
@@ -136,7 +137,8 @@ export function ChampionCard({
     <>
       <ChampionPortrait {...portrait} />
       <span className="champ-card-name">{portrait.name}</span>
-      <span className="champ-card-detail">{detail}</span>
+      {restricted && <span className="champ-card-lock"><Icon name="lock" size={15} /></span>}
+      {restricted === undefined && <span className="champ-card-detail">{detail}</span>}
     </>
   );
   if (!onPreview) return <div className="champ-card">{contents}</div>;
@@ -146,6 +148,7 @@ export function ChampionCard({
       className="champ-card"
       aria-label={`Preview ${portrait.name}, ${detail}`}
       aria-pressed={Boolean(selected)}
+      title={portrait.name + " · " + detail}
       data-restricted={Boolean(restricted)}
       onClick={onPreview}
     >

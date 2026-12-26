@@ -1,3 +1,4 @@
+import { RoleMark } from "./RoleMark";
 import { useEffect, useState } from "react";
 import type { CatalogChampion, KbChampion, KbChampionsResponse, KbRelation, KbStructural, PatchRegimesResponse } from "../../contracts/generated/http";
 import { ChampionPortrait } from "./Champion";
@@ -184,7 +185,7 @@ function Pairings({ id, filters, onAuthError, source }: ResultsProps & { id: str
       <p>Up to six pairs by games played. Wins refer to {id}.</p>
       {!data[kind].length && <p>No observed pairs.</p>}
       {data[kind].map(r => <div className="kb-pair" key={r.champion_id + r.role}>
-        <strong>{r.champion_id} · {r.role}</strong>
+        <strong>{r.role && <RoleMark lane={r.role} />} {r.champion_id}</strong>
         <RecordLine row={r} />
       </div>)}
     </div>)}

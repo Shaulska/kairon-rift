@@ -83,6 +83,7 @@ type ExportMode = null | "legacy" | "dual";
 
 const STORAGE_KEY = "rift-oracle.workspace.v1";
 const PENDING_CREATE_KEY = "rift-oracle.pending-create.v1";
+const ROLE_NAMES_KEY = "kairon-rift.role-names.v1";
 const THEME_KEY = "rift-oracle.theme.v1";
 const SYNC_INTERVAL_MS = 3000;
 
@@ -106,6 +107,11 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
   if (target.isContentEditable) return true;
   return Boolean(target.closest('[contenteditable="true"]'));
+}
+
+function focusAgentQuestion(input: HTMLInputElement) {
+  input.focus({ preventScroll: true });
+  input.scrollIntoView({ block: "center" });
 }
 
 function AppShell() {
@@ -150,6 +156,7 @@ function AppShell() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, renderNotice] = useState<Notice | null>(null);
   const [lastVerified, setLastVerified] = useState<string | null>(null);
+  const [showRoleNames, setShowRoleNames] = useState(() => readStorage("localStorage", ROLE_NAMES_KEY) === "on");
   const [agentOpen, setAgentOpen] = useState(true);
   const [exportMode, setExportMode] = useState<ExportMode>(null);
   const [lockModalOpen, setLockModalOpen] = useState(false);
@@ -168,6 +175,17 @@ function AppShell() {
   const noticeRef = useRef<Notice | null>(null);
   const busyRef = useRef<string | null>(null);
   const agentInputRef = useRef<HTMLInputElement | null>(null);
+  const waitingForAgent = useRef(false);
+  const registerAgentInput = useCallback((input: HTMLInputElement | null) => {
+    agentInputRef.current = input;
+    if (input && waitingForAgent.current) {
+      waitingForAgent.current = false;
+      focusAgentQuestion(input);
+    }
+  }, []);
+  useEffect(() => {
+    waitingForAgent.current = false;
+  }, [view, state?.workspace_id, choosingScenario]);
   const initialViewAppliedRef = useRef(false);
   const authLoadedRef = useRef(false);
   const stale = Boolean(notice?.stale);
@@ -848,6 +866,7 @@ function AppShell() {
   const handleSaveRoleTask = useCallback(
     async (fields: {
       task_id?: string;
+      source_note_id?: string;
       role: RoleTask["role"];
       phase: string;
       trigger: string;
@@ -857,7 +876,7 @@ function AppShell() {
       wasPlayerVisible?: boolean;
     }) => {
       const current = stateRef.current;
-      if (!current) return;
+      if (!current) return false;
       const prevActiveBrief = current.active_brief ?? null;
       const { wasPlayerVisible, ...payload } = fields;
       const updated = await command(
@@ -879,6 +898,7 @@ function AppShell() {
           briefVersion: prevActiveBrief?.brief_version ?? null,
         });
       }
+      return Boolean(updated);
     },
     [command],
   );
@@ -1151,7 +1171,7 @@ function AppShell() {
       ? "Staff sign-in"
       : showWelcomeHeading
         ? "Series preparation"
-        : viewTitle(view);
+        : view === "replay" && state?.series.origin === "MANUAL" ? "Map log & result" : viewTitle(view);
 
   const showKeepAliveForge = Boolean(
     forgeMountedFor === sessionKey && auth?.authenticated && !gateBlocked,
@@ -1229,6 +1249,7 @@ function AppShell() {
     <div
       className="app-shell"
       data-density={density}
+      data-role-names={showRoleNames ? "on" : "off"}
       data-rail={railCollapsed ? "collapsed" : "expanded"}
     >
       <a className="skip-link" href="#main-content">
@@ -1237,6 +1258,11 @@ function AppShell() {
 
       {seriesModal}
       <WorkspaceSidebar
+        showRoleNames={showRoleNames}
+        onRoleNamesChange={(visible) => {
+          setShowRoleNames(visible);
+          writeStorage("localStorage", ROLE_NAMES_KEY, visible ? "on" : "off");
+        }}
         state={state}
         contour={contour}
         view={view}
@@ -1283,39 +1309,24 @@ function AppShell() {
           canRefresh={Boolean(
             state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY),
           )}
-          onExport={stale ? undefined : openTopbarExport}
+          onExport={stale || busy === "Refreshing workspace" ? undefined : openTopbarExport}
           onOpenPalette={() => setPaletteOpen(true)}
           onTogglePeek={togglePeek}
-          onToggleAgent={() => {
-            const panel = document.getElementById("strategic-agent-panel");
-            if (agentOpen && panel) {
-              const rect = panel.getBoundingClientRect();
-              const visible = rect.top < window.innerHeight - 60 && rect.bottom > 80;
-              if (!visible) {
-                panel.scrollIntoView({ behavior: "smooth", block: "start" });
-                agentInputRef.current?.focus({ preventScroll: true });
-                return;
-              }
+          onOpenAgent={choosingScenario || pendingCreate ? undefined : () => {
+            // The topbar is an entry point. Only explicit Hide or Toggle actions close Q&A.
+            if (agentInputRef.current) {
+              focusAgentQuestion(agentInputRef.current);
+            } else {
+              waitingForAgent.current = true;
+              setAgentOpen(true);
             }
-            setAgentOpen((open) => {
-              const next = !open;
-              if (next) {
-                window.requestAnimationFrame(() => {
-                  document.getElementById("strategic-agent-panel")?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                  });
-                  agentInputRef.current?.focus({ preventScroll: true });
-                });
-              }
-              return next;
-            });
           }}
           onChangeDensity={setDensity}
           syncUrl={writeWorkspaceIdToUrl}
         />
 
         <SubNav
+          localArchives={auth?.auth_mode === "LOCAL_LOOPBACK"}
           contour={contour}
           view={view}
           state={state}
@@ -1393,11 +1404,12 @@ function AppShell() {
 
         {!gateBlocked && (
           <CommandPalette
+            localArchives={auth?.auth_mode === "LOCAL_LOOPBACK"}
             open={paletteOpen}
             state={state}
             density={density}
             canCreate={canCreate}
-            stale={stale}
+            stale={stale || busy === "Refreshing workspace"}
             onClose={() => setPaletteOpen(false)}
             onNavigateView={(next) => {
               navigateView(next, { syncSeriesUrl: false });
@@ -1617,7 +1629,7 @@ function AppShell() {
                     onCorrectResult={handleCorrectResult}
                     onIssueBrief={handleIssueBrief}
                     onRevokeBrief={handleRevokeBrief}
-                    onOpenBriefModal={() => setExportMode("dual")}
+                    onOpenBriefModal={busy === "Refreshing workspace" ? undefined : () => setExportMode("dual")}
                     onOpenPeek={openPeek}
                     report={report}
                     choose={() => {
@@ -1638,7 +1650,7 @@ function AppShell() {
                           activeView={view}
                           expanded={agentOpen}
                           onToggleExpanded={() => setAgentOpen((open) => !open)}
-                          inputRef={agentInputRef}
+                          inputRef={registerAgentInput}
                           onWorkspaceError={report}
                         />
                       </Suspense>

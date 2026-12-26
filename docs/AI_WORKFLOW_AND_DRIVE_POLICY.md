@@ -12,6 +12,10 @@
 - Preserve separate sanitized evidence of actual JetBrains Air/IDE/Junie/Codex sessions, review decisions, and selected before/after diffs or reproducible aggregate verification reports where allowed. These support the separate workflow story; they are not a substitute for the working log. Screenshots/recordings must be stripped of personal data, license IDs, credentials, provider balances/account identifiers, proprietary GRID records and private prompts before sharing. Public release and award submission require owner approval and source-rights review.
 - Each final handoff must state the log entry ID, changed files, checks actually run, limitations, and publication status. If updating the log is impossible, state the blocker and leave a clearly named checkpoint note; integrate it at the next authorized opportunity.
 
+**PyCharm evidence · 2026-12-26.** See [workflow entries WF-136 through WF-139](../AI_WORKFLOW_LOG.md#wf-136--coach-walkthrough-remediation-in-pycharm) and the [reproducible coach walkthrough](COACH_REHEARSAL.md). PyCharm 2026.3.2 (PY-263.9005.85) was used to edit the practice opener in domain.py. The PyCharm formatter processed reserve_answer.py and test_reserve_answer.py. The journal distinguishes IDE work, Codex changes in the same checkout and shell verification.
+
+**PyCharm follow-up · 2026-12-26.** [WF-140 and WF-141](../AI_WORKFLOW_LOG.md#wf-140--role-display-and-information-density--2026-12-26) record the owner’s request to simplify coaching screens. The shared lane lookup in [RoleMark.tsx](../frontend/src/RoleMark.tsx) was edited and saved in PyCharm. See [the walkthrough](COACH_REHEARSAL.md) for the display preference and local checks. The journal separates IDE use from file edits and checks performed by Codex and shell tools.
+
 ## 2. Google Drive artifact preservation
 
 Project folder: https://drive.google.com/drive/folders/1F1v6h34iSVIAIfFYP3QhzXWoD69vgrsd

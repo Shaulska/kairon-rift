@@ -218,7 +218,7 @@ try {
   await expect(page.getByTestId('lock-confirm-modal')).toBeVisible();
   await page.getByRole('button', { name: 'Confirm & Activate Plan', exact: true }).click();
   await expect(page.getByTestId('manual-map-log-panel')).toBeVisible();
-  await expect(page.getByTestId('manual-map-log-panel')).toContainText('MANUAL_NO_TELEMETRY');
+  await expect(page.getByTestId('manual-map-log-panel')).toContainText('No automated replay telemetry');
   checks.push('Map 1 draft lock -> Z3 modal Confirm & Activate Plan -> Step 3 Quick Map Log (zero fabricated telemetry)');
 
   // Step 2: add STAFF_ONLY (with canary) + PLAYER_VISIBLE task -> Issue & Export Brief -> verify canary isolation across md/html/chat
@@ -264,7 +264,7 @@ try {
   checks.push('Dual Brief canary isolation verified: STAFF_CANARY_PR3 present in Staff and absent across Player md/html/chat');
 
   // Step 3: add manual note -> We Won (1-0) -> Step 4 Review & Carry -> Start Map 2 with Ember Blue & First Pick
-  await page.getByRole('button', { name: '3. Monitor & Replay', exact: true }).click();
+  await page.getByRole('button', { name: '3. Map log & result', exact: true }).click();
   await page.getByLabel('Map note clock').fill('07:45');
   await page.getByLabel('Map note text').fill('Map 1 mid wave timing held cleanly');
   await page.getByRole('button', { name: 'Save note', exact: true }).click();
@@ -293,7 +293,7 @@ try {
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
   await page.getByRole('button', { name: 'Review full plan first', exact: true }).click();
-  await page.getByRole('button', { name: '3. Monitor & Replay', exact: true }).click();
+  await page.getByRole('button', { name: '3. Map log & result', exact: true }).click();
   await page.getByRole('button', { name: 'We Won', exact: true }).click();
   await expect(page.getByTestId('review-result-card')).toContainText('2–0');
   await expect(page.getByTestId('review-result-card')).toContainText('Stage: COMPLETE');
@@ -407,7 +407,19 @@ try {
   await setTheme(page, 'light');
 
   await tabB.getByTestId('dual-brief-modal').getByRole('button', { name: 'Close', exact: true }).click();
+  // Opening an older version during refresh must not race the version check in the modal.
+  let releaseSnapshot;
+  const heldSnapshot = new Promise(resolve => { releaseSnapshot = resolve; });
+  await tabB.route('**/snapshot', async route => {
+    await heldSnapshot;
+    await route.continue();
+  }, {times:1});
   await tabB.getByRole('button', { name: 'Refresh workspace', exact: true }).click();
+  try {
+    await expect(tabB.getByRole('button', { name: 'Open Brief Export', exact: true })).toBeDisabled();
+  } finally {
+    releaseSnapshot();
+  }
   await tabB.getByRole('button', { name: 'Open Brief Export', exact: true }).click();
   await expect(tabB.getByTestId('dual-brief-modal')).toContainText('(v2)');
   await expect(tabB.getByTestId('dual-brief-markdown')).toContainText('Hold flash for river skirmish');

@@ -84,6 +84,10 @@ class RolePoolSummary(Contract):
 
 class OpeningAccess(Contract):
     champion_name: str
+    first_team_pick: NonNegativeInt = 0
+    b1_first: NonNegativeInt = 0
+    b1_open: NonNegativeInt = 0
+    b1_picked: NonNegativeInt = 0
     picked_when_open: NonNegativeInt
     open_maps: NonNegativeInt
     prior_pick: NonNegativeInt
@@ -95,6 +99,7 @@ class OpeningAccess(Contract):
 class DraftRecall(Contract):
     released_at: Timestamp
     earlier_maps: PositiveInt
+    missed_access: dict[str, str] = Field(default_factory=dict)
     frequent_picks: list[str]
     actual_picks: list[str]
 
@@ -253,4 +258,5 @@ class ScoutingProfileResponse(Contract):
     episodes: list[ScoutingEpisodeRef]
     exclusions: ScoutingExclusions
     decision_findings: list[ScoutingFindingCandidate]
+    access_findings: dict[str, ScoutingFindingCandidate] = Field(default_factory=dict)
     limitations: list[str]

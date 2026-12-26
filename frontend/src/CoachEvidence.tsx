@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { RoleMark, roleOrder } from "./RoleMark";
 import {useEffect, useState} from "react";
 import type {ScoutingProfileResponse as Profile, WorkspaceSnapshot as Snapshot} from "../../contracts/generated/http";
 import {api} from "./api";
@@ -40,8 +41,7 @@ export function RoleReserves({state}: { state: Snapshot }) {
   const starters = state.roster?.lineups.find(l => l.game_no === state.series.game_no)?.starter_ids;
   return <section className="dw-panel" aria-label="Open role pools">
     <h2>Role reserves</h2>
-    <p>Available now from each confirmed starter’s list or the five most frequent recorded team picks per role.
-      A short list can signal limited coverage. Unlisted champions may still be playable.</p>
+    <p>Open picks from starter pools or the team’s five most common picks per role. Other picks may be playable.</p>
     <div className="kr-reserves">{state.series.teams.map(team => {
       const profile = profiles[team.team_id];
       const own = team.team_id === state.context.perspective.team_id;
@@ -51,14 +51,14 @@ export function RoleReserves({state}: { state: Snapshot }) {
         <small>{lineup ? "Confirmed five · Coach pools" : profile ?
           `${profile.source_mode === "SYNTHETIC_FIXTURE" ? "Fictional" : "Team history"} · ${profile.eligible_team_maps} maps · through ${profile.matched_patches.at(-1) ?? "unknown"}`
           : profile === undefined ? "Checking archive…" : "No matching team history"}</small>
-        {["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"].map(role => {
+        {roleOrder.map(role => {
           const player = lineup && lineup.players.find(p => starters.includes(p.player_id) && p.role === role);
           const names = player ? player.champion_ids : profile?.role_pools.roles.find(r => r.role === role)?.top_champions.map(c => c.champion_name) ?? [];
           const matches = names.map(n => byName(state, n));
           const open = matches.filter(c => c?.available);
           const unknown = matches.filter(c => !c).length;
           return <div className="kr-reserve-row" key={role}>
-            <b>{role}</b>
+            <RoleMark lane={role} size={22} />
             <strong>{names.length && !unknown ? open.length + "/" + names.length : "—"}</strong>
             <span>{names.length ? matches.map((c, i) => <span key={names[i]}>
               {i > 0 && " · "}{!c ? names[i] + " ?" : c.available ? c.name : <s>{c.name}</s>}
@@ -72,7 +72,8 @@ export function RoleReserves({state}: { state: Snapshot }) {
   </section>;
 }
 
-export function CoachEvidence({state, profile, onCompare, canAttach}: {
+export function CoachEvidence({state, profile, onCompare, canAttach, renderFinding}: {
+  renderFinding: (finding: Profile["decision_findings"][number]) => React.ReactNode;
   canAttach: boolean;
   state: Snapshot; profile: Profile; onCompare?: (champion: string) => void;
 }) {
@@ -96,13 +97,17 @@ export function CoachEvidence({state, profile, onCompare, canAttach}: {
         {game.maps < 10 && " Small sample. Check the individual games."}</p>
       {leaders.map(row => {
         const pick = byName(state, row.champion_name);
+        const finding = profile.access_findings?.[game.game_number + ":" + row.champion_name];
         const access = game.opening_access?.find(a => a.champion_name === row.champion_name);
-        return <div className="kr-leader" key={row.champion_name}>
+        return <div key={row.champion_name}><div className="kr-leader">
           <div><strong>{pick?.name ?? row.champion_name}</strong> · {row.count}/{game.maps} overall
             {access && <b> · {access.open_maps ? access.picked_when_open + "/" + access.open_maps : "—"} when open</b>}</div>
           {pick?.available ? onCompare && <button type="button" className="button button-secondary"
             onClick={() => onCompare(pick.champion_id)}>Test {pick.name} in plan</button>
             : <small>{pick ? "Unavailable on this map" : "Outside this pool"}</small>}
+        </div>
+          {canAttach && finding && <details><summary>Attach {row.champion_name} observation</summary>
+            {renderFinding(finding)}</details>}
         </div>;
       })}
       <div className="kr-actions">
@@ -115,11 +120,24 @@ export function CoachEvidence({state, profile, onCompare, canAttach}: {
         <p>Assumes both teams lose earlier picks. Counts selections anywhere on maps where the champion was open at the
           first team pick.
           Missing drafts and conflicting rules are unknown. Event disablements are unverified.</p>
-        {game.opening_access.map(a => <div className="kr-access" key={a.champion_name}>
-          <strong>{a.champion_name} · {game.top_picks.find(p => p.champion_name === a.champion_name)?.count ?? "—"}/{game.maps} overall</strong><b>{a.open_maps ? a.picked_when_open + "/" + a.open_maps : "—"} when
-          open</b>
-          <span>Spent {a.prior_pick} · Banned {a.banned} · Taken {a.taken} · Unknown {a.unknown}</span>
-        </div>)}
+        <div className="kr-access-list">
+          {game.opening_access.map(a => {
+            const total = game.top_picks.find(p => p.champion_name === a.champion_name)?.count;
+            const second = a.b1_open == null ? null : a.open_maps - a.b1_open;
+            return <details className="kr-access" key={a.champion_name}>
+              <summary>
+                <strong>{a.champion_name}</strong>
+                <span>{total ?? "—"}/{game.maps} overall</span>
+                <b>{a.open_maps ? a.picked_when_open + "/" + a.open_maps : "—"} when open</b>
+                <span>{a.first_team_pick ?? "—"} first team pick{a.first_team_pick === 1 ? "" : "s"}</span>
+                {a.unknown > 0 && <span className="kr-warning">{a.unknown} unknown</span>}
+              </summary>
+              <p>First overall · {a.b1_first ?? "—"}. Picked anywhere when open · with first pick {a.b1_open && a.b1_picked != null ? a.b1_picked + "/" + a.b1_open : "—"},
+                {" "}picking second {second && a.b1_picked != null ? (a.picked_when_open - a.b1_picked) + "/" + second : "—"}.</p>
+              <p>Spent {a.prior_pick} · Banned {a.banned} · Taken {a.taken} · Unknown {a.unknown}</p>
+            </details>;
+          })}
+        </div>
       </details>}
       {recall && <details>
         <summary>Test against the most recent Game {game.game_number}</summary>
@@ -132,6 +150,8 @@ export function CoachEvidence({state, profile, onCompare, canAttach}: {
         {revealed && <p
           role="status">Released {recall.released_at.slice(0, 10)} · {recall.actual_picks.join(" · ")} · {recall.actual_picks.filter(p => recall.frequent_picks.includes(p)).length}/{recall.actual_picks.length} in
           the earlier top five</p>}
+        {revealed && Object.entries(recall.missed_access ?? {}).map(([champion, reason]) =>
+          <p key={champion}>{champion} · {reason}</p>)}
       </details>}
     </> : <p>No complete draft for this game number in the selected sample.</p>}
     {dragon.known_rate != null && peers.known_rate != null && <p>

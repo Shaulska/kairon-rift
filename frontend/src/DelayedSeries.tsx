@@ -63,7 +63,7 @@ export default function DelayedSeries() {
     <a className="observer-skip" href="#series-main">Skip to series</a>
     <header className="review-masthead"><div>
       <Brand />
-      <nav aria-label="Workspaces"><a href="?workspace=retrospective">Historical review</a><ThemeToggle /></nav>
+      <nav aria-label="Workspaces"><a href="?workspace=retrospective">Local historical review</a><a href="?workspace=timed-replay">Try fictional timed replay</a><ThemeToggle /></nav>
     </div></header>
     <main id="series-main" className="review-content">
       <header className="observer-title">

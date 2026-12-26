@@ -133,6 +133,7 @@ export type Fallback = string;
 export type Phase = string;
 export type RevokedAt = string | null;
 export type Role = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type SourceNoteId = string | null;
 export type TaskId = string;
 export type Trigger = string;
 export type UpdatedAt = string;
@@ -409,6 +410,7 @@ export interface RoleTask {
   phase: Phase;
   revoked_at?: RevokedAt;
   role: Role;
+  source_note_id?: SourceNoteId;
   task_id: TaskId;
   trigger: Trigger;
   updated_at: UpdatedAt;

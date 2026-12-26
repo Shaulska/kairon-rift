@@ -18,8 +18,8 @@
 .matchups-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-start;
   gap: var(--ro-space-12);
 }
 
@@ -60,6 +60,7 @@
 
 .matchups-lane-chip {
   display: inline-flex;
+  justify-content: center;
   align-items: center;
   gap: 6px;
   min-height: 36px;

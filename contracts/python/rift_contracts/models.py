@@ -318,6 +318,7 @@ class ActivationRecord(Contract):
 
 
 class RoleTask(Contract):
+    source_note_id: Identifier | None = None
     task_id: Identifier
     role: RoleName
     phase: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$")]

@@ -556,7 +556,9 @@ try {
       await page.getByRole('alert').waitFor();
       checks.push('Disabled retrospective gives a local admission notice');
     }
-    observerStep = "request boundary";
+    // Only counts may enter the regression error. Never log observed game data.
+    observerStep = "request boundary (external=" + externalRequests + ", catalog=" + catalogRequests +
+      ", writes=" + unexpectedWrites + ", script errors=" + scriptErrors.length + ")";
     assert.equal(externalRequests, 0);
     assert.equal(catalogRequests, 0);
     assert.equal(unexpectedWrites, 0);

@@ -624,6 +624,7 @@ export type Fallback1 = string;
 export type Phase = string;
 export type RevokedAt = string | null;
 export type Role2 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type SourceNoteId = string | null;
 export type TaskId = string;
 export type Trigger = string;
 export type UpdatedAt1 = string;
@@ -636,6 +637,7 @@ export type Phase1 = string;
 export type Revoke = boolean;
 export type Role3 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type SchemaVersion11 = '1.0';
+export type SourceNoteId1 = string | null;
 export type TaskId1 = string | null;
 export type Trigger1 = string;
 export type WorkspaceId10 = string;
@@ -1371,17 +1373,6 @@ export type Patches1 = string[];
 export type SeriesCount = number;
 export type TeamId4 = string;
 export type Teams4 = ScoutingTeamSummary[];
-export type AsOf2 = string;
-export type BlindPicks = number;
-export type BlindRateAmongResolved = number | null;
-export type BlindWilson95 = number[] | null;
-export type CensoringBounds = number[] | null;
-export type FlexAmbiguous = number;
-export type ResolvedAtPick = number;
-export type ResponsePicks = number;
-export type TotalDraftPicks = number;
-export type UnclassifiablePicks = number;
-export type UnknownRole = number;
 export type Axis1 =
   'ROLE_POOL_BLIND' | 'OBJECTIVE_TRADEOFF' | 'RIVER_ENTRY_PROXY' | 'SERIES_ADAPTATION';
 export type Caveat = string;
@@ -1393,6 +1384,17 @@ export type SuggestedAssumption = string;
 export type Summary3 = string;
 export type Title2 = string;
 export type Visibility1 = 'OBSERVER_OBJECTIVE' | 'TEAM_VISION_UNKNOWN' | 'PUBLIC_DRAFT';
+export type AsOf2 = string;
+export type BlindPicks = number;
+export type BlindRateAmongResolved = number | null;
+export type BlindWilson95 = number[] | null;
+export type CensoringBounds = number[] | null;
+export type FlexAmbiguous = number;
+export type ResolvedAtPick = number;
+export type ResponsePicks = number;
+export type TotalDraftPicks = number;
+export type UnclassifiablePicks = number;
+export type UnknownRole = number;
 export type DecisionFindings = ScoutingFindingCandidate[];
 export type EffectiveReleaseCutoff = string;
 export type EligibleSeriesCount = number;
@@ -1464,8 +1466,12 @@ export type EvidenceBasis6 = 'OBSERVED_DRAFT';
 export type BanActions = number;
 export type GameNumber1 = number;
 export type Maps = number;
+export type B1First = number;
+export type B1Open = number;
+export type B1Picked = number;
 export type Banned = number;
 export type ChampionName1 = string;
+export type FirstTeamPick = number;
 export type OpenMaps = number;
 export type PickedWhenOpen = number;
 export type PriorPick = number;
@@ -2635,6 +2641,7 @@ export interface RoleTask {
   phase: Phase;
   revoked_at?: RevokedAt;
   role: Role2;
+  source_note_id?: SourceNoteId;
   task_id: TaskId;
   trigger: Trigger;
   updated_at: UpdatedAt1;
@@ -2650,6 +2657,7 @@ export interface RoleTaskRequest {
   revoke?: Revoke;
   role: Role3;
   schema_version: SchemaVersion11;
+  source_note_id?: SourceNoteId1;
   task_id?: TaskId1;
   trigger: Trigger1;
   workspace_id: WorkspaceId10;
@@ -3629,6 +3637,7 @@ export interface ScoutingTeamSummary {
   team_id: TeamId4;
 }
 export interface ScoutingProfileResponse {
+  access_findings?: AccessFindings;
   as_of: AsOf2;
   blind_picks: BlindPickSummary;
   decision_findings: DecisionFindings;
@@ -3653,17 +3662,8 @@ export interface ScoutingProfileResponse {
   team_id: TeamId5;
   team_name: TeamName1;
 }
-export interface BlindPickSummary {
-  blind_picks: BlindPicks;
-  blind_rate_among_resolved: BlindRateAmongResolved;
-  blind_wilson_95: BlindWilson95;
-  censoring_bounds: CensoringBounds;
-  flex_ambiguous: FlexAmbiguous;
-  resolved_at_pick: ResolvedAtPick;
-  response_picks: ResponsePicks;
-  total_draft_picks: TotalDraftPicks;
-  unclassifiable_picks: UnclassifiablePicks;
-  unknown_role: UnknownRole;
+export interface AccessFindings {
+  [k: string]: ScoutingFindingCandidate;
 }
 export interface ScoutingFindingCandidate {
   axis: Axis1;
@@ -3676,6 +3676,18 @@ export interface ScoutingFindingCandidate {
   summary: Summary3;
   title: Title2;
   visibility: Visibility1;
+}
+export interface BlindPickSummary {
+  blind_picks: BlindPicks;
+  blind_rate_among_resolved: BlindRateAmongResolved;
+  blind_wilson_95: BlindWilson95;
+  censoring_bounds: CensoringBounds;
+  flex_ambiguous: FlexAmbiguous;
+  resolved_at_pick: ResolvedAtPick;
+  response_picks: ResponsePicks;
+  total_draft_picks: TotalDraftPicks;
+  unclassifiable_picks: UnclassifiablePicks;
+  unknown_role: UnknownRole;
 }
 export interface ScoutingEpisodeRef {
   archival_status?: ArchivalStatus;
@@ -3777,8 +3789,12 @@ export interface SeriesGameDraftSummary {
   top_picks: TopPicks;
 }
 export interface OpeningAccess1 {
+  b1_first?: B1First;
+  b1_open?: B1Open;
+  b1_picked?: B1Picked;
   banned: Banned;
   champion_name: ChampionName1;
+  first_team_pick?: FirstTeamPick;
   open_maps: OpenMaps;
   picked_when_open: PickedWhenOpen;
   prior_pick: PriorPick;
@@ -3789,7 +3805,11 @@ export interface DraftRecall {
   actual_picks: ActualPicks;
   earlier_maps: EarlierMaps;
   frequent_picks: FrequentPicks;
+  missed_access?: MissedAccess;
   released_at: ReleasedAt1;
+}
+export interface MissedAccess {
+  [k: string]: string;
 }
 export interface SpatialProxySummary {
   caveat: Caveat1;

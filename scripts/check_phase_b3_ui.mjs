@@ -120,11 +120,27 @@ try {
   await expect(forge).not.toContainText('Shrunk');
   await button('Branch B').press('Enter');
   await button('Undo last pick').click();
-  await button('Add to Support · C08').click();
-  await expect(button('Remove C08')).toBeVisible();
-  await button('Branch A').click();
+  // The second lineup must survive switching away before its evidence arrives.
+  await expect(forge).toContainText('4 / 4 profiles');
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  await page.route(endpoint, async route => { await hold; await route.continue(); }, { times: 1 });
+  try {
+    const evaluating = page.waitForRequest(endpoint);
+    await button('Add to Support · C08').click();
+    await evaluating;
+    await expect(button('Remove C08')).toBeVisible();
+    await button('Branch A').click();
+  } finally {
+    release();
+  }
   await expect(button('Remove C05')).toBeVisible();
   await expect(forge).toContainText('Compare with Branch B');
+  const comparison = forge.locator('details').filter({has: page.locator('summary', {hasText:'Compare with Branch B'})});
+  await comparison.locator('summary').first().click();
+  await expect(comparison.locator('.kr-role-pair').last()).toContainText('C08');
+  await expect(comparison).toContainText('5 / 5 profiles');
+  await comparison.locator('summary').first().click();
   await expect(button('Remove C08')).toHaveCount(0);
   await button('Clear').press('Enter');
   await label('Find champion').fill('C12');
@@ -254,6 +270,8 @@ try {
   assert.deepEqual(lineup(assessment.branches[1]), ['C02', 'C08', 'C03', 'C04', 'C05']);
   const submitted = page.getByRole('region', { name: 'Submitted playbook' });
   await expect(submitted).toContainText('Submitted lineup · 5 / 5');
+  await expect(submitted.locator('.handoff-slots .kr-role-mark svg')).toHaveCount(5);
+  await expect(submitted.locator('p .kr-role-mark[data-lane="TOP"]')).toHaveAttribute('title', 'Top');
   await expect(submitted).toContainText('Support · C05');
   await expect(submitted).toContainText('Opponent · Top C06');
   await expect(submitted).toContainText('Replacement · C08 · Staff selected');

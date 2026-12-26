@@ -5,7 +5,7 @@ import ObservedFrame from "./ObservedFrame";
 
 const statusText = { PAUSED: "Paused", PLAYING: "Playing", EOF: "End of file", ERROR: "Playback stopped" };
 
-export default function TimedReplay() {
+export default function TimedReplay({local}: {local:boolean}) {
   const [source, setSource] = useState<StartTimedReplay["source"]>("SYNTHETIC");
   const [view, setView] = useState<TimedReplayView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,7 @@ export default function TimedReplay() {
           <select id="archive-source" value={source} disabled={busy}
             onChange={e => setSource(e.target.value as StartTimedReplay["source"])}>
             <option value="SYNTHETIC">Fictional archive · offline</option>
-            <option value="HISTORICAL">Historical GRID · local archive</option>
+            {local && <option value="HISTORICAL">Historical GRID · local archive</option>}
           </select>
         </div>
         <button disabled={busy} onClick={() => change()}>{view ? "New replay" : "Open replay"}</button>

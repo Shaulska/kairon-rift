@@ -2,21 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState } from "react";
 import type { RosterPlayer } from "../../contracts/generated/http";
-import { KaironIcon, type KaironIconName } from "./components/icons";
+import { RoleMark, roleOrder as ROLES } from "./RoleMark";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge, Button } from "./WorkspaceUi";
 import { MANUAL_SIX_PLAYER_PRESET } from "./ScenarioChooser";
 
 type Role = RosterPlayer["role"];
-const ROLES: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
-
-const ROLE_ICON: Record<Role, KaironIconName> = {
-  TOP: "role-top",
-  JUNGLE: "role-jungle",
-  MIDDLE: "role-mid",
-  BOTTOM: "role-bot",
-  SUPPORT: "role-support",
-};
 
 export function RosterSubPopover({
   state,
@@ -174,6 +165,8 @@ export function RosterSubPopover({
         <>
           <p className="body-muted">
             No series roster is registered yet.
+            {canRegister && state.series.fixture_id === "practice-cloud9-g2" &&
+              " Fictional TOP · Kira starts without Rumble or Jayce. Bram covers both on the bench."}
             {canRegister
               ? " Use the fictional preset or enter your own pools in Team lineup before the first turn."
               : " Register before the first turn of a new series or Game 2 practice."}
@@ -190,8 +183,8 @@ export function RosterSubPopover({
       ) : (
         <>
           <div className="kr-peek-card-head">
-            <Badge tone={roster.status === "POOL_FITS" ? "positive" : "warning"}>
-              {roster.status === "POOL_FITS" ? "Pool fits starting five" : "Pool conflict"}
+            <Badge tone={hasSubChanges ? "neutral" : roster.status === "POOL_FITS" ? "positive" : "warning"}>
+              {hasSubChanges ? "Substitution preview" : roster.status === "POOL_FITS" ? "Pool fits starting five" : "Pool conflict"}
             </Badge>
             <span className="kr-mono-meta">
               {draft.locked
@@ -207,13 +200,13 @@ export function RosterSubPopover({
           {ROLES.map((role) => {
             const rolePlayers = roster.players.filter((p) => p.role === role);
             const activeId = selectedByRole[role];
-            const opts = roster.options_by_player[activeId] ?? [];
+            const goals = state.assessment?.branches.map(b => b.pick_id) ??
+              (series.fixture_id === "practice-cloud9-g2" && mapNo === 2 ? ["Rumble", "Jayce"] : []);
+            const opts = [...(roster.options_by_player[activeId] ?? [])]
+              .sort((a,b) => Number(goals.includes(b)) - Number(goals.includes(a)));
             return (
               <div className="kr-roster-sub-row" key={role}>
-                <span className="kr-roster-role-label">
-                  <KaironIcon name={ROLE_ICON[role]} size={15} />
-                  {role}
-                </span>
+                <RoleMark lane={role} size={22} />
                 <div>
                   <select
                     aria-label={`${role} starter`}
@@ -237,7 +230,7 @@ export function RosterSubPopover({
                     ))}
                   </select>
                   <div className="kr-mono-meta">
-                    {opts.slice(0, 5).join(", ") || "No open picks"}
+                    {opts.join(", ") || "No open picks"}
                   </div>
                 </div>
               </div>
@@ -248,12 +241,9 @@ export function RosterSubPopover({
             <div>
               <p className="section-kicker">BENCH ({benchPlayers.length})</p>
               <p className="kr-mono-wrap">
-                {benchPlayers
-                  .map(
-                    (p) =>
-                      `${p.role} ${playerLabel(p.player_id)} (${(roster.options_by_player[p.player_id] ?? []).length} open)`,
-                  )
-                  .join(" · ")}
+                {benchPlayers.map(p => <span key={p.player_id} className="kr-role-pair">
+                  <RoleMark lane={p.role} /> {playerLabel(p.player_id)} · {(roster.options_by_player[p.player_id] ?? []).length} open
+                </span>)}
               </p>
             </div>
           )}
@@ -275,7 +265,7 @@ export function RosterSubPopover({
 
           {historicalMapEntries.length > 0 && (
             <div className="kr-roster-history">
-              <p className="section-kicker">MAP LINEUP HISTORY (IMMUTABLE PAST MAPS)</p>
+              <p className="section-kicker">Lineup history · Past maps locked</p>
               {historicalMapEntries.map(({ mapNo: entryMapNo, mapRoles }) => (
                 <div
                   key={entryMapNo}
@@ -283,7 +273,9 @@ export function RosterSubPopover({
                   data-testid={`map-lineup-${entryMapNo}`}
                 >
                   <strong>Map {entryMapNo}:</strong>{" "}
-                  {ROLES.map((r) => `${r} ${mapRoles[r] ?? "—"}`).join(" · ")}
+                  {ROLES.map(r => <span className="kr-role-pair" key={r}>
+                    <RoleMark lane={r} size={18} /> {mapRoles[r] ?? "—"}
+                  </span>)}
                 </div>
               ))}
             </div>

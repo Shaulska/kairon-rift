@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { RoleMark } from "./RoleMark";
 import { ChampionPortrait, useCatalogPortraits } from "./Champion";
 import { useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type FormEvent } from "react";
 import type {
@@ -967,7 +968,7 @@ export function Welcome({
                 {rosterRows.map((row, idx) => (
                   <div className="kr-roster-editor-row" key={idx}>
                     {idx < 5 ? (
-                      <strong>{row.role}</strong>
+                      <strong><RoleMark lane={row.role} /></strong>
                     ) : (
                       <select
                         aria-label={`Substitute ${idx - 4} role`}

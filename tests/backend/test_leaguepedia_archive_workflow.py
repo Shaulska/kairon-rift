@@ -76,6 +76,19 @@ def test_leaguepedia_finding_attaches_to_manual_series_plan(postgres, tmp_path, 
         assert attached["SERIES_ADAPTATION"]["source_mode"] == "LEAGUEPEDIA_ARCHIVE"
         assert "LaterChamp in 0/12 Game 1 maps" in attached["SERIES_ADAPTATION"]["summary"]
         assert state["context"]["plan_id"] is None
+        scoped = client.get("/v1/scouting/profile", params={
+            "team_id": "team-alpha", "as_of": as_of, "patch": "26.24",
+        }).json()
+        candidate = scoped["access_findings"]["2:LaterChamp"]
+        exact = _finding({**scoped, "decision_findings": [candidate]}, candidate["axis"])
+        assert "26.24" in exact["summary"] and "12/12 overall" in exact["summary"]
+        for change in ({"denominator": 13}, {"summary": "Unsupported sample."}):
+            bad = client.post(path, json=command(state, operation="ATTACH_SCOUTING", scouting_finding={**exact, **change}))
+            assert bad.status_code == 422 and bad.json()["error"]["code"] == "SCOUTING_SCOPE"
+        saved = client.post(path, json=command(state, operation="ATTACH_SCOUTING", scouting_finding=exact))
+        assert saved.status_code == 200, saved.text
+        state = saved.json()
+        assert state["attached_scouting_findings"][-1]["summary"] == exact["summary"]
 
         answer = client.post(
             f"/v1/workspaces/{state['workspace_id']}/agent/ask",

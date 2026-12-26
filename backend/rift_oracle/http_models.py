@@ -188,6 +188,7 @@ class MapNoteRequest(WorkspaceCommand):
 
 
 class RoleTaskRequest(WorkspaceCommand):
+    source_note_id: Identifier | None = None
     task_id: Identifier | None = None
     role: RoleName
     phase: TaskPhaseText

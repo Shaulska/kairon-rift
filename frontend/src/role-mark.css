@@ -1,0 +1,132 @@
+/* Role symbols use the v1.1 vectors. Keep the lane name in accessible text. */
+.kr-role-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex: none;
+  vertical-align: middle;
+  max-inline-size: 100%;
+  color: inherit;
+}
+.kr-role-name {
+  font: 650 12px/1.35 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.app-shell[data-role-names="off"] .kr-role-mark .kr-role-name {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.kr-role-preference {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--ink-secondary);
+  font: 550 13px/1.4 var(--font-ui);
+  cursor: pointer;
+}
+.kr-role-preference input {
+  appearance: none;
+  inline-size: 28px;
+  block-size: 16px;
+  border: 1px solid var(--ink-secondary);
+  background: var(--z0-inset);
+  border-radius: 12px;
+  padding: 2px;
+  margin: 0;
+  cursor: pointer;
+}
+.kr-role-preference input::before {
+  display: block;
+  content: "";
+  background: var(--ink-secondary);
+  border-radius: 50%;
+  inline-size: 10px;
+  block-size: 10px;
+}
+.kr-role-preference input:checked { background:var(--ro-interactive); border-color:var(--ro-interactive); }
+.kr-role-preference input:checked::before { margin-inline-start:auto; background:var(--ro-on-interactive); }
+.kr-role-preference input:focus-visible { outline:2px solid var(--ro-interactive); outline-offset:3px; }
+@media (forced-colors: active) {
+  .kr-role-preference input { appearance:auto; }
+  .kr-role-preference input::before { display:none; }
+}
+.kr-role-pair, .kr-starter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.kr-role-pair { margin-inline-end: 12px; }
+.kr-lineup-picks { display:flex; flex-wrap:wrap; row-gap:8px; }
+.kr-lineup-decision summary { cursor:pointer; font-size:13px; }
+.app-shell[data-role-names="off"] .kr-roster-sub-row { grid-template-columns: 26px minmax(0,1fr); }
+.app-shell[data-role-names="off"] .kr-reserve-row { grid-template-columns: 26px 42px minmax(0,1fr); }
+.app-shell[data-role-names="off"] .scouting-role-row { grid-template-columns: 26px minmax(0,1fr); align-items:start; }
+.app-shell[data-role-names="on"] .kr-reserve-row { grid-template-columns: 82px 40px minmax(0,1fr); }
+.app-shell .kr-roster-sub-row > div { min-width:0; }
+.app-shell .kr-roster-sub-row select { max-width:100%; }
+.kr-next-pool thead small { display:block; font-size:12px; font-weight:500; color:var(--ink-secondary); }
+.kr-next-pool tbody :is(th,td) { vertical-align:middle; }
+.kr-next-pool tbody td + td, .kr-next-pool thead th:nth-child(3) { border-inline-start:1px solid var(--ro-border); }
+.kr-next-pool td b { font-variant-numeric:tabular-nums; margin-inline-end:4px; }
+.kr-next-pool td b.kr-pool-tight { color:var(--ink-primary); background:var(--semantic-amber-soft); padding:1px 4px; border-radius:4px; }
+.kr-pool-key, .kr-pool-key > span { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+.kr-pool-key { justify-content:space-between; color:var(--ink-secondary); }
+.kr-next-pool { container-type:inline-size; position:relative; }
+.kr-next-pool td { position:relative; }
+.kr-next-pool td .sr-only { inset:0 auto auto 0; }
+@container (max-width: 410px) {
+  .kr-next-pool .kr-starter { font-size:12px; gap:3px; flex-direction:column; align-items:start; }
+  .kr-next-pool .kr-starter .kr-role-name { font-size:11px; }
+}
+.app-shell .forge-role-chip, .app-shell .matchups-lane-chip {
+  min-width: 36px;
+  min-height: 36px;
+}
+@media (any-pointer: coarse) {
+  .app-shell .forge-role-chip, .app-shell .matchups-lane-chip, .kr-role-preference {
+    min-height: 48px;
+    min-width: 48px;
+  }
+}
+@media (forced-colors: active) {
+  .app-shell :is(.matchups-lane-chip,.forge-role-chip)[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+}
+
+.app-shell .kr-sim-slot .kr-role-mark,
+.app-shell .kr-sim-slot .kr-role-name { margin-inline-start:0; }
+.app-shell[data-role-names="off"] .kr-sim-slot small:has(.kr-role-mark) { width:24px; }
+.app-shell[data-role-names="on"] .kr-sim-slot small { width:90px; }
+.app-shell .matchups-provenance details, .app-shell .forge-source details { min-width:0; overflow-wrap:anywhere; }
+.app-shell .matchups-provenance summary, .app-shell .forge-source summary { cursor:pointer; font-weight:600; }
+.app-shell :is(.forge-role-chip,.matchups-lane-chip):focus-visible {
+  outline: 2px solid var(--ro-interactive);
+  outline-offset: 2px;
+}
+.app-shell[data-role-names="off"] .matchups-lane-chip { padding: 6px 9px; }
+
+.kr-compare-heading { display:flex; align-items:center; gap:8px; justify-content:space-between; flex-wrap:wrap; }
+.kr-comparison .assessment-objective { font-size:17px; line-height:1.4; }
+.kr-compare-heading .kr-path-actions { flex:0 1 auto; }
+.kr-next-pool .kr-pool-shared th { color:var(--ink-secondary); font-weight:550; }
+.app-shell .kr-next-pool table .kr-pool-shared th { font-size:12px; padding-block:4px; }
+.app-shell .sa-form { position:relative; }
+.main-shell:has(.kr-series-header) .kr-global-bar .breadcrumb > span:not(:first-child) { display:none; }
+.kr-roster-popover > .button { position:sticky; bottom:0; z-index:1; }
+.kr-roster-popover .kr-roster-sub-row { padding-block: 4px; }
+@media (min-width: 1024px) and (max-height: 800px) {
+  .app-shell .kr-roster-popover { max-height: min(82dvh, calc(100dvh - 125px)); gap: 7px; }
+}

@@ -253,6 +253,7 @@ class Store:
                     raise DomainError("NOT_FOUND", "Workspace was deleted and cannot be replayed.", 404)
                 return previous
             workspace_id = "ws-" + uuid4().hex
+            opener = None
             if body.get("origin") == "MANUAL":
                 state = new_manual_state(
                     workspace_id,
@@ -262,7 +263,7 @@ class Store:
                 )
                 if body.get("fixture_id") == "practice-cloud9-g2":
                     require_operation(principal, "draft.lock")
-                    seed_cloud9_practice(state, principal.actor_id)
+                    opener = seed_cloud9_practice(state, principal.actor_id)
             else:
                 state = new_state(workspace_id, body.get("fixture_id", DEFAULT_FIXTURE))
             response = snapshot(state)
@@ -270,6 +271,13 @@ class Store:
                 "INSERT INTO rift_workspaces(workspace_id,state,owner_team_id) VALUES (%s,%s,%s)",
                 (workspace_id, Jsonb(state), owner_team_id),
             )
+            if opener is not None:
+                self._save_context(connection, workspace_id, opener)
+                connection.execute(
+                    "INSERT INTO rift_decision_ledger(workspace_id,operation,request_hash,snapshot,actor_id,actor_role) "
+                    "VALUES (%s,%s,%s,%s,%s,%s)",
+                    (workspace_id, "practice.opener", request_hash, Jsonb(opener), principal.actor_id, principal.role),
+                )
             self._save_context(connection, workspace_id, response)
             self._save_command(
                 connection,
@@ -305,7 +313,7 @@ class Store:
             if principal.auth_mode != "LOCAL_LOOPBACK":
                 self._authorize_workspace_row(connection, workspace_id, principal)
             row = connection.execute(
-                "SELECT snapshot FROM rift_decision_ledger WHERE workspace_id=%s AND operation='map.review' "
+                "SELECT snapshot FROM rift_decision_ledger WHERE workspace_id=%s AND operation IN ('map.review', 'map.result', 'practice.opener') "
                 "AND snapshot->'review'->>'map_id'=%s ORDER BY sequence LIMIT 1",
                 (workspace_id, map_id),
             ).fetchone()

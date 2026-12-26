@@ -110,7 +110,7 @@ function StaticReview() {
         <h1>Draft &amp; map review</h1>
       </header>
       {error && <div role="alert" className="observer-error">
-        <p>{error}</p>
+        <p>{error}</p><a href="?workspace=timed-replay">Try fictional timed replay</a>
         {view && <>
           <p>Showing the last confirmed cutoff.</p>
           <button disabled={busy} onClick={() => {
@@ -157,20 +157,20 @@ function StaticReview() {
   </>;
 }
 
-export default function Retrospective({ timed = false }: { timed?: boolean }) {
+export default function Retrospective({ timed = false, local }: { timed?: boolean; local:boolean }) {
   return <div className="review-observer">
     <a className="observer-skip" href="#observer-main">Skip to review</a>
     <header className="review-masthead"><div>
       <Brand />
       <nav aria-label="Workspaces">
-        <a href="./">Synthetic workspace</a>
-        <a href="?workspace=delayed-analysis">Delayed series</a>
-        {timed ? <a href="?workspace=retrospective">Checkpoint review</a> : <a href="?workspace=timed-replay">Timed replay</a>}
+        <a href="./">Match Series</a>
+        {local && <a href="?workspace=delayed-analysis">Delayed series</a>}
+        {timed ? local && <a href="?workspace=retrospective">Checkpoint review</a> : <a href="?workspace=timed-replay">Timed replay</a>}
         <ThemeToggle />
       </nav>
     </div></header>
     <main id="observer-main" className="review-content">
-      {timed ? <TimedReplay /> : <StaticReview />}
+      {timed ? <TimedReplay local={local} /> : <StaticReview />}
       <LegalNotice />
     </main>
   </div>;

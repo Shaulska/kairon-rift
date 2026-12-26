@@ -36,7 +36,7 @@ export function WorkspaceTopbar({
   onExport,
   onOpenPalette,
   onTogglePeek,
-  onToggleAgent,
+  onOpenAgent,
   onChangeDensity,
   syncUrl,
 }: {
@@ -59,7 +59,7 @@ export function WorkspaceTopbar({
   onExport?: () => void;
   onOpenPalette: () => void;
   onTogglePeek: (tab: PeekTab) => void;
-  onToggleAgent?: () => void;
+  onOpenAgent?: () => void;
   onChangeDensity: (next: DensityMode) => void;
   syncUrl: (workspaceId: string) => void;
 }) {
@@ -152,16 +152,24 @@ export function WorkspaceTopbar({
   }
 
   const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
+  const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 600px)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 600px)");
+    const change = () => setPhone(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
   const isManual = state?.series.origin === "MANUAL";
   const poolTotal = state?.draft.pool.length ?? 0;
   const poolOpen = state?.draft.pool.filter((c) => c.available).length ?? 0;
   const poolExcluded = poolTotal - poolOpen;
-  const showAgentToggle = Boolean(
+  const showAgentEntry = Boolean(
     state &&
       !needsSignIn &&
-      onToggleAgent &&
+      onOpenAgent &&
       view !== "research" &&
       view !== "meta" &&
+      view !== "matchups" &&
       view !== "playbook" &&
       view !== "forge" &&
       view !== "signals",
@@ -236,13 +244,14 @@ export function WorkspaceTopbar({
               </button>
             </div>
 
-            {showAgentToggle && (
+            {showAgentEntry && (
               <button
                 type="button"
                 className={`kr-bar-pill ${agentOpen ? "is-active" : ""}`}
                 disabled={stale}
-                aria-pressed={agentOpen}
-                onClick={onToggleAgent}
+                aria-expanded={agentOpen}
+                aria-controls="strategic-agent-panel"
+                onClick={onOpenAgent}
               >
                 <Icon name="plan" size={14} />
                 <span>Ask Kairon</span>
@@ -252,14 +261,25 @@ export function WorkspaceTopbar({
             <button
               type="button"
               className={`kr-bar-pill ${peekTab === "evidence" ? "is-active" : ""}`}
+              aria-label="Evidence"
+              title="Evidence"
               aria-controls="workspace-evidence"
               aria-expanded={peekTab === "evidence"}
               onClick={() => onTogglePeek("evidence")}
             >
-              <Icon name="info" size={14} />
-              <span>Evidence</span>
+              <Icon name="info" size={18} />
             </button>
 
+            <details open={!phone} className="kr-secondary-tools" onKeyDown={e => {
+              if (e.key === "Escape") {
+                if (phone) e.currentTarget.open = false;
+                e.currentTarget.querySelector("summary")?.focus();
+              }
+            }} onBlur={e => {
+              if (phone && !e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.open = false;
+            }}>
+              <summary className="kr-bar-pill">Share</summary>
+              <div onClick={e => { const details = e.currentTarget.closest("details"); if (phone && details) details.open = false; }}>
             <button
               className="kr-bar-pill export-trigger"
               type="button"
@@ -268,7 +288,7 @@ export function WorkspaceTopbar({
               aria-label="Export brief"
               title="Export brief"
             >
-              <Icon name="external" size={14} />
+              <Icon name="external" size={17} />
               <span className="kr-hide-compact">Export brief</span>
             </button>
 
@@ -279,9 +299,11 @@ export function WorkspaceTopbar({
               aria-label="Copy workspace link"
               title="Copy workspace link"
             >
-              <Icon name="branch" size={14} />
+              <Icon name="copy" size={17} />
               <span className="kr-hide-compact">Copy link</span>
             </button>
+              </div>
+            </details>
             {copyFeedback && (
               <span className="copy-feedback" role="status" aria-live="polite">
                 {copyFeedback}

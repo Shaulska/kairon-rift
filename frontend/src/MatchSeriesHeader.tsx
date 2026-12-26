@@ -74,10 +74,13 @@ export function MatchSeriesHeader({
               <span
                 key={mapNo}
                 role="listitem"
+                aria-label={"Map " + mapNo + " · " + statusText}
+                title={"Map " + mapNo + " · " + statusText}
                 className={`kr-map-pill ${completed ? "is-done" : current ? "is-current" : "is-upcoming"}`}
               >
-                <strong>Map {mapNo}</strong>
-                <span>{statusText}</span>
+                <strong>G{mapNo}</strong>
+                {completed ? <span>✓ {nameFor(completed.winner_team_id)}</span>
+                  : current ? <span>Current</span> : null}
               </span>
             );
           })}
@@ -110,18 +113,20 @@ export function MatchSeriesHeader({
         {SERIES_STEP_META.map((item) => {
           const active = view === item.view;
           const done = isStepComplete(item.view);
+          const label = item.view === "replay" && state.series.origin === "MANUAL" ? "3. Map log & result" : item.label;
           return (
             <button
               key={item.view}
               type="button"
               className={`kr-step-btn ${active ? "is-active" : ""} ${done ? "is-done" : ""}`}
+              aria-label={label}
               aria-current={active ? "step" : undefined}
               onClick={() => onSelectStep(item.view)}
             >
               <span className="kr-step-dot" aria-hidden="true">
                 {done ? "✓" : item.step}
               </span>
-              <span>{item.label}</span>
+              <span>{label.replace(/^\d+\. /, "")}</span>
             </button>
           );
         })}

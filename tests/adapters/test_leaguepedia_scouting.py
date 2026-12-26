@@ -64,6 +64,7 @@ def test_first_pick_access_partitions_previously_spent_banned_taken_and_unknown(
     _draft_exercise("home", selected, rows, [game])
     assert game["opening_access"] == [dict(
         champion_name="Rumble", open_maps=1, picked_when_open=1, prior_pick=1, banned=1, taken=1, unknown=2,
+        first_team_pick=1, b1_first=0, b1_open=0, b1_picked=0,
     )]
     assert "recall" not in game  # Same-release drafts are not earlier training examples.
 
@@ -113,6 +114,9 @@ def test_leaguepedia_rows_build_game_numbered_archive_and_plan_finding(tmp_path)
     second = adaptation["games"][1]
     assert second["recall"]["earlier_maps"] == 11
     assert "LaterChamp" in second["recall"]["actual_picks"]
+    exact = profile["access_findings"]["2:LaterChamp"]
+    assert "12/12 overall" in exact["summary"] and "team pick · 12/12" in exact["summary"]
+    assert exact["denominator"] == 12 and exact["finding_id"].startswith("scout:v2:")
     assert second["opening_access"][0]["open_maps"] == 12
     assert second["opening_access"][0]["picked_when_open"] == 12
     assert all(game["recall"] is None for game in before_first_receipt["series_adaptation"]["games"])

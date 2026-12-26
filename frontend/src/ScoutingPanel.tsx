@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { RoleMark } from "./RoleMark";
 import { useWorkspaceShell } from "./WorkspaceShellContext";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type {
@@ -120,18 +121,18 @@ function FindingAttachCard({
   disabled: boolean;
   onAttach: (finding: AttachedScoutingFinding) => void;
 }) {
-  const [effect, setEffect] = useState<DecisionEffect>(attached?.decision_effect ?? "CHALLENGES");
+  const [effect, setEffect] = useState<DecisionEffect | "">(attached?.decision_effect ?? "");
   const [assumption, setAssumption] = useState<string>(attached?.target_assumption ?? finding.suggested_assumption);
 
   useEffect(() => {
-    setEffect(attached?.decision_effect ?? "CHALLENGES");
+    setEffect(attached?.decision_effect ?? "");
     setAssumption(attached?.target_assumption ?? finding.suggested_assumption);
   }, [attached?.decision_effect, attached?.target_assumption, finding.finding_id, finding.suggested_assumption]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleaned = assumption.trim();
-    if (disabled || !canAttach || !cleaned) return;
+    if (disabled || !canAttach || !effect || !cleaned) return;
     onAttach({
       finding_id: finding.finding_id,
       team_id: profile.team_id,
@@ -151,7 +152,7 @@ function FindingAttachCard({
   }
 
   return (
-    <article className="scouting-finding" aria-label={finding.title}>
+    <article id={"finding-" + finding.finding_id} className="scouting-finding" aria-label={finding.title}>
       <div className="scouting-card-head">
         <h3>{finding.title}</h3>
         <div className="scouting-badges">
@@ -181,6 +182,7 @@ function FindingAttachCard({
             disabled={disabled || !canAttach}
             onChange={(event) => setEffect(event.target.value as DecisionEffect)}
           >
+            <option value="" disabled>Choose an effect</option>
             <option value="CONFIRMS">Confirms assumption</option>
             <option value="CHALLENGES">Challenges assumption</option>
             <option value="REOPENS">Reopens assumption</option>
@@ -201,7 +203,7 @@ function FindingAttachCard({
         <button
           type="submit"
           className="button button-secondary"
-          disabled={disabled || !canAttach || !assumption.trim()}
+          disabled={disabled || !canAttach || !effect || !assumption.trim()}
         >
           {attached ? "Update plan assumption" : "Attach to plan assumption"}
         </button>
@@ -558,7 +560,9 @@ export function ScoutingPanel({
       <div className="scouting-header">
         <div>
           <p className="section-kicker">
-            Opponent history · {teamsData.embargo_hours}h release delay
+            G{state.series.game_no} · {state.series.teams.find(t => t.team_id === ourTeamId)?.name} ·
+            {" "}{!state.draft.selection?.blue_team_id ? "Side pending" : state.draft.selection.blue_team_id === ourTeamId ? "Blue" : "Red"} ·
+            {" "}Patch {state.context.patch_id} · {teamId === ourTeamId ? "Self-scout" : teamId === opponentTeamId ? "Opponent history" : "Comparison"} · {teamsData.embargo_hours}h release delay
           </p>
           <h2>Opponent preparation profile</h2>
           <p className="body-muted">
@@ -711,6 +715,9 @@ export function ScoutingPanel({
             </div>
           )}
           {activeTab === "overview" && <CoachEvidence state={state} profile={profile} canAttach={canAttach}
+            renderFinding={finding => <FindingAttachCard key={finding.finding_id} finding={finding} profile={profile}
+              attached={attachedFindings.find(item => item.finding_id === finding.finding_id)}
+              canAttach={canAttach} disabled={disabled} onAttach={onAttach}/>}
             key={[profile.team_id,profile.as_of,patch,fromPatch,state.series.game_no].join(":")}
             onCompare={!comparisonOnly && !disabled && profile.team_id === teamId && profile.as_of === effectiveAsOf ? onCompare : undefined} />}
           <details className="planning-details" open={!coaching}>
@@ -828,7 +835,7 @@ export function ScoutingPanel({
                   <ul className="scouting-cohort-list">
                     {profile.role_pools.roles.map((r) => (
                       <li key={r.role}>
-                        <span className="scouting-role-tag">{r.role}</span>{" "}
+                        <span className="scouting-role-tag"><RoleMark lane={r.role} /></span>{" "}
                         {r.top_champions.length > 0
                           ? r.top_champions
                               .slice(0, 2)
@@ -906,7 +913,7 @@ export function ScoutingPanel({
                 <ul className="scouting-roles">
                   {profile.role_pools.roles.map((entry) => (
                     <li key={entry.role} className="scouting-role-row">
-                      <span className="scouting-role-tag">{entry.role}</span>
+                      <span className="scouting-role-tag"><RoleMark lane={entry.role} /></span>
                       <span>
                         {entry.top_champions.length > 0
                           ? entry.top_champions

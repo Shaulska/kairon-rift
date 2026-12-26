@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 export type IconName =
   | "sun"
   | "moon"
+  | "copy"
   | "grid"
   | "draft"
   | "plan"
@@ -29,6 +30,7 @@ export type IconName =
 const paths: Record<IconName, string> = {
   sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2",
   moon: "M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z",
+  copy: "M9 8h10a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H10a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   draft: "M5 3h10l4 4v14H5z M15 3v5h4 M8 12h8 M8 16h5",
   plan: "M4 5h8 M4 12h12 M4 19h16 M16 3l4 2-4 2 M20 10v4 M20 17v4",

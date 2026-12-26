@@ -1,3 +1,4 @@
+import { RoleMark, roleOrder as roles } from "./RoleMark";
 import { useState } from "react";
 import type { RosterPlayer, WorkspaceSnapshot } from "../../contracts/generated/http";
 import { MANUAL_SIX_PLAYER_PRESET } from "./ScenarioChooser";
@@ -5,8 +6,7 @@ import { Badge, Button } from "./WorkspaceUi";
 import "./series-roster.css";
 
 type Role = RosterPlayer["role"];
-const roles: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
-type Row = { role: Role; alias: string; pool: string };
+type Row = { role: Role; alias: string; pool: string; display?: string };
 type Save = (body: Record<string, unknown>) => void;
 
 function Register({ state, disabled, save }: { state: WorkspaceSnapshot; disabled: boolean; save: Save }) {
@@ -21,6 +21,7 @@ function Register({ state, disabled, save }: { state: WorkspaceSnapshot; disable
   const players = rows.map(row => ({
     role: row.role,
     player_id: row.alias.trim(),
+    display_name: row.display,
     champion_ids: parsePool(row.pool),
   }));
   const known = new Set(state.draft.pool.map(c => c.champion_id));
@@ -30,10 +31,10 @@ function Register({ state, disabled, save }: { state: WorkspaceSnapshot; disable
     new Set(p.champion_ids).size !== p.champion_ids.length);
   const incomplete = players.some(p => !p.player_id || !p.champion_ids.length);
   const update = (index: number, changes: Partial<Row>) =>
-    setRows(rows.map((row, i) => i === index ? { ...row, ...changes } : row));
+    setRows(rows.map((row, i) => i === index ? { ...row, ...changes, display: changes.alias === undefined ? row.display : undefined } : row));
   function example() {
     if (!state.synthetic) {
-      setRows(MANUAL_SIX_PLAYER_PRESET.map(p => ({role:p.role, alias:p.player_id, pool:p.champions})));
+      setRows(MANUAL_SIX_PLAYER_PRESET.map(p => ({role:p.role, alias:p.player_id, display:p.display_name, pool:p.champions})));
       return;
     }
     const pools = ["C07, C13", "C10, C16, C26", "C11, C21, C31", "C18, C28, C38", "C19, C29, C39"];
@@ -53,7 +54,7 @@ function Register({ state, disabled, save }: { state: WorkspaceSnapshot; disable
       {rows.map((row, i) => {
         const title = i < 5 ? row.role : "Reserve " + (i - 4);
         return <div className="kr-roster-row" key={i}>
-          {i < 5 ? <strong>{row.role}</strong> :
+          {i < 5 ? <strong><RoleMark lane={row.role} /></strong> :
             <label>{title}<select value={row.role} onChange={e => update(i, { role: e.target.value as Role })}>
               {roles.map(role => <option key={role}>{role}</option>)}
             </select></label>}
@@ -120,12 +121,12 @@ export function SeriesRosterPanel({ state, disabled, canConfirm, save }: {
           const available = roster.options_by_player[alias] ?? [];
           const former = players.find(p => previous?.starter_ids.includes(p.player_id))?.player_id;
           return <div key={role}>
-            {editable ? <label>{role}<select disabled={disabled} value={alias}
+            {editable ? <label><RoleMark lane={role} /><select aria-label={role} disabled={disabled} value={alias}
               onChange={e => setSelection(selection.map((id, j) => i === j ? e.target.value : id))}>
               {players.map(p => <option key={p.player_id} value={p.player_id}>
                 {p.player_id} · {roster.options_by_player[p.player_id].length} left
               </option>)}
-            </select></label> : <strong>{role} · {current ? alias : "Not confirmed"}</strong>}
+            </select></label> : <strong><RoleMark lane={role} /> {current ? alias : "Not confirmed"}</strong>}
             {former && alias !== former && (editable || current) && <p>{former} → {alias}</p>}
             {(editable || current) && <p>{available.join(", ") || "No remaining pick"}</p>}
           </div>;

@@ -9,9 +9,9 @@ import type {
 } from "../../contracts/generated/http";
 import { ApiError, kbApi } from "./api";
 import { ChampionPortrait } from "./Champion";
-import { KaironIcon, type KaironIconName } from "./components/icons";
+import { RoleMark, lanes, roleOrder } from "./RoleMark";
 import { type ForgeHandoffSlot, type ForgeRole, useWorkspaceShell } from "./WorkspaceShellContext";
-import { Button } from "./WorkspaceUi";
+import { Button, words } from "./WorkspaceUi";
 import "./matchups.css";
 
 type MatchupMode = KbMatchupsResponse["mode"];
@@ -19,17 +19,10 @@ type MatchupLane = KbMatchupsResponse["lane"];
 
 const LEAGUES: LeagueCohort[] = ["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"];
 
-const LANES_1V1: Array<{ id: MatchupLane; label: string; icon: KaironIconName }> = [
-  { id: "TOP", label: "Top", icon: "role-top" },
-  { id: "JUNGLE", label: "Jungle", icon: "role-jungle" },
-  { id: "MIDDLE", label: "Middle", icon: "role-mid" },
-  { id: "BOTTOM", label: "Bottom", icon: "role-bot" },
-  { id: "SUPPORT", label: "Support", icon: "role-support" },
-];
-
-const LANES_2V2: Array<{ id: MatchupLane; label: string; icon: KaironIconName }> = [
-  { id: "BOT_2V2", label: "Bot + Sup (2v2)", icon: "role-bot" },
-  { id: "MID_JGL_2V2", label: "Mid + Jgl (2v2)", icon: "role-mid" },
+const LANES_1V1 = roleOrder.map(id => ({ id, label: lanes[id].name }));
+const LANES_2V2: Array<{ id: MatchupLane; label: string }> = [
+  { id: "BOT_2V2", label: "Bot + Sup (2v2)" },
+  { id: "MID_JGL_2V2", label: "Mid + Jgl (2v2)" },
 ];
 
 function pct(value: number | null | undefined): string {
@@ -185,14 +178,6 @@ export function MatchupsPanel({
     <section className="matchups-panel" aria-label="Matchups 1v1 and 2v2 explorer">
       <section className="panel matchups-controls-card">
         <div className="matchups-header">
-          <div>
-            <p className="section-kicker">TIER-1 PRO KNOWLEDGE BASE · DESCRIPTIVE LANE &amp; DUO MATCHUPS</p>
-            <h2>Matchups 1v1 &amp; 2v2</h2>
-            <p className="matchups-muted">
-              Inspect direct Tier-1 pro lane and 2v2 duo pairings with Empirical Bayes shrinkage, Wilson 95% CI, and
-              sample matches. Stage win rates stay strictly isolated from Pro SoloQ items and runes.
-            </p>
-          </div>
           <div className="matchups-mode-toggle" role="group" aria-label="Matchup mode">
             <button
               type="button"
@@ -211,9 +196,8 @@ export function MatchupsPanel({
               2v2 Duo
             </button>
           </div>
-        </div>
 
-        <div className="matchups-lane-chips" role="group" aria-label="Lane selector">
+          <div className="matchups-lane-chips" role="group" aria-label="Lane selector">
           {laneOptions.map((opt) => {
             const active = lane === opt.id;
             return (
@@ -221,14 +205,16 @@ export function MatchupsPanel({
                 key={opt.id}
                 type="button"
                 className={`matchups-lane-chip ${active ? "is-active" : ""}`}
+                title={opt.label}
+                aria-label={opt.label}
                 aria-pressed={active}
                 onClick={() => setLane(opt.id)}
               >
-                <KaironIcon name={opt.icon} size={15} />
-                <span>{opt.label}</span>
+                {rolesForLane(opt.id).map(role => <RoleMark key={role} lane={role} />)}
               </button>
             );
           })}
+          </div>
         </div>
 
         <datalist id="matchup-catalog">
@@ -290,18 +276,19 @@ export function MatchupsPanel({
         {data && (
           <div className="matchups-provenance" role="status">
             <div className="matchups-badge-row">
-              <span className="matchups-badge matchups-badge-stage">{data.source_cohort}</span>
-              <span className="matchups-badge matchups-badge-policy">{data.cohort_exclusion_policy}</span>
-              <span className="matchups-badge matchups-badge-neutral">{data.evidence_basis}</span>
+              <strong>Tier 1 · {data.total_matches} stage matches</strong>
+              <span>Patch {data.horizon.effective_from_patch ?? "All"} – {data.horizon.to_patch ?? "latest"}</span>
               {data.synthetic && <span className="matchups-badge matchups-badge-warn">Synthetic fixture</span>}
               {!data.configured && <span className="matchups-badge matchups-badge-warn">KB not configured</span>}
+              {data.horizon.warnings.map(w => <span key={w}>{words(w)}</span>)}
             </div>
-            <div className="matchups-mono-line">
-              Matches in window: <strong>{data.total_matches}</strong> · Horizon:{" "}
-              {data.horizon.effective_from_patch ?? "All"} – {data.horizon.to_patch ?? "latest"} ·{" "}
-              {data.horizon.active_era_matches} active-era / {data.horizon.pre_reset_matches} pre-reset
-              {data.horizon.warnings.length > 0 && ` · ${data.horizon.warnings.join(" · ")}`}
-            </div>
+            <details>
+              <summary>Source and calculation</summary>
+              <p>Stage results use Empirical Bayes smoothing and Wilson 95% intervals. SoloQ items and runes are separate.</p>
+              <p>{data.horizon.active_era_matches} active-era · {data.horizon.pre_reset_matches} pre-reset
+                {data.horizon.warnings.length > 0 && " · " + data.horizon.warnings.join(" · ")}</p>
+              <p className="matchups-mono-line">{data.source_cohort} · {data.cohort_exclusion_policy} · {data.evidence_basis}</p>
+            </details>
           </div>
         )}
       </section>
@@ -347,17 +334,16 @@ export function MatchupsPanel({
               </p>
             </div>
           ) : (
-            <div className="matchups-table-scroll">
+            <div className="matchups-table-scroll" tabIndex={0} role="region" aria-label="Matchup results · scroll for more columns">
               <table className="matchups-table">
                 <caption>Map results for the first champion or duo shown. Lane gold is separate and only shown when recorded.</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Matchup ({data.mode === "1v1" ? data.lane : data.lane.replace("_", " ")})</th>
-                    <th scope="col">Source</th>
+                    <th scope="col">Matchup {rolesForLane(data.lane).map(role => <RoleMark lane={role} key={role} />)}</th>
                     <th scope="col">Map wins / games</th>
                     <th scope="col">Smoothed map win rate</th>
                     <th scope="col">Wilson 95% CI</th>
-                    <th scope="col">Support</th>
+                    <th scope="col">Sample</th>
                     <th scope="col">@15m Gold Δ</th>
                     <th scope="col">Actions</th>
                   </tr>
@@ -406,12 +392,6 @@ export function MatchupsPanel({
                               </div>
                             </div>
                           </td>
-                          <td>
-                            <div className="matchups-badge-col">
-                              <span className="matchups-badge matchups-badge-stage">{entry.source_cohort}</span>
-                              <span className="matchups-badge matchups-badge-policy">TIER1_MAJOR_ONLY</span>
-                            </div>
-                          </td>
                           <td className="matchups-mono">
                             <strong>
                               {entry.wins} / {entry.games}
@@ -427,7 +407,7 @@ export function MatchupsPanel({
                           </td>
                           <td>
                             {entry.sparse_support ? (
-                              <span className="matchups-badge matchups-badge-warn">Low sample · SPARSE_SUPPORT</span>
+                              <span className="matchups-badge matchups-badge-warn">Low sample</span>
                             ) : (
                               <span className="matchups-badge matchups-badge-ok">n={entry.games}</span>
                             )}
@@ -455,7 +435,7 @@ export function MatchupsPanel({
                         </tr>
                         {expanded && (
                           <tr className="matchups-detail-row">
-                            <td colSpan={8}>
+                            <td colSpan={7}>
                               <div className="matchups-detail-grid">
                                 <div className="matchups-samples-box">
                                   <h4>

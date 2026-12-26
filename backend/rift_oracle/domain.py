@@ -804,7 +804,7 @@ def draft_action(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_
     bump(state)
 
 
-def seed_cloud9_practice(state: dict, actor_id: str) -> None:
+def seed_cloud9_practice(state: dict, actor_id: str) -> dict:
     """Replay an explicitly requested fictional first map, without activating any plan."""
     home, away = team_ids_for(state)
     if ((home, away) != ("team-cloud9", "team-flyquest") or state["staff_team_id"] != home
@@ -830,7 +830,9 @@ def seed_cloud9_practice(state: dict, actor_id: str) -> None:
         "text": "Practice · Bot could not move. Check mid and bot priority before entering river.",
     }, actor_id=actor_id)
     record_map_result(state, f"{ws}:1", {"winner_team_id": away}, actor_id=actor_id)
+    opener = snapshot(state)
     next_map(state, ws, {"blue_team_id": away, "first_pick_team_id": away}, actor_id=actor_id)
+    return opener
 
 
 def fill_practice(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID, scouting=None) -> dict:
@@ -1233,7 +1235,11 @@ def upsert_role_task(state: dict, target: str, body: dict, *, actor_id: str = AC
     task_id = requested_id or ("task-" + uuid4().hex[:12])
     audience = body.get("audience", "STAFF_ONLY")
     revoked_at = now if body.get("revoke") else None
+    source_id = body.get("source_note_id") or (existing or {}).get("source_note_id")
+    if source_id and not any(n["note_id"] == source_id for n in state.get("carried_notes", [])):
+        raise DomainError("ILLEGAL_ACTION", "Select a note carried to this map.")
     record = RoleTask(
+        source_note_id=source_id,
         task_id=task_id,
         role=body["role"],
         phase=body["phase"],

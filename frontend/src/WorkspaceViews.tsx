@@ -9,8 +9,20 @@ import { PlanAssessment, PlanRevisionComparison } from "./PlanAssessment";
 import { SeriesPlanning } from "./SeriesPlanning";
 import { RoleTasksAndBriefPanel } from "./RoleTasksAndBriefPanel";
 import { Badge, Button } from "./WorkspaceUi";
-import { type PeekTab, type View, stageView } from "./WorkspaceShellContext";
+import { useWorkspaceShell, type PeekTab, type View, stageView } from "./WorkspaceShellContext";
 import { StrategyPanel } from "./StrategyPanel";
+
+const archiveLabels = {
+  LOCAL_GRID_ARCHIVE: "Local GRID archive",
+  LEAGUEPEDIA_ARCHIVE: "Leaguepedia",
+  SYNTHETIC_FIXTURE: "Synthetic fixture",
+};
+
+function EvidenceTime({ value }: { value: string }) {
+  const stamp = new Date(value);
+  if (Number.isNaN(stamp.getTime())) return <>{value}</>;
+  return <time dateTime={value} title={value}>{stamp.toISOString().slice(0, 16).replace("T", " ")} UTC</time>;
+}
 
 const CarriedAdaptationBanner = lazy(() =>
   import("./PlanMonitorPanel").then((m) => ({ default: m.CarriedAdaptationBanner })),
@@ -92,6 +104,7 @@ export function WorkspaceViews({
   onLockDraft: () => Promise<void>;
   onSaveRoleTask: (fields: {
     task_id?: string;
+    source_note_id?: string;
     role: RoleTask["role"];
     phase: string;
     trigger: string;
@@ -99,7 +112,7 @@ export function WorkspaceViews({
     audience: "STAFF_ONLY" | "PLAYER_VISIBLE";
     revoke?: boolean;
     wasPlayerVisible?: boolean;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   onSaveMapNote: (fields: {
     note_id?: string;
     game_ms?: number | null;
@@ -115,12 +128,23 @@ export function WorkspaceViews({
   ) => Promise<void>;
   onIssueBrief: () => Promise<void>;
   onRevokeBrief: () => Promise<void>;
-  onOpenBriefModal: () => void;
+  onOpenBriefModal?: () => void;
   onOpenPeek: (tab: PeekTab) => void;
   report: (error: unknown) => void;
   choose: () => void;
 }) {
   const [taskNoteId, setTaskNoteId] = useState<string | null>(null);
+  const {density} = useWorkspaceShell();
+  const [tasksOpenFor, setTasksOpenFor] = useState("");
+  const widePlan = !state.synthetic && density === "coach" && state.stage === "DRAFT";
+  function openAssessment() {
+    setView("strategy");
+    requestAnimationFrame(() => {
+      const focus = document.getElementById("kr-coach-intent");
+      focus?.focus({preventScroll:true});
+      focus?.scrollIntoView({block:"start"});
+    });
+  }
   const allowed = new Set(auth?.allowed_operations ?? []);
   const canCreate = !auth || allowed.has("workspace.create");
   const canValidate = !auth || allowed.has("draft.validate");
@@ -221,7 +245,7 @@ export function WorkspaceViews({
                       Map {note.map_no} · {note.text}
                       {canEditTasks && state.plan && state.stage !== "REVIEW" && state.stage !== "COMPLETE" &&
                         <button type="button" className="kr-create-task" disabled={disabled}
-                          onClick={() => { setTaskNoteId(note.note_id); setView("strategy"); }}>
+                          onClick={() => { setTasksOpenFor(state.draft.draft_id); setTaskNoteId(note.note_id); setView("strategy"); }}>
                           Create task
                         </button>}
                     </span>
@@ -244,7 +268,7 @@ export function WorkspaceViews({
               data-testid="assessment-stale-banner"
             >
               <strong>Assessment outdated · Reassess</strong>
-              <Button variant="secondary" onClick={() => setView("strategy")}>
+              <Button variant="secondary" onClick={openAssessment}>
                 Open Active Plan
               </Button>
             </div>
@@ -293,7 +317,7 @@ export function WorkspaceViews({
               { expected_draft_version: state.draft.draft_version })}
             onScout={() => setView("scouting")}
             onFill={completeDraft}
-            onAssess={() => setView("strategy")}
+            onAssess={openAssessment}
             onPick={(championId) => {
               const next = state.draft.next_action;
               if (next)
@@ -326,10 +350,11 @@ export function WorkspaceViews({
                 { operation: "ATTACH_SCOUTING", scouting_finding: finding },
               )
             }
-            onCompare={canAssess && state.stage === "DRAFT" && !state.draft.actions.length && !state.assessment
+            onCompare={canAssess && state.stage === "DRAFT" && !state.draft.actions.length && !state.assessment?.playbook_review
               ? champion => {
                 setIntentDraft({...intentDraft, shortlist:champion});
-                setView("strategy");
+                if (state.assessment && !state.assessment.manual_draft) setView("strategy");
+                else openAssessment();
               } : undefined}
             onStrategy={() => setView("strategy")}
             onAuthError={report}
@@ -338,10 +363,12 @@ export function WorkspaceViews({
       )}
 
       {view === "strategy" && (
-        <div className="kr-plan-grid">
+        <div className={"kr-plan-grid" + (widePlan ? " kr-plan-focus" : "")}>
           <div className="kr-plan-col">
             <button type="button" className="dw-control kr-task-shortcut" onClick={() => {
               const target = document.getElementById("role-tasks");
+              const parent = target?.closest("details");
+              if (parent) parent.open = true;
               target?.focus({preventScroll:true});
               target?.scrollIntoView({block:"start"});
             }}>Jump to role tasks · {state.plan?.role_tasks?.length ?? 0} saved ↓</button>
@@ -405,7 +432,7 @@ export function WorkspaceViews({
                     >
                       <div className="scouting-card-head">
                         <strong>
-                          {item.decision_effect} · {item.target_assumption}
+                          {(density === "analyst" || state.synthetic) && <>{item.decision_effect} · </>}{item.target_assumption}
                         </strong>
                         <div className="scouting-badges">
                           <Badge
@@ -417,13 +444,20 @@ export function WorkspaceViews({
                           >
                             {item.decision_effect}
                           </Badge>
-                          <Badge tone="muted">{item.evidence_basis}</Badge>
+                          <Badge tone="muted">{density === "coach" && !state.synthetic
+                            ? item.evidence_basis.replaceAll("_", " ").toLowerCase()
+                            : item.evidence_basis}</Badge>
                           <Badge tone="muted">n={item.denominator}</Badge>
                         </div>
                       </div>
+                      <p>{item.team_name} · {item.summary}</p>
                       <p className="body-muted">
-                        {item.team_name} · Through {item.cutoff.slice(0, 10)} UTC · {item.summary}
+                        {archiveLabels[item.source_mode]} · Released before <EvidenceTime value={item.cutoff} /> · As of <EvidenceTime value={item.as_of} />
                       </p>
+                      {density === "analyst" && <details>
+                        <summary>Exact source timestamps</summary>
+                        <p>{item.source_mode} · Cutoff {item.cutoff} · As of {item.as_of}</p>
+                      </details>}
                     </li>
                   ))}
                 </ul>
@@ -444,7 +478,23 @@ export function WorkspaceViews({
                   `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`,
                   fields,
                   fields.operation === "MANUAL_DRAFT" ? "draft" : undefined,
-                )
+                ).then(updated => {
+                  if (updated && fields.operation === "SELECT") {
+                    requestAnimationFrame(() => {
+                      const panel = document.querySelector<HTMLElement>(".strategy-panel");
+                      panel?.focus({preventScroll:true});
+                      panel?.scrollIntoView({block:"start"});
+                    });
+                  }
+                  if (updated && fields.operation === "ASSESS") {
+                    setIntentDraft({});
+                    requestAnimationFrame(() => {
+                      const start = document.getElementById("kr-coach-intent");
+                      start?.focus({preventScroll:true});
+                      start?.scrollIntoView({block:"start"});
+                    });
+                  }
+                })
               }
             />
             {state.revision_comparison && (
@@ -458,6 +508,11 @@ export function WorkspaceViews({
           </div>
 
           <div className="kr-plan-col">
+            <details className="kr-task-editor" open={!widePlan || tasksOpenFor === state.draft.draft_id}
+              onToggle={e => {
+                if (widePlan) setTasksOpenFor(e.currentTarget.open ? state.draft.draft_id : "");
+              }}>
+              <summary hidden={!widePlan}>Open role tasks and player brief</summary>
             <RoleTasksAndBriefPanel
               state={state}
               initialNoteId={taskNoteId}
@@ -470,6 +525,7 @@ export function WorkspaceViews({
               onRevokeBrief={onRevokeBrief}
               onOpenBriefModal={onOpenBriefModal}
             />
+            </details>
           </div>
         </div>
       )}

@@ -1,0 +1,78 @@
+/* A shared comparison stays side by side at phone widths. */
+.kr-next-pool, .kr-branch-check, .kr-map-facts, .kr-pool-check {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.kr-next-pool {
+  border: 1px solid var(--ro-border);
+  background: var(--ro-surface);
+  padding: 12px;
+  border-radius: var(--radius-panel);
+}
+.kr-next-pool table { table-layout:fixed; width:100%; border-collapse:collapse; font-size:13px }
+.kr-next-pool :is(td,th) { text-align:left; padding:5px 6px; border-top:1px solid var(--ro-border); vertical-align:top }
+.kr-next-pool th:first-child { width:21% }
+.kr-next-pool b, .kr-next-pool thead { color:var(--ro-interactive) }
+.kr-next-pool p, .kr-branch-check p { margin:6px 0; font-size:13px }
+.kr-next-pool summary, .kr-branch-check summary, .kr-pool-check summary { cursor:pointer; padding:6px 0; font-weight:650 }
+.kr-branch-check select { width:100%; min-width:0 }
+.kr-path-actions,.kr-outcome { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+.kr-outcome { margin:12px 0 }
+.kr-outcome p { flex-basis:100% }
+.kr-compare-start { scroll-margin-block-start:14px }
+.kr-compare-start:focus-visible { outline-offset:3px }
+@media (max-width:600px) {
+  .kr-next-pool { padding:8px }
+  .kr-next-pool :is(td,th) { padding:5px 3px; font-size:12px }
+  .kr-next-pool th:first-child { width:26% }
+  .kr-next-pool summary,.kr-branch-check summary,.kr-path-actions button,.kr-outcome button { min-height:44px }
+}
+
+/* Keep the search and first row available on short laptop displays. */
+@media (min-width:1000px) and (max-height:800px) {
+  .app-shell .dw-board[data-empty="true"] :is(.dw-picks,.dw-bans) { display:none }
+  .app-shell .kr-series-roster:not([open]) { padding:2px 10px; margin:0 }
+  .app-shell .kr-series-roster:not([open]) summary { min-height:32px; padding:3px 0 }
+  .app-shell [data-testid="carried-notes-banner"] > div { display:flex; gap:8px; align-items:center }
+  .app-shell [data-testid="carried-notes-banner"] > div > strong { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .app-shell [data-testid="carried-notes-banner"] { padding:3px 8px }
+  .app-shell [data-testid="carried-notes-banner"] .button,.app-shell .dw-board .button { min-height:34px; padding-block:4px }
+  .app-shell .kr-plan-col:has(.dw) { gap:6px }
+  .app-shell .kr-pool-check summary { padding:1px 0 4px }
+  .app-shell .kr-plan-grid .planning-panel:has(.kr-path-actions) { gap:8px; padding:12px }
+  .app-shell .kr-plan-grid .kr-next-pool { padding:8px }
+  .app-shell .kr-next-pool :is(td,th) { padding-block:3px }
+}
+
+.app-shell .kr-plan-grid.kr-plan-focus { grid-template-columns:minmax(0,1fr) }
+.app-shell .kr-plan-focus .kr-task-shortcut { display:block; justify-self:start; width:auto; min-height:40px }
+.kr-task-editor { min-width:0 }
+.kr-task-editor > summary:not([hidden]) { padding:12px; font-weight:700; cursor:pointer }
+.kr-plan-focus .kr-next-pool .kr-different { background:color-mix(in srgb,var(--ro-interactive) 9%,transparent) }
+.kr-secondary-tools > div { display:flex; gap:5px }
+.kr-secondary-tools > summary.kr-bar-pill { display:none }
+@media (min-width:1000px) {
+  .kr-plan-focus .kr-next-pool table :is(th,td) { font-size:14px; padding:5px 8px }
+  .kr-plan-focus .kr-next-pool th:first-child { width:18% }
+  .kr-plan-focus .kr-next-pool h3 { font-size:18px }
+}
+@media (max-width:600px) {
+  .kr-secondary-tools { position:relative }
+  .kr-secondary-tools > summary.kr-bar-pill { display:inline-flex; cursor:pointer }
+  .kr-secondary-tools > div {
+    position:absolute; z-index:30; left:50%; transform:translateX(-50%); margin-top:6px; padding:6px;
+    flex-direction:column; background:var(--ro-surface); border:1px solid var(--ro-border); border-radius:12px;
+  }
+  .app-shell .kr-secondary-tools > div .kr-hide-compact { display:inline }
+  .app-shell .kr-global-bar .kr-bar-pill,.app-shell .kr-density-toggle button,
+  .app-shell .kr-series-header .kr-step-btn,.app-shell .kr-map-strip .kr-bar-pill {
+    min-height:44px; min-width:44px; font-size:12px
+  }
+}
+
+@media (max-width:600px) {
+  .app-shell .kr-global-bar:has(.kr-secondary-tools[open]) { z-index:35; overflow:visible }
+  .app-shell .kr-secondary-tools > div .kr-bar-pill { justify-content:flex-start; width:132px }
+}

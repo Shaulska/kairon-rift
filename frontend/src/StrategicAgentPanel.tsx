@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, RefObject } from "react";
+import type { FormEvent, Ref } from "react";
 import type {
   AgentAnswerResponse,
   AgentAskRequest,
@@ -158,7 +158,7 @@ export default function StrategicAgentPanel({
   activeView: StageView;
   expanded: boolean;
   onToggleExpanded: () => void;
-  inputRef?: RefObject<HTMLInputElement | null>;
+  inputRef?: Ref<HTMLInputElement>;
   onWorkspaceError: (error: unknown) => void;
 }) {
   const [question, setQuestion] = useState("");
@@ -170,6 +170,7 @@ export default function StrategicAgentPanel({
     Omit<AgentAskRequest, "schema_version" | "expected_state_version" | "context_ref"> | null
   >(null);
 
+  const summaryRef = useRef<HTMLParagraphElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const lastWorkspaceIdRef = useRef<string>(state.workspace_id);
 
@@ -208,6 +209,16 @@ export default function StrategicAgentPanel({
   const isStaleAnswer = Boolean(
     answer && answer.context_ref.context_hash !== state.context_ref.context_hash,
   );
+
+  useEffect(() => {
+    const summary = summaryRef.current;
+    if (!summary || !answer) return;
+    // A slow answer must not pull a coach back from a different task.
+    const current = document.activeElement;
+    if (current !== document.body && !current?.closest("#strategic-agent-panel")) return;
+    summary.focus({ preventScroll: true });
+    summary.scrollIntoView({ block: "nearest" });
+  }, [answer]);
 
   async function runQuestion(
     payload: Omit<AgentAskRequest, "schema_version" | "expected_state_version" | "context_ref">,
@@ -309,6 +320,10 @@ export default function StrategicAgentPanel({
   const chips = chipsForView(activeView).filter(chip =>
     state.synthetic || !["river-window", "later-correction", "ward-placement"].includes(chip.id)
   );
+  if (!state.synthetic && ["draft", "strategy"].includes(activeView)) {
+    chips.unshift({id:"next-reserves", label:"What stays open for TOP next game?",
+      question:"Which TOP options remain for the next game?", focus:"DRAFT_BRANCH"});
+  }
   const badge = answer ? statusBadge(answer.status) : null;
 
   return (
@@ -320,7 +335,6 @@ export default function StrategicAgentPanel({
     >
       <div className="sa-header">
         <div className="sa-header-title">
-          <div className="section-kicker">GROUNDED DECISION Q&amp;A · READ-ONLY</div>
           <h2>Ask Kairon</h2>
         </div>
         <div className="sa-header-controls">
@@ -355,7 +369,7 @@ export default function StrategicAgentPanel({
           </div>
 
           <form className="sa-form" onSubmit={handleSubmit}>
-            <label className="microcopy" htmlFor="strategic-agent-question">
+            <label className="sr-only" htmlFor="strategic-agent-question">
               Ask why a draft branch, Fearless pool, timing window, or review adaptation changed
             </label>
             <div className="sa-form-row">
@@ -470,7 +484,7 @@ export default function StrategicAgentPanel({
               </div>
 
               <p className="sa-question-echo">Question: “{answer.question}”</p>
-              <p className="sa-summary" data-testid="agent-answer-summary">
+              <p ref={summaryRef} tabIndex={-1} className="sa-summary" data-testid="agent-answer-summary">
                 {density === "analyst" || state.synthetic ? answer.summary : answer.summary
                   .replace(/\s*\(MODEL_NOT_ADMITTED\)/g, "")
                   .replace(/M01 map-win remains ABSTAIN\.?/g, "Win probability is unavailable.")
@@ -493,7 +507,9 @@ export default function StrategicAgentPanel({
                 }}>{activeView === "scouting" ? "Review opponent evidence" : "Open opponent scouting"}</button>
               </div>}
               {density === "coach" && !isStaleAnswer && <p className="kr-next-step">{answer.sections.available_option}</p>}
-              <details open={density === "analyst" || state.synthetic}>
+              {density === "coach" && !state.synthetic && answer.intent === "DRAFT_BRANCH" ? (
+                <p className="microcopy">Recheck after a substitution, pick or ban. Official disablements and win probabilities are unverified. Switch to Analyst for calculation details.</p>
+              ) : <details open={density === "analyst" || state.synthetic}>
               <summary>Decision, alternatives and limits</summary>
               <div className="sa-sections-grid">
                 <div className="sa-section-box">
@@ -522,7 +538,7 @@ export default function StrategicAgentPanel({
                 </div>
               </div>
 
-              </details>
+              </details>}
               <div className="sa-authority-bar" data-testid="agent-authority-notice">
                 <span>Read-only guidance — only a Coach can activate plan changes</span>
                 <span>{answer.citations.length} cited record(s)</span>

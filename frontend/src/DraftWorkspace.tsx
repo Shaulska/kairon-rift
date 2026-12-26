@@ -1,3 +1,4 @@
+import { RoleMark } from "./RoleMark";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { CatalogView, ChampionView, PracticePreview } from "../../contracts/generated/http";
@@ -8,6 +9,7 @@ import { PatchReference } from "./PatchReference";
 import { Icon } from "./Icons";
 import { api, ApiError } from "./api";
 import { useWorkspaceShell } from "./WorkspaceShellContext";
+import { LineupAction, NextReserves, PoolBreakdown } from "./NextReserves";
 import { RoleReserves } from "./CoachEvidence";
 import "./draft.css";
 
@@ -487,7 +489,7 @@ export function DraftWorkspace({
 
   return (
     <div className="dw">
-      <section className="dw-panel dw-board" aria-label="Confirmed draft">
+      <section className="dw-panel dw-board" data-empty={draft.actions.length === 0} aria-label="Confirmed draft">
         <div className="dw-panel-heading">
           <div>
             <p className="dw-eyebrow">
@@ -498,6 +500,7 @@ export function DraftWorkspace({
             </p>
             <h2 aria-live="polite">{turn}</h2>
           </div>
+          {state.series.fixture_id === "practice-cloud9-g2" && !state.roster && <LineupAction state={state} />}
           {state.stage === "DRAFT" && !draft.actions.length && !unresolved && <button type="button" className="dw-control" onClick={onAssess}>
             {needsBranch ? "Review assessed branches" : "Assess a series plan"}
           </button>}
@@ -511,6 +514,7 @@ export function DraftWorkspace({
             Draft revision {draft.draft_version}
           </span>
         </div>
+        {!state.synthetic && <PoolBreakdown state={state}/>}
         <div className="dw-rails">
           {state.series.teams.map(team => (
             <TeamRail
@@ -546,6 +550,7 @@ export function DraftWorkspace({
         <button type="button" onClick={onScout}>Scout opponent ↗</button>
       </div>
 
+      {draft.complete && <div style={{gridColumn:"1 / -1"}}><NextReserves state={state}/></div>}
       {mode === "roles" ? <RoleReserves key={state.workspace_id} state={state}/> : mode === "catalog" ? (
         <PreparationCatalog />
       ) : (
@@ -595,6 +600,7 @@ export function DraftWorkspace({
                         setPreview(null);
                       }}
                     >
+                      {filter === "Unavailable" && <Icon name="lock" size={14} />}
                       {filter}
                     </button>
                   ),
@@ -751,7 +757,7 @@ export function DraftWorkspace({
                                 {state.series.teams.map(team => <section key={team.team_id}>
                   <h3>{team.name}</h3>
                   {simulation.draft.assignments[team.team_id].map(slot => <div className="kr-sim-slot" key={slot.role}>
-                    <small>{slot.basis === "UNVERIFIED" ? "OPEN" : slot.role}</small>
+                    <small>{slot.basis === "UNVERIFIED" ? "OPEN" : <RoleMark lane={slot.role} />}</small>
                     <strong>{championFor(slot.champion_id)}</strong>
                     <span>{slot.fixed && "Fixed · "}{slot.outside_pool && "Outside starter pool · "}
                       {slot.basis === "STARTER" ? "Starter pool" : slot.basis === "EXAMPLE" ? "Role example"

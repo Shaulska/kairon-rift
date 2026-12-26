@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { RoleMark } from "./RoleMark";
 import { LineupDecision } from "./LineupDecision";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "./api";
@@ -148,6 +149,13 @@ function SavedReviews({
   const [map, setMap] = useState("");
   const [saved, setSaved] = useState<WorkspaceSnapshot | null>(null);
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const record = state.series.completed_maps.find(m => m.map_id === map);
+  const history = state.series.completed_maps.filter(m => record && m.game_no <= record.game_no);
+  const names = new Map(state.draft.pool.map(c => [c.champion_id, c.name]));
+  const notes = (saved?.map_notes?.length ? saved.map_notes : state.carried_notes ?? [])
+    .filter(n => n.map_no === record?.game_no);
   useEffect(() => {
     if (!map) return;
     const controller = new AbortController();
@@ -166,12 +174,14 @@ function SavedReviews({
           onAuthError?.(reason);
           return;
         }
-        setError(
-          "Could not load the saved review. Select the map again to retry.",
-        );
+        if (reason instanceof ApiError && reason.status === 404 && reason.code === "NOT_FOUND") {
+          setMissing(true);
+        } else {
+          setError("Could not load the saved review.");
+        }
       });
     return () => controller.abort();
-  }, [state.workspace_id, map, onAuthError]);
+  }, [state.workspace_id, map, onAuthError, attempt]);
 
   const responses = new Map<
     string,
@@ -191,6 +201,7 @@ function SavedReviews({
         <select
           value={map}
           onChange={(event) => {
+            setMissing(false);
             setSaved(null);
             setError("");
             setMap(event.target.value);
@@ -204,28 +215,43 @@ function SavedReviews({
           ))}
         </select>
       </label>
-      {error && <p role="alert">{error}</p>}
-      {map && !saved && !error && <p role="status">Loading saved review…</p>}
+      {error && <div role="alert">{error} <Button variant="secondary" onClick={() => {
+        setError("");
+        setAttempt(n => n + 1);
+      }}>Retry</Button></div>}
+      {record && (saved || missing) && <div className="kr-map-facts">
+        {missing && <p role="status">Summary only · Original snapshot unavailable. Showing confirmed series records and any carried notes.</p>}
+        <h3>Map {record.game_no} · {nameFor(record.winner_team_id)} won · Score after this map</h3>
+        <p>{state.series.teams.map(t => t.name + " " + history.filter(m => m.winner_team_id === t.team_id).length).join(" – ")}</p>
+        {state.series.teams.map(t => <p key={t.team_id}><b>{t.name}</b> · {record.picks[t.team_id]?.map(id => names.get(id) ?? id).join(", ")}</p>)}
+        {!!record.corrections?.length && <p>Result corrected · {record.corrections.length} changes. Check the original snapshot if available.</p>}
+        {notes.map(n => <p key={n.note_id}>{n.game_ms != null ? time(n.game_ms) : "Note"} · {n.text}</p>)}
+      </div>}
+      {map && !saved && !missing && !error && <p role="status">Loading saved review…</p>}
       {saved?.review && (
         <>
-          <LineupDecision state={saved} />
+          {saved.readiness?.lineup_confirmed_at
+            ? <LineupDecision state={saved} />
+            : <p>No starting five was confirmed for Map {saved.review.game_no}.</p>}
           <h3>
-            {nameFor(saved.review.winner_team_id)} won map{" "}
+            Original result · {nameFor(saved.review.winner_team_id)} won map{" "}
             {saved.review.game_no}
           </h3>
-          <p>
-            Accepted options · {saved.review.accepted_options} · Observed
-            execution · {saved.review.observed_executions ?? "Unknown"}
-          </p>
-          <p>
-            Original review cutoff · {time(saved.replay?.cursor_game_ms)} ·{" "}
-            {saved.context.as_of}
-          </p>
-          <p>
-            Saved snapshot · {saved.context_ref.immutable_context_id} ·{" "}
-            {saved.context_ref.context_hash}
-          </p>
-          <details open>
+          {saved.synthetic || saved.review.observed_executions != null ? (
+            <p>
+              Accepted options · {saved.review.accepted_options} · Observed
+              execution · {saved.review.observed_executions ?? "Unknown"}
+            </p>
+          ) : <p>Manual result · No automatic execution data.</p>}
+          <details>
+            <summary>Saved snapshot and review cutoff</summary>
+            <p>
+              {saved.replay?.cursor_game_ms != null && <>{time(saved.replay.cursor_game_ms)} · </>}
+              <time dateTime={saved.context.as_of}>{saved.context.as_of}</time>
+            </p>
+            <p>{saved.context_ref.immutable_context_id} · {saved.context_ref.context_hash}</p>
+          </details>
+          <details open={Boolean(responses.size || saved.replay?.revealed_events.length)}>
             <summary>Coach responses and original observations</summary>
             {responses.size === 0 && <p>No coach response recorded.</p>}
             {Array.from(responses.values()).map((row) => (
@@ -352,6 +378,7 @@ export function ReviewPanel({
   if (!review) {
     return state.series.completed_maps.length ? (
       <SavedReviews
+        key={state.workspace_id}
         onAuthError={onAuthError}
         state={state}
         onDraft={onDraft}
@@ -361,12 +388,12 @@ export function ReviewPanel({
       <section className="panel">
         <EmptyPanel icon="review" title="The review follows the evidence">
           {isManual
-            ? "Record the Map outcome in Step 3 (Monitor & Replay) to unlock between-map review and carryover."
+            ? "Record the Map outcome in Step 3 (Map log & result) to unlock between-map review and carryover."
             : "Complete the replay and confirm the disclosed map result. The series score and next-map pool change only after that confirmation."}
         </EmptyPanel>
         <div className="empty-action">
           <Button onClick={onReplay} variant="secondary" icon="arrow">
-            Open map replay
+            {isManual ? "Open map log & result" : "Open map replay"}
           </Button>
         </div>
       </section>
@@ -524,6 +551,24 @@ export function ReviewPanel({
           </p>
         </article>
 
+        {!!state.plan?.role_tasks?.some(task => !task.revoked_at) && (
+          <article className="kr-review-card" aria-label="Review role tasks">
+            <h3>Did the plan hold?</h3>
+            <p>Staff observations only · Saved as manual notes. Choose carryover in map notes.</p>
+            {state.plan.role_tasks.filter(t => !t.revoked_at).map(task => {
+              const tag = task.role + " · " + task.phase + " [" + task.task_id + "] ";
+              const existing = mapNotes.find(n => n.source === "MANUAL" && n.text.startsWith(tag));
+              return <div className="kr-outcome" key={task.task_id}>
+                <b><RoleMark lane={task.role} /> {task.phase}</b><p>{task.trigger} · Otherwise {task.fallback}</p>
+                {existing && <p role="status">{existing.text.slice(tag.length)}</p>}
+                {canNote && onSaveNote && ["Executed", "Condition absent", "Missed", "Unknown"].map(label =>
+                  <Button key={label} variant="secondary" disabled={disabled || existing?.text === tag + label}
+                    onClick={() => void onSaveNote({note_id: existing?.note_id, text: tag + label,
+                      source: "MANUAL", carry_to_next: Boolean(existing?.carry_to_next)})}>{label}</Button>)}
+              </div>;
+            })}
+          </article>
+        )}
         <article className="kr-review-card" data-testid="review-notes-card">
           <div className="kr-peek-card-head">
             <div>

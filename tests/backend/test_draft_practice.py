@@ -25,6 +25,22 @@ def practice(client):
     return response.json()
 
 
+def test_practice_review_preserves_the_original_map(client):
+    second = practice(client)
+    ws = "/v1/workspaces/" + second["workspace_id"]
+    path = ws + "/reviews/" + second["series"]["completed_maps"][0]["map_id"]
+    response = client.get(path)
+    assert response.status_code == 200, response.text
+    first = response.json()
+    assert first["series"]["game_no"] == 1
+    assert first["review"]["winner_team_id"] == "team-flyquest"
+    assert first["map_notes"][0]["game_ms"] == 320_000
+    assert len(first["draft"]["actions"]) == 20
+    assert first["replay"] is None
+    assert client.get(ws + "/snapshot").json() == second
+    assert client.get(ws + "/reviews/" + second["context"]["map_id"]).status_code == 404
+
+
 def test_disconnected_body_never_commits_a_draft_turn(client, monkeypatch):
     from starlette.requests import ClientDisconnect, Request
 

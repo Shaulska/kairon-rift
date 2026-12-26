@@ -47,7 +47,7 @@ export function ManualMapLogPanel({
   }) => Promise<void>;
   onRecordResult: (winnerTeamId: string) => Promise<void>;
   onIssueBrief: () => Promise<void>;
-  onOpenBrief: () => void;
+  onOpenBrief?: () => void;
   onOpenPlan: () => void;
 }) {
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -112,7 +112,7 @@ export function ManualMapLogPanel({
       <div className="kr-inline-banner kr-inline-banner--accent" role="status">
         <div>
           <strong>Manual series · No automated replay telemetry</strong>{" "}
-          <span className="kr-mono-meta">(MANUAL_NO_TELEMETRY)</span>
+          <span className="kr-mono-meta">Add notes, then record the winner.</span>
         </div>
         <Badge tone="accent">Map {state.series.game_no} live log</Badge>
       </div>
@@ -284,13 +284,13 @@ export function ManualMapLogPanel({
             </p>
             <div className="kr-brief-actions" style={{ marginTop: "10px" }}>
               {activeBrief ? (
-                <Button variant="secondary" disabled={disabled} onClick={onOpenBrief}>
+                <Button variant="secondary" disabled={disabled || !onOpenBrief} onClick={onOpenBrief}>
                   Open Brief Export
                 </Button>
               ) : (
                 <Button
                   variant="secondary"
-                  disabled={disabled || !isCoach || !planActive}
+                  disabled={disabled || !onOpenBrief || !isCoach || !planActive}
                   title={!isCoach ? "Coach authority required" : undefined}
                   onClick={() => void onIssueBrief()}
                 >

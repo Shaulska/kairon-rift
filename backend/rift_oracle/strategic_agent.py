@@ -26,6 +26,7 @@ from rift_contracts.models import ContextReference, Perspective, PoolBasis
 from . import domain, fixture
 from .draft_range import DraftRangeService, pool_basis_metadata
 from .plan_monitor import PlanMonitorService
+from .reserve_answer import is_reserve_question, reserve_answer
 from .scouting import ScoutingService
 from .strategic_agent_models import (
     AgentActionBasis,
@@ -589,6 +590,8 @@ def classify_question(
     if focus != "AUTO":
         return focus, []
 
+    if is_reserve_question(q):
+        return "DRAFT_BRANCH", []
     q_lower = q.lower()
     scores: dict[Literal["DRAFT_BRANCH", "TIMING_WINDOW", "SCOUTING", "REVIEW_ADAPTATION"], int] = {
         "DRAFT_BRANCH": 0,
@@ -1534,6 +1537,17 @@ class StrategicAgentService:
                 f"M01 map-win remains ABSTAIN (MODEL_NOT_ADMITTED)."
             )
 
+        reserves = reserve_answer(state, request.question)
+        if reserves:
+            summary, sections.available_option, values = reserves
+            sections.what_changed = summary[:800]
+            citations.append(AgentCitation(
+                citation_id="cit-next-reserves", evidence_id=state["map_id"],
+                source_module="WORKSPACE", evidence_basis="PLAN_FACT", pool_basis=pool_basis,
+                visibility_basis=context["visibility_scope"], as_of=dr["as_of"],
+                summary="Confirmed starters and shared Fearless exclusions. Any assumed turns are conditional.",
+                immutable_values=values,
+            ))
         acting_team_name = dr["acting_team_name"]
         opponent_team_name = (
             enemy_name if acting_team_name == ally_name else ally_name if acting_team_name == enemy_name else None
@@ -1574,7 +1588,7 @@ class StrategicAgentService:
             pool_basis_caveats=pool_basis_caveats,
             abstain_reason_codes=[],
             limitations=limitations,
-            invoke_rephraser=not withheld,
+            invoke_rephraser=not withheld and not reserves,
             has_local_grid_archive=dr["source_mode"] == "LOCAL_GRID_ARCHIVE",
             verify_ctx=verify_ctx,
         )

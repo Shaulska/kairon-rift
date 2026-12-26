@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DraftRangeResponse, FlexPickMarginal } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
+import { RoleMark } from "./RoleMark";
 import { ChampionPortrait } from "./Champion";
 import { Icon } from "./Icons";
 import { api, isWorkspaceError, requireCurrentContext, type ApiError } from "./api";
@@ -32,9 +33,9 @@ function flexStatusPillClass(status: "RESOLVED" | "FLEX_AMBIGUOUS" | "UNKNOWN"):
   return "dr-pill dr-pill-unknown";
 }
 
-function flexPickSummary(pick: FlexPickMarginal): string {
+function flexPickSummary(pick: FlexPickMarginal) {
   if (pick.status === "RESOLVED" && pick.resolved_role) {
-    return `${pick.resolved_role} (${pick.basis})`;
+    return <><RoleMark lane={pick.resolved_role} size={16} /> ({pick.basis})</>;
   }
   const entries = Object.entries(pick.role_marginals)
     .filter(([, prob]) => typeof prob === "number" && prob > 0.01)
@@ -43,8 +44,13 @@ function flexPickSummary(pick: FlexPickMarginal): string {
   if (!entries.length) {
     return "UNKNOWN (no prior)";
   }
-  const dist = entries.map(([role, prob]) => `${role} ${Math.round((prob ?? 0) * 100)}%`).join(" · ");
-  return `${pick.status} · ${dist}`;
+  return (
+    <>{pick.status} · {entries.map(([role, prob]) => (
+      <span key={role} className="kr-role-pair">
+        <RoleMark lane={role} size={16} /> {Math.round((prob ?? 0) * 100)}%
+      </span>
+    ))}</>
+  );
 }
 
 export function DraftRangePanel({

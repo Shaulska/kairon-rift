@@ -719,7 +719,8 @@ def _draft_exercise(team_id, selected_maps, rows, games):
         examples = sorted(by_game[number], key=lambda item: (item[0], item[1]))
         for candidate in game["top_picks"]:
             name = candidate["champion_name"]
-            counts = dict.fromkeys(("open_maps", "picked_when_open", "prior_pick", "banned", "taken"), 0)
+            counts = dict.fromkeys(("open_maps", "picked_when_open", "prior_pick", "banned", "taken",
+                                    "first_team_pick", "b1_first", "b1_open", "b1_picked"), 0)
             unknown = game["maps"] - len(examples)
             for stamp, sid, actions in examples:
                 previous = [history[sid, i] for i in range(1, number)]
@@ -738,8 +739,14 @@ def _draft_exercise(team_id, selected_maps, rows, games):
                     counts["banned" if early["action_type"] == "ban" else "taken"] += 1
                 else:
                     counts["open_maps"] += 1
-                    counts["picked_when_open"] += int(any(a["champion_name"] == name and
-                        a["action_type"] == "pick" and a["team_id"] == team_id for a in actions))
+                    pick = next((a for a in actions if a["champion_name"] == name and
+                                 a["action_type"] == "pick" and a["team_id"] == team_id), None)
+                    counts["picked_when_open"] += int(bool(pick))
+                    counts["first_team_pick"] += int(bool(pick) and pick["turn"] == first)
+                    if first == next(a["turn"] for a in actions if a["action_type"] == "pick"):
+                        counts["b1_open"] += 1
+                        counts["b1_picked"] += int(bool(pick))
+                        counts["b1_first"] += int(bool(pick) and pick["turn"] == first)
             game["opening_access"].append(dict(champion_name=name, unknown=unknown, **counts))
         if not examples:
             continue
@@ -753,7 +760,25 @@ def _draft_exercise(team_id, selected_maps, rows, games):
                 "released_at": stamp, "earlier_maps": len(earlier),
                 "frequent_picks": [row["champion_name"] for row in _top_champions(frequency, len(earlier))],
                 "actual_picks": own_picks(last),
+                "missed_access": {},
             }
+            previous = [history[sid, i] for i in range(1, number)]
+            complete = all(len(m) == 1 and m[0][0]["released_at"] < stamp for m in previous)
+            spent = {a["champion_name"] for m in previous if len(m) == 1 for a in m[0] if a["action_type"] == "pick"}
+            conflict = any(a["champion_name"] in spent for a in last if a["action_type"] == "pick")
+            first = next(a["turn"] for a in last if a["team_id"] == team_id and a["action_type"] == "pick")
+            for name in game["recall"]["frequent_picks"]:
+                if name in game["recall"]["actual_picks"]:
+                    continue
+                early = next((a for a in last if a["turn"] < first and a["champion_name"] == name), None)
+                reason = "open at first team pick"
+                if not complete or conflict:
+                    reason = "prior access unknown"
+                elif name in spent:
+                    reason = "spent earlier"
+                elif early:
+                    reason = "banned before first team pick" if early["action_type"] == "ban" else "taken before first team pick"
+                game["recall"]["missed_access"][name] = reason
 
 
 def _top_champions(counts: Counter[str], total: int, limit: int = 5) -> list[dict[str, Any]]:
@@ -1029,7 +1054,8 @@ class ScoutingService:
                     from_patch=None if floor == "auto" else floor,
                 )
             profile = profiles[key]
-            candidate = next((f for f in profile["decision_findings"] if f["finding_id"] == item["finding_id"]), None)
+            available = [*profile["decision_findings"], *profile.get("access_findings", {}).values()]
+            candidate = next((f for f in available if f["finding_id"] == item["finding_id"]), None)
             fields = ("axis", "evidence_basis", "visibility", "summary", "denominator", "cutoff")
             if (candidate is None or profile["regime"]["crosses_regime_reset_boundary"]
                     or item["team_name"] != profile["team_name"]
@@ -1532,6 +1558,31 @@ class ScoutingService:
             if adaptation_finding is not None:
                 findings.append(adaptation_finding)
 
+        access_findings = {}
+        # Specific observations share the verified v2 scope and revalidation path.
+        for game in series_adaptation["games"]:
+            for access in game.get("opening_access", []):
+                name = access["champion_name"]
+                row = next(r for r in game["top_picks"] if r["champion_name"] == name)
+                n, number = game["maps"], game["game_number"]
+                open_n = access["open_maps"]
+                ratio = f"{access['picked_when_open']}/{open_n}" if open_n else "no known open maps"
+                access_findings[f"{number}:{name}"] = {
+                    "finding_id": f"game-{number}-{name}", "axis": "SERIES_ADAPTATION",
+                    "title": f"Game {number} · {name} access",
+                    "summary": (
+                        f"Game {number} · {name} picked {row['count']}/{n} overall. "
+                        f"Picked anywhere when open at first team pick · {ratio}. "
+                        f"First team pick {access['first_team_pick']}. Unknown access {access['unknown']}. "
+                        "Assumes shared Fearless exclusions."
+                    ),
+                    "evidence_basis": "OBSERVED_DRAFT", "visibility": "PUBLIC_DRAFT",
+                    "denominator": n, "cutoff": cutoff_wire,
+                    "suggested_assumption": f"Prepare an answer to {name} if available in Game {number}.",
+                    "caveat": "Observed selections only. Check sample size, first-pick order and current roster.",
+                }
+
+        scoped_findings = [*findings, *access_findings.values()]
         if horizon.effective_from_patch or patch_filter:
             # Assessment merges by finding_id and retains the summary. Keep differently
             # scoped samples distinct and carry archival provenance into attached plans.
@@ -1540,7 +1591,7 @@ class ScoutingService:
                 scope = f"{scope}, exact {patch_filter}" if scope else f"Exact {patch_filter}"
             if horizon.crosses_regime_reset_boundary:
                 scope += f", {horizon.pre_reset_maps} archival before {reset}"
-            for finding in findings:
+            for finding in scoped_findings:
                 finding["summary"] = f"{scope}. {finding['summary']}"
 
         # A calendar date is not an evidence identity. Include exact UTC, source,
@@ -1553,7 +1604,7 @@ class ScoutingService:
             "maps": [(r["episode_ref"], r["released_at"], r["patch"]) for r in team_maps],
             "peers": sorted((r["episode_ref"], r["team_id"], r["released_at"]) for r in peer_maps),
         })
-        for finding in findings:
+        for finding in scoped_findings:
             content = digest([evidence_scope, finding])
             finding["finding_id"] = f"scout:v2:{patch_scope}:{floor_scope}:{content[7:]}"
 
@@ -1605,6 +1656,6 @@ class ScoutingService:
             "spatial": spatial,
             "episodes": episodes,
             "exclusions": exclusions,
-            "decision_findings": findings,
+            "decision_findings": findings, "access_findings": access_findings,
             "limitations": limitations,
         }).model_dump(mode="json")

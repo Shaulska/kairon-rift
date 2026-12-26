@@ -1,5 +1,6 @@
 import type { BlueprintSlot, OpponentFrame, WorkspaceSnapshot } from "../../contracts/generated/http";
 import { words } from "./WorkspaceUi";
+import { RoleMark } from "./RoleMark";
 import { DraftSlot } from "./Champion";
 import "./playbook-handoff.css";
 
@@ -53,6 +54,7 @@ export function SubmittedLineup({ state, review, assessment, championFor }: {
 }) {
   const slots = review.ally_slots ?? [];
   const frame = review.opponent_frame;
+  const opponents = frame?.slots ?? [];
   const passport = review.structural_passport;
   const outline = review.reserve_basis === "TWO_PICK_ALTERNATIVE";
   return <section className="submitted-lineup" aria-label="Submitted playbook">
@@ -63,10 +65,15 @@ export function SubmittedLineup({ state, review, assessment, championFor }: {
     {outline && <p>Practice only. Unfilled roles do not establish readiness.</p>}
     <div className="handoff-slots">{slots.map((slot, index) =>
       <DraftSlot key={slot.role} name={championFor(slot.champion_id)}
-        label={words(slot.role) + " · " + slot.champion_id + (outline && index === 1 ? " · Alternative" : "")} compact />
+        label={<><RoleMark lane={words(slot.role)} size={16} /> · {slot.champion_id}
+          {outline && index === 1 && " · Alternative"}</>} compact />
     )}</div>
-    <p>Opponent · {frame?.mode === "MANUAL_DRAFT" ? (frame.slots ?? []).map(s =>
-      words(s.role) + " " + s.champion_id).join(" · ") || "No picks entered"
+    <p>Opponent · {frame?.mode === "MANUAL_DRAFT"
+      ? opponents.length ? opponents.map(s => (
+        <span className="kr-role-pair" key={s.role}>
+          <RoleMark lane={words(s.role)} size={16} /> {s.champion_id}
+        </span>
+      )) : "No picks entered"
       : frame?.mode === "WORKSPACE_SCOUTING" ? "Current workspace scouting, not locked picks" : "Unspecified"}</p>
     {!!frame?.preparation_exclusions?.length && <p>Practice exclusions · {frame.preparation_exclusions.join(", ")}</p>}
     <p>Source patch {review.patch_id} · {review.league_cohort} · Series patch {assessment.patch_id}.

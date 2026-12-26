@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { RoleMark } from "./RoleMark";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import type {
   AuthStatusResponse,
@@ -200,7 +201,7 @@ function Soloq(props: Props) {
               <article key={JSON.stringify([a.pro_player_id, a.champion_id, a.role])}>
                 {champion(a.champion_id)}
                 <h3>
-                  {a.player_name} · {a.team_id} · {a.league} · {a.role}
+                  {a.role && <RoleMark lane={a.role} />} {a.player_name} · {a.team_id} · {a.league}
                 </h3>
                 <strong>
                   {a.games} games · {a.last_7d_games} in 7 days
@@ -239,7 +240,9 @@ function Soloq(props: Props) {
 }
 
 function picks(rows: ScrimPick[]) {
-  return rows.map((p) => [p.champion_id, p.role].filter(Boolean).join(" ")).join(" · ") || "Unknown";
+  return rows.length ? rows.map((p, i) =>
+    <span key={i} className="kr-role-pair">{p.role && <RoleMark lane={p.role} />} {p.champion_id}</span>
+  ) : "Unknown";
 }
 
 function Scrims(props: Props) {

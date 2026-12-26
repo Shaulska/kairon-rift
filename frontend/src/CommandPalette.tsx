@@ -18,6 +18,7 @@ export interface PaletteItem {
 }
 
 export function CommandPalette({
+  localArchives,
   open,
   state,
   density,
@@ -34,6 +35,7 @@ export function CommandPalette({
   onToggleDensity,
   onRefresh,
 }: {
+  localArchives: boolean;
   open: boolean;
   state: WorkspaceSnapshot | null;
   density: DensityMode;
@@ -274,8 +276,9 @@ export function CommandPalette({
         run: onRefresh,
       },
     ];
-    return list;
+    return localArchives ? list : list.filter(item => !["archive-retrospective", "archive-delayed"].includes(item.id));
   }, [
+    localArchives,
     canCreate,
     density,
     onChooseSeries,

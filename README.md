@@ -30,11 +30,13 @@ For coach-facing work, begin with the decision the information needs to support.
 
 Select **Start Game 2 practice**. The fictional Cloud9–FlyQuest opener leaves a 0–1 score, ten spent picks and a staff note at 05:20. The real team names identify the matchup for this exercise. The opener and note were scripted.
 
-1. In **Draft**, search for Rumble and confirm the ban for FlyQuest. Review **Role reserves** for remaining choices. Unknown samples stay unknown.
-2. Choose **Preview practice draft** and inspect both sides. Discard it, or open an independent copy and use **Return to original**. Undo the original ban before comparing plans.
-3. Choose **Assess a series plan** and compare Rumble with Jayce. Inspect what remains for Game 3. The alternatives illustrate costs under global Fearless rules. They do not estimate the winner.
-4. Turn the carried note into a staff task. Check the role, trigger and fallback. Lock and activation are separate decisions. A player brief requires explicit player visibility.
-5. With a matching local archive, open **Scout opponent**. Review game-number samples, patch coverage and availability. **Test … in plan** prefills a choice. Attaching an observation to an assumption is a separate action. Ask Kairon works with its deterministic templates and no API key.
+1. Choose **Review & Carry** and **Map 1**. Check the result, spent picks and staff note. Return to **Draft** and select **Set starting five** to register the six-player preset.
+2. Select **Assess a series plan** and **Compare legal branches**. Kira covers neither target. Use **Change starters** to put Bram in TOP, apply the change and **Reassess with current five**.
+3. Compare the names left for each starter in Game 3. Stress-test FlyQuest banning Rumble and taking Jayce first. Try Ornn without committing turns.
+4. Confirm **Lock Jayce** only if ready to record the entire draft. Ask Kairon **What stays open for TOP next game?** Both teams spend picks. Bans expire.
+5. Turn the 05:20 note into a role task. Review player visibility before issuing a brief. Activate separately, log a manual result and record whether the condition occurred.
+
+See the [timed rehearsal and pilot worksheet](docs/COACH_REHEARSAL.md) for the optional scouting step, failure cases and evaluation criteria. Ask Kairon supports deterministic questions without an API key.
 
 After building the frontend, run `.venv/bin/python scripts/check_coach_experience.py` with Playwright Chromium installed or point `RIFT_BROWSER_EXECUTABLE` to an installed Chrome executable. This starts a temporary loopback database, creates 36 fictional maps and checks the workflow in Chrome. Screenshots stay under `.test-artifacts/coach/`. The test does not need external source credentials.
 

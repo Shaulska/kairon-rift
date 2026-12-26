@@ -6,6 +6,7 @@ import { MatchSeriesHeader } from "./MatchSeriesHeader";
 import { type Contour, type View } from "./WorkspaceShellContext";
 
 export function SubNav({
+  localArchives,
   contour,
   view,
   state,
@@ -17,6 +18,7 @@ export function SubNav({
   rosterOpen,
   rosterPopover,
 }: {
+  localArchives: boolean;
   contour: Contour;
   view: View;
   state: WorkspaceSnapshot | null;
@@ -121,12 +123,12 @@ export function SubNav({
       <a className="kr-subnav-tab" href="?workspace=timed-replay">
         Timed replay
       </a>
-      <a className="kr-subnav-tab" href="?workspace=retrospective">
+      {localArchives ? <><a className="kr-subnav-tab" href="?workspace=retrospective">
         Source-backed review
       </a>
       <a className="kr-subnav-tab" href="?workspace=delayed-analysis">
         Delayed series
-      </a>
+      </a></> : <span className="body-muted">Local archives only · Try Timed replay</span>}
     </nav>
   );
 }

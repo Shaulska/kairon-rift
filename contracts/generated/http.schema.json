@@ -3931,6 +3931,13 @@
           "title": "Frequent Picks",
           "type": "array"
         },
+        "missed_access": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Missed Access",
+          "type": "object"
+        },
         "released_at": {
           "format": "date-time",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
@@ -9209,6 +9216,24 @@
     "OpeningAccess": {
       "additionalProperties": false,
       "properties": {
+        "b1_first": {
+          "default": 0,
+          "minimum": 0,
+          "title": "B1 First",
+          "type": "integer"
+        },
+        "b1_open": {
+          "default": 0,
+          "minimum": 0,
+          "title": "B1 Open",
+          "type": "integer"
+        },
+        "b1_picked": {
+          "default": 0,
+          "minimum": 0,
+          "title": "B1 Picked",
+          "type": "integer"
+        },
         "banned": {
           "minimum": 0,
           "title": "Banned",
@@ -9217,6 +9242,12 @@
         "champion_name": {
           "title": "Champion Name",
           "type": "string"
+        },
+        "first_team_pick": {
+          "default": 0,
+          "minimum": 0,
+          "title": "First Team Pick",
+          "type": "integer"
         },
         "open_maps": {
           "minimum": 0,
@@ -14420,6 +14451,21 @@
           "title": "Role",
           "type": "string"
         },
+        "source_note_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Note Id"
+        },
         "task_id": {
           "maxLength": 160,
           "minLength": 1,
@@ -14521,6 +14567,21 @@
           "const": "1.0",
           "title": "Schema Version",
           "type": "string"
+        },
+        "source_note_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Note Id"
         },
         "task_id": {
           "anyOf": [
@@ -15247,6 +15308,13 @@
     "ScoutingProfileResponse": {
       "additionalProperties": false,
       "properties": {
+        "access_findings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ScoutingFindingCandidate"
+          },
+          "title": "Access Findings",
+          "type": "object"
+        },
         "as_of": {
           "format": "date-time",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",

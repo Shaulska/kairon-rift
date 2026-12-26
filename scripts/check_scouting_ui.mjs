@@ -74,6 +74,11 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     await expect(attach).toBeDisabled();
     assert.deepEqual((await snapshot()).attached_scouting_findings, []);
     await dateInput.fill('2026-11-27');
+    const effect = panel.getByLabel('Decision effect').first();
+    await expect(effect).toBeEnabled();
+    await expect(effect).toHaveValue('');
+    await expect(attach).toBeDisabled();
+    await effect.selectOption('CONFIRMS');
     await expect(attach).toBeEnabled();
 
     // Switch back to Ember, verify patch filter narrows cohort cleanly, then reset.

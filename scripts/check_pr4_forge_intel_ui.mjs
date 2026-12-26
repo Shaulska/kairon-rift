@@ -172,6 +172,16 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
+  const filter = forge.getByRole("group", {name:"Role filter"});
+  for (const [label, lane] of [["Top","TOP"],["Jungle","JUNGLE"],["Middle","MIDDLE"],["Bottom","BOTTOM"],["Support","SUPPORT"]]) {
+    const icon = filter.getByRole("button", {name:label,exact:true});
+    await expect(icon.locator("[data-lane]")).toHaveAttribute("data-lane", lane);
+  }
+  await filter.getByRole("button",{name:"Jungle"}).press("Space");
+  await expect(forge.getByRole("combobox",{name:"Target role",exact:true})).toHaveValue("JUNGLE");
+  await filter.getByRole("button",{name:"Top",exact:true}).press("Space");
+  await filter.getByRole("button",{name:"All",exact:true}).press("Space");
+
   // Pin champion C01 and add to Top; verify pin & tree persist across contour switch (Keep-Alive).
   const pinC01 = forge.getByRole('button', { name: 'Pin C01', exact: true });
   await pinC01.click();
@@ -221,8 +231,14 @@ try {
   await page.getByRole('button', { name: 'Matchups 1v1 & 2v2', exact: true }).click();
   const matchups = page.getByRole('region', { name: 'Matchups 1v1 and 2v2 explorer' });
   await expect(matchups).toBeVisible();
+  const lanes = matchups.getByRole("group",{name:"Lane selector"});
+  await expect(lanes.getByRole("button")).toHaveCount(5);
+  await expect(lanes.getByRole("button",{name:"Top",exact:true})).toHaveAttribute("aria-pressed","true");
+  await matchups.getByText("Source and calculation",{exact:true}).press("Enter");
+  await expect(matchups.locator(".matchups-provenance .matchups-mono-line")).toBeVisible();
   await expect(matchups).toContainText('PRO_STAGE');
   await expect(matchups).toContainText('TIER1_MAJOR_ONLY');
+  await matchups.getByText("Source and calculation",{exact:true}).press("Enter");
   await expect(matchups).toContainText('C1');
   await expect(matchups).toContainText('C6');
 
@@ -238,7 +254,7 @@ try {
 
   // Switch to 2v2 Duo mode and click "Test in Draft Forge ->".
   await matchups.getByRole('button', { name: '2v2 Duo', exact: true }).click();
-  await expect(matchups).toContainText('Bot + Sup (2v2)');
+  await expect(lanes.getByRole("button",{name:"Bot + Sup (2v2)",exact:true}).locator("[data-lane]")).toHaveCount(2);
   await expect(matchups).toContainText('C4');
   await expect(matchups).toContainText('C5');
   await matchups.locator('.matchups-forge-btn').first().click();

@@ -396,6 +396,9 @@ def test_result_correction_audit_trail_and_downstream_invalidation(client):
     )
     assert {t["team_id"]: t["score"] for t in corrected["series"]["teams"]} == {"team-pine": 0, "team-ember": 1}
     assert corrected["series"]["completed_maps"][0]["winner_team_id"] == "team-ember"
+    original = client.get(f"{ws}/reviews/" + corrected["series"]["completed_maps"][0]["map_id"])
+    assert original.status_code == 200
+    assert original.json()["review"]["winner_team_id"] == "team-pine"
     assert corrected["series"]["completed_maps"][0]["confirmed_at"] == orig_confirmed_at
     assert corrected["series"]["completed_maps"][0]["picks"] == orig_picks
     assert len(corrected["series"]["result_corrections"]) == 1
@@ -578,6 +581,10 @@ def test_zero_leakage_in_player_safe_brief_xss_and_stop_dedup(client):
     # Draft Map 2, Lock, Activate
     state = _activate(client, _lock(client, _fill_manual_draft(client, state)))
 
+    source_note_id = next(n["note_id"] for n in state["carried_notes"] if canary_carried_note in n["text"])
+    wrong_note = client.post(f"{ws}/maps/2/tasks", json=command(
+        state, source_note_id="missing-note", role="TOP", phase="Start", trigger="Move", fallback="Hold"))
+    assert wrong_note.status_code == 422
     # Add current Map 2 note, STAFF_ONLY task, and PLAYER_VISIBLE tasks (with XSS and leading "Stop")
     state = post(client, f"{ws}/maps/2/notes", command(state, text=f"{canary_current_note} {xss_payload}"))
     state = post(
@@ -592,6 +599,7 @@ def test_zero_leakage_in_player_safe_brief_xss_and_stop_dedup(client):
             state,
             role="MIDDLE",
             phase="06:00 · Void Grubs",
+            source_note_id=source_note_id,
             trigger=f"Shove mid wave {xss_payload}",
             fallback="Stop contesting if jungle shows top",
             audience="PLAYER_VISIBLE",
@@ -640,6 +648,7 @@ def test_zero_leakage_in_player_safe_brief_xss_and_stop_dedup(client):
         content = payload["content"]
         for canary in all_canaries:
             assert canary not in content, f"LEAKED {canary} into player {fmt}"
+        assert source_note_id not in content
         assert payload["context_hash"] not in content
         assert "stop stop" not in content.lower()
         assert "Stop contesting if jungle shows top" in content

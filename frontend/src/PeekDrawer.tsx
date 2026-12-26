@@ -1,17 +1,9 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { KaironIcon, type KaironIconName } from "./components/icons";
+import { RoleMark } from "./RoleMark";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge, Button, time, words } from "./WorkspaceUi";
 import type { PeekTab, View } from "./WorkspaceShellContext";
-
-const ROLE_ICON: Record<string, KaironIconName> = {
-  TOP: "role-top",
-  JUNGLE: "role-jungle",
-  MIDDLE: "role-mid",
-  BOTTOM: "role-bot",
-  SUPPORT: "role-support",
-};
 
 const TAB_LABELS: Record<PeekTab, { title: string; targetView: View }> = {
   pool: { title: "Pool & Notes", targetView: "draft" },
@@ -55,7 +47,7 @@ export function PeekDrawer({
     >
       <header className="kr-peek-head">
         <div>
-          <p className="section-kicker">LEVEL-3 INSPECTION</p>
+          <p className="section-kicker">Series details</p>
           <strong className="kr-peek-title">{currentTabMeta.title}</strong>
         </div>
         <div className="kr-peek-head-actions">
@@ -113,9 +105,12 @@ export function PeekDrawer({
             </div>
           </div>
 
+          <p>Earlier games · {state.draft.pool.filter(c => c.reasons.some(r => r.startsWith("FEARLESS_") &&
+            !c.reasons.includes("ALREADY_PICKED"))).length} spent. This map · {Object.values(state.draft.picks).flat().length} picks,
+            {" "}{state.draft.bans.length} temporary bans. Picks leave both pools. Bans expire.</p>
           <h3>Fearless exclusions by map</h3>
           {state.series.completed_maps.length === 0 ? (
-            <p className="body-muted">No completed maps yet. Current map picks and bans stay isolated to Map 1.</p>
+            <p className="body-muted">No completed maps yet.</p>
           ) : (
             <div className="kr-peek-list">
               {state.series.completed_maps.map((completed) => {
@@ -300,10 +295,10 @@ export function PeekDrawer({
                 const opts = roster.options_by_player[playerId] ?? [];
                 return (
                   <li key={playerId} className="kr-peek-card kr-roster-peek-row">
-                    <KaironIcon name={ROLE_ICON[player.role] ?? "role-top"} size={16} />
+                    <RoleMark lane={player.role} />
                     <div>
                       <strong>
-                        {player.role} · {player.display_name ? `${player.display_name} (${player.player_id})` : player.player_id}
+                        {player.display_name ? `${player.display_name} (${player.player_id})` : player.player_id}
                       </strong>
                       <p className="kr-mono-meta">{opts.length} open picks in pool</p>
                     </div>

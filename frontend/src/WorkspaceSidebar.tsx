@@ -47,6 +47,8 @@ export function WorkspaceSidebar({
   canCreate,
   manageSeries,
   clearDisabled,
+  showRoleNames,
+  onRoleNamesChange,
   onToggleCollapse,
   navigateContour,
   navigateView,
@@ -63,6 +65,8 @@ export function WorkspaceSidebar({
   canCreate: boolean;
   manageSeries?: (mode: "clear" | "history") => void;
   clearDisabled: boolean;
+  showRoleNames: boolean;
+  onRoleNamesChange: (visible: boolean) => void;
   onToggleCollapse: () => void;
   navigateContour: (contour: Contour) => void;
   navigateView: (view: View) => void;
@@ -208,6 +212,13 @@ export function WorkspaceSidebar({
             <span className={collapsed ? "sr-only" : "kr-nav-label"}>Clear series</span>
           </button>}
         </>}
+        {!needsSignIn && (!collapsed || menuOpen) && (
+          <label className="kr-role-preference">
+            <input type="checkbox" checked={showRoleNames}
+              onChange={event => onRoleNamesChange(event.target.checked)} />
+            Show role names
+          </label>
+        )}
       </nav>
 
       {!collapsed && (

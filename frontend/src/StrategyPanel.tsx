@@ -1,3 +1,4 @@
+import { NextReserves } from "./NextReserves";
 import { LineupDecision } from "./LineupDecision";
 import { Icon } from "./Icons";
 import type { WorkspaceSnapshot } from "./types";
@@ -23,8 +24,8 @@ export function StrategyPanel({
     return (
       <section className="panel">
         <EmptyPanel icon="plan" title="Your plan starts with the draft">
-          Lock a legal composition to create the first proposed plan. You will
-          review and activate it before the replay begins.
+          Lock a legal composition to create the first proposed plan.
+          {state.series.origin === "MANUAL" ? " Activate it to open the manual log." : " Review and activate it before starting replay."}
         </EmptyPanel>
         <div className="empty-action">
           <Button onClick={onDraft} variant="secondary" icon="arrow">
@@ -38,7 +39,7 @@ export function StrategyPanel({
   const active = plan.lifecycle === "ACTIVE";
   const activationBlocked = state.draft.locked && !canActivate;
   return (
-    <section className="panel strategy-panel">
+    <section tabIndex={-1} className="panel strategy-panel">
       <div className="panel-heading">
         <div>
           <div className="section-kicker">
@@ -51,6 +52,7 @@ export function StrategyPanel({
         </Badge>
       </div>
       <LineupDecision state={state} />
+      <NextReserves state={state} />
       {state.stage === "REPLAY" && <section className="strategy-section">
         <h3>Current team decision · {disabled ? "Paused" : state.timing_window?.status ?? "Manual check"}</h3>
         <p>{disabled ? "Refresh before acting." : state.timing_window?.status_reason ?? "No automatic action is scheduled."}</p>
@@ -95,9 +97,9 @@ export function StrategyPanel({
         <h3>Activation & authority</h3>
         <p className="body-muted">
           {state.active_series_plan && !active && <>Series intent v{state.active_series_plan.plan_version} stays active until you activate this revision. </>}
-          The plan sets strategic intent. Replay observations can open or close
-          an action window. A proposed change of intent always needs your
-          activation.
+          {state.series.origin === "MANUAL" ? "Staff record observations manually. " :
+            "Replay observations can open or close an action window. "}
+          A proposed change of intent always needs your activation.
         </p>
       </div>
       <div className="plan-activation">
@@ -111,10 +113,10 @@ export function StrategyPanel({
             </strong>
             <span>
               {active
-                ? "Follow the replay to see how its conditions change."
+                ? state.series.origin === "MANUAL" ? "Log observations and record the result manually." : "Follow the replay to see how its conditions change."
                 : state.draft.locked
                   ? canActivate
-                    ? "Activate this revision to start the map replay."
+                    ? state.series.origin === "MANUAL" ? "Activate this revision to open the manual map log. Record the result there." : "Activate this revision to start the map replay."
                     : "Coach authority required to activate strategic plans."
                   : "Complete and lock the current draft before activating this revision."}
             </span>
@@ -122,7 +124,7 @@ export function StrategyPanel({
         </div>
         {active ? (
           <Button onClick={onReplay} icon="arrow">
-            Open map replay
+            {state.series.origin === "MANUAL" ? "Open map log & result" : "Open map replay"}
           </Button>
         ) : (
           <div className="role-action-group">

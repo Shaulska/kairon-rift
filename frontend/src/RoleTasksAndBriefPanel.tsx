@@ -2,20 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { MapNote, RoleTask } from "../../contracts/generated/http";
-import { KaironIcon, type KaironIconName } from "./components/icons";
+import { RoleMark, roleOrder as ROLES } from "./RoleMark";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge, Button } from "./WorkspaceUi";
 
 type Role = RoleTask["role"];
-const ROLES: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
-
-const ROLE_ICON: Record<Role, KaironIconName> = {
-  TOP: "role-top",
-  JUNGLE: "role-jungle",
-  MIDDLE: "role-mid",
-  BOTTOM: "role-bot",
-  SUPPORT: "role-support",
-};
 
 function notePhase(note: MapNote) {
   if (note.game_ms == null) return `Map ${note.map_no} review`;
@@ -44,6 +35,7 @@ export function RoleTasksAndBriefPanel({
   isCoach: boolean;
   onSaveTask: (fields: {
     task_id?: string;
+    source_note_id?: string;
     role: Role;
     phase: string;
     trigger: string;
@@ -51,18 +43,20 @@ export function RoleTasksAndBriefPanel({
     audience: "STAFF_ONLY" | "PLAYER_VISIBLE";
     revoke?: boolean;
     wasPlayerVisible?: boolean;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   onIssueBrief: () => Promise<void>;
   onRevokeBrief: () => Promise<void>;
-  onOpenBriefModal: () => void;
+  onOpenBriefModal?: () => void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingWasPlayerVisible, setEditingWasPlayerVisible] = useState(false);
-  const [role, setRole] = useState<Role>("TOP");
+  const [role, setRole] = useState<Role | "">("");
   const initialNote = state.carried_notes?.find(note => note.note_id === initialNoteId);
-  const [phase, setPhase] = useState(() => initialNote ? notePhase(initialNote) : "05:00-06:00 · First Grubs");
-  const [trigger, setTrigger] = useState(() => initialNote?.text.slice(0, 240) ?? "");
-  const [truncated, setTruncated] = useState(() => (initialNote?.text.length ?? 0) > 240);
+  const [source, setSource] = useState<MapNote | undefined>(initialNote);
+  const [phase, setPhase] = useState("");
+  const [trigger, setTrigger] = useState("");
+  const [action, setAction] = useState("");
+  const instruction = action.trim() ? trigger.trim() + " → " + action.trim() : trigger.trim();
   const roleSelect = useRef<HTMLSelectElement>(null);
   useEffect(() => {
     if (!initialNoteId) return;
@@ -87,9 +81,10 @@ export function RoleTasksAndBriefPanel({
   function resetForm() {
     setEditingId(null);
     setEditingWasPlayerVisible(false);
-    setRole("TOP");
-    setPhase("05:00-06:00 · First Grubs");
-    setTruncated(false);
+    setRole("");
+    setSource(undefined);
+    setAction("");
+    setPhase("");
     setTrigger("");
     setFallback("");
     setShareWithPlayers(false);
@@ -102,26 +97,30 @@ export function RoleTasksAndBriefPanel({
     );
     setRole(task.role);
     setPhase(task.phase);
-    setTrigger(task.trigger);
+    const [when, ...rest] = task.trigger.split(" → ");
+    setTrigger(when);
+    setAction(rest.join(" → "));
+    setSource(state.carried_notes?.find(note => note.note_id === task.source_note_id));
     setFallback(task.fallback);
     setShareWithPlayers(task.audience === "PLAYER_VISIBLE");
   }
 
   async function submitTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!formAllowed || !trigger.trim() || !fallback.trim() || !phase.trim()) return;
+    if (!formAllowed || !role || instruction.length > 240 || (source && !action.trim()) || !trigger.trim() || !fallback.trim() || !phase.trim()) return;
     const audience: "STAFF_ONLY" | "PLAYER_VISIBLE" =
       isCoach && shareWithPlayers ? "PLAYER_VISIBLE" : "STAFF_ONLY";
-    await onSaveTask({
+    const saved = await onSaveTask({
       ...(editingId ? { task_id: editingId } : {}),
       role,
       phase: phase.trim(),
-      trigger: trigger.trim(),
+      trigger: instruction,
+      source_note_id: source?.note_id,
       fallback: fallback.trim(),
       audience,
       wasPlayerVisible: editingWasPlayerVisible,
     });
-    resetForm();
+    if (saved) resetForm();
   }
 
   return (
@@ -143,11 +142,7 @@ export function RoleTasksAndBriefPanel({
         </p>
       ) : (
         <>
-          {tasks.length === 0 ? (
-            <p className="body-muted">
-              No role tasks authored yet. Add concise triggers and fallbacks for staff or players.
-            </p>
-          ) : (
+          {tasks.length > 0 && (
             <div className="kr-peek-list" data-testid="role-tasks-list">
               {tasks.map((task) => {
                 const revoked = Boolean(task.revoked_at);
@@ -161,8 +156,7 @@ export function RoleTasksAndBriefPanel({
                   >
                     <div className="kr-task-head">
                       <span className="kr-roster-role-label">
-                        <KaironIcon name={ROLE_ICON[task.role]} size={15} />
-                        <strong>{task.role}</strong> · {task.phase}
+                        <RoleMark lane={task.role} /> {task.phase}
                       </span>
                       <Badge
                         tone={
@@ -180,6 +174,8 @@ export function RoleTasksAndBriefPanel({
                             : "Staff only"}
                       </Badge>
                     </div>
+                    {state.carried_notes?.filter(n => n.note_id === task.source_note_id).map(n =>
+                      <small key={n.note_id}>Staff source · {notePhase(n)} · {n.text}</small>)}
                     <p>
                       <strong>Trigger:</strong> {task.trigger}
                     </p>
@@ -238,25 +234,27 @@ export function RoleTasksAndBriefPanel({
               <h3>{editingId ? "Edit role task" : "Add role task"}</h3>
               {!editingId && state.carried_notes?.map(note => (
                 <button key={note.note_id} type="button" className="button button-secondary"
-                  disabled={!formAllowed || Boolean(trigger || fallback)}
+                  disabled={!formAllowed || Boolean(trigger || fallback || action)}
                   onClick={() => {
-                    setPhase(notePhase(note));
-                    setTrigger(note.text.slice(0, 240));
-                    setTruncated(note.text.length > 240);
+                    setSource(note);
+                    setRole("");
+                    setPhase("");
                     roleSelect.current?.focus();
                     setShareWithPlayers(false);
                   }}>Use Map {note.map_no} note · {note.text.slice(0,60)}{note.text.length > 60 && "…"}</button>
               ))}
+              {source && <p>Staff source · {notePhase(source)} · {source.text}</p>}
               <div className="kr-form-row">
                 <label className="planning-field">
                   Role
                   <select
-                    ref={roleSelect}
+                    required ref={roleSelect}
                     aria-label="Task role"
                     value={role}
                     disabled={!formAllowed}
                     onChange={(e) => setRole(e.target.value as Role)}
                   >
+                    <option value="" disabled>Choose a role</option>
                     {ROLES.map((r) => (
                       <option key={r} value={r}>
                         {r}
@@ -267,7 +265,7 @@ export function RoleTasksAndBriefPanel({
                 <label className="planning-field">
                   Phase
                   <input
-                    aria-label="Task phase"
+                    aria-label="Task phase" placeholder="First dragon setup"
                     type="text"
                     required
                     maxLength={80}
@@ -277,22 +275,28 @@ export function RoleTasksAndBriefPanel({
                   />
                 </label>
               </div>
-              {truncated && <p role="status">Only the first 240 characters were copied. Check the trigger before saving.</p>}
               <label className="planning-field">
-                Trigger
+                When
                 <input
                   aria-label="Task trigger"
                   type="text"
                   required
                   maxLength={240}
-                  placeholder="Crash wave three before stepping to river"
+                  placeholder="Mid and bot can move"
                   value={trigger}
                   disabled={!formAllowed}
                   onChange={(e) => setTrigger(e.target.value)}
                 />
               </label>
               <label className="planning-field">
-                Fallback
+                Action
+                <input aria-label="Task action" type="text" maxLength={240} required={Boolean(source)}
+                  placeholder="Move to river together" value={action} disabled={!formAllowed}
+                  onChange={e => setAction(e.target.value)}/>
+                <small>{instruction.length}/240 · {instruction || "Condition → action"}</small>
+              </label>
+              <label className="planning-field">
+                If the condition fails
                 <input
                   aria-label="Task fallback"
                   type="text"
@@ -323,7 +327,8 @@ export function RoleTasksAndBriefPanel({
                 <Button
                   type="submit"
                   variant="secondary"
-                  disabled={!formAllowed || !trigger.trim() || !fallback.trim()}
+                  disabled={!formAllowed || !role || !phase.trim() || !trigger.trim() || !fallback.trim() ||
+                    instruction.length > 240 || Boolean(source && !action.trim())}
                 >
                   {editingId ? "Update role task" : "Save role task"}
                 </Button>
@@ -356,13 +361,14 @@ export function RoleTasksAndBriefPanel({
         </div>
 
         <p className="microcopy">
+          <strong>Players will see {tasks.filter(t => !t.revoked_at && t.audience === "PLAYER_VISIBLE").length} of {tasks.filter(t => !t.revoked_at).length} saved tasks. </strong>
           Player briefs include only Coach-approved player-visible tasks and omit staff notes,
           scouting details, and raw context hashes.
         </p>
 
         <div className="kr-brief-actions">
           <Button
-            disabled={disabled || !isCoach || !planActive}
+            disabled={disabled || !onOpenBriefModal || !isCoach || !planActive}
             title={
               !isCoach
                 ? "Coach authority required"
@@ -375,7 +381,7 @@ export function RoleTasksAndBriefPanel({
             Issue &amp; Export Brief
           </Button>
           {activeBrief && (
-            <Button variant="secondary" disabled={disabled} onClick={onOpenBriefModal}>
+            <Button variant="secondary" disabled={disabled || !onOpenBriefModal} onClick={onOpenBriefModal}>
               Open Brief Export
             </Button>
           )}

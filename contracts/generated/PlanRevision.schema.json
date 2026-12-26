@@ -104,6 +104,21 @@
           "title": "Role",
           "type": "string"
         },
+        "source_note_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Note Id"
+        },
         "task_id": {
           "maxLength": 160,
           "minLength": 1,

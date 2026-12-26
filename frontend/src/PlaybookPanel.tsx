@@ -1,13 +1,13 @@
+import { RoleMark, roleOrder as roles } from "./RoleMark";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type {
-  AuthStatusResponse, BlueprintSlot, LeagueCohort, PlaybookBlueprintView as Blueprint, WorkspaceSnapshot,
+  AuthStatusResponse, LeagueCohort, PlaybookBlueprintView as Blueprint, WorkspaceSnapshot,
 } from "../../contracts/generated/http";
 import { ApiError, playbookApi } from "./api";
 import { Badge, Button, words } from "./WorkspaceUi";
 import { HandoffFields, handoffFields, handoffHint } from "./PlaybookHandoff";
 import "./playbook.css";
 
-const roles: BlueprintSlot["role"][] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
 const leagues: LeagueCohort[] = ["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"];
 type Scope = Blueprint["scope"];
 
@@ -50,8 +50,8 @@ function Editor({ record, state, save, cancel, busy }: {
       <datalist id="series-pool">{state?.draft.pool.map(pick =>
         <option key={pick.champion_id} value={pick.champion_id}>{pick.name}</option>)}</datalist>
       <div className="book-slots">{order.map(role =>
-        <label key={role} className="planning-field">{words(role)}
-          <input name={role} list="series-pool" maxLength={160}
+        <label key={role} className="planning-field"><RoleMark lane={role} />
+          <input aria-label={words(role)} name={role} list="series-pool" maxLength={160}
             defaultValue={slots.find(slot => slot.role === role)?.champion_id} />
         </label>)}</div>
       <div className="plan-fields">
@@ -178,7 +178,7 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
                 </div>
                 <p>Patch {item.patch_id}{item.from_patch && " · From " + item.from_patch} · {item.league_cohort}</p>
                 {!!slots.length && <div className="book-slots">{slots.map((slot, i) =>
-                  <div key={slot.role}><small>{words(slot.role)}{i === 0 ? " · Required" : i === 1 && slots.length === 2 ? " · Flexible" : ""}</small>
+                  <div key={slot.role}><small><RoleMark lane={slot.role} />{i === 0 ? " · Required" : i === 1 && slots.length === 2 ? " · Flexible" : ""}</small>
                     <strong>{state?.draft.pool.find(p => p.champion_id === slot.champion_id)?.name ?? slot.champion_id}</strong>
                     {slot.note && <span>{slot.note}</span>}</div>)}</div>}
                 <div className="assessment-evidence">
