@@ -87,8 +87,11 @@ try {
     }
     const target = button(tabName);
     await target.focus();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Shift+Tab');
+    // Signals is the final tab. The panel after it mounts new controls while
+    // loading. Check the keyboard round-trip via its stable navigation neighbor.
+    const backFirst = name === 'Pro SoloQ & Scrims';
+    await page.keyboard.press(backFirst ? 'Shift+Tab' : 'Tab');
+    await page.keyboard.press(backFirst ? 'Tab' : 'Shift+Tab');
     await expect(target).toBeFocused();
     assert.ok(await target.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
     await page.keyboard.press('Enter');
@@ -195,6 +198,7 @@ try {
   await button('New / Switch series').click();
   await button('Create synthetic series').click();
   await expect(page).toHaveURL(/workspace=ws-/);
+  await expect(button('Fill legal fixture draft')).toBeVisible();
   await navigate(screen);
   await button('Private Club Scrims').click();
   await expect(panel).toContainText('Synthetic Moon');

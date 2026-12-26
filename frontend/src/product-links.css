@@ -1,0 +1,23 @@
+.kr-product-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: clamp(12px, 2vw, 22px);
+  font-size: var(--ro-type-label-size);
+  line-height: 1.5;
+}
+.kr-product-links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 40px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: currentColor;
+  color: var(--ro-text-secondary);
+}
+.kr-product-links a:is(:hover, :focus-visible, [aria-current="page"]) { color: var(--ro-text); }
+.kr-product-links a[aria-current="page"] { text-decoration-thickness: 2px; }
+.auth-panel > .kr-product-links { border-top: 1px solid var(--ro-border); }
+@media (max-width: 440px) {
+  .auth-panel > .kr-product-links { font-size: 12px; column-gap: 10px; }
+}

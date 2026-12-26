@@ -427,7 +427,9 @@ B1 create, update and read payloads accept nullable `opponent_frame` and `struct
 
 ## Phase B4 · Pro SoloQ and private scrims (WF-108, PA43)
 
-Open **Prepare & Scout → Pro SoloQ & Scrims** with or without an active series. A coach can check whether an opponent's practice merits preparing a response and compare the club's prior experience on a proposed pick. Draft Forge shows separate practice and private-history cards alongside unchanged stage evidence. Neither input changes stage counts, candidate ordering, model admission, plan activation or PA37 exports. In the synthetic PA43 case, 12 verified practice games on 27.01 coexist with zero stage matches. Practice volume alone cannot establish a competitive pick, player readiness or victory benefit.
+In HOSTED_TEAM, the [public demo boundary](RIOT_PRODUCT_REVIEW.md) takes precedence. Authenticated practice reads report configured=false, alias inclusion is disabled and matchup rows carry no practice references. Stage records remain available. Club scrims keep their own team authorization.
+
+In a separately configured private analysis environment, open **Meta & Intel → Pro SoloQ & Scrims** with or without an active series. A coach can check whether an opponent's practice merits preparing a response and compare the club's prior experience on a proposed pick. Draft Forge shows separate practice and private-history cards alongside unchanged stage evidence. Neither input changes stage counts, candidate ordering, model admission, plan activation or PA37 exports. In the synthetic PA43 case, 12 verified practice games on 27.01 coexist with zero stage matches. Practice volume alone cannot establish a competitive pick, player readiness or victory benefit.
 
 ### Offline roster and Match-V5 admission
 

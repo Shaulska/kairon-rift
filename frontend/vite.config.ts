@@ -3,6 +3,11 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      input: ["index.html", "overview/index.html", "privacy/index.html", "terms/index.html"],
+    },
+  },
   server: {
     host: "127.0.0.1",
     port: 5173,

@@ -9,6 +9,7 @@ services:
       RIFT_KB_DB_PATH: ${RIFT_KB_DB_PATH:-/data/tier1_kb.sqlite}
       RIFT_SCOUTING_DB_PATH: ${RIFT_SCOUTING_DB_PATH:-/data/scouting_stage02.sqlite}
       RIFT_CATALOG_PATH: ${RIFT_CATALOG_PATH:-/data/riot/catalog.sqlite3}
+      KAIRON_RIOT_SITE_VERIFICATION: ${KAIRON_RIOT_SITE_VERIFICATION:-}
       RIFT_OPS_STATE_DIR: ${RIFT_OPS_STATE_DIR:-/var/lib/kairon/patch-registry}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-600}

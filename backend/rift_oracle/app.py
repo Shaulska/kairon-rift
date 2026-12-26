@@ -455,6 +455,10 @@ def create_app(
     env_kb = os.environ.get("RIFT_KB_DB_PATH", "").strip()
     kb = kb_service or KbService(kb_db_path or (Path(env_kb) if env_kb else None))
     app.state.kb_service = kb
+    # The hosted KB is shared across tenants. A query filter cannot authorize
+    # private practice records. Keep both read paths closed until player grants exist.
+    hosted_workspace = authenticator.mode == "HOSTED_TEAM"
+    practice_kb = KbService(None) if hosted_workspace else kb
 
     comfort = DraftForgeStore(store)
     overrides = "/v1/draft-forge/roster-overrides"
@@ -491,7 +495,10 @@ def create_app(
 
     @app.get("/v1/soloq/signals", response_model=SoloqSignalsResponse)
     def soloq_signals(request: Request, query: SoloqQuery = Query()):
-        return kb.soloq_signals(query, kb_reset(request))
+        reset = kb_reset(request)
+        if hosted_workspace and query.include_unverified_aliases:
+            query = query.model_copy(update={"include_unverified_aliases": False})
+        return practice_kb.soloq_signals(query, reset)
 
     @app.get("/v1/scrims", response_model=ScrimListResponse)
     def list_scrims(request: Request, query: ScrimQuery = Query()):
@@ -523,7 +530,7 @@ def create_app(
 
     @app.get("/v1/kb/matchups", response_model=KbMatchupsResponse)
     def kb_matchups(request: Request, query: KbMatchupsQuery = Query()):
-        return kb.matchups(query, kb_reset(request))
+        return kb.matchups(query, kb_reset(request), include_soloq=not hosted_workspace)
 
     @app.get("/v1/patch-regimes", response_model=PatchRegimesResponse)
     def read_patch_regimes(request: Request):

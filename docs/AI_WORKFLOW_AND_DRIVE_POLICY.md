@@ -20,6 +20,8 @@
 
 **PyCharm evidence · 2026-12-26.** [WF-144](../AI_WORKFLOW_LOG.md#wf-144--patch-registry-and-soloq-access-review--2026-12-26) records the JetBrains formatter run against the registry worker and its tests, the local verification and publication scope. This evidence excludes account details and API credentials.
 
+**PyCharm evidence · 2026-12-26.** [WF-146](../AI_WORKFLOW_LOG.md#wf-146--riot-review-preparation--2026-12-26) records PyCharm formatter use for the hosted review tests, browser comparisons and owner approval of the public demo scope. Verification challenges, keys, private player histories and test logins stay outside the journal.
+
 ## 2. Google Drive artifact preservation
 
 Project folder: https://drive.google.com/drive/folders/1F1v6h34iSVIAIfFYP3QhzXWoD69vgrsd

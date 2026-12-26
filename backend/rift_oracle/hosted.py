@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import time
 from urllib.parse import urlparse
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 import psycopg
 from starlette.concurrency import run_in_threadpool
@@ -215,6 +217,16 @@ def create_hosted_app(
     authenticator = HostedAuthAuthenticator(store, cfg)
     app = create_app(cfg.url, staff_auth=authenticator, **kwargs)
     app.state.hosted_settings = cfg
+
+    @app.api_route("/riot.txt", methods=["GET", "HEAD"], include_in_schema=False)
+    def riot_site_verification():
+        # Only a temporary, operator-supplied public challenge may be served.
+        # Explicit 404 also prevents an old static file from resurfacing.
+        proof = os.environ.get("KAIRON_RIOT_SITE_VERIFICATION", "")
+        if (not re.fullmatch(r"[A-Za-z0-9_.=-]{1,256}", proof)
+                or "rgapi-" in proof.casefold()):
+            return PlainTextResponse("", status_code=404)
+        return PlainTextResponse(proof)
 
     @app.get("/ready")
     def hosted_ready():

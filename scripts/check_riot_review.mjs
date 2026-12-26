@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Anonymous public routes only. No live credentials, player data or changes.
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { createRequire } from "node:module";
+import path from "node:path";
+const { chromium, expect } = createRequire(new URL("../frontend/package.json", import.meta.url))("@playwright/test");
+const base = new URL(process.argv[2]).origin;
+assert.equal(new URL(base).protocol, "https:");
+const local = new URL(base).hostname === "127.0.0.1";
+const folder = process.argv[3] ?? ".test-artifacts/riot-review";
+await mkdir(folder, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.RIFT_BROWSER_EXECUTABLE });
+const errors = [];
+try {
+  const page = await browser.newPage({ ignoreHTTPSErrors: local, reducedMotion: "reduce" });
+  page.setDefaultTimeout(10000);
+  page.on("pageerror", error => errors.push(error.name));
+  page.on("response", response => {
+    if (response.status() >= 400) errors.push([response.status(), new URL(response.url()).pathname]);
+  });
+  page.on("request", request => {
+    const { origin, pathname } = new URL(request.url());
+    if (origin !== base || (pathname.startsWith("/v1/") && new URL(page.url()).pathname !== "/")) {
+      errors.push("Unexpected external or workspace request " + pathname);
+    }
+  });
+  const link = name => page.getByRole("link", { name, exact: true });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const pages = { overview: "Product tour", privacy: "Privacy Policy", terms: "Terms of Service" };
+  async function checkLayout(name, size, theme) {
+    await page.setViewportSize({ width: size, height: 900 });
+    if (await page.locator("html").getAttribute("data-theme") !== theme) await button("Dark theme").click();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(overflow <= 1, [name, size, theme, overflow].join(" "));
+    if (size === 1440 || size === 360) {
+      await page.screenshot({ fullPage: true, path: path.join(folder, [name, size, theme].join("-") + ".png") });
+    }
+  }
+  await page.goto(base + "/");
+  await expect(button("Sign in")).toBeEnabled();
+  for (const [slug, title] of Object.entries(pages)) await expect(link(title)).toHaveAttribute("href", "/" + slug + "/");
+  for (const width of [1440, 360, 320]) {
+    for (const theme of ["light", "dark"]) await checkLayout("login", width, theme);
+  }
+  for (const name of ["Accept invite", "Recover & Reset", "Sign in"]) {
+    await page.getByRole("tab", { name, exact: true }).click();
+    await expect(link("Terms of Service")).toBeVisible();
+  }
+  await link("Product tour").focus();
+  await page.keyboard.press("Enter");
+  for (const [slug, title] of Object.entries(pages)) {
+    const url = base + "/" + slug + "/";
+    if (slug !== "overview") await page.getByRole("navigation", { name: "Product information" }).getByText(title, { exact: true }).click();
+    await expect(page).toHaveURL(url);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(link("Staff sign-in")).toHaveAttribute("href", "/");
+    await expect(page.locator("main a[href^='mailto:']")).toHaveCount(1);
+    await expect(page.locator(".legal-notice")).toContainText("Riot Games");
+    for (const width of [1440, 820, 390, 360, 320]) {
+      for (const theme of ["light", "dark"]) await checkLayout(slug, width, theme);
+    }
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await page.evaluate(() => { document.documentElement.style.zoom = "200%"; });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.evaluate(() => { document.documentElement.style.zoom = ""; });
+    if (slug === "overview") {
+      await expect(page.locator("#practice")).toContainText("Fictional data");
+      await expect(page.locator(".kr-week strong")).toHaveText("6");
+      const follow = page.locator("#practice summary");
+      await follow.press("Enter");
+      await expect(page.locator("#practice details p")).toBeVisible();
+      await button("Azir").press("Space");
+      await expect(button("Azir")).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".kr-week strong")).toHaveText("1");
+      await expect(page.locator("#practice details p")).toBeHidden();
+      await button("Orianna").click();
+      await expect(page.locator(".kr-week strong")).toHaveText("6");
+    }
+    console.log("PASS", slug, "direct load, keyboard navigation, both themes and reflow");
+  }
+  await link("Staff sign-in").click();
+  await expect(button("Sign in")).toBeVisible();
+  assert.equal((await page.request.get(base + "/v1/soloq/signals")).status(), 401);
+  const noJS = await browser.newPage({ javaScriptEnabled: false, ignoreHTTPSErrors: local });
+  for (const slug of Object.keys(pages)) {
+    await noJS.goto(base + "/" + slug + "/");
+    await expect(noJS.locator("main h1")).toBeVisible();
+    await expect(noJS.locator("main a[href^='mailto:']")).toBeVisible();
+  }
+  assert.deepEqual(errors, []);
+  console.log("PASS anonymous access, recovery tabs, no third-party requests, JS-free text, no page errors");
+} finally {
+  await browser.close();
+}

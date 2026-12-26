@@ -213,6 +213,8 @@ docker compose run --rm api python -m rift_oracle.hosted_ops retire-audit --rete
 
 ## 7. Public Judge Demo Overlay (`docker-compose.demo.yml`)
 
+See [Riot product review](RIOT_PRODUCT_REVIEW.md) for the public pages, optional temporary site proof, anonymous acceptance checks and hosted practice restrictions. These notices describe the specific Kairon Rift demonstration operated by the owner. Other operators must review the content and contact information before making their own installation available.
+
 For a dedicated HTTPS judge demo host with automatic Let's Encrypt certificates via Caddy and read-only public Leaguepedia + Data Dragon stores:
 
 1. Sync public data outside Git on the host using the runtime-only environment (no `pgserver` required on Linux ARM64):

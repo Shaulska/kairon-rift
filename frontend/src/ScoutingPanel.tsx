@@ -880,7 +880,9 @@ export function ScoutingPanel({
                     <span className="badge badge-muted">PRO_PLAYER_SOLOQ</span>
                   </div>
                   <span className="scouting-metric-sub">SOLOQ_EARLY_SIGNAL · Never mixed into PRO_STAGE</span>
-                  {!soloqCohort || soloqCohort.champions.length === 0 ? (
+                  {auth?.auth_mode === "HOSTED_TEAM" ? (
+                    <p className="body-muted">Player history is off for this demo.</p>
+                  ) : !soloqCohort || soloqCohort.champions.length === 0 ? (
                     <p className="body-muted">No verified Pro SoloQ games tracked for {profile.team_name}.</p>
                   ) : (
                     <ul className="scouting-cohort-list">

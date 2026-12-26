@@ -238,7 +238,7 @@ class KbService:
                 structural_profile=profiles(db, limits, cid).get(cid),
                 synergies=pairs("synergy","b"), matchups=pairs("matchup","enemy"))
 
-    def matchups(self, query: KbMatchupsQuery, reset):
+    def matchups(self, query: KbMatchupsQuery, reset, *, include_soloq: bool):
         lane = query.lane or ("BOT_2V2" if query.mode == "2v2" else "TOP")
         if query.mode == "1v1" and lane not in _LANES_1V1:
             raise DomainError(
@@ -276,7 +276,7 @@ class KbService:
             else:
                 entries = _matchups_2v2(db, where, params, _DUO_ROLES[lane], champ_filter, opp_filter, query.limit)
             referenced = {cid for entry in entries for cid in (*entry["ally_champions"], *entry["enemy_champions"])}
-            soloq_refs = _soloq_reference_map(db, limits, query.league, referenced)
+            soloq_refs = _soloq_reference_map(db, limits, query.league, referenced) if include_soloq else {}
             for entry in entries:
                 seen = []
                 for cid in (*entry["ally_champions"], *entry["enemy_champions"]):

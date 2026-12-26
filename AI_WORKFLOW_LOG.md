@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-26
-**Log version:** 1.19 (WF-144, patch registry and SoloQ access review)
+**Log version:** 1.20 (WF-146, Riot product review preparation)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -1946,6 +1946,18 @@ Owner asked for faster scanning across Match Series and other views while retain
 - **Final local checks** — Full pytest 879 passed, 5 research-dependent skips, 37 subtests passed. The four affected files passed all 25 tests in the research environment. Registry tests passed again after formatting (10). Frontend typecheck, production build and git diff --check passed. No separate frontend lint script. Two Data Dragon imports kept 48 rows, floor 26.01 and newest 26.24 (16.24.1). Keyboard scrolling, light and dark screenshots, no overflow in the 48-row test. At 360 px the revised date now fits one line. Existing shared shell and tokens are unchanged.
 - **Handoff** — One authorized release candidate, to be published after staged tree validation. Hosted checks and commit identity belong in the separate release receipt. The unrelated untracked skill is excluded. DRIVE_SYNC_PENDING. No private input belongs in the release. H06 NOT_RUN. Human coaching benefit and time savings NOT_MEASURED.
 
+### WF-145 — Hosted registry receipt · 2026-12-26
+
+The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRjCqRb1km6ZG_VwCvWR/view) confirms 98e866213596a4a6d697be7186ba751d5e86b679, HTTPS readback, 48 entries and all 15 Drive paths including the WF-144 log. No player data was acquired. This entry records the prior receipt without changing that publication.
+
+### WF-146 — Riot review preparation · 2026-12-26
+
+- **Owner scope** — Europe/Kyiv. OpenAI Codex desktop (GPT-6), main from 98e866213596a4a6d697be7186ba751d5e86b679. The owner approved an English overview with interactive fictional practice, public terms, privacy information, the existing NOTICE contact, a hosted SoloQ restriction, one commit, private GitHub sync and deployment after verification. No authority to submit the Riot form or accept terms.
+- **Inspection** — Reviewed the Riot Developer FAQ, application policy, verification instructions, hosted sign-in, cookie and audit behavior, and both KB read paths. Practice data has no member-specific consent boundary. The hosted API now returns an unconfigured practice response and skips the separate matchup practice lookup. A temporary proof handler remains off until a public challenge is supplied. The existing local fixture path remains available. The worktree retained the unrelated untracked skill outside release scope.
+- **Work and tools** — Codex edited the PyCharm checkout. The isolated JetBrains PyCharm 2026.3.2 formatter (PY-263.9005.85, defaults) formatted tests/backend/test_riot_review.py. Public routes use Visual System v1.1, standalone HTML and a fictional weekly activity example. The hosted sign-in includes all three links. Scouting, Forge and the practice screen distinguish disabled player history. No design token changes or deleted files. No Junie or Air run.
+- **Local verification** — 881 passed, 37 subtests and 5 optional ML skips in the main suite. All 25 tests in the affected files passed in the research environment. The nine targeted tests, TypeScript, production build, fresh local hosted sessions and public browser tests passed. Compared before and after in Chrome using project Playwright with an isolated PostgreSQL database. Checked both themes, 320–1440 px, keyboard, 200% zoom and direct public HTML without JavaScript. B4 initially lost focus after series creation. Waited for draft readiness and tested the keyboard round-trip via the preceding navigation control. B4 then passed including isolation and 401. No separate frontend lint script.
+- **Limits and handoff** — One owner-authorized commit after staged validation. Publish the release and keep post-deployment and Drive readbacks in the separate receipt. No Riot terms accepted, forms submitted, keys requested or player records imported. Domain verification awaits a real portal challenge. Notices reflect current demo behavior. Independent legal review, physical device testing and human coaching validation NOT_RUN. Coaching impact and savings NOT_MEASURED.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2118,6 +2130,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.17 | 2026-12-26 | WF-142. Owner-authorized release preparation for the coach workflow and compact display. |
 | 1.18 | 2026-12-26 | WF-143. Deployed the coach workflow and compact UI, verified the signed-in site and recorded data limits. |
 | 1.19 | 2026-12-26 | WF-144. Public patch registry, coach-facing patch history and Riot access review. |
+| 1.20 | 2026-12-26 | WF-145–146. Registry receipt and Riot review preparation. |
 
 ## 10. Provenance of the forwarded review summary
 

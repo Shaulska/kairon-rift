@@ -695,6 +695,24 @@ function Scrims(props: Props) {
   );
 }
 
+function HostedPractice() {
+  return (
+    <section className="panel" aria-label="SoloQ availability">
+      <h2>Pro SoloQ early signal</h2>
+      <p>Player history is off for this demo. No ranked accounts are connected.</p>
+      <p className="body-muted">
+        Explore how a coach could review a week of practice. The example uses fictional matches
+        and stays separate from professional stage statistics.
+      </p>
+      <div className="signal-row">
+        <a className="button button-secondary" href="/overview/#practice" target="_blank" rel="noopener noreferrer">
+          Try the practice example <span className="sr-only">(opens in a new tab)</span>
+        </a>
+      </div>
+    </section>
+  );
+}
+
 export function SoloqScrimsPanel(props: Props) {
   const [privateView, setPrivate] = useState(false);
   return (
@@ -707,7 +725,8 @@ export function SoloqScrimsPanel(props: Props) {
           Private Club Scrims
         </button>
       </div>
-      {privateView ? <Scrims key={identity(props.auth)} {...props} /> : <Soloq key={identity(props.auth)} {...props} />}
+      {privateView ? <Scrims key={identity(props.auth)} {...props} /> :
+        props.auth.auth_mode === "HOSTED_TEAM" ? <HostedPractice /> : <Soloq key={identity(props.auth)} {...props} />}
     </section>
   );
 }
@@ -752,7 +771,9 @@ export function ForgeSignals(props: Props & { result: DraftForgeEvaluateResponse
         <div>PRO_STAGE = {result.total_matches} · SoloQ is a separate early signal</div>
         {practice.status}
         {solo &&
-          (solo.sqlite_sha256 !== result.sqlite_sha256 ? (
+          (auth.auth_mode === "HOSTED_TEAM" ? (
+            <p>Player history is off for this demo.</p>
+          ) : solo.sqlite_sha256 !== result.sqlite_sha256 ? (
             "Snapshot changed. Refresh Draft Forge."
           ) : (
             <div>
