@@ -11,3 +11,7 @@
 		header_up X-Forwarded-For {remote_host}
 	}
 }
+
+www.{$KAIRON_DEMO_DOMAIN}, {$KAIRON_DEMO_LEGACY_DOMAIN} {
+	redir https://{$KAIRON_DEMO_DOMAIN}{uri} permanent
+}

@@ -227,7 +227,7 @@ sudo chown -R 10001:10001 /srv/kairon-data
 
 Container user `kairon` runs with pinned UID/GID `10001:10001`, so `/srv/kairon-data` retains `0700`/`0600` permissions (never `chmod 777`) when mounted read-only at `/data:ro`.
 
-2. Validate [deploy/Caddyfile.demo](../deploy/Caddyfile.demo) and launch the overlay (publishes only `80`/`443` on Caddy; removes host port `8080` from `nginx` and proxies strictly over `kairon_internal` `172.30.0.0/24`):
+2. Validate [deploy/Caddyfile.demo](../deploy/Caddyfile.demo) and launch the overlay (publishes only `80`/`443` on Caddy; removes host port `8080` from `nginx`, proxies strictly over `kairon_internal` `172.30.0.0/24`, and permanently redirects `www.${KAIRON_DEMO_DOMAIN}` plus optional `KAIRON_DEMO_LEGACY_DOMAIN` to `https://${KAIRON_DEMO_DOMAIN}`):
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps caddy \

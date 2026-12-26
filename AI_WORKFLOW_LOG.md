@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-26
-**Log version:** 1.21 (WF-147, desktop 100dvh scroll-lock fix, JS-free Riot legal footer, and hosted sync)
+**Log version:** 1.22 (WF-148, production domain cutover to kairon-rift.com, 301 redirects, and judge account refresh)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -1968,6 +1968,16 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Verification** — Contracts (`10` JSON schemas, `contracts.ts`, `http.ts`), `npm run build --prefix frontend` (`index-h9Wf3Ov-.js` `260.34 kB`, zero warnings), CSS audit (`defined=197 used=147 undef=0`, zero `v0.4`/`bridge.css` imports), `pytest` (`27 passed` across Riot review, draft practice, patch registry, reserve answer), 8 Playwright Chromium `151.0.7922.34` suites (`check_coach_experience.py`, `check_browser.mjs`, `check_stage04_shared_ui.mjs`, `check_phase_b2_ui.mjs`, `check_phase_b3_ui.mjs`, `check_phase_b4_ui.mjs`, `check_pr3_match_series_ui.mjs`, `check_pr4_forge_intel_ui.mjs` — all `PASS`), clean-copy `scripts/check_docs.py` (`71` markdown files, `0` errors), and `git diff --check` clean (`0` Cyrillic, `0` privacy hits).
 - **Limits** — macOS Chromium only (`PENDING_CROSS_OS_MATRIX`); `human_coach_validation: NOT_RUN`; `MODEL_NOT_ADMITTED` locked; no Riot form submitted; time and coaching benefit NOT_MEASURED.
 
+### WF-148 — Production domain cutover (`kairon-rift.com`), permanent redirects, and judge account refresh · 2026-12-26
+
+- **Owner request and scope** — 2026-12-26 (Europe/Kyiv). Following registration of `kairon-rift.com` and Cloudflare DNS-only (`A` records for `@` and `www`) activation, the owner authorized migrating the hosted demo from `kairon-rift.duckdns.org` to `https://kairon-rift.com` with `301` permanent redirects from `www.kairon-rift.com` and `kairon-rift.duckdns.org`, updating public privacy and Riot review documentation, and issuing fresh isolated judge accounts (`judge01..judge15@kairon-rift.com`) while disabling the superseded `@kairon-rift.duckdns.org` logins. Preserved all `G1–G6` governance locks, Visual System v1.1 tokens, zero new dependencies, and untouched local `skills/`.
+- **Changes** —
+  1. `deploy/Caddyfile.demo` & `docker-compose.demo.yml`: Added permanent `301` redirect block for `www.{$KAIRON_DEMO_DOMAIN}` and optional `{$KAIRON_DEMO_LEGACY_DOMAIN}` (defaulting to `www.${KAIRON_DEMO_DOMAIN}` so `caddy validate` succeeds with or without a legacy hostname). Documented in `docs/DEPLOY.md`.
+  2. `frontend/privacy/index.html` & `docs/RIOT_PRODUCT_REVIEW.md`: Updated operator hostname and public review URLs (`/overview/`, `/privacy/`, `/terms/`, `/riot.txt`) to `https://kairon-rift.com`.
+  3. Hosted VPS cutover: Updated `/srv/kairon-rift/.env` (`KAIRON_DEMO_DOMAIN=kairon-rift.com`, `KAIRON_DEMO_LEGACY_DOMAIN=kairon-rift.duckdns.org`, `RIFT_HOSTED_ORIGIN=https://kairon-rift.com`), validated `Caddyfile.demo` with `caddy validate`, rebuilt `api`, recreated `api` and `caddy`, reloaded `nginx`, kept `db`, `patch-registry`, and `/srv/kairon-data` untouched, provisioned fresh isolated `judge01..judge15@kairon-rift.com` (`COACH`, `EXPORT_STAFF,EXPORT_PLAYERS`, no `MEMBERSHIP_ADMIN`) into `/home/ubuntu/kairon-judge-credentials.txt` (`0600`), and suspended/revoked superseded `@kairon-rift.duckdns.org` judge logins.
+- **Verification** — Local Vite build, contracts, targeted `pytest` (`test_riot_review.py`), clean-copy `check_docs.py`, `git diff --check`, and zero-Cyrillic/privacy scrub passed. Post-cutover HTTPS checks verified Let's Encrypt TLS on `kairon-rift.com`, `301` redirects from `www.kairon-rift.com` and `kairon-rift.duckdns.org`, `node scripts/check_riot_review.mjs https://kairon-rift.com`, signed-in live verification on `https://kairon-rift.com` with `judge15@kairon-rift.com` (and `401` refusal of superseded `@kairon-rift.duckdns.org` login), `hosted_ops verify-audit`, zero API restarts/errors, and `VPS_GIT_DIRTY=0`.
+- **Limits** — Cloudflare DNS remains `DNS only` (grey cloud) so Caddy handles TLS and real client IP rate limiting cleanly without Cloudflare proxy IP rewriting. `human_coach_validation: NOT_RUN`, `PENDING_CROSS_OS_MATRIX`, and `MODEL_NOT_ADMITTED` remain unchanged.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2142,6 +2152,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.19 | 2026-12-26 | WF-144. Public patch registry, coach-facing patch history and Riot access review. |
 | 1.20 | 2026-12-26 | WF-145–146. Registry receipt and Riot review preparation. |
 | 1.21 | 2026-12-26 | WF-147. Reconciled local index, fixed desktop 100dvh scroll-jump on `Assess a series plan` (`overflow: clip` + `position: relative`), added JS-free Riot legal notice fallback to public pages, verified 8 Playwright suites, and synchronized hosted VPS. |
+| 1.22 | 2026-12-26 | WF-148. Migrated hosted demo to `https://kairon-rift.com` with `301` redirects from `www.kairon-rift.com` and `kairon-rift.duckdns.org`, updated Privacy Policy and Riot review docs, refreshed isolated judge accounts (`@kairon-rift.com`), and verified live HTTPS + Riot checks. |
 
 ## 10. Provenance of the forwarded review summary
 

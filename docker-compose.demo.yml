@@ -43,6 +43,7 @@ services:
       - "443:443/udp"
     environment:
       KAIRON_DEMO_DOMAIN: ${KAIRON_DEMO_DOMAIN:?KAIRON_DEMO_DOMAIN must be set in .env}
+      KAIRON_DEMO_LEGACY_DOMAIN: ${KAIRON_DEMO_LEGACY_DOMAIN:-www.${KAIRON_DEMO_DOMAIN}}
     volumes:
       - ./deploy/Caddyfile.demo:/etc/caddy/Caddyfile:ro
       - kairon_caddy_data:/data
