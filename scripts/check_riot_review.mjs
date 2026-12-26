@@ -90,6 +90,7 @@ try {
     await noJS.goto(base + "/" + slug + "/");
     await expect(noJS.locator("main h1")).toBeVisible();
     await expect(noJS.locator("main a[href^='mailto:']")).toBeVisible();
+    await expect(noJS.locator(".legal-notice")).toContainText("Riot Games");
   }
   assert.deepEqual(errors, []);
   console.log("PASS anonymous access, recovery tabs, no third-party requests, JS-free text, no page errors");

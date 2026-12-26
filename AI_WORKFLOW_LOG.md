@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-26
-**Log version:** 1.20 (WF-146, Riot product review preparation)
+**Log version:** 1.21 (WF-147, desktop 100dvh scroll-lock fix, JS-free Riot legal footer, and hosted sync)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -1958,6 +1958,16 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Local verification** — 881 passed, 37 subtests and 5 optional ML skips in the main suite. All 25 tests in the affected files passed in the research environment. The nine targeted tests, TypeScript, production build, fresh local hosted sessions and public browser tests passed. Compared before and after in Chrome using project Playwright with an isolated PostgreSQL database. Checked both themes, 320–1440 px, keyboard, 200% zoom and direct public HTML without JavaScript. B4 initially lost focus after series creation. Waited for draft readiness and tested the keyboard round-trip via the preceding navigation control. B4 then passed including isolation and 401. No separate frontend lint script.
 - **Limits and handoff** — One owner-authorized commit after staged validation. Publish the release and keep post-deployment and Drive readbacks in the separate receipt. No Riot terms accepted, forms submitted, keys requested or player records imported. Domain verification awaits a real portal challenge. Notices reflect current demo behavior. Independent legal review, physical device testing and human coaching validation NOT_RUN. Coaching impact and savings NOT_MEASURED.
 
+### WF-147 — Desktop scroll-lock fix, static Riot legal notice fallback, and index sync · 2026-12-26
+
+- **Owner request and scope** — 2026-12-26 (Europe/Kyiv). Following a live 19-screen visual and security verification of `231a500` (`WF-136–146`), the owner authorized fixing all three findings: reconciling the stale local `.git/index` (`git reset --mixed HEAD` after verifying 501/501 working-tree files matched `231a500` byte-for-byte), fixing the desktop `100dvh` outer scroll-jump triggered when clicking `Assess a series plan` (`scrollIntoView`), adding the static Riot Games legal disclaimer to the JS-free `#product-footer` fallback on `/overview/`, `/privacy/`, and `/terms/`, pushing to `main`, and updating the hosted VPS. Preserved all `G1–G6` governance locks, Visual System v1.1 tokens, zero new dependencies, and untouched local `skills/`.
+- **Root-cause fixes** —
+  1. `frontend/src/app-shell.css`: Under `@media (min-width: 1024px)`, locked `html:has(.app-shell), html:has(.app-shell) body { height: 100dvh; overflow: clip; }`, added `position: relative` to `.main-content` so positioned descendants cannot inflate `documentElement.scrollHeight`, and replaced `overflow: hidden` with `overflow: clip` on `.app-shell`, `.main-shell`, and the desktop Draft Forge `.main-content` host so programmatic `scrollIntoView()` scrolls only `.main-content` without shifting the header or sidebar off-screen.
+  2. `frontend/overview/index.html`, `frontend/privacy/index.html`, `frontend/terms/index.html`: Added `<p class="legal-notice">` with the standard Riot Games disclaimer inside `#product-footer` so non-JS crawlers and readers receive the notice before React mounts `<LegalNotice />`.
+  3. `scripts/check_coach_experience.mjs` & `scripts/check_riot_review.mjs`: Added regressions asserting `window.scrollY === 0`, `.app-shell.scrollTop === 0`, `.main-shell.scrollTop === 0`, and `header.kr-global-bar.top >= 0` after clicking `Assess a series plan` at `1366×768`, plus JS-free `.legal-notice` visibility across `/overview/`, `/privacy/`, and `/terms/`.
+- **Verification** — Contracts (`10` JSON schemas, `contracts.ts`, `http.ts`), `npm run build --prefix frontend` (`index-h9Wf3Ov-.js` `260.34 kB`, zero warnings), CSS audit (`defined=197 used=147 undef=0`, zero `v0.4`/`bridge.css` imports), `pytest` (`27 passed` across Riot review, draft practice, patch registry, reserve answer), 8 Playwright Chromium `151.0.7922.34` suites (`check_coach_experience.py`, `check_browser.mjs`, `check_stage04_shared_ui.mjs`, `check_phase_b2_ui.mjs`, `check_phase_b3_ui.mjs`, `check_phase_b4_ui.mjs`, `check_pr3_match_series_ui.mjs`, `check_pr4_forge_intel_ui.mjs` — all `PASS`), clean-copy `scripts/check_docs.py` (`71` markdown files, `0` errors), and `git diff --check` clean (`0` Cyrillic, `0` privacy hits).
+- **Limits** — macOS Chromium only (`PENDING_CROSS_OS_MATRIX`); `human_coach_validation: NOT_RUN`; `MODEL_NOT_ADMITTED` locked; no Riot form submitted; time and coaching benefit NOT_MEASURED.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2131,6 +2141,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.18 | 2026-12-26 | WF-143. Deployed the coach workflow and compact UI, verified the signed-in site and recorded data limits. |
 | 1.19 | 2026-12-26 | WF-144. Public patch registry, coach-facing patch history and Riot access review. |
 | 1.20 | 2026-12-26 | WF-145–146. Registry receipt and Riot review preparation. |
+| 1.21 | 2026-12-26 | WF-147. Reconciled local index, fixed desktop 100dvh scroll-jump on `Assess a series plan` (`overflow: clip` + `position: relative`), added JS-free Riot legal notice fallback to public pages, verified 8 Playwright suites, and synchronized hosted VPS. |
 
 ## 10. Provenance of the forwarded review summary
 

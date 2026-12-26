@@ -322,6 +322,16 @@ try {
   await page.setViewportSize({width: 1366, height: 768});
   await button("Assess a series plan").click();
   await button("Compare legal branches").waitFor();
+  await page.waitForTimeout(150);
+  // Regression WF-147: scrollIntoView inside .main-content must not scroll the desktop 100dvh shell/topbar off-screen.
+  const shellScroll = await page.evaluate(() => ({
+    winY: window.scrollY,
+    shellTop: document.querySelector(".app-shell")?.scrollTop ?? 0,
+    mainShellTop: document.querySelector(".main-shell")?.scrollTop ?? 0,
+    barTop: document.querySelector("header.kr-global-bar")?.getBoundingClientRect().top ?? -1,
+  }));
+  assert.ok(shellScroll.winY === 0 && shellScroll.shellTop === 0 && shellScroll.mainShellTop === 0 && shellScroll.barTop >= 0,
+    "Assess a series plan scrolled desktop header off-screen: " + JSON.stringify(shellScroll));
   await snap("intent");
   await page.locator('input[name="objective"]').fill("Reserve a second top pick for the next map");
   await button("1. Draft").click();

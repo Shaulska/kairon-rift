@@ -13,12 +13,18 @@
 
 /* Desktop >= 1024px: locked 100dvh frame with single scrollable .main-content */
 @media (min-width: 1024px) {
+  html:has(.app-shell),
+  html:has(.app-shell) body {
+    height: 100dvh;
+    overflow: clip;
+  }
+
   .app-shell {
     display: grid;
     grid-template-columns: var(--kr-rail-width) minmax(0, 1fr);
     height: 100dvh;
     min-height: 100dvh;
-    overflow: hidden;
+    overflow: clip;
   }
 
   .sidebar.kr-rail {
@@ -57,10 +63,11 @@
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     height: 100dvh;
     min-width: 0;
-    overflow: hidden;
+    overflow: clip;
   }
 
   .main-content {
+    position: relative;
     width: 100%;
     overflow-y: auto;
     overflow-x: hidden;
@@ -589,7 +596,7 @@
   .main-content:has(.kr-keepalive-host:not([hidden])) {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    overflow: clip;
   }
 
   .kr-keepalive-host:not([hidden]) {
