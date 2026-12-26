@@ -215,6 +215,16 @@ try {
       await expect(kb).toContainText('Synergies · C1');
       await expect(kb).toContainText('Matchups · C1');
       await expect(kb).toContainText('Wilson 95% CI');
+      const pair = kb.locator('.kb-pair').first();
+      await expect(pair.getByRole('img')).toHaveAccessibleName(/C[0-9]+/);
+      await expect(pair.locator('.kr-role-mark')).toBeVisible();
+      await expect(pair.locator('.kb-pair-interval')).toContainText('Wilson 95% CI');
+      await expect(pair.locator('.kb-pair-summary')).toContainText('Smoothed');
+      const columns = await kb.locator('.kb-pair-column').evaluateAll(nodes =>
+        nodes.map(node => node.getBoundingClientRect().x));
+      assert.equal(columns.length, 2);
+      if (width === 360) assert.equal(columns[0], columns[1]);
+      if (width === 1440) assert.ok(columns[0] < columns[1]);
       await capture('pairs', width, theme);
     }
   }

@@ -205,6 +205,27 @@
   font-size: 11px;
 }
 
+.matchups-rate {
+  --rate-mid: color-mix(in srgb, var(--ro-color-warning) 64%, var(--ro-color-danger));
+  font-size: var(--ro-type-body-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="light"] .matchups-rate {
+  --rate-mid: color-mix(in srgb, var(--semantic-amber) 55%, var(--ro-color-warning));
+}
+.matchups-sub .matchups-rate { font-size: var(--ro-type-caption-size); }
+.matchups-rate[data-band="low"], .matchups-gold[data-sign="-1"] { color: var(--ro-color-danger); }
+.matchups-rate[data-band="below"] { color: color-mix(in srgb, var(--ro-color-danger) 60%, var(--rate-mid)); }
+.matchups-rate[data-band="even"] { color: var(--rate-mid); }
+.matchups-rate[data-band="above"] { color: color-mix(in srgb, var(--ro-color-success) 62%, var(--ro-color-warning)); }
+.matchups-rate[data-band="high"], .matchups-gold[data-sign="1"] { color: var(--ro-color-success); }
+.matchups-gold { font-weight: 600; }
+.matchups-gold-sample { color: var(--ro-text-secondary); }
+@container (min-width: 701px) {
+  .matchups-gold-sample { display: block; }
+}
+
 .matchups-table-card {
   container-type: inline-size;
   padding: var(--ro-space-12);

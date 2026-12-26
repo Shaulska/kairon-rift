@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-26
-**Log version:** 1.25 (WF-151, combined UI release preparation)
+**Log version:** 1.27 (WF-153, Meta and scouting UI release)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2003,6 +2003,21 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Preflight** — TypeScript and the Vite production build passed again with index-QC1rk_N9.js. Checked the three built pages for the updated support address. The clean VPS checkout matched 5db08f495e3f. The project host launcher supplied the correct deployment identity after an initial SSH identity was rejected. Verified HTTPS readiness, nginx configuration and the hosted audit before rollout.
 - **Handoff** — Publish the checked commit to private main and update the app container with rollback protection. Verify the public and signed-in views. Capture the final commit, runtime and post-release results in a separate release receipt. DRIVE_SYNC_PENDING. No schema changes. Human coach validation NOT_RUN and H06 NOT_MEASURED.
 
+### WF-152 — Champion pair readability, matchup colors and scouting icons · 2026-12-26
+
+- **Basis and scope** — Europe/Kyiv. OpenAI Codex on main at 861e2e7cf666. The WF-151 receipt verified that commit on the hosted demo. The owner supplied two Safari screenshots and approved this follow-up for local testing only. No shared controls, tokens, calculations, source inputs or API contracts changed.
+- **Decision** — Help a coach compare partners and opponents from the selected champion's perspective. Keep both the game count and the interval next to the estimated rate. Use the first side's map wins and distinguish them from the recorded gold difference. No new prediction, confidence or coaching recommendation follows from a color.
+- **Change** — Pair lists use the existing local catalog portraits, names on hover and image fallback, and role symbols. A shared scope line replaces two repeated explanations. Two desktop columns use a 40 px gap and reflow to one. Raw and smoothed matchup rates use five bands around a 48–52% midpoint, with full red at or below 45% and green at or above 55%. Gold uses its displayed sign. Unknown values, intervals and ordinary sample counts stay neutral. Dark scouting role vectors use primary ink. Light styling is preserved.
+- **Checks** — Compared 16 before/after screen pairs in Playwright WebKit 26.5 with a private temporary test database, synthetic records and the existing local Data Dragon catalog. Verified 12 portraits, missing-image fallback, role label preference, five rate bands, numeric boundaries and missing or zero values. Chromium 151 and WebKit layout sweeps covered 16 widths from 320 to 1680 px. Sampled contrast of the rate and gold values in the expanded table reached a minimum of 5.00 in dark and 6.07 in light. These are regression samples only.
+- **Verification** — Frontend typecheck and build passed. Vite's temporary config initially required write access to the existing install. The approved run succeeded. The PyCharm checkout produced the same distribution as the tested copy. The project suites check_phase_b2_ui.mjs, check_pr4_forge_intel_ui.mjs and check_browser.mjs passed, including keyboard operation, 200% CSS zoom and scouting. No dedicated frontend lint script. No dependency changes.
+- **Limits and next step** — Local working tree only. No staging, commit, external sync or deployment. Review with the owner before a release. Physical Safari devices, screen readers, human coach validation and advisory detector NOT_RUN. H06 and coaching benefit NOT_MEASURED.
+
+### WF-153 — Release of the Meta, Matchups and scouting refinements · 2026-12-26
+
+- **Scope** — The owner authorized committing and deploying WF-152 to kairon-rift.com. OpenAI Codex checked the PyCharm working tree, private main and the clean VPS checkout at 861e2e7cf666. All ten pending files matched the local test copy. The unrelated skills directory stays outside Git.
+- **Evidence** — The frontend typecheck and Vite build passed again. All output files matched the previously tested distribution, including index-BJ3nlRTP.js. The three Playwright suites, before/after comparisons and layout checks are recorded in WF-152. HTTPS readiness, nginx configuration and hosted audit verification passed before the release.
+- **Rollout** — Preserve the previous app image and a verified private database backup. Update the app only, reload nginx and compare the served assets with the local build. Record the final commit, running image and hosted browser checks in a separate receipt. No schema, scoring or model changes. Human coach validation NOT_RUN. H06 NOT_MEASURED. DRIVE_SYNC_PENDING.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2181,6 +2196,8 @@ The three-minute main product demo and the separate workflow story are different
 | 1.23 | 2026-12-26 | WF-149. Stabilized Meta search and filter layout, clarified Lab evidence and restored the desktop setup notice. Local verification only. |
 | 1.24 | 2026-12-26 | WF-150. Reflowed mobile matchups and series setup, condensed Forge filters and verified final note handling across corrections. Local only. |
 | 1.25 | 2026-12-26 | WF-151. Prepared WF-149 and WF-150 for the owner-authorized hosted release on current private main. |
+| 1.26 | 2026-12-26 | WF-152. Added pair portraits, separated rate and interval rows, colored matchup rates and adjusted dark scouting icons. Local only. |
+| 1.27 | 2026-12-26 | WF-153. Prepared the owner-authorized release of the WF-152 interface and regression checks. |
 
 ## 10. Provenance of the forwarded review summary
 

@@ -39,8 +39,7 @@
 .kb-warning, .kb-sparse { background: var(--ro-color-warning-bg); color: var(--ro-color-warning); }
 .kb-warning { padding: var(--ro-space-12); border-inline-start: var(--ro-space-4) solid var(--ro-color-warning); }
 .kb-code, .kb-sparse, .kb-tag { font: var(--ro-type-caption-size)/var(--ro-type-caption-line) var(--ro-font-mono); }
-.kb-filters, .kb-pairs { display: grid; gap: var(--ro-space-12); }
-.kb-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kb-filters { display: grid; gap: var(--ro-space-12); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kb-search { grid-column: 1 / -1; }
 @container (min-width: 630px) {
   .kb-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -56,7 +55,87 @@
   .kb select { padding-inline: var(--ro-space-8) 26px; }
   .kb .evidence-select::after { inset-inline-end: 10px; }
 }
-.kb-pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); background: var(--ro-background); padding: var(--ro-space-12); }
+/* Keep the two lists separate, even when a role name is visible. */
+.kb-pairs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ro-space-16) var(--ro-space-40);
+  margin-block-start: var(--ro-space-8);
+  padding: var(--ro-space-16) var(--ro-space-12);
+  background: var(--ro-background);
+  border-radius: var(--radius-panel);
+  color: var(--ro-text-secondary);
+  font-size: var(--ro-type-label-size);
+  line-height: 1.55;
+}
+@container (min-width: 820px) {
+  .kb-pairs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: var(--ro-space-20);
+  }
+}
+.kb-pair-scope, .kb-pair-scope > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ro-space-8) var(--ro-space-16);
+}
+.kb-pair-scope { grid-column: 1 / -1; }
+.kb-pair-scope > span { gap: var(--ro-space-8); }
+.kb-pair-scope .champ-portrait { width: 32px; }
+.kb-pair-column { min-width: 0; container-type: inline-size; }
+.kb-pair-column h3 {
+  margin-block-end: var(--ro-space-12);
+  font-size: var(--ro-type-section-size);
+  color: var(--ro-text);
+}
+.kb-pair {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ro-space-16);
+  padding-block: var(--ro-space-16);
+  border-block-start: 1px solid var(--ro-border);
+}
+.kb-pair:last-child { padding-block-end: var(--ro-space-4); }
+.kb-pair-identity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--ro-space-4) var(--ro-space-8);
+  color: var(--ro-text);
+}
+.kb-pair-identity .champ-portrait { width: var(--ro-target); }
+.kb-pair-fallback { font-size: var(--ro-type-caption-size); text-align: center; overflow-wrap: anywhere; }
+.kb-pair-identity:has(img) .kb-pair-fallback { display: none; }
+.kb-pair-stats {
+  display: grid;
+  justify-items: start;
+  gap: var(--ro-space-8);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.kb-pair-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  width: 100%;
+  gap: var(--ro-space-4) var(--ro-space-12);
+}
+.kb-pair-stats b {
+  color: var(--ro-text);
+  margin-inline-start: var(--ro-space-4);
+  font-size: var(--ro-type-body-size);
+}
+.kb-pair-stats b { display: inline-block; }
+.kb-pair-interval { display: flex; flex-wrap: wrap; gap: var(--ro-space-4) var(--ro-space-8); }
+@container (max-width: 369px) {
+  .kb-pair { grid-template-columns: 56px minmax(0, 1fr); gap: var(--ro-space-12); }
+  .kb-pair-identity { align-self: start; }
+  .kb-pair-summary { flex-direction: column; }
+}
 .kb label {
   display: grid;
   min-width: 0;
@@ -75,8 +154,7 @@
 @media (pointer: coarse) {
   .kb summary, .kb-regime summary { min-height: var(--ro-target); padding-block: var(--ro-space-12); }
 }
-.kb-entry, .kb-pair { display: grid; gap: var(--ro-space-8); border-top: var(--ro-border-width) solid var(--ro-border); padding-block-start: var(--ro-space-12); }
-.kb-pair { margin-block-start: var(--ro-space-12); }
+.kb-entry { display: grid; gap: var(--ro-space-8); border-top: var(--ro-border-width) solid var(--ro-border); padding-block-start: var(--ro-space-12); }
 .kb-record { font-family: var(--ro-font-analysis); font-variant-numeric: tabular-nums; }
 .kb-structure { color: var(--ro-text-secondary); }
 .kb :focus-visible { outline: var(--ro-focus-width) solid var(--ro-focus); outline-offset: var(--ro-focus-offset); }

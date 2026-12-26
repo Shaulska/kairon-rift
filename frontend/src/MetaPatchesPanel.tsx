@@ -175,14 +175,20 @@ function percent(value: number) {
   return (100 * value).toFixed(1) + "%";
 }
 
+function RecordDetails({ row }: { row: KbRelation | KbChampion }) {
+  return <>
+    {row.sparse_support && <span className="kb-sparse">SPARSE_SUPPORT</span>}
+    {row.lane_delta_15m_avg !== null && <span>Gold Δ at 15m {row.lane_delta_15m_avg.toFixed(1)} (n = {row.lane_delta_15m_n})</span>}
+  </>;
+}
+
 function RecordLine({ row }: { row: KbRelation | KbChampion }) {
   return <div className="kb-line kb-record">
     <b>Wins / games · {row.wins} / {row.games}</b>
     {row.shrunk_win_rate !== null && row.wilson_95 ?
       <span>Shrunk {percent(row.shrunk_win_rate)} · Wilson 95% CI {row.wilson_95.map(percent).join("–")}</span>
       : <span>No measured rate</span>}
-    {row.sparse_support && <span className="kb-sparse">SPARSE_SUPPORT</span>}
-    {row.lane_delta_15m_avg !== null && <span>Gold Δ at 15m {row.lane_delta_15m_avg.toFixed(1)} (n = {row.lane_delta_15m_n})</span>}
+    <RecordDetails row={row} />
   </div>;
 }
 
@@ -195,21 +201,44 @@ function Structure({ profile: p }: { profile: KbStructural }) {
 
 type ResultsProps = { filters: string; onAuthError: AuthError };
 
-function Pairings({ id, filters, onAuthError, source }: ResultsProps & { id: string; source: KbChampionsResponse }) {
+function Pairings({ id, filters, onAuthError, source, art }: ResultsProps & {
+  id: string; source: KbChampionsResponse; art: ReadonlyMap<string, CatalogChampion>;
+}) {
   const { data, pending } = useKb(kbApi.relations, onAuthError, filters + "&limit=6", id);
   if (!data) return pending;
   if (data.sqlite_sha256 !== source.sqlite_sha256 || data.horizon.active_reset_patch !== source.horizon.active_reset_patch)
     return <p role="alert">The store or patch regime changed. Reopen Meta &amp; patches to refresh.</p>;
+  const selected = art.get(id);
   return <div className="kb-pairs">
-    {(["synergies", "matchups"] as const).map(kind => <div key={kind}>
-      <h3>{kind === "synergies" ? "Synergies" : "Matchups"} · {id}</h3>
-      <p>Up to six pairs by games played. Wins refer to {id}.</p>
+    <p className="kb-pair-scope">
+      <span>Wins for <ChampionPortrait name={selected?.name ?? id} imagePath={selected?.image_url}
+        compact fallbackLabel="No local portrait" /></span>
+      Up to six pairs per group, ordered by games played.
+    </p>
+    {(["synergies", "matchups"] as const).map(kind => <section className="kb-pair-column" key={kind}>
+      <h3>{kind === "synergies" ? "Synergies" : "Matchups"}<span className="sr-only"> · {selected?.name ?? id}</span></h3>
       {!data[kind].length && <p>No observed pairs.</p>}
-      {data[kind].map(r => <div className="kb-pair" key={r.champion_id + r.role}>
-        <strong>{r.role && <RoleMark lane={r.role} />} {r.champion_id}</strong>
-        <RecordLine row={r} />
-      </div>)}
-    </div>)}
+      {data[kind].map(r => {
+        const champion = art.get(r.champion_id);
+        const name = champion?.name ?? r.champion_id;
+        return <div className="kb-pair" key={r.champion_id + r.role}>
+          <div className="kb-pair-identity">
+            <ChampionPortrait name={name} imagePath={champion?.image_url} compact fallbackLabel="No local portrait" />
+            {r.role && <RoleMark lane={r.role} />}
+            <span className="kb-pair-fallback" aria-hidden="true">{name}</span>
+          </div>
+          <div className="kb-pair-stats">
+            <div className="kb-pair-summary">
+              <span>Wins / games <b>{r.wins} / {r.games}</b></span>
+              {r.shrunk_win_rate !== null ?
+                <span>Smoothed <b>{percent(r.shrunk_win_rate)}</b></span> : <span>No measured rate</span>}
+            </div>
+            {r.wilson_95 && <span className="kb-pair-interval">Wilson 95% CI <span>{r.wilson_95.map(percent).join(" – ")}</span></span>}
+            <RecordDetails row={r} />
+          </div>
+        </div>;
+      })}
+    </section>)}
   </div>;
 }
 
@@ -271,7 +300,7 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, e
         </div>
         <RecordLine row={row} />
         {(!data.total_matches || open) && row.structural_profile && <Structure profile={row.structural_profile} />}
-        {open && <Pairings id={id} source={data} filters={filters} onAuthError={onAuthError} />}
+        {open && <Pairings id={id} art={art} source={data} filters={filters} onAuthError={onAuthError} />}
       </article>;
     })}
   </>;

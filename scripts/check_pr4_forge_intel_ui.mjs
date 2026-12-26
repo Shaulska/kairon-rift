@@ -269,6 +269,13 @@ try {
     const row = region.locator('tbody tr').first();
     await expect(row.locator('.matchups-champ-chip')).toHaveCount(count);
     await expect(row.locator('.matchups-stat-label')).toHaveCount(5);
+    const rates = region.locator('tbody tr:not(.matchups-detail-row) .matchups-rate');
+    await expect(rates).toHaveText(['60.0%', '53.3%', '40.0%', '46.7%']);
+    const bands = await rates.evaluateAll(nodes => nodes.map(node => node.dataset.band));
+    assert.deepEqual(bands, ['high', 'above', 'low', 'below']);
+    assert.equal(await rates.evaluateAll(nodes => new Set(nodes.map(node => getComputedStyle(node).color)).size), 4);
+    await expect(row.locator('.matchups-gold')).toHaveAttribute('data-sign', '1');
+    await expect(region.locator('tbody tr:not(.matchups-detail-row)').last().locator('.matchups-gold')).toHaveCount(0);
     await row.evaluate(el => el.scrollIntoView({block:'start'}));
     await expect(row.locator('.matchups-forge-btn')).toBeInViewport({ratio:1});
     await expect(row.locator('.matchups-detail-btn')).toBeInViewport({ratio:1});

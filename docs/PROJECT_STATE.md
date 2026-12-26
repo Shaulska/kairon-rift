@@ -6,6 +6,10 @@
 
 ## Current stage
 
+**WF-153 (2026-12-26)** — The owner authorized the WF-152 release on top of 861e2e7. See the [workflow log](../AI_WORKFLOW_LOG.md) for local evidence and preflight. The release receipt records the final commit, running image and live verification. No server data model or calculation changes.
+
+**WF-152 (2026-12-26)** — Local changes on top of the hosted WF-151 commit 861e2e7. Pair rows show catalog portraits with role icons, scoped wins and a separate interval. The 1v1 and 2v2 tables distinguish raw and smoothed rates by value. Dark scouting icons use primary ink. Typecheck, build, three Playwright suites and the two-engine layout sweep passed. See the [workflow log](../AI_WORKFLOW_LOG.md). Local review only. No publication.
+
 **WF-151 (2026-12-26)** — The owner authorized release of WF-149 and WF-150 together on top of the support contact update at 5db08f495e3f. The [workflow log](../AI_WORKFLOW_LOG.md) records the preflight. The release receipt tracks the deployed commit and post-release verification separately. No schema, source admission or model changes.
 
 **WF-150 (2026-12-26)** — Local follow-up to WF-149. Mobile matchups keep all statistics and actions in view. Forge groups secondary filters, and series setup wraps long team names. Final review keeps new notes on the current map and preserves earlier carry choices through result corrections. The build, seven Playwright suites, a WebKit width sweep and targeted pytest passed. See the [workflow log](../AI_WORKFLOW_LOG.md) for limits. No deployment. Human coach validation remains NOT_RUN.

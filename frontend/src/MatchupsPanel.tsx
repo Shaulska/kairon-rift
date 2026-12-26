@@ -29,10 +29,23 @@ function pct(value: number | null | undefined): string {
   return value == null ? "—" : `${(value * 100).toFixed(1)}%`;
 }
 
-function delta15(value: number | null | undefined, n: number): string {
-  if (value == null || n === 0) return "—";
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${value.toFixed(0)}g (n=${n})`;
+function WinRate({ value }: { value: number | null }) {
+  if (value === null) return <>—</>;
+  // Compare at the same precision as the printed rate, including at band edges.
+  const rate = (value * 100).toFixed(1);
+  const points = Number(rate);
+  const band = points <= 45 ? "low" : points < 48 ? "below" :
+    points <= 52 ? "even" : points < 55 ? "above" : "high";
+  return <span className="matchups-rate" data-band={band}>{rate}%</span>;
+}
+
+function GoldDelta({ value, n }: { value: number | null; n: number }) {
+  if (value === null || n === 0) return <>—</>;
+  const gold = Number(value.toFixed(0));
+  return <>
+    <span className="matchups-gold" data-sign={Math.sign(gold)}>{gold > 0 ? "+" : ""}{gold}g</span>{" "}
+    <span className="matchups-gold-sample">(n={n})</span>
+  </>;
 }
 
 function rolesForLane(lane: MatchupLane): ForgeRole[] {
@@ -286,6 +299,8 @@ export function MatchupsPanel({
             <details>
               <summary>Source and calculation</summary>
               <p>Stage results use Empirical Bayes smoothing and Wilson 95% intervals. SoloQ items and runes are separate.</p>
+              <p>Raw and smoothed rates use orange from 48% to 52%, shading to red at 45% or less and green at 55% or more.
+                Check the sample and interval for uncertainty.</p>
               <p>{data.horizon.active_era_matches} active-era · {data.horizon.pre_reset_matches} pre-reset
                 {data.horizon.warnings.length > 0 && " · " + data.horizon.warnings.join(" · ")}</p>
               <p className="matchups-mono-line">{data.source_cohort} · {data.cohort_exclusion_policy} · {data.evidence_basis}</p>
@@ -398,11 +413,13 @@ export function MatchupsPanel({
                             <strong>
                               {entry.wins} / {entry.games}
                             </strong>
-                            <small className="matchups-sub">{pct(entry.wins / entry.games)} raw</small>
+                            <small className="matchups-sub">
+                              <WinRate value={entry.games > 0 ? entry.wins / entry.games : null} /> raw
+                            </small>
                           </td>
                           <td role="cell" className="matchups-mono">
                             <span className="matchups-stat-label" aria-hidden="true">Smoothed win rate</span>
-                            {pct(entry.shrunk_win_rate)}
+                            <WinRate value={entry.shrunk_win_rate} />
                             <small className="matchups-sub">m={entry.prior_weight_m}</small>
                           </td>
                           <td role="cell" className="matchups-mono">
@@ -414,12 +431,12 @@ export function MatchupsPanel({
                             {entry.sparse_support ? (
                               <span className="matchups-badge matchups-badge-warn">Low sample</span>
                             ) : (
-                              <span className="matchups-badge matchups-badge-ok">n={entry.games}</span>
+                              <span className="matchups-badge">n={entry.games}</span>
                             )}
                           </td>
                           <td role="cell" className="matchups-mono">
                             <span className="matchups-stat-label" aria-hidden="true">Gold Δ at 15 min</span>
-                            {delta15(entry.lane_delta_15m_avg, entry.lane_delta_15m_n)}
+                            <GoldDelta value={entry.lane_delta_15m_avg} n={entry.lane_delta_15m_n} />
                           </td>
                           <td role="cell">
                             <div className="matchups-row-actions">

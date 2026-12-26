@@ -103,6 +103,12 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     assert.equal(afterAttach.attached_scouting_findings.length, 1);
     assert.equal(afterAttach.attached_scouting_findings[0].decision_effect, 'REOPENS');
 
+    const roleIcons = panel.locator('.scouting-role-tag svg');
+    await expect(roleIcons.first()).toBeVisible();
+    const roleColors = () => roleIcons.evaluateAll(nodes =>
+      nodes.every(icon => getComputedStyle(icon).color === getComputedStyle(icon.closest('.scouting-role-tag')).color));
+    assert.ok(await roleColors(), 'Light role icons retain the tag color');
+
     // Capture light desktop screenshot and verify zero horizontal overflow.
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: path.join(artifacts, 'scouting-desktop-light.png'), fullPage: true });
@@ -113,6 +119,9 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
     await page.evaluate(() => window.scrollTo(0, 0));
+    assert.ok(await roleIcons.evaluateAll(icons =>
+      icons.every(icon => getComputedStyle(icon).color === getComputedStyle(document.documentElement).color)),
+      'All dark scouting role icons use the primary text color');
     await page.screenshot({ path: path.join(artifacts, 'scouting-desktop-dark.png'), fullPage: true });
 
     // Toggle back to light, verify strategy plan displays attached scouting assumption.
