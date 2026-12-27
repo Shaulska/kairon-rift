@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.37 (WF-163, role-based champion navigation)
+**Log version:** 1.38 (WF-164, typography and Stone Paper)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2091,6 +2091,14 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Verification** — Both contract checks passed (10 JSON schemas and two TypeScript consumers), as did typecheck, Vite (266.14 kB main JS, zero warnings), CSS (zero undefined variables or legacy imports) and [targeted pytest](tests/backend/test_wf163_navigation_and_sorting.py) (45 passed and 34 subtests, one existing Starlette deprecation warning). The existing B1 Playbook test is `test_phase_b1_playbook_spaces.py`. A missing route constant in the new test was corrected before the passing run. Five unchanged Playwright suites (B3, PR4, B1, WF-159 and B4) and the [new walkthrough](scripts/check_wf163_meta_navigation_ui.mjs) passed. The walkthrough caught a partial name preceding an exact match and visual review caught a menu extending past the scroll area. Exact hits now come first and menus fit the available space. Clean-copy documentation, privacy patterns, license and whitespace checks passed.
 - **Evidence and limits** — Local Chrome 158.0.8127.108, PostgreSQL, seven synthetic LCK games and 173 local Data Dragon 16.23.1 champions. Across 80 layout samples in Dark and Warm Paper, the project CSS contrast proxy measured at least 4.67:1 with zero horizontal page overflow. Checked keyboard selection, 200% CSS zoom, forced colors, five Z0/Z1 rate inks and zero browser errors or off-origin requests on the new path. Local evidence and private checkpoint receipt are under `.test-artifacts/wf163/`. G1–G6 retained. No new runtime dependency, model admission, automatic activation, commit, push, merge or deployment. H06 `human_coach_validation: NOT_RUN`, `PENDING_CROSS_OS_MATRIX`. Advisory scanner, assistive technology and independent audit NOT_RUN. Coaching benefit and time savings NOT_MEASURED. Next, architect and owner review the screenshots and diff before deciding on release.
 
+### WF-164 — Typography and Stone Paper · 2026-12-27
+
+- **Actor and scope** — OpenAI Codex used Caveman and the existing-screen UI audit for the owner’s WF-164 brief on `feat/wf164-typography-and-light-theme-polish` from main `0416d40d1fcfbd7f80ddd091bf546d3488b1170b`. This is an uncommitted local candidate. G1–G6 and `MODEL_NOT_ADMITTED` remain in effect.
+- **Coach decision** — Compare an available pick with a fallback before committing a draft choice. [WinRate](frontend/src/WinRate.tsx) highlights the smoothed value in Meta and Matchups while the observed result, sample, 95% range and cohort remain available (PA24). Forge, scouting and practice retain separate evidence. No rate, rounding, legality or plan activation changed. A coach can turn an earlier map observation into a staff task and choose its role and audience (PA25 and PA27). PA26 live windows were outside this pass.
+- **Findings and changes** — The [Light palette](frontend/src/design/v1.1/tokens.css) uses Stone Paper and Day Petrol. The Dark palette is unchanged. Compositing the rate fills on Z0 keeps the tint stable over glass and hover. Overlapping glows reduced the initial Light score caption to 4.04:1. Darker caption and mobile copy restored contrast. Short Forge rails and zoomed champion grids now fit. The Game 2 source check also failed on the clean base. The [workspace boundary](frontend/src/App.tsx) used to remount on each screen change and lose the selected note. It now preserves healthy navigation within one workspace and [recovers failed views](frontend/src/ErrorBoundary.tsx) on navigation or retry.
+- **Checks** — Frontend typecheck, Vite (266.25 kB main JS, zero build warnings), CSS (zero undefined variables or legacy imports), whitespace and clean-copy documentation checks passed. The unchanged WF-159, WF-163, PR4, B3, B1, coach and public review Playwright suites passed. Chromium 151.0.7922.34 used local fixtures and cached portraits. A separate 200-layout sweep found zero horizontal overflow or clipped buttons. Five Light pill minima from low to high were 5.92, 5.63, 6.09, 5.70 and 5.77 to 1. The lowest sampled Light hero text contrast was 4.74:1. Separate probes covered band boundaries, null values, forced colors, low blur, reduced motion and transparency, retry and workspace isolation.
+- **Evidence and limits** — Local `.test-artifacts/wf164/HANDOFF.md` records measurements, 40 before/after pairs, exceptions and the private checkpoint procedure. The itemized Drive receipt records readback separately. No backend, contract, dependency or deployment changes. No commit, push or merge. Advisory detector, assistive technology and independent review NOT_RUN. H06 `human_coach_validation: NOT_RUN`, coaching benefit and time savings NOT_MEASURED, `PENDING_CROSS_OS_MATRIX`. Next, architect and owner visual sign-off before a publication decision.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2281,6 +2289,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.35 | 2026-12-27 | WF-161. Dark default, Warm Paper, contrast tests and visual comparisons. |
 | 1.36 | 2026-12-27 | WF-162. Pre-release security and resilience hardening (H-1..H-4, M-1..M-4). |
 | 1.37 | 2026-12-27 | WF-163. Role-based champion selection in Forge, Clash and Playbook. |
+| 1.38 | 2026-12-27 | WF-164. Metric hierarchy, Stone Paper and Game 2 note continuity. |
 
 ## 10. Provenance of the forwarded review summary
 

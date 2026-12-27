@@ -387,9 +387,7 @@ export function MatchupsPanel({
                           </td>
                           <td role="cell" className="matchups-stat">
                             <span className="matchups-stat-label" aria-hidden="true">Wins / games</span>
-                            <strong>
-                              {entry.wins} / {entry.games}
-                            </strong>
+                            <strong className="matchups-fraction">{entry.wins} / {entry.games}</strong>
                             <small className="matchups-sub">
                               <WinRate value={entry.games > 0 ? entry.wins / entry.games : null} />
                             </small>
@@ -397,7 +395,7 @@ export function MatchupsPanel({
                           </td>
                           <td role="cell" className="matchups-stat">
                             <span className="matchups-stat-label" aria-hidden="true">Smoothed win rate</span>
-                            <WinRate value={entry.shrunk_win_rate} />
+                            <WinRate value={entry.shrunk_win_rate} pill />
                           </td>
                           <td role="cell" className="matchups-stat">
                             <span className="matchups-stat-label" aria-hidden="true">95% range</span>

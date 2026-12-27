@@ -1671,7 +1671,7 @@ function AppShell() {
             <>
               <div className="workspace-layout">
                 <div className="workspace-primary">
-                  <ErrorBoundary key={`ws:${view}:${sessionKey}`} label={pageHeadingText}>
+                  <ErrorBoundary key={`ws:${sessionKey}:${state.workspace_id}`} resetKey={view} label={pageHeadingText}>
                     <WorkspaceViews
                       intentDraft={intentDraft} setIntentDraft={setIntentDraft}
                       onProposal={handleProposal}

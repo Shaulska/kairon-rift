@@ -190,7 +190,7 @@ function RecordLine({ row }: { row: KbRelation | KbChampion }) {
     <b>Wins / games · {row.wins} / {row.games}</b>
     {row.shrunk_win_rate !== null && row.wilson_95 ?
       <>
-        <span>Smoothed win rate <WinRate value={row.shrunk_win_rate} /></span>
+        <span className="kr-rate-pair">Smoothed win rate <WinRate value={row.shrunk_win_rate} pill /></span>
         <span>95% range · {row.wilson_95.map(percent).join("–")}</span>
       </>
       : <span>No measured rate</span>}
@@ -237,7 +237,7 @@ function Pairings({ id, filters, onAuthError, source, art }: ResultsProps & {
             <div className="kb-pair-summary">
               <span>Wins / games <b>{r.wins} / {r.games}</b></span>
               {r.shrunk_win_rate !== null ?
-                <span>Smoothed <b><WinRate value={r.shrunk_win_rate} /></b></span> : <span>No measured rate</span>}
+                <span className="kr-rate-pair">Smoothed <WinRate value={r.shrunk_win_rate} /></span> : <span>No measured rate</span>}
             </div>
             {r.wilson_95 && <span className="kb-pair-interval">95% range <span>{r.wilson_95.map(percent).join(" – ")}</span></span>}
             <RecordDetails row={r} />

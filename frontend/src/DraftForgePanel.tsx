@@ -86,7 +86,7 @@ function Evidence({ row }: { row: ForgePair }) {
         {winRecord(row.wins, row.games)}
       </b>{" "}
       ·{" "}
-      {row.wilson_95 ? <>Smoothed win rate <WinRate value={row.shrunk_win_rate} /></> : "No measured rate"}
+      {row.wilson_95 ? <span className="kr-rate-pair">Smoothed win rate <WinRate value={row.shrunk_win_rate} /></span> : "No measured rate"}
       {row.sparse_support && <span className="forge-warning">Low sample</span>}
       <EvidenceDetails row={row} />
     </div>

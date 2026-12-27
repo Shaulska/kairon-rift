@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 :root {
-  font: 400 var(--ro-type-body-size)/1.5 var(--ro-font-body);
+  font: 400 var(--ro-type-body-size)/1.55 var(--ro-font-body);
   color: var(--ro-text);
   background: var(--ro-background);
   -webkit-font-smoothing: antialiased;

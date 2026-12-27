@@ -68,7 +68,7 @@ function Rate({ row }: { row: PracticeSummary }) {
   return (
     <div className="signal-rate">
       <strong>{winRecord(row.wins, row.games)}</strong>{" "}
-      · Smoothed win rate <WinRate value={row.shrunk_win_rate} />
+      · <span className="kr-rate-pair">Smoothed win rate <WinRate value={row.shrunk_win_rate} /></span>
       <div>
         95% range · {row.wilson_95.map(pct).join(" – ")} {row.sparse_support && <b>· Low sample</b>}
       </div>

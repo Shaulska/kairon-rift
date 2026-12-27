@@ -440,6 +440,19 @@
   color: var(--ink-primary);
 }
 
+[data-theme="light"] .sidebar.kr-rail {
+  background: #faf9f4;
+  border-color: var(--border-subtle);
+}
+
+@media (forced-colors: none) {
+  [data-theme="light"] :is(.nav-item.is-active, .kr-subnav-tab.is-active, .kr-bar-pill.is-active, .button-secondary:not(:disabled):hover) {
+    background: var(--accent-cyan-soft);
+    border-color: rgba(12, 94, 120, 0.26);
+    color: var(--ro-selection-text);
+  }
+}
+
 /* Match Series Header: Map Strip + 4-Step Stepper */
 .kr-series-header {
   display: grid;

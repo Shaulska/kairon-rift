@@ -119,7 +119,7 @@ function PoolRecord({ row }: {
   return <div className="scout-record">
     <ScoutingPortrait champion={row.champion_id} />
     <div>
-      {winRecord(row.wins, row.games)} · Win rate <WinRate value={row.games > 0 ? row.wins / row.games : null} />
+      {winRecord(row.wins, row.games)} · <span className="kr-rate-pair">Win rate <WinRate value={row.games > 0 ? row.wins / row.games : null} /></span>
       <div>95% range · {interval(row.wilson_95)}{row.sparse_support && " · Low sample"}</div>
     </div>
   </div>;

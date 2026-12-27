@@ -4,6 +4,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 
 type Props = {
   label?: string;
+  resetKey?: string;
   children: ReactNode;
 };
 
@@ -20,6 +21,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(_error: Error, _info: ErrorInfo): void {
     // Keep stack traces and internal error details out of the rendered UI.
+  }
+
+  componentDidUpdate(previous: Props, previousState: State): void {
+    // Recover on navigation without remounting healthy views during a note handoff.
+    if (previousState.failed && previous.resetKey !== this.props.resetKey) {
+      this.handleRetry();
+    }
   }
 
   private readonly handleRetry = () => {

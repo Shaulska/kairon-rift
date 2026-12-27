@@ -112,9 +112,9 @@
   gap: 4px;
   padding: var(--ro-space-8);
   border-radius: var(--ro-radius-badge);
-  background: #fef3c7;
-  color: #78350f;
-  border: 1px solid #d97706;
+  background: var(--ro-color-warning-bg);
+  color: var(--ro-color-warning);
+  border: 1px solid rgba(180, 108, 10, 0.28);
   font-size: var(--ro-type-caption-size);
 }
 
@@ -139,9 +139,9 @@
 }
 
 .signal-draft-badge.is-pool-only {
-  background: #fef3c7;
-  color: #78350f;
-  border-color: #d97706;
+  background: var(--ro-color-warning-bg);
+  color: var(--ro-color-warning);
+  border-color: rgba(180, 108, 10, 0.28);
 }
 
 [data-theme="dark"] .signal-draft-badge.is-pool-only {

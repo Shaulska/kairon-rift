@@ -154,8 +154,18 @@
 @media (pointer: coarse) {
   .kb summary, .kb-regime summary { min-height: var(--ro-target); padding-block: var(--ro-space-12); }
 }
-.kb-entry { display: grid; gap: var(--ro-space-8); border-top: var(--ro-border-width) solid var(--ro-border); padding-block-start: var(--ro-space-12); }
-.kb-record { font-family: var(--ro-font-analysis); font-variant-numeric: tabular-nums; }
+.kb-entry {
+  display: grid;
+  gap: 10px;
+  border-top: var(--ro-border-width) solid var(--ro-border);
+  padding-block-start: var(--ro-space-16);
+}
+.kb-record {
+  gap: var(--ro-space-8) var(--ro-space-20);
+  line-height: 1.55;
+  font-family: var(--ro-font-analysis);
+  font-variant-numeric: tabular-nums;
+}
 .kb-structure { color: var(--ro-text-secondary); }
 .kb :focus-visible { outline: var(--ro-focus-width) solid var(--ro-focus); outline-offset: var(--ro-focus-offset); }
 

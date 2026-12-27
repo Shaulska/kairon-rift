@@ -37,6 +37,18 @@
   height: 100%;
   object-fit: cover;
 }
+/* Keep the bezel above the full-bleed image. */
+[data-theme="light"] .champ-portrait {
+  box-shadow: 0 2px 5px rgba(15, 31, 53, 0.12);
+}
+[data-theme="light"] .champ-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(15, 31, 53, 0.18);
+  pointer-events: none;
+}
 .champ-monogram {
   font: 600 clamp(16px, 1.6vw, 24px)/1 var(--ro-font-analysis);
   color: var(--ro-text-secondary);
@@ -135,6 +147,13 @@ button.champ-card .champ-card-name { max-width: 100%; }
 button.champ-card[data-restricted="true"] .champ-portrait img {
   filter: grayscale(1);
   opacity: 0.58;
+}
+[data-theme="light"] button.champ-card[data-restricted="true"]:not([aria-pressed="true"]) {
+  background: #eae7de;
+}
+[data-theme="light"] button.champ-card[data-restricted="true"] .champ-portrait img {
+  filter: grayscale(0.85);
+  opacity: 0.48;
 }
 .champ-card-lock {
   position: absolute;
