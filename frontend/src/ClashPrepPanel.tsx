@@ -298,7 +298,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
         </div>
         {!complete && <p>Fill each role with a distinct ready pick outside your planned bans to open Forge.</p>}
         {result.flex_collisions.map(c => <p key={c.champion_id}>
-          <strong>{c.at_risk_roles.length ? "Flex collision" : "Flex option"} · {name(c.champion_id)}</strong>
+          <strong>{c.at_risk_roles.length ? "Flex collision" : "Flex option"} · {portrait(c.champion_id)} {name(c.champion_id)}</strong>
           {" · "}{c.roles.map(r => lanes[r].name).join(" / ")}
           {c.at_risk_roles.length > 0 && <> · Below depth if denied in {c.at_risk_roles.map(r => lanes[r].name).join(", ")}</>}
         </p>)}

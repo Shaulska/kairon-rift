@@ -1622,3 +1622,20 @@
 .kr-contour-btn:has(.kr-pro) .kr-nav-label { white-space: normal; text-align: left; }
 .main-shell > .legal-notice .kr-product-links { justify-content: start; font-size: 12px; }
 .main-shell > .legal-notice .kr-product-links a { min-block-size: 26px; }
+
+.kr-roster-popover, .kr-dual-brief {
+  background: linear-gradient(var(--z3-overlay-bg), var(--z3-overlay-bg)), var(--bg-canvas-edge);
+}
+.kr-roster-popover .champ-row { display: flex; gap: 4px; margin-top: 4px; }
+.kr-roster-popover .champ-chip { background: var(--ro-surface); }
+.kr-roster-history .kr-role-pair { margin-block: 3px; }
+
+.kr-brief-output { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+.kr-brief-output .kr-brief-actions .button { padding-inline: 12px; font-size: 13px; }
+.kr-brief-feedback { min-height: 18px; color: var(--ink-secondary); font-size: 13px; }
+@media (max-width: 600px) {
+  .kr-dual-brief { padding: 14px; }
+  .kr-dual-brief .kr-tab-btn { min-height: 44px; padding-inline: 7px; }
+  .kr-brief-output .kr-brief-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kr-brief-output .kr-brief-actions .button { min-height: 44px; padding-inline: 4px; white-space: normal; }
+}

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState } from "react";
 import type { RosterPlayer } from "../../contracts/generated/http";
+import { ChampionChip, useChampionDisplay } from "./Champion";
 import { RoleMark, roleOrder as ROLES } from "./RoleMark";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge, Button } from "./WorkspaceUi";
@@ -30,6 +31,7 @@ export function RosterSubPopover({
   ) => Promise<void>;
 }) {
   const { roster, series, draft } = state;
+  const { name, images, chip, chips } = useChampionDisplay(state, !!roster || series.fixture_id === "practice-cloud9-g2");
   const mapNo = series.game_no;
   const editable =
     canManageLineup && state.stage === "DRAFT" && !draft.locked && !disabled;
@@ -166,7 +168,7 @@ export function RosterSubPopover({
           <p className="body-muted">
             No series roster is registered yet.
             {canRegister && state.series.fixture_id === "practice-cloud9-g2" &&
-              " Fictional TOP · Kira starts without Rumble or Jayce. Bram covers both on the bench."}
+              <> Fictional TOP · Kira starts without {chip("Rumble")} or {chip("Jayce")}. Bram covers both on the bench.</>}
             {canRegister
               ? " Use the fictional preset or enter your own pools in Team lineup before the first turn."
               : " Register before the first turn of a new series or Game 2 practice."}
@@ -229,9 +231,12 @@ export function RosterSubPopover({
                       </option>
                     ))}
                   </select>
-                  <div className="kr-mono-meta">
-                    {opts.join(", ") || "No open picks"}
-                  </div>
+                  {opts.length ? <>
+                    <span className="sr-only">{opts.map(name).join(", ")}</span>
+                    <span className="champ-row" aria-hidden="true">{opts.map(id =>
+                      <ChampionChip key={id} name={name(id)} imagePath={images[id]} highlighted={goals.includes(id)} />
+                    )}</span>
+                  </> : <div className="kr-mono-meta">No open picks</div>}
                 </div>
               </div>
             );
@@ -240,11 +245,13 @@ export function RosterSubPopover({
           {benchPlayers.length > 0 && (
             <div>
               <p className="section-kicker">BENCH ({benchPlayers.length})</p>
-              <p className="kr-mono-wrap">
-                {benchPlayers.map(p => <span key={p.player_id} className="kr-role-pair">
-                  <RoleMark lane={p.role} /> {playerLabel(p.player_id)} · {(roster.options_by_player[p.player_id] ?? []).length} open
-                </span>)}
-              </p>
+              {benchPlayers.map(p => {
+                const open = roster.options_by_player[p.player_id] ?? [];
+                return <div key={p.player_id}>
+                  <span className="kr-role-pair"><RoleMark lane={p.role} /> {playerLabel(p.player_id)} · {open.length} open</span>
+                  {chips(open)}
+                </div>;
+              })}
             </div>
           )}
 
@@ -273,9 +280,15 @@ export function RosterSubPopover({
                   data-testid={`map-lineup-${entryMapNo}`}
                 >
                   <strong>Map {entryMapNo}:</strong>{" "}
-                  {ROLES.map(r => <span className="kr-role-pair" key={r}>
-                    <RoleMark lane={r} size={18} /> {mapRoles[r] ?? "—"}
-                  </span>)}
+                  {ROLES.map(r => {
+                    const id = mapRoles[r];
+                    const player = roster.players.find(p => p.player_id === id);
+                    return <span className="kr-role-pair" key={r}>
+                      <RoleMark lane={r} size={18} /> {player?.display_name
+                        ? <><span className="sr-only">{id} </span>{player.display_name}</>
+                        : id ?? "—"}
+                    </span>;
+                  })}
                 </div>
               ))}
             </div>

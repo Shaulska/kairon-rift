@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { DraftRangeResponse, FlexPickMarginal } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 import { RoleMark } from "./RoleMark";
-import { ChampionPortrait } from "./Champion";
+import { ChampionChip, useChampionDisplay } from "./Champion";
 import { Icon } from "./Icons";
 import { api, isWorkspaceError, requireCurrentContext, type ApiError } from "./api";
 import "./draft-range.css";
@@ -60,6 +60,7 @@ export function DraftRangePanel({
   onPreviewCandidate,
   onAuthError,
 }: DraftRangePanelProps) {
+  const { images, name } = useChampionDisplay(state);
   const [topK, setTopK] = useState<5 | 10>(5);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<DraftRangeResponse | null>(null);
@@ -225,17 +226,10 @@ export function DraftRangePanel({
                           onClick={() => onPreviewCandidate(cand.champion_id)}
                         >
                           <span className="dr-rank">#{cand.rank}</span>
-                          <ChampionPortrait
-                            name={cand.champion_name}
-                            imagePath={cand.riot_catalog_image_url}
-                            fallbackLabel={currentData.synthetic ? "Fictional" : "Portrait unavailable"}
-                            compact
-                          />
                           <span className="dr-cand-copy">
-                            <span className="dr-cand-name">
-                              {cand.champion_name}{" "}
-                              <span className="dr-cand-id">{cand.champion_id}</span>
-                            </span>
+                            <ChampionChip size="sm" name={name(cand.champion_id)}
+                              imagePath={currentData.synthetic ? null : cand.riot_catalog_image_url ?? images[cand.champion_id]}
+                              sublabel={currentData.synthetic && cand.champion_id} highlighted={isSelected} />
                             <span className="dr-bar-track" aria-hidden="true">
                               <span
                                 className="dr-bar-fill"
@@ -314,9 +308,8 @@ export function DraftRangePanel({
                       <ul className="dr-flex-picks">
                         {team.picks.map((pick) => (
                           <li key={pick.champion_id} className="dr-flex-pick">
-                            <span className="dr-flex-pick-name">
-                              {pick.champion_name} ({pick.champion_id})
-                            </span>
+                            <ChampionChip name={name(pick.champion_id)} size="sm"
+                              imagePath={images[pick.champion_id]} sublabel={currentData.synthetic && pick.champion_id} />
                             <span className="dr-flex-pick-detail">
                               {flexPickSummary(pick)}
                             </span>

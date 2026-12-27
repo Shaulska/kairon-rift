@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.40 (WF-166, Match Series workflow)
+**Log version:** 1.41 (WF-167, champion portraits and approved brief downloads)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2115,6 +2115,14 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Verification** — TypeScript, Vite (273.61 kB main JS, zero build warnings), CSS, whitespace and clean-copy documentation checks passed. The seven requested Playwright commands exited successfully. The browser runner executed the series-planning module, including the action deadline and withdrawal checks. Coverage included a manual BO3, substitutions, staff isolation, two-tab revocation, reconnect, PA38 carry and sandboxed print. At 1440 × 900 the first pool row moved up 132 px in both themes with 16 visible cards. The populated keyboard route took 42 Tabs. The light manual log hint fell below 4.5:1 before correction. The final 126 layout samples had zero horizontal overflow. The lowest sampled text ratio across the changed panels was 5.29:1 or better.
 - **Evidence and next decision** — Local `.test-artifacts/wf166/HANDOFF.md` contains the comparison pairs, commands and limits. Private mirror verification is recorded separately by file. Tests used fictional series, a synthetic role reference and cached Data Dragon artwork. No real-match validation or model admission. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. Screen readers, advisory detector and independent review NOT_RUN. `PENDING_CROSS_OS_MATRIX`. Next, architect and owner review the screenshots and diff before any separate publication decision.
 
+### WF-167 — Champion portraits, Dual Brief downloads and public headings · 2026-12-27
+
+- **Actor and authority** — OpenAI Codex used Caveman and the existing-screen UI audit. The owner approved the shared UI plan on `feat/wf167-portraits-brief-exports-and-overview` from main `577dcb59100aa921cc263eb237cb43f03f0e135d`. The candidate remains uncommitted. G1–G6 apply. No server, contract, dependency, grant or production change.
+- **Draft and continuity (PA24–PA27)** — A coach compares player coverage and the cost of spending a pick before locking a branch. [Labeled chips](frontend/src/Champion.tsx) use a shared local catalog, with monograms for missing art and fictional champions. [Branches](frontend/src/PlanAssessment.tsx), [lineup history](frontend/src/RosterSubPopover.tsx), [role pools](frontend/src/CoachEvidence.tsx) and [next-game reserves](frontend/src/NextReserves.tsx) preserve availability, unknowns and sources. The server still decides legality. No automatic activation, change to timing or new performance claim.
+- **Sharing (G4, PA37)** — The coach chooses staff or players and checks the approved version before sharing. [PNG, JPEG and Word HTML](frontend/src/briefExport.ts) use the matching server Markdown and local artwork. [The modal](frontend/src/DualBriefModal.tsx) cancels pending work on tab changes, close, revocation or supersession and rechecks authority before download. [Browser regressions](scripts/check_pr3_match_series_ui.mjs) inspect DOC bytes, canvas text and an interrupted PNG. The test canary appeared in staff output only. This checks audience isolation within the fictional workflow. No live scrim or observer admission is implied.
+- **Verification** — TypeScript, Vite (283.83 kB main JS, zero build warnings), CSS, whitespace and clean-copy documentation checks passed. All six requested Playwright suites passed. The targeted walkthrough exercised both themes, 320–1440 px, 200% zoom and 192 layout samples with zero horizontal overflow. The [public headings](frontend/src/public-review.css) use the requested spacing. Light overview table labels improved from 4.48:1 to at least 5.14:1 in sampled contrast. Twelve downloads passed file, audience and content checks. The local macOS importer recognized each HTML-based DOC. The private receipt records file-level reconciliation separately.
+- **Limits and next decision** — See local `.test-artifacts/wf167/HANDOFF.md` and `index.html`. Data came from fictional workflows and cached catalog art. Word, Pages, LibreOffice and Google Docs application checks, assistive technology, the advisory detector and independent review remain NOT_RUN. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. `MODEL_NOT_ADMITTED`. `PENDING_CROSS_OS_MATRIX`. Next, owner visual review of the comparisons and brief samples before any publication, deployment or WF-168.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2308,6 +2316,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.38 | 2026-12-27 | WF-164. Metric hierarchy, Stone Paper and Game 2 note continuity. |
 | 1.39 | 2026-12-27 | WF-165. Command search, role legibility, offline gate counts and observer views. |
 | 1.40 | 2026-12-27 | WF-166. Match Series filters, role tasks, manual notes, replay conditions and saved lineups. |
+| 1.41 | 2026-12-27 | WF-167. Champion portraits, audience-bound downloads and public heading spacing. |
 
 ## 10. Provenance of the forwarded review summary
 

@@ -39,3 +39,15 @@
   .cohort-row small { position: static; clip-path: none; color: var(--ro-text-secondary); }
   .cohort-legend { display: none; }
 }
+
+.kr-branch-roles p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-block: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+.kr-branch-roles .kr-role-pair { margin: 0; }
+.kr-branch-roles small { color: var(--ink-secondary); }
+.planning-details li + li { margin-top: 4px; }

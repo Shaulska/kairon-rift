@@ -3,7 +3,7 @@ import { setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import os from 'node:os';
@@ -84,6 +84,47 @@ async function snap(page, filename) {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: target, fullPage: false });
   screenshots.push(`.test-artifacts/pr3/${filename}`);
+}
+
+// Inspect the actual download and the text submitted to the image encoder.
+// A binary substring check alone cannot prove absence of rendered staff text.
+async function checkBriefDownloads(page, staff) {
+  const modal = page.getByTestId('dual-brief-modal');
+  for (const [format, ext] of [['PNG', 'png'], ['JPEG', 'jpg'], ['DOC', 'doc']]) {
+    await page.evaluate(() => {
+      window.briefText = [];
+      const prototype = CanvasRenderingContext2D.prototype;
+      const original = prototype.fillText;
+      prototype.fillText = function (text, ...args) {
+        if (this.canvas.width === 2400) window.briefText.push(text);
+        return original.call(this, text, ...args);
+      };
+      window.restoreText = () => { prototype.fillText = original; };
+    });
+    try {
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        modal.getByRole('button', { name: 'Download ' + format, exact: true }).click(),
+      ]);
+      assert.ok(file.suggestedFilename().endsWith('.' + ext));
+      const bytes = await readFile(await file.path());
+      let text;
+      if (format === 'DOC') {
+        text = bytes.toString('utf8');
+        assert.ok(text.startsWith('<!doctype html>'));
+        assert.match(text, /urn:schemas-microsoft-com:office:word/);
+        assert.match(text, /<table>/);
+      } else {
+        const signature = format === 'PNG' ? '89504e470d0a1a0a' : 'ffd8ff';
+        assert.equal(bytes.subarray(0, signature.length / 2).toString('hex'), signature);
+        text = await page.evaluate(() => window.briefText.join(' '));
+      }
+      assert.ok(text.includes('Crash wave three'), format + ' missing shared task');
+      assert.equal(text.includes('STAFF_CANARY_PR3'), staff, format + ' audience mismatch');
+    } finally {
+      await page.evaluate(() => window.restoreText());
+    }
+  }
 }
 
 function attachTraps(label, page) {
@@ -256,6 +297,7 @@ try {
   await expect(dualModal).toBeVisible();
   await expect(dualModal.getByTestId('dual-brief-markdown')).toContainText('STAFF_CANARY_PR3');
   await snap(page, 'dual-brief-modal-light.png');
+  await checkBriefDownloads(page, true);
 
   // Switch to Players tab and verify STAFF_CANARY_PR3 is ABSENT across md, html srcDoc, and chat!
   await dualModal.getByRole('tab', { name: 'Players', exact: true }).click();
@@ -272,6 +314,8 @@ try {
   await dualModal.getByRole('tab', { name: 'Chat snippet', exact: true }).click();
   await expect(dualModal.getByTestId('dual-brief-chat')).toContainText('Crash wave three');
   await expect(dualModal.getByTestId('dual-brief-chat')).not.toContainText('STAFF_CANARY_PR3');
+  await checkBriefDownloads(page, false);
+  checks.push('Staff Markdown and Player Chat downloads carry only authorized text in Word HTML and PNG/JPEG canvas calls');
   await dualModal.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dualModal).toBeHidden();
   checks.push('Dual Brief canary isolation verified: STAFF_CANARY_PR3 present in Staff and absent across Player md/html/chat');
@@ -420,10 +464,26 @@ try {
   await tabB.getByRole('button', { name: 'Open Brief Export', exact: true }).click();
   await expect(tabB.getByTestId('dual-brief-markdown')).toContainText('Hold flash for river skirmish');
 
+  // Hold the encoder callback across revocation and verify a late result cannot download.
+  const revokedDownloads = [];
+  tabB.on('download', file => revokedDownloads.push(file.suggestedFilename()));
+  await tabB.evaluate(() => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+      HTMLCanvasElement.prototype.toBlob = original;
+      return original.call(this, blob => { window.finishPng = () => callback(blob); }, ...args);
+    };
+  });
+  await tabB.getByRole('button', { name: 'Download PNG', exact: true }).click();
+  await tabB.waitForFunction(() => !!window.finishPng);
+
   // Tab A clicks Revoke brief -> Tab B clears preview automatically & shows role="alert" WITHOUT reload!
   await page.getByRole('button', { name: 'Revoke brief', exact: true }).click();
   await expect(tabB.getByTestId('brief-revoked-alert')).toBeVisible();
   await expect(tabB.getByTestId('dual-brief-markdown')).toHaveCount(0);
+
+  await expect(tabB.locator('.kr-brief-output')).toHaveCount(0);
+  await tabB.evaluate(() => window.finishPng());
 
   // Confirm backend 409 BRIEF_STALE_OR_REVOKED fail-closed on stale export retry.
   const staleRes = await tabB.request.get(
@@ -431,6 +491,8 @@ try {
   );
   assert.equal(staleRes.status(), 409);
   assert.equal((await staleRes.json()).error.code, 'BRIEF_STALE_OR_REVOKED');
+
+  assert.deepEqual(revokedDownloads, []);
 
   // Re-issue brief v2 -> Tab B refreshes & opens v2 -> Tab A downgrades PLAYER_VISIBLE task to STAFF_ONLY -> Tab B auto-invalidates!
   await page.getByRole('button', { name: 'Issue & Export Brief', exact: true }).click();

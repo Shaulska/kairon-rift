@@ -178,7 +178,7 @@
   width: 100%;
   min-height: var(--ro-target);
   display: grid;
-  grid-template-columns: 28px 36px minmax(0, 1fr) 58px;
+  grid-template-columns: 28px minmax(0, 1fr) 58px;
   gap: var(--ro-space-8);
   align-items: center;
   padding: 6px 10px;
@@ -211,18 +211,7 @@
   min-width: 0;
 }
 
-.dr-cand-name {
-  font: 600 var(--ro-type-label-size)/1.25 var(--ro-font-body);
-  color: var(--ro-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dr-cand-id {
-  font: 500 11px/1.2 var(--ro-font-mono);
-  color: var(--ro-text-muted);
-}
+.dr-cand-copy .champ-chip { justify-self: start; }
 
 .dr-bar-track {
   height: 6px;
@@ -324,11 +313,6 @@
   font-size: var(--ro-type-caption-size);
 }
 
-.dr-flex-pick-name {
-  font-weight: 600;
-  color: var(--ro-text);
-}
-
 .dr-flex-pick-detail {
   font: 500 11px/1.4 var(--ro-font-mono);
   color: var(--ro-text-secondary);
@@ -391,7 +375,7 @@
 
 @media (max-width: 480px) {
   .dr-candidate {
-    grid-template-columns: 24px 32px minmax(0, 1fr) 52px;
+    grid-template-columns: 24px minmax(0, 1fr) 52px;
     padding: 6px 8px;
   }
   .dr-prov-dl {

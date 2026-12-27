@@ -1,11 +1,13 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   AuthStatusResponse,
   DualBriefExportResponse,
 } from "../../contracts/generated/http";
 import { api, ApiError, isWorkspaceError } from "./api";
+import { createBriefFile, type DownloadFormat } from "./briefExport";
+import { useCatalogLookup } from "./Champion";
 import { subscribeBriefEvents } from "./briefSync";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge, Button } from "./WorkspaceUi";
@@ -13,13 +15,13 @@ import { Badge, Button } from "./WorkspaceUi";
 type Audience = DualBriefExportResponse["audience"];
 type BriefFmt = DualBriefExportResponse["format"];
 
-function downloadMarkdown(brief: DualBriefExportResponse) {
-  const url = URL.createObjectURL(
-    new Blob([brief.content], { type: "text/markdown;charset=utf-8" }),
-  );
+const changedMessage = "Active brief changed or was revoked. Refresh workspace to load the latest approved brief.";
+
+function downloadFile(file: Blob, filename: string) {
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${brief.export_id}.md`;
+  link.download = filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -44,15 +46,32 @@ export function DualBriefModal({
   const activeBrief = state.active_brief ?? null;
   const mapNo = activeBrief?.map_no ?? state.series.game_no;
 
-  const [audience, setAudience] = useState<Audience>(isViewer ? "player" : "staff");
+  const [selectedAudience, setAudience] = useState<Audience>(isViewer ? "player" : "staff");
+  const audience = isViewer ? "player" : selectedAudience;
+  const { catalog } = useCatalogLookup(!state.synthetic && !!activeBrief);
   const [format, setFormat] = useState<BriefFmt>("md");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revokedAlert, setRevokedAlert] = useState<string | null>(null);
-  const [exportData, setExportData] = useState<DualBriefExportResponse | null>(null);
+  const [preview, setExportData] = useState<DualBriefExportResponse | null>(null);
   const [printReady, setPrintReady] = useState(false);
-  const [copyStatus, setCopyStatus] = useState<string | null>(null);
-  const initialBriefVersionRef = useRef<number | null>(activeBrief?.brief_version ?? null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [saving, setSaving] = useState<DownloadFormat | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const initial = useRef(activeBrief).current;
+  const matches = useCallback((data: DualBriefExportResponse, expected: BriefFmt) =>
+    data.audience === audience && data.format === expected && data.map_no === mapNo &&
+    data.brief_id === activeBrief?.brief_id && data.brief_version === activeBrief.brief_version &&
+    data.context_hash === activeBrief.context_hash, [activeBrief, audience, mapNo]);
+  const exportData = preview && matches(preview, format) && !revokedAlert ? preview : null;
+
+  const invalidate = useCallback((reason: string) => {
+    request.current?.abort();
+    setExportData(null);
+    setPrintReady(false);
+    setError(null);
+    setRevokedAlert(reason);
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -63,124 +82,108 @@ export function DualBriefModal({
     };
   }, []);
 
-  // Immediately clear preview if parent state reflects revocation or version supersession.
-  useEffect(() => {
-    const currentVersion = activeBrief?.brief_version ?? null;
-    if (
-      initialBriefVersionRef.current !== null &&
-      currentVersion !== initialBriefVersionRef.current
-    ) {
-      setExportData(null);
-      setPrintReady(false);
-      setRevokedAlert(
-        "Active brief changed or was revoked. Refresh workspace to load the latest approved brief.",
-      );
+  // Invalidate the preview and any in-flight encoding synchronously.
+  useLayoutEffect(() => {
+    if (initial && (activeBrief?.status !== "ACTIVE" || activeBrief.brief_id !== initial.brief_id ||
+        activeBrief.brief_version !== initial.brief_version || activeBrief.context_hash !== initial.context_hash)) {
+      invalidate(changedMessage);
     }
-  }, [activeBrief?.brief_version]);
+  }, [activeBrief, initial, invalidate]);
 
-  // Cross-tab BroadcastChannel + storage fallback revocation subscription.
-  useEffect(() => {
-    return subscribeBriefEvents((event) => {
-      if (event.workspaceId !== state.workspace_id || event.mapNo !== mapNo) return;
-      if (
-        event.type === "BRIEF_REVOKED" ||
-        (event.type === "BRIEF_ISSUED" &&
-          event.briefVersion !== initialBriefVersionRef.current)
-      ) {
-        setExportData(null);
-        setPrintReady(false);
-        setError(null);
-        setRevokedAlert(
-          "This brief was revoked or superseded in another tab. Refresh before sharing.",
-        );
-      }
-    });
-  }, [mapNo, state.workspace_id]);
+  useLayoutEffect(() => subscribeBriefEvents(event => {
+    if (event.workspaceId !== state.workspace_id || event.mapNo !== mapNo) return;
+    if (event.type === "BRIEF_REVOKED" || event.briefVersion !== initial?.brief_version) {
+      invalidate("This brief was revoked or superseded in another tab. Refresh before sharing.");
+    }
+  }), [initial, invalidate, mapNo, state.workspace_id]);
 
-  // Auto-fetch active brief whenever audience or format changes.
-  useEffect(() => {
+  // A preview, its print frame and derived files share one cancellation scope.
+  useLayoutEffect(() => {
     if (revokedAlert || !activeBrief) return;
     const controller = new AbortController();
+    request.current = controller;
+    setExportData(null);
     setBusy(true);
     setError(null);
     setPrintReady(false);
-    setCopyStatus(null);
-    api
-      .exportMapBrief(
-        state.workspace_id,
-        mapNo,
-        { audience, format, briefVersion: activeBrief.brief_version },
-        controller.signal,
-      )
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        if (
-          result.brief_version !== activeBrief.brief_version ||
-          result.context_hash !== activeBrief.context_hash
-        ) {
-          setExportData(null);
-          setRevokedAlert(
-            "Active brief changed or was revoked. Refresh workspace to load the latest approved brief.",
-          );
-          return;
-        }
-        setExportData(result);
-      })
-      .catch((reason: unknown) => {
-        if (controller.signal.aborted) return;
-        if (reason instanceof ApiError && reason.code === "BRIEF_STALE_OR_REVOKED") {
-          setExportData(null);
-          setPrintReady(false);
-          setRevokedAlert(
-            [reason.message, reason.recoveryHint].filter(Boolean).join(" "),
-          );
-          return;
-        }
-        if (isWorkspaceError(reason)) {
-          onAuthError(reason);
-          return;
-        }
-        setExportData(null);
-        setError(
-          reason instanceof ApiError
-            ? [reason.code, reason.message, reason.recoveryHint]
-                .filter(Boolean)
-                .join(" · ")
-            : "Could not load brief export.",
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
-      });
+    setSaving(null);
+    setFeedback(null);
+    api.exportMapBrief(state.workspace_id, mapNo, {
+      audience, format, briefVersion: activeBrief.brief_version,
+    }, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      if (matches(result, format)) setExportData(result);
+      else invalidate(changedMessage);
+    }).catch((reason: unknown) => {
+      if (controller.signal.aborted) return;
+      if (reason instanceof ApiError && reason.code === "BRIEF_STALE_OR_REVOKED") {
+        invalidate([reason.message, reason.recoveryHint].filter(Boolean).join(" "));
+      } else if (isWorkspaceError(reason)) {
+        onAuthError(reason);
+      } else {
+        setError(reason instanceof ApiError
+          ? [reason.code, reason.message, reason.recoveryHint].filter(Boolean).join(" · ")
+          : "Could not load brief export.");
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setBusy(false);
+    });
     return () => controller.abort();
-  }, [
-    activeBrief,
-    audience,
-    format,
-    mapNo,
-    onAuthError,
-    revokedAlert,
-    state.workspace_id,
-  ]);
+  }, [activeBrief, audience, format, mapNo, matches, onAuthError, revokedAlert, state.workspace_id]);
+
+  async function save(format: DownloadFormat) {
+    const signal = request.current?.signal;
+    if (!signal || signal.aborted || !exportData || saving) return;
+    setSaving(format);
+    setError(null);
+    setFeedback(null);
+    const approvedMarkdown = () => api.exportMapBrief(state.workspace_id, mapNo, {
+      audience, format: "md", briefVersion: exportData.brief_version,
+    }, signal);
+    try {
+      const source = exportData.format === "md" ? exportData : await approvedMarkdown();
+      if (signal.aborted) return;
+      if (!matches(source, "md")) return invalidate(changedMessage);
+      const file = await createBriefFile(source, format, catalog, signal);
+      if (signal.aborted) return;
+      // Recheck authority after asynchronous image decoding and encoding, even
+      // when a revocation took place on a device outside this browser.
+      const current = await approvedMarkdown();
+      if (signal.aborted) return;
+      if (!matches(current, "md") || current.content !== source.content) return invalidate(changedMessage);
+      const ext = format === "JPEG" ? "jpg" : format.toLowerCase();
+      downloadFile(file, exportData.export_id + "." + ext);
+      setFeedback("Saved " + format);
+    } catch (reason) {
+      if (signal.aborted) return;
+      if (reason instanceof ApiError && (reason.code === "BRIEF_STALE_OR_REVOKED" || reason.status === 403)) {
+        invalidate(changedMessage);
+      } else if (isWorkspaceError(reason)) {
+        onAuthError(reason);
+      } else {
+        setError("Could not save " + format + ". Retry or choose another format.");
+      }
+    } finally {
+      if (!signal.aborted) setSaving(null);
+    }
+  }
 
   async function copyChatSnippet() {
-    if (!exportData) return;
+    const signal = request.current?.signal;
+    if (!exportData || !signal || signal.aborted) return;
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(exportData.content);
-        setCopyStatus("Copied to clipboard");
-      } else {
-        setCopyStatus("Clipboard unavailable · copy manually");
-      }
+      if (!navigator.clipboard?.writeText) return setFeedback("Clipboard unavailable · copy manually");
+      await navigator.clipboard.writeText(exportData.content);
+      if (!signal.aborted) setFeedback("Copied to clipboard");
     } catch {
-      setCopyStatus("Clipboard blocked · copy manually");
+      if (!signal.aborted) setFeedback("Clipboard blocked · copy manually");
     }
   }
 
   return (
     <dialog
       ref={dialogRef}
-      className="kr-z3-dialog kr-z3-dialog-wide"
+      className="kr-z3-dialog kr-z3-dialog-wide kr-dual-brief"
       aria-labelledby="dual-brief-title"
       data-testid="dual-brief-modal"
       onCancel={(event) => {
@@ -302,38 +305,31 @@ export function DualBriefModal({
             <div className="kr-brief-actions">
               {exportData.format === "md" && (
                 <Button
-                  variant="secondary"
-                  onClick={() => downloadMarkdown(exportData)}
+                  disabled={!!saving}
+                  onClick={() => downloadFile(new Blob([exportData.content], { type: "text/markdown;charset=utf-8" }), exportData.export_id + ".md")}
                 >
                   Download MD
                 </Button>
               )}
               {exportData.format === "html" && (
                 <Button
-                  variant="secondary"
-                  disabled={!printReady}
+                  disabled={!printReady || !!saving}
                   onClick={() => frameRef.current?.contentWindow?.print()}
                 >
                   Print / Save as PDF
                 </Button>
               )}
               {exportData.format === "chat" && (
-                <>
-                  <Button
-                    variant="secondary"
-                    onClick={() => void copyChatSnippet()}
-                  >
-                    Copy Chat
-                  </Button>
-                  {copyStatus && (
-                    <span className="copy-feedback" role="status">
-                      {copyStatus}
-                    </span>
-                  )}
-                </>
+                <Button disabled={!!saving} onClick={() => void copyChatSnippet()}>Copy Chat</Button>
+              )}
+              {(["PNG", "JPEG", "DOC"] as const).map(type =>
+                <Button key={type} variant="secondary" disabled={!!saving} onClick={() => void save(type)}>
+                  Download {type}
+                </Button>
               )}
             </div>
           </div>
+          <span className="kr-brief-feedback" role="status">{saving ? "Preparing " + saving + "…" : feedback}</span>
 
           {exportData.format === "html" ? (
             <iframe

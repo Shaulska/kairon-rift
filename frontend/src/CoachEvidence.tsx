@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ChampionChip, useChampionDisplay } from "./Champion";
 import { ScoutingPortrait } from "./ScoutingPortrait";
 import { mapCount } from "./sampleSize";
 import { RoleMark, roleOrder } from "./RoleMark";
@@ -13,6 +14,7 @@ function byName(state: Snapshot, name: string) {
 }
 
 export function RoleReserves({state}: { state: Snapshot }) {
+  const { name, images } = useChampionDisplay(state);
   const [profiles, setProfiles] = useState<Record<string, Profile | null>>({});
   const cutoff = state.context.history_cutoff;
   const [home, away] = state.series.teams;
@@ -62,9 +64,10 @@ export function RoleReserves({state}: { state: Snapshot }) {
           return <div className="kr-reserve-row" key={role}>
             <RoleMark lane={role} size={22} />
             <strong>{names.length && !unknown ? open.length + "/" + names.length : "—"}</strong>
-            <span>{names.length ? matches.map((c, i) => <span key={names[i]}>
-              {i > 0 && " · "}{!c ? names[i] + " ?" : c.available ? c.name : <s>{c.name}</s>}
-            </span>) : "No sample"}</span>
+            <span className="champ-row">{names.length ? matches.map((c, i) =>
+              <ChampionChip key={names[i]} name={c ? name(c.champion_id) : names[i]}
+                imagePath={c && images[c.champion_id]} strikethrough={!!c && !c.available} sublabel={!c && "?"} />
+            ) : "No sample"}</span>
           </div>;
         })}
       </article>;

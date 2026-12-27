@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { CatalogView, DualBriefExportResponse } from "../../contracts/generated/http";
+import { championMonogram, localPortraitPath } from "./Champion";
+import { BRAND_PATH, riotNotice } from "./Design";
+
+export type DownloadFormat = "PNG" | "JPEG" | "DOC";
+type Row = { label: string; value: string; picks?: string[]; cues?: [string, string][] };
+type Section = { heading: string; rows: Row[] };
+
+// Only the two Markdown templates in brief_service.py are interpreted.
+// Unrecognized lines stay literal. Neither renderer accepts workspace data.
+function parseBrief(brief: DualBriefExportResponse) {
+  if (brief.format !== "md") throw new Error("Expected an approved Markdown brief");
+  const lines = brief.content.trim().split(/\r?\n/);
+  const title = lines.shift()?.replace(/^# /, "") ?? "";
+  const audience = (brief.audience === "player" ? "PLAYER-SAFE BRIEF" : "INTERNAL STAFF BRIEF") +
+    " · v" + brief.brief_version;
+  const meta: Row[] = [];
+  let rows = meta;
+  const sections: Section[] = [];
+  let heading = "";
+  const footer = lines.at(-2) === "---" ? lines.splice(-2)[1] : "";
+  for (const line of lines) {
+    if (!line) continue;
+    if (heading === "Win Condition" && !rows.length && line !== "## Locked Draft Picks") {
+      rows.push({ label: "", value: line });
+      continue;
+    }
+    if (line.startsWith("## ")) {
+      heading = line.slice(3);
+      rows = [];
+      sections.push({ heading, rows });
+      continue;
+    }
+    const task = heading.startsWith("Role Tasks") &&
+      /^- (?:\[([^\]]+)\] )?\*\*(\w+)\*\* \((.*?)\): (.*?) — (Stop\b.*)$/i.exec(line);
+    if (task) {
+      const [, status, role, phase, instruction, fallback] = task;
+      const split = instruction.indexOf(" → ");
+      const cues: [string, string][] = split < 0 ? [["When", instruction]] :
+        [["When", instruction.slice(0, split)], ["Action", instruction.slice(split + 3)]];
+      cues.push(["Fallback", fallback]);
+      rows.push({ label: [role, phase, status].filter(Boolean).join(" · "), value: "", cues });
+      continue;
+    }
+    const field = /^- \*\*(.+?):\*\* (.*)$/.exec(line);
+    const label = field?.[1] ?? "";
+    const value = field?.[2] ?? line.replace(/^- /, "");
+    const isTeam = heading === "Locked Draft Picks" ? !!label && label !== "Confirmed Roles"
+      : heading === "Locked Draft" && label.endsWith(" Picks");
+    rows.push({ label, value, picks: isTeam && value !== "None" ? value.split(", ") : undefined });
+  }
+  return { title, audience, sections, meta, footer, hash: brief.context_hash.slice(0, 19) };
+}
+
+type Brief = ReturnType<typeof parseBrief>;
+
+function escapeHtml(value: string) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
+function wordDocument(brief: Brief) {
+  const table = (rows: Row[]) => "<table>" + rows.map(row => {
+    const label = row.label ? "<th>" + escapeHtml(row.label) + "</th>" : "";
+    const value = row.cues ? row.cues.map(([key, cue]) =>
+      "<b>" + key + "</b> &nbsp; " + escapeHtml(cue)).join("<br>") : escapeHtml(row.value);
+    return "<tr>" + label + (label ? "<td>" : '<td colspan="2">') + value + "</td></tr>";
+  }).join("") + "</table>";
+  const html = `<!doctype html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="en">
+<head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>${escapeHtml(brief.title)}</title><style>
+@page { size: A4; margin: 18mm; }
+body { font: 11pt "Plus Jakarta Sans", sans-serif; color: #0f1f35; }
+h1 { font-size: 19pt; } h2 { font-size: 14pt; color: #0c5e78; margin-bottom: 5pt; }
+h1, h2 { page-break-after: avoid; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+tr { page-break-inside: avoid; }
+th, td { text-align: left; vertical-align: top; padding: 6pt; border: 1pt solid #d2dce1; overflow-wrap: anywhere; word-break: break-word; }
+th { width: 30%; background: #f4f3ee; } p { font-size: 9pt; color: #465a73; overflow-wrap: anywhere; }
+</style></head><body>
+<b>KAIRON RIFT &nbsp; / &nbsp; ${escapeHtml(brief.audience)}</b>
+<h1>${escapeHtml(brief.title)}</h1>${table(brief.meta)}
+${brief.sections.map(s => "<h2>" + escapeHtml(s.heading) + "</h2>" + table(s.rows)).join("")}
+<p>${escapeHtml(brief.footer)} · ${escapeHtml(brief.hash)}</p><p>${escapeHtml(riotNotice)}</p>
+</body></html>`;
+  // A leading BOM prevents the macOS importer from recognizing Word HTML.
+  return new Blob([html], { type: "application/msword;charset=utf-8" });
+}
+
+async function portraits(brief: Brief, catalog: CatalogView | null, signal: AbortSignal) {
+  const art = new Map<string, ImageBitmap>();
+  const picks = new Set(brief.sections.flatMap(s => s.rows.flatMap(r => r.picks ?? [])));
+  await Promise.all([...picks].map(async name => {
+    const path = catalog?.champions.find(item => item.name === name || item.id === name)?.image_url;
+    if (!path || !localPortraitPath.test(path)) return;
+    try {
+      const response = await fetch(path, { mode: "same-origin", redirect: "error", cache: "force-cache",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(2500)]) });
+      if (response.ok) art.set(name, await createImageBitmap(await response.blob()));
+    } catch {
+      // A missing, redirected or undecodable portrait falls back to the approved name.
+    }
+  }));
+  return art;
+}
+
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? line + " " + word : word;
+    if (ctx.measureText(next).width <= width) {
+      line = next;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = "";
+    for (const char of word) {
+      if (ctx.measureText(line + char).width > width) {
+        lines.push(line);
+        line = "";
+      }
+      line += char;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function drawCard(brief: Brief, art: Map<string, ImageBitmap>) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d")!;
+  const styles = getComputedStyle(document.documentElement);
+  const token = (name: string) => styles.getPropertyValue("--" + name).trim();
+  const ink = token("ink-primary"), muted = token("ink-secondary"), accent = token("ro-interactive");
+  const tint = brief.audience.startsWith("PLAYER") ? token("semantic-emerald") : accent;
+  const bg = token("bg-canvas-edge"), paper = token("z0-surface-opaque");
+  const ui = token("font-ui"), mono = token("font-mono");
+  const inner = 1104;
+
+  function box(x: number, y: number, w: number, h: number, radius: number, fill: string) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  function label(text: string, x: number, y: number, font: string, color: string) {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+
+  // Measure once with the exact export fonts, then paint at 2x. All rows grow
+  // with their contents, including unbroken IDs, long team names and notes.
+  function layout(paint: boolean) {
+    let y = 44;
+    if (paint) {
+      ctx.save();
+      ctx.translate(75, y + 27);
+      ctx.scale(0.061, 0.061);
+      ctx.fillStyle = accent;
+      const mark = new Path2D(BRAND_PATH);
+      ctx.fill(mark);
+      ctx.rotate(Math.PI);
+      ctx.fill(mark);
+      ctx.rotate(Math.PI / 4);
+      box(-80.249, -80.249, 160.499, 160.499, 15.25, accent);
+      ctx.restore();
+      label("KAIRON RIFT", 114, y + 39, "700 34px " + token("font-display"), ink);
+      const font = "500 21px " + mono;
+      ctx.font = font;
+      const width = ctx.measureText(brief.audience).width + 52;
+      box(1152 - width, y, width, 54, 27, tint);
+      label(brief.audience, 1178 - width, y + 34, font, bg);
+    }
+    y += 86;
+    function paragraph(value: string, font: string, color: string, leading: number, x = 48, width = inner) {
+      ctx.font = font;
+      for (const line of wrap(ctx, value, width)) {
+        if (paint) label(line, x, y + leading * 0.77, font, color);
+        y += leading;
+      }
+    }
+    paragraph(brief.title, "750 42px " + ui, ink, 58);
+    y += 12;
+    const issued = brief.meta.find(r => r.label === "Issued" || r.label === "Issued By");
+    const metadata = brief.meta.filter(r => r !== issued && !["Context Hash", "Brief Version"].includes(r.label));
+    paragraph(metadata.map(r => [r.label, r.value].filter(Boolean).join(" ")).join("   ·   "), "500 21px " + mono, muted, 32);
+    for (const section of brief.sections) {
+      y += 32;
+      paragraph(section.heading, "700 29px " + ui, accent, 42);
+      y += 12;
+      for (const row of section.rows) {
+        const top = y;
+        y += 18;
+        const nameFont = "700 22px " + ui;
+        const bodyFont = "500 24px " + ui;
+        const picks = row.picks;
+        if (picks && picks.length <= 5) {
+          paragraph(row.label, nameFont, muted, 32, 72, inner - 48);
+          y += 12;
+          ctx.font = nameFont;
+          const names = picks.map(name => wrap(ctx, name, 140));
+          const height = Math.max(60, ...names.map(lines => lines.length * 28));
+          if (paint) picks.forEach((name, index) => {
+            const x = 72 + index * 214;
+            const center = y + height / 2;
+            const image = art.get(name);
+            box(x, center - 30, 60, 60, 12, token("ro-selected"));
+            if (image) {
+              ctx.save();
+              ctx.clip();
+              ctx.drawImage(image, x, center - 30, 60, 60);
+              ctx.restore();
+            } else {
+              ctx.textAlign = "center";
+              label(championMonogram(name), x + 30, center + 8, nameFont, accent);
+              ctx.textAlign = "left";
+            }
+            const lines = names[index];
+            lines.forEach((part, i) => label(part, x + 70, center - lines.length * 14 + 22 + i * 28, nameFont, ink));
+          });
+          y += height;
+        } else if (row.cues) {
+          paragraph(row.label, "500 22px " + mono, tint, 32, 72, inner - 48);
+          for (const [key, cue] of row.cues) {
+            y += 6;
+            if (paint) label(key, 72, y + 27, nameFont, muted);
+            paragraph(cue, bodyFont, ink, 36, 235, 891);
+          }
+        } else {
+          const start = y;
+          if (row.label) paragraph(row.label, nameFont, muted, 34, 72, 208);
+          const end = y;
+          y = start;
+          const font = row.label === "Confirmed Roles" || row.label === "Bans" ? "600 21px " + ui : bodyFont;
+          paragraph(row.value, font, ink, 36, row.label ? 300 : 72, row.label ? 828 : inner - 48);
+          y = Math.max(y, end);
+        }
+        y += 18;
+        if (paint) {
+          ctx.save();
+          ctx.globalCompositeOperation = "destination-over";
+          box(48, top, inner, y - top, 16, paper);
+          ctx.restore();
+        }
+        y += 8;
+      }
+    }
+    y += 28;
+    const timestamp = issued?.value.split(" at ").at(-1);
+    if (timestamp) paragraph("Issued " + timestamp, "500 19px " + mono, muted, 28);
+    paragraph(brief.footer + (brief.footer.includes(brief.hash) ? "" : " · " + brief.hash), "500 19px " + mono, muted, 28);
+    y += 14;
+    paragraph(riotNotice, "500 17px " + ui, muted, 25);
+    return y + 40;
+  }
+  const height = layout(false);
+  if (height > 16000) throw new Error("Brief exceeds image height");
+  canvas.width = 2400;
+  canvas.height = height * 2;
+  ctx.scale(2, 2);
+  layout(true);
+  ctx.globalCompositeOperation = "destination-over";
+  box(0, 0, 1200, height, 0, bg);
+  return canvas;
+}
+
+export async function createBriefFile(brief: DualBriefExportResponse, format: DownloadFormat,
+  catalog: CatalogView | null, signal: AbortSignal): Promise<Blob> {
+  const parsed = parseBrief(brief);
+  if (format === "DOC") return wordDocument(parsed);
+  const art = await portraits(parsed, catalog, signal);
+  try {
+    await document.fonts.ready;
+    signal.throwIfAborted();
+    const canvas = drawCard(parsed, art);
+    const type = format === "PNG" ? "image/png" : "image/jpeg";
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
+      if (blob?.type === type) resolve(blob);
+      else reject(new Error("Image encoding failed"));
+    }, type, 0.92));
+  } finally {
+    art.forEach(image => image.close());
+  }
+}

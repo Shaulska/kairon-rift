@@ -2,7 +2,8 @@ import { RoleMark } from "./RoleMark";
 import { BranchCheck, LineupAction, NextReserves } from "./NextReserves";
 import { LineupDecision } from "./LineupDecision";
 import { useEffect, useRef, useId, useState, type FormEvent } from "react";
-import { ChampionPortrait, DraftSlot, useCatalogPortraits } from "./Champion";
+import { Badge } from "./WorkspaceUi";
+import { ChampionChip, ChampionDetails, ChampionPortrait, DraftSlot, useChampionDisplay } from "./Champion";
 import type { WorkspaceSnapshot } from "./types";
 import { lineupChanged, SubmittedLineup } from "./PlaybookHandoff";
 import "./planning.css";
@@ -26,23 +27,24 @@ const intentFields = {
   window: "Action window",
 } as const;
 
-function intentValue(intent: Intent, field: keyof Intent, championFor: Props["championFor"]) {
-  if (field === "required_pick" || field === "flexible_pick") return championFor(intent[field]);
+function intentValue(intent: Intent, field: keyof Intent, display: ReturnType<typeof useChampionDisplay>) {
+  if (field === "required_pick" || field === "flexible_pick") return display.chip(intent[field]);
   if (field === "pick_order") return intent.pick_order === "FIRST" ? "First team pick" : "Second team pick";
   if (field === "window") return intent.window === "RIVER_09" ? "09:00 river preparation" : "Manual reassessment";
-  return intent[field];
+  return display.text(intent[field]);
 }
 
-function IntentEvidence({ intent, championFor }: { intent: Intent; championFor: Props["championFor"] }) {
+function IntentEvidence({ intent, display }: { intent: Intent; display: ReturnType<typeof useChampionDisplay> }) {
   return <dl className="context-grid">
     {(Object.keys(intentFields) as (keyof Intent)[]).map(field => <div key={field}>
-      <dt>{intentFields[field]}</dt><dd>{intentValue(intent, field, championFor)}</dd>
+      <dt>{intentFields[field]}</dt><dd>{intentValue(intent, field, display)}</dd>
     </div>)}
   </dl>;
 }
 
 function IntentForm({ state, disabled, submit, intentDraft = {}, setIntentDraft }: Props & { disabled: boolean; submit: (fields: Record<string, unknown>) => void }) {
   const rehearsal = state.series.fixture_id === "practice-cloud9-g2" && state.series.game_no === 2;
+  const { chip } = useChampionDisplay(state, rehearsal);
   const example = {
     objective: "Keep a top lane response for Game 3",
     win_condition: "Reach river with mid and bot priority",
@@ -117,7 +119,7 @@ function IntentForm({ state, disabled, submit, intentDraft = {}, setIntentDraft 
     </fieldset>
     <button type="submit" className="button button-primary" disabled={disabled}>Compare legal branches</button>
     {rehearsal && !state.assessment && previous.required_pick === "Rumble" && previous.flexible_pick === "Jayce" &&
-      <small> Check Rumble vs Jayce · No turns committed</small>}
+      <small> Check {chip("Rumble")} vs {chip("Jayce")} · No turns committed</small>}
   </form>;
 }
 
@@ -128,7 +130,6 @@ export function PlanAssessment({
   canAssess: canAssessRole = true,
   canSelectBranch = true,
   submit,
-  championFor,
   nameFor,
 }: Props & {
   disabled: boolean;
@@ -138,7 +139,8 @@ export function PlanAssessment({
   nameFor: (id: string) => string;
 }) {
   const assessment = state.assessment;
-  const portraits = useCatalogPortraits(!state.synthetic && !!assessment);
+  const display = useChampionDisplay(state, !!assessment || state.series.fixture_id === "practice-cloud9-g2");
+  const { images: portraits, name: championFor, text, chip, chips } = display;
   const [reset, setReset] = useState(0);
   const intentEditor = useRef<HTMLDetailsElement>(null);
   function editTargets() {
@@ -173,7 +175,7 @@ export function PlanAssessment({
     <p className="section-kicker">Map {state.series.game_no} · Before the draft</p>
     <h2 className="kr-compare-start" id="kr-coach-intent" tabIndex={-1}>Assess a series plan</h2>
     {state.series.fixture_id === "practice-cloud9-g2" && !state.roster && <div className="kr-path-actions">
-      <LineupAction state={state} /><span>Fictional TOP · Kira starts. Bram covers Rumble and Jayce.</span>
+      <LineupAction state={state} /><span>Fictional TOP · Kira starts. Bram covers {chip("Rumble")} and {chip("Jayce")}.</span>
     </div>}
     <p>Enter your intent for {nameFor(state.context.perspective.team_id ?? state.series.teams[0].team_id)}. Compare the required pick with a substitute before committing the draft.</p>
     {!canAssessRole && <p className="role-authority-hint">Coach or Analyst role required to submit plan assessments.</p>}
@@ -181,6 +183,7 @@ export function PlanAssessment({
   </section>;
 
   const { tendency, patch, playbook_review: review } = assessment;
+  const flexible = assessment.intent.flexible_pick;
   const stale = review && lineupChanged(state, review);
   const outdated = assessment.assessment_stale || assessment.branches.some(b => b.readiness?.stale);
   const fit = (id: string) => id === "primary" ? review?.roster_fit : review?.reserve_fit;
@@ -202,7 +205,7 @@ export function PlanAssessment({
         </div>
       )}
     </div>
-    <p className="assessment-objective">{assessment.intent.objective}</p>
+    <p className="assessment-objective">{text(assessment.intent.objective)}</p>
     {review && <SubmittedLineup {...{ state, assessment, review, championFor }} />}
     {state.synthetic && <p className="body-muted">{assessment.author_kind === "HUMAN" ? "Submitted for coach review" : "Proposed from the confirmed map"}</p>}
     {canAssess && !state.synthetic && <>
@@ -218,17 +221,19 @@ export function PlanAssessment({
     </div>}
     {!state.roster && !state.synthetic && <p className="kr-warning">Practice · No confirmed five. Verify role coverage before using either option.</p>}
     <div className="plan-columns">{assessment.branches.map(branch =>
-      <article key={branch.branch_id} className="plan-branch" aria-label={branch.label}>
+      <article key={branch.branch_id} className="plan-branch" aria-label={text(branch.label)}>
         <p className="section-kicker">{branch.branch_id === assessment.selected_branch_id ? "Chosen draft" : "Hypothetical draft"}</p>
-        <h3>{branch.label}</h3>
-        {(state.synthetic || state.roster) && <LineupDecision fit={branch.readiness} />}
+        <h3>{text(branch.label)}</h3>
+        {(state.synthetic || state.roster) && <LineupDecision state={state} fit={branch.readiness ?? null} />}
         {review && <p>Role pools at submission · {stale ? "STALE" : fit(branch.branch_id) ?? "UNVERIFIED"}</p>}
         {review && !stale && fit(branch.branch_id) === "MISMATCH" &&
           <p>Outside the confirmed players’ pools. Revise the lineup or record the draft manually.</p>}
-        <DraftSlot imagePath={portraits[branch.pick_id]} name={championFor(branch.pick_id)} label="Plan dependency" compact />
-        {branch.next_pool.length > 0 && <strong>{branch.next_pool.includes(assessment.intent.flexible_pick)
-          ? `Keeps ${assessment.intent.flexible_pick} available if another map is reached.`
-          : `Spends ${assessment.intent.flexible_pick} on this map.`}</strong>}
+        <DraftSlot imagePath={portraits[branch.pick_id]} name={championFor(branch.pick_id)} label="Plan dependency"
+          fallbackLabel={state.synthetic ? "Fictional champion" : "Portrait unavailable"} compact />
+        {branch.next_pool.length > 0 && <strong>
+          {branch.next_pool.includes(flexible) ? "Keeps " : "Spends "}
+          {state.synthetic ? <ChampionChip name={flexible} fallbackLabel="Fictional champion" /> : chip(flexible)}
+          {branch.next_pool.includes(flexible) ? " available if another map is reached." : " on this map."}</strong>}
         {!state.synthetic && branch.next_pool.length > 0 && <details className="kr-spent"><summary>Inspect all ten simulated picks</summary>
           <small>Out for both teams if Game {assessment.game_no + 1} is reached</small>
           {state.series.teams.map(team => {
@@ -246,29 +251,32 @@ export function PlanAssessment({
             </div>;
           })}
           <small>Outlined picks stay open on the other path. Other picks are hypothetical.</small>
-          {branch.assignments && <details>
-            <summary>Role coverage and sources</summary>
-            {state.series.teams.map(team => <div className="kr-branch-roles" key={team.team_id}>
+          {branch.assignments && <ChampionDetails summary="Role coverage and sources">
+            {() => state.series.teams.map(team => <div className="kr-branch-roles" key={team.team_id}>
               <b>{team.name}</b>
               {branch.assignments?.[team.team_id]?.map(slot => <p key={slot.role}>
-                {slot.basis === "UNVERIFIED" ? "Open role · rules-only placeholder" : <RoleMark lane={slot.role} />}
-                {" · "}{championFor(slot.champion_id)} · {slot.fixed ? "Plan pick" : "Simulated"}
-                {slot.outside_pool ? " · Outside starter pool" : slot.basis === "STARTER" ? " · Starter pool" : ""}
-                {slot.basis === "EXAMPLE" && " · Role example"}
-                {slot.count > 0 && " · Patch history " + slot.count + "/" + slot.total}
+                <span className="kr-role-pair">
+                  {slot.basis === "UNVERIFIED" ? "Open role · rules-only placeholder" : <RoleMark lane={slot.role} />}
+                  {chip(slot.champion_id, "sm")}
+                </span>
+                <Badge tone={slot.fixed ? "accent" : "muted"}>{slot.fixed ? "Plan pick" : "Simulated"}</Badge>
+                {slot.outside_pool ? <Badge tone="warning">Outside starter pool</Badge>
+                  : slot.basis === "STARTER" && <small>Starter pool</small>}
+                {slot.basis === "EXAMPLE" && <small>Role example</small>}
+                {slot.count > 0 && <small>Patch history {slot.count}/{slot.total}</small>}
               </p>)}
             </div>)}
-          </details>}
+          </ChampionDetails>}
         </details>}
         {assessment.intent.window === "RIVER_09" && branch.pick_id === patch.champion_id && <p>{patch.change}</p>}
-        <p>{state.series.teams.reduce((text,team) => text.replaceAll(team.team_id,team.name),branch.assumption)}</p>
-        <details className="planning-details"><summary>Draft order and next pool</summary>
-          <ol>{branch.actions.map((action, index) => <li key={index}>{nameFor(action.acting_team_id)} · {action.kind.toLowerCase()} · {championFor(action.champion_id)}</li>)}</ol>
+        <p>{state.series.teams.reduce((label,team) => label.replaceAll(team.team_id,team.name), text(branch.assumption))}</p>
+        <ChampionDetails className="planning-details" summary="Draft order and next pool">{() => <>
+          <ol>{branch.actions.map((action, index) => <li key={index}>{nameFor(action.acting_team_id)} · {action.kind.toLowerCase()} · {chip(action.champion_id)}</li>)}</ol>
           {branch.next_pool.length > 0
-            ? <><h4>Available to both teams if another map is reached ({branch.next_pool.length})</h4><p>{branch.next_pool.map(championFor).join(", ")}</p></>
+            ? <><h4>Available to both teams if another map is reached ({branch.next_pool.length})</h4><p>{chips(branch.next_pool)}</p></>
             : <p>This is the final reachable map.</p>}
           <p>Evidence · {branch.evidence_ids.join(", ")}</p>
-        </details>
+        </>}</ChampionDetails>
         {canAssess && (
           <>
             <button
@@ -302,7 +310,7 @@ export function PlanAssessment({
       <div><h3>Opponent opening bans</h3>
         <p>{state.attached_scouting_findings?.length && !state.synthetic
           ? "See the linked observations above. Both opening responses below are hypothetical."
-          : state.series.teams.reduce((text,team) => text.replaceAll(team.team_id,team.name),tendency.finding)}</p>
+          : state.series.teams.reduce((label,team) => label.replaceAll(team.team_id,team.name), text(tendency.finding))}</p>
       </div>
     </div>
     <p className="body-muted">Both responses are hypothetical. Pool coverage does not establish competitive strength.</p>
@@ -315,18 +323,20 @@ export function PlanAssessment({
         <div><dt>Patch source / available at</dt><dd>{patch.source_id} · {patch.available_at}</dd></div>
       </dl>
       <p>{assessment.limitations.join(" ")}</p>
-      <ul>{tendency.games.map(game => <li key={game.game_id}>{game.game_id} · {game.available_at} · Opening bans {game.opening_bans.map(championFor).join(", ") || "None"}</li>)}</ul>
+      <ul>{tendency.games.map(game => <li key={game.game_id}>{game.game_id} · {game.available_at} · Opening bans {game.opening_bans.length ? chips(game.opening_bans) : "None"}</li>)}</ul>
     </details>
     <details className="planning-details" ref={intentEditor}><summary>{canAssess ? "Edit submitted intent" : "Submitted coach intent"}</summary>
       {canAssess && review && <p>Submitting the basic intent below replaces the full playbook with a two-pick comparison. To retain all roles, revise and resend the blueprint from Playbook.</p>}
-      {canAssess ? <IntentForm key={JSON.stringify(assessment.intent) + reset} {...{ state, intentDraft, setIntentDraft, disabled: assessDisabled, submit, championFor }} /> : <IntentEvidence intent={assessment.intent} championFor={championFor} />}
+      {canAssess ? <IntentForm key={JSON.stringify(assessment.intent) + reset} {...{ state, intentDraft, setIntentDraft, disabled: assessDisabled, submit, championFor }} /> : <IntentEvidence intent={assessment.intent} display={display} />}
     </details>
   </section>;
   return canAssess ? comparison : <details className="panel planning-details"><summary>Submitted assessment for map {assessment.game_no}</summary>{comparison}</details>;
 }
 
-export function PlanRevisionComparison({ state, championFor }: Props) {
+export function PlanRevisionComparison({ state }: Props) {
   const comparison = state.revision_comparison;
+  const display = useChampionDisplay(state, !!comparison);
+  const { chip, chips, text } = display;
   if (!comparison) return null;
   const prior = comparison.previous_intent, proposed = comparison.proposed_intent;
   const activated = state.series.game_no === comparison.game_no && state.plan?.lifecycle === "ACTIVE";
@@ -336,27 +346,27 @@ export function PlanRevisionComparison({ state, championFor }: Props) {
   return <section className="strategy-section planning-panel" aria-label="Plan revision comparison">
     <p className="section-kicker">Map {comparison.game_no} · {revisionLabel} · Based on activated plan v{comparison.prior_plan_version}</p>
     <h2>Between-map plan changes</h2>
-    <p>Confirmed draft · {championFor(comparison.previous_pick)} · {comparison.previous_branch_id === "primary" ? "Required pick" : "Substitute"}</p>
-    <p>Confirmed evidence · {comparison.previous_pick} was picked and leaves both pools under Fearless.
+    <p>Confirmed draft · {chip(comparison.previous_pick)} · {comparison.previous_branch_id === "primary" ? "Required pick" : "Substitute"}</p>
+    <p>Confirmed evidence · {chip(comparison.previous_pick)} was picked and leaves both pools under Fearless.
       {" "}{comparison.spent_evidence_ids?.join(" · ")}</p>
     <div className="plan-columns">
-      <div className="plan-branch"><h3>Previously activated intent</h3><p>{prior.objective}</p><p>{prior.win_condition}</p></div>
-      <div className="plan-branch"><h3>{revisionLabel}</h3><p>{proposed.objective}</p><p>{proposed.win_condition}</p></div>
+      <div className="plan-branch"><h3>Previously activated intent</h3><p>{text(prior.objective)}</p><p>{text(prior.win_condition)}</p></div>
+      <div className="plan-branch"><h3>{revisionLabel}</h3><p>{text(proposed.objective)}</p><p>{text(proposed.win_condition)}</p></div>
     </div>
     {missingChanges.map(field => <div key={field} className="change-row">
       <h3>{intentFields[field]}</h3>
       <dl className="plan-columns">
-        <div><dt>Before</dt><dd>{intentValue(prior, field, championFor)}</dd></div>
-        <div><dt>{revisionLabel}</dt><dd>{intentValue(proposed, field, championFor)}</dd></div>
+        <div><dt>Before</dt><dd>{intentValue(prior, field, display)}</dd></div>
+        <div><dt>{revisionLabel}</dt><dd>{intentValue(proposed, field, display)}</dd></div>
       </dl>
     </div>)}
     {comparison.changes.map(change => <div key={change.field} className="change-row">
       <h3>{intentFields[change.field as keyof Intent] ?? change.field}</h3>
       <dl className="plan-columns">
-        <div><dt>Before</dt><dd>{change.before}</dd></div>
-        <div><dt>{revisionLabel}</dt><dd>{change.after}</dd></div>
+        <div><dt>Before</dt><dd>{change.field === "required_pick" || change.field === "flexible_pick" ? chip(change.before) : text(change.before)}</dd></div>
+        <div><dt>{revisionLabel}</dt><dd>{change.field === "required_pick" || change.field === "flexible_pick" ? chip(change.after) : text(change.after)}</dd></div>
       </dl>
-      <p>{change.reason}</p>
+      <p>{text(change.reason)}</p>
       {change.field === "flexible_pick" && change.basis !== "COACH_EDIT"
         ? <small>Available candidate · Verify role and roster fit before using this reserve.</small>
         : change.basis === "CONFIRMED_HISTORY"
@@ -365,10 +375,10 @@ export function PlanRevisionComparison({ state, championFor }: Props) {
     </div>)}
     <details className="planning-details"><summary>Both intents and updated pool ({comparison.next_pool.length})</summary>
       <div className="plan-columns">
-        <div><h3>Previously activated</h3><IntentEvidence intent={prior} championFor={championFor} /></div>
-        <div><h3>{revisionLabel}</h3><IntentEvidence intent={proposed} championFor={championFor} /></div>
+        <div><h3>Previously activated</h3><IntentEvidence intent={prior} display={display} /></div>
+        <div><h3>{revisionLabel}</h3><IntentEvidence intent={proposed} display={display} /></div>
       </div>
-      <h4>Eligible for both teams</h4><p>{comparison.next_pool.map(championFor).join(", ")}</p>
+      <h4>Eligible for both teams</h4><p>{chips(comparison.next_pool)}</p>
     </details>
   </section>;
 }

@@ -76,3 +76,9 @@
   .app-shell .kr-global-bar:has(.kr-secondary-tools[open]) { z-index:35; overflow:visible }
   .app-shell .kr-secondary-tools > div .kr-bar-pill { justify-content:flex-start; width:132px }
 }
+
+.kr-next-pool :is(th, td) .champ-row { gap: 4px; }
+@container (max-width: 420px) {
+  .kr-next-pool .champ-chip { padding: 1px 3px 1px 1px; gap: 3px; }
+  .kr-next-pool thead .champ-chip { display: flex; width: fit-content; }
+}

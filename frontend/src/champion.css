@@ -176,3 +176,36 @@ button.champ-card[data-restricted="true"] .champ-portrait img {
     border-color: GrayText;
   }
 }
+
+.champ-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.champ-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 6px 2px 2px;
+  border: 1px solid var(--border-glass);
+  border-radius: 8px;
+  background: var(--z0-surface-opaque);
+  color: var(--ink-primary);
+  font: 600 12px/1.35 var(--font-ui);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.champ-chip[data-size="sm"] { font-size: 13px; }
+.champ-chip[data-highlighted="true"] { border-color: var(--ro-interactive); }
+.champ-chip > [aria-hidden] { flex: none; order: -1; }
+.champ-chip > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+.champ-chip :is(s, small) { color: var(--ink-secondary); }
+.champ-chip .champ-portrait.champ-portrait-compact { width: 20px; height: 20px; border-radius: 6px; }
+.champ-chip[data-size="sm"] .champ-portrait.champ-portrait-compact { width: 24px; height: 24px; }
+.champ-chip .champ-portrait .champ-monogram { font-size: 11px; }
