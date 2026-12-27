@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ScoutingPortrait } from "./ScoutingPortrait";
 import { mapCount } from "./sampleSize";
 import { RoleMark, roleOrder } from "./RoleMark";
 import {useEffect, useState} from "react";
@@ -93,7 +94,7 @@ export function CoachEvidence({state, profile, onCompare, canAttach, renderFindi
     {!samePatch && <p className="kr-warning">No matching patch
       for {patch ?? "this series"}. {profile.matched_patches.length ? "Latest in sample · " + profile.matched_patches.at(-1) : "No patch history."}</p>}
     {top && game ? <>
-      <h3>{leaders.length > 1 ? "Compare the joint leaders" : "Prepare an answer to " + top.champion_name}</h3>
+      <h3>{leaders.length > 1 ? "Compare the joint leaders" : "Prepare an answer to the most frequent pick"}</h3>
       <p>Selections across Game {game.game_number} drafts and when open at the first team pick.
         {game.maps < 10 && " Small sample. Check the individual games."}</p>
       {leaders.map(row => {
@@ -101,8 +102,9 @@ export function CoachEvidence({state, profile, onCompare, canAttach, renderFindi
         const finding = profile.access_findings?.[game.game_number + ":" + row.champion_name];
         const access = game.opening_access?.find(a => a.champion_name === row.champion_name);
         return <div key={row.champion_name}><div className="kr-leader">
-          <div><strong>{pick?.name ?? row.champion_name}</strong> · {row.count}/{game.maps} overall
-            {access && <b> · {access.open_maps ? access.picked_when_open + "/" + access.open_maps : "—"} when open</b>}</div>
+          <div className="scout-leader"><ScoutingPortrait champion={row.champion_name} />
+            <span>{row.count}/{game.maps} overall
+            {access && <b> · {access.open_maps ? access.picked_when_open + "/" + access.open_maps : "—"} when open</b>}</span></div>
           {pick?.available ? onCompare && <button type="button" className="button button-secondary"
             onClick={() => onCompare(pick.champion_id)}>Test {pick.name} in plan</button>
             : <small>{pick ? "Unavailable on this map" : "Outside this pool"}</small>}
@@ -127,7 +129,7 @@ export function CoachEvidence({state, profile, onCompare, canAttach, renderFindi
             const second = a.b1_open == null ? null : a.open_maps - a.b1_open;
             return <details className="kr-access" key={a.champion_name}>
               <summary>
-                <strong>{a.champion_name}</strong>
+                <ScoutingPortrait champion={a.champion_name} inSummary />
                 <span>{total ?? "—"}/{game.maps} overall</span>
                 <b>{a.open_maps ? a.picked_when_open + "/" + a.open_maps : "—"} when open</b>
                 <span>{a.first_team_pick ?? "—"} first team pick{a.first_team_pick === 1 ? "" : "s"}</span>
@@ -145,14 +147,16 @@ export function CoachEvidence({state, profile, onCompare, canAttach, renderFindi
         <p>Retrospective exercise · Top five by frequency from {recall.earlier_maps} earlier released maps in other
           series.
           The full profile above includes the held-out map. This is a memory check, not a live forecast.</p>
-        <strong>{recall.frequent_picks.join(" · ")}</strong>
+        <span className="scout-lineup">{recall.frequent_picks.map(name =>
+          <ScoutingPortrait key={name} champion={name} />)}</span>
         <button className="dw-control" type="button"
                 onClick={() => setRevealed(!revealed)}>{revealed ? "Hide picks" : "Reveal actual picks"}</button>
         {revealed && <p
-          role="status">Released {recall.released_at.slice(0, 10)} · {recall.actual_picks.join(" · ")} · {recall.actual_picks.filter(p => recall.frequent_picks.includes(p)).length}/{recall.actual_picks.length} in
+          role="status">Released {recall.released_at.slice(0, 10)} · <span className="scout-lineup">{recall.actual_picks.map(name =>
+            <ScoutingPortrait key={name} champion={name} />)}</span> · {recall.actual_picks.filter(p => recall.frequent_picks.includes(p)).length}/{recall.actual_picks.length} in
           the earlier top five</p>}
         {revealed && Object.entries(recall.missed_access ?? {}).map(([champion, reason]) =>
-          <p key={champion}>{champion} · {reason}</p>)}
+          <p key={champion} className="scout-leader"><ScoutingPortrait champion={champion} />{reason}</p>)}
       </details>}
     </> : <p>No complete draft for this game number in the selected sample.</p>}
     {dragon.known_rate != null && peers.known_rate != null && <p>

@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.31 (WF-157, matchup and win rate release)
+**Log version:** 1.32 (WF-158, opponent scouting portraits)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2045,6 +2045,13 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Preflight** — TypeScript and the production build passed again. Every file in the distribution matched the verified WF-156 build. The hosted service reported schema 1, nginx configuration passed and the hosted audit verified 5,744 rows and checkpoints. See WF-156 for coach decisions, visual checks and test limitations.
 - **Rollout** — Keep a rollback image and verify a private server backup. Update the app only and reload nginx. Compare the served files and check the signed-in views. Record the release commit, running image and hosted results in a separate receipt. No schema, model or worker changes. H06 NOT_MEASURED. DRIVE_SYNC_PENDING.
 
+### WF-158 — Opponent scouting portraits and name hints · 2026-12-27
+
+- **Decision and scope** — The owner requested implementation, commit and hosted release in one pass. OpenAI Codex worked from main at 37cac9ca0286. A coach can scan picks and bans by game, compare role pools, check opening access and review the recalled lineup before testing a response. Counts, sample warnings, cohort boundaries, availability, team decisions and historical observations retain their meaning.
+- **Implementation** — The scouting view resolves names, IDs and keys against the local Data Dragon catalog and uses ChampionPortrait. Pointer hover, keyboard focus and touch expose the full name. Missing or failed portraits retain readable text. Coach notes, evidence prose, action names and persisted data are unchanged. No API, calculation, schema, worker or third-party asset changes.
+- **Verification** — TypeScript, production build, check_browser, check_pr4_forge_intel_ui and check_coach_experience passed. The new browser regression scrolls to the pool before verifying lazy image loading, missing artwork, unknown IDs, hover, focus and Escape. WebKit and Chromium checked 77 portraits on a local 36-map fictional archive, touch and layout at 14 widths from 320 to 1920 px. Compared both themes at 1440 and 390 px. No separate lint script. Physical devices and screen readers NOT_RUN. Coaching benefit and H06 NOT_MEASURED.
+- **Release** — Private main, PyCharm and the clean server checkout agreed on 37cac9ca0286. Readiness, nginx configuration and the hosted audit of 5,782 rows and checkpoints passed before release. Keep a rollback image and verified server backup, update the application and verify the served assets and authenticated scouting view. Record the final commit, image and results in the separate release receipt. DRIVE_SYNC_PENDING.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2229,6 +2236,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.29 | 2026-12-26 | WF-155. Prepared the owner-authorized release of WF-154. |
 | 1.30 | 2026-12-27 | WF-156. Updated win rate displays, matchup portraits and sample labels. Local checks only. |
 | 1.31 | 2026-12-27 | WF-157. Owner-authorized release of WF-156 and hosted preflight. |
+| 1.32 | 2026-12-27 | WF-158. Opponent scouting portraits, name hints and release preflight. |
 
 ## 10. Provenance of the forwarded review summary
 

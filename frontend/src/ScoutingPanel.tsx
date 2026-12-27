@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ScoutingCatalog, ScoutingPortrait } from "./ScoutingPortrait";
 import { WinRate } from "./WinRate";
 import { mapCount, scoutingSamples, winRecord } from "./sampleSize";
 import { RoleMark } from "./RoleMark";
@@ -8,6 +9,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type {
   AttachedScoutingFinding,
   AuthStatusResponse,
+  ChampionFrequency,
   RateWithBounds,
   ScoutingFindingCandidate,
   ScoutingProfileResponse,
@@ -94,13 +96,33 @@ function junglePhaseSummary(sec: number): { label: string; detail: string } {
   };
 }
 
-function PoolRecord({ row }: {
-  row: { wins: number; games: number; wilson_95: number[]; sparse_support: boolean };
+function ChampionCounts({ rows, view, maps }: {
+  rows: ChampionFrequency[];
+  view: "game" | "role" | "stage" | "ban";
+  maps?: number;
 }) {
-  return <>
-    {winRecord(row.wins, row.games)} · Win rate <WinRate value={row.games > 0 ? row.wins / row.games : null} />
-    <div>95% range · {interval(row.wilson_95)}{row.sparse_support && " · Low sample"}</div>
-  </>;
+  return <span className={`scout-counts scout-counts-${view}`}>
+    {rows.map(row => <span className="scout-pick" key={row.champion_name}>
+      <ScoutingPortrait champion={row.champion_name} />
+      <span className="scout-numbers">
+        <strong>{row.count}{maps !== undefined && "/" + maps}</strong>
+        {(view === "game" || view === "role") && <span>{Math.round(row.share * 100)}%</span>}
+        {view === "stage" && row.count < 5 && <span>Low sample</span>}
+      </span>
+    </span>)}
+  </span>;
+}
+
+function PoolRecord({ row }: {
+  row: { champion_id: string; wins: number; games: number; wilson_95: number[]; sparse_support: boolean };
+}) {
+  return <div className="scout-record">
+    <ScoutingPortrait champion={row.champion_id} />
+    <div>
+      {winRecord(row.wins, row.games)} · Win rate <WinRate value={row.games > 0 ? row.wins / row.games : null} />
+      <div>95% range · {interval(row.wilson_95)}{row.sparse_support && " · Low sample"}</div>
+    </div>
+  </div>;
 }
 
 function RateSummary({ label, rate }: { label: string; rate: RateWithBounds }) {
@@ -573,7 +595,7 @@ export function ScoutingPanel({
   ] as const;
   const visibleTabs = teamsData.source_mode === "LEAGUEPEDIA_ARCHIVE" ? tabOptions.slice(0, 1) : tabOptions;
 
-  return (
+  return <ScoutingCatalog>
     <section className="panel scouting-panel" aria-label="Opponent scouting">
       <div className="scouting-header">
         <div>
@@ -801,22 +823,15 @@ export function ScoutingPanel({
                           {game.maps ? `${game.maps} drafts · ${game.series} series` : "No complete drafts"}
                         </span>
                       </div>
-                      <p>
-                        <strong>Picks</strong>{" "}
-                        {game.top_picks.length
-                          ? game.top_picks.slice(0, 3).map((champion) =>
-                              `${champion.champion_name} ${champion.count}/${game.maps} (${Math.round(champion.share * 100)}%)`,
-                            ).join(" · ")
-                          : "No released picks"}
-                      </p>
-                      <p>
-                        <strong>Bans</strong>{" "}
-                        {game.top_bans.length
-                          ? game.top_bans.slice(0, 3).map((champion) =>
-                              `${champion.champion_name} ${champion.count}/${game.maps} (${Math.round(champion.share * 100)}%)`,
-                            ).join(" · ")
-                          : "No released bans"}
-                      </p>
+                      {(["picks", "bans"] as const).map(kind => {
+                        const rows = kind === "picks" ? game.top_picks : game.top_bans;
+                        return <div key={kind} className="scout-pattern-group">
+                          <strong>{kind === "picks" ? "Picks" : "Bans"}</strong>
+                          {rows.length
+                            ? <ChampionCounts rows={rows.slice(0, 3)} view="game" maps={game.maps} />
+                            : <span>No released {kind}</span>}
+                        </div>;
+                      })}
                     </article>
                   ))}
                 </div>
@@ -852,13 +867,10 @@ export function ScoutingPanel({
                   </span>
                   <ul className="scouting-cohort-list">
                     {profile.role_pools.roles.map((r) => (
-                      <li key={r.role}>
-                        <span className="scouting-role-tag"><RoleMark lane={r.role} /></span>{" "}
+                      <li key={r.role} className="scout-stage-row">
+                        <span className="scouting-role-tag"><RoleMark lane={r.role} /></span>
                         {r.top_champions.length > 0
-                          ? r.top_champions
-                              .slice(0, 2)
-                              .map((c) => `${c.champion_name} (${c.count}${c.count < 5 ? ", Low sample" : ""})`)
-                              .join(" · ")
+                          ? <ChampionCounts rows={r.top_champions.slice(0, 2)} view="stage" />
                           : "No resolved picks"}
                       </li>
                     ))}
@@ -883,7 +895,7 @@ export function ScoutingPanel({
                       <ul className="scouting-cohort-list">
                         {scrimPoolView.picks.map((row) => (
                           <li key={row.champion_id}>
-                            <strong>{row.champion_id}</strong>: <PoolRecord row={row} />
+                            <PoolRecord row={row} />
                           </li>
                         ))}
                       </ul>
@@ -905,7 +917,7 @@ export function ScoutingPanel({
                     <ul className="scouting-cohort-list">
                       {soloqCohort.champions.slice(0, 6).map((c) => (
                         <li key={c.champion_id}>
-                          <strong>{c.champion_id}</strong>: <PoolRecord row={c} />
+                          <PoolRecord row={c} />
                         </li>
                       ))}
                     </ul>
@@ -932,13 +944,9 @@ export function ScoutingPanel({
                   {profile.role_pools.roles.map((entry) => (
                     <li key={entry.role} className="scouting-role-row">
                       <span className="scouting-role-tag"><RoleMark lane={entry.role} /></span>
-                      <span>
-                        {entry.top_champions.length > 0
-                          ? entry.top_champions
-                              .map((c) => `${c.champion_name} (${c.count}, ${(c.share * 100).toFixed(0)}%)`)
-                              .join(" · ")
-                          : "No resolved picks in cohort"}
-                      </span>
+                      {entry.top_champions.length
+                        ? <ChampionCounts rows={entry.top_champions} view="role" />
+                        : <span>No resolved picks in cohort</span>}
                     </li>
                   ))}
                 </ul>
@@ -960,20 +968,16 @@ export function ScoutingPanel({
                       {profile.blind_picks.unknown_role}
                     </span>
                   </div>
-                  <div className="scouting-metric-box">
+                  <div className="scouting-metric-box scout-bans">
                     <span className="scouting-metric-label">Draft bans</span>
-                    <span className="scouting-metric-sub">
-                      <strong>Team bans:</strong>{" "}
-                      {profile.role_pools.top_team_bans.length
-                        ? profile.role_pools.top_team_bans.map((b) => `${b.champion_name} (${b.count})`).join(", ")
-                        : "None"}
-                    </span>
-                    <span className="scouting-metric-sub">
-                      <strong>Bans against:</strong>{" "}
-                      {profile.role_pools.top_bans_against.length
-                        ? profile.role_pools.top_bans_against.map((b) => `${b.champion_name} (${b.count})`).join(", ")
-                        : "None"}
-                    </span>
+                    <strong>Team bans</strong>
+                    {profile.role_pools.top_team_bans.length
+                      ? <ChampionCounts rows={profile.role_pools.top_team_bans} view="ban" />
+                      : "None"}
+                    <strong>Bans against</strong>
+                    {profile.role_pools.top_bans_against.length
+                      ? <ChampionCounts rows={profile.role_pools.top_bans_against} view="ban" />
+                      : "None"}
                   </div>
                 </div>
               </article>
@@ -1430,5 +1434,5 @@ export function ScoutingPanel({
         </>
       )}
     </section>
-  );
+  </ScoutingCatalog>;
 }

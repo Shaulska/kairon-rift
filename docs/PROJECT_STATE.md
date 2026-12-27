@@ -6,6 +6,8 @@
 
 ## Current stage
 
+**WF-158 (2026-12-27)** — The owner authorized the release of opponent scouting portraits on top of 37cac9c. Local catalog portraits replace list names for game trends, role pools, bans, training cohorts and preparation. See the [workflow log](../AI_WORKFLOW_LOG.md) for the checks and limitations. The separate release receipt records the hosted revision and live results.
+
 **WF-157 (2026-12-27)** — The owner authorized release of WF-156 on top of bb212e0. The [workflow log](../AI_WORKFLOW_LOG.md) covers the change and preflight. The separate release receipt records the final commit, served assets and live verification.
 
 **WF-156 (2026-12-27)** — Local changes on top of the hosted WF-155 revision bb212e0. The main Meta list, Forge and practice views share the matchup rate scale. Scouting separates observed wins from other measures. Matchups use 60 px portraits, centered sides and plain-language sample labels. See the [workflow log](../AI_WORKFLOW_LOG.md) for the checks and limits. No publication.

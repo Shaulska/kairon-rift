@@ -92,10 +92,17 @@
   grid-column: 1 / -1;
 }
 
+.scouting-game-patterns { container-type: inline-size; }
+
 .scouting-game-pattern-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: var(--ro-space-12);
+}
+
+@container (min-width: 900px) {
+  .scouting-game-pattern-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .scouting-game-pattern .scouting-card-head { flex-direction: column; align-items: start; }
 }
 
 .scouting-game-pattern {
@@ -109,16 +116,121 @@
   min-width: 0;
 }
 
-.scouting-game-pattern h4,
-.scouting-game-pattern p {
-  margin: 0;
+.scouting-game-pattern h4 { margin: 0; }
+
+.scout-portrait {
+  display: inline-flex;
+  flex: none;
+  max-width: 100%;
+  vertical-align: middle;
+  border-radius: var(--radius-slot);
+  cursor: help;
 }
 
-.scouting-game-pattern p {
-  color: var(--ro-text-secondary);
-  font-size: var(--ro-type-label-size);
-  line-height: 1.5;
+.scout-portrait:focus-visible {
+  outline: 2px solid var(--ro-interactive);
+  outline-offset: 2px;
+}
+
+.scout-portrait > span {
+  min-width: 0;
+  pointer-events: none;
+}
+
+.scout-portrait .champ-portrait {
+  width: var(--ro-target);
+  max-width: 100%;
+}
+
+.scout-portrait .champ-portrait:not(:has(img)),
+.scout-portrait:has(img) .scout-fallback { display: none; }
+.scout-fallback { overflow-wrap: anywhere; }
+
+.scout-tooltip {
+  position: fixed;
+  z-index: 100;
+  transform: translateX(-50%);
+  pointer-events: none;
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--ro-radius-badge);
+  background: var(--ro-surface);
+  color: var(--ro-text);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+  font: 650 var(--ro-type-label-size)/1.5 var(--ro-font-body);
+  width: max-content;
+  max-width: min(180px, 90vw);
   overflow-wrap: anywhere;
+}
+
+.scout-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ro-space-8);
+  min-width: 0;
+  font-size: var(--ro-type-label-size);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.scout-pick, .scout-numbers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ro-space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scout-numbers {
+  gap: 0;
+  color: var(--ro-text-secondary);
+  font-size: var(--ro-type-caption-size);
+}
+
+.scout-numbers strong {
+  color: var(--ro-text);
+  font-size: var(--ro-type-label-size);
+}
+
+.scout-pattern-group {
+  display: grid;
+  gap: var(--ro-space-8);
+  padding-top: var(--ro-space-8);
+  border-top: 1px solid var(--ro-border);
+  font-size: var(--ro-type-label-size);
+  color: var(--ro-text-secondary);
+}
+
+.scouting-roles, .scout-bans, .scouting-cohort-col { container-type: inline-size; }
+.scouting-role-row .scouting-role-tag { align-self: center; }
+.scout-counts-role { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.scout-counts-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.scout-counts-ban { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.scouting-metric-box.scout-bans { align-content: start; gap: var(--ro-space-8); }
+.scout-bans > strong { font-size: var(--ro-type-label-size); }
+.scout-bans .scout-counts + strong { padding-top: var(--ro-space-8); border-top: 1px solid var(--ro-border); }
+
+.scout-leader, .scout-lineup, .scout-stage-row, .scout-record {
+  display: flex;
+  align-items: center;
+  gap: var(--ro-space-8);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scout-lineup { display: inline-flex; flex-wrap: wrap; vertical-align: middle; margin-block: var(--ro-space-4); }
+.scout-stage-row .scouting-role-tag { flex: none; }
+.scout-stage-row .scout-counts { flex: 1; }
+.scouting-cohort-list .scout-stage-row { padding-top: var(--ro-space-8); }
+
+@container (min-width: 560px) {
+  .scout-counts-role .scout-pick { flex-direction: row; gap: var(--ro-space-8); }
+  .scout-counts-role .scout-numbers { align-items: start; }
+}
+@container (max-width: 340px) {
+  .scout-counts-ban { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .scout-counts-role { gap: var(--ro-space-4); }
 }
 
 .scouting-panel .regime-warning {
@@ -198,9 +310,9 @@
 
 .scouting-role-row {
   display: grid;
-  grid-template-columns: 88px 1fr;
+  grid-template-columns: 88px minmax(0, 1fr);
   gap: var(--ro-space-8);
-  align-items: baseline;
+  align-items: center;
   padding: var(--ro-space-8) 0;
   border-bottom: 1px solid var(--ro-border);
 }

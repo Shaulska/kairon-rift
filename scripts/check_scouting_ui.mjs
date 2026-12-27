@@ -22,6 +22,15 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     }
 
     await page.getByRole('button', { name: 'Meta & Intel', exact: true }).click();
+    // Only the first catalog item has art. Keep the name for missing or unknown portraits.
+    const imagePath = '/v1/catalog/images/1.2.3/en_US/Fictional.png';
+    await page.route('**/v1/catalog/champions', route => route.fulfill({ json: { champions: [
+      { id: 'C01', key: '1001', name: 'Champion 01', image_url: imagePath },
+      { id: 'C02', key: '1002', name: 'Champion 02', image_url: '/v1/catalog/images/1.2.3/en_US/Missing.png' },
+    ] } }));
+    await page.route('**' + imagePath, route => route.fulfill({ contentType: 'image/png', body: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWeEAAAAASUVORK5CYII=', 'base64') }));
+    await page.route('**/v1/catalog/images/1.2.3/en_US/Missing.png', route => route.fulfill({ status: 404, body: '' }));
     await page.getByRole('button', { name: 'Opponent scouting', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Opponent scouting' });
     await expect(panel).toBeVisible();
@@ -54,6 +63,24 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     await expect(panel.locator('.scouting-rate .matchups-rate')).toHaveCount(0);
     await expect(panel).toContainText('Joint observed: Both 1 · FD only 3 · Grubs only 1 · Neither 0');
     await expect(panel).not.toContainText('SPARSE SUPPORT');
+
+    const pools = panel.locator('.scouting-roles');
+    const portrait = pools.getByRole('img', { name: 'Champion 01', exact: true });
+    // Portraits load lazily, including the failed image used to check the text fallback.
+    await pools.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect.poll(() => portrait.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(pools.getByText('Champion 02', { exact: true })).toBeVisible();
+    await expect(pools.getByText('C04', { exact: true })).toBeVisible();
+    const hint = page.getByRole('tooltip');
+    await portrait.hover();
+    await expect(hint).toHaveText('Champion 01');
+    await page.mouse.move(0, 0);
+    await expect(hint).toHaveCount(0);
+    await portrait.focus();
+    await expect(hint).toHaveText('Champion 01');
+    await page.keyboard.press('Escape');
+    await expect(hint).toHaveCount(0);
+    await expect(panel.locator('.scout-counts-ban').first()).toBeVisible();
 
     // Expand traceable episodes and verify no future embargoed series leaked.
     const episodesDetails = panel.locator('details', { hasText: 'Traceable episodes' });
