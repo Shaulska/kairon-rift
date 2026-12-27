@@ -3,7 +3,7 @@ import type {
   RetrospectiveView,
 } from "../../contracts/generated/http";
 import { readStorage, writeStorage } from "./storage";
-import ObservedFrame from "./ObservedFrame";
+import ObservedFrame, { SourceClock } from "./ObservedFrame";
 import TimedReplay from "./TimedReplay";
 import { Brand, LegalNotice, ThemeToggle } from "./Design";
 import "./observer.css";
@@ -53,7 +53,7 @@ function Evidence({ view }: { view: RetrospectiveView }) {
     ["Archive SHA-256", view.source_file_sha256],
     ["Context hash", view.context_hash],
   ] as const;
-  return <details className="observer-card observer-evidence">
+  return <details className="observer-card kr-surface-z0 observer-evidence">
     <summary>Evidence and disclosure</summary>
     <dl>{entries.map(([term, value]) =>
       <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
@@ -119,21 +119,26 @@ function StaticReview() {
           <button disabled={busy} onClick={() => change()}>Start new observer session</button>
         </>}
       </div>}
-      {!frame || !view ? <section className="observer-card observer-start">
+      {!frame || !view ? <section className="observer-card kr-surface-z0 observer-start">
         <h2>Two-map retrospective</h2>
         <p>Follow the draft, check each side’s economy in game and review the result at map completion.</p>
         <button className="observer-primary" disabled={busy} onClick={() => change()}>
           {busy ? "Opening retrospective…" : "Open local retrospective"}
         </button>
       </section> : <>
-        <section className="observer-card observer-checkpoint" aria-labelledby="checkpoint-title" aria-busy={busy}>
+        <section className="observer-card kr-surface-z0 observer-checkpoint" aria-labelledby="checkpoint-title" aria-busy={busy}>
           <div className="observer-current">
             <div><p className="observer-overline">Map {frame.map_number} · Checkpoint {view.cursor + 1} of {view.checkpoint_count}</p>
               <h2 id="checkpoint-title" aria-live="polite">{frame.checkpoint}</h2></div>
-            <dl className="observer-clock"><dt>Source clock</dt>
-              <dd>{frame.clock_seconds === null ? "Unknown" : `${frame.clock_seconds} s`}</dd></dl>
+            <SourceClock label="Source clock" seconds={frame.clock_seconds} />
           </div>
-          <progress className="observer-progress" aria-label="Replay checkpoint" value={view.cursor + 1} max={view.checkpoint_count} />
+          <div>
+            <ol className="observer-stages" aria-label={`Map ${frame.map_number} stages`}>
+              {stages.map((stage, index) => <li key={stage}
+                aria-current={index === view.cursor % stages.length ? "step" : undefined}>{stage}</li>)}
+            </ol>
+            <progress className="observer-progress" aria-label="Replay checkpoint" value={view.cursor + 1} max={view.checkpoint_count} />
+          </div>
           <div className="observer-cursor">
             <div className="observer-cutoff-field">
               <label htmlFor="observer-cutoff-select">Replay cutoff</label>
@@ -160,10 +165,11 @@ function StaticReview() {
 export default function Retrospective({ timed = false, local }: { timed?: boolean; local:boolean }) {
   return <div className="review-observer">
     <a className="observer-skip" href="#observer-main">Skip to review</a>
-    <header className="review-masthead"><div>
+    <header className="review-masthead kr-liquid-z2"><div>
       <Brand />
       <nav aria-label="Workspaces">
-        <a href="./">Match Series</a>
+        <a href="./" aria-label="Match Series">← Match Series</a>
+        <a href="?view=research">Lab &amp; Verification</a>
         {local && <a href="?workspace=delayed-analysis">Delayed series</a>}
         {timed ? local && <a href="?workspace=retrospective">Checkpoint review</a> : <a href="?workspace=timed-replay">Timed replay</a>}
         <ThemeToggle />

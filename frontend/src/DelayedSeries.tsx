@@ -12,6 +12,11 @@ const sourceStatus: Record<DelayedSeriesView["status"], string> = {
   unavailable: "GRID state is unavailable. No snapshot has been confirmed.",
 };
 
+const statusLabels: Record<DelayedSeriesView["status"], string> = {
+  disabled: "Disabled", key_missing: "Key missing", waiting: "Waiting",
+  ready: "Ready", stale: "Stale", unavailable: "Unavailable",
+};
+
 const failureText: Record<NonNullable<DelayedSeriesView["failure"]>, string> = {
   ACCESS_DENIED: "GRID denied access. Check the key and series entitlement, then restart the server.",
   RATE_LIMITED: "GRID asked the server to slow down. The server will retry.",
@@ -56,42 +61,55 @@ export default function DelayedSeries() {
   const status = disconnected
     ? "The local observer is unavailable. Any displayed snapshot is the last one received."
     : view ? sourceStatus[view.status] : "Connecting to the local observer.";
+  const connection = disconnected ? "unavailable" : view?.status ?? "waiting";
+  const delay = view?.declared_source_delay_seconds;
+  const age = view?.last_successful_fetch_age_seconds;
   const phase = snapshot?.finished ? "Complete" : snapshot?.started ? "In progress" : "Waiting to start";
   const sourceMode = view?.mode === "LOOPFEED" ? "GRID Loopfeed test series" : "GRID Series State";
 
   return <div className="review-observer">
     <a className="observer-skip" href="#series-main">Skip to series</a>
-    <header className="review-masthead"><div>
+    <header className="review-masthead kr-liquid-z2"><div>
       <Brand />
-      <nav aria-label="Workspaces"><a href="?workspace=retrospective">Local historical review</a><a href="?workspace=timed-replay">Try fictional timed replay</a><ThemeToggle /></nav>
+      <nav aria-label="Workspaces">
+        <a href="./" aria-label="Match Series">← Match Series</a>
+        <a href="?view=research">Lab &amp; Verification</a>
+        <a href="?workspace=retrospective">Local historical review</a>
+        <a href="?workspace=timed-replay">Try fictional timed replay</a>
+        <ThemeToggle />
+      </nav>
     </div></header>
     <main id="series-main" className="review-content">
       <header className="observer-title">
         <p className="observer-mode"><span>Read-only observer</span> {sourceMode}</p>
         <h1>Delayed series analysis</h1>
       </header>
-      <section className="observer-card observer-start" aria-label="Connection status">
+      <section className="observer-card kr-surface-z0 observer-start" aria-label="Connection status">
+        <div className="observer-current">
+          <h2>Connection status</h2>
+          <span className="observer-status" data-status={connection}>{statusLabels[connection]}</span>
+        </div>
         <p role="status">{status}</p>
         {!disconnected && view?.failure && <p>{failureText[view.failure]}</p>}
-        {view?.declared_source_delay_seconds && <p>Provider delay · {view.declared_source_delay_seconds / 60} minutes</p>}
-        {view?.last_successful_fetch_age_seconds != null && <p>
-          Last successful fetch · {disconnected ? "Age unavailable" : `${view.last_successful_fetch_age_seconds} s ago`}
-        </p>}
+        <div className="observer-metrics">
+          <p>Provider delay<span className="sr-only"> · </span><strong>{delay == null ? "Unknown" : `${delay / 60} minutes`}</strong></p>
+          <p>Last successful fetch<span className="sr-only"> · </span><strong>{disconnected ? "Age unavailable" : age == null ? "Unknown" : `${age} s ago`}</strong></p>
+          <p>Games observed<span className="sr-only"> · </span><strong>{snapshot?.games_observed ?? "Unknown"}</strong></p>
+        </div>
       </section>
-      {snapshot && <section className="observer-card" aria-labelledby="series-phase">
+      {snapshot && <section className="observer-card kr-surface-z0" aria-labelledby="series-phase">
         <h2 id="series-phase">{phase}</h2>
-        <p>Games observed · {snapshot.games_observed}</p>
         {snapshot.teams.length ? <div className="observed-teams">
-          {snapshot.teams.map(team => <article className="observed-team" key={team.team_id}>
+          {snapshot.teams.map(team => <article className="observed-team kr-surface-z0 observer-scoreboard" key={team.team_id}>
             <h3>{team.name || "Team name unavailable"}</h3>
             <dl>
-              <dt>Series score</dt><dd>{team.score ?? "Unknown"}</dd>
-              <dt>Series kills</dt><dd>{team.kills ?? "Unknown"}</dd>
+              <div><dt>Series score</dt><dd>{team.score ?? "Unknown"}</dd></div>
+              <div><dt>Series kills</dt><dd>{team.kills ?? "Unknown"}</dd></div>
             </dl>
           </article>)}
         </div> : <p>Team state unavailable</p>}
       </section>}
-      {view?.series_id && <details className="observer-card observer-evidence">
+      {view?.series_id && <details className="observer-card kr-surface-z0 observer-evidence">
         <summary>Evidence and disclosure</summary>
         <dl>
           <div><dt>GRID series ID</dt><dd>{view.series_id}</dd></div>

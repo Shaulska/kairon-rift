@@ -45,12 +45,18 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
   await client.detach();
   checks.push(`Chromium used local web fonts for visible glyphs: ${Object.values(renderedFonts).join(', ')}`);
 
+  const stoneInk = 'rgb(15, 31, 53)';
   const widths = [1440, 1280, 1024, 768, 390, 360];
   const minContrast = {};
   for (const tone of ['dark', 'light']) {
     if (tone === 'light') await theme.click();
     await expectTheme(page, tone);
-    const ink = tone === 'dark' ? 'rgb(248, 250, 252)' : 'rgb(22, 34, 56)';
+    const ink = tone === 'dark' ? 'rgb(248, 250, 252)' : stoneInk;
+    const search = page.getByRole('button', { name: 'Command palette', exact: true });
+    await expect(search.locator('.kr-search-label')).toBeVisible();
+    await search.click();
+    await expect(page.locator('.kr-command-palette input')).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('img', { name: 'Kairon Rift', exact: true }).first()).toBeVisible();
     await expect(page.locator('.brand-name').first()).toHaveText('KAIRON RIFT');
     await expect(page.locator('.brand-name').first()).toHaveCSS('color', ink);
@@ -112,7 +118,7 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
   assert.equal(await savedTheme(), 'light');
   await page.reload();
   await expectTheme(page, 'light');
-  await expect(page.locator('.brand-name').first()).toHaveCSS('color', 'rgb(22, 34, 56)');
+  await expect(page.locator('.brand-name').first()).toHaveCSS('color', stoneInk);
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce', contrast: 'more' });
   await page.getByRole('searchbox', { name: 'Search draft champions' }).focus();
   await page.keyboard.press('Tab');
@@ -130,7 +136,7 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
   assert.equal(await savedTheme(), 'dark');
   await page.reload();
   await expectTheme(page, 'dark');
-  checks.push(`Six viewport widths in both themes (min contrast light=${minContrast.light}:1, dark=${minContrast.dark}:1), v1.1 Zero-Black Sapphire and Warm Paper, first-viewport turn/choice/reason, keyboard focus, forced colors, reduced motion and persisted theme`);
+  checks.push(`Six viewport widths in both themes (min contrast light=${minContrast.light}:1, dark=${minContrast.dark}:1), v1.1 Zero-Black Sapphire and Stone Paper, first-viewport turn/choice/reason, keyboard focus, forced colors, reduced motion and persisted theme`);
 
   if (verifyCached) {
     const unexpected = [];

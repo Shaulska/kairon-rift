@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.38 (WF-164, typography and Stone Paper)
+**Log version:** 1.39 (WF-165, search, model admission and observer views)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2099,6 +2099,14 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Checks** — Frontend typecheck, Vite (266.25 kB main JS, zero build warnings), CSS (zero undefined variables or legacy imports), whitespace and clean-copy documentation checks passed. The unchanged WF-159, WF-163, PR4, B3, B1, coach and public review Playwright suites passed. Chromium 151.0.7922.34 used local fixtures and cached portraits. A separate 200-layout sweep found zero horizontal overflow or clipped buttons. Five Light pill minima from low to high were 5.92, 5.63, 6.09, 5.70 and 5.77 to 1. The lowest sampled Light hero text contrast was 4.74:1. Separate probes covered band boundaries, null values, forced colors, low blur, reduced motion and transparency, retry and workspace isolation.
 - **Evidence and limits** — Local `.test-artifacts/wf164/HANDOFF.md` records measurements, 40 before/after pairs, exceptions and the private checkpoint procedure. The itemized Drive receipt records readback separately. No backend, contract, dependency or deployment changes. No commit, push or merge. Advisory detector, assistive technology and independent review NOT_RUN. H06 `human_coach_validation: NOT_RUN`, coaching benefit and time savings NOT_MEASURED, `PENDING_CROSS_OS_MATRIX`. Next, architect and owner visual sign-off before a publication decision.
 
+### WF-165 — Search, model admission and observer views · 2026-12-27
+
+- **Actor and authority** — OpenAI Codex used Caveman and the existing-screen UI audit. The owner confirmed the WF-165 plan for `feat/wf165-polish-and-lab-verification` on main `4a307037789c72d916efd4983fafd882679ebf83`. The candidate remains uncommitted. G1–G6 apply. No server, contract, dependencies, credentials, deployment or publication changed.
+- **Coach decision** — Compare a starter with a fallback before committing a pick (PA24). Verify whether draft evidence applies before revising the plan (PA25). The [lab](frontend/src/ResearchLabPanel.tsx) counts offline outcomes across each family's runs, identifies shared evidence and distinguishes unreported checks from failures. `MODEL_NOT_ADMITTED` and `M08_MODEL_NOT_ADMITTED` remain explicit. [Replay](frontend/src/TimedReplay.tsx) and [review](frontend/src/Retrospective.tsx) show only the confirmed cutoff. [Delayed analysis](frontend/src/DelayedSeries.tsx) separates provider delay, fetch age and observed games. A coach can recheck an observation before carrying it forward (PA27). No automatic activation, change to AS_KNOWN_THEN or PA26 action logic.
+- **Findings** — The [toolbar](frontend/src/WorkspaceTopbar.tsx) keeps command search reachable on small screens. Clash no longer splits long single-word names. Neutral role symbols use primary ink even in muted Playbook captions. The first lab pass hid the desktop Model selector. It now stays synchronized with the pills. The clean base reproduced an obsolete Light color in the [workspace check](scripts/check_visual_workspace.mjs). Both exact comparisons now require Stone Paper navy. The check also verifies search focus. Opaque Light warning fills and search hover prevent contrast loss on glass.
+- **Checks** — TypeScript, Vite (266.42 kB main JS, zero build warnings), CSS variable and legacy import checks, whitespace and clean-copy documentation checks passed. The eight requested Chromium suites passed, including role permissions, keyboard replay, EOF, retry and delayed recovery. An initial Stage 04 sync wait timed out and passed on rerun without changing the wait. The local `.test-artifacts/wf165/HANDOFF.md` records results, screenshot pairs and scope. The private Drive receipt records file-level verification separately.
+- **Limits and next decision** — Local fixtures and cached catalog art only. Populated checkpoint, objective and delayed views used fictional responses. No historical or live GRID verification, new training or evidence of coach benefit. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. Assistive technology, advisory detector and independent review NOT_RUN. `PENDING_CROSS_OS_MATRIX`. Next, architect and owner review the diff and paired screenshots before WF-166. Publication requires a separate decision.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2290,6 +2298,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.36 | 2026-12-27 | WF-162. Pre-release security and resilience hardening (H-1..H-4, M-1..M-4). |
 | 1.37 | 2026-12-27 | WF-163. Role-based champion selection in Forge, Clash and Playbook. |
 | 1.38 | 2026-12-27 | WF-164. Metric hierarchy, Stone Paper and Game 2 note continuity. |
+| 1.39 | 2026-12-27 | WF-165. Command search, role legibility, offline gate counts and observer views. |
 
 ## 10. Provenance of the forwarded review summary
 

@@ -66,8 +66,15 @@ button { scroll-margin-block: 84px; }
 .breadcrumb { color: var(--ro-text-muted); font-size: 13px; }
 .breadcrumb span { color: var(--ro-text); }
 .topbar-tools > .badge { order: -1; }
+/* Role glyphs keep primary ink even when an adjacent caption is muted. */
+.app-shell .kr-role-mark { color: var(--ink-primary); }
+.app-shell :is([aria-pressed="true"], [aria-selected="true"], .is-active) .kr-role-mark { color: inherit; }
 .badge { display: inline-flex; padding: 4px 8px; font-weight: 600; border-radius: var(--ro-radius-badge); font-size: var(--ro-type-caption-size); color: var(--ro-text-secondary); background: var(--ro-background); }
 .badge-warning { color: var(--ro-color-warning); background: var(--ro-color-warning-bg); }
+/* Keep warning text readable over both the canvas grid and the glass toolbar. */
+[data-theme="light"] .badge-warning {
+  background: color-mix(in srgb, var(--semantic-amber) 10%, var(--z0-surface-opaque));
+}
 .badge-positive { color: var(--ro-color-success); background: var(--ro-color-success-bg); }
 .icon-button { width: 40px; }
 .button { min-height: 44px; }
@@ -211,7 +218,7 @@ button { scroll-margin-block: 84px; }
 @media (max-width: 520px) {
   .sidebar, .topbar { padding: 4px 12px; }
   .main-content { padding: 12px; }
-  .topbar-tools { width: 100%; }
+  .topbar-tools:has(.kr-density-toggle) { width: 100%; }
   .theme-toggle { margin-left: auto; }
   .breadcrumb { display: none; }
   .page-heading h1 { font-size: 24px; }
@@ -374,7 +381,6 @@ button { scroll-margin-block: 84px; }
   color: var(--ro-text); background: var(--ro-surface);
 }
 @media (max-width: 520px) {
-  .topbar-tools { gap: 4px; }
   .export-trigger span { display: none; }
   .theme-toggle { padding-inline: 8px; }
 }

@@ -319,10 +319,6 @@
 
 .scouting-role-tag {
   font: 600 var(--ro-type-caption-size)/1.4 var(--ro-font-mono);
-  color: var(--ro-interactive);
-}
-
-[data-theme="dark"] .scouting-role-tag svg {
   color: var(--ro-text);
 }
 

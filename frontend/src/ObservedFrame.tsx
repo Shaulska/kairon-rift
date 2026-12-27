@@ -1,11 +1,28 @@
 import type { ObservedDraftAction, ObservedTeam, RetrospectiveFrame } from "../../contracts/generated/http";
 import { DraftSlot } from "./Champion";
+import { time } from "./WorkspaceUi";
 
 const historicalArt = "Historical portrait unavailable";
 const sideLabels = { blue: "Blue side", red: "Red side" };
 
+export function SourceClock({ seconds, label }: { seconds: number | null; label: string }) {
+  return <dl className="observer-clock">
+    <dt>{label}</dt>
+    <dd className="kr-dial-outer">
+      <div className="kr-dial-groove">
+        <div className="kr-dial-core">
+          {seconds === null ? "Unknown" : <>
+            <strong>{seconds < 0 && "−"}{time(Math.abs(seconds) * 1000)}</strong>
+            <small>{seconds} s</small>
+          </>}
+        </div>
+      </div>
+    </dd>
+  </dl>;
+}
+
 function ObservedTeamRail({ team, actions, portraitLabel }: { team: ObservedTeam; actions: ObservedDraftAction[]; portraitLabel: string }) {
-  return <article className="observed-team" data-team-side={team.side ?? "unknown"}>
+  return <article className="observed-team kr-surface-z0" data-team-side={team.side ?? "unknown"}>
     <header className="observed-team-heading">
       <div>
         <p className="observer-side">{team.side ? sideLabels[team.side] : "Side unobserved"}</p>
@@ -43,7 +60,7 @@ function ComparisonSlot({ action }: { action: ObservedDraftAction }) {
 
 function PreviousMap({ frame }: { frame: RetrospectiveFrame }) {
   if (frame.previous_map_draft.length === 0) return null;
-  return <section className="observer-card">
+  return <section className="observer-card kr-surface-z0">
     <h2>Previous map comparison</h2>
     <table className="observer-comparison">
       <caption>Draft comparison by observed action order</caption>

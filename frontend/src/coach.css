@@ -287,9 +287,9 @@
   .app-shell .kr-bar-left .badge { flex:none; white-space:nowrap }
   .app-shell .kr-global-bar .copy-feedback { position:absolute; right:18px; top:100%; z-index:5; padding:6px; background:var(--ro-surface) }
 }
-@media(min-width:1120px) and (max-width:1570px) {
+@media(min-width:900px) and (max-width:1570px) {
   .app-shell .kr-global-bar .kr-hide-compact { display:none }
-  .app-shell .kr-global-bar .kr-bar-pill { padding-inline:6px }
+  .app-shell .kr-global-bar .kr-bar-pill:where(:not(.kr-search-trigger)) { padding-inline:6px }
   .app-shell .kr-global-bar .kr-density-toggle button { padding-inline:7px }
 }
 @media(min-width:1120px) and (max-width:1400px) {
@@ -298,7 +298,6 @@
 @media(min-width:1120px) and (max-width:1260px) {
   .app-shell .kr-bar-left .breadcrumb { display:none }
   .app-shell .kr-global-bar .kr-profile summary { max-width:104px }
-  .app-shell .kr-global-bar .kr-bar-right { gap:3px }
 }
 @media(max-width:520px) {
   .app-shell .kr-global-bar .kr-bar-right { gap:4px }
@@ -373,10 +372,6 @@
   .app-shell .kr-global-bar {
     padding: 5px 10px;
     min-height: 48px
-  }
-
-  .app-shell .kr-bar-right {
-    gap: 5px
   }
 
   .app-shell .kr-series-header {

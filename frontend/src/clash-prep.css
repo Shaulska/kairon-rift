@@ -65,7 +65,7 @@
   gap: 9px;
 }
 .clash-lane h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 15px; }
-.clash-lane h3 .kr-role-mark { color: var(--ro-interactive); }
+.clash-lane h3 .kr-role-mark { color: var(--ink-primary); }
 .app-shell[data-role-names="on"] .clash-lane h3 .kr-role-mark + span { display: none; }
 .clash-count { margin-left: auto; font: 500 12px/1.4 var(--font-mono); }
 .clash-risk { font-size: 13px; font-weight: 700; }
@@ -99,10 +99,15 @@
 .clash-prep summary { font-weight: 650; color: var(--ink-secondary); }
 .clash-starters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(90px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
   gap: 5px;
 }
 .clash-starters button {
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
   border-color: var(--border-glass);
   background: var(--z0-inset);
   font: 600 12px/1.3 var(--font-ui);

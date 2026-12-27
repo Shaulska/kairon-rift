@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { ControlTimedReplay, StartTimedReplay, TimedReplayView } from "../../contracts/generated/http";
+import { Icon } from "./Icons";
 import { replayApi } from "./api";
-import ObservedFrame from "./ObservedFrame";
+import ObservedFrame, { SourceClock } from "./ObservedFrame";
 
 const statusText = { PAUSED: "Paused", PLAYING: "Playing", EOF: "End of file", ERROR: "Playback stopped" };
 
@@ -48,7 +49,7 @@ export default function TimedReplay({local}: {local:boolean}) {
       <p className="observer-mode"><span>REPLAY</span> {view?.source ?? "Local archive"}</p>
       <h1>Timed replay</h1>
     </header>
-    <section className="observer-card observer-checkpoint" aria-label="Archive playback">
+    <section className="observer-card kr-surface-z0 observer-checkpoint" aria-label="Archive playback">
       <div className="observer-cursor">
         <div className="observer-cutoff-field">
           <label htmlFor="archive-source">Replay source</label>
@@ -58,26 +59,26 @@ export default function TimedReplay({local}: {local:boolean}) {
             {local && <option value="HISTORICAL">Historical GRID · local archive</option>}
           </select>
         </div>
-        <button disabled={busy} onClick={() => change()}>{view ? "New replay" : "Open replay"}</button>
+        <button className={view ? undefined : "observer-primary"} disabled={busy} onClick={() => change()}>{view ? "New replay" : "Open replay"}</button>
       </div>
       {error && <p role="alert">{error} {view && "Showing the last confirmed cursor."}</p>}
       {view && <>
         <div className="observer-current">
           <div><p className="observer-overline" data-replay-cursor={view.cursor}>File cursor {view.cursor}</p>
-            <h2 aria-live="polite">{view.objective_review && view.status === "EOF" ? "End of episode" : statusText[view.status]}</h2></div>
-          <dl className="observer-clock"><dt>Source game clock</dt><dd>
-            {frame?.clock_seconds == null ? "Unknown" : `${frame.clock_seconds} s`}</dd></dl>
-        </div>
-        <div className="observer-cursor">
-          <button className="observer-primary" disabled={busy || terminal}
-            onClick={() => change(view.status === "PLAYING" ? "pause" : "play")}>
-            {view.status === "PLAYING" ? "Pause" : "Play"}
-          </button>
-          <label htmlFor="archive-speed">Speed</label>
-          <select id="archive-speed" value={view.speed} disabled={busy || terminal}
-            onChange={e => change(e.target.value === "2" ? "speed_2" : "speed_1")}>
-            <option value={1}>1×</option><option value={2}>2×</option>
-          </select>
+            <h2 className="observer-status" data-status={view.status} aria-live="polite">{view.objective_review && view.status === "EOF" ? "End of episode" : statusText[view.status]}</h2></div>
+          <div className="observer-cursor observer-transport">
+            <button className="observer-primary" disabled={busy || terminal}
+              onClick={() => change(view.status === "PLAYING" ? "pause" : "play")}>
+              <Icon name={view.status === "PLAYING" ? "pause" : "play"} size={16} />
+              {view.status === "PLAYING" ? "Pause" : "Play"}
+            </button>
+            <label htmlFor="archive-speed">Speed</label>
+            <select id="archive-speed" value={view.speed} disabled={busy || terminal}
+              onChange={e => change(e.target.value === "2" ? "speed_2" : "speed_1")}>
+              <option value={1}>1×</option><option value={2}>2×</option>
+            </select>
+          </div>
+          <SourceClock label="Source game clock" seconds={frame?.clock_seconds ?? null} />
         </div>
         {view.error && <p role="alert">Stopped after file line {view.cursor} ({view.error}). Start a new replay to retry.</p>}
         <p className="observer-cutoff">{view.perspective} · {view.availability}</p>
@@ -88,7 +89,7 @@ export default function TimedReplay({local}: {local:boolean}) {
         {view.source === "HISTORICAL" && <p className="observer-disclosure">
           {view.objective_review ? "Two observer cutoffs. " : "Eight admitted observer cutoffs. "}
           Historical receipt and team visibility are unverified.</p>}
-        {frame?.dragon_observation && <p role="status">
+        {frame?.dragon_observation && <p role="status" className="observer-objective" data-observation={frame.dragon_observation}>
           {frame.dragon_observation === "CONFIRMED"
             ? "Cloud9 dragon capture confirmed at this cutoff."
             : "Cloud9 dragon capture unconfirmed at this cutoff."}
@@ -98,7 +99,7 @@ export default function TimedReplay({local}: {local:boolean}) {
       </>}
     </section>
     {frame && <ObservedFrame frame={frame} fictional={view?.source === "SYNTHETIC"} />}
-    {view && <details className="observer-card observer-evidence">
+    {view && <details className="observer-card kr-surface-z0 observer-evidence">
       <summary>Archive evidence</summary>
       <dl><div><dt>Source revision</dt><dd>{view.source_revision}</dd></div>
         <div><dt>Archive SHA-256</dt><dd>{view.source_file_sha256}</dd></div></dl>

@@ -318,12 +318,14 @@ export function WorkspaceTopbar({
         {!needsSignIn && (
           <button
             type="button"
-            className="kr-bar-pill kr-kbd-trigger"
+            className="kr-bar-pill kr-kbd-trigger kr-search-trigger"
             onClick={onOpenPalette}
             aria-label="Command palette"
-            title="Command palette (⌘K / Ctrl+K)"
+            title="Search views & commands (⌘K / Ctrl+K)"
           >
-            <kbd>⌘K</kbd>
+            <Icon name="search" size={15} />
+            <span className="kr-search-label">Search…</span>
+            <kbd className="kr-search-kbd">⌘K</kbd>
           </button>
         )}
 
