@@ -1,3 +1,4 @@
+import { scoutingSamples } from "./sampleSize";
 import { NextReserves } from "./NextReserves";
 import { LineupDecision } from "./LineupDecision";
 import { Icon } from "./Icons";
@@ -77,7 +78,7 @@ export function StrategyPanel({
         {state.assessment?.selected_branch_id && <>
           <h3>Fallback</h3><p>{plan.scenario_options.join(" ")}</p>
           <details className="planning-details"><summary>Selected draft, conditions and sources</summary>
-            <ul>{[...plan.constraints, ...plan.assumptions].map(line => <li key={line}>{line}</li>)}</ul>
+            <ul>{[...plan.constraints, ...plan.assumptions].map(line => <li key={line}>{line.includes("(as of ") ? scoutingSamples(line) : line}</li>)}</ul>
             <p>Sources · {plan.evidence_ids.join(", ")}</p>
           </details>
         </>}

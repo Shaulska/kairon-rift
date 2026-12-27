@@ -147,6 +147,8 @@ try {
   await expect(panel).toContainText('VERIFIED_PRO_ACCOUNT');
   await expect(panel).toContainText('Patch 27.01');
   await expect(panel).not.toContainText('Maybe');
+  await expect(panel.locator('.signal-rate .matchups-rate').first()).toHaveAttribute('data-band', /^(low|below|even|above|high)$/);
+  await expect(panel.locator('.signal-rate').first()).not.toContainText(/\b[mn]\s*=/);
   await screens('practice');
   const alias = label('Include unverified aliases');
   await alias.press('Space');
@@ -181,11 +183,14 @@ try {
   await button('Import metadata').click();
   await expect(panel).toContainText('1 win / 2 games');
   await expect(panel).toContainText('SCRIM_FEED_NOT_PROVISIONED');
+  const rate = panel.locator('.signal-rate .matchups-rate').first();
+  await expect(rate).toHaveText('50.0%');
+  await expect(rate).toHaveAttribute('data-band', 'even');
   await screens('scrims');
   await navigate('Draft Forge');
   const forge = page.locator('.forge');
   await expect(forge).toContainText('0 stage matches');
-  await expect(forge).toContainText('PRO_STAGE = 0');
+  await expect(forge).toContainText('Stage matches · 0');
   await expect(forge).toContainText('12 verified games');
   await button('Add to Top · C1').click();
   await expect(forge).toContainText('C1 · 2 ally games');

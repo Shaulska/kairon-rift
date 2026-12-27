@@ -4,8 +4,8 @@
 **Competition:** Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL)  
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
-**Last updated:** 2026-12-26
-**Log version:** 1.29 (WF-155, Meta pair win rate release)
+**Last updated:** 2026-12-27
+**Log version:** 1.31 (WF-157, matchup and win rate release)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2031,6 +2031,20 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Preflight** — See WF-154 for browser checks, build comparison and local documentation limitations. Before rollout the hosted service reported schema 1, nginx configuration passed and the audit verified 5,275 rows and checkpoints. No scoring, schema, catalog or worker changes.
 - **Rollout** — Keep a rollback image and verified server backup. Update the app only, reload nginx, compare the served files and check both pair columns against the matchup scale. Record the final commit and live results in the release receipt. Human coaching benefit and H06 NOT_MEASURED. DRIVE_SYNC_PENDING.
 
+### WF-156 — Consistent win rates, larger matchup portraits and readable counts · 2026-12-27
+
+- **Scope** — OpenAI Codex on main at bb212e08d695. The owner approved local changes and testing. A coach comparing champions can distinguish wins from smoothed estimates, identify the left side of a matchup and see how much evidence supports the comparison. No model, service, input, game rule or contract changes.
+- **UI** — Reused the five existing rate bands in the main Meta list, Draft Forge evidence and practice summaries. The scouting scrim and SoloQ lists show the observed win percentage beside the original counts. Pick shares, objectives, bounds and missing data remain neutral. Matched sides use 60 px portraits, bold names and a centered versus label. Wins and games carry the sample count and warning once. Plain language replaces sample notation and details explain the smoothing weight and 95% range. Text changes leave existing coach input intact.
+- **Verification** — Frontend typecheck and build passed. Project Playwright suites check_browser, check_phase_b2_ui, check_phase_b3_ui, check_phase_b4_ui, check_pr4_forge_intel_ui and check_stage06_agent_ui passed, including PA42, practice separation, 200% CSS zoom, keyboard interaction, preserving scouting attachments and the Forge handoff. No dedicated frontend lint script. Rechecked Meta and scouting after final wording edits.
+- **Visual checks** — Compared the previous and updated UI with 111 fictional stage games and local catalog art. Playwright WebKit 26.5 and Chromium 151 exercised both themes and a 20-width matchup sweep from 320 to 1920 px. Verified 60 px squares, both names in bold, centering and no horizontal overflow. Sampled minimum matchup text contrast was 6.49 in dark mode and 6.07 in light mode. These checks do not establish complete accessibility conformance.
+- **Limits and next step** — Local owner review before release. No staging, commit, hosted changes or external sync. Physical Safari devices, screen readers and advisory detector NOT_RUN. Coach benefit and H06 NOT_MEASURED.
+
+### WF-157 — Release of the matchup and win rate improvements · 2026-12-27
+
+- **Decision** — The owner authorized committing and publishing WF-156 on kairon-rift.com. OpenAI Codex confirmed that the 22 pending files matched the tested copy before adding this entry and the project state update. PyCharm, private main and the clean VPS checkout shared bb212e08d695. The unrelated skills directory stays outside Git.
+- **Preflight** — TypeScript and the production build passed again. Every file in the distribution matched the verified WF-156 build. The hosted service reported schema 1, nginx configuration passed and the hosted audit verified 5,744 rows and checkpoints. See WF-156 for coach decisions, visual checks and test limitations.
+- **Rollout** — Keep a rollback image and verify a private server backup. Update the app only and reload nginx. Compare the served files and check the signed-in views. Record the release commit, running image and hosted results in a separate receipt. No schema, model or worker changes. H06 NOT_MEASURED. DRIVE_SYNC_PENDING.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2213,6 +2227,8 @@ The three-minute main product demo and the separate workflow story are different
 | 1.27 | 2026-12-26 | WF-153. Prepared the owner-authorized release of the WF-152 interface and regression checks. |
 | 1.28 | 2026-12-26 | WF-154. Applied the matchup color scale to smoothed pair rates in Meta. Local verification only. |
 | 1.29 | 2026-12-26 | WF-155. Prepared the owner-authorized release of WF-154. |
+| 1.30 | 2026-12-27 | WF-156. Updated win rate displays, matchup portraits and sample labels. Local checks only. |
+| 1.31 | 2026-12-27 | WF-157. Owner-authorized release of WF-156 and hosted preflight. |
 
 ## 10. Provenance of the forwarded review summary
 

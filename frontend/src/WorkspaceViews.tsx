@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { mapCount } from "./sampleSize";
 import { lazy, Suspense, useState } from "react";
 import type { AuthStatusResponse, RoleTask } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
@@ -447,7 +448,7 @@ export function WorkspaceViews({
                           <Badge tone="muted">{density === "coach" && !state.synthetic
                             ? item.evidence_basis.replaceAll("_", " ").toLowerCase()
                             : item.evidence_basis}</Badge>
-                          <Badge tone="muted">n={item.denominator}</Badge>
+                          <Badge tone="muted">{mapCount(item.denominator)}</Badge>
                         </div>
                       </div>
                       <p>{item.team_name} · {item.summary}</p>

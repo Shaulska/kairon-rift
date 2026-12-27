@@ -1,5 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { WinRate } from "./WinRate";
+import { mapCount, scoutingSamples, winRecord } from "./sampleSize";
 import { RoleMark } from "./RoleMark";
 import { useWorkspaceShell } from "./WorkspaceShellContext";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -29,7 +31,7 @@ function pct(value: number | null | undefined): string {
 
 function interval(bounds: number[] | null | undefined): string {
   if (!bounds || bounds.length !== 2) return "Not estimable";
-  return `[${(bounds[0] * 100).toFixed(1)}%, ${(bounds[1] * 100).toFixed(1)}%]`;
+  return pct(bounds[0]) + " – " + pct(bounds[1]);
 }
 
 function seconds(value: number | null | undefined): string {
@@ -92,16 +94,30 @@ function junglePhaseSummary(sec: number): { label: string; detail: string } {
   };
 }
 
+function PoolRecord({ row }: {
+  row: { wins: number; games: number; wilson_95: number[]; sparse_support: boolean };
+}) {
+  return <>
+    {winRecord(row.wins, row.games)} · Win rate <WinRate value={row.games > 0 ? row.wins / row.games : null} />
+    <div>95% range · {interval(row.wilson_95)}{row.sparse_support && " · Low sample"}</div>
+  </>;
+}
+
 function RateSummary({ label, rate }: { label: string; rate: RateWithBounds }) {
   return (
-    <div className="scouting-metric-box">
+    <div className="scouting-metric-box scouting-rate">
       <span className="scouting-metric-label">{label}</span>
       <span className="scouting-metric-value">{pct(rate.known_rate)}</span>
       <span className="scouting-metric-sub">
-        {rate.yes}/{rate.known_denominator} known (n={rate.total_denominator}, unk={rate.unknown})
+        {rate.known_denominator > 0
+          ? <>{rate.yes} of {mapCount(rate.known_denominator)}{rate.unknown > 0 && " with known results"}</>
+          : "No known results"}
+        {rate.unknown > 0 && <span className="scouting-unknown">{rate.unknown} unknown ({rate.total_denominator} total)</span>}
       </span>
-      <span className="scouting-metric-sub">Wilson 95%: {interval(rate.wilson_95)}</span>
-      <span className="scouting-metric-sub">Bounds: {interval(rate.censoring_bounds)}</span>
+      <span className="scouting-metric-sub">95% range · {interval(rate.wilson_95)}</span>
+      {rate.unknown > 0 && (
+        <span className="scouting-metric-sub">Including unknowns · {interval(rate.censoring_bounds)}</span>
+      )}
     </div>
   );
 }
@@ -122,12 +138,13 @@ function FindingAttachCard({
   onAttach: (finding: AttachedScoutingFinding) => void;
 }) {
   const [effect, setEffect] = useState<DecisionEffect | "">(attached?.decision_effect ?? "");
-  const [assumption, setAssumption] = useState<string>(attached?.target_assumption ?? finding.suggested_assumption);
+  const initialAssumption = attached?.target_assumption ?? scoutingSamples(finding.suggested_assumption);
+  const [assumption, setAssumption] = useState(initialAssumption);
 
   useEffect(() => {
     setEffect(attached?.decision_effect ?? "");
-    setAssumption(attached?.target_assumption ?? finding.suggested_assumption);
-  }, [attached?.decision_effect, attached?.target_assumption, finding.finding_id, finding.suggested_assumption]);
+    setAssumption(initialAssumption);
+  }, [attached?.decision_effect, finding.finding_id, initialAssumption]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -167,7 +184,7 @@ function FindingAttachCard({
           {finding.visibility === "TEAM_VISION_UNKNOWN" && (
             <span className="badge badge-warning">TEAM_VISION_UNKNOWN</span>
           )}
-          <span className="badge badge-muted">n={finding.denominator}</span>
+          <span className="badge badge-muted">{mapCount(finding.denominator)}</span>
           {attached && <span className="badge badge-positive">Attached</span>}
         </div>
       </div>
@@ -228,6 +245,7 @@ function RiftSchematic({
 
   return (
     <div className="kr-surface-z0 scouting-map-box">
+      <span className="scouting-metric-label">Median time for two players to reach the river</span>
       <svg
         viewBox="0 0 320 320"
         className="scouting-rift-svg"
@@ -258,7 +276,7 @@ function RiftSchematic({
           TOP RIVER
         </text>
         <text x={grubPos.x} y={grubPos.y + 11} textAnchor="middle" className="rift-zone-val">
-          2p: {seconds(profile.spatial.team.top_river_2p_median_sec)}
+          {seconds(profile.spatial.team.top_river_2p_median_sec)}
         </text>
 
         {/* Bot river / Dragon zone */}
@@ -267,7 +285,7 @@ function RiftSchematic({
           BOT RIVER
         </text>
         <text x={dragonPos.x} y={dragonPos.y + 11} textAnchor="middle" className="rift-zone-val">
-          2p: {seconds(profile.spatial.team.bot_river_2p_median_sec)}
+          {seconds(profile.spatial.team.bot_river_2p_median_sec)}
         </text>
 
         {/* Perspective indicator */}
@@ -829,7 +847,7 @@ export function ScoutingPanel({
                     <span className="badge badge-neutral">PRO_STAGE</span>
                   </div>
                   <span className="scouting-metric-sub">
-                    Blind pick Wilson 95%: {interval(profile.blind_picks.blind_wilson_95)}
+                    Blind pick 95% range · {interval(profile.blind_picks.blind_wilson_95)}
                     {profile.eligible_team_maps < 5 && " · Low sample"}
                   </span>
                   <ul className="scouting-cohort-list">
@@ -865,8 +883,7 @@ export function ScoutingPanel({
                       <ul className="scouting-cohort-list">
                         {scrimPoolView.picks.map((row) => (
                           <li key={row.champion_id}>
-                            <strong>{row.champion_id}</strong>: {row.wins}/{row.games} · CI {interval(row.wilson_95)}
-                            {row.sparse_support && " · Low sample"}
+                            <strong>{row.champion_id}</strong>: <PoolRecord row={row} />
                           </li>
                         ))}
                       </ul>
@@ -888,8 +905,7 @@ export function ScoutingPanel({
                     <ul className="scouting-cohort-list">
                       {soloqCohort.champions.slice(0, 6).map((c) => (
                         <li key={c.champion_id}>
-                          <strong>{c.champion_id}</strong>: {c.wins}/{c.games} · CI {interval(c.wilson_95)}
-                          {c.sparse_support && " · Low sample"}
+                          <strong>{c.champion_id}</strong>: <PoolRecord row={c} />
                         </li>
                       ))}
                     </ul>
@@ -937,7 +953,7 @@ export function ScoutingPanel({
                       {profile.blind_picks.resolved_at_pick}/{profile.blind_picks.total_draft_picks} resolved)
                     </span>
                     <span className="scouting-metric-sub">
-                      Wilson 95%: {interval(profile.blind_picks.blind_wilson_95)}
+                      95% range · {interval(profile.blind_picks.blind_wilson_95)}
                     </span>
                     <span className="scouting-metric-sub">
                       Flex ambiguous: {profile.blind_picks.flex_ambiguous} · Unknown:{" "}
@@ -969,8 +985,8 @@ export function ScoutingPanel({
                   <span className="badge badge-neutral">{profile.objectives.evidence_basis}</span>
                 </div>
                 <p className="body-muted">
-                  Matched-patch non-team peer cohort at identical cutoff:{" "}
-                  {profile.objectives.matched_patch_peers.team_maps} peer team-maps.
+                  Other teams on the same patches, through the same date ·{" "}
+                  {mapCount(profile.objectives.matched_patch_peers.team_maps)}.
                 </p>
                 <div className="scouting-metrics">
                   <RateSummary label="Team First Dragon" rate={profile.objectives.team.first_dragon} />
@@ -980,11 +996,11 @@ export function ScoutingPanel({
                 </div>
                 <div className="scouting-metrics">
                   <RateSummary
-                    label="Team P(Grubs | First Dragon YES)"
+                    label="Grubs when the team took first dragon"
                     rate={profile.objectives.team.grub_given_first_dragon_yes}
                   />
                   <RateSummary
-                    label="Team P(Grubs | First Dragon NO)"
+                    label="Grubs when the team missed first dragon"
                     rate={profile.objectives.team.grub_given_first_dragon_no}
                   />
                 </div>
@@ -1011,12 +1027,10 @@ export function ScoutingPanel({
                       Team ({profile.spatial.team.observed_maps}/{profile.spatial.team.team_maps} maps observed)
                     </span>
                     <span className="scouting-metric-sub">
-                      Bot river 2p median: <strong>{seconds(profile.spatial.team.bot_river_2p_median_sec)}</strong> (n=
-                      {profile.spatial.team.bot_river_2p_observed})
+                      Two players in bot river · median <strong>{seconds(profile.spatial.team.bot_river_2p_median_sec)}</strong> · {mapCount(profile.spatial.team.bot_river_2p_observed)}
                     </span>
                     <span className="scouting-metric-sub">
-                      Top river 2p median: <strong>{seconds(profile.spatial.team.top_river_2p_median_sec)}</strong> (n=
-                      {profile.spatial.team.top_river_2p_observed})
+                      Two players in top river · median <strong>{seconds(profile.spatial.team.top_river_2p_median_sec)}</strong> · {mapCount(profile.spatial.team.top_river_2p_observed)}
                     </span>
                     <span className="scouting-metric-sub">
                       Mean 300–360 s players: bot {num(profile.spatial.team.mean_bot_300_360)} · top{" "}
@@ -1033,14 +1047,12 @@ export function ScoutingPanel({
                       {profile.spatial.matched_patch_peers.team_maps} maps observed)
                     </span>
                     <span className="scouting-metric-sub">
-                      Bot river 2p median:{" "}
-                      <strong>{seconds(profile.spatial.matched_patch_peers.bot_river_2p_median_sec)}</strong> (n=
-                      {profile.spatial.matched_patch_peers.bot_river_2p_observed})
+                      Two players in bot river · median{" "}
+                      <strong>{seconds(profile.spatial.matched_patch_peers.bot_river_2p_median_sec)}</strong> · {mapCount(profile.spatial.matched_patch_peers.bot_river_2p_observed)}
                     </span>
                     <span className="scouting-metric-sub">
-                      Top river 2p median:{" "}
-                      <strong>{seconds(profile.spatial.matched_patch_peers.top_river_2p_median_sec)}</strong> (n=
-                      {profile.spatial.matched_patch_peers.top_river_2p_observed})
+                      Two players in top river · median{" "}
+                      <strong>{seconds(profile.spatial.matched_patch_peers.top_river_2p_median_sec)}</strong> · {mapCount(profile.spatial.matched_patch_peers.top_river_2p_observed)}
                     </span>
                     <span className="scouting-metric-sub">
                       Mean 300–360 s players: bot {num(profile.spatial.matched_patch_peers.mean_bot_300_360)} · top{" "}
@@ -1120,7 +1132,7 @@ export function ScoutingPanel({
                             {item.decision_effect}
                           </span>
                           <span className="badge badge-muted">{item.evidence_basis}</span>
-                          <span className="badge badge-muted">n={item.denominator}</span>
+                          <span className="badge badge-muted">{mapCount(item.denominator)}</span>
                         </div>
                       </div>
                       <p className="body-muted">
@@ -1241,7 +1253,7 @@ export function ScoutingPanel({
                   aria-pressed={toBluePerspective}
                   onClick={() => setToBluePerspective((v) => !v)}
                 >
-                  Mirror red-side to Blue perspective ({toBluePerspective ? "to_blue_perspective: ON" : "OFF"})
+                  Mirror red-side to Blue perspective ({toBluePerspective ? "On" : "Off"})
                 </button>
               </div>
 
@@ -1257,11 +1269,11 @@ export function ScoutingPanel({
                   <div className="scouting-metric-box">
                     <span className="scouting-metric-label">Observed River Convergence (Team vs Peers)</span>
                     <span className="scouting-metric-sub">
-                      Bot river 2p median: <strong>{seconds(profile.spatial.team.bot_river_2p_median_sec)}</strong> vs
+                      Two players in bot river · median <strong>{seconds(profile.spatial.team.bot_river_2p_median_sec)}</strong> vs
                       peers {seconds(profile.spatial.matched_patch_peers.bot_river_2p_median_sec)}
                     </span>
                     <span className="scouting-metric-sub">
-                      Top river 2p median: <strong>{seconds(profile.spatial.team.top_river_2p_median_sec)}</strong> vs
+                      Two players in top river · median <strong>{seconds(profile.spatial.team.top_river_2p_median_sec)}</strong> vs
                       peers {seconds(profile.spatial.matched_patch_peers.top_river_2p_median_sec)}
                     </span>
                   </div>
@@ -1385,7 +1397,7 @@ export function ScoutingPanel({
                         <strong>0–7 min</strong>
                       </td>
                       <td>
-                        Bot river 2p median: {seconds(profile.spatial.team.bot_river_2p_median_sec)} · Top river 2p:{" "}
+                        Two players in river · median time at bot {seconds(profile.spatial.team.bot_river_2p_median_sec)} · top{" "}
                         {seconds(profile.spatial.team.top_river_2p_median_sec)} · 300–360 s players (bot{" "}
                         {num(profile.spatial.team.mean_bot_300_360)} / top {num(profile.spatial.team.mean_top_300_360)})
                       </td>

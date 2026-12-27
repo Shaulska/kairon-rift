@@ -49,6 +49,9 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     await dateInput.fill('2026-11-27');
     await expect(emberOption).toContainText('(6 maps)');
     await expect(panel).toContainText('Eligible: 6 series · 6 maps');
+    await expect(panel).not.toContainText(/\b(?:n|unk)\s*=|P\(Grubs/);
+    await expect(panel.locator('.scouting-rate').first()).toContainText('5 of 6 maps');
+    await expect(panel.locator('.scouting-rate .matchups-rate')).toHaveCount(0);
     await expect(panel).toContainText('Joint observed: Both 1 · FD only 3 · Grubs only 1 · Neither 0');
     await expect(panel).not.toContainText('SPARSE SUPPORT');
 

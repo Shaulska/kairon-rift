@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { mapCount } from "./sampleSize";
 import { RoleMark } from "./RoleMark";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge, Button, time, words } from "./WorkspaceUi";
@@ -278,7 +279,7 @@ export function PeekDrawer({
                     </Badge>
                   </div>
                   <p className="body-muted">
-                    {item.team_name} · n={item.denominator} · {item.summary}
+                    {item.team_name} · {mapCount(item.denominator)} · {item.summary}
                   </p>
                 </li>
               ))}

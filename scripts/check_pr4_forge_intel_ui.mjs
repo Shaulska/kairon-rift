@@ -248,12 +248,35 @@ try {
   await expect(lanes.getByRole("button",{name:"Top",exact:true})).toHaveAttribute("aria-pressed","true");
   await matchups.getByText("Source and calculation",{exact:true}).press("Enter");
   await expect(matchups.locator(".matchups-provenance .matchups-mono-line")).toBeVisible();
+  await expect(matchups).toContainText('the weight of 10 games');
   await expect(matchups).toContainText('PRO_STAGE');
   await expect(matchups).toContainText('TIER1_MAJOR_ONLY');
   await matchups.getByText("Source and calculation",{exact:true}).press("Enter");
   await expect(matchups).toContainText('C1');
   await expect(matchups).toContainText('C6');
 
+  async function checkChampionLayout(row, count) {
+    await expect(row.locator('.matchups-champ-chip strong')).toHaveCount(count);
+    const layout = await row.locator('.matchups-pair-cell').evaluate(pair => {
+      const center = el => {
+        const r = el.getBoundingClientRect();
+        return r.x + r.width / 2;
+      };
+      const portraits = [...pair.querySelectorAll('.champ-portrait')];
+      const middle = center(pair.querySelector('.matchups-vs-tag'));
+      return {
+        sizes: portraits.map(el => [el.offsetWidth, el.offsetHeight]),
+        weights: [...pair.querySelectorAll('strong')].map(el => Number(getComputedStyle(el).fontWeight)),
+        offset: Math.abs(middle - center(pair)),
+        symmetry: Math.abs(middle - (center(portraits[0]) + center(portraits[portraits.length / 2])) / 2),
+      };
+    });
+    assert.ok(layout.sizes.every(([w, h]) => w === 60 && h === 60));
+    assert.ok(layout.weights.every(weight => weight >= 700));
+    assert.ok(layout.offset <= 1 && layout.symmetry <= 1, JSON.stringify(layout));
+    await expect(row).not.toContainText(/\b[mn]\s*=/);
+  }
+  await checkChampionLayout(matchups.locator('tbody tr').first(), 2);
   // Expand 1v1 row and inspect sample matches + honest unavailable flags + separate PRO_PLAYER_SOLOQ.
   await matchups.locator('.matchups-detail-btn').first().click();
   await expect(matchups).toContainText('Sample Tier-1 Pro Matches');
@@ -268,7 +291,8 @@ try {
     const region = matchups.locator('.matchups-table-scroll');
     const row = region.locator('tbody tr').first();
     await expect(row.locator('.matchups-champ-chip')).toHaveCount(count);
-    await expect(row.locator('.matchups-stat-label')).toHaveCount(5);
+    await expect(row.locator('.matchups-stat-label')).toHaveCount(4);
+    await checkChampionLayout(row, count);
     const rates = region.locator('tbody tr:not(.matchups-detail-row) .matchups-rate');
     await expect(rates).toHaveText(['60.0%', '53.3%', '40.0%', '46.7%']);
     const bands = await rates.evaluateAll(nodes => nodes.map(node => node.dataset.band));
@@ -356,6 +380,9 @@ try {
   await expect(cohorts).toContainText('PRO_STAGE');
   await expect(cohorts).toContainText('Team Scrims');
   await expect(cohorts).toContainText('PRIVATE_CLUB_SCRIM');
+  const scrimRate = cohorts.locator('[aria-label="Team Scrims cohort"] .matchups-rate').first();
+  await expect(scrimRate).toHaveText('100.0%');
+  await expect(scrimRate).toHaveAttribute('data-band', 'high');
   await expect(cohorts).toContainText('Pro SoloQ');
   await expect(cohorts).toContainText('PRO_PLAYER_SOLOQ');
 

@@ -199,9 +199,9 @@ try {
     for (const theme of ['light', 'dark']) {
       if (await page.locator('html').getAttribute('data-theme') !== theme) await button('Dark theme').click();
       await from.selectOption('');
-      await expect(kb).toContainText('Active era n = 0');
+      await expect(kb).toContainText('No stage games match these filters since the reset.');
       await expect(kb).toContainText('Data Dragon 27.1.1');
-      await expect(kb).not.toContainText('Shrunk');
+      await expect(kb.locator('.kb-record .matchups-rate')).toHaveCount(0);
       await search.fill('C2');
       await expect(kb.locator('article')).toHaveCount(2);
       await capture('day1', width, theme);
@@ -210,20 +210,26 @@ try {
       await expect(kb).toContainText('1 pre-reset · 0 active-era');
       await expect(search).toHaveValue('C2');
       await search.clear();
-      await expect(kb).toContainText('SPARSE_SUPPORT');
+      await expect(kb).toContainText('Low sample');
+      const mainRate = kb.locator('.kb-record .matchups-rate').first();
+      await expect(mainRate).toHaveText('54.5%');
+      await expect(mainRate).toHaveAttribute('data-band', 'above');
+      await expect(kb.locator('.kb-record').first()).toContainText('across 1 game');
+      await expect(kb).not.toContainText(/\b[mn]\s*=/);
       await button('Show pairs · C1').press('Enter');
       await expect(kb).toContainText('Synergies · C1');
       await expect(kb).toContainText('Matchups · C1');
-      await expect(kb).toContainText('Wilson 95% CI');
+      await expect(kb).toContainText('95% range');
       const pair = kb.locator('.kb-pair').first();
       await expect(pair.getByRole('img')).toHaveAccessibleName(/C[0-9]+/);
       await expect(pair.locator('.kr-role-mark')).toBeVisible();
-      await expect(pair.locator('.kb-pair-interval')).toContainText('Wilson 95% CI');
+      await expect(pair.locator('.kb-pair-interval')).toContainText('95% range');
       await expect(pair.locator('.kb-pair-summary')).toContainText('Smoothed');
       for (const column of await kb.locator('.kb-pair-column').all()) {
         const rate = column.locator('.kb-pair-summary .matchups-rate').first();
         await expect(rate).toHaveText('54.5%');
         await expect(rate).toHaveAttribute('data-band', 'above');
+        await expect(rate).toHaveCSS('color', await mainRate.evaluate(el => getComputedStyle(el).color));
         assert.ok(await rate.evaluate(el => getComputedStyle(el).color !== getComputedStyle(el.parentElement).color));
         await expect(column.locator('.kb-pair-interval .matchups-rate')).toHaveCount(0);
       }

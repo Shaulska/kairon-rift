@@ -92,7 +92,7 @@ try {
   const forge = page.getByRole('region', { name: 'Draft Forge workbench' });
   const selects = ['Opponent', 'League cohort', 'Comfort tier', 'Enemy Top', 'Champion ID', 'Scope', 'Manual ban'];
   function label(name) {
-    const role = selects.includes(name) ? 'combobox' : name === 'Weight Δ' ? 'spinbutton'
+    const role = selects.includes(name) ? 'combobox' : name === 'Weight adjustment' ? 'spinbutton'
       : name === 'Find champion' ? 'searchbox' : 'textbox';
     return forge.getByRole(role, { name, exact: true });
   }
@@ -117,7 +117,7 @@ try {
   await fillTree();
   await expect(forge).toContainText('LOW_WAVECLEAR_DEFENSE');
   await expect(forge).toContainText('Sole anchor');
-  await expect(forge).not.toContainText('Shrunk');
+  await expect(forge.locator('.forge-evidence .matchups-rate')).toHaveCount(0);
   await button('Branch B').press('Enter');
   await button('Undo last pick').click();
   // The second lineup must survive switching away before its evidence arrives.
@@ -210,7 +210,7 @@ try {
   await expect(button('Edit C01')).toHaveCount(0);
   await label('Scope').selectOption('PERSONAL');
   await label('Comfort tier').selectOption('SIGNATURE');
-  await label('Weight Δ').fill('0.5');
+  await label('Weight adjustment').fill('0.5');
   await label('Coach note').fill('Reliable in practice');
   await button('Save comfort').click();
   await expect(forge.locator('.forge-list')).toContainText('COACH_OVERRIDE · By Synthetic coach');
@@ -227,14 +227,16 @@ try {
   await filterSummary.press('Enter');
   await expect(filterSummary).toContainText('LCK · 16.09');
   await expect(forge).toContainText('CROSSES_REGIME_RESET_BOUNDARY');
-  await expect(forge).toContainText('1 / 1 wins');
-  await expect(forge).toContainText('Shrunk 54.5%');
-  await expect(forge).toContainText('Wilson 95% CI 20.7%–100.0%');
-  await expect(forge).toContainText('SPARSE_SUPPORT');
+  await expect(forge).toContainText('1 win / 1 game');
+  await expect(forge).toContainText('Smoothed win rate 54.5%');
+  await expect(forge).toContainText('95% range · 20.7%–100.0%');
+  await expect(forge).toContainText('Low sample');
+  await expect(forge.locator('.forge-evidence .matchups-rate').first()).toHaveAttribute('data-band', 'above');
+  await expect(forge).not.toContainText(/\b[mn]\s*=/);
   await fillTree();
-  await expect(forge).toContainText('Lane Δ 15m 42');
+  await expect(forge).toContainText('Gold gap at 15 min · 42g across 1 game');
   await forge.locator('summary').filter({ hasText: 'Synergies' }).first().press('Enter');
-  await expect(forge.locator('.forge-column').first()).toContainText('Shrunk 54.5%');
+  await expect(forge.locator('.forge-column').first()).toContainText('Smoothed win rate 54.5%');
   await screens('sparse');
   await page.evaluate(() => { document.documentElement.style.zoom = '200%'; });
   await capture('zoom200', 1440, 'dark', true);

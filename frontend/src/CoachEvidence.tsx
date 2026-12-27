@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { mapCount } from "./sampleSize";
 import { RoleMark, roleOrder } from "./RoleMark";
 import {useEffect, useState} from "react";
 import type {ScoutingProfileResponse as Profile, WorkspaceSnapshot as Snapshot} from "../../contracts/generated/http";
@@ -155,8 +156,8 @@ export function CoachEvidence({state, profile, onCompare, canAttach, renderFindi
       </details>}
     </> : <p>No complete draft for this game number in the selected sample.</p>}
     {dragon.known_rate != null && peers.known_rate != null && <p>
-      First dragon · {(dragon.known_rate * 100).toFixed(1)}% (n={dragon.known_denominator})
-      vs {(peers.known_rate * 100).toFixed(1)}% matched-patch peers (n={peers.known_denominator}).
+      First dragon · {(dragon.known_rate * 100).toFixed(1)}% across {mapCount(dragon.known_denominator)}.
+      Other teams on the same patches took it in {(peers.known_rate * 100).toFixed(1)}% of {mapCount(peers.known_denominator)}.
       Check lane priority before committing to river.</p>}
   </section>;
 }

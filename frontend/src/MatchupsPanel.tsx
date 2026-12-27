@@ -9,7 +9,8 @@ import type {
 } from "../../contracts/generated/http";
 import { ApiError, kbApi } from "./api";
 import { ChampionPortrait } from "./Champion";
-import { WinRate } from "./WinRate";
+import { gameCount, stageCount } from "./sampleSize";
+import { WinRate, WinRateNote } from "./WinRate";
 import { RoleMark, lanes, roleOrder } from "./RoleMark";
 import { type ForgeHandoffSlot, type ForgeRole, useWorkspaceShell } from "./WorkspaceShellContext";
 import { Button, words } from "./WorkspaceUi";
@@ -30,12 +31,12 @@ function pct(value: number | null | undefined): string {
   return value == null ? "—" : `${(value * 100).toFixed(1)}%`;
 }
 
-function GoldDelta({ value, n }: { value: number | null; n: number }) {
-  if (value === null || n === 0) return <>—</>;
+function GoldDelta({ value, games }: { value: number | null; games: number }) {
+  if (value === null || games === 0) return <>—</>;
   const gold = Number(value.toFixed(0));
   return <>
     <span className="matchups-gold" data-sign={Math.sign(gold)}>{gold > 0 ? "+" : ""}{gold}g</span>{" "}
-    <span className="matchups-gold-sample">(n={n})</span>
+    <span className="matchups-gold-sample">{gameCount(games)}</span>
   </>;
 }
 
@@ -281,7 +282,7 @@ export function MatchupsPanel({
         {data && (
           <div className="matchups-provenance" role="status">
             <div className="matchups-badge-row">
-              <strong>Tier 1 · {data.total_matches} stage matches</strong>
+              <strong>Tier 1 · {stageCount(data.total_matches)}</strong>
               <span>Patch {data.horizon.effective_from_patch ?? "All"} – {data.horizon.to_patch ?? "latest"}</span>
               {data.synthetic && <span className="matchups-badge matchups-badge-warn">Synthetic fixture</span>}
               {!data.configured && <span className="matchups-badge matchups-badge-warn">KB not configured</span>}
@@ -289,8 +290,10 @@ export function MatchupsPanel({
             </div>
             <details>
               <summary>Source and calculation</summary>
-              <p>Stage results use Empirical Bayes smoothing and Wilson 95% intervals. SoloQ items and runes are separate.</p>
-              <p>Raw and smoothed rates use orange from 48% to 52%, shading to red at 45% or less and green at 55% or more.
+              <p><WinRateNote weight={data.matchups[0]?.prior_weight_m} /></p>
+              <p>Lane gold is the average difference at 15 minutes across games with a recorded value.
+                SoloQ items and runes are separate from stage results.</p>
+              <p>Observed and smoothed win rates use orange from 48% to 52%, shading to red at 45% or less and green at 55% or more.
                 Check the sample and interval for uncertainty.</p>
               <p>{data.horizon.active_era_matches} active-era · {data.horizon.pre_reset_matches} pre-reset
                 {data.horizon.warnings.length > 0 && " · " + data.horizon.warnings.join(" · ")}</p>
@@ -343,15 +346,14 @@ export function MatchupsPanel({
           ) : (
             <div className="matchups-table-scroll">
               <table className="matchups-table" role="table" aria-label="Matchup results">
-                <caption>Map results for the first champion or duo shown. Lane gold is separate and only shown when recorded.</caption>
+                <caption>All results are for the champion or duo on the left. The percentage under wins is the observed win rate.</caption>
                 <thead role="rowgroup">
                   <tr role="row">
                     <th role="columnheader" scope="col">Matchup {rolesForLane(data.lane).map(role => <RoleMark lane={role} key={role} />)}</th>
-                    <th role="columnheader" scope="col">Map wins / games</th>
-                    <th role="columnheader" scope="col">Smoothed map win rate</th>
-                    <th role="columnheader" scope="col">Wilson 95% CI</th>
-                    <th role="columnheader" scope="col">Sample</th>
-                    <th role="columnheader" scope="col">@15m Gold Δ</th>
+                    <th role="columnheader" scope="col">Wins / games</th>
+                    <th role="columnheader" scope="col">Smoothed win rate</th>
+                    <th role="columnheader" scope="col">95% range</th>
+                    <th role="columnheader" scope="col">Gold gap at 15 min</th>
                     <th role="columnheader" scope="col">Actions</th>
                   </tr>
                 </thead>
@@ -364,70 +366,46 @@ export function MatchupsPanel({
                         <tr role="row" className={expanded ? "is-expanded" : ""}>
                           <td role="cell">
                             <div className="matchups-pair-cell">
-                              <div className="matchups-side-group">
-                                {entry.ally_champions.map((cid) => {
-                                  const art = champArt(cid);
-                                  return (
-                                    <span key={"a-" + cid} className="matchups-champ-chip">
-                                      <ChampionPortrait
-                                        compact
-                                        name={art.name}
-                                        imagePath={art.imageUrl}
-                                        fallbackLabel="No local portrait"
-                                      />
-                                      <strong>{art.name}</strong>
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                              <span className="matchups-vs-tag">vs</span>
-                              <div className="matchups-side-group">
-                                {entry.enemy_champions.map((cid) => {
-                                  const art = champArt(cid);
-                                  return (
-                                    <span key={"e-" + cid} className="matchups-champ-chip">
-                                      <ChampionPortrait
-                                        compact
-                                        name={art.name}
-                                        imagePath={art.imageUrl}
-                                        fallbackLabel="No local portrait"
-                                      />
-                                      <span>{art.name}</span>
-                                    </span>
-                                  );
-                                })}
-                              </div>
+                              {[entry.ally_champions, entry.enemy_champions].map((side, index) => (
+                                <Fragment key={index}>
+                                  {index === 1 && <span className="matchups-vs-tag">vs</span>}
+                                  <div className="matchups-side-group">
+                                    {side.map(cid => {
+                                      const art = champArt(cid);
+                                      return (
+                                        <span key={cid} className="matchups-champ-chip">
+                                          <ChampionPortrait compact name={art.name} imagePath={art.imageUrl}
+                                            fallbackLabel="No local portrait" />
+                                          <strong>{art.name}</strong>
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                </Fragment>
+                              ))}
                             </div>
                           </td>
-                          <td role="cell" className="matchups-mono">
-                            <span className="matchups-stat-label" aria-hidden="true">Map wins / games</span>
+                          <td role="cell" className="matchups-stat">
+                            <span className="matchups-stat-label" aria-hidden="true">Wins / games</span>
                             <strong>
                               {entry.wins} / {entry.games}
                             </strong>
                             <small className="matchups-sub">
-                              <WinRate value={entry.games > 0 ? entry.wins / entry.games : null} /> raw
+                              <WinRate value={entry.games > 0 ? entry.wins / entry.games : null} />
                             </small>
+                            {entry.sparse_support && <span className="matchups-badge matchups-badge-warn">Low sample</span>}
                           </td>
-                          <td role="cell" className="matchups-mono">
+                          <td role="cell" className="matchups-stat">
                             <span className="matchups-stat-label" aria-hidden="true">Smoothed win rate</span>
                             <WinRate value={entry.shrunk_win_rate} />
-                            <small className="matchups-sub">m={entry.prior_weight_m}</small>
                           </td>
-                          <td role="cell" className="matchups-mono">
-                            <span className="matchups-stat-label" aria-hidden="true">Wilson 95% CI</span>
+                          <td role="cell" className="matchups-stat">
+                            <span className="matchups-stat-label" aria-hidden="true">95% range</span>
                             {entry.wilson_95 ? `${pct(entry.wilson_95[0])} – ${pct(entry.wilson_95[1])}` : "—"}
                           </td>
-                          <td role="cell">
-                            <span className="matchups-stat-label" aria-hidden="true">Sample</span>
-                            {entry.sparse_support ? (
-                              <span className="matchups-badge matchups-badge-warn">Low sample</span>
-                            ) : (
-                              <span className="matchups-badge">n={entry.games}</span>
-                            )}
-                          </td>
-                          <td role="cell" className="matchups-mono">
-                            <span className="matchups-stat-label" aria-hidden="true">Gold Δ at 15 min</span>
-                            <GoldDelta value={entry.lane_delta_15m_avg} n={entry.lane_delta_15m_n} />
+                          <td role="cell" className="matchups-stat">
+                            <span className="matchups-stat-label" aria-hidden="true">Gold gap at 15 min</span>
+                            <GoldDelta value={entry.lane_delta_15m_avg} games={entry.lane_delta_15m_n} />
                           </td>
                           <td role="cell">
                             <div className="matchups-row-actions">
@@ -451,7 +429,7 @@ export function MatchupsPanel({
                         </tr>
                         {expanded && (
                           <tr role="row" className="matchups-detail-row">
-                            <td role="cell" colSpan={7}>
+                            <td role="cell" colSpan={6}>
                               <div className="matchups-detail-grid">
                                 <div className="matchups-samples-box">
                                   <h4>
@@ -505,11 +483,11 @@ export function MatchupsPanel({
                                         <dd>{data.detail_availability.scoreboard_comp}</dd>
                                       </div>
                                       <div>
-                                        <dt>@15m Lane Gold Δ</dt>
+                                        <dt>Lane gold difference at 15 min</dt>
                                         <dd>{data.detail_availability.lane_delta_15m}</dd>
                                       </div>
                                       <div>
-                                        <dt>@7m Lane Gold Δ</dt>
+                                        <dt>Lane gold difference at 7 min</dt>
                                         <dd>{data.detail_availability.lane_delta_7m}</dd>
                                       </div>
                                       <div>

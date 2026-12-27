@@ -1,3 +1,5 @@
+import { words } from "./WorkspaceUi";
+import { mapCount, scoutingSamples } from "./sampleSize";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, Ref } from "react";
 import type {
@@ -495,7 +497,7 @@ export default function StrategicAgentPanel({
               </p>
 
               {linked?.map(item => <p key={item.finding_id} className="kr-next-step">
-                <strong>{item.team_name} · n={item.denominator}</strong> · {item.summary}
+                <strong>{item.team_name} · {mapCount(item.denominator)}</strong> · {item.summary}
                 <br />{item.target_assumption} · Through {item.cutoff.slice(0,10)} UTC
               </p>)}
               {missingFinding && <div className="kr-actions">
@@ -514,7 +516,7 @@ export default function StrategicAgentPanel({
               <div className="sa-sections-grid">
                 <div className="sa-section-box">
                   <h3>What changed</h3>
-                  <p>{answer.sections.what_changed}</p>
+                  <p>{answer.intent === "SCOUTING" ? scoutingSamples(answer.sections.what_changed) : answer.sections.what_changed}</p>
                 </div>
                 <div className="sa-section-box">
                   <h3>Plan impact</h3>
@@ -557,11 +559,11 @@ export default function StrategicAgentPanel({
                         </div>
                         <span className="microcopy">as of {cit.as_of}</span>
                       </div>
-                      <p className="sa-citation-summary">{cit.summary}</p>
+                      <p className="sa-citation-summary">{cit.source_module === "SCOUTING" ? scoutingSamples(cit.summary) : cit.summary}</p>
                       <div className="sa-kv-list">
                         {Object.entries(cit.immutable_values ?? {}).map(([k, v]) => (
                           <span key={k} className="sa-kv-chip">
-                            {k}={formatImmutableValue(v)}
+                            {words(k)} · {formatImmutableValue(v)}
                           </span>
                         ))}
                       </div>

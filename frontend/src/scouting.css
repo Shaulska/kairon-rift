@@ -180,6 +180,14 @@
   color: var(--ro-text-secondary);
 }
 
+.scouting-unknown { display: block; }
+.scouting-rate .scouting-metric-sub {
+  font-family: var(--ro-font-body);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+
 .scouting-roles {
   display: grid;
   gap: var(--ro-space-8);

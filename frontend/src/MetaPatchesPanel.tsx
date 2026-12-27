@@ -2,7 +2,8 @@ import { RoleMark } from "./RoleMark";
 import { useEffect, useState } from "react";
 import type { CatalogChampion, KbChampion, KbChampionsResponse, KbRelation, KbStructural, PatchRegimesResponse } from "../../contracts/generated/http";
 import { ChampionPortrait } from "./Champion";
-import { WinRate } from "./WinRate";
+import { gameCount, stageCount } from "./sampleSize";
+import { WinRate, WinRateNote } from "./WinRate";
 import "./kb.css";
 import { api, ApiError, kbApi } from "./api";
 import { Button } from "./WorkspaceUi";
@@ -178,8 +179,9 @@ function percent(value: number) {
 
 function RecordDetails({ row }: { row: KbRelation | KbChampion }) {
   return <>
-    {row.sparse_support && <span className="kb-sparse">SPARSE_SUPPORT</span>}
-    {row.lane_delta_15m_avg !== null && <span>Gold Δ at 15m {row.lane_delta_15m_avg.toFixed(1)} (n = {row.lane_delta_15m_n})</span>}
+    {row.sparse_support && <span className="kb-sparse">Low sample</span>}
+    {row.lane_delta_15m_avg !== null && row.lane_delta_15m_n > 0 &&
+      <span>Gold gap at 15 min · {row.lane_delta_15m_avg.toFixed(1)}g across {gameCount(row.lane_delta_15m_n)}</span>}
   </>;
 }
 
@@ -187,7 +189,10 @@ function RecordLine({ row }: { row: KbRelation | KbChampion }) {
   return <div className="kb-line kb-record">
     <b>Wins / games · {row.wins} / {row.games}</b>
     {row.shrunk_win_rate !== null && row.wilson_95 ?
-      <span>Shrunk {percent(row.shrunk_win_rate)} · Wilson 95% CI {row.wilson_95.map(percent).join("–")}</span>
+      <>
+        <span>Smoothed win rate <WinRate value={row.shrunk_win_rate} /></span>
+        <span>95% range · {row.wilson_95.map(percent).join("–")}</span>
+      </>
       : <span>No measured rate</span>}
     <RecordDetails row={row} />
   </div>;
@@ -234,7 +239,7 @@ function Pairings({ id, filters, onAuthError, source, art }: ResultsProps & {
               {r.shrunk_win_rate !== null ?
                 <span>Smoothed <b><WinRate value={r.shrunk_win_rate} /></b></span> : <span>No measured rate</span>}
             </div>
-            {r.wilson_95 && <span className="kb-pair-interval">Wilson 95% CI <span>{r.wilson_95.map(percent).join(" – ")}</span></span>}
+            {r.wilson_95 && <span className="kb-pair-interval">95% range <span>{r.wilson_95.map(percent).join(" – ")}</span></span>}
             <RecordDetails row={r} />
           </div>
         </div>;
@@ -257,14 +262,14 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, e
   const visible = data.champions.filter(({ champion_id: id }) =>
     (id + " " + (art.get(id)?.name ?? "")).toLowerCase().includes(search.trim().toLowerCase()));
   return <>
-    <p role="status"><strong>{data.total_matches} stage {data.total_matches === 1 ? "match" : "matches"}</strong>
+    <p role="status"><strong>{stageCount(data.total_matches)}</strong>
       {Object.entries(data.league_counts).map(([league, n]) => <span key={league}> · {league} {n}</span>)}
       {h.pre_reset_excluded_matches > 0 && <> · {h.pre_reset_excluded_matches} archival excluded</>}
     </p>
     {h.warnings.length > 0 && <div className="kb-warning">
       {h.crosses_regime_reset_boundary && <p>Across reset {h.active_reset_patch} · {h.pre_reset_matches} pre-reset · {h.active_era_matches} active-era. Compare eras separately before relying on pooled rates.</p>}
       {h.warnings.includes("NEW_REGIME_INSUFFICIENT_PRO_SAMPLE") &&
-        <p>Active era n = 0. No stage evidence for this selection after the reset.</p>}
+        <p>No stage games match these filters since the reset.</p>}
       {h.pre_reset_matches > 0 && !h.crosses_regime_reset_boundary &&
         <p>Archival only · {h.pre_reset_matches} matches before reset {h.active_reset_patch}.</p>}
       <span className="kb-code">{h.warnings.join(" · ")}</span>
@@ -273,7 +278,8 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, e
       <details>
         <summary>Store quarantine · {quarantine.reduce((n, [, value]) => n + value, 0)} records · Evidence &amp; coverage</summary>
         {quarantine.map(([reason, n]) => <p key={reason}>{reason} · {n}</p>)}
-        <p>{data.evidence_basis} · Rates shrink toward 50% with weight 10. Fewer than five games means sparse support.
+        <p>{data.evidence_basis} · <WinRateNote weight={data.champions[0]?.prior_weight_m} /></p>
+        <p>We flag samples of fewer than five games.
           Blind counts use known draft prefixes only. Bans cover all roles. Presence counts observed picks and bans and can understate pressure when bans are missing. Missing lane gold is unknown.</p>
         <p>Structural scores are tag and stat heuristics. Portraits use the local cosmetic catalog.
           This independent snapshot has no saved replay cutoff.</p>

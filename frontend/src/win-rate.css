@@ -1,4 +1,6 @@
 .matchups-rate {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   --rate-mid: color-mix(in srgb, var(--ro-color-warning) 64%, var(--ro-color-danger));
 }
 [data-theme="light"] .matchups-rate {

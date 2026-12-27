@@ -199,24 +199,18 @@
   color: var(--ro-text);
 }
 
-.matchups-sub {
-  display: block;
-  color: var(--ro-text-secondary);
-  font-size: 11px;
-}
-
-.matchups-table .matchups-rate {
-  font-size: var(--ro-type-body-size);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.matchups-sub .matchups-rate { font-size: var(--ro-type-caption-size); }
+.matchups-stat { font-variant-numeric: tabular-nums; }
+.matchups-stat .matchups-rate { font-size: var(--ro-type-body-size); }
+.matchups-sub { display: block; margin-top: var(--ro-space-4); }
+.matchups-stat > .matchups-badge { margin-top: var(--ro-space-4); }
 .matchups-gold[data-sign="-1"] { color: var(--ro-color-danger); }
 .matchups-gold[data-sign="1"] { color: var(--ro-color-success); }
 .matchups-gold { font-weight: 600; }
-.matchups-gold-sample { color: var(--ro-text-secondary); }
-@container (min-width: 701px) {
-  .matchups-gold-sample { display: block; }
+.matchups-gold-sample {
+  display: block;
+  margin-top: var(--ro-space-4);
+  color: var(--ro-text-secondary);
+  font-size: var(--ro-type-caption-size);
 }
 
 .matchups-table-card {
@@ -270,40 +264,65 @@
   background: var(--ro-selected);
 }
 
+.matchups-table th:first-child { text-align: center; }
+
 .matchups-pair-cell {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
+  grid-template-rows: auto;
+  gap: var(--ro-space-8) var(--ro-space-12);
+}
+
+.matchups-pair-cell:has(.matchups-champ-chip + .matchups-champ-chip) {
+  grid-template-rows: auto auto;
 }
 
 .matchups-side-group {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 6px;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  min-width: 0;
 }
 
 .matchups-champ-chip {
-  max-width: 100%;
-  overflow-wrap: break-word;
-  width: max-content;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ro-space-8);
+  min-width: 0;
+}
+
+.matchups-side-group:first-child .matchups-champ-chip {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.matchups-champ-chip strong {
+  font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 
 .matchups-champ-chip .champ-portrait {
-  width: 30px;
+  width: 60px;
   flex: none;
-  border-radius: var(--radius-slot);
-  overflow: hidden;
 }
 
 .matchups-vs-tag {
-  font: 700 11px/1 var(--ro-font-mono);
+  grid-row: 1 / -1;
+  place-self: center;
+  font: 700 var(--ro-type-caption-size)/1 var(--ro-font-body);
   color: var(--ro-text-secondary);
-  text-transform: uppercase;
+}
+
+/* Give long names the full width of their side on phones. */
+@container (max-width: 410px) {
+  .matchups-pair-cell { column-gap: var(--ro-space-8); }
+  .matchups-side-group .matchups-champ-chip,
+  .matchups-side-group:first-child .matchups-champ-chip {
+    flex-direction: column;
+    text-align: center;
+    gap: var(--ro-space-4);
+  }
 }
 
 .matchups-row-actions {
@@ -421,11 +440,10 @@
   .matchups-table :is(th, td) { padding-inline: var(--ro-space-8); }
   .matchups-table th { overflow-wrap: normal; }
   .matchups-table th:nth-child(2) { width: 96px; }
-  .matchups-table th:nth-child(3) { width: 106px; }
-  .matchups-table th:nth-child(4) { width: 108px; }
-  .matchups-table th:nth-child(5) { width: 102px; }
-  .matchups-table th:nth-child(6) { width: 84px; }
-  .matchups-table th:last-child { width: 164px; }
+  .matchups-table th:nth-child(3) { width: 104px; }
+  .matchups-table th:nth-child(4) { width: 128px; }
+  .matchups-table th:nth-child(5) { width: 98px; }
+  .matchups-table th:last-child { width: 160px; }
 }
 
 /* Reflow the same rows, controls and expanded evidence in a narrow results pane. */
@@ -446,7 +464,7 @@
 
   .matchups-table tbody tr:not(.matchups-detail-row) {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--ro-space-12);
     padding: var(--ro-space-12);
     border-top: 1px solid var(--border-strong);
@@ -476,7 +494,5 @@
 @container (max-width: 700px) {
   .matchups-detail-grid, .matchups-side-cards { grid-template-columns: minmax(0, 1fr); }
   .matchups-table tbody tr:not(.matchups-detail-row) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .matchups-table td:nth-child(6) { grid-column: 1 / -1; }
-  .matchups-table td:nth-child(6) .matchups-stat-label { display: inline; margin-inline-end: var(--ro-space-8); }
   .matchups-row-actions button { flex: 1 0 auto; }
 }

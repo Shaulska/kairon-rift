@@ -1,5 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { winRecord } from "./sampleSize";
+import { WinRate, WinRateNote } from "./WinRate";
 import { RoleMark } from "./RoleMark";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import type {
@@ -65,15 +67,20 @@ function useEvidence<T>(props: Props, query: string, read: (signal: AbortSignal)
 function Rate({ row }: { row: PracticeSummary }) {
   return (
     <div className="signal-rate">
-      <strong>
-        {row.wins} {row.wins === 1 ? "win" : "wins"} / {row.games} {row.games === 1 ? "game" : "games"}
-      </strong>{" "}
-      · Shrunk {pct(row.shrunk_win_rate)} (m = {row.prior_weight_m})
+      <strong>{winRecord(row.wins, row.games)}</strong>{" "}
+      · Smoothed win rate <WinRate value={row.shrunk_win_rate} />
       <div>
-        Wilson 95% CI {row.wilson_95.map(pct).join(" – ")} {row.sparse_support && <b>· SPARSE_SUPPORT</b>}
+        95% range · {row.wilson_95.map(pct).join(" – ")} {row.sparse_support && <b>· Low sample</b>}
       </div>
     </div>
   );
+}
+
+function RateHelp({ row }: { row?: PracticeSummary }) {
+  return row && <details>
+    <summary>How win rates are calculated</summary>
+    <p><WinRateNote weight={row.prior_weight_m} /></p>
+  </details>;
 }
 
 function Window({ horizon }: { horizon: KbHorizon }) {
@@ -215,6 +222,7 @@ function Soloq(props: Props) {
           </section>
           <section className="panel">
             <h2>Champion practice</h2>
+            <RateHelp row={data.champions[0]} />
             {!data.champions.length && <p>No tracked games for these filters.</p>}
             {data.champions.map((c) => (
               <article key={c.champion_id}>
@@ -641,6 +649,7 @@ function Scrims(props: Props) {
           <div className="signal-stack">
             <section className="panel">
               <h2>Ally champion summary</h2>
+              <RateHelp row={data.champion_summary[0]} />
               {!data.champion_summary.length && <p>No ally picks in this window.</p>}
               {data.champion_summary.map((row) => (
                 <article key={row.champion_id}>
@@ -768,7 +777,7 @@ export function ForgeSignals(props: Props & { result: DraftForgeEvaluateResponse
     <>
       <section className="panel signal-strip">
         <h3>Pro SoloQ early signal</h3>
-        <div>PRO_STAGE = {result.total_matches} · SoloQ is a separate early signal</div>
+        <div>Stage matches · {result.total_matches}. SoloQ is a separate early signal.</div>
         {practice.status}
         {solo &&
           (auth.auth_mode === "HOSTED_TEAM" ? (

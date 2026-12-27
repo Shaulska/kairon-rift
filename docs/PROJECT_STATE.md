@@ -2,9 +2,13 @@
 
 **Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
 
-**Updated:** 2026-12-26 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-27 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
+
+**WF-157 (2026-12-27)** — The owner authorized release of WF-156 on top of bb212e0. The [workflow log](../AI_WORKFLOW_LOG.md) covers the change and preflight. The separate release receipt records the final commit, served assets and live verification.
+
+**WF-156 (2026-12-27)** — Local changes on top of the hosted WF-155 revision bb212e0. The main Meta list, Forge and practice views share the matchup rate scale. Scouting separates observed wins from other measures. Matchups use 60 px portraits, centered sides and plain-language sample labels. See the [workflow log](../AI_WORKFLOW_LOG.md) for the checks and limits. No publication.
 
 **WF-155 (2026-12-26)** — The owner authorized release of WF-154 on top of e4cebe0. The [workflow log](../AI_WORKFLOW_LOG.md) covers the scope and preflight. The release receipt records the final commit, served assets and live checks.
 

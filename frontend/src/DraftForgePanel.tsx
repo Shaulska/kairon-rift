@@ -1,5 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { WinRate, WinRateNote } from "./WinRate";
+import { gameCount, stageCount, winRecord } from "./sampleSize";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   AuthStatusResponse,
@@ -71,19 +73,22 @@ function Evidence({ row }: { row: ForgeCandidate | ForgePair }) {
   return (
     <div className="forge-evidence">
       <b>
-        {row.wins} / {row.games} wins
+        {winRecord(row.wins, row.games)}
       </b>{" "}
       ·{" "}
       {row.wilson_95 ? (
         <>
-          Shrunk {pct(row.shrunk_win_rate)} · Wilson 95% CI {row.wilson_95.map(pct).join("–")}
+          Smoothed win rate <WinRate value={row.shrunk_win_rate} />
+          <div>95% range · {row.wilson_95.map(pct).join("–")}</div>
         </>
       ) : (
         "No measured rate"
       )}
-      {row.sparse_support && <span className="forge-warning">SPARSE_SUPPORT</span>}
+      {row.sparse_support && <span className="forge-warning">Low sample</span>}
       <div>
-        Lane Δ 15m {row.lane_delta_15m_avg ?? "—"} · n = {row.lane_delta_15m_n}
+        {row.lane_delta_15m_avg !== null && row.lane_delta_15m_n > 0
+          ? <>Gold gap at 15 min · {row.lane_delta_15m_avg}g across {gameCount(row.lane_delta_15m_n)}</>
+          : "Gold at 15 min unavailable"}
       </div>
     </div>
   );
@@ -247,7 +252,7 @@ function ComfortEditor({
               </select>
             </label>
             <label>
-              Weight Δ
+              Weight adjustment
               <input
                 name="weight"
                 type="number"
@@ -904,7 +909,7 @@ export function DraftForgePanel(props: Props) {
           {writing
             ? "Saving…"
             : result
-              ? words(result.pool_basis) + " · " + result.total_matches + " stage matches"
+              ? words(result.pool_basis) + " · " + stageCount(result.total_matches)
               : error
                 ? "Evaluation unavailable"
                 : "Checking evidence…"}
@@ -1240,7 +1245,7 @@ export function DraftForgePanel(props: Props) {
             <section className="panel" aria-label="Structural composition passport">
               <div className="forge-row forge-space-between">
                 <h2>Structural passport</h2>
-                {isDay1 && <span className="forge-day1-badge">Structural Day-1 · n = 0</span>}
+                {isDay1 && <span className="forge-day1-badge">Day 1 · No stage games</span>}
               </div>
               <div className="forge-source">
                 {result.synthetic && <b>Synthetic fixture · </b>}
@@ -1420,7 +1425,10 @@ export function DraftForgePanel(props: Props) {
                     <summary>Evidence &amp; limits</summary>
                     <p>{result.m04_composition_model.reason}</p>
                     <p>
-                      Role-specific descriptive rates · prior m = 10. Ties use observed pair averages, gaps closed,
+                      <WinRateNote weight={(result.candidates[0] ?? result.synergies[0] ?? result.matchups[0])?.prior_weight_m} />
+                    </p>
+                    <p>
+                      Rates are specific to each role. Ties use observed pair averages, gaps closed,
                       presence and games. Structural metrics use tag and stat proxies. Check role fit and event
                       eligibility separately. Local portraits are cosmetic.
                     </p>
