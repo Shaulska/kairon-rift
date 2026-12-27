@@ -170,18 +170,60 @@ button { scroll-margin-block: 84px; }
 .strategy-section h3, .history-pool h3, .plan-activation strong { margin-bottom: 4px; }
 .objective-list li > span { font: 500 14px/1.5 var(--ro-font-mono); color: var(--ro-interactive); }
 .plan-activation p > span, .review-metrics span { display: block; }
-.replay-clock { margin: 16px 0; display: grid; gap: 4px; }
-.replay-clock strong { font: 500 32px/1.2 var(--ro-font-mono); }
-.replay-clock .clock-caption { font: inherit; color: var(--ro-text-muted); }
-.timeline-track { height: 4px; background: var(--ro-border); }
+.replay-clock {
+  float: left;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 12px 18px 14px 0;
+}
+.replay-clock .kr-dial-outer { padding: 6px; }
+.replay-clock .kr-dial-core { width: 92px; height: 92px; }
+.replay-clock .kr-dial-core strong {
+  font: 600 23px/1.2 var(--ro-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.replay-clock .kr-dial-core .clock-precise { font-size: 15px; }
+.replay-clock .badge { text-transform: uppercase; }
+.replay-timeline { clear: both; }
+.timeline-track { height: 5px; border-radius: 4px; overflow: hidden; background: var(--border-strong); }
 .timeline-track > div { height: 100%; background: var(--ro-interactive); }
-.checkpoint-buttons { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
-.checkpoint-buttons button { flex: 1; min-width: 56px; min-height: 44px; border: 1px solid var(--ro-control); border-radius: 4px; background: var(--ro-surface); }
-.checkpoint-buttons .is-current { background: var(--ro-interactive); color: var(--ro-on-interactive); }
+.checkpoint-buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.checkpoint-buttons button {
+  flex: 1;
+  min-width: 56px;
+  min-height: 44px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--ro-surface);
+  color: var(--ink-secondary);
+}
+.checkpoint-buttons button span { width: 6px; height: 6px; border: 1px solid; border-radius: 50%; }
+.checkpoint-buttons .is-revealed { background: var(--ro-selected); color: var(--ro-selection-text); }
+.checkpoint-buttons .is-revealed span { background: currentColor; }
+.checkpoint-buttons button:hover:enabled { border-color: var(--ro-interactive); }
+.checkpoint-buttons .is-current { background: var(--ro-interactive); color: var(--ro-on-interactive); border-color: var(--ro-interactive); }
+.checkpoint-buttons .is-current span { width: 20px; border-radius: 4px; }
+@media (forced-colors: active) {
+  .checkpoint-buttons .is-current { outline: 2px solid Highlight; outline-offset: -4px; }
+  .checkpoint-buttons .is-revealed span { border-width: 3px; }
+}
 .replay-controls, .recommendation-actions, .history-champions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.fact-card strong, .decision-ledger strong { font: 600 18px/1.3 var(--ro-font-analysis); }
-.fact-card.is-positive { border-left: 4px solid var(--ro-color-success); }
-.fact-card.is-negative { border-left: 4px solid var(--ro-color-warning); }
+.decision-ledger strong { font: 600 18px/1.3 var(--ro-font-analysis); }
+.fact-grid .fact-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: var(--z0-surface-opaque);
+  font-weight: 600;
+}
+.fact-card .badge { margin-inline-start: auto; }
+.fact-card small { flex-basis: 100%; color: var(--ink-secondary); }
 .timing-details > *, .recommendation > *, .review-result, .reason-block, .history-champions, .event-list, .advice-empty { margin-block: 8px; }
 .decision-ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .recommendation-basis, .subtle-count, .microcopy, .past-option > span, .event-list small { font-size: 12px; color: var(--ro-text-secondary); }
@@ -242,7 +284,17 @@ button { scroll-margin-block: 84px; }
 .revision-line { color: var(--ro-text-secondary); font: 500 12px/1.5 var(--ro-font-mono); }
 .withdrawal { padding: 8px 12px; margin-top: 12px; background: var(--ro-color-warning-bg); color: var(--ro-color-warning); border-radius: var(--ro-radius-badge); }
 
-.clock-decision { border-inline-start: 4px solid var(--ro-interactive); padding-inline-start: 12px; margin-bottom: 16px; }
+.clock-decision {
+  display: flow-root;
+  padding: 12px;
+  margin-block: 12px;
+  border-radius: var(--radius-control);
+  background: var(--z0-surface-opaque);
+}
+.replay-clock + :not(.clock-decision), .clock-decision + * { clear: both; }
+@media (max-width: 540px) {
+  .replay-clock { float: none; display: flex; justify-content: space-between; margin-inline-end: 0; }
+}
 .clock-decision h3, .clock-decision p { margin: 0 0 4px; }
 .clock-decision .recommendation-actions { margin-top: 8px; }
 

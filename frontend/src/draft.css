@@ -133,6 +133,25 @@
   border: 1px solid var(--ro-border);
   border-radius: var(--ro-radius-badge);
 }
+.dw-bans .champ-slot-compact > :first-child {
+  flex-basis: 26px;
+  width: 26px;
+  height: 26px;
+}
+.dw-bans img { filter: grayscale(1); }
+.dw-bans .champ-portrait::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 140%;
+  transform: rotate(-45deg);
+  border-top: 2px solid var(--ro-color-danger);
+}
+.dw-rail .champ-slot[aria-current="step"] {
+  border-color: var(--ro-interactive);
+  background: var(--ro-selected);
+  box-shadow: 0 0 0 2px var(--accent-cyan-soft);
+}
 .dw .dw-board-foot {
   margin: 8px 0 0;
   font-size: 11px;
@@ -201,6 +220,7 @@
 }
 .dw-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .dw-filters button {
@@ -213,6 +233,19 @@
   color: var(--ro-selection-text);
   background: var(--ro-selected);
   border-color: var(--ro-interactive);
+}
+.dw-roles {
+  align-items: center;
+  margin-bottom: 8px;
+}
+.dw-roles small { margin-inline-start: auto; color: var(--ink-secondary); }
+.app-shell .dw-roles button .kr-role-mark { color: var(--ink-primary); }
+.dw-roles button { flex: none; min-width: 38px; }
+@media (max-width: 600px) {
+  .dw-filters.dw-roles button { flex: 1 0 auto; }
+}
+@media (any-pointer: coarse) {
+  .app-shell .dw .dw-roles button { min-height: 44px; min-width: 44px; }
 }
 .dw-grid {
   display: grid;
@@ -413,6 +446,7 @@
 }
 
 @media (forced-colors: active) {
+  .dw-rail .champ-slot[aria-current="step"] { outline: 2px solid Highlight; }
   .dw :where(h2, button, summary, input):focus-visible {
     outline-color: Highlight;
   }

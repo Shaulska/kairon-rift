@@ -66,6 +66,8 @@ export function ReplayPanel({
   const active = state.stage === "REPLAY";
   const seriesClosed = state.stage === "COMPLETE";
   const window = state.timing_window;
+  const windowTone = window?.status === "OPEN" ? "positive" :
+    window?.status === "CLOSED" || window?.status === "INVALIDATED" ? "warning" : "muted";
   // The timing window can repeat both lines of the lineup decision verbatim.
   const lineupExplainsWindow = active && state.readiness && state.draft.complete &&
     (state.readiness.stale || state.readiness.status !== "POOL_FITS") &&
@@ -90,8 +92,19 @@ export function ReplayPanel({
           </Badge>
         </div>
         <div className="replay-clock">
-          <span className="clock-label">MAP TIME</span>
-          <strong>{time(replay.cursor_game_ms)}</strong>
+          <div className="kr-dial-outer">
+            <div className="kr-dial-groove">
+              <div className="kr-dial-core">
+                <span className="clock-label">MAP TIME</span>
+                <strong className={replay.cursor_game_ms % 1000 ? "clock-precise" : undefined}>
+                  {time(replay.cursor_game_ms)}
+                </strong>
+              </div>
+            </div>
+          </div>
+          {active && !stale && !disabled && (
+            <Badge tone={windowTone}>{window ? words(window.status) : "No window"}</Badge>
+          )}
         </div>
         {stale && <section className="clock-decision" role="status">
           <strong>Decision paused</strong>
@@ -100,9 +113,9 @@ export function ReplayPanel({
         {active && !stale && <section className="clock-decision" aria-label="Current plan decision">
           <h3>{window?.goal ?? state.plan?.series_intent ?? "Manual review"}</h3>
           {!window && state.plan?.assumptions[0] && <p>Check · {state.plan.assumptions[0]}</p>}
-          <strong>{disabled ? "Decision paused" : window ? words(window.status) : "No scheduled window"}</strong>
+          {disabled && <strong>Decision paused</strong>}
           {lineupExplainsWindow ? <LineupDecision state={state} /> :
-            <p>{window?.status_reason ?? "Reassess manually. No automatic option is scheduled."}</p>}
+            <p>{window?.status_reason ?? "No scheduled window. Reassess manually."}</p>}
           {window?.status === "OPEN" && !disabled && <p>Start {time(window.earliest_game_ms)}–{time(window.latest_start_game_ms)} · Ready by {time(window.latest_game_ms)} ({window.preparation_lead_time / 1000}s preparation)</p>}
           {window?.status !== "OPEN" && <p><strong>Fallback</strong> · {window?.fallback ?? state.plan?.scenario_options.at(-1)}</p>}
           {relevant.map(recommendation => <div key={recommendation.recommendation_id}>
@@ -183,6 +196,7 @@ export function ReplayPanel({
                 disabled={disabled || !active || !canControlReplay}
                 title={!canControlReplay ? "Coach authority required" : checkpoint.label}
                 aria-label={`Seek to ${time(checkpoint.game_ms)}`}
+                aria-current={checkpoint.game_ms === replay.cursor_game_ms ? "time" : undefined}
               >
                 <span />
                 <small>{time(checkpoint.game_ms)}</small>
@@ -251,19 +265,12 @@ export function ReplayPanel({
             ].map(({ key, label, icon }) => {
               const fact = replay.facts[key];
               return (
-                <div
-                  className={`fact-card ${fact.value === true ? "is-positive" : fact.value === false ? "is-negative" : ""}`}
-                  key={key}
-                >
+                <div className="fact-card" key={key}>
                   <Icon name={icon} size={18} />
                   <span>{label}</span>
-                  <strong>
-                    {fact.value === null
-                      ? "Unknown"
-                      : fact.value
-                        ? "Confirmed"
-                        : "Not satisfied"}
-                  </strong>
+                  <Badge tone={fact.value === null ? "muted" : fact.value ? "positive" : "warning"}>
+                    {fact.value === null ? "Unknown" : fact.value ? "Confirmed" : "Missing"}
+                  </Badge>
                   {fact.value === null && (
                     <small>
                       {fact.missing_reason

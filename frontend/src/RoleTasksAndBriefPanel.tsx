@@ -68,6 +68,8 @@ export function RoleTasksAndBriefPanel({
 
   const plan = state.plan;
   const tasks = plan?.role_tasks ?? [];
+  const currentTasks = tasks.filter(task => !task.revoked_at);
+  const playerCount = currentTasks.filter(task => task.audience === "PLAYER_VISIBLE").length;
   const stageEditable =
     Boolean(plan) && state.stage !== "REVIEW" && state.stage !== "COMPLETE";
   const formAllowed = canEditTasks && stageEditable && !disabled;
@@ -135,6 +137,67 @@ export function RoleTasksAndBriefPanel({
         </Badge>
       </div>
 
+      <div className="kr-brief-controls" data-testid="dual-brief-controls">
+        <div className="kr-peek-card-head">
+          <strong>
+            {playerCount} player {playerCount === 1 ? "task" : "tasks"} · {currentTasks.length - playerCount} staff-only
+          </strong>
+          {activeBrief ? (
+            <Badge tone="positive" dot>
+              Brief v{activeBrief.brief_version} · ACTIVE
+            </Badge>
+          ) : latestMapBrief?.status === "REVOKED" ? (
+            <Badge tone="warning">
+              Brief v{latestMapBrief.brief_version} · REVOKED (
+              {latestMapBrief.revoked_reason ?? "REVOKED"})
+            </Badge>
+          ) : (
+            <Badge tone="muted">Not issued yet</Badge>
+          )}
+        </div>
+
+        <div className="kr-brief-actions">
+          {activeBrief && (
+            <Button disabled={disabled || !onOpenBriefModal} onClick={onOpenBriefModal}
+              title="Preview & Export Dual Brief">
+              Open Brief Export
+            </Button>
+          )}
+          <Button
+            variant={activeBrief ? "secondary" : "primary"}
+            disabled={disabled || !onOpenBriefModal || !isCoach || !planActive}
+            title={
+              !isCoach
+                ? "Coach authority required"
+                : !planActive
+                  ? "Activate the current map plan before issuing a brief"
+                  : "Issue Brief"
+            }
+            onClick={() => void onIssueBrief()}
+          >
+            Issue &amp; Export Brief
+          </Button>
+          {activeBrief && isCoach && (
+            <Button
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => void onRevokeBrief()}
+            >
+              Revoke brief
+            </Button>
+          )}
+        </div>
+        <p className="microcopy">
+          Players will see {playerCount} of {currentTasks.length} saved tasks.
+          Only coach-approved tasks are shared. Staff notes, scouting and context hashes stay private.
+        </p>
+        {!isCoach && (
+          <p className="role-authority-hint">
+            Coach authority required to issue or revoke briefs.
+          </p>
+        )}
+      </div>
+
       {!plan ? (
         <p className="body-muted">
           Lock the Map {state.series.game_no} draft to create a plan before adding role tasks
@@ -151,12 +214,13 @@ export function RoleTasksAndBriefPanel({
                 return (
                   <article
                     key={task.task_id}
+                    data-audience={task.audience}
                     className={`kr-task-card ${revoked ? "is-revoked" : ""}`}
                     data-testid={`role-task-${task.task_id}`}
                   >
                     <div className="kr-task-head">
                       <span className="kr-roster-role-label">
-                        <RoleMark lane={task.role} /> {task.phase}
+                        <RoleMark lane={task.role} /> <strong className="kr-phase">{task.phase}</strong>
                       </span>
                       <Badge
                         tone={
@@ -176,12 +240,16 @@ export function RoleTasksAndBriefPanel({
                     </div>
                     {state.carried_notes?.filter(n => n.note_id === task.source_note_id).map(n =>
                       <small key={n.note_id}>Staff source · {notePhase(n)} · {n.text}</small>)}
-                    <p>
-                      <strong>Trigger:</strong> {task.trigger}
-                    </p>
-                    <p className="body-muted">
-                      <strong>Fallback:</strong> {task.fallback}
-                    </p>
+                    <dl className="kr-task-facts">
+                      <div>
+                        <dt>{task.trigger.includes(" → ") ? "When → Action" : "Trigger"}</dt>
+                        <dd>{task.trigger}</dd>
+                      </div>
+                      <div>
+                        <dt>Fallback</dt>
+                        <dd>{task.fallback}</dd>
+                      </div>
+                    </dl>
                     {canEditTasks && stageEditable && (
                       <div className="kr-brief-actions">
                         <Button
@@ -275,6 +343,11 @@ export function RoleTasksAndBriefPanel({
                   />
                 </label>
               </div>
+              <div className="kr-presets" role="group" aria-label="Phase presets">
+                {["Lv1–3", "6m Grubs", "14m Herald", "Mid-game", "Baron setup"].map(value =>
+                  <button type="button" key={value} disabled={!formAllowed}
+                    aria-pressed={phase === value} onClick={() => setPhase(value)}>{value}</button>)}
+              </div>
               <label className="planning-field">
                 When
                 <input
@@ -342,65 +415,6 @@ export function RoleTasksAndBriefPanel({
           )}
         </>
       )}
-
-      <div className="kr-brief-controls" data-testid="dual-brief-controls">
-        <div className="kr-peek-card-head">
-          <h3>Dual Brief (Staff &amp; Players)</h3>
-          {activeBrief ? (
-            <Badge tone="positive" dot>
-              Brief v{activeBrief.brief_version} · ACTIVE
-            </Badge>
-          ) : latestMapBrief?.status === "REVOKED" ? (
-            <Badge tone="warning">
-              Brief v{latestMapBrief.brief_version} · REVOKED (
-              {latestMapBrief.revoked_reason ?? "REVOKED"})
-            </Badge>
-          ) : (
-            <Badge tone="muted">No brief issued</Badge>
-          )}
-        </div>
-
-        <p className="microcopy">
-          <strong>Players will see {tasks.filter(t => !t.revoked_at && t.audience === "PLAYER_VISIBLE").length} of {tasks.filter(t => !t.revoked_at).length} saved tasks. </strong>
-          Player briefs include only Coach-approved player-visible tasks and omit staff notes,
-          scouting details, and raw context hashes.
-        </p>
-
-        <div className="kr-brief-actions">
-          <Button
-            disabled={disabled || !onOpenBriefModal || !isCoach || !planActive}
-            title={
-              !isCoach
-                ? "Coach authority required"
-                : !planActive
-                  ? "Activate the current map plan before issuing a brief"
-                  : undefined
-            }
-            onClick={() => void onIssueBrief()}
-          >
-            Issue &amp; Export Brief
-          </Button>
-          {activeBrief && (
-            <Button variant="secondary" disabled={disabled || !onOpenBriefModal} onClick={onOpenBriefModal}>
-              Open Brief Export
-            </Button>
-          )}
-          {activeBrief && isCoach && (
-            <Button
-              variant="ghost"
-              disabled={disabled}
-              onClick={() => void onRevokeBrief()}
-            >
-              Revoke brief
-            </Button>
-          )}
-        </div>
-        {!isCoach && (
-          <p className="role-authority-hint">
-            Coach authority required to issue or revoke briefs.
-          </p>
-        )}
-      </div>
     </section>
   );
 }

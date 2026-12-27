@@ -5,7 +5,7 @@ import { LineupDecision } from "./LineupDecision";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "./api";
 import { Icon } from "./Icons";
-import { DraftSlot } from "./Champion";
+import { ChampionPortrait, DraftSlot, useCatalogPortraits } from "./Champion";
 import type { WorkspaceSnapshot } from "./types";
 import { PlanRevisionComparison } from "./PlanAssessment";
 import PlanMonitorPanel from "./PlanMonitorPanel";
@@ -147,6 +147,7 @@ function SavedReviews({
   nameFor: (id: string) => string;
 }) {
   const [map, setMap] = useState("");
+  const portraits = useCatalogPortraits(true);
   const [saved, setSaved] = useState<WorkspaceSnapshot | null>(null);
   const [error, setError] = useState("");
   const [missing, setMissing] = useState(false);
@@ -221,11 +222,36 @@ function SavedReviews({
       }}>Retry</Button></div>}
       {record && (saved || missing) && <div className="kr-map-facts">
         {missing && <p role="status">Summary only · Original snapshot unavailable. Showing confirmed series records and any carried notes.</p>}
-        <h3>Map {record.game_no} · {nameFor(record.winner_team_id)} won · Score after this map</h3>
-        <p>{state.series.teams.map(t => t.name + " " + history.filter(m => m.winner_team_id === t.team_id).length).join(" – ")}</p>
-        {state.series.teams.map(t => <p key={t.team_id}><b>{t.name}</b> · {record.picks[t.team_id]?.map(id => names.get(id) ?? id).join(", ")}</p>)}
+        <div className="kr-peek-card-head">
+          <h3>Map {record.game_no} · Score after this map</h3>
+          <Badge tone="positive">{nameFor(record.winner_team_id)} won</Badge>
+        </div>
+        <strong className="kr-map-score">
+          {state.series.teams[0].name} {state.series.teams.map(team =>
+            history.filter(m => m.winner_team_id === team.team_id).length).join(" – ")} {state.series.teams[1].name}
+        </strong>
+        <div className="kr-map-lineups">
+          {state.series.teams.map(team => (
+            <div key={team.team_id}>
+              <strong>{team.name}</strong>
+              <div className="kr-map-picks">
+                {record.picks[team.team_id]?.map(id => {
+                  const name = names.get(id) ?? id;
+                  return <span key={id}>
+                    <ChampionPortrait compact name={name} imagePath={state.synthetic ? undefined : portraits[id]}
+                      fallbackLabel={state.synthetic ? "Fictional champion" : "Portrait unavailable"} />
+                    {name}
+                  </span>;
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
         {!!record.corrections?.length && <p>Result corrected · {record.corrections.length} changes. Check the original snapshot if available.</p>}
-        {notes.map(n => <p key={n.note_id}>{n.game_ms != null ? time(n.game_ms) : "Note"} · {n.text}</p>)}
+        {notes.map(note => <p className="kr-map-note" key={note.note_id}>
+          <span className="kr-note-time">{note.game_ms != null ? time(note.game_ms) : "No time"}</span>
+          <span>{note.text}</span>
+        </p>)}
       </div>}
       {map && !saved && !missing && !error && <p role="status">Loading saved review…</p>}
       {saved?.review && (

@@ -7,7 +7,7 @@ import { useWorkspaceShell } from "./WorkspaceShellContext";
 import { Button } from "./WorkspaceUi";
 import "./reserves.css";
 
-function starters(s: Snapshot) {
+export function starters(s: Snapshot) {
   const ids = s.roster?.lineups.find(l => l.game_no === s.series.game_no)?.starter_ids;
   return s.roster?.players.filter(p => ids?.includes(p.player_id)) ?? [];
 }

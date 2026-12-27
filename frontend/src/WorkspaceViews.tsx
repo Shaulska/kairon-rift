@@ -236,11 +236,11 @@ export function WorkspaceViews({
               aria-label="Carried notes from previous map"
               data-testid="carried-notes-banner"
             >
-              <div>
+              <div className="kr-carried-content">
                 <strong>
                   Carried notes from previous map ({carriedNotes.length})
                 </strong>
-                <div className="kr-carried-chips" style={{ marginTop: "4px" }}>
+                <div className="kr-carried-chips">
                   {carriedNotes.map((note) => (
                     <span key={note.note_id} className="kr-carried-chip">
                       Map {note.map_no} · {note.text}

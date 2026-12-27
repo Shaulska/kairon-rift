@@ -17,10 +17,11 @@ export function byPresence(a: KbChampion, b: KbChampion) {
   return (b.presence_rate ?? -1) - (a.presence_rate ?? -1) || b.bans - a.bans || b.games - a.games;
 }
 
-export function useLaneMeta(league: LeagueCohort) {
+export function useLaneMeta(league: LeagueCohort, limit = 12) {
   const [reference, setReference] = useState<{ league: LeagueCohort; lanes: LaneMeta; synthetic: boolean }>();
   useEffect(() => {
     setReference(undefined);
+    if (!limit) return;
     const controller = new AbortController();
     const { signal } = controller;
     async function load() {
@@ -28,7 +29,7 @@ export function useLaneMeta(league: LeagueCohort) {
       const status = await kbApi.status(signal);
       if (!status.configured || signal.aborted) return;
       const results = await Promise.allSettled(roleOrder.map(role =>
-        kbApi.champions(signal, new URLSearchParams({ league, role, limit: "12" }).toString())));
+        kbApi.champions(signal, new URLSearchParams({ league, role, limit: String(limit) }).toString())));
       if (signal.aborted) return;
       const lanes: LaneMeta = {};
       results.forEach((result, index) => {
@@ -43,7 +44,7 @@ export function useLaneMeta(league: LeagueCohort) {
     }
     void load().catch(() => { /* Reference data is optional. Keep catalog and manual entry available. */ });
     return () => controller.abort();
-  }, [league]);
+  }, [league, limit]);
   return reference?.league === league ? reference : undefined;
 }
 

@@ -1166,13 +1166,16 @@
   border-color: var(--border-strong);
 }
 
-.kr-carried-chips {
+.kr-carried-content, .kr-carried-chips {
   display: flex;
+  min-width: 0;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
 
 .kr-carried-chip {
+  overflow-wrap: anywhere;
   padding: 3px 8px;
   border-radius: var(--ro-radius-badge);
   background: var(--z0-surface-opaque);
@@ -1198,15 +1201,71 @@
 .kr-task-card {
   padding: 10px 12px;
   border: 1px solid var(--border-glass);
+  border-inline-start: 3px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--z0-surface-opaque);
+  overflow-wrap: anywhere;
   display: grid;
   gap: 6px;
 }
 
+.kr-task-card[data-audience="PLAYER_VISIBLE"]:not(.is-revoked) {
+  border-inline-start-color: var(--ro-color-success);
+}
+
 .kr-task-card.is-revoked {
-  opacity: 0.72;
+  color: var(--ink-secondary);
   border-style: dashed;
+}
+
+.kr-phase, .kr-note-time {
+  padding: 4px 8px;
+  border-radius: var(--ro-radius-badge);
+  color: var(--ink-primary);
+  background: var(--ro-color-neutral-bg);
+}
+
+.kr-task-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 8px;
+  font-size: 13px;
+}
+.kr-task-facts > div {
+  padding: 8px;
+  background: var(--z0-inset);
+  border-radius: var(--radius-control);
+}
+.kr-task-facts dt { color: var(--ink-secondary); font-weight: 700; margin-bottom: 3px; }
+#role-tasks .kr-brief-controls { gap: 6px; padding-top: 8px; margin-bottom: 10px; }
+#role-tasks .kr-brief-actions .button { min-height: 34px; padding: 5px 8px; }
+#role-tasks .kr-task-form { margin-top: 10px; overflow-wrap: anywhere; }
+
+.kr-presets, .kr-note-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kr-presets button {
+  min-height: 32px;
+  padding: 4px 8px;
+  background: var(--z0-surface-opaque);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--ink-primary);
+  font: 650 12px/1.35 var(--font-ui);
+}
+.kr-presets button:enabled:hover, .kr-presets button[aria-pressed="true"] {
+  border-color: var(--ro-interactive);
+  background: var(--ro-selected);
+  color: var(--ro-selection-text);
+}
+@media (any-pointer: coarse) {
+  .kr-presets button, #role-tasks .kr-brief-actions .button { min-height: 44px; }
+}
+@media (forced-colors: active) {
+  .kr-presets button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -4px; }
 }
 
 .kr-task-head {
@@ -1346,6 +1405,7 @@
   gap: var(--bento-gap);
   align-items: start;
 }
+.kr-manual-log-grid .panel-heading { flex-wrap: wrap; gap: 6px; }
 
 .kr-result-buttons {
   display: grid;
@@ -1359,8 +1419,15 @@
   border-radius: var(--radius-control);
   background: var(--z0-surface-opaque);
   display: grid;
+  overflow-wrap: anywhere;
   gap: 6px;
 }
+
+.kr-note-time, .kr-time-presets button {
+  font: 500 13px/1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.kr-inline-banner .kr-log-hint { color: var(--ink-primary); }
 
 /* Step 4: 3-Card Review & Carry Summary */
 .kr-review-3grid {

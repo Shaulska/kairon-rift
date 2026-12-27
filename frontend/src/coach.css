@@ -344,7 +344,13 @@
 }
 
 .app-shell .kr-series-roster:not([open]) {
-  padding: 8px 12px
+  margin: 0;
+  padding: 0 12px
+}
+
+.app-shell .kr-series-roster:not([open]) summary {
+  min-height: 40px;
+  padding-block: 6px
 }
 
 .app-shell .kr-inline-banner {
@@ -369,6 +375,20 @@
 }
 
 @media (min-width: 1000px) {
+  .main-content:has(.kr-plan-col:not([hidden]) > .dw) {
+    padding-top: 6px;
+    gap: 6px
+  }
+
+  .app-shell .kr-plan-col:has(> .dw), .app-shell .dw {
+    gap: 6px
+  }
+
+  .app-shell .kr-inline-banner:has(.kr-carried-content) .button {
+    min-height: 34px;
+    padding-block: 4px
+  }
+
   .app-shell .kr-global-bar {
     padding: 5px 10px;
     min-height: 48px
@@ -380,7 +400,7 @@
   }
 
   .app-shell .dw-panel {
-    padding: 10px 12px
+    padding: 8px 12px
   }
 
   .app-shell .dw-panel-heading {
@@ -397,6 +417,11 @@
   .app-shell .dw-board .dw-panel-heading p {
     margin: 0
   }
+
+  .dw-board .kr-pool-check[open] { flex-basis: 100% }
+  .app-shell .dw-board .kr-pool-check summary { padding: 4px 0 }
+  .app-shell .dw-tools h2 { font-size: 18px }
+  .app-shell .dw-tools p { font-size: 12px }
 
   .app-shell .dw-rail {
     padding: 5px 8px
@@ -420,6 +445,12 @@
     width: 22px;
     height: 28px;
     flex: none
+  }
+
+  .app-shell .dw { container-type: inline-size }
+  @container (max-width: 740px) {
+    .app-shell .dw-rails, .app-shell .dw-work { grid-template-columns: minmax(0, 1fr) }
+    .app-shell .dw-work .dw-inspector { position: static; order: -1 }
   }
 
   .app-shell .dw :is(.dw-control,.dw-modes button,.dw-filters button,.dw-search) {
@@ -475,10 +506,6 @@
   }
 
   .app-shell .kr-inline-banner {
-    padding: 6px 10px
-  }
-
-  .app-shell .kr-series-roster:not([open]) {
     padding: 6px 10px
   }
 

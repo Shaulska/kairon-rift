@@ -1,4 +1,5 @@
-import { RoleMark } from "./RoleMark";
+import { lanes, RoleMark, roleOrder } from "./RoleMark";
+import { useLaneMeta } from "./RoleChampionPicker";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { CatalogView, ChampionView, PracticePreview } from "../../contracts/generated/http";
@@ -9,12 +10,13 @@ import { PatchReference } from "./PatchReference";
 import { Icon } from "./Icons";
 import { api, ApiError } from "./api";
 import { useWorkspaceShell } from "./WorkspaceShellContext";
-import { LineupAction, NextReserves, PoolBreakdown } from "./NextReserves";
+import { LineupAction, NextReserves, PoolBreakdown, starters } from "./NextReserves";
 import { RoleReserves } from "./CoachEvidence";
 import "./draft.css";
 
 const PAGE_SIZE = 16;
 type Availability = "All" | "Available" | "Unavailable";
+type PoolFilter = "All roles" | "Starters" | typeof roleOrder[number];
 
 interface DraftWorkspaceProps {
   state: WorkspaceSnapshot;
@@ -68,6 +70,7 @@ function TeamRail({
     .filter((action) => action.acting_team_id === team.team_id);
   const picks = actions.filter((action) => action.kind === "PICK");
   const bans = actions.filter((action) => action.kind === "BAN");
+  const current = draft.next_action?.acting_team_id === team.team_id ? draft.next_action.kind : null;
   return (
     <section
       className="dw-rail"
@@ -77,7 +80,7 @@ function TeamRail({
       <div className="dw-rail-head">
         <h3>{team.name}</h3>
         <span className="dw-rail-label">{color ? `${color} side` : "Map side unknown"} · {priority}</span>
-        {draft.next_action?.acting_team_id === team.team_id && (
+        {current && (
           <span className="dw-turn-label">Current turn</span>
         )}
       </div>
@@ -87,6 +90,7 @@ function TeamRail({
           return (
             <DraftSlot
               key={slot}
+              current={current === "PICK" && slot === picks.length}
               name={pick && championFor(pick.champion_id)}
               imagePath={pick ? imageFor(pick.champion_id) : undefined}
               fallbackLabel={state.synthetic ? "Fictional champion" : "Portrait unavailable"}
@@ -97,7 +101,7 @@ function TeamRail({
       </div>
       <div className="dw-bans">
         <strong>Bans</strong>
-        {bans.length === 0 ? (
+        {bans.length === 0 && current !== "BAN" ? (
           <small>None confirmed</small>
         ) : (
           bans.map((ban, i) => (
@@ -111,6 +115,7 @@ function TeamRail({
             />
           ))
         )}
+        {current === "BAN" && <DraftSlot current compact label={`Ban ${bans.length + 1}`} />}
       </div>
     </section>
   );
@@ -352,6 +357,9 @@ export function DraftWorkspace({
 }: DraftWorkspaceProps) {
   const [mode, setMode] = useState<"pool" | "catalog" | "roles">("pool");
   const catalogImages = useCatalogPortraits(!state.synthetic);
+  // The picker suggests twelve names. Here every observed role in the pool must be searchable.
+  const reference = useLaneMeta("ALL_TIER1", state.synthetic ? 0 : 250);
+  const [poolFilter, setPoolFilter] = useState<PoolFilter>("All roles");
   const [query, setQuery] = useState("");
   const [availability, setAvailability] = useState<Availability>("All");
   const [pageIndex, setPageIndex] = useState(0);
@@ -395,7 +403,21 @@ export function DraftWorkspace({
   const unresolved = draft.selection?.missing_reason === "DRAFT_PRIORITY_UNRESOLVED";
   const needsBranch = Boolean(state.assessment && !state.assessment.manual_draft && !state.assessment.selected_branch_id && state.stage === "DRAFT");
   const needle = query.trim().toLowerCase();
-  const matches = draft.pool.filter(
+  const byId = new Map(draft.pool.map(c => [c.champion_id, c]));
+  const pools = new Map<PoolFilter, ChampionView[]>([["All roles", draft.pool]]);
+  for (const role of roleOrder) {
+    const ranked = reference?.lanes[role]?.flatMap(c => byId.get(c.champion_id) ?? []);
+    if (ranked?.length) pools.set(role, ranked);
+  }
+  const hasLanes = pools.size > 1;
+  const five = starters(state);
+  if (five.length === 5) {
+    const ids = new Set(five.flatMap(player => player.champion_ids));
+    const declared = draft.pool.filter(c => ids.has(c.champion_id));
+    if (declared.length) pools.set("Starters", declared);
+  }
+  const activeFilter = pools.has(poolFilter) ? poolFilter : "All roles";
+  const matches = (pools.get(activeFilter) ?? draft.pool).filter(
     (champion) =>
       (availability === "All" ||
         champion.available === (availability === "Available")) &&
@@ -513,8 +535,8 @@ export function DraftWorkspace({
           <span className="dw-revision">
             Draft revision {draft.draft_version}
           </span>
+          {!state.synthetic && <PoolBreakdown state={state}/>}
         </div>
-        {!state.synthetic && <PoolBreakdown state={state}/>}
         <div className="dw-rails">
           {state.series.teams.map(team => (
             <TeamRail
@@ -556,7 +578,7 @@ export function DraftWorkspace({
       ) : (
         <div className="dw-work">
           <section className="dw-panel dw-pool" aria-label="Champion pool">
-            <div className="dw-panel-heading">
+            <div className="dw-tools">
               <div>
                 <h2>Champion pool</h2>
                 <p>
@@ -568,8 +590,6 @@ export function DraftWorkspace({
                   available
                 </p>
               </div>
-            </div>
-            <div className="dw-tools">
               <input
                 className="dw-search"
                 ref={search}
@@ -607,6 +627,27 @@ export function DraftWorkspace({
                 )}
               </div>
             </div>
+            {pools.size > 1 && (
+              <div className="dw-filters dw-roles" role="group" aria-label="Pool role filter"
+                aria-description="Use arrow keys to move and Enter to filter." onKeyDown={onGridKey}>
+                {Array.from(pools.keys(), filter => (
+                  <button key={filter} type="button" aria-pressed={activeFilter === filter}
+                    tabIndex={activeFilter === filter ? 0 : -1}
+                    onClick={() => {
+                      setPoolFilter(filter);
+                      setPageIndex(0);
+                      setPreview(null);
+                    }}>
+                    {filter === "All roles" || filter === "Starters" ? filter :
+                      <RoleMark lane={lanes[filter].name} size={17} />}
+                  </button>
+                ))}
+                {activeFilter === "Starters" ? <small>Confirmed five · declared pools</small> :
+                  hasLanes && <small>
+                    {reference?.synthetic ? "Synthetic" : "Tier 1"} · {activeFilter === "All roles" ? "Role" : lanes[activeFilter].name} presence
+                  </small>}
+              </div>
+            )}
             <div
               className="dw-grid"
               role="group"

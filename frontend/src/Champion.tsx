@@ -88,12 +88,14 @@ export function ChampionPortrait({
 }
 
 interface DraftSlotProps extends Omit<PortraitProps, "name" | "fallbackLabel"> {
+  current?: boolean;
   name?: string;
   label: ReactNode;
   fallbackLabel?: string;
 }
 
 export function DraftSlot({
+  current,
   name,
   label,
   imagePath,
@@ -102,6 +104,7 @@ export function DraftSlot({
 }: DraftSlotProps) {
   return (
     <span
+      aria-current={current ? "step" : undefined}
       className={`champ-slot${compact ? " champ-slot-compact" : ""}${name ? "" : " champ-slot-open"}`}
     >
       {name ? (

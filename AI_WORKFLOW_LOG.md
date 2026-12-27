@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.39 (WF-165, search, model admission and observer views)
+**Log version:** 1.40 (WF-166, Match Series workflow)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2107,6 +2107,14 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Checks** — TypeScript, Vite (266.42 kB main JS, zero build warnings), CSS variable and legacy import checks, whitespace and clean-copy documentation checks passed. The eight requested Chromium suites passed, including role permissions, keyboard replay, EOF, retry and delayed recovery. An initial Stage 04 sync wait timed out and passed on rerun without changing the wait. The local `.test-artifacts/wf165/HANDOFF.md` records results, screenshot pairs and scope. The private Drive receipt records file-level verification separately.
 - **Limits and next decision** — Local fixtures and cached catalog art only. Populated checkpoint, objective and delayed views used fictional responses. No historical or live GRID verification, new training or evidence of coach benefit. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. Assistive technology, advisory detector and independent review NOT_RUN. `PENDING_CROSS_OS_MATRIX`. Next, architect and owner review the diff and paired screenshots before WF-166. Publication requires a separate decision.
 
+### WF-166 — Match Series workflow · 2026-12-27
+
+- **Actor and authority** — OpenAI Codex used Caveman and the existing-screen UI audit. The owner approved the WF-166 plan on `feat/wf166-match-series-flagship-ux` from main `67f4f62cc7469159a8f9acb8c5222086dcad05bd`. The candidate remains uncommitted. G1–G6 apply. No backend, contract, dependency, permission or production change.
+- **Draft decision (PA24)** — Compare role presence with the [current starting five](frontend/src/NextReserves.tsx) before previewing a legal alternative. [Draft](frontend/src/DraftWorkspace.tsx) intersects observed IDs with the server pool, retains excluded champions and reasons, and highlights the next pick or ban. The optional [role lookup](frontend/src/RoleChampionPicker.tsx) requests up to 250 entries per lane for draft. Other pickers keep 12. The filtered view preserves the server snapshot. No recommendation, automatic turn or historical legality inference.
+- **Plan and review (PA25–PA27)** — A coach checks the [task audience and fallback](frontend/src/RoleTasksAndBriefPanel.tsx) before issuing a brief. [Manual log](frontend/src/ManualMapLogPanel.tsx) presets only fill fields. [Controlled replay](frontend/src/ReplayPanel.tsx) separates missing prerequisites from unknown observations and retains the server's window status. [Saved reviews](frontend/src/ReviewPanel.tsx) pair the score through the selected map with confirmed picks and timed notes. Activation, sharing, response, execution and carry decisions remain separate.
+- **Verification** — TypeScript, Vite (273.61 kB main JS, zero build warnings), CSS, whitespace and clean-copy documentation checks passed. The seven requested Playwright commands exited successfully. The browser runner executed the series-planning module, including the action deadline and withdrawal checks. Coverage included a manual BO3, substitutions, staff isolation, two-tab revocation, reconnect, PA38 carry and sandboxed print. At 1440 × 900 the first pool row moved up 132 px in both themes with 16 visible cards. The populated keyboard route took 42 Tabs. The light manual log hint fell below 4.5:1 before correction. The final 126 layout samples had zero horizontal overflow. The lowest sampled text ratio across the changed panels was 5.29:1 or better.
+- **Evidence and next decision** — Local `.test-artifacts/wf166/HANDOFF.md` contains the comparison pairs, commands and limits. Private mirror verification is recorded separately by file. Tests used fictional series, a synthetic role reference and cached Data Dragon artwork. No real-match validation or model admission. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. Screen readers, advisory detector and independent review NOT_RUN. `PENDING_CROSS_OS_MATRIX`. Next, architect and owner review the screenshots and diff before any separate publication decision.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2299,6 +2307,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.37 | 2026-12-27 | WF-163. Role-based champion selection in Forge, Clash and Playbook. |
 | 1.38 | 2026-12-27 | WF-164. Metric hierarchy, Stone Paper and Game 2 note continuity. |
 | 1.39 | 2026-12-27 | WF-165. Command search, role legibility, offline gate counts and observer views. |
+| 1.40 | 2026-12-27 | WF-166. Match Series filters, role tasks, manual notes, replay conditions and saved lineups. |
 
 ## 10. Provenance of the forwarded review summary
 

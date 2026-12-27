@@ -1,3 +1,45 @@
+.kr-map-facts {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--z0-surface-opaque);
+  border: 1px solid var(--border-glass);
+}
+.kr-map-score {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.kr-map-lineups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  gap: 16px;
+}
+.kr-map-lineups > div, .kr-map-note {
+  border-top: 1px solid var(--border-glass);
+  padding-top: 10px;
+}
+.kr-map-picks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.kr-map-picks > span {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  font: 600 12px/1.35 var(--font-ui);
+}
+.kr-map-picks .champ-portrait { width: 32px; height: 32px; }
+.kr-map-note { display: flex; align-items: baseline; gap: 8px; }
+.kr-map-note .kr-note-time { flex: none; }
+@media (max-width: 460px) {
+  .kr-map-picks { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+}
+
 .kr-handoff {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

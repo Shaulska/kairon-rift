@@ -1,9 +1,11 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import type { MapNote } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge, Button, time } from "./WorkspaceUi";
+
+const NOTE_LIMIT = 400;
 
 function parseClockToMs(raw: string): number | null {
   const cleaned = raw.trim();
@@ -53,6 +55,7 @@ export function ManualMapLogPanel({
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [clockText, setClockText] = useState("");
   const [noteText, setNoteText] = useState("");
+  const noteInput = useRef<HTMLInputElement>(null);
   const [carryToNext, setCarryToNext] = useState(false);
   const [clockError, setClockError] = useState<string | null>(null);
 
@@ -112,7 +115,7 @@ export function ManualMapLogPanel({
       <div className="kr-inline-banner kr-inline-banner--accent" role="status">
         <div>
           <strong>Manual series · No automated replay telemetry</strong>{" "}
-          <span className="kr-mono-meta">Add notes, then record the winner.</span>
+          <span className="kr-mono-meta kr-log-hint">Add notes, then record the winner.</span>
         </div>
         <Badge tone="accent">Map {state.series.game_no} live log</Badge>
       </div>
@@ -138,7 +141,10 @@ export function ManualMapLogPanel({
                   maxLength={6}
                   value={clockText}
                   disabled={disabled || !canNote}
-                  onChange={(e) => setClockText(e.target.value)}
+                  onChange={(e) => {
+                    setClockText(e.target.value);
+                    setClockError(null);
+                  }}
                 />
               </label>
               <label className="kr-checkbox-row" style={{ alignSelf: "end", paddingBottom: "8px" }}>
@@ -151,20 +157,40 @@ export function ManualMapLogPanel({
                 <span>Carry to next map</span>
               </label>
             </div>
+            <div className="kr-presets kr-time-presets" role="group" aria-label="Clock presets">
+              {["03:30", "06:00", "14:00", "20:00"].map(value =>
+                <button type="button" key={value} disabled={disabled || !canNote}
+                  aria-pressed={clockText === value} onClick={() => {
+                    setClockText(value);
+                    setClockError(null);
+                  }}>{value}</button>)}
+            </div>
+            {clockError && <p role="alert">{clockError}</p>}
+            <div className="kr-presets" role="group" aria-label="Note tags">
+              {["Wave/Prio", "Vision", "Objective", "Fight"].map(tag => {
+                const prefix = `[${tag}] `;
+                const tagged = noteText.startsWith(prefix) ? noteText : prefix + noteText;
+                return <button type="button" key={tag} disabled={disabled || !canNote || tagged.length > NOTE_LIMIT}
+                  onClick={() => {
+                    setNoteText(tagged);
+                    noteInput.current?.focus();
+                  }}>{tag}</button>;
+              })}
+            </div>
             <label className="planning-field">
               Map note
               <input
+                ref={noteInput}
                 aria-label="Map note text"
                 type="text"
                 required
-                maxLength={400}
+                maxLength={NOTE_LIMIT}
                 placeholder="Track enemy jungler level-3 invade timing"
                 value={noteText}
                 disabled={disabled || !canNote}
                 onChange={(e) => setNoteText(e.target.value)}
               />
             </label>
-            {clockError && <p role="alert">{clockError}</p>}
             <div className="kr-brief-actions">
               <Button
                 type="submit"
@@ -188,9 +214,11 @@ export function ManualMapLogPanel({
               notes.map((note) => (
                 <article key={note.note_id} className="kr-note-item">
                   <div className="kr-peek-card-head">
-                    <span className="kr-mono-meta">
-                      {note.game_ms != null ? time(note.game_ms) : "No timestamp"} · {note.source}
-                    </span>
+                    <div className="kr-note-meta">
+                      <span className="kr-note-time">{note.game_ms != null ? time(note.game_ms) : "No time"}</span>
+                      <Badge tone="muted">{note.source}</Badge>
+                      {note.carry_to_next && <Badge tone="positive">Carried → Next map</Badge>}
+                    </div>
                     <div className="kr-brief-actions">
                       <label className="kr-checkbox-row">
                         <input
