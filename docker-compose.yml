@@ -33,6 +33,7 @@ services:
       RIFT_TRUST_PROXY_PROTO: "1"
       RIFT_HOSTED_ORIGIN: ${RIFT_HOSTED_ORIGIN:?RIFT_HOSTED_ORIGIN (https://...) must be set in .env}
       RIFT_HOSTED_ENV: ${RIFT_HOSTED_ENV:-production}
+      RIFT_ROBOTS_DISALLOW: ${RIFT_ROBOTS_DISALLOW:-false}
       RIFT_HOSTED_BUILD: ${RIFT_HOSTED_BUILD:-0.1.0}
       RIFT_HOSTED_INBOX: /var/lib/kairon/inbox
       RIFT_DATABASE_URL: postgresql://${POSTGRES_USER:-kairon}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/${POSTGRES_DB:-kairon_rift}

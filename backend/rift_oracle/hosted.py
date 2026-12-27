@@ -64,7 +64,7 @@ _HOSTED_CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
     "style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data:; "
+    "img-src 'self' data: blob:; "
     "font-src 'self'; "
     "connect-src 'self'; "
     "frame-src 'self'; "
@@ -88,22 +88,21 @@ nav{display:flex;gap:12px;flex-wrap:wrap}a{padding:9px 15px;border-radius:10px;t
 </main></body></html>"""
 
 
-def _normalize_origin_header(raw: str) -> str | None:
-    origin = raw.strip()
-    if not origin or "*" in origin or any(ch.isspace() for ch in origin):
-        return None
-    parsed = urlparse(origin)
-    if (
-        parsed.scheme.lower() != "https"
-        or not parsed.netloc
-        or parsed.username is not None
-        or parsed.password is not None
-        or parsed.path not in ("", "/")
-        or parsed.query
-        or parsed.fragment
-    ):
-        return None
-    return f"https://{parsed.netloc.lower()}"
+class _HostedStaticFiles(StaticFiles):
+    """Serve the Vite pages and assets only, even if the build directory contains stale files."""
+
+    def lookup_path(self, path: str) -> tuple[str, os.stat_result | None]:
+        item = Path(path)
+        pages = {Path("."), Path("overview"), Path("privacy"), Path("terms")}
+        page = item in pages or (item.name == "index.html" and item.parent in pages)
+        asset = (
+            item.parts and item.parts[0] in {"assets", "brand", "licenses"}
+            and not any(part.startswith(".") for part in item.parts)
+            and item.suffix in {".js", ".css", ".woff", ".woff2", ".svg", ".png", ".txt"}
+        )
+        if not (page or asset):
+            return "", None
+        return super().lookup_path(path)
 
 
 def _hosted_client_ip(request: Request, cfg: HostedSettings) -> str:
@@ -117,7 +116,7 @@ def _set_hosted_cookie(response: Response, token: str) -> None:
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
         secure=True,
-        samesite="strict",
+        samesite="lax",
         path="/",
     )
 
@@ -128,7 +127,7 @@ def _clear_hosted_cookie(response: Response) -> None:
         path="/",
         httponly=True,
         secure=True,
-        samesite="strict",
+        samesite="lax",
     )
 
 
@@ -161,23 +160,21 @@ class HostedAuthAuthenticator(StaffAuthenticator):
         raw_host = request.headers.get("host", "").strip().lower()
         if not raw_host or raw_host != self.cfg.origin_netloc:
             return False, None
-        origin = request.headers.get("origin")
-        if origin is not None:
-            normalized = _normalize_origin_header(origin)
-            if normalized != self.cfg.origin:
+        origins = request.headers.getlist("origin")
+        if origins and (len(origins) != 1 or origins[0].strip().lower() != self.cfg.origin):
+            return False, None
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            if not origins:
                 return False, None
-            return True, self.cfg.origin
-        referer = request.headers.get("referer")
-        if referer is not None and request.method in ("POST", "PUT", "PATCH", "DELETE"):
-            parsed_ref = urlparse(referer.strip())
-            ref_origin = (
-                f"{parsed_ref.scheme.lower()}://{parsed_ref.netloc.lower()}"
-                if parsed_ref.scheme and parsed_ref.netloc
-                else ""
-            )
-            if ref_origin != self.cfg.origin:
-                return False, None
-        return True, None
+            referers = request.headers.getlist("referer")
+            if referers:
+                try:
+                    ref = urlparse(referers[0].strip())
+                except ValueError:
+                    return False, None
+                if len(referers) != 1 or ref.scheme != "https" or ref.netloc.lower() != self.cfg.origin_netloc:
+                    return False, None
+        return True, self.cfg.origin if origins else None
 
     def authenticate_request(self, request: Request) -> StaffPrincipal | None:
         cookie_value = request.cookies.get(HOSTED_COOKIE)
@@ -238,6 +235,7 @@ def create_hosted_app(
     cfg: HostedSettings,
     *,
     serve_static_dir: Path | None = None,
+    robots_disallow: bool | None = None,
     **kwargs,
 ) -> FastAPI:
     """Create the unified Kairon Rift FastAPI app configured in opt-in HOSTED_TEAM mode."""
@@ -245,6 +243,15 @@ def create_hosted_app(
     authenticator = HostedAuthAuthenticator(store, cfg)
     app = create_app(cfg.url, staff_auth=authenticator, **kwargs)
     app.state.hosted_settings = cfg
+
+    if robots_disallow is None:
+        robots_disallow = os.environ.get("RIFT_ROBOTS_DISALLOW", "").strip().lower() in {"1", "true", "yes"}
+
+    @app.api_route("/robots.txt", methods=["GET", "HEAD"], include_in_schema=False)
+    def robots():
+        if robots_disallow:
+            return PlainTextResponse("User-agent: *\nDisallow: /\n")
+        return PlainTextResponse("User-agent: *\nAllow: /overview/\nAllow: /privacy/\nAllow: /terms/\nDisallow: /v1/\n")
 
     @app.api_route("/riot.txt", methods=["GET", "HEAD"], include_in_schema=False)
     def riot_site_verification():
@@ -457,6 +464,8 @@ def create_hosted_app(
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = _HOSTED_CSP
+        if robots_disallow and path != "/riot.txt":
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
         response.headers["X-Request-ID"] = request_id
         response.headers["Server-Timing"] = f"app;dur={duration_ms:.2f}"
         if (
@@ -474,14 +483,15 @@ def create_hosted_app(
             if not is_immutable_portrait:
                 response.headers["Cache-Control"] = "no-store"
 
-        # The free sandbox has no persistent identity. Keep sign-in, auth attempts,
-        # and authenticated team requests in the hosted audit while preventing
-        # unauthenticated 401/404/429 floods from filling PostgreSQL audit tables.
+        # GET and HEAD must never write to PostgreSQL, even for signed-in readers.
+        # Keep sign-in attempts and team commands in the audit, excluding guest
+        # preparation, rate limits and anonymous probes.
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return response
+
         guest = getattr(request.state, "free_tier_guest", None)
         if guest is None and authenticator.public_free_tier_enabled:
-            guest = is_free_route(request.method, path) or (
-                request.method == "GET" and path in {"/v1/auth/me", "/v1/demo/status"}
-            )
+            guest = is_free_route(request.method, path)
         principal = getattr(request.state, "staff_principal", None)
         is_rate_limited = response.status_code == 429
         is_anon_probe = (
@@ -503,7 +513,7 @@ def create_hosted_app(
         return response
 
     if serve_static_dir is not None and (serve_static_dir / "index.html").is_file():
-        app.mount("/", StaticFiles(directory=serve_static_dir, html=True), name="hosted-client")
+        app.mount("/", _HostedStaticFiles(directory=serve_static_dir, html=True), name="hosted-client")
 
     return app
 

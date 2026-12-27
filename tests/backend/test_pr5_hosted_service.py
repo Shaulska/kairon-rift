@@ -193,9 +193,10 @@ def _provision_and_onboard_teams(cfg: HostedSettings, app):
     )
     assert r.status_code == 200, r.text
     set_cookie = r.headers["set-cookie"]
-    assert HOSTED_COOKIE in set_cookie
-    assert all(flag in set_cookie for flag in ("HttpOnly", "Secure"))
-    assert "samesite=strict" in set_cookie.lower()
+    assert set_cookie.startswith("__Host-kairon-team=")
+    assert all(flag in set_cookie for flag in ("HttpOnly", "Secure", "Path=/"))
+    # Keep the session on top-level links from the judging portal. Writes require same-origin headers.
+    assert "samesite=lax" in set_cookie.lower()
 
     admin_b = _client(app)
     r = admin_b.post(

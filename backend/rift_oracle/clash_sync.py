@@ -57,7 +57,7 @@ def prune(store: Store):
 def links(store: Store, actor):
     scope = _scope(actor)
     with store.connect() as db, db.cursor(row_factory=dict_row) as cur:
-        cur.execute(_PRUNE)
+        # Reads hide expired links immediately. The periodic sweep removes them.
         cur.execute(f"""SELECT {_COLUMNS} FROM rift_clash_riot_links
                         WHERE auth_mode=%s AND team_scope=%s AND expires_at_utc > NOW() ORDER BY role""", scope)
         return {"links": [_view(row) for row in cur]}

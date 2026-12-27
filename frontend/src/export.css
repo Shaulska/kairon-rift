@@ -15,6 +15,8 @@
 .brief-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr)); align-items: center; gap: 12px; }
 .brief-options label { min-width: 0; }
 .brief-options .brief-control { display: block; width: 100%; margin-top: 4px; }
+.brief-preview { grid-template-columns: minmax(0, 1fr); }
+.brief-card-preview { display: block; width: 100%; height: auto; border-radius: var(--ro-radius-control); }
 .brief-preview iframe, .brief-preview pre {
   width: 100%; min-width: 0; height: 44dvh; border: 1px solid var(--ro-border); border-radius: var(--ro-radius-control);
 }

@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.43 (WF-169, Match Series draft reset and TEAM exports)
+**Log version:** 1.44 (WF-170, Hosted access and export formats)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2138,6 +2138,14 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Exports and verification** — [TEAM exports](frontend/src/ExportModal.tsx) use approved Markdown, including for print fallback. Context mismatch and policy denial block downloads. The cutoff test retained redactions and later corrections without current instructions (PA26). All 12 PNG, JPEG and Word HTML samples passed signature checks. PostgreSQL passed 21 tests including eight reset cases. The 17 contract tests, generator check, contract types, frontend typecheck, Vite build (290.89 kB main JS), CSS audit, whitespace and clean-copy documentation checks passed. Pytest reported the existing Starlette TestClient deprecation. All six unmodified browser suites passed. One shared-session run timed out waiting for activation and passed in isolation.
 - **Visual evidence and limits** — In 154 local Chromium layouts the sampled minimum was 5.15:1 and maximum document overflow was 0 px. Both desktop widths retained the original first-card position. All five scoreboard bounds matched between themes. The gallery and handoff in `.test-artifacts/wf169/` use fictional workflows, fabricated role samples and cached Data Dragon art. The private receipt records synchronization separately. No live Tier 1 validation, office application testing, screen reader check, advisory detector or independent audit. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Coaching benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`. Next, owner review of the diff, 50 comparison pairs, additional views and downloads before publication.
 
+### WF-170 — Hosted access and export formats · 2026-12-27
+
+- **Authority** — OpenAI Codex used Caveman and the Existing Screen Audit on `feat/wf170-hosted-security-and-export-format-sync` from main `6cc38127a18fd44068921f29d7d4a4036eb885d5`. The owner approved the dialog plan and the additional [Clash link](backend/rift_oracle/clash_sync.py) and [expiry test](tests/backend/test_wf160_riot_clash_sync.py) edits. G1–G6 preserved. No dependency, contract schema, commit, push, merge or VPS change.
+- **Hosted boundary** — [Hosted sessions](backend/rift_oracle/hosted.py) retain top-level workspace links and require the configured Origin for writes. Missing Origin previously passed. GET and HEAD no longer append database audit rows. Expired links remain hidden until the existing sweep deletes them. The [inventory](tests/backend/test_wf170_hosted_security.py) included the deferred catalog and replay routers. Of 108 method and path pairs, 15 were public and 93 required authentication with the free tier off. With it on, 26 were public and 82 required authentication. Every anonymous private request returned 401. PostgreSQL statement triggers observed no writes across 45 GET and two HEAD routes with guest and staff clients in both modes. Cross-team access failed on all five resource checks.
+- **Coach decision (PA26, PA27)** — Before sharing the current plan or earlier evidence, a coach can check the TEAM cutoff, redactions and exact card in [Export brief](frontend/src/ExportModal.tsx). The five choices use the existing server Markdown and sandboxed print formats. Selected image downloads matched the preview bytes. Policy denial and a mismatched context left no download controls or cards. No advice, intent or activation changed.
+- **Verification** — 53 required and 20 related pytest cases passed with the existing Starlette TestClient deprecation. Generator, contract types, frontend typecheck, build, CSS references, whitespace and clean-copy documentation passed. All four requested Playwright suites passed. Local HTTPS retained a session on cross-site navigation, served a single CSP per review page and returned 404 for hosted documentation. The two-theme checks at 1440 and 360 px covered 16 files and five formats. Minimum sampled dialog text contrast was 7.02 to 1 with zero horizontal overflow. Local Nginx 1.27.5 syntax and burst tests, Caddy validation and Compose configuration passed.
+- **Limits and next step** — The first database probe used an incorrect context field. The corrected check uses the immutable context ID and a positive write control. Docker was offline. The proxy fixture substituted loopback addresses. The gallery and handoff in `.test-artifacts/wf170/` use fictional data. The private receipt records synchronization separately. No live edge, Office, screen reader, advisory detector or independent audit. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`. Next, owner review of the diff, evidence and [deployment procedure](docs/DEPLOY.md) before any release.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2334,6 +2342,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.41 | 2026-12-27 | WF-167. Champion portraits, audience-bound downloads and public heading spacing. |
 | 1.42 | 2026-12-27 | WF-168. Model admission explanations, draft comparison, Active Plan actions and staff authority. |
 | 1.43 | 2026-12-27 | WF-169. Manual draft reset, role scanning, practice portraits, plan presets, TEAM downloads and scoreboard parity. |
+| 1.44 | 2026-12-27 | WF-170. Hosted route inventory, authenticated writes, edge request limits, crawler controls and five TEAM brief formats. |
 
 ## 10. Provenance of the forwarded review summary
 

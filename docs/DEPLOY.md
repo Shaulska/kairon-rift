@@ -21,6 +21,9 @@ Security invariants enforced by the stack:
 - **Zero public ports:** `db` publishes no host ports; `api` publishes no host ports; `nginx` binds strictly to `127.0.0.1:8080:8080`.
 - **Strict HTTPS boundary:** `RIFT_MODE=hosted` rejects non-HTTPS requests, mismatched `Host` headers, and mismatched `Origin` headers with `403 POLICY_DENIED`. `RIFT_TRUST_PROXY_PROTO=1` is set only behind the local `nginx` reverse proxy.
 - **Unified PostgreSQL engine:** Hosted authority tables (`hosted.*` in [hosted.sql](../backend/rift_oracle/hosted.sql)) layer cleanly alongside the unified `public.rift_*` tables with `FORBIDDEN_TEAM` masked as `404 NOT_FOUND` across teams.
+- **Hosted sessions.** The `__Host-kairon-team` cookie uses `Secure`, `HttpOnly`, `Path=/` and `SameSite=Lax` for top-level links from a judging portal. For POST, PUT, PATCH and DELETE, clients must send exactly one `Origin` matching `RIFT_HOSTED_ORIGIN`. Any supplied `Referer` must also match that origin. A missing Origin returns 403 even for a valid session.
+- **Read boundary.** GET and HEAD do not set cookies or append PostgreSQL audit rows. Authentication attempts and team commands retain their audit trail. Expired Clash links disappear from reads immediately. The background sweep deletes them every minute while the application is running.
+- **API documentation.** Hosted defaults return 404 for `/docs`, `/redoc`, `/docs/oauth2-redirect` and `/openapi.json`. The local development profile retains the documentation. Serve only the Vite build directory. The hosted static handler limits delivery to the four page entry points and supported files under `assets`, `brand` and `licenses`. Production source maps are disabled.
 - **Governance boundaries preserved:** `MODEL_NOT_ADMITTED`, `M04`/`M08` `estimate: null`, `SCRIM_FEED_NOT_PROVISIONED`, `PA37` `TEAM` redaction, and `COACH` final authority remain enforced in hosted mode.
 
 ---
@@ -48,6 +51,8 @@ RIFT_HOSTED_BUILD=0.1.0
 RIFT_HOSTED_INBOX=/var/lib/kairon/inbox
 RIFT_TRUST_PROXY_PROTO=1
 ```
+
+Leave `RIFT_ROBOTS_DISALLOW=false` (the default) during Riot review. The public `/robots.txt` permits the overview, privacy and terms pages and discourages crawling `/v1/`. Set the flag to `true` for a private preview and recreate the API to apply the change. This requests site-wide crawl exclusion and adds `X-Robots-Tag: noindex, nofollow` to hosted responses except `/riot.txt`. The challenge remains directly accessible when configured. The site-wide rule can still discourage an automated reviewer from fetching it. Crawling preferences provide no access control.
 
 Optional read-only external stores (Tier-1 Knowledge Base SQLite, Stage 2 scouting SQLite) can be bind-mounted `:ro` in [docker-compose.yml](../docker-compose.yml) and referenced via `RIFT_KB_DB_PATH` and `RIFT_SCOUTING_DB_PATH`.
 
@@ -128,6 +133,8 @@ Confirm `RIFT_HOSTED_ORIGIN` matches the exact `https://<node>.<tailnet>.ts.net`
 
 ## 5. Upload Bounds & Scrim Metadata Migrations
 
+- **Edge limits.** Nginx keys both limits by the resolved client address. Keep forwarding restricted to loopback and the pinned internal network. The `/v1/auth/` bucket allows 10 requests per minute with a burst of 15, including session checks. Other API traffic allows 30 requests per second with a burst of 60. Both reject excess traffic with HTTP 429. The separate catalog image location skips these limits for portrait grids. Application limits still apply.
+- **Response headers.** Caddy terminates TLS and sets HSTS. The hosted application supplies the single Content Security Policy. Only `img-src` permits `blob:` so authorized PNG and JPEG previews can render locally.
 - **Proxy upload limit:** [deploy/nginx.conf](../deploy/nginx.conf) enforces `client_max_body_size 2m;` across all routes.
 - **Application command bounds:** [app.py](../backend/rift_oracle/app.py) bounds standard JSON commands to `131072` bytes (`128 KiB`) and `/v1/scrims/import-csv` BYOD CSV imports to `_CSV_IMPORT_BYTES = 589824` bytes (`576 KiB`), safely within the `2m` proxy cap alongside `.rofl` header imports.
 - **Idempotent schema upgrades:** Running `python -m rift_oracle.hosted_ops migrate` applies `Store.initialize()` idempotently — including `rift_scrim_match_metadata` columns (`draft_id`, `draft_order_known`, `ORACLES_ELIXIR_CSV` source check) — while parking and reopening `hosted.release` cleanly.
@@ -247,7 +254,7 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 
 The [patch registry worker](../backend/rift_oracle/patch_registry.py) reads the public [Riot Data Dragon index](https://ddragon.leagueoflegends.com/api/versions.json) at startup and every 24 hours. It retries failures after an hour. Only the worker can write the dedicated kairon_patches volume. The API reads it through RIFT_OPS_STATE_DIR. Leave this override unset for the demo default. If a separate operator store is already mounted, keep its path and consolidate sources explicitly. Never point this job at a private ops database.
 
-For a rolling update, build both images first. Start the worker and check the first successful batch before recreating the API. Preserve other services and reload the proxy if the API address changes.
+For a rolling update, build both images first. Start the worker and check the first successful batch before recreating the API. When the proxy files are unchanged, reload Nginx if the API address changes.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.demo.yml build api patch-registry
@@ -256,6 +263,16 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml logs --tail 5 pa
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps api
 docker compose -f docker-compose.yml -f docker-compose.demo.yml exec -T nginx nginx -s reload
 ```
+
+For WF-170 and later changes to either proxy file, use the following steps in place of the last two commands above after release approval. Both files use single-file bind mounts. A reload alone can retain an earlier file after replacement. Validate with the running API available for Docker DNS, then recreate all three services.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps nginx nginx -t
+docker compose -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate api nginx caddy
+```
+
+Verify `/ready`, the four public pages, one CSP header per page, the configured Riot challenge and the hosted documentation 404s at the HTTPS edge. Confirm that the intended free tier and robots settings survived recreation. Run the [anonymous review check](../scripts/check_riot_review.mjs) before inviting reviewers.
 
 Confirm that authenticated GET /v1/patch-regimes returns configured=true, exactly one active reset and the expected newest published build. Check the worker log's checked_at separately from the first observation timestamps. The calendar mapping covers Data Dragon majors 15–24 through the current UTC year. Kairon treats X.01 as the season boundary. The version list does not establish patch release dates, competition adoption, disablements or model admission. A failed import leaves the last complete transaction available. This job requires no Riot API key and imports no SoloQ records.
 

@@ -273,6 +273,8 @@ def test_hosted_boundary_and_erasure(postgres, tmp_path, riot, caplog, monkeypat
                 assert a.post(SYNC, json=BODY).is_success
                 db.execute("UPDATE rift_clash_riot_links SET expires_at_utc=NOW() WHERE link_id=%s", (other["link_id"],))
                 assert b.get(LINKS).json()["links"] == []
+                assert db.execute("SELECT count(*) FROM rift_clash_riot_links").fetchone() == (2,)
+                clash_sync.prune(app.state.store)
                 assert db.execute("SELECT count(*) FROM rift_clash_riot_links").fetchone() == (1,)
                 monkeypatch.setenv("RIFT_RIOT_SYNC_ENABLED", "false")
                 assert a.delete(LINKS).json()["deleted_count"] == 1

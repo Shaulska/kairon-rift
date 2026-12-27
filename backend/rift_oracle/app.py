@@ -136,6 +136,14 @@ _PUBLIC_AUTH_PATHS = frozenset({
     "/v1/auth/accept", "/v1/auth/reset", "/v1/auth/recover",
     "/v1/auth/oidc/google/start", "/v1/auth/oidc/google/callback",
 }) | DEMO_GATE_EXEMPT_PATHS
+# Token sessions, self-registration and Google OIDC belong to other profiles.
+_HOSTED_PUBLIC_AUTH = {
+    "GET": {"/v1/auth/me", "/v1/demo/status"},
+    "POST": {
+        "/v1/auth/login", "/v1/auth/logout", "/v1/auth/accept", "/v1/auth/reset",
+        "/v1/auth/recover", "/v1/demo/unlock", "/v1/demo/lock",
+    },
+}
 
 
 def is_free_route(method: str, path: str) -> bool:
@@ -247,6 +255,7 @@ def create_app(
     staff_auth: StaffAuthenticator | dict | Path | None = None,
     demo_guard_config: DemoGuardConfig | None = None,
     public_free_tier: bool | None = None,
+    enable_api_docs: bool | None = None,
 ) -> FastAPI:
     demo_guard = DemoGuard(
         demo_guard_config if demo_guard_config is not None else DemoGuardConfig.from_env()
@@ -323,7 +332,13 @@ def create_app(
                 with suppress(asyncio.CancelledError):
                     await poller
 
-    app = CoachingApp(title="Kairon Rift — synthetic local workflow", version="0.1.0", lifespan=lifespan)
+    docs_enabled = authenticator.mode != "HOSTED_TEAM" if enable_api_docs is None else bool(enable_api_docs)
+    app = CoachingApp(
+        title="Kairon Rift — synthetic local workflow", version="0.1.0", lifespan=lifespan,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+    )
     app.state.store = store
     app.state.scouting = scouting
     app.state.draft_range = draft_range
@@ -863,7 +878,11 @@ def create_app(
             readonly.headers["Cache-Control"] = "no-store"
             return _with_cors(readonly, cors_origin)
 
-        if authenticator.requires_authentication and path.startswith("/v1/") and path not in _PUBLIC_AUTH_PATHS:
+        public_auth = (
+            path in _HOSTED_PUBLIC_AUTH.get(request.method, ())
+            if authenticator.mode == "HOSTED_TEAM" else path in _PUBLIC_AUTH_PATHS
+        )
+        if authenticator.requires_authentication and path.startswith("/v1/") and not public_auth:
             try:
                 principal = await run_in_threadpool(authenticator.authenticate_request, request)
             except psycopg.Error as exc:
