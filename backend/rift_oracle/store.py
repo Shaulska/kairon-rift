@@ -369,7 +369,7 @@ class Store:
 
     @staticmethod
     def _permission_for_mutation(operation: str, body: dict) -> str:
-        if operation in ("workspace.lineup", "draft.undo"):
+        if operation in ("workspace.lineup", "draft.undo", "draft.reset"):
             return "draft.lock"  # Coach authority, not the analyst assessment capability.
         if operation == "workspace.assess":
             assess_op = body.get("operation")

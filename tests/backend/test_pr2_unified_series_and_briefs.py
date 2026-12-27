@@ -7,11 +7,12 @@ import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+import psycopg
 import pytest
 
 from rift_oracle.app import create_app
 from rift_oracle.fixture import MANUAL_FALLBACK_CHAMPIONS
-from test_connected_workflow import command
+from test_connected_workflow import command, create
 from test_stage04_shared_workspace import _bearer, _ephemeral_tokens, _shared_config
 
 CHAMPIONS = [c["champion_id"] for c in MANUAL_FALLBACK_CHAMPIONS]
@@ -1145,7 +1146,7 @@ def test_wf119_f7_stop_prefix_punctuation_dedup_in_brief_exports(client):
             assert "Stop. Concede mid prio" in content
 
 
-def test_cloud9_practice_and_audited_undo(client):
+def _cloud9_practice(client):
     setup = {
         "home_team_id": "team-cloud9", "home_team_name": "Cloud9",
         "away_team_id": "team-flyquest", "away_team_name": "FlyQuest",
@@ -1158,6 +1159,11 @@ def test_cloud9_practice_and_audited_undo(client):
     assert result.status_code == 201, result.text
     state = result.json()
     assert client.post("/v1/workspaces", json=request).json() == state
+    return state
+
+
+def test_cloud9_practice_and_audited_undo(client):
+    state = _cloud9_practice(client)
     assert state["series"]["game_no"] == 2
     assert state["series"]["teams"][1]["score"] == 1
     assert state["carried_notes"][0]["game_ms"] == 320_000
@@ -1191,3 +1197,62 @@ def test_cloud9_practice_and_audited_undo(client):
     root = f"/v1/drafts/{filled['draft']['draft_id']}"
     locked = _lock(client, filled)
     assert undo(locked).status_code >= 400
+
+
+def test_draft_reset_preserves_earlier_map_and_ledger(client, postgres):
+    initial = _cloud9_practice(client)
+    root = f"/v1/drafts/{initial['draft']['draft_id']}"
+    filled = _fill_manual_draft(client, initial)
+    body = command(filled, expected_draft_version=filled["draft"]["draft_version"])
+    reset = post(client, root + "/reset", body)
+    assert reset["draft"]["actions"] == []
+    assert reset["draft"]["next_action"] == initial["draft"]["next_action"]
+    assert reset["draft"]["draft_version"] == filled["draft"]["draft_version"] + 1
+    assert reset["context"]["state_version"] == filled["context"]["state_version"] + 1
+    assert reset["series"] == initial["series"]
+    assert reset["carried_notes"] == initial["carried_notes"]
+    assert reset["draft"]["pool"] == initial["draft"]["pool"]
+    assert sum(not c["available"] for c in reset["draft"]["pool"]) == 10
+    assert post(client, root + "/reset", body) == reset
+
+    with psycopg.connect(postgres.get_uri()) as db:
+        rows = db.execute(
+            "SELECT operation, snapshot, actor_role FROM rift_decision_ledger "
+            "WHERE workspace_id=%s ORDER BY sequence", (initial["workspace_id"],),
+        ).fetchall()
+    assert [op for op, _, _ in rows[-21:]] == ["draft.action"] * 20 + ["draft.reset"]
+    assert rows[-2][1]["draft"]["actions"] == filled["draft"]["actions"]
+    assert rows[-1][1]["draft"]["actions"] == []
+    assert rows[-1][2] == "COACH"
+
+
+@pytest.mark.parametrize("role", ["analyst_a", "viewer_a", "coach_a"])
+def test_draft_reset_authority(postgres, role):
+    tokens = _ephemeral_tokens()
+    with TestClient(create_app(postgres.get_uri(), staff_auth=_shared_config(tokens))) as client:
+        coach = _bearer(tokens["coach_a"])
+        state = _create_manual_bo3(client, headers=coach, champion_pool=CHAMPIONS)
+        root = f"/v1/drafts/{state['draft']['draft_id']}"
+        action = {**state["draft"]["next_action"], "champion_id": CHAMPIONS[0]}
+        state = post(client, root + "/actions", command(state, expected_draft_version=0, action=action), headers=coach)
+        response = client.post(root + "/reset", headers=_bearer(tokens[role]), json=command(state, expected_draft_version=1))
+        if role == "coach_a":
+            assert response.status_code == 200 and response.json()["draft"]["actions"] == []
+        else:
+            assert response.status_code == 403 and response.json()["error"]["code"] == "FORBIDDEN_ROLE"
+            assert client.get(f"/v1/workspaces/{state['workspace_id']}/snapshot", headers=coach).json() == state
+
+
+@pytest.mark.parametrize("case", ["empty", "locked", "synthetic", "stale"])
+def test_draft_reset_rejects_invalid_state(client, case):
+    state = create(client) if case == "synthetic" else _create_manual_bo3(client, champion_pool=CHAMPIONS)
+    if case != "empty":
+        state = _fill_manual_draft(client, state)
+    if case == "locked":
+        state = _lock(client, state)
+    draft = state["draft"]
+    version = draft["draft_version"] - 1 if case == "stale" else draft["draft_version"]
+    response = client.post(f"/v1/drafts/{draft['draft_id']}/reset", json=command(state, expected_draft_version=version))
+    expected = (409, "VERSION_CONFLICT") if case == "stale" else (400, "ILLEGAL_ACTION")
+    assert (response.status_code, response.json()["error"]["code"]) == expected
+    assert client.get(f"/v1/workspaces/{state['workspace_id']}/snapshot").json() == state

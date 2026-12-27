@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.42 (WF-168, Research lab and Active Plan)
+**Log version:** 1.43 (WF-169, Match Series draft reset and TEAM exports)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2131,6 +2131,13 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Checks** — Typecheck, Vite (283.89 kB main JS, no build warnings), CSS audit, whitespace, protected paths and clean-copy documentation checks passed. All six unchanged Playwright suites passed on isolated loopback workspaces. An initial 200% zoom probe detected internal clipping. Sizing the columns to the available workspace resolved it. The final 216 Chromium samples across both themes had zero horizontal overflow or detected clipping and a 5.02:1 minimum sampled contrast. At 1280 × 720 the deciding row began at y=457 and Activate plan at y=207. Canceled locks, role restrictions, explicit activation and cross-tab brief revocation passed. The private receipt records file reconciliation separately.
 - **Limits and next step** — Local evidence in `.test-artifacts/wf168/HANDOFF.md` and `index.html` includes 60 comparison pairs and 12 additional views. Fictional workspaces and cached catalog art only. No independent audit, assistive technology run or advisory detector. H06 `human_coach_validation: NOT_RUN`. Coaching benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`. Next, the owner reviews the gallery and diff before any commit, merge or deployment.
 
+### WF-169 — Match Series draft reset and TEAM exports · 2026-12-27
+
+- **Actor and authority** — OpenAI Codex used Caveman and the Existing Screen Audit. The owner confirmed the shared component plan. Local candidate on `feat/wf169-draft-ux-exports-presets-and-scoreboard` from main `0f8ff0121e7b4e989b605f652c9682dfa139d28f`. G1–G6 preserved. No dependency, contract schema or deployment change. No commit, push or merge.
+- **Decisions (PA24, PA25, PA27)** — A coach can compare a full lane, reveal rare picks, check a candidate against the server pool, open Playbook and edit a four-field plan before comparing two choices. [Role evidence](frontend/src/DraftWorkspace.tsx) shows smoothed win rate and presence where available. The display filter changes no legality. The Coach can confirm one [map reset](docs/FIRST_SLICE_API.md) without clearing earlier exclusions or the audit history. Practice previews and shadow candidates use local character art where applicable. The source badge still identifies synthetic estimates. No intent activates automatically.
+- **Exports and verification** — [TEAM exports](frontend/src/ExportModal.tsx) use approved Markdown, including for print fallback. Context mismatch and policy denial block downloads. The cutoff test retained redactions and later corrections without current instructions (PA26). All 12 PNG, JPEG and Word HTML samples passed signature checks. PostgreSQL passed 21 tests including eight reset cases. The 17 contract tests, generator check, contract types, frontend typecheck, Vite build (290.89 kB main JS), CSS audit, whitespace and clean-copy documentation checks passed. Pytest reported the existing Starlette TestClient deprecation. All six unmodified browser suites passed. One shared-session run timed out waiting for activation and passed in isolation.
+- **Visual evidence and limits** — In 154 local Chromium layouts the sampled minimum was 5.15:1 and maximum document overflow was 0 px. Both desktop widths retained the original first-card position. All five scoreboard bounds matched between themes. The gallery and handoff in `.test-artifacts/wf169/` use fictional workflows, fabricated role samples and cached Data Dragon art. The private receipt records synchronization separately. No live Tier 1 validation, office application testing, screen reader check, advisory detector or independent audit. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Coaching benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`. Next, owner review of the diff, 50 comparison pairs, additional views and downloads before publication.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2326,6 +2333,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.40 | 2026-12-27 | WF-166. Match Series filters, role tasks, manual notes, replay conditions and saved lineups. |
 | 1.41 | 2026-12-27 | WF-167. Champion portraits, audience-bound downloads and public heading spacing. |
 | 1.42 | 2026-12-27 | WF-168. Model admission explanations, draft comparison, Active Plan actions and staff authority. |
+| 1.43 | 2026-12-27 | WF-169. Manual draft reset, role scanning, practice portraits, plan presets, TEAM downloads and scoreboard parity. |
 
 ## 10. Provenance of the forwarded review summary
 

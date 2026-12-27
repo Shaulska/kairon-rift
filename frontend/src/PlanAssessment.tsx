@@ -27,6 +27,45 @@ const intentFields = {
   window: "Action window",
 } as const;
 
+const strategyFields = ["objective", "win_condition", "priority", "fallback"] as const;
+const strategies = [
+  {
+    name: "Preserve Game 3 pool",
+    objective: "Keep a resilient lane response open for the next map",
+    win_condition: "Protect flex pool while contesting priority objectives",
+    priority: "Trade early vision rather than forcing unfavorable skirmishes",
+    fallback: "Concede neutral setup and accelerate cross-map waves",
+  },
+  {
+    name: "Early Grubs & Mid-Jgl",
+    objective: "Control early topside tempo and 6m Voidgrubs",
+    win_condition: "Push mid wave first to unlock jungle river entry",
+    priority: "Fight 3v3 around Grubs only with mid priority",
+    fallback: "Trade Voidgrubs for bot lane plates and dragon control",
+  },
+  {
+    name: "Bot Dragon Stack",
+    objective: "Build early Dragon stack through bot-lane priority",
+    win_condition: "Crash bot waves on spawn timers for river vision",
+    priority: "Secure first two Dragons with support roam timing",
+    fallback: "Cross-map Herald or top tower plates if bot loses push",
+  },
+  {
+    name: "Front-to-Back Scaling",
+    objective: "Reach two-item teamfight spikes without early deficits",
+    win_condition: "Protect carry farm and control neutral choke vision",
+    priority: "Avoid low-odds pre-14m skirmishes; fight on item spikes",
+    fallback: "Give outer objectives cleanly to preserve wave states",
+  },
+  {
+    name: "1-3-1 Side Split",
+    objective: "Stretch the map with side-lane pressure and Teleport",
+    win_condition: "Hold mid wave safely while side lanes force responses",
+    priority: "Pull two enemies to side lane before starting Baron",
+    fallback: "Collapse mid immediately if enemy engages 4v5",
+  },
+];
+
 function intentValue(intent: Intent, field: keyof Intent, display: ReturnType<typeof useChampionDisplay>) {
   if (field === "required_pick" || field === "flexible_pick") return display.chip(intent[field]);
   if (field === "pick_order") return intent.pick_order === "FIRST" ? "First team pick" : "Second team pick";
@@ -44,7 +83,7 @@ function IntentEvidence({ intent, display }: { intent: Intent; display: ReturnTy
 
 function IntentForm({ state, disabled, submit, intentDraft = {}, setIntentDraft }: Props & { disabled: boolean; submit: (fields: Record<string, unknown>) => void }) {
   const rehearsal = state.series.fixture_id === "practice-cloud9-g2" && state.series.game_no === 2;
-  const { chip } = useChampionDisplay(state, rehearsal);
+  const { chip } = useChampionDisplay(state);
   const example = {
     objective: "Keep a top lane response for Game 3",
     win_condition: "Reach river with mid and bot priority",
@@ -84,16 +123,29 @@ function IntentForm({ state, disabled, submit, intentDraft = {}, setIntentDraft 
   }}>
     <fieldset className="plan-fields" disabled={disabled}>
       <legend className="sr-only">Coach intent</legend>
+      <div className="kr-presets" role="group" aria-label="Quick strategy presets">
+        <strong>Quick strategy presets</strong>
+        {strategies.map(strategy => <button type="button" key={strategy.name}
+          aria-pressed={strategyFields.every(key => previous[key] === strategy[key])}
+          onClick={event => {
+            const form = event.currentTarget.form!;
+            for (const key of strategyFields) {
+              const input = form.elements.namedItem(key) as HTMLInputElement;
+              input.value = strategy[key];
+            }
+            remember(form);
+          }}>{strategy.name}</button>)}
+      </div>
       {Object.keys(intentDraft).length > 0 && <p className="kr-intent-notice" role="status">Unsaved plan · Kept while switching views on this map. Compare to save.</p>}
       {!state.synthetic && !rehearsal && <button type="button" className="dw-control" onClick={event => {
         const form = event.currentTarget.form!;
-        for (const key of ["objective","win_condition","priority","fallback"] as const) {
+        for (const key of strategyFields) {
           const input = form.elements.namedItem(key) as HTMLInputElement;
           if (!input.value.trim()) input.value = key === "objective" ? "Keep a second option for the next draft" : example[key];
         }
         remember(form);
       }}>Fill blank fields with a river setup example</button>}
-      {(["objective", "win_condition", "priority", "fallback"] as const).map(key => <label className="planning-field" key={key}>
+      {strategyFields.map(key => <label className="planning-field" key={key}>
         {intentFields[key]}
         <input name={key} type="text" required maxLength={400} defaultValue={previous?.[key] ?? ""} />
       </label>)}
@@ -119,8 +171,9 @@ function IntentForm({ state, disabled, submit, intentDraft = {}, setIntentDraft 
     </fieldset>
     <div className="kr-path-actions">
       <button type="submit" className="button button-primary" disabled={disabled}>Compare legal branches</button>
-      {rehearsal && !state.assessment && previous.required_pick === "Rumble" && previous.flexible_pick === "Jayce" &&
-        <small>Check {chip("Rumble")} vs {chip("Jayce")} · No turns committed</small>}
+      {previous.required_pick !== previous.flexible_pick &&
+        [previous.required_pick, previous.flexible_pick].every(id => available.some(c => c.champion_id === id)) &&
+        <small className="champ-row">Check {chip(previous.required_pick)} vs {chip(previous.flexible_pick)} · No turns committed</small>}
     </div>
   </form>;
 }

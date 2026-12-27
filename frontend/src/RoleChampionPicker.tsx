@@ -17,6 +17,10 @@ export function byPresence(a: KbChampion, b: KbChampion) {
   return (b.presence_rate ?? -1) - (a.presence_rate ?? -1) || b.bans - a.bans || b.games - a.games;
 }
 
+export function byWinRate(a: KbChampion, b: KbChampion) {
+  return (b.shrunk_win_rate ?? -1) - (a.shrunk_win_rate ?? -1) || b.games - a.games;
+}
+
 export function useLaneMeta(league: LeagueCohort, limit = 12) {
   const [reference, setReference] = useState<{ league: LeagueCohort; lanes: LaneMeta; synthetic: boolean }>();
   useEffect(() => {
@@ -83,8 +87,7 @@ export function RoleChampionPicker({
       if (!options.some(c => c.id === id)) available.push({ id, name: id });
     }
   }
-  const ranked = byRate ? [...meta].sort((a, b) =>
-    (b.shrunk_win_rate ?? -1) - (a.shrunk_win_rate ?? -1) || b.games - a.games) : meta;
+  const ranked = byRate ? [...meta].sort(byWinRate) : meta;
   const suggested = [...new Set([...priority, ...ranked.map(c => c.champion_id)])];
   const exact = q && resolveChampion(available, value);
   const matches = q ? available.filter(c =>

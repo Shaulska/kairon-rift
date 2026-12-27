@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import type { WorkspaceExportRequest, WorkspaceExportResponse } from "../../contracts/generated/http";
 import { api, ApiError, isWorkspaceError, requireCurrentContext } from "./api";
 import type { WorkspaceSnapshot } from "./types";
 import type { View } from "./WorkspaceSidebar";
+import { createBriefFile, type DownloadFormat } from "./briefExport";
 import { Button } from "./WorkspaceUi";
 import "./export.css";
 
-function download(brief: WorkspaceExportResponse) {
-  const url = URL.createObjectURL(new Blob([brief.content], { type: "text/markdown;charset=utf-8" }));
+function download(file: Blob, filename: string) {
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = brief.export_id + ".md";
+  link.download = filename;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -40,7 +41,6 @@ export function ExportModal({ state, view, close, onAuthError }: {
     const element = dialog.current!;
     element.showModal();
     return () => {
-      pending.current?.abort();
       element.close();
     };
   }, []);
@@ -53,32 +53,55 @@ export function ExportModal({ state, view, close, onAuthError }: {
     setPrintReady(false);
   }
 
-  async function preview(event: FormEvent) {
-    event.preventDefault();
-    clearPreview();
+  const contextHash = state.context_ref.context_hash;
+  useLayoutEffect(() => {
+    setBusy(false);
+    return () => pending.current?.abort();
+  }, [contextHash]);
+
+  async function prepare(fileFormat?: DownloadFormat) {
+    if (busy || (fileFormat && result?.context_hash !== contextHash)) return;
+    if (fileFormat) setError("");
+    else clearPreview();
     const controller = new AbortController();
     pending.current = controller;
+    const { signal } = controller;
+    const requested = fileFormat ? "MARKDOWN" : format;
     setBusy(true);
     try {
-      const brief = await api.exportBrief(state.workspace_id, {
-        scope, format, perspective_kind: "TEAM", include_monitor: monitor,
+      const brief = fileFormat && result?.format === "MARKDOWN" ? result : await api.exportBrief(state.workspace_id, {
+        scope, format: requested, perspective_kind: "TEAM", include_monitor: monitor,
         as_of_seconds: monitor && cutoff ? Number(cutoff) : null,
         include_correction: monitor && correction,
-      }, controller.signal);
-      if (controller.signal.aborted) return;
-      requireCurrentContext(state.context_ref.context_hash, brief.context_hash);
-      setResult(brief);
+      }, signal);
+      if (signal.aborted) return;
+      requireCurrentContext(contextHash, brief.context_hash);
+      if (brief.format !== requested) throw new Error("Unexpected export format");
+      if (!fileFormat) {
+        setResult(brief);
+        return;
+      }
+      const file = await createBriefFile(brief, fileFormat, null, signal);
+      if (signal.aborted) return;
+      download(file, brief.export_id + "." + (fileFormat === "JPEG" ? "jpg" : fileFormat.toLowerCase()));
     } catch (reason) {
-      if (!controller.signal.aborted && isWorkspaceError(reason)) {
+      if (signal.aborted) return;
+      setResult(null);
+      if (isWorkspaceError(reason)) {
         onAuthError(reason);
         return;
       }
-      if (!controller.signal.aborted) setError(reason instanceof ApiError
+      setError(reason instanceof ApiError
         ? [reason.code, reason.message, reason.recoveryHint].filter(Boolean).join(" · ")
         : "Export unavailable. Retry preview.");
     } finally {
-      if (!controller.signal.aborted) setBusy(false);
+      if (!signal.aborted) setBusy(false);
     }
+  }
+
+  function preview(event: FormEvent) {
+    event.preventDefault();
+    void prepare();
   }
 
   return <dialog className="brief-dialog" aria-labelledby="brief-title" ref={dialog} onCancel={close}>
@@ -126,15 +149,20 @@ export function ExportModal({ state, view, close, onAuthError }: {
     {result && (result.context_hash !== state.context_ref.context_hash
       ? <p role="alert">Workspace changed. Refresh the workspace and preview again.</p>
       : <section className="brief-preview" aria-label="Server preview">
-        {result.format === "MARKDOWN" ? <>
-          <Button variant="secondary" onClick={() => download(result)}>Download Markdown</Button>
-          <pre>{result.content}</pre>
-        </> : <>
-          <Button variant="secondary" disabled={!printReady}
-            onClick={() => frame.current?.contentWindow?.print()}>Print / Save as PDF</Button>
+        <div className="kr-actions">
+          {result.format === "MARKDOWN" ?
+            <Button variant="secondary" disabled={busy} onClick={() => download(
+              new Blob([result.content], { type: "text/markdown;charset=utf-8" }), result.export_id + ".md",
+            )}>Download Markdown</Button> :
+            <Button variant="secondary" disabled={busy || !printReady}
+              onClick={() => frame.current?.contentWindow?.print()}>Print / Save as PDF</Button>}
+          {(["PNG", "JPEG", "DOC"] as const).map(type =>
+            <Button key={type} variant="secondary" disabled={busy}
+              onClick={() => void prepare(type)}>Download {type}</Button>)}
+        </div>
+        {result.format === "MARKDOWN" ? <pre>{result.content}</pre> :
           <iframe title="Print preview" ref={frame} sandbox="allow-same-origin allow-modals"
-            srcDoc={result.content} onLoad={() => setPrintReady(true)} />
-        </>}
+            srcDoc={result.content} onLoad={() => setPrintReady(true)} />}
       </section>)}
   </dialog>;
 }

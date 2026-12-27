@@ -54,6 +54,7 @@
 
 .kr-plan-grid .planning-panel { gap: 10px; padding: 14px; }
 .kr-plan-grid .plan-fields { gap: 8px 12px; margin: 0 0 12px; }
+.plan-fields > .kr-presets { grid-column: 1 / -1; font-size: 13px; }
 .plan-fields > button { grid-column: 1 / -1; justify-self: start; }
 .kr-plan-grid .planning-field { font-size: 13px; }
 .kr-plan-grid .planning-field :is(input, select) { min-height: 38px; padding: 6px 8px; }

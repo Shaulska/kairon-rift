@@ -228,8 +228,8 @@ export function DraftRangePanel({
                           <span className="dr-rank">#{cand.rank}</span>
                           <span className="dr-cand-copy">
                             <ChampionChip size="sm" name={name(cand.champion_id)}
-                              imagePath={currentData.synthetic ? null : cand.riot_catalog_image_url ?? images[cand.champion_id]}
-                              sublabel={currentData.synthetic && cand.champion_id} highlighted={isSelected} />
+                              imagePath={state.synthetic ? null : cand.riot_catalog_image_url ?? images[cand.champion_id]}
+                              sublabel={cand.champion_id !== name(cand.champion_id) ? cand.champion_id : undefined} highlighted={isSelected} />
                             <span className="dr-bar-track" aria-hidden="true">
                               <span
                                 className="dr-bar-fill"
@@ -309,7 +309,8 @@ export function DraftRangePanel({
                         {team.picks.map((pick) => (
                           <li key={pick.champion_id} className="dr-flex-pick">
                             <ChampionChip name={name(pick.champion_id)} size="sm"
-                              imagePath={images[pick.champion_id]} sublabel={currentData.synthetic && pick.champion_id} />
+                              imagePath={state.synthetic ? null : images[pick.champion_id]}
+                              sublabel={pick.champion_id !== name(pick.champion_id) ? pick.champion_id : undefined} />
                             <span className="dr-flex-pick-detail">
                               {flexPickSummary(pick)}
                             </span>
@@ -329,12 +330,16 @@ export function DraftRangePanel({
               data-testid="dr-m01-abstention"
             >
               <p className="dr-m01-title">
-                Map Win Forecast: Unavailable ({currentData.m01_map_win.serving_admission})
+                Map win probability is withheld until offline validation passes.
               </p>
               <p className="dr-m01-detail">
-                Status: {currentData.m01_map_win.status} · Reason:{" "}
-                {currentData.m01_map_win.reason_code} · Estimate: null
+                {currentData.m01_map_win.serving_admission} · Estimate: null
               </p>
+              <details className="dw-details">
+                <summary>Forecast status</summary>
+                Map Win Forecast: Unavailable ({currentData.m01_map_win.serving_admission}) ·{" "}
+                {currentData.m01_map_win.status} · {currentData.m01_map_win.reason_code}
+              </details>
             </div>
           </div>
         </div>

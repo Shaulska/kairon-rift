@@ -784,7 +784,9 @@ export function Welcome({
           </div>
           <div className="kr-scorecard">
             <div className="kr-overline">Game 2 · FlyQuest first pick</div>
-            <div className="kr-scoreline">C9 <strong>0 <span>–</span> 1</strong> FLY</div>
+            <div className="kr-scoreline">
+              <b>C9</b> <strong><span>0</span> <span className="kr-score-dash">–</span> <span>1</span></strong> <b>FLY</b>
+            </div>
             <div>10 picks out <span> / </span> 10 bans back in</div>
             <div className="kr-pair">{["Rumble", "Jayce"].map(name =>
               <div key={name}><ChampionPortrait name={name} imagePath={portraits[name]} fallbackLabel="Portrait unavailable" compact />{name}</div>)}

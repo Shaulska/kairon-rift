@@ -364,6 +364,12 @@
 }
 
 .kr-bar-right { gap: 12px; }
+.kr-profile .kr-bar-pill { white-space: nowrap; gap: 4px; }
+.kr-account-short { display: none; }
+@media (max-width: 1360px) {
+  .kr-account-name { display: none; }
+  .kr-account-short { display: inline; }
+}
 .kr-bar-right:has(.kr-density-toggle) { gap: 10px; }
 .kr-global-bar .kr-search-trigger {
   --search-size: 34px;

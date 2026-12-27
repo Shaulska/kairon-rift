@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { CatalogView, DualBriefExportResponse } from "../../contracts/generated/http";
+import type { CatalogView, DualBriefExportResponse, WorkspaceExportResponse } from "../../contracts/generated/http";
 import { championMonogram, localPortraitPath } from "./Champion";
 import { BRAND_PATH, riotNotice } from "./Design";
 
@@ -7,13 +7,22 @@ export type DownloadFormat = "PNG" | "JPEG" | "DOC";
 type Row = { label: string; value: string; picks?: string[]; cues?: [string, string][] };
 type Section = { heading: string; rows: Row[] };
 
-// Only the two Markdown templates in brief_service.py are interpreted.
-// Unrecognized lines stay literal. Neither renderer accepts workspace data.
-function parseBrief(brief: DualBriefExportResponse) {
-  if (brief.format !== "md") throw new Error("Expected an approved Markdown brief");
+type ApprovedBrief = DualBriefExportResponse | WorkspaceExportResponse;
+
+// Reverse export_service._markdown's single escaping pass as plain text.
+// Word output escapes this again at the HTML boundary.
+function workspaceText(value: string) {
+  return value.replace(/\\([\\`*\[\]~|])/g, "$1").replaceAll("&lt;", "<").replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"').replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
+}
+
+// Interpret only approved server Markdown. Unknown rows stay literal.
+function parseBrief(brief: ApprovedBrief) {
+  if (brief.format !== "md" && brief.format !== "MARKDOWN") throw new Error("Expected an approved Markdown brief");
   const lines = brief.content.trim().split(/\r?\n/);
   const title = lines.shift()?.replace(/^# /, "") ?? "";
-  const audience = (brief.audience === "player" ? "PLAYER-SAFE BRIEF" : "INTERNAL STAFF BRIEF") +
+  const audience = !("audience" in brief) ? "TEAM · WORKSPACE BRIEF" :
+    (brief.audience === "player" ? "PLAYER-SAFE BRIEF" : "INTERNAL STAFF BRIEF") +
     " · v" + brief.brief_version;
   const meta: Row[] = [];
   let rows = meta;
@@ -30,6 +39,11 @@ function parseBrief(brief: DualBriefExportResponse) {
       heading = line.slice(3);
       rows = [];
       sections.push({ heading, rows });
+      continue;
+    }
+    if (brief.format === "MARKDOWN") {
+      const field = /^- \*\*(.*?)\*\* · (.*)$/.exec(line);
+      rows.push(field ? { label: workspaceText(field[1]), value: workspaceText(field[2]) } : { label: "", value: line });
       continue;
     }
     const task = heading.startsWith("Role Tasks") &&
@@ -49,6 +63,13 @@ function parseBrief(brief: DualBriefExportResponse) {
     const isTeam = heading === "Locked Draft Picks" ? !!label && label !== "Confirmed Roles"
       : heading === "Locked Draft" && label.endsWith(" Picks");
     rows.push({ label, value, picks: isTeam && value !== "None" ? value.split(", ") : undefined });
+  }
+  // Lead with the map and its decision. Keep the cutoff visible and retain every provenance row.
+  if (brief.format === "MARKDOWN" && sections[0]?.heading === "Provenance") {
+    const provenance = sections.shift()!;
+    const first = ["scope", "perspective_kind", "as_of_cutoff", "plan_status"];
+    meta.push(...provenance.rows.filter(row => first.includes(row.label)));
+    sections.push({ ...provenance, rows: provenance.rows.filter(row => !first.includes(row.label)) });
   }
   return { title, audience, sections, meta, footer, hash: brief.context_hash.slice(0, 19) };
 }
@@ -82,7 +103,7 @@ th { width: 30%; background: #f4f3ee; } p { font-size: 9pt; color: #465a73; over
 <b>KAIRON RIFT &nbsp; / &nbsp; ${escapeHtml(brief.audience)}</b>
 <h1>${escapeHtml(brief.title)}</h1>${table(brief.meta)}
 ${brief.sections.map(s => "<h2>" + escapeHtml(s.heading) + "</h2>" + table(s.rows)).join("")}
-<p>${escapeHtml(brief.footer)} · ${escapeHtml(brief.hash)}</p><p>${escapeHtml(riotNotice)}</p>
+<p>${escapeHtml([brief.footer, brief.hash].filter(Boolean).join(" · "))}</p><p>${escapeHtml(riotNotice)}</p>
 </body></html>`;
   // A leading BOM prevents the macOS importer from recognizing Word HTML.
   return new Blob([html], { type: "application/msword;charset=utf-8" });
@@ -251,7 +272,7 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>) {
     y += 28;
     const timestamp = issued?.value.split(" at ").at(-1);
     if (timestamp) paragraph("Issued " + timestamp, "500 19px " + mono, muted, 28);
-    paragraph(brief.footer + (brief.footer.includes(brief.hash) ? "" : " · " + brief.hash), "500 19px " + mono, muted, 28);
+    paragraph(brief.footer.includes(brief.hash) ? brief.footer : [brief.footer, brief.hash].filter(Boolean).join(" · "), "500 19px " + mono, muted, 28);
     y += 14;
     paragraph(riotNotice, "500 17px " + ui, muted, 25);
     return y + 40;
@@ -267,7 +288,7 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>) {
   return canvas;
 }
 
-export async function createBriefFile(brief: DualBriefExportResponse, format: DownloadFormat,
+export async function createBriefFile(brief: ApprovedBrief, format: DownloadFormat,
   catalog: CatalogView | null, signal: AbortSignal): Promise<Blob> {
   const parsed = parseBrief(brief);
   if (format === "DOC") return wordDocument(parsed);

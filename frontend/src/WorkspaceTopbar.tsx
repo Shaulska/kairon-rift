@@ -153,6 +153,10 @@ export function WorkspaceTopbar({
     copyTimerRef.current = window.setTimeout(() => setCopyFeedback(null), 2600);
   }
 
+  const displayName = auth?.principal?.display_name ?? "";
+  const [firstName, secondName] = displayName.trim().split(/\s+/);
+  const compactName = secondName && firstName.length <= 7 ? firstName + " " + Array.from(secondName)[0] + "."
+    : firstName.length <= 10 ? firstName : "Account";
   const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
   const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 600px)").matches);
   useEffect(() => {
@@ -338,9 +342,11 @@ export function WorkspaceTopbar({
                 event.currentTarget.querySelector("summary")?.focus();
               }
             }}>
-              <summary className="kr-bar-pill" data-testid="staff-identity">
-                {auth.principal.display_name} ▾
-                <span className="sr-only">{auth.principal.role ?? "ADMIN"} · {auth.principal.team_id ?? "Personal only"}</span>
+              <summary className="kr-bar-pill" data-testid="staff-identity" title={displayName}>
+                <span aria-hidden="true" className="kr-account-name">{displayName.length <= 22 ? displayName : compactName}</span>
+                <span aria-hidden="true" className="kr-account-short">{compactName}</span>
+                <span aria-hidden="true">▾</span>
+                <span className="sr-only">{displayName} · {auth.principal.role ?? "ADMIN"} · {auth.principal.team_id ?? "Personal only"}</span>
               </summary>
               <div className="kr-profile-menu">
             <span className="staff-pill">

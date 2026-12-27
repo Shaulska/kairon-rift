@@ -356,7 +356,11 @@ export function WorkspaceViews({
             onUndo={() => void command("Correcting the last turn",
               `/v1/drafts/${encodeURIComponent(state.draft.draft_id)}/undo`,
               { expected_draft_version: state.draft.draft_version })}
+            onResetDraft={() => void command("Resetting map draft",
+              `/v1/drafts/${encodeURIComponent(state.draft.draft_id)}/reset`,
+              { expected_draft_version: state.draft.draft_version })}
             onScout={() => setView("scouting")}
+            onPlaybook={() => setView("playbook")}
             onFill={completeDraft}
             onAssess={openAssessment}
             onPick={(championId) => {

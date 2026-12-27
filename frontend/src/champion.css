@@ -126,6 +126,12 @@
   margin-top: 2px;
   font: 600 13px/1.3 var(--ro-font-analysis);
 }
+.champ-card-meta {
+  color: var(--ink-secondary);
+  font: 600 11px/1.4 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .champ-card-detail {
   font-size: 11px;
   color: var(--ro-text-muted);

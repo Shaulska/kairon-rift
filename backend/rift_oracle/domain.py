@@ -893,6 +893,20 @@ def undo_draft_action(state: dict, target: str, body: dict, *, actor_id: str = A
     bump(state)
 
 
+def reset_draft_actions(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
+    """Clear all turns on the current map. The decision ledger retains the original snapshot."""
+    draft = state["draft"]
+    require_resource(draft["draft_id"], target)
+    if body["expected_draft_version"] != draft["draft_version"]:
+        raise DomainError("VERSION_CONFLICT", "The draft version changed.", 409)
+    if (state.get("origin") != "MANUAL" or state["stage"] != "DRAFT"
+            or draft["locked"] or not draft["actions"]):
+        raise DomainError("ILLEGAL_ACTION", "Only an unlocked manual draft with turns can be reset.", 400)
+    draft["actions"].clear()
+    draft["draft_version"] += 1
+    bump(state)
+
+
 def lock_draft(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     draft = state["draft"]
     require_resource(draft["draft_id"], target)
@@ -1486,6 +1500,7 @@ TRANSITIONS = {
     "workspace.review_adapt": review_adapt,
     "draft.action": draft_action,
     "draft.undo": undo_draft_action,
+    "draft.reset": reset_draft_actions,
     "draft.lock": lock_draft,
     "plan.activate": activate_plan,
     "replay.command": replay_command,

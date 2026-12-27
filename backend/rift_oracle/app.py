@@ -1232,6 +1232,11 @@ def create_app(
         principal = authenticator.require_principal(request)
         return store.mutate("draft.undo", draft_id, body.model_dump(mode="json"), principal=principal)
 
+    @app.post("/v1/drafts/{draft_id}/reset", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
+    def reset_draft_actions(draft_id: str, body: DraftLockRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        return store.mutate("draft.reset", draft_id, body.model_dump(mode="json"), principal=principal)
+
     @app.post("/v1/drafts/{draft_id}/lock", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
     def lock_draft(draft_id: str, body: DraftLockRequest, request: Request):
         principal = authenticator.require_principal(request)
