@@ -99,9 +99,9 @@ class DraftForgeEvaluateRequest(Contract):
     opponent_frame: OpponentFrame | None = None
     pool_workspace_id: Identifier | None = None
     search: str = Field(default="", max_length=160)
-    sort_by: Literal["PRESENCE", "BLIND_PICK", "SYNERGY", "STRUCTURAL_FIT", "COACH_COMFORT"] = "PRESENCE"
+    sort_by: Literal["PRESENCE", "WIN_RATE", "BLIND_PICK", "SYNERGY", "STRUCTURAL_FIT", "COACH_COMFORT"] = "PRESENCE"
     override_scope: Literal["ALL", "PERSONAL", "TEAM", "NONE"] = "ALL"
-    limit: int = Field(default=40, ge=1, le=100)
+    limit: int = Field(default=40, ge=1, le=200)
 
     @model_validator(mode="after")
     def consistent(self):

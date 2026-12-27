@@ -330,6 +330,10 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
         blind = candidate["blind_rate"]
         fit = candidate["structural_fit"]
         synergy, matchup = mean_rate("synergies"), mean_rate("matchups")
+        if body.sort_by == "WIN_RATE":
+            rate = candidate["shrunk_win_rate"]
+            measured = rate if candidate["games"] and rate is not None else -1.0
+            return measured, candidate["games"], presence, synergy, matchup, fit
         primary = {"PRESENCE":presence, "BLIND_PICK":blind if blind is not None else -1,
                    "SYNERGY":synergy, "STRUCTURAL_FIT":fit, "COACH_COMFORT":priority}
         return primary[body.sort_by], synergy, matchup, fit, presence, candidate["games"]

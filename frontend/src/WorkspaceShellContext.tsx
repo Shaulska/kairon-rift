@@ -40,7 +40,7 @@ export interface ForgeHandoffSlot {
 export interface ForgeHandoffPayload {
   nonce: number;
   sourceLabel: string;
-  source?: "clash";
+  source?: "clash" | "playbook";
   league?: string;
   fromPatch?: string;
   toPatch?: string;

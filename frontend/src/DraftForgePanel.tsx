@@ -43,9 +43,10 @@ const PINS_STORAGE_KEY = "kairon-rift.forge-pins.v1";
 const railRoles: RailRole[] = ["ALL", ...roles];
 const leagues: LeagueCohort[] = ["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"];
 const sortLabels: Record<SortBy, string> = {
-  PRESENCE: "Presence", BLIND_PICK: "Blind Pick", SYNERGY: "Synergy",
+  PRESENCE: "Presence", WIN_RATE: "Win rate", BLIND_PICK: "Blind Pick", SYNERGY: "Synergy",
   STRUCTURAL_FIT: "Structural Fit", COACH_COMFORT: "Roster Comfort",
 };
+const shortSortLabels = { ...sortLabels, BLIND_PICK: "Blind", STRUCTURAL_FIT: "Fit", COACH_COMFORT: "Comfort" };
 const tiers = ["SIGNATURE", "COMFORT", "PRACTICING", "AVOID"] as const;
 const pct = (n: number | null) => (n == null ? "—" : (100 * n).toFixed(1) + "%");
 const numeric = (n: number | null) => (n == null ? "—" : n.toFixed(2));
@@ -69,27 +70,25 @@ function pctSplit(value: number | null) {
   return value == null ? "—" : +value.toFixed(1) + "%";
 }
 
-function Evidence({ row }: { row: ForgeCandidate | ForgePair }) {
+function EvidenceDetails({ row }: { row: ForgeCandidate | ForgePair }) {
+  return <>
+    {row.wilson_95 && <div>95% range · {row.wilson_95.map(pct).join("–")}</div>}
+    <div>{row.lane_delta_15m_avg !== null && row.lane_delta_15m_n > 0
+      ? <>Gold gap at 15 min · {row.lane_delta_15m_avg}g across {gameCount(row.lane_delta_15m_n)}</>
+      : "Gold at 15 min unavailable"}</div>
+  </>;
+}
+
+function Evidence({ row }: { row: ForgePair }) {
   return (
     <div className="forge-evidence">
       <b>
         {winRecord(row.wins, row.games)}
       </b>{" "}
       ·{" "}
-      {row.wilson_95 ? (
-        <>
-          Smoothed win rate <WinRate value={row.shrunk_win_rate} />
-          <div>95% range · {row.wilson_95.map(pct).join("–")}</div>
-        </>
-      ) : (
-        "No measured rate"
-      )}
+      {row.wilson_95 ? <>Smoothed win rate <WinRate value={row.shrunk_win_rate} /></> : "No measured rate"}
       {row.sparse_support && <span className="forge-warning">Low sample</span>}
-      <div>
-        {row.lane_delta_15m_avg !== null && row.lane_delta_15m_n > 0
-          ? <>Gold gap at 15 min · {row.lane_delta_15m_avg}g across {gameCount(row.lane_delta_15m_n)}</>
-          : "Gold at 15 min unavailable"}
-      </div>
+      <EvidenceDetails row={row} />
     </div>
   );
 }
@@ -455,12 +454,13 @@ export function DraftForgePanel(props: Props) {
   const [branch, setBranch] = useState<Branch>("A");
   const [savedTrees, setTrees] = useState<{ A: BlueprintSlot[]; B?: BlueprintSlot[] }>({ A: [] });
   const [target, setTarget] = useState<Role>("TOP");
-  const [railRole, setRailRole] = useState<RailRole>("ALL");
+  const [railRole, setRailRole] = useState<RailRole>("TOP");
+  const [showOffMeta, setShowOffMeta] = useState(false);
+  const sorts = (Object.keys(sortLabels) as SortBy[]).filter(id => !guest || id !== "COACH_COMFORT");
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("opponent");
   const pinsKey = guest ? PINS_STORAGE_KEY + ".guest" : PINS_STORAGE_KEY;
   const [pins, setPins] = useState<string[]>(() => readInitialPins(pinsKey));
   const [handoffBanner, setHandoffBanner] = useState<string>("");
-  const [clashSource, setClashSource] = useState(false);
 
   const [mode, setMode] = useState<NonNullable<OpponentFrame["mode"]>>(state && !state.synthetic ? "WORKSPACE_SCOUTING" : "NONE");
   const [scoutingTeamId, setScoutingTeamId] = useState<string | null>(null);
@@ -556,14 +556,13 @@ export function DraftForgePanel(props: Props) {
     opponent_frame: frame,
     unavailable_champions: unavailable,
   };
-  const match = catalog.find((c) => c.name.toLowerCase() === search.trim().toLowerCase());
   const query: Query = {
     ...context,
     ally_slots: slots as Query["ally_slots"],
     next_role: next,
     sort_by: sort,
-    search: match?.id ?? search,
-    limit: 100,
+    // Filter the current ranking locally so partial display names and IDs work without a request per key.
+    limit: 200,
   };
   const key = JSON.stringify([query, refresh, state?.context_ref]);
   const comparisonKey = JSON.stringify([context, trees[other], state?.context_ref]);
@@ -596,7 +595,7 @@ export function DraftForgePanel(props: Props) {
     } else setError(reason instanceof Error ? reason.message : "Could not verify this change.");
   }
 
-  // Consume incoming Matchups 1v1/2v2 -> Draft Forge handoff payload cleanly.
+  // Accept each preparation handoff once. Preserve map restrictions on both sides.
   useEffect(() => {
     if (!forgeHandoff || forgeHandoff === lastHandoff.current) return;
     lastHandoff.current = forgeHandoff;
@@ -615,13 +614,12 @@ export function DraftForgePanel(props: Props) {
     const imported = incomingAllies.filter(valid);
     const opponents = incomingEnemies.filter(valid);
     const usedIds = new Set([...imported, ...opponents].map(s => s.champion_id));
-    // Preserve other prepared roles, including an existing legal replacement for a rejected slot.
-    const merged = [...imported, ...slots.filter(s => !usedIds.has(s.champion_id) &&
+    // A saved blueprint opens as authored. Matchups may supplement an existing rehearsal.
+    const merged = forgeHandoff.source === "playbook" ? imported : [...imported, ...slots.filter(s => !usedIds.has(s.champion_id) &&
       !imported.some(i => i.role === s.role))];
     setTrees({ ...trees, [branch]: merged });
-    setMode("MANUAL_DRAFT");
+    setMode(forgeHandoff.source === "playbook" && !opponents.length ? "NONE" : "MANUAL_DRAFT");
     setEnemy(opponents);
-    setRailRole("ALL");
     setSearch("");
     if (forgeHandoff.league && leagues.includes(forgeHandoff.league as LeagueCohort)) {
       setLeague(forgeHandoff.league as LeagueCohort);
@@ -633,9 +631,10 @@ export function DraftForgePanel(props: Props) {
       });
     }
     const nextOpen = incomingAllies.find(s => !valid(s) && !merged.some(m => m.role === s.role))?.role ?? roles.find((r) => !merged.some((s) => s.role === r));
-    if (nextOpen) setTarget(nextOpen);
-    setClashSource(forgeHandoff.source === "clash");
-    setHandoffBanner(forgeHandoff.sourceLabel);
+    selectRole(nextOpen ?? "TOP");
+    const prefix = forgeHandoff.source === "playbook" ? "" :
+      forgeHandoff.source === "clash" ? "Clash & 5-Stack · " : "Matchups reference · ";
+    setHandoffBanner(prefix + forgeHandoff.sourceLabel);
     setDrawerTab("opponent");
     clearForgeHandoff();
   }, [branch, clearForgeHandoff, forgeHandoff]);
@@ -762,10 +761,21 @@ export function DraftForgePanel(props: Props) {
     });
   }
 
+  function selectRole(role: Role) {
+    setTarget(role);
+    setRailRole(role);
+    setShowOffMeta(false);
+  }
+
   function change(picks: BlueprintSlot[]) {
     setTrees({ ...trees, [branch]: picks });
     setSearch("");
-    if (picks.length > slots.length && picks.length < 5) searchBox.current?.focus({ preventScroll: true });
+    const nextOpen = roles.find(role => !picks.some(s => s.role === role));
+    if (nextOpen) {
+      if (railRole === "ALL") setTarget(nextOpen);
+      else selectRole(nextOpen);
+      if (picks.length > slots.length) searchBox.current?.focus({ preventScroll: true });
+    }
   }
 
   function swapRole(fromRole: Role, toRole: Role) {
@@ -776,13 +786,14 @@ export function DraftForgePanel(props: Props) {
       return s;
     });
     setTrees({ ...trees, [branch]: nextSlots });
+    if (toRole === next) selectRole(fromRole);
   }
 
   function resetAll() {
     setBranch("A");
     setComparison(undefined);
     setTrees({ A: [] });
-    setTarget("TOP");
+    selectRole("TOP");
     setMode(state && !state.synthetic ? "WORKSPACE_SCOUTING" : "NONE");
     setScoutingTeamId(null);
     setEnemy([]);
@@ -800,6 +811,8 @@ export function DraftForgePanel(props: Props) {
     });
     if (!trees[other]) setTrees({ ...trees, [other]: slots });
     setBranch(other);
+    const firstOpen = roles.find(role => !(trees[other] ?? slots).some(s => s.role === role));
+    if (firstOpen) selectRole(firstOpen);
     setSearch("");
   }
 
@@ -843,30 +856,36 @@ export function DraftForgePanel(props: Props) {
   };
 
   const railPinned = pins.filter((id) => (universe.length === 0 || universe.includes(id)) && matchesSearch(id));
-  const railUniverse = universe.filter((id) => !pins.includes(id) && matchesSearch(id));
+  const railUniverse = railRole === "ALL" ? universe.filter(id => !pins.includes(id) && matchesSearch(id))
+    .sort((a, b) => championMeta(a).name.localeCompare(championMeta(b).name, "en")) : [];
+  const candidates = (result?.candidates ?? []).filter(c => matchesSearch(c.champion_id));
+  const groupByActivity = !searchNeedle && !!result?.total_matches;
+  const ranked = candidates.filter(c => !pins.includes(c.champion_id));
+  const leaders = groupByActivity ? ranked.filter(c => c.games || c.bans) : ranked;
+  const offMeta = groupByActivity ? ranked.filter(c => !c.games && !c.bans) : [];
+  const occupied = railRole !== "ALL" && next && slots.find(s => s.role === railRole);
+
   const range = result?.workspace_range;
   const isDay1 = Boolean(result && result.total_matches === 0);
   const startPatch = patch.from || result?.horizon.effective_from_patch || regimes?.active_regime?.reset_patch || (result ? "All" : "Default");
 
-  function renderRailItem(id: string, isPinned: boolean) {
+  function renderRailItem(id: string, isPinned: boolean, c?: ForgeCandidate) {
     const { art, name } = championMeta(id);
     const override = overrideByChampion.get(id);
     const isExcluded = !eligible(id) || unavailableSet.has(id);
     const isLocked = lockedIds.has(id);
     const isEnemy = enemyIds.has(id);
     const canSlot = Boolean(result && universe.includes(id) && next && !isExcluded && !isLocked && !isEnemy);
-    return (
-      <div
-        key={(isPinned ? "pin-" : "pool-") + id}
-        className={`forge-rail-item ${isExcluded ? "is-dimmed" : ""} ${isLocked ? "is-locked" : ""}`}
-      >
+    const action = isPinned ? "Slot pinned " + id : c && next ? "Add to " + words(next) + " · " + id : "Slot " + id;
+    const controls = (
+      <div className="forge-item-head">
         <div className="forge-rail-id">
           <ChampionPortrait name={name} imagePath={art?.image_url} compact fallbackLabel="No local portrait" />
           <div className="forge-rail-text">
-            <strong>{name}</strong>
+            <strong title={name === id ? name : name + " · " + id}>{name}</strong>
             <div className="forge-rail-tags">
-              {override && <span className="forge-tier-pill">{override.comfort_tier}</span>}
-              {isExcluded && <span className="forge-dim-pill">Excluded</span>}
+              {!c && override && <span className="forge-tier-pill">{override.comfort_tier}</span>}
+              {isExcluded && <span className="forge-dim-pill" title={isEnemy ? "Manual opponent" : explain(id)}>{isEnemy ? "Opponent" : "Excluded"}</span>}
               {isLocked && <span className="forge-dim-pill">In tree</span>}
             </div>
           </div>
@@ -885,14 +904,47 @@ export function DraftForgePanel(props: Props) {
           <button
             type="button"
             className="forge-slot-btn"
-            aria-label={isPinned ? `Slot pinned ${id}` : `Slot ${id}`}
+            aria-label={action}
             disabled={!canSlot}
             onClick={() => canSlot && next && change([...slots, { role: next, champion_id: id }])}
           >
-            + Slot
+            {c ? "+ Add" : "+ Slot"}
           </button>
         </div>
       </div>
+    );
+    if (!c) return (
+      <div key={id} className={`forge-rail-item ${isExcluded ? "is-dimmed" : ""} ${isLocked ? "is-locked" : ""}`}>
+        {controls}
+      </div>
+    );
+    return (
+      <article key={id} className="forge-rail-item forge-candidate-card">
+        {controls}
+        <div className="forge-evidence">
+          {c.wilson_95 ? <>
+            <span><span className="forge-rate-label">Smoothed win rate </span><WinRate value={c.shrunk_win_rate} /></span>
+            <span>{winRecord(c.wins, c.games)}</span>
+          </> : <>
+            <span>No measured rate</span>
+            {c.bans > 0 && <span>{c.bans} {c.bans === 1 ? "ban" : "bans"}</span>}
+          </>}
+          <span title="Role picks plus bans across the cohort">Pres {pct(c.presence_rate)}</span>
+        </div>
+        <Attribution note={c.coach_override} />
+        <details className="forge-card-details">
+          <summary>
+            Fit &amp; pairs · {c.structural_fit < 0 ? "Unknown" : c.structural_fit + " gaps closed"}
+            {c.sparse_support && <span className="forge-warning">Low sample</span>}
+          </summary>
+          <p>{c.structural_profile?.tags.join(" · ") || "No profile"} · Blind {pct(c.blind_rate)}</p>
+          <p>{gameCount(c.games)} in role · {c.bans} {c.bans === 1 ? "ban" : "bans"} across all roles</p>
+          <EvidenceDetails row={c} />
+          <p>{c.objective_score_basis}</p>
+          <PairList rows={c.synergies} />
+          <PairList rows={c.matchups} vs />
+        </details>
+      </article>
     );
   }
 
@@ -934,9 +986,7 @@ export function DraftForgePanel(props: Props) {
 
       {handoffBanner && !blocked.length && (
         <div className="forge-handoff-banner" role="status" data-testid="forge-handoff-banner">
-          <span>
-            <strong>{clashSource ? "Clash & 5-Stack" : "Matchups reference"}</strong> · {handoffBanner}
-          </span>
+          <strong>{handoffBanner}</strong>
           <Button variant="ghost" onClick={() => setHandoffBanner("")}>
             Dismiss
           </Button>
@@ -953,25 +1003,14 @@ export function DraftForgePanel(props: Props) {
       )}
 
       <fieldset className="forge-grid" disabled={disabled || writing}>
-        {/* COLUMN 1: Champion Rail (280px, Z0/Z1 flat surface) */}
         <section className="panel forge-rail" aria-label="Champion rail">
           <div className="forge-rail-head">
-            <h2>Champion universe</h2>
-            <span className="forge-mono-count">{universe.length}</span>
+            <h2>{railRole === "ALL" ? "Champion universe" : !next ? "Ally picks" :
+              (isDay1 || occupied ? "Champions" : "Pro meta") + " · " + lanes[railRole].name}</h2>
+            {railRole === "ALL" && <span className="forge-mono-count">{universe.length}</span>}
           </div>
-
-          <label>
-            Find champion
-            <input
-              ref={searchBox}
-              disabled={!next}
-              type="search"
-              maxLength={160}
-              placeholder="Filter champion…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
+          <input ref={searchBox} disabled={!next && railRole !== "ALL"} type="search" maxLength={160}
+            aria-label="Find champion" placeholder="Find champion" value={search} onChange={e => setSearch(e.target.value)} />
 
           <div className="forge-role-chips" role="group" aria-label="Role filter">
             {railRoles.map((item) => {
@@ -985,10 +1024,8 @@ export function DraftForgePanel(props: Props) {
                   title={item === "ALL" ? "All roles" : lanes[item].name}
                   aria-pressed={active}
                   onClick={() => {
-                    setRailRole(item);
-                    if (item !== "ALL" && open.includes(item)) {
-                      setTarget(item);
-                    }
+                    if (item === "ALL" || !open.includes(item)) setRailRole(item);
+                    else selectRole(item);
                   }}
                 >
                   {item === "ALL" ? "All" : <RoleMark lane={item} />}
@@ -997,6 +1034,16 @@ export function DraftForgePanel(props: Props) {
             })}
           </div>
 
+          {next && railRole !== "ALL" && !occupied && (
+            <div className="forge-sorts" role="group" aria-label="Sort candidates">
+              {sorts.map(id => (
+                <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)}
+                  title={id === "WIN_RATE" ? "Smoothed pro stage win rate · Non-predictive" : sortLabels[id]}>
+                  {shortSortLabels[id]}
+                </button>
+              ))}
+            </div>
+          )}
           <details className="forge-filters">
             <summary>
               Filters
@@ -1015,7 +1062,7 @@ export function DraftForgePanel(props: Props) {
                 </label>
                 <label>
                   Target role
-                  <select disabled={!next} value={next ?? ""} onChange={(e) => setTarget(e.target.value as Role)}>
+                  <select disabled={!next} value={next ?? ""} onChange={(e) => selectRole(e.target.value as Role)}>
                     {!next && <option value="">Full</option>}
                     {open.map((r) => (
                       <option key={r}>{r}</option>
@@ -1027,7 +1074,7 @@ export function DraftForgePanel(props: Props) {
               <label>
                 Sort by
                 <select value={sort} onChange={(e) => setSort(e.target.value as SortBy)}>
-                  {Object.entries(sortLabels).filter(([id]) => !guest || id !== "COACH_COMFORT").map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  {sorts.map(id => <option key={id} value={id}>{sortLabels[id]}</option>)}
                 </select>
               </label>
 
@@ -1084,31 +1131,45 @@ export function DraftForgePanel(props: Props) {
             {result && <p>Excluded IDs · {result.unavailable_champions.join(", ") || "None"}</p>}
           </details>
 
-          {railPinned.length > 0 && (
-            <div className="forge-pinned-section" aria-label="Pinned champions">
-              <div className="forge-rail-subhead">
-                <span>Pinned</span>
-                <span className="forge-mono-count">{railPinned.length}</span>
-              </div>
-              <div className="forge-rail-items">{railPinned.map((id) => renderRailItem(id, true))}</div>
-            </div>
-          )}
-
-          <div className="forge-pool-section" aria-label="Champion pool">
-            {(railPinned.length > 0 || searchNeedle) && (
-              <div className="forge-rail-subhead">
-                <span>Pool</span>
-                <span className="forge-mono-count">{railUniverse.length}</span>
+          {!next && <div className="forge-complete">
+            <strong>Composition complete · 5 / 5</strong>
+            <p>Remove or swap any slot in the tree to explore alternatives.</p>
+            {result && <details>
+              <summary>All ten ally pairs</summary>
+              <PairList rows={result.synergies} />
+            </details>}
+          </div>}
+          {occupied ? <p>{lanes[occupied.role].name} already has {championMeta(occupied.champion_id).name}.
+            Remove that pick in the tree or select an open role.</p> :
+            (next || railRole === "ALL") && result && (
+              <div className="forge-pool-section" aria-label="Champion pool" key={railRole}>
+                {railRole !== "ALL" && <p className="forge-caption">
+                  {result.synthetic && "Fictional · "}Pro Stage Reference · Non-predictive
+                  {!isDay1 && <> · Smoothed win rate · {lanes[railRole].name} picks + all bans</>}
+                </p>}
+                <div className="forge-list" aria-label="Ranked candidate list">
+                  {!!railPinned.length && <div className="forge-pinned-section" aria-label="Pinned champions">
+                    <div className="forge-rail-subhead">Pinned · {railPinned.length}</div>
+                    {railPinned.map(id => renderRailItem(id, true, railRole === "ALL" ? undefined :
+                      candidates.find(c => c.champion_id === id)))}
+                  </div>}
+                  {railRole === "ALL" ? <>
+                    {railUniverse.map(id => renderRailItem(id, false))}
+                    {!railUniverse.length && !railPinned.length && <p>No matching champions.</p>}
+                  </> : <>
+                    {leaders.map(c => renderRailItem(c.champion_id, false, c))}
+                    {!!offMeta.length && <button type="button" className="button button-secondary"
+                      aria-expanded={showOffMeta} onClick={() => setShowOffMeta(!showOffMeta)}>
+                      {showOffMeta ? "Hide off-meta" : `Show ${offMeta.length} off-meta champions`}
+                    </button>}
+                    {showOffMeta && offMeta.map(c => renderRailItem(c.champion_id, false, c))}
+                    {!candidates.length && <p>No matches. Clear search or check exclusions.</p>}
+                  </>}
+                </div>
               </div>
             )}
-            <div className="forge-rail-items">
-              {railUniverse.slice(0, 80).map((id) => renderRailItem(id, false))}
-              {railUniverse.length === 0 && <p className="forge-muted">No matching champions in rail.</p>}
-            </div>
-          </div>
         </section>
 
-        {/* COLUMN 2: Interactive 1 -> 5 Draft Tree on 20px Dot-Grid Canvas + Passport + Candidates */}
         <div className="forge-column forge-canvas">
           <section className="panel kr-canvas-dotgrid forge-tree-canvas" aria-label="Interactive draft tree">
             <div className="forge-tree-head">
@@ -1127,7 +1188,7 @@ export function DraftForgePanel(props: Props) {
                 ))}
               </div>
             </div>
-            <div className="forge-row">
+            <div className="forge-row forge-tree-actions">
               {!trees.B && <span className="forge-muted">Open Branch B to copy this sequence.</span>}
               <Button variant="secondary" disabled={!slots.length} onClick={() => change(slots.slice(0, -1))}>
                 Undo last pick
@@ -1165,10 +1226,10 @@ export function DraftForgePanel(props: Props) {
                             <span className="forge-slot-vacant" aria-hidden="true">
                               +
                             </span>
-                            <Button variant="secondary" onClick={() => setTarget(role)}
+                            <button type="button" className="button button-secondary" onClick={() => selectRole(role)}
                               aria-label={(next === role ? "Target " : "Select ") + lanes[role].name}>
                               {next === role ? "Target" : "Select"}
-                            </Button>
+                            </button>
                           </div>
                         )}
                       </div>
@@ -1210,7 +1271,7 @@ export function DraftForgePanel(props: Props) {
                               variant="ghost"
                               onClick={() => {
                                 change(slots.filter((s) => s.role !== role));
-                                setTarget(role);
+                                selectRole(role);
                               }}
                             >
                               Remove {id}
@@ -1300,62 +1361,6 @@ export function DraftForgePanel(props: Props) {
             </section>
           )}
 
-          <section className="panel" aria-label="Ranked candidate list">
-            <div className="forge-row forge-space-between">
-              <h3>{next ? <>Ranked candidates · <RoleMark lane={next} /></> : "Completed composition"}</h3>
-              {next && result && <span className="forge-mono-count">{result.candidates.length} shown</span>}
-            </div>
-            {next && result && !result.candidates.length && <p>No matches. Clear search or check exclusions.</p>}
-            {!next && (
-              <>
-                <p>Remove a pick to test another champion.</p>
-                {result && (
-                  <details>
-                    <summary>All ten ally pairs</summary>
-                    <PairList rows={result.synergies} />
-                  </details>
-                )}
-              </>
-            )}
-            <div className="forge-list">
-              {result?.candidates.map((c) => {
-                const isPinned = pins.includes(c.champion_id);
-                return (
-                  <article key={c.champion_id}>
-                    <div className="forge-row forge-space-between">
-                      {portrait(c.champion_id)}
-                      <button
-                        type="button"
-                        className={`forge-pin-btn ${isPinned ? "is-pinned" : ""}`}
-                        aria-label={isPinned ? `Unpin candidate ${c.champion_id}` : `Pin candidate ${c.champion_id}`}
-                        aria-pressed={isPinned}
-                        onClick={() => togglePin(c.champion_id)}
-                      >
-                        {isPinned ? "★" : "☆"}
-                      </button>
-                    </div>
-                    <div className="forge-candidate-meta">
-                      {c.structural_profile?.tags.join(" · ") ?? "No profile"} · Presence {pct(c.presence_rate)} · Blind{" "}
-                      {pct(c.blind_rate)}
-                    </div>
-                    <Evidence row={c} />
-                    <Attribution note={c.coach_override} />
-                    <details>
-                      <summary>
-                        Fit &amp; pairs · {c.structural_fit < 0 ? "Unknown" : c.structural_fit + " gaps closed"}
-                      </summary>
-                      <p>{c.objective_score_basis}</p>
-                      <PairList rows={c.synergies} />
-                      <PairList rows={c.matchups} vs />
-                    </details>
-                    <Button onClick={() => next && change([...slots, { role: next, champion_id: c.champion_id }])}>
-                      Add to {words(next)} · {c.champion_id}
-                    </Button>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
         </div>
 
         {/* COLUMN 3: 4-Tab Contextual Forge Drawer (340px) */}

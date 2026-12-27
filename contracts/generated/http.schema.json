@@ -3697,7 +3697,7 @@
         },
         "limit": {
           "default": 40,
-          "maximum": 100,
+          "maximum": 200,
           "minimum": 1,
           "title": "Limit",
           "type": "integer"
@@ -3768,6 +3768,7 @@
           "default": "PRESENCE",
           "enum": [
             "PRESENCE",
+            "WIN_RATE",
             "BLIND_PICK",
             "SYNERGY",
             "STRUCTURAL_FIT",

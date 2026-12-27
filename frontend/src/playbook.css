@@ -25,7 +25,16 @@
   border-radius: var(--ro-radius-control);
 }
 .book-send { justify-items: start; gap: var(--ro-space-8); }
-.book-slots strong { font: 600 20px/1.4 var(--ro-font-analysis); }
+.book-slots strong, .book-role { display: flex; align-items: center; gap: 6px; }
+.book-role { flex-wrap: wrap; color: var(--ink-secondary); }
+.app-shell[data-role-names="on"] .book-role .kr-role-mark + span { display: none; }
+.book-slots strong { font: 650 16px/1.35 var(--font-ui); }
+.book-slots strong .champ-portrait { width: 42px; flex: none; }
+.book-slots.book-editor { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+.book-editor > div { padding: 9px; }
+.book-editor .role-picker-field input { font-size: 13px; padding-inline: 7px; }
+.book-editor input::placeholder { color: var(--ink-secondary); opacity: 1; }
+.playbook .button { white-space: normal; max-width: 100%; }
 .playbook textarea {
   width: 100%;
   min-height: 80px;

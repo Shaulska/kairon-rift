@@ -1,0 +1,57 @@
+/* Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+   SPDX-License-Identifier: AGPL-3.0-only */
+.role-picker { position: relative; min-width: 0; }
+.role-picker-field { display: flex; align-items: center; gap: 6px; }
+.role-picker-field :is(.champ-portrait, .champ-slot-vacancy) { width: 34px; flex: none; }
+.role-picker-field input { min-width: 0; width: 100%; }
+.role-options {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 4px) 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 7px;
+  background: var(--z0-surface-opaque);
+  background-color: rgb(from var(--z0-surface-opaque) r g b / 1);
+  color: var(--ink-primary);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-z1);
+  font: 600 13px/1.4 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.role-options[data-above="true"] { inset-block: auto calc(100% + 4px); }
+.role-options small {
+  display: block;
+  font: 500 12px/1.4 var(--font-ui);
+  color: var(--ink-secondary);
+}
+.role-picker button, .clash-starters button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--ink-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  text-align: left;
+  font: inherit;
+  padding: 5px;
+  min-height: 32px;
+}
+.role-picker .role-picker-clear { font-size: 20px; justify-content: center; min-width: 28px; }
+.role-picker-sort { display: grid; grid-template-columns: 1fr 1fr; margin-block: 5px; }
+.role-picker-sort button { font-size: 12px; padding: 3px; justify-content: center; }
+.role-picker button:is(:hover, :focus-visible, [aria-pressed="true"]), .clash-starters button:is(:hover, :focus-visible) {
+  background: var(--ro-selected);
+  border-color: var(--ro-interactive);
+}
+.role-picker button:focus-visible { outline: 2px solid var(--ro-focus); outline-offset: -2px; }
+.role-picker-option { width: 100%; }
+.role-picker-record { display: inline-block; }
+.role-sparse { display: inline-block; color: var(--ro-color-warning); }
+.role-picker-option .champ-portrait { width: 32px; flex: none; }
+@media (forced-colors: active) {
+  .role-picker button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+}

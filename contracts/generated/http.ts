@@ -1931,7 +1931,8 @@ export type NextRole = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | nu
 export type OverrideScope = 'ALL' | 'PERSONAL' | 'TEAM' | 'NONE';
 export type PoolWorkspaceId = string | null;
 export type Search = string;
-export type SortBy = 'PRESENCE' | 'BLIND_PICK' | 'SYNERGY' | 'STRUCTURAL_FIT' | 'COACH_COMFORT';
+export type SortBy =
+  'PRESENCE' | 'WIN_RATE' | 'BLIND_PICK' | 'SYNERGY' | 'STRUCTURAL_FIT' | 'COACH_COMFORT';
 export type ToPatch1 = string | null;
 /**
  * @maxItems 500

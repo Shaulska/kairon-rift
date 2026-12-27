@@ -1,8 +1,11 @@
 import { RoleMark, roleOrder as roles } from "./RoleMark";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type {
-  AuthStatusResponse, LeagueCohort, PlaybookBlueprintView as Blueprint, WorkspaceSnapshot,
+  AuthStatusResponse, CatalogView, LeagueCohort, PlaybookBlueprintView as Blueprint, WorkspaceSnapshot,
 } from "../../contracts/generated/http";
+import { ChampionPortrait, useCatalogPortraits } from "./Champion";
+import { type ChampionOption, resolveChampion, RoleChampionPicker, useLaneMeta } from "./RoleChampionPicker";
+import { useWorkspaceShell } from "./WorkspaceShellContext";
 import { ApiError, playbookApi } from "./api";
 import { Badge, Button, words } from "./WorkspaceUi";
 import { HandoffFields, handoffFields, handoffHint } from "./PlaybookHandoff";
@@ -11,13 +14,16 @@ import "./playbook.css";
 const leagues: LeagueCohort[] = ["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"];
 type Scope = Blueprint["scope"];
 
-function Editor({ record, state, save, cancel, busy }: {
+function Editor({ record, state, options, save, cancel, busy }: {
+  options: ChampionOption[];
   record?: Blueprint;
   state: WorkspaceSnapshot | null;
   save: (fields: Record<string, unknown>) => void;
   cancel: () => void;
   busy: boolean;
 }) {
+  const [league, setLeague] = useState<LeagueCohort>(record?.league_cohort ?? "ALL_TIER1");
+  const reference = useLaneMeta(league);
   const slots = record?.ally_slots ?? [];
   const order = [...new Set([...slots.map(slot => slot.role), ...roles])];
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -25,7 +31,8 @@ function Editor({ record, state, save, cancel, busy }: {
     const data = new FormData(event.currentTarget);
     const value = (key: string) => String(data.get(key) ?? "").trim();
     const ally_slots = order.filter(role => value(role)).map(role => ({
-      role, champion_id: value(role), note: slots.find(slot => slot.role === role)?.note ?? "",
+      role, champion_id: resolveChampion(options, value(role))?.id ?? value(role),
+      note: slots.find(slot => slot.role === role)?.note ?? "",
     }));
     save({ title: value("title"), patch_id: value("patch"), from_patch: value("from") || null,
       league_cohort: value("league"), win_condition: value("win"), fallback_plan: value("fallback"), ally_slots });
@@ -37,7 +44,7 @@ function Editor({ record, state, save, cancel, busy }: {
         <label className="planning-field">Title
           <input name="title" required autoFocus maxLength={160} defaultValue={record?.title} /></label>
         <label className="planning-field">League cohort
-          <select name="league" defaultValue={record?.league_cohort}>
+          <select name="league" value={league} onChange={e => setLeague(e.target.value as LeagueCohort)}>
             {leagues.map(league => <option key={league}>{league}</option>)}
           </select></label>
         <label className="planning-field">Patch ID
@@ -46,14 +53,16 @@ function Editor({ record, state, save, cancel, busy }: {
           <input name="from" maxLength={160} defaultValue={record?.from_patch ?? ""} /></label>
       </div>
       <h3>Ally picks</h3>
-      <p>Enter champion IDs. Two picks compare an anchor and an alternative. With three to five picks, all roles travel together.</p>
-      <datalist id="series-pool">{state?.draft.pool.map(pick =>
-        <option key={pick.champion_id} value={pick.champion_id}>{pick.name}</option>)}</datalist>
-      <div className="book-slots">{order.map(role =>
-        <label key={role} className="planning-field"><RoleMark lane={role} />
-          <input aria-label={words(role)} name={role} list="series-pool" maxLength={160}
-            defaultValue={slots.find(slot => slot.role === role)?.champion_id} />
-        </label>)}</div>
+      <p>Pick champions from Tier-1 pro meta or search by name/ID. Two picks compare an anchor and an alternative.
+        Three to five travel together.</p>
+      {reference && <small>{reference.synthetic && "Fictional stage fixture · "}Pro Stage Reference · Non-predictive ·
+        Up to 12 active champions per role in the current cohort. Blueprint patches apply in Forge.</small>}
+      <div className="book-slots book-editor">{order.map(role =>
+        <div key={role} className="planning-field">
+          <span className="book-role"><RoleMark lane={role} /> <span>{words(role)}</span></span>
+          <RoleChampionPicker label={words(role)} name={role} options={options} heading={words(role) + " pro meta"}
+            meta={reference?.lanes[role]} initial={slots.find(slot => slot.role === role)?.champion_id} />
+        </div>)}</div>
       <div className="plan-fields">
         <label className="planning-field">Win condition
           <textarea name="win" required maxLength={400} defaultValue={record?.win_condition} /></label>
@@ -75,6 +84,13 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
   onAuthError: (error: unknown) => void;
   onReview: (state: WorkspaceSnapshot) => void;
 }) {
+  const { handoffToDraftForge, navigateView } = useWorkspaceShell();
+  const [catalog, setCatalog] = useState<CatalogView | null>(null);
+  const images = useCatalogPortraits(true, setCatalog);
+  const options: ChampionOption[] = [...(catalog?.champions ?? [])];
+  for (const pick of state?.draft.pool ?? []) {
+    if (!options.some(c => c.id === pick.champion_id)) options.push({ id: pick.champion_id, name: pick.name });
+  }
   const [scope, setScope] = useState<Scope>("PERSONAL");
   const [records, setRecords] = useState<Blueprint[]>([]);
   const [editing, setEditing] = useState<Blueprint | "new" | null>(null);
@@ -157,11 +173,12 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
         setEditing(null); setRefresh(refresh + 1);
       }}>Discard edits and reload</Button></div>}
       {loading && <p role="status">Checking Playbook…</p>}
-      {editing ? <Editor record={record} state={state} busy={busy} cancel={() => setEditing(null)}
+      {editing ? <Editor record={record} state={state} options={options} busy={busy} cancel={() => setEditing(null)}
         save={fields => void submit(record, "update", fields)} /> :
         <>
           <div className="book-row">
             <h2>{personal ? "Private drafts" : "Team blueprints"}</h2>
+            <Button variant="secondary" disabled={busy} onClick={() => navigateView("forge")}>Build visually in Draft Forge</Button>
             {(personal || write) && <Button disabled={busy} onClick={() => setEditing("new")}>New blueprint</Button>}
           </div>
           {!visible.length && !loading && !error && <p>No blueprints in this space yet.</p>}
@@ -177,15 +194,30 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
                   {item.source_blueprint_id && <Badge>Source {item.source_blueprint_id.slice(0, 8)} · v{item.source_version}</Badge>}
                 </div>
                 <p>Patch {item.patch_id}{item.from_patch && " · From " + item.from_patch} · {item.league_cohort}</p>
-                {!!slots.length && <div className="book-slots">{slots.map((slot, i) =>
-                  <div key={slot.role}><small><RoleMark lane={slot.role} />{i === 0 ? " · Required" : i === 1 && slots.length === 2 ? " · Flexible" : ""}</small>
-                    <strong>{state?.draft.pool.find(p => p.champion_id === slot.champion_id)?.name ?? slot.champion_id}</strong>
-                    {slot.note && <span>{slot.note}</span>}</div>)}</div>}
+                {!!slots.length && <div className="book-slots">{slots.map((slot, i) => {
+                  const name = options.find(c => c.id === slot.champion_id)?.name ?? slot.champion_id;
+                  return <div key={slot.role}>
+                    <small className="book-role"><RoleMark lane={slot.role} /> <span>{words(slot.role)}</span>
+                      {i === 0 ? " · Required" : i === 1 && slots.length === 2 ? " · Flexible" : ""}</small>
+                    <strong title={slot.champion_id}>
+                      <ChampionPortrait name={name} imagePath={images[slot.champion_id]} compact fallbackLabel="No local portrait" />
+                      {name}
+                    </strong>
+                    {slot.note && <span>{slot.note}</span>}
+                  </div>;
+                })}</div>}
                 <div className="assessment-evidence">
                   <div>Win condition<strong>{item.win_condition}</strong></div>
                   <div>Fallback plan<strong>{item.fallback_plan}</strong></div>
                 </div>
                 <div className="book-row">
+                  <Button variant="secondary" disabled={busy} onClick={() => handoffToDraftForge({
+                    source: "playbook", sourceLabel: "Playbook · " + item.title, league: item.league_cohort,
+                    fromPatch: item.from_patch ?? "", toPatch: item.patch_id,
+                    allySlots: slots.map(({ role, champion_id }) => ({ role, champion_id })),
+                    enemySlots: item.opponent_frame?.mode === "MANUAL_DRAFT"
+                      ? (item.opponent_frame.slots ?? []).map(({ role, champion_id }) => ({ role, champion_id })) : [],
+                  })}>Open in Draft Forge</Button>
                   {canEdit && <Button variant="secondary" disabled={busy} onClick={() => setEditing(item)}>Edit</Button>}
                   {personal && !archived && <Button disabled={busy || !write} onClick={() => void submit(item, "publish")}>
                     Publish to Team</Button>}

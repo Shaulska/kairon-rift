@@ -9,6 +9,7 @@ import { ApiError, requestData } from "./api";
 import { ChampionPortrait, useCatalogPortraits } from "./Champion";
 import { Icon } from "./Icons";
 import { lanes, RoleMark, roleOrder } from "./RoleMark";
+import { byPresence, RoleChampionPicker, useLaneMeta } from "./RoleChampionPicker";
 import { RiotClashSync } from "./RiotClashSync";
 import { gameCount } from "./sampleSize";
 import { readStorage, writeStorage } from "./storage";
@@ -74,34 +75,6 @@ function restore(): Squad {
   return squad();
 }
 
-function Picker({ label, catalog, ids, limit, add }: {
-  label: string; catalog: CatalogView | null | undefined; ids: string[]; limit: number; add: (id: string) => void;
-}) {
-  const [search, setSearch] = useState("");
-  const q = search.trim().toLowerCase();
-  const matches = q ? catalog?.champions.filter(c => !ids.includes(c.id) &&
-    (c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q))).slice(0, 8) ?? [] : [];
-  function choose(id: string) {
-    add(id);
-    setSearch("");
-  }
-  if (ids.length >= limit) return <small>{limit} selected · Remove one to add another.</small>;
-  return <div className="clash-picker" onKeyDown={event => {
-    if (event.key === "Escape") setSearch("");
-  }}>
-    <input type="search" aria-label={label} placeholder="Find champion" autoComplete="off"
-      disabled={!catalog?.champions.length} value={search} onChange={event => setSearch(event.target.value)}
-      onKeyDown={event => {
-        if (event.key === "Enter" && matches.length) choose(matches.find(c => c.name.toLowerCase() === q)?.id ?? matches[0].id);
-      }} />
-    {q && <div className="clash-options" role="group" aria-label={label + " results"}>
-      {matches.length ? matches.map(c => <button type="button" key={c.id} onClick={() => choose(c.id)}>
-        <ChampionPortrait name={c.name} imagePath={c.image_url} fallbackLabel="No art" compact /> {c.name}
-      </button>) : <small role="status">No other matches</small>}
-    </div>}
-  </div>;
-}
-
 const percent = (n: number | null) => n === null ? "—" : (100 * n).toFixed(1) + "%";
 function Reference({ row }: { row: ClashProReference }) {
   return <details className="clash-reference">
@@ -131,6 +104,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
 }) {
   const { handoffToDraftForge } = useWorkspaceShell();
   const [team, setTeam] = useState(restore);
+  const reference = useLaneMeta(team.league);
   const [draftId, setDraftId] = useState(0);
   const [catalog, setCatalog] = useState<CatalogView | null>();
   const images = useCatalogPortraits(true, setCatalog);
@@ -149,6 +123,10 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
     const champions = [...manual, ...imported].slice(0, 12);
     return { ...pool, champions, link, manual, omitted: manual.length + imported.length - champions.length };
   });
+  const options = catalog?.champions ?? [];
+  const readyIds = roster.flatMap(pool => pool.champions
+    .filter(c => c.tier === "SIGNATURE" || c.tier === "COMFORT").map(c => c.champion_id));
+  const banPriority = Object.values(reference?.lanes ?? {}).flat().sort(byPresence).map(c => c.champion_id);
   // Only the picks and constraints enter the stateless evaluator.
   const request: Request = {
     format: team.format, league: team.league,
@@ -236,6 +214,8 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
       {roster.map(({ role, player_label, champions, link, manual, omitted }) => {
         const row = result?.roles.find(r => r.role === role);
         const lane = lanes[role].name;
+        const meta = reference?.lanes[role]?.filter(c => options.some(option => option.id === c.champion_id));
+        const add = (id: string) => change(role, { champions: [...manual, { champion_id: id, tier: "COMFORT" }] });
         return <section className="clash-lane kr-surface-z0" key={role} aria-label={lane + " pool"}>
           <h3><RoleMark lane={role} size={22} /> <span>{lane}</span>
             {row && <span className="clash-count">{row.ready_count}/{row.required_depth} ready</span>}
@@ -244,7 +224,14 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
           {link && <strong>{link.riot_id_display}</strong>}
           <input aria-label={lane + " player"} placeholder={link ? "Manual label for brief" : "Player name"} value={player_label} maxLength={64}
             onChange={e => change(role, { player_label: e.target.value })} />
-          {!champions.length && <div className="clash-empty"><span className="champ-slot-vacancy" /> Add a first pick</div>}
+          {!champions.length && (meta?.length ?
+            <div className="clash-empty clash-starters" aria-label={lane + " pro meta"}>
+              {meta.slice(0, 4).map(({ champion_id: id }) =>
+                <button type="button" key={id} aria-label={"Add " + name(id) + " to " + lane} onClick={() => add(id)}>
+                  {portrait(id)} {"+\u00A0" + name(id)}
+                </button>)}
+            </div> :
+            <div className="clash-empty"><span className="champ-slot-vacancy" /> Add a first pick</div>)}
           {champions.map(({ champion_id: id, tier }) => {
             const synced = link?.summary.champions.find(p => p.champion_id === id);
             const imported = synced && !manual.some(p => p.champion_id === id);
@@ -274,8 +261,9 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
           {omitted > 0 && <small>{omitted} more Riot picks outside the 12-pick limit.</small>}
           {link && excluded.some(k => k.startsWith(link.link_id)) && <Button variant="ghost"
             onClick={() => setExcluded(excluded.filter(k => !k.startsWith(link.link_id)))}>Restore hidden Riot picks</Button>}
-          <Picker label={"Add " + lane + " champion"} catalog={catalog} ids={champions.map(c => c.champion_id)}
-            limit={12} add={id => change(role, { champions: [...manual, { champion_id: id, tier: "COMFORT" }] })} />
+          {champions.length >= 12 ? <small>12 selected · Remove one to add another.</small> :
+            <RoleChampionPicker label={"Add " + lane + " champion"} heading={lane + " pro meta"}
+              options={options} ids={champions.map(c => c.champion_id)} meta={meta} add={add} />}
           {row && champions.length > 0 && <p className="clash-survivors">
             <strong>{row.target_ban_survivors.length} left</strong> after target bans
             <br />{row.target_ban_survivors.map(name).join(", ") || "No ready fallback"}
@@ -286,10 +274,14 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
     <details className="clash-bans">
       <summary>Ban rehearsal · {team.enemy_target_bans.length ? team.enemy_target_bans.map(name).join(", ") : "Test the top two ready picks in each role separately"}</summary>
       {(["enemy_target_bans", "planned_bans"] as const).map(field => {
-        const label = field === "planned_bans" ? "Our planned bans" : "Enemy target bans";
+        const planned = field === "planned_bans";
+        const label = planned ? "Our planned bans" : "Enemy target bans";
+        const limit = planned ? 10 : 5;
         return <div key={field} className="clash-row"><strong>{label}</strong>
-          <Picker label={label} catalog={catalog} ids={team[field]} limit={field === "planned_bans" ? 10 : 5}
-            add={id => edit({ [field]: [...team[field], id] })} />
+          {team[field].length >= limit ? <small>{limit} selected · Remove one to add another.</small> :
+            <RoleChampionPicker label={label} heading={planned ? "High presence across roles" : "Ready picks first"}
+              bans options={options} ids={team[field]} priority={planned ? banPriority : [...readyIds, ...banPriority]}
+              add={id => edit({ [field]: [...team[field], id] })} />}
           {team[field].map(id => <Button key={id} variant="secondary" icon="close"
             onClick={() => edit({ [field]: team[field].filter(c => c !== id) })}>{name(id)}</Button>)}
         </div>;
@@ -339,7 +331,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
     </section>}
     <details>
       <summary>Evidence &amp; coverage</summary>
-      <p>Tier-1 only · LCK, LPL, LEC, LCP and LCS. No SoloQ or amateur records. Presence counts lane picks plus bans across the selected games.</p>
+      <p>Tier-1 only · LCK, LPL, LEC, LCP and LCS. No SoloQ or amateur records. Presence counts lane picks plus bans across the selected games. Suggestions compare up to 12 active champions per role. Ban suggestions use the highest lane presence for each champion.</p>
       <p><WinRateNote weight={10} /></p>
       {result && <p>{result.pool_basis} · {result.horizon.effective_from_patch ?? "All patches"} – {result.horizon.to_patch ?? "latest"}
         {" · "}{result.horizon.warnings.join(" ")} {scope?.license_tags.join(", ")} · {result.predictive_model_status}</p>}
