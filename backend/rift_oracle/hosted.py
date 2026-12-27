@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 import psycopg
 from starlette.concurrency import run_in_threadpool
@@ -58,6 +58,34 @@ from .hosted_store import (
 from .http_models import AuthStatusResponse
 from .playbook_models import EmailLoginRequest, TeamSwitchRequest
 from .store import Store
+
+_HASHED_ASSET_RE = re.compile(r"^/assets/[A-Za-z0-9._-]+\.(?:js|css|woff2?|svg|png)$")
+_HOSTED_CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self'; "
+    "connect-src 'self'; "
+    "frame-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+_HTML_NOT_FOUND = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page not found · Kairon Rift</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#010a1d;color:#f8fafc;
+font:400 15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:460px;padding:28px;border-radius:16px;background:#041b42;border:1px solid rgba(56,207,255,.22)}
+h1{margin:0 0 10px;font-size:22px;line-height:1.25}p{margin:0 0 18px;color:#b8cbe2}
+nav{display:flex;gap:12px;flex-wrap:wrap}a{padding:9px 15px;border-radius:10px;text-decoration:none;font-weight:600}
+.p{background:#00aeef;color:#010a1d}.s{border:1px solid rgba(248,250,252,.28);color:#f8fafc}
+</style></head><body><main><h1>Page not found</h1>
+<p>This Kairon Rift route does not exist. Open the free competitive workspace or read the product tour.</p>
+<nav><a class="p" href="/">Open workspace</a><a class="s" href="/overview/">Product tour</a></nav>
+</main></body></html>"""
 
 
 def _normalize_origin_header(raw: str) -> str | None:
@@ -392,7 +420,10 @@ def create_hosted_app(
         release_ok = True
 
         transport_ok, _ = authenticator.check_transport(request)
-        if transport_ok and path.startswith("/v1/"):
+        needs_db_ready = path.startswith("/v1/") and not (
+            request.method == "GET" and path.startswith("/v1/catalog/images/")
+        )
+        if transport_ok and needs_db_ready:
             try:
                 await run_in_threadpool(_check_hosted_ready)
             except DomainError as exc:
@@ -411,31 +442,54 @@ def create_hosted_app(
         else:
             response = await call_next(request)
 
+        if (
+            serve_static_dir is not None
+            and request.method == "GET"
+            and response.status_code == 404
+            and not path.startswith(("/v1/", "/assets/"))
+            and path != "/riot.txt"
+            and "text/html" in request.headers.get("accept", "")
+        ):
+            response = HTMLResponse(_HTML_NOT_FOUND, status_code=404)
+
         duration_ms = (time.perf_counter() - started) * 1000.0
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Content-Security-Policy"] = _HOSTED_CSP
         response.headers["X-Request-ID"] = request_id
         response.headers["Server-Timing"] = f"app;dur={duration_ms:.2f}"
-        is_immutable_asset = (
-            (path.startswith("/v1/catalog/images/") or path.startswith("/assets/"))
+        if (
+            request.method in ("GET", "HEAD")
             and response.status_code == 200
-            and "immutable" in response.headers.get("cache-control", "")
-        )
-        if not is_immutable_asset:
-            response.headers["Cache-Control"] = "no-store"
+            and _HASHED_ASSET_RE.fullmatch(path) is not None
+        ):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            is_immutable_portrait = (
+                path.startswith("/v1/catalog/images/")
+                and response.status_code == 200
+                and "immutable" in response.headers.get("cache-control", "")
+            )
+            if not is_immutable_portrait:
+                response.headers["Cache-Control"] = "no-store"
 
-        # The free sandbox has no persistent identity. Keep sign-in, rejected private
-        # access and authenticated team requests in the normal hosted audit.
-        # A rate limit can terminate the request before session resolution.
-        # A stale cookie alone cannot establish an authenticated request.
+        # The free sandbox has no persistent identity. Keep sign-in, auth attempts,
+        # and authenticated team requests in the hosted audit while preventing
+        # unauthenticated 401/404/429 floods from filling PostgreSQL audit tables.
         guest = getattr(request.state, "free_tier_guest", None)
         if guest is None and authenticator.public_free_tier_enabled:
             guest = is_free_route(request.method, path) or (
                 request.method == "GET" and path in {"/v1/auth/me", "/v1/demo/status"}
             )
-        if release_ok and path.startswith("/v1/") and not guest:
-            principal = getattr(request.state, "staff_principal", None)
+        principal = getattr(request.state, "staff_principal", None)
+        is_rate_limited = response.status_code == 429
+        is_anon_probe = (
+            principal is None
+            and not path.startswith("/v1/auth/")
+            and response.status_code in (401, 404, 405)
+        )
+        if release_ok and path.startswith("/v1/") and not guest and not is_rate_limited and not is_anon_probe:
             await run_in_threadpool(
                 _audit_http_request,
                 actor=principal.actor_id if principal else None,

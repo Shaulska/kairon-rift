@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.35 (WF-161, Dark default and Warm Paper)
+**Log version:** 1.36 (WF-162, pre-release security and resilience hardening)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2078,6 +2078,12 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Verification** — Caveman and UI Slop Audit applied. The 15 local Playwright suites passed on fictional data, covering browser (including scouting, draft, range, series and workspace), coach experience, A1–A2, B1–B4, PR3–PR4, Stages 4–6, WF-159 and Riot review over loopback HTTPS. B1 initially measured 31 px of transient overflow during resize. It now asserts the responsive Share state before measurement. The 360 px editor passed with 0 px overflow. Playbook team and archived screens separately reached 5.00:1 in Light and 4.68:1 in Dark. Verified keyboard focus, 200% CSS zoom, reduced motion and transparency, low blur, forced colors, A4 output, local fonts, persistence, storage denial and JS-free public routes. Contract drift, typecheck, build (264.55 kB main JS, zero Vite warnings), CSS variable and legacy import scans, whitespace, privacy patterns, LICENSE and clean-copy document checks passed. Existing Starlette test-client deprecation warnings remain.
 - **Governance and next step** — G1 MODEL_NOT_ADMITTED, G2 source separation, G3 AS_KNOWN_THEN and coach authority, G4 guest and team boundaries, G5 Visual System v1.1 and G6 license and dependency constraints retained. No backend, schema, data access or deployment changes. GITHUB_PUBLICATION_PENDING. H06 human_coach_validation: NOT_RUN. PENDING_CROSS_OS_MATRIX. Assistive technology, independent audit and advisory scanner NOT_RUN. Coaching effects, glare reduction and savings NOT_MEASURED. Architect and owner review the local comparisons before any merge or rollout.
 
+### WF-162 — Pre-release security and resilience hardening · 2026-12-27
+
+- **Authority and scope** — Following the owner-requested read-only pre-release security audit of `main@8f1d72d96cfc` (`0 BLOCKER`, `4 HIGH`, `4 MEDIUM`), remediated all 8 approved findings (`H-1..H-4`, `M-1..M-4`) on `fix/wf162-security-resilience-hardening` with zero feature loss, zero schema/contract changes, and zero new dependencies.
+- **Changes** — `H-1`: excluded `429` bursts and unauthenticated non-`/v1/auth/` `401`/`404`/`405` scanner probes from `hosted.audit` writes, and bypassed PostgreSQL `hosted.release` checks on pure SQLite `/v1/catalog/images/*` portraits ([hosted.py](backend/rift_oracle/hosted.py)). `H-2`: added Visual System v1.1 `ErrorBoundary` recovery around root and lazy views ([ErrorBoundary.tsx](frontend/src/ErrorBoundary.tsx), [main.tsx](frontend/src/main.tsx), [App.tsx](frontend/src/App.tsx)). `H-3`: added catch-all sanitized `500 INTERNAL_ERROR` handler with server-side logging ([app.py](backend/rift_oracle/app.py)) and `public, max-age=31536000, immutable` caching for hashed Vite `/assets/*` ([hosted.py](backend/rift_oracle/hosted.py)). `H-4`: enforced `Content-Security-Policy` in hosted responses and `Strict-Transport-Security` + `Content-Security-Policy` in [Caddyfile.demo](deploy/Caddyfile.demo), extended `DemoGuard` rate-limiting to `/health` and `/ready` ([app.py](backend/rift_oracle/app.py), [demo_guards.py](backend/rift_oracle/demo_guards.py)), and minimized hosted `/health` to `{"status":"ok"}`. `M-1`/`M-2`: relaxed idle workspace polling to `10000 ms` ([App.tsx](frontend/src/App.tsx)) and raised `RATE_LIMIT_HEAVY_RPM` default to `60` in Compose overlays and `.env.example`. `M-3`: bounded `EnvHttpRephraser` executor (`max_workers=4`) and added DNS-pinned public-IP validation inside `_PinnedHandler` ([llm_rephraser.py](backend/rift_oracle/llm_rephraser.py)). `M-4`: added a styled self-contained HTML `404` page for browser routes while keeping JSON/plain `404` on `/v1/*` and `/riot.txt` ([hosted.py](backend/rift_oracle/hosted.py)).
+- **Verification** — Added [test_wf162_security_resilience_hardening.py](tests/backend/test_wf162_security_resilience_hardening.py). Contract drift checks (`10` JSON schemas, `contracts.ts`, `http.ts`), `npm run build --prefix frontend` (`266.03 kB` main JS, `0` warnings), `pytest` (`80 passed, 34 subtests`), Playwright `check_wf159_free_tier_ui.mjs` (`22` layouts, `0` overflow, `minContrast=5.71:1`, CSP active) and `check_phase_a1_ui.mjs` (A4 PDF + sandboxed `srcDoc` print dispatch under CSP), clean-copy `check_docs.py` (`0` errors), privacy/Cyrillic scan, and `LICENSE` SHA-256 check all passed. `G1–G6` intact; `human_coach_validation: NOT_RUN`; `PENDING_CROSS_OS_MATRIX`.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2266,6 +2272,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.33 | 2026-12-27 | WF-159. Opt-in public preparation, guest isolation, Clash pool checks and hosted browser verification. |
 | 1.34 | 2026-12-27 | WF-160. Own-team preparation, retention and Riot application review. |
 | 1.35 | 2026-12-27 | WF-161. Dark default, Warm Paper, contrast tests and visual comparisons. |
+| 1.36 | 2026-12-27 | WF-162. Pre-release security and resilience hardening (H-1..H-4, M-1..M-4). |
 
 ## 10. Provenance of the forwarded review summary
 

@@ -43,7 +43,7 @@ services:
       RIFT_OPS_STATE_DIR: ${RIFT_OPS_STATE_DIR:-}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-false}
       RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-600}
-      RATE_LIMIT_HEAVY_RPM: ${RATE_LIMIT_HEAVY_RPM:-20}
+      RATE_LIMIT_HEAVY_RPM: ${RATE_LIMIT_HEAVY_RPM:-60}
     volumes:
       - kairon_inbox:/var/lib/kairon/inbox
       # Optional read-only external data directory (mount whole directory so .sha256.json receipts stay alongside SQLite stores;

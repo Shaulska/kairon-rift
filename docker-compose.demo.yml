@@ -15,7 +15,7 @@ services:
       RIFT_OPS_STATE_DIR: ${RIFT_OPS_STATE_DIR:-/var/lib/kairon/patch-registry}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-600}
-      RATE_LIMIT_HEAVY_RPM: ${RATE_LIMIT_HEAVY_RPM:-20}
+      RATE_LIMIT_HEAVY_RPM: ${RATE_LIMIT_HEAVY_RPM:-60}
     volumes:
       - kairon_inbox:/var/lib/kairon/inbox
       - kairon_patches:/var/lib/kairon/patch-registry:ro

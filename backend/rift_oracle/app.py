@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager, suppress
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -129,6 +130,7 @@ from .timed_replay import ReplayObserver
 
 _COMMAND_BYTES = 131072
 _CSV_IMPORT_BYTES = 589824
+LOGGER = logging.getLogger("rift_oracle")
 _PUBLIC_AUTH_PATHS = frozenset({
     "/v1/auth/me", "/v1/auth/session", "/v1/auth/logout", "/v1/auth/register", "/v1/auth/login",
     "/v1/auth/accept", "/v1/auth/reset", "/v1/auth/recover",
@@ -805,7 +807,7 @@ def create_app(
             )
 
         path = request.url.path
-        if demo_guard.config.rate_limit_enabled and path.startswith("/v1/"):
+        if demo_guard.config.rate_limit_enabled and (path.startswith("/v1/") or path in {"/health", "/ready"}):
             allowed, retry_after = demo_guard.check_rate_limit(request, path)
             if not allowed:
                 limited = error_response(
@@ -990,6 +992,7 @@ def create_app(
 
     @app.exception_handler(psycopg.Error)
     async def handle_database(request: Request, exc: psycopg.Error):
+        LOGGER.warning("Database error on %s %s: %s", request.method, request.url.path, type(exc).__name__)
         return error_response(
             "SOURCE_UNAVAILABLE",
             "The transactional store is unavailable; the command was not confirmed.",
@@ -997,10 +1000,23 @@ def create_app(
             "Restore the local database and retry with the same idempotency key.",
         )
 
+    @app.exception_handler(Exception)
+    async def handle_unexpected(request: Request, exc: Exception):
+        resp = error_response(
+            "INTERNAL_ERROR",
+            "An unexpected server error occurred.",
+            500,
+            "Retry the request or contact support if the problem persists.",
+        )
+        LOGGER.exception("Unhandled exception on %s %s", request.method, request.url.path)
+        return resp
+
     @app.get("/health")
     def health():
         with store.connect() as connection:
             connection.execute("SELECT 1")
+        if authenticator.mode == "HOSTED_TEAM":
+            return {"status": "ok"}
         return {
             "status": "ok",
             "profile": "shared-staff" if authenticator.requires_authentication else "local-synthetic",

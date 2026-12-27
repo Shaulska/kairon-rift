@@ -10,6 +10,7 @@ import "./app-shell.css";
 import "./coach.css";
 import { initializeTheme } from "./Design";
 import App from "./App";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { authApi } from "./api";
 
 const Retrospective = lazy(() => import("./Retrospective"));
@@ -50,5 +51,7 @@ const view = workspace && ["delayed-analysis", "timed-replay", "retrospective"].
   ? <Archive route={workspace}/> : <App/>;
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>{view}</StrictMode>,
+  <StrictMode>
+    <ErrorBoundary label="Kairon Rift">{view}</ErrorBoundary>
+  </StrictMode>,
 );

@@ -363,7 +363,7 @@ class DemoGuard:
         return f"ip:{self.client_ip(request)}"
 
     def check_rate_limit(self, request: Request, path: str) -> tuple[bool, int]:
-        if not self.config.rate_limit_enabled or not path.startswith("/v1/"):
+        if not self.config.rate_limit_enabled or not (path.startswith("/v1/") or path in {"/health", "/ready"}):
             return True, 0
         limiter = self.heavy_limiter if self.is_heavy_path(path) else self.standard_limiter
         return limiter.check(self.rate_limit_key(request))

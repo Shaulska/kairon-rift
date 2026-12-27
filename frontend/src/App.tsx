@@ -19,6 +19,7 @@ import {
 import { emitBriefEvent } from "./briefSync";
 import { Icon } from "./Icons";
 import { LegalNotice, toggleTheme } from "./Design";
+import { ErrorBoundary } from "./ErrorBoundary";
 import type { WorkspaceSnapshot } from "./types";
 import { Button, EmptyPanel } from "./WorkspaceUi";
 import { SeriesBackupDialog, SavedSeries, type SeriesAction } from "./SeriesBackupDialog";
@@ -86,7 +87,7 @@ type ExportMode = null | "legacy" | "dual";
 const STORAGE_KEY = "rift-oracle.workspace.v1";
 const PENDING_CREATE_KEY = "rift-oracle.pending-create.v1";
 const ROLE_NAMES_KEY = "kairon-rift.role-names.v1";
-const SYNC_INTERVAL_MS = 3000;
+const SYNC_INTERVAL_MS = 10000;
 
 function restoreCreation(): CreateSeriesBody | null {
   try {
@@ -1529,17 +1530,19 @@ function AppShell() {
 
           {showKeepAliveForge && auth && (
             <div className="kr-keepalive-host" hidden={!forgeVisible}>
-              <Suspense fallback={LAZY_FALLBACK}>
-                <DraftForgePanel
-                  key={`${sessionKey}:${forgeResetNonce}`}
-                  auth={auth}
-                  state={state}
-                  disabled={Boolean(actionBusy || stale)}
-                  hidden={!forgeVisible}
-                  onAuthError={report}
-                  onProposal={handleProposal}
-                />
-              </Suspense>
+              <ErrorBoundary key={`forge:${sessionKey}:${forgeResetNonce}`} label="Draft Forge">
+                <Suspense fallback={LAZY_FALLBACK}>
+                  <DraftForgePanel
+                    key={`${sessionKey}:${forgeResetNonce}`}
+                    auth={auth}
+                    state={state}
+                    disabled={Boolean(actionBusy || stale)}
+                    hidden={!forgeVisible}
+                    onAuthError={report}
+                    onProposal={handleProposal}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           )}
 
@@ -1608,40 +1611,52 @@ function AppShell() {
               </Button>
             </section>
           ) : view === "clash" && !choosingScenario && (guest || auth?.authenticated) ? (
-            <Suspense fallback={LAZY_FALLBACK}>
-              <ClashPrepPanel key={sessionKey} auth={auth} onAuthError={report} />
-            </Suspense>
+            <ErrorBoundary key={`clash:${sessionKey}`} label="Clash & 5-Stack">
+              <Suspense fallback={LAZY_FALLBACK}>
+                <ClashPrepPanel key={sessionKey} auth={auth} onAuthError={report} />
+              </Suspense>
+            </ErrorBoundary>
           ) : view === "forge" && !choosingScenario ? null
             : !state && view === "signals" && !choosingScenario && auth?.authenticated ? (
-            <Suspense fallback={LAZY_FALLBACK}>
-              <SoloqScrimsPanel auth={auth} onAuthError={report} />
-            </Suspense>
+            <ErrorBoundary key={`signals:${sessionKey}`} label="Pro SoloQ & Scrims">
+              <Suspense fallback={LAZY_FALLBACK}>
+                <SoloqScrimsPanel auth={auth} onAuthError={report} />
+              </Suspense>
+            </ErrorBoundary>
           ) : !state && view === "meta" && !choosingScenario && (guest || auth?.authenticated) ? (
-            <Suspense fallback={LAZY_FALLBACK}>
-              <MetaPatchesPanel
-                state={null}
-                onAuthError={report}
-                nameFor={(id) => id}
-                championFor={(id) => id}
-              />
-            </Suspense>
+            <ErrorBoundary key={`meta:${sessionKey}`} label="Meta & patches">
+              <Suspense fallback={LAZY_FALLBACK}>
+                <MetaPatchesPanel
+                  state={null}
+                  onAuthError={report}
+                  nameFor={(id) => id}
+                  championFor={(id) => id}
+                />
+              </Suspense>
+            </ErrorBoundary>
           ) : !state && view === "matchups" && !choosingScenario && (guest || auth?.authenticated) ? (
-            <Suspense fallback={LAZY_FALLBACK}>
-              <MatchupsPanel onAuthError={report} />
-            </Suspense>
+            <ErrorBoundary key={`matchups:${sessionKey}`} label="Matchups 1v1 & 2v2">
+              <Suspense fallback={LAZY_FALLBACK}>
+                <MatchupsPanel onAuthError={report} />
+              </Suspense>
+            </ErrorBoundary>
           ) : !state && view === "research" && !choosingScenario && auth?.authenticated ? (
-            <Suspense fallback={LAZY_FALLBACK}>
-              <ResearchLabPanel onAuthError={report} />
-            </Suspense>
+            <ErrorBoundary key={`research:${sessionKey}`} label="Research lab">
+              <Suspense fallback={LAZY_FALLBACK}>
+                <ResearchLabPanel onAuthError={report} />
+              </Suspense>
+            </ErrorBoundary>
           ) : !state && view === "playbook" && !choosingScenario && auth?.authenticated ? (
-            <Suspense fallback={LAZY_FALLBACK}>
-              <PlaybookPanel
-                auth={auth}
-                state={null}
-                onAuthError={report}
-                onReview={() => setChoosingScenario(true)}
-              />
-            </Suspense>
+            <ErrorBoundary key={`playbook:${sessionKey}`} label="Playbook">
+              <Suspense fallback={LAZY_FALLBACK}>
+                <PlaybookPanel
+                  auth={auth}
+                  state={null}
+                  onAuthError={report}
+                  onReview={() => setChoosingScenario(true)}
+                />
+              </Suspense>
+            </ErrorBoundary>
           ) : !state || choosingScenario ? (
             <Welcome
               busy={Boolean(busy)}
@@ -1656,32 +1671,34 @@ function AppShell() {
             <>
               <div className="workspace-layout">
                 <div className="workspace-primary">
-                  <WorkspaceViews
-                    intentDraft={intentDraft} setIntentDraft={setIntentDraft}
-                    onProposal={handleProposal}
-                    state={state}
-                    view={view}
-                    setView={(next) => navigateView(next, { syncSeriesUrl: false })}
-                    auth={auth}
-                    busy={actionBusy}
-                    stale={stale}
-                    command={command}
-                    completeDraft={completeDraft}
-                    onLockDraft={handleLockDraft}
-                    onSaveRoleTask={handleSaveRoleTask}
-                    onSaveMapNote={handleSaveMapNote}
-                    onRecordResult={handleRecordResult}
-                    onCorrectResult={handleCorrectResult}
-                    onIssueBrief={handleIssueBrief}
-                    onRevokeBrief={handleRevokeBrief}
-                    onOpenBriefModal={busy === "Refreshing workspace" ? undefined : () => setExportMode("dual")}
-                    onOpenPeek={openPeek}
-                    report={report}
-                    choose={() => {
-                      navigateView("draft", { syncSeriesUrl: false });
-                      setChoosingScenario(true);
-                    }}
-                  />
+                  <ErrorBoundary key={`ws:${view}:${sessionKey}`} label={pageHeadingText}>
+                    <WorkspaceViews
+                      intentDraft={intentDraft} setIntentDraft={setIntentDraft}
+                      onProposal={handleProposal}
+                      state={state}
+                      view={view}
+                      setView={(next) => navigateView(next, { syncSeriesUrl: false })}
+                      auth={auth}
+                      busy={actionBusy}
+                      stale={stale}
+                      command={command}
+                      completeDraft={completeDraft}
+                      onLockDraft={handleLockDraft}
+                      onSaveRoleTask={handleSaveRoleTask}
+                      onSaveMapNote={handleSaveMapNote}
+                      onRecordResult={handleRecordResult}
+                      onCorrectResult={handleCorrectResult}
+                      onIssueBrief={handleIssueBrief}
+                      onRevokeBrief={handleRevokeBrief}
+                      onOpenBriefModal={busy === "Refreshing workspace" ? undefined : () => setExportMode("dual")}
+                      onOpenPeek={openPeek}
+                      report={report}
+                      choose={() => {
+                        navigateView("draft", { syncSeriesUrl: false });
+                        setChoosingScenario(true);
+                      }}
+                    />
+                  </ErrorBoundary>
                   {!stale &&
                     view !== "research" &&
                     view !== "meta" &&
@@ -1690,16 +1707,18 @@ function AppShell() {
                     view !== "clash" &&
                     view !== "forge" &&
                     view !== "signals" && (
-                      <Suspense fallback={null}>
-                        <StrategicAgentPanel
-                          state={state}
-                          activeView={view}
-                          expanded={agentOpen}
-                          onToggleExpanded={() => setAgentOpen((open) => !open)}
-                          inputRef={registerAgentInput}
-                          onWorkspaceError={report}
-                        />
-                      </Suspense>
+                      <ErrorBoundary key={`agent:${view}:${sessionKey}`} label="Ask Kairon">
+                        <Suspense fallback={null}>
+                          <StrategicAgentPanel
+                            state={state}
+                            activeView={view}
+                            expanded={agentOpen}
+                            onToggleExpanded={() => setAgentOpen((open) => !open)}
+                            inputRef={registerAgentInput}
+                            onWorkspaceError={report}
+                          />
+                        </Suspense>
+                      </ErrorBoundary>
                     )}
                 </div>
               </div>
