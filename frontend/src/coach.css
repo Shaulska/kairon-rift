@@ -275,9 +275,10 @@
 .kr-leader b,.kr-current-actor,.kr-intent-notice { color:var(--ro-interactive) }
 .kr-intent-notice { grid-column:1/-1; margin:0 }
 #role-tasks { scroll-margin-top:116px }
-.app-shell .kr-task-shortcut { display:none }
-@media(max-width:1100px) {
-  .app-shell .kr-task-shortcut { display:block; width:100%; min-height:42px }
+.app-shell .kr-task-shortcut { display:block; width:100%; min-height:44px }
+@container plan-desk (min-width: 780px) {
+  .app-shell .kr-task-shortcut { justify-self:start; width:auto; min-height:32px; font-size:13px }
+  .kr-plan-grid:has(.kr-task-editor > summary[hidden]) .kr-task-shortcut { display:none }
 }
 @media(min-width:1120px) {
   .app-shell .topbar.kr-global-bar, .app-shell .kr-bar-right, .app-shell .kr-bar-left { flex-wrap:nowrap }
@@ -522,10 +523,8 @@
   .app-shell .kr-map-pill.is-upcoming span { display:none }
   .app-shell .kr-map-strip { gap:6px }
 }
-@media (min-width: 1100px) {
-  .app-shell .plan-branch:has(.kr-spent) > strong { min-height:3em }
-}
-.kr-spent { display:grid; gap:8px; padding-block:10px; border-block:1px solid var(--ro-border) }
+.kr-spent { width:100%; min-width:0; border-top:1px solid var(--ro-border) }
+.kr-spent[open] { display:grid; gap:8px }
 .kr-spent > div { display:flex; justify-content:space-between; gap:6px; align-items:center; flex-wrap:wrap }
 .kr-spent b { font-size:12px; overflow-wrap:anywhere }
 .kr-spent > div > span { display:flex; gap:5px }

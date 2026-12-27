@@ -16,6 +16,8 @@ export function LineupDecision({ fit, state }: {
   const choices = roleOrder.filter(role => current.assignments[role]);
   const fits = !current.stale && current.status === "POOL_FITS";
   const alternatives = !fit && state.assessment?.branches;
+  const lineup = choices.length > 0 && <p className="kr-lineup-picks">{choices.map(role =>
+    <span className="kr-role-pair" key={role}><RoleMark lane={role} size={18} /> {chip(current.assignments[role], "sm")}</span>)}</p>;
   return <section className="kr-lineup-decision" aria-label="Lineup readiness">
     <div>
       <strong>{current.lineup_confirmed_at ? "Starting five confirmed" : "Starting five"}</strong>
@@ -26,10 +28,10 @@ export function LineupDecision({ fit, state }: {
     </div>
     {!fits && <p>{text(current.reason)}</p>}
     {!waiting && (current.stale || current.status !== "POOL_FITS") && <p>{text(current.fallback)}</p>}
-    {choices.length > 0 && <p className="kr-lineup-picks">{choices.map(role =>
-      <span className="kr-role-pair" key={role}><RoleMark lane={role} size={18} /> {chip(current.assignments[role], "sm")}</span>)}</p>}
-    {(fits || alternatives || current.lineup_confirmed_at) && <details>
+    {!fit && lineup}
+    {(fits || alternatives || current.lineup_confirmed_at || (fit && lineup)) && <details>
       <summary>Lineup details</summary>
+      {fit && lineup}
       {fits && <p>{text(current.reason)}</p>}
       {alternatives && alternatives.map(row => <p key={row.branch_id}>
         {row.branch_id === "primary" ? "Primary" : "Reserve"} {chip(row.pick_id)} · {row.readiness?.stale ? "Reassess" : words(row.readiness?.status)}

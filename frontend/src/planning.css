@@ -51,3 +51,34 @@
 .kr-branch-roles .kr-role-pair { margin: 0; }
 .kr-branch-roles small { color: var(--ink-secondary); }
 .planning-details li + li { margin-top: 4px; }
+
+.kr-plan-grid .planning-panel { gap: 10px; padding: 14px; }
+.kr-plan-grid .plan-fields { gap: 8px 12px; margin: 0 0 12px; }
+.plan-fields > button { grid-column: 1 / -1; justify-self: start; }
+.kr-plan-grid .planning-field { font-size: 13px; }
+.kr-plan-grid .planning-field :is(input, select) { min-height: 38px; padding: 6px 8px; }
+.kr-comparison .kr-compare-heading { align-items: end; }
+.kr-comparison .kr-compare-heading .kr-path-actions { margin-inline-start: auto; gap: 6px; }
+.kr-compare-heading .kr-path-actions button { min-height: 36px; padding: 6px 9px; font-size: 13px; }
+.kr-comparison .kr-compare-heading .assessment-objective { color: var(--ink-secondary); font-size: 14px; margin-top: 4px; }
+.kr-lock-note { color: var(--ink-secondary); font-size: 13px; }
+.kr-comparison .plan-columns { gap: 10px; align-items: start; }
+.kr-comparison .plan-branch {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  padding: 12px;
+  gap: 8px;
+  background: var(--z0-surface-opaque);
+  font-size: 13px;
+}
+.kr-pick-heading { display: grid; gap: 6px; }
+.kr-pick-heading .champ-slot-compact .champ-portrait { flex-basis: 40px; width: 40px; }
+.kr-pick-heading .champ-slot-copy strong { font-size: 14px; }
+.kr-pool-impact { min-height: 3.5em; }
+.kr-comparison .kr-lineup-decision { margin: 0; border: 0; padding: 0; }
+.kr-comparison .kr-lineup-decision > div { justify-content: space-between; gap: 4px; }
+.kr-comparison .plan-branch summary, .planning-panel .kr-branch-check summary { padding-block: 6px; }
+.kr-comparison .assessment-evidence { grid-template-columns: minmax(0, 1fr); }
+@media (any-pointer: coarse) {
+  .kr-plan-grid .planning-field :is(input, select), .kr-plan-grid button, .kr-plan-grid summary { min-height: 44px; }
+}

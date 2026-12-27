@@ -117,9 +117,11 @@ function IntentForm({ state, disabled, submit, intentDraft = {}, setIntentDraft 
         </select>
       </label>
     </fieldset>
-    <button type="submit" className="button button-primary" disabled={disabled}>Compare legal branches</button>
-    {rehearsal && !state.assessment && previous.required_pick === "Rumble" && previous.flexible_pick === "Jayce" &&
-      <small> Check {chip("Rumble")} vs {chip("Jayce")} · No turns committed</small>}
+    <div className="kr-path-actions">
+      <button type="submit" className="button button-primary" disabled={disabled}>Compare legal branches</button>
+      {rehearsal && !state.assessment && previous.required_pick === "Rumble" && previous.flexible_pick === "Jayce" &&
+        <small>Check {chip("Rumble")} vs {chip("Jayce")} · No turns committed</small>}
+    </div>
   </form>;
 }
 
@@ -172,12 +174,14 @@ export function PlanAssessment({
     </section>
   );
   if (!assessment || (assessment.manual_draft && canAssess)) return <section className="panel planning-panel" aria-label="Coach plan">
-    <p className="section-kicker">Map {state.series.game_no} · Before the draft</p>
-    <h2 className="kr-compare-start" id="kr-coach-intent" tabIndex={-1}>Assess a series plan</h2>
+    <div className="kr-compare-heading">
+      <h2 className="kr-compare-start" id="kr-coach-intent" tabIndex={-1}>Assess a series plan</h2>
+      <span className="section-kicker">Map {state.series.game_no} · Before the draft</span>
+    </div>
     {state.series.fixture_id === "practice-cloud9-g2" && !state.roster && <div className="kr-path-actions">
       <LineupAction state={state} /><span>Fictional TOP · Kira starts. Bram covers {chip("Rumble")} and {chip("Jayce")}.</span>
     </div>}
-    <p>Enter your intent for {nameFor(state.context.perspective.team_id ?? state.series.teams[0].team_id)}. Compare the required pick with a substitute before committing the draft.</p>
+    <p className="body-muted">Compare a required pick and a substitute for {nameFor(state.context.perspective.team_id ?? state.series.teams[0].team_id)} before locking the draft.</p>
     {!canAssessRole && <p className="role-authority-hint">Coach or Analyst role required to submit plan assessments.</p>}
     <IntentForm {...{ state, intentDraft, setIntentDraft, disabled: assessDisabled, submit, championFor }} />
   </section>;
@@ -192,48 +196,78 @@ export function PlanAssessment({
       <div>
         <p className="section-kicker">Map {assessment.game_no} · {state.synthetic ? "Fictional assessment" : "Hypothetical choices"}</p>
         <h2 className="kr-compare-start" id="kr-coach-intent" ref={comparisonStart} tabIndex={-1}>Compare draft branches</h2>
+        <p className="assessment-objective">{text(assessment.intent.objective)}</p>
       </div>
-      {canAssess && !state.synthetic && (
-        <div className="kr-path-actions">
+      {canAssess && <div className="kr-path-actions">
+        {!state.synthetic && <>
           <LineupAction state={state} />
-          {outdated && (review ? <p>Lineup changed · Resend the blueprint from Playbook to preserve assigned roles.</p> :
-            <button type="button" className="button button-primary" disabled={assessDisabled}
-              onClick={() => submit({operation:"ASSESS", intent:assessment.intent})}>Reassess with current five</button>)}
+          {outdated && !review && <button type="button" className="button button-primary" disabled={assessDisabled}
+            onClick={() => submit({operation:"ASSESS", intent:assessment.intent})}>Reassess with current five</button>}
           <button type="button" className="dw-control" onClick={editTargets}>Edit targets</button>
-          {Object.keys(intentDraft ?? {}).length > 0 && <span role="status">Unsaved edits · Compare again or
-            {" "}<button type="button" className="dw-control" onClick={() => { setIntentDraft?.({}); setReset(n => n+1); }}>Discard edits</button></span>}
-        </div>
-      )}
+        </>}
+        <button type="button" className="button button-secondary" disabled={assessDisabled}
+          title={!canAssessRole ? "Coach or Analyst role required" : undefined}
+          onClick={() => submit({ operation: "MANUAL_DRAFT" })}>Return to manual draft</button>
+      </div>}
     </div>
-    <p className="assessment-objective">{text(assessment.intent.objective)}</p>
+    {canAssess && !state.synthetic && Object.keys(intentDraft ?? {}).length > 0 &&
+      <p role="status">Unsaved edits · Compare again or
+        {" "}<button type="button" className="dw-control" onClick={() => { setIntentDraft?.({}); setReset(n => n+1); }}>Discard edits</button></p>}
     {review && <SubmittedLineup {...{ state, assessment, review, championFor }} />}
     {state.synthetic && <p className="body-muted">{assessment.author_kind === "HUMAN" ? "Submitted for coach review" : "Proposed from the confirmed map"}</p>}
     {canAssess && !state.synthetic && <>
-      <BranchCheck state={state}/>
-      {outdated ? <p role="status">Previous simulation · Refresh both paths before lock.</p> :
+      {outdated ? <p role="status">{review ? "Lineup changed · Resend the blueprint from Playbook to preserve assigned roles." :
+        "Previous simulation · Refresh both paths before lock."}</p> :
         <NextReserves state={state} branches={assessment.branches}/>}
+      <BranchCheck state={state} />
     </>}
-    {canAssess && <div>
-      <p>Choosing a branch locks all 20 picks and bans. Activate the plan separately after reviewing it.</p>
-      <button type="button" className="button button-secondary" disabled={assessDisabled}
-        title={!canAssessRole ? "Coach or Analyst role required" : undefined}
-        onClick={() => submit({ operation: "MANUAL_DRAFT" })}>Return to manual draft</button>
-    </div>}
+    {canAssess && <p className="kr-lock-note">Choosing a branch locks all 20 picks and bans. Activate the plan separately.</p>}
     {!state.roster && !state.synthetic && <p className="kr-warning">Practice · No confirmed five. Verify role coverage before using either option.</p>}
     <div className="plan-columns">{assessment.branches.map(branch =>
       <article key={branch.branch_id} className="plan-branch" aria-label={text(branch.label)}>
-        <p className="section-kicker">{branch.branch_id === assessment.selected_branch_id ? "Chosen draft" : "Hypothetical draft"}</p>
-        <h3>{text(branch.label)}</h3>
+        <div className="kr-pick-heading">
+          <DraftSlot imagePath={portraits[branch.pick_id]} name={championFor(branch.pick_id)}
+            label={branch.branch_id === assessment.selected_branch_id ? "Chosen draft" : "Hypothetical draft"}
+            fallbackLabel={state.synthetic ? "Fictional champion" : "Portrait unavailable"} compact />
+          <h3>{text(branch.label)}</h3>
+        </div>
+        {branch.next_pool.length > 0 && <strong className="kr-pool-impact">
+          {branch.next_pool.includes(flexible) ? "Keeps " : "Spends "}
+          {state.synthetic ? <ChampionChip name={flexible} fallbackLabel="Fictional champion" /> : chip(flexible)}
+          {branch.next_pool.includes(flexible) ? ` if Game ${assessment.game_no + 1} is reached.` : " on this map."}</strong>}
         {(state.synthetic || state.roster) && <LineupDecision state={state} fit={branch.readiness ?? null} />}
         {review && <p>Role pools at submission · {stale ? "STALE" : fit(branch.branch_id) ?? "UNVERIFIED"}</p>}
         {review && !stale && fit(branch.branch_id) === "MISMATCH" &&
           <p>Outside the confirmed players’ pools. Revise the lineup or record the draft manually.</p>}
-        <DraftSlot imagePath={portraits[branch.pick_id]} name={championFor(branch.pick_id)} label="Plan dependency"
-          fallbackLabel={state.synthetic ? "Fictional champion" : "Portrait unavailable"} compact />
-        {branch.next_pool.length > 0 && <strong>
-          {branch.next_pool.includes(flexible) ? "Keeps " : "Spends "}
-          {state.synthetic ? <ChampionChip name={flexible} fallbackLabel="Fictional champion" /> : chip(flexible)}
-          {branch.next_pool.includes(flexible) ? " available if another map is reached." : " on this map."}</strong>}
+        {assessment.intent.window === "RIVER_09" && branch.pick_id === patch.champion_id && <p>{patch.change}</p>}
+        {canAssess && (
+          <>
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={selectDisabled || Boolean(Object.keys(intentDraft ?? {}).length) || outdated || Boolean(stale) || !branch.readiness || branch.readiness.stale ||
+                branch.readiness.status === "POOL_CONFLICT" || fit(branch.branch_id) === "MISMATCH"}
+              title={!canSelectBranch ? "Coach authority required" : undefined}
+              onClick={() => {
+                const ban = branch.actions.find(a => a.kind === "BAN" && a.champion_id === assessment.intent.required_pick);
+                const players = state.roster?.players.filter(p => state.roster?.lineups.some(l =>
+                  l.game_no === assessment.game_no && l.starter_ids.includes(p.player_id)));
+                const message = [
+                  "Game " + assessment.game_no + " · Lock " + championFor(branch.pick_id) + " and all 20 turns?",
+                  ban && nameFor(ban.acting_team_id) + " bans " + championFor(ban.champion_id),
+                  players?.map(p => p.display_name || p.player_id).join(" · ") || "Practice only · Starters unverified",
+                  "Draft corrections will close. Activate the plan separately."
+                ].filter(Boolean).join("\n");
+                if (state.synthetic || window.confirm(message)) {
+                  submit({ operation: "SELECT", branch_id: branch.branch_id });
+                }
+              }}
+            >
+              {state.synthetic ? "Lock all 20 actions" : "Lock " + championFor(branch.pick_id) + " · 20 actions"}
+            </button>
+            {!canSelectBranch && <p className="role-authority-hint">Coach authority required</p>}
+          </>
+        )}
         {!state.synthetic && branch.next_pool.length > 0 && <details className="kr-spent"><summary>Inspect all ten simulated picks</summary>
           <small>Out for both teams if Game {assessment.game_no + 1} is reached</small>
           {state.series.teams.map(team => {
@@ -268,48 +302,19 @@ export function PlanAssessment({
             </div>)}
           </ChampionDetails>}
         </details>}
-        {assessment.intent.window === "RIVER_09" && branch.pick_id === patch.champion_id && <p>{patch.change}</p>}
-        <p>{state.series.teams.reduce((label,team) => label.replaceAll(team.team_id,team.name), text(branch.assumption))}</p>
         <ChampionDetails className="planning-details" summary="Draft order and next pool">{() => <>
+          <p>{state.series.teams.reduce((label,team) => label.replaceAll(team.team_id,team.name), text(branch.assumption))}</p>
           <ol>{branch.actions.map((action, index) => <li key={index}>{nameFor(action.acting_team_id)} · {action.kind.toLowerCase()} · {chip(action.champion_id)}</li>)}</ol>
           {branch.next_pool.length > 0
             ? <><h4>Available to both teams if another map is reached ({branch.next_pool.length})</h4><p>{chips(branch.next_pool)}</p></>
             : <p>This is the final reachable map.</p>}
           <p>Evidence · {branch.evidence_ids.join(", ")}</p>
         </>}</ChampionDetails>
-        {canAssess && (
-          <>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={selectDisabled || Boolean(Object.keys(intentDraft ?? {}).length) || outdated || Boolean(stale) || !branch.readiness || branch.readiness.stale ||
-                branch.readiness.status === "POOL_CONFLICT" || fit(branch.branch_id) === "MISMATCH"}
-              title={!canSelectBranch ? "Coach authority required" : undefined}
-              onClick={() => {
-                const ban = branch.actions.find(a => a.kind === "BAN" && a.champion_id === assessment.intent.required_pick);
-                const players = state.roster?.players.filter(p => state.roster?.lineups.some(l =>
-                  l.game_no === assessment.game_no && l.starter_ids.includes(p.player_id)));
-                const message = [
-                  "Game " + assessment.game_no + " · Lock " + championFor(branch.pick_id) + " and all 20 turns?",
-                  ban && nameFor(ban.acting_team_id) + " bans " + championFor(ban.champion_id),
-                  players?.map(p => p.display_name || p.player_id).join(" · ") || "Practice only · Starters unverified",
-                  "Draft corrections will close. Activate the plan separately."
-                ].filter(Boolean).join("\n");
-                if (state.synthetic || window.confirm(message)) {
-                  submit({ operation: "SELECT", branch_id: branch.branch_id });
-                }
-              }}
-            >
-              {state.synthetic ? "Lock all 20 actions" : "Lock " + championFor(branch.pick_id) + " · 20 actions"}
-            </button>
-            {!canSelectBranch && <p className="role-authority-hint">Coach authority required</p>}
-          </>
-        )}
       </article>)}</div>
     <div className="assessment-evidence">
       <div><h3>Opponent opening bans</h3>
         <p>{state.attached_scouting_findings?.length && !state.synthetic
-          ? "See the linked observations above. Both opening responses below are hypothetical."
+          ? "See the attached scouting observations. Both opening responses below are hypothetical."
           : state.series.teams.reduce((label,team) => label.replaceAll(team.team_id,team.name), text(tendency.finding))}</p>
       </div>
     </div>

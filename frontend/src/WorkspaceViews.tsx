@@ -136,8 +136,8 @@ export function WorkspaceViews({
 }) {
   const [taskNoteId, setTaskNoteId] = useState<string | null>(null);
   const {density} = useWorkspaceShell();
-  const [tasksOpenFor, setTasksOpenFor] = useState("");
-  const widePlan = !state.synthetic && density === "coach" && state.stage === "DRAFT";
+  const [tasksClosedFor, setTasksClosedFor] = useState("");
+  const collapsibleTasks = !state.synthetic && density === "coach" && state.stage === "DRAFT";
   function openAssessment() {
     setView("strategy");
     requestAnimationFrame(() => {
@@ -155,6 +155,8 @@ export function WorkspaceViews({
   const canCommitDraft = !auth || allowed.has("draft.action");
   const canLockDraft = !auth || allowed.has("draft.lock");
   const canActivatePlan = !auth || allowed.has("plan.activate");
+  const analystRole = auth?.principal?.role === "ANALYST" ||
+    (auth?.auth_mode === "LOCAL_LOOPBACK" && (!canActivatePlan || !canLockDraft));
   const canControlReplay = !auth || allowed.has("replay.command");
   const canRespond = !auth || allowed.has("recommendation.response");
   const canConfirmReview = !auth || allowed.has("map.review");
@@ -226,6 +228,44 @@ export function WorkspaceViews({
     state.series.origin === "MANUAL" &&
     (state.stage === "REPLAY" || state.stage === "PLAN");
 
+  const editingDraft = state.stage === "DRAFT" && !state.draft.actions.length;
+  const assessmentPanel = (
+    <PlanAssessment
+      intentDraft={intentDraft} setIntentDraft={setIntentDraft}
+      key={state.draft.draft_id}
+      state={state}
+      disabled={disabled}
+      canAssess={canAssess}
+      canSelectBranch={canSelectBranch}
+      championFor={championFor}
+      nameFor={nameFor}
+      submit={(fields) =>
+        void command(
+          "Saving plan assessment",
+          `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`,
+          fields,
+          fields.operation === "MANUAL_DRAFT" ? "draft" : undefined,
+        ).then(updated => {
+          if (updated && fields.operation === "SELECT") {
+            requestAnimationFrame(() => {
+              const panel = document.querySelector<HTMLElement>(".strategy-panel");
+              panel?.focus({preventScroll:true});
+              panel?.scrollIntoView({block:"start"});
+            });
+          }
+          if (updated && fields.operation === "ASSESS") {
+            setIntentDraft({});
+            requestAnimationFrame(() => {
+              const start = document.getElementById("kr-coach-intent");
+              start?.focus({preventScroll:true});
+              start?.scrollIntoView({block:"start"});
+            });
+          }
+        })
+      }
+    />
+  );
+
   return (
     <>
       {(view === "draft" || (view === "review" && state.stage === "DRAFT")) && (
@@ -246,7 +286,7 @@ export function WorkspaceViews({
                       Map {note.map_no} · {note.text}
                       {canEditTasks && state.plan && state.stage !== "REVIEW" && state.stage !== "COMPLETE" &&
                         <button type="button" className="kr-create-task" disabled={disabled}
-                          onClick={() => { setTasksOpenFor(state.draft.draft_id); setTaskNoteId(note.note_id); setView("strategy"); }}>
+                          onClick={() => { setTasksClosedFor(""); setTaskNoteId(note.note_id); setView("strategy"); }}>
                           Create task
                         </button>}
                     </span>
@@ -364,15 +404,23 @@ export function WorkspaceViews({
       )}
 
       {view === "strategy" && (
-        <div className={"kr-plan-grid" + (widePlan ? " kr-plan-focus" : "")}>
+        <div className="kr-plan-grid">
+          {(analystRole || density === "analyst") && (
+            <p className="kr-plan-access kr-inline-banner">
+              {analystRole
+                ? "Analyst view · Coach role required to lock drafts, activate plans, or issue briefs."
+                : "Analyst view · This changes the level of detail. Your role and permissions stay the same."}
+            </p>
+          )}
           <div className="kr-plan-col">
-            <button type="button" className="dw-control kr-task-shortcut" onClick={() => {
+            <button type="button" className="dw-control kr-task-shortcut" aria-controls="role-tasks" onClick={() => {
               const target = document.getElementById("role-tasks");
               const parent = target?.closest("details");
               if (parent) parent.open = true;
               target?.focus({preventScroll:true});
               target?.scrollIntoView({block:"start"});
             }}>Jump to role tasks · {state.plan?.role_tasks?.length ?? 0} saved ↓</button>
+            {editingDraft && assessmentPanel}
             {(state.plan || state.draft.actions.length > 0) &&
               !(state.assessment && state.stage === "DRAFT") && (
                 <StrategyPanel
@@ -464,40 +512,7 @@ export function WorkspaceViews({
                 </ul>
               </section>
             )}
-            <PlanAssessment
-              intentDraft={intentDraft} setIntentDraft={setIntentDraft}
-              key={state.draft.draft_id}
-              state={state}
-              disabled={disabled}
-              canAssess={canAssess}
-              canSelectBranch={canSelectBranch}
-              championFor={championFor}
-              nameFor={nameFor}
-              submit={(fields) =>
-                void command(
-                  "Saving plan assessment",
-                  `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/assessment`,
-                  fields,
-                  fields.operation === "MANUAL_DRAFT" ? "draft" : undefined,
-                ).then(updated => {
-                  if (updated && fields.operation === "SELECT") {
-                    requestAnimationFrame(() => {
-                      const panel = document.querySelector<HTMLElement>(".strategy-panel");
-                      panel?.focus({preventScroll:true});
-                      panel?.scrollIntoView({block:"start"});
-                    });
-                  }
-                  if (updated && fields.operation === "ASSESS") {
-                    setIntentDraft({});
-                    requestAnimationFrame(() => {
-                      const start = document.getElementById("kr-coach-intent");
-                      start?.focus({preventScroll:true});
-                      start?.scrollIntoView({block:"start"});
-                    });
-                  }
-                })
-              }
-            />
+            {!editingDraft && assessmentPanel}
             {state.revision_comparison && (
               <PlanRevisionComparison state={state} championFor={championFor} />
             )}
@@ -508,24 +523,26 @@ export function WorkspaceViews({
             />
           </div>
 
-          <div className="kr-plan-col">
-            <details className="kr-task-editor" open={!widePlan || tasksOpenFor === state.draft.draft_id}
+          <div className="kr-plan-col kr-plan-side">
+            <details className="kr-task-editor" open={!collapsibleTasks || tasksClosedFor !== state.draft.draft_id}
               onToggle={e => {
-                if (widePlan) setTasksOpenFor(e.currentTarget.open ? state.draft.draft_id : "");
+                if (collapsibleTasks) setTasksClosedFor(e.currentTarget.open ? "" : state.draft.draft_id);
               }}>
-              <summary hidden={!widePlan}>Open role tasks and player brief</summary>
-            <RoleTasksAndBriefPanel
-              state={state}
-              initialNoteId={taskNoteId}
-              clearNote={() => setTaskNoteId(null)}
-              disabled={disabled}
-              canEditTasks={canEditTasks}
-              isCoach={isCoach}
-              onSaveTask={onSaveRoleTask}
-              onIssueBrief={onIssueBrief}
-              onRevokeBrief={onRevokeBrief}
-              onOpenBriefModal={onOpenBriefModal}
-            />
+              <summary hidden={!collapsibleTasks}>
+                {tasksClosedFor === state.draft.draft_id ? "Open role tasks and player brief" : "Hide task editor"}
+              </summary>
+              <RoleTasksAndBriefPanel
+                state={state}
+                initialNoteId={taskNoteId}
+                clearNote={() => setTaskNoteId(null)}
+                disabled={disabled}
+                canEditTasks={canEditTasks}
+                isCoach={isCoach}
+                onSaveTask={onSaveRoleTask}
+                onIssueBrief={onIssueBrief}
+                onRevokeBrief={onRevokeBrief}
+                onOpenBriefModal={onOpenBriefModal}
+              />
             </details>
           </div>
         </div>

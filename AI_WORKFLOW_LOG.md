@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.41 (WF-167, champion portraits and approved brief downloads)
+**Log version:** 1.42 (WF-168, Research lab and Active Plan)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2123,6 +2123,14 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Verification** — TypeScript, Vite (283.83 kB main JS, zero build warnings), CSS, whitespace and clean-copy documentation checks passed. All six requested Playwright suites passed. The targeted walkthrough exercised both themes, 320–1440 px, 200% zoom and 192 layout samples with zero horizontal overflow. The [public headings](frontend/src/public-review.css) use the requested spacing. Light overview table labels improved from 4.48:1 to at least 5.14:1 in sampled contrast. Twelve downloads passed file, audience and content checks. The local macOS importer recognized each HTML-based DOC. The private receipt records file-level reconciliation separately.
 - **Limits and next decision** — See local `.test-artifacts/wf167/HANDOFF.md` and `index.html`. Data came from fictional workflows and cached catalog art. Word, Pages, LibreOffice and Google Docs application checks, assistive technology, the advisory detector and independent review remain NOT_RUN. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. `MODEL_NOT_ADMITTED`. `PENDING_CROSS_OS_MATRIX`. Next, owner visual review of the comparisons and brief samples before any publication, deployment or WF-168.
 
+### WF-168 — Research lab and Active Plan · 2026-12-27
+
+- **Actor and scope** — OpenAI Codex used Caveman and the Existing Screen Audit. The owner approved the shared layout plan. Uncommitted candidate on `feat/wf168-human-research-lab-and-coach-active-plan` from main `26b7ad5684dd7a6bd3553c9f4807639e929edf1f`. G1–G6 preserved. No change to the backend, contracts, dependencies, tests or deployment.
+- **Forecast evidence** — [Research lab](frontend/src/ResearchLabPanel.tsx) explains the question and admission limit for each model family. One filter selects exact model IDs. Each run retains its original finding, protocol, split, metrics, limitations, source and nine checks under one keyboard disclosure. Joint studies count in each participating family. `MODEL_NOT_ADMITTED` and `M08_MODEL_NOT_ADMITTED` remain visible. No model admission or live probability.
+- **Coach decisions (PA24–PA27)** — A coach can compare Bram’s Game 3 reserves before choosing Rumble or Jayce and inspect starter conflicts, opponent responses and sources before locking. [Branch comparison](frontend/src/PlanAssessment.tsx) retains the separate lock and activation steps. [Active Plan](frontend/src/StrategyPanel.tsx) keeps the lineup, fallback and current decision near the primary action. The [task editor](frontend/src/WorkspaceViews.tsx) follows desktop scrolling through the plan and Ask Kairon. Server permissions govern the Analyst restriction. Switching display density alone preserves the signed-in role. Existing replay and review tests retained expiry, proposed changes and confirmed carryover.
+- **Checks** — Typecheck, Vite (283.89 kB main JS, no build warnings), CSS audit, whitespace, protected paths and clean-copy documentation checks passed. All six unchanged Playwright suites passed on isolated loopback workspaces. An initial 200% zoom probe detected internal clipping. Sizing the columns to the available workspace resolved it. The final 216 Chromium samples across both themes had zero horizontal overflow or detected clipping and a 5.02:1 minimum sampled contrast. At 1280 × 720 the deciding row began at y=457 and Activate plan at y=207. Canceled locks, role restrictions, explicit activation and cross-tab brief revocation passed. The private receipt records file reconciliation separately.
+- **Limits and next step** — Local evidence in `.test-artifacts/wf168/HANDOFF.md` and `index.html` includes 60 comparison pairs and 12 additional views. Fictional workspaces and cached catalog art only. No independent audit, assistive technology run or advisory detector. H06 `human_coach_validation: NOT_RUN`. Coaching benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`. Next, the owner reviews the gallery and diff before any commit, merge or deployment.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2317,6 +2325,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.39 | 2026-12-27 | WF-165. Command search, role legibility, offline gate counts and observer views. |
 | 1.40 | 2026-12-27 | WF-166. Match Series filters, role tasks, manual notes, replay conditions and saved lineups. |
 | 1.41 | 2026-12-27 | WF-167. Champion portraits, audience-bound downloads and public heading spacing. |
+| 1.42 | 2026-12-27 | WF-168. Model admission explanations, draft comparison, Active Plan actions and staff authority. |
 
 ## 10. Provenance of the forwarded review summary
 

@@ -46,18 +46,11 @@
   .app-shell .kr-next-pool :is(td,th) { padding-block:3px }
 }
 
-.app-shell .kr-plan-grid.kr-plan-focus { grid-template-columns:minmax(0,1fr) }
-.app-shell .kr-plan-focus .kr-task-shortcut { display:block; justify-self:start; width:auto; min-height:40px }
+.kr-task-editor > summary:not([hidden]) { padding-block:6px; font-size:13px; color:var(--ro-interactive); font-weight:650 }
 .kr-task-editor { min-width:0 }
-.kr-task-editor > summary:not([hidden]) { padding:12px; font-weight:700; cursor:pointer }
-.kr-plan-focus .kr-next-pool .kr-different { background:color-mix(in srgb,var(--ro-interactive) 9%,transparent) }
+.kr-comparison .kr-next-pool .kr-different { background:color-mix(in srgb,var(--ro-interactive) 9%,transparent) }
 .kr-secondary-tools > div { display:flex; gap:5px }
 .kr-secondary-tools > summary.kr-bar-pill { display:none }
-@media (min-width:1000px) {
-  .kr-plan-focus .kr-next-pool table :is(th,td) { font-size:14px; padding:5px 8px }
-  .kr-plan-focus .kr-next-pool th:first-child { width:18% }
-  .kr-plan-focus .kr-next-pool h3 { font-size:18px }
-}
 @media (max-width:600px) {
   .kr-secondary-tools { position:relative }
   .kr-secondary-tools > summary.kr-bar-pill { display:inline-flex; cursor:pointer }
