@@ -147,7 +147,7 @@
 .sa-pill-info {
   background: var(--ro-selected);
   color: var(--ro-selection-text);
-  border-color: #bae6fd;
+  border-color: var(--ro-interactive);
 }
 
 .sa-pill-neutral {

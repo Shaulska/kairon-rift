@@ -1,4 +1,5 @@
 /** PR 4 E2E Suite: Draft Forge 3-Col 100dvh Workbench, Matchups 1v1/2v2 -> Forge Handoff, 3-Cohort Scouting + Early Game Tabs, BYOD CSV Quarantine & Responsive Contrast Audit. */
+import { setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -80,15 +81,6 @@ async function waitServerReady() {
     await wait(100);
   }
   assert.ok(serverLog.includes(`Uvicorn running on ${base}`), `Server failed to start:\n${serverLog}`);
-}
-
-async function setTheme(page, theme) {
-  const toggle = page.getByRole('button', { name: 'Dark theme', exact: true });
-  const isDark = (await toggle.getAttribute('aria-pressed')) === 'true';
-  if (isDark !== (theme === 'dark')) {
-    await toggle.click();
-  }
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
 async function snap(page, filename) {

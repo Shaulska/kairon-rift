@@ -1,5 +1,5 @@
 /* Coach surfaces share the Visual System v1.1 palette. */
-.kairon-canvas-bg, body::before {
+:where([data-theme="dark"]) .kairon-canvas-bg, :where([data-theme="dark"]) body::before {
   --bg-grid-line: color-mix(in srgb, var(--ro-text) 4%, transparent)
 }
 
@@ -38,6 +38,8 @@
   border: 1px solid var(--ro-border);
   box-shadow: 0 10px 32px rgb(1 10 29 / .2)
 }
+
+[data-theme="light"] .kr-profile-menu { box-shadow: var(--shadow-z3) }
 
 .kr-profile-menu:has(.sessions-popover) {
   width: min(360px, 92vw)
@@ -152,20 +154,20 @@
   color: #c2d8f5
 }
 
-.kr-opening .button {
+:where([data-theme="dark"]) .kr-opening .button {
   background: #38cfff;
   color: #010a1d;
   border-color: #38cfff;
   min-height: 44px;
 }
 
-.kr-opening .button-secondary {
+:where([data-theme="dark"]) .kr-opening .button-secondary {
   background: #041b42;
   color: #f8fafc;
   border-color: #8aa6c9
 }
 
-.kr-opening .button:hover {
+:where([data-theme="dark"]) .kr-opening .button:hover {
   background: #b6f1ff;
   color: #010a1d
 }
@@ -206,6 +208,25 @@
   justify-content: center;
   font: 600 16px var(--font-mono);
   color: #f8fafc
+}
+
+[data-theme="light"] .kr-opening {
+  background: var(--z0-surface-opaque);
+  color: var(--ink-primary);
+  border-color: var(--border-glass);
+  box-shadow: var(--shadow-z1);
+}
+
+[data-theme="light"] .kr-opening :is(h2, .kr-pair, .kr-scoreline) { color: var(--ink-primary) }
+[data-theme="light"] .kr-opening :is(p, small, h2 span, .kr-scoreline span, .kr-scorecard) {
+  color: var(--ink-secondary);
+  border-color: var(--border-strong)
+}
+[data-theme="light"] .kr-opening .kr-overline { color: var(--ro-interactive) }
+[data-theme="light"] .kr-pair .champ-portrait {
+  background: var(--slot-bg);
+  color: var(--ink-secondary);
+  border-color: var(--border-strong)
 }
 
 .kr-scoreline strong {
@@ -284,6 +305,8 @@
 .kr-simulation::backdrop {
   background: rgb(1 10 29 / .64)
 }
+
+[data-theme="light"] .kr-simulation::backdrop { background: var(--z3-backdrop) }
 
 .kr-simulation :is(section,h2) {
   margin: 14px 0

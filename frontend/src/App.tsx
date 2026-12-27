@@ -18,7 +18,7 @@ import {
 } from "./api";
 import { emitBriefEvent } from "./briefSync";
 import { Icon } from "./Icons";
-import { LegalNotice } from "./Design";
+import { LegalNotice, toggleTheme } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
 import { Button, EmptyPanel } from "./WorkspaceUi";
 import { SeriesBackupDialog, SavedSeries, type SeriesAction } from "./SeriesBackupDialog";
@@ -86,7 +86,6 @@ type ExportMode = null | "legacy" | "dual";
 const STORAGE_KEY = "rift-oracle.workspace.v1";
 const PENDING_CREATE_KEY = "rift-oracle.pending-create.v1";
 const ROLE_NAMES_KEY = "kairon-rift.role-names.v1";
-const THEME_KEY = "rift-oracle.theme.v1";
 const SYNC_INTERVAL_MS = 3000;
 
 function restoreCreation(): CreateSeriesBody | null {
@@ -1054,12 +1053,6 @@ function AppShell() {
       if (sequence === requestSequence.current) setBusy(null);
     }
   }
-
-  const toggleTheme = useCallback(() => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    writeStorage("localStorage", THEME_KEY, next);
-  }, []);
 
   // Global keyboard shortcuts (strictly suppressed when focus is inside editable controls).
   useEffect(() => {

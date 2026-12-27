@@ -1,4 +1,5 @@
 /** Exercise the connected coaching workflow against a real local API and database. */
+import { expectTheme, setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { runDraftChecks } from './check_draft_ui.mjs';
 import { checkVisualWorkspace } from './check_visual_workspace.mjs';
@@ -173,6 +174,7 @@ try {
   page.on('pageerror', error => scriptErrors.push(error.message));
   await page.goto(base, { waitUntil: 'networkidle' });
   await expect(page.getByRole('button', { name: 'Create synthetic series', exact: true })).toBeVisible();
+  await expectTheme(page, 'dark');
   await capture('welcome-desktop.png');
   await page.getByRole('button', { name: 'Create synthetic series', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Fill legal fixture draft', exact: true })).toBeVisible();
@@ -192,6 +194,7 @@ try {
     });
     const tab = await denied.newPage();
     await tab.goto(base);
+    await expectTheme(tab, 'dark');
     await tab.getByRole('button', { name: 'Create synthetic series' }).click();
     await tab.getByRole('group', { name: 'Draft champions' }).getByRole('button').first().click();
     await tab.getByRole('button', { name: 'Confirm ban', exact: true }).click();
@@ -372,13 +375,15 @@ try {
     await speed.focus();
     await speed.selectOption('2');
     await expect(speed).toHaveValue('2');
+    await expectTheme(replay, 'dark');
+    await setTheme(replay, 'light');
     await replay.screenshot({ path: path.join(artifacts, 'timed-replay-light.png'), fullPage: true });
     await replay.setViewportSize({ width: 720, height: 900 });
     await replay.evaluate(() => { document.body.style.zoom = '200%'; });
     assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await replay.evaluate(() => { document.body.style.zoom = ''; });
     await replay.setViewportSize({ width: 360, height: 800 });
-    await replay.getByRole('button', { name: 'Dark theme' }).click();
+    await setTheme(replay, 'dark');
     await expect(cursor).toHaveText('File cursor 2');
     assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await replay.screenshot({ path: path.join(artifacts, 'timed-replay-dark-mobile.png'), fullPage: true });
@@ -415,9 +420,7 @@ try {
       await replay.evaluate(() => { document.body.style.zoom = '200%'; });
       assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await replay.evaluate(() => { document.body.style.zoom = ''; });
-      const theme = replay.getByRole('button', { name: 'Dark theme' });
-      await theme.click();
-      await expect(theme).toHaveAttribute('aria-pressed', 'false');
+      await setTheme(replay, 'light');
       await later.press('Enter');
       await expect(after).toBeVisible();
       checks.push('Registered GRID objective review preserves earlier evidence and uses keyboard cutoffs across supported sizes and themes');
@@ -605,12 +608,10 @@ try {
   await expect(page.getByText('GRID series ID', { exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByText('GRID series ID', { exact: true })).not.toBeVisible();
-  const theme = page.getByRole('button', { name: 'Dark theme' });
-  const startingTheme = await theme.getAttribute('aria-pressed');
-  await theme.click();
-  await expect(theme).toHaveAttribute('aria-pressed', startingTheme === 'true' ? 'false' : 'true');
+  await expectTheme(page, 'dark');
+  await setTheme(page, 'light');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-  await theme.click();
+  await setTheme(page, 'dark');
   await capture('fictional-delayed-series-360.png', false);
   nextDelayed = { ...delayed, status: 'stale', failure: 'TRANSPORT_UNAVAILABLE', last_successful_fetch_age_seconds: 15 };
   await expect(page.getByRole('status')).toContainText('Showing the last confirmed snapshot', { timeout: 10000 });

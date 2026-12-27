@@ -11,6 +11,7 @@
   overscroll-behavior: contain;
 }
 .kr-backup-dialog::backdrop { background: rgb(1 9 22 / 70%); }
+[data-theme="light"] .kr-backup-dialog::backdrop { background: var(--z3-backdrop); }
 .kr-backup-saved { margin: 6vh auto; max-height: none; align-self: start; }
 .kr-backup-body {
   display: grid;

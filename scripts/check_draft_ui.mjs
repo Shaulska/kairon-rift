@@ -1,4 +1,6 @@
 /** Exercise draft previews against the real synthetic workspace and the read-only catalog against fictional responses. */
+import { expectTheme, setTheme } from './browser_theme.mjs';
+
 export async function runDraftChecks({ page, expect, assert, snapshot, capture, checks, base }) {
   const grid = page.getByRole('group', { name: 'Draft champions', exact: true });
   const inspector = page.getByRole('region', { name: 'Candidate preview', exact: true });
@@ -156,15 +158,16 @@ export async function runDraftChecks({ page, expect, assert, snapshot, capture, 
     await expect(catalog).toContainText('Rank-one base cooldown · 15 s → 17 s');
     await expect(catalog).toContainText('Tournament and stage applicability unknown');
     await expect(catalog).toContainText('Second cast at 16 s');
+    await expectTheme(page, 'dark');
     await patchSummary.scrollIntoViewIfNeeded();
     await capture('patch-reference-desktop.png', false, false);
     const viewport = page.viewportSize();
     await page.setViewportSize({ width: 360, height: 860 });
-    await page.getByRole('button', { name: 'Dark theme' }).click();
+    await setTheme(page, 'light');
     await patchSummary.evaluate(el => el.scrollIntoView({ block: 'start' }));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await capture('patch-reference-mobile.png', false, false);
-    await page.getByRole('button', { name: 'Dark theme' }).click();
+    await setTheme(page, 'dark');
     await page.setViewportSize(viewport);
     await patchSummary.press('Enter');
     await expect(catalog.getByRole('alert')).toBeVisible();

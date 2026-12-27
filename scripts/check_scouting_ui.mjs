@@ -1,4 +1,5 @@
 /** Playwright and Visual QA checks for the Stage 2 Opponent Scouting panel. */
+import { expectTheme, setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -133,6 +134,8 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     assert.equal(afterAttach.attached_scouting_findings.length, 1);
     assert.equal(afterAttach.attached_scouting_findings[0].decision_effect, 'REOPENS');
 
+    await expectTheme(page, 'dark');
+    await setTheme(page, 'light');
     const roleIcons = panel.locator('.scouting-role-tag svg');
     await expect(roleIcons.first()).toBeVisible();
     const roleColors = () => roleIcons.evaluateAll(nodes =>
@@ -146,8 +149,7 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 1440px light, got ${overflow}px`);
 
     // Toggle dark theme and capture dark desktop screenshot.
-    await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+    await setTheme(page, 'dark');
     await page.evaluate(() => window.scrollTo(0, 0));
     assert.ok(await roleIcons.evaluateAll(icons =>
       icons.every(icon => getComputedStyle(icon).color === getComputedStyle(document.documentElement).color)),
@@ -155,7 +157,7 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     await page.screenshot({ path: path.join(artifacts, 'scouting-desktop-dark.png'), fullPage: true });
 
     // Toggle back to light, verify strategy plan displays attached scouting assumption.
-    await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
+    await setTheme(page, 'light');
     await panel.getByRole('button', { name: 'Review in strategy plan', exact: true }).click();
     const strategyAttached = page.getByRole('region', { name: 'Attached scouting assumptions' });
     await expect(strategyAttached).toBeVisible();

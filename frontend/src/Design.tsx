@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { readStorage, writeStorage } from "./storage";
 import { Icon } from "./Icons";
 import { ProductLinks } from "./ProductLinks";
@@ -6,8 +6,8 @@ import { ProductLinks } from "./ProductLinks";
 const themeKey = "rift-oracle.theme.v1";
 
 export function initializeTheme() {
-  const dark = readStorage("localStorage", themeKey) === "dark";
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const light = readStorage("localStorage", themeKey) === "light";
+  document.documentElement.dataset.theme = light ? "light" : "dark";
 }
 
 const BRAND_PATH =
@@ -28,16 +28,25 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
+const isDark = () => document.documentElement.dataset.theme !== "light";
+
+export function toggleTheme() {
+  const next = isDark() ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  writeStorage("localStorage", themeKey, next);
+}
+
+// The command palette and the toolbar both change the document theme.
+function subscribeTheme(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
 export function ThemeToggle() {
-  const [dark, setDark] = useState(document.documentElement.dataset.theme === "dark");
-  function toggle() {
-    const next = dark ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    setDark(!dark);
-    writeStorage("localStorage", themeKey, next);
-  }
+  const dark = useSyncExternalStore(subscribeTheme, isDark);
   return (
-    <button type="button" className="theme-toggle" aria-label="Dark theme" aria-pressed={dark} onClick={toggle}>
+    <button type="button" className="theme-toggle" aria-label="Dark theme" aria-pressed={dark} onClick={toggleTheme}>
       <Icon name={dark ? "moon" : "sun"} size={16} />
     </button>
   );

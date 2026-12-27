@@ -1,4 +1,5 @@
 /** Stage 5 Plan Monitor, 2 s on-demand detail, PA37 perspective, & PA38 Review-to-Next-Draft E2E check. */
+import { setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -59,8 +60,7 @@ async function signIn(page, baseUrl, token, workspaceId = null) {
 async function checkOverflowAndThemes(page, label, screenshotPrefix) {
   const results = {};
   for (const theme of ['light', 'dark']) {
-    const themeToggle = page.getByRole('button', { name: 'Dark theme', exact: true }).first();
-    if (await themeToggle.getAttribute('aria-pressed') !== String(theme === 'dark')) await themeToggle.click();
+    await setTheme(page, theme);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(150);
@@ -84,8 +84,7 @@ async function checkOverflowAndThemes(page, label, screenshotPrefix) {
       results[`${theme}_${width}`] = metrics;
     }
   }
-  const toggle = page.getByRole('button', { name: 'Dark theme', exact: true }).first();
-  if (await toggle.getAttribute('aria-pressed') === 'true') await toggle.click();
+  await setTheme(page, 'light');
   await page.setViewportSize({ width: 1440, height: 900 });
   return results;
 }
@@ -206,7 +205,11 @@ try {
   const dial = coachPage.getByTestId('replay-deadline');
   await dial.waitFor({ state: 'visible', timeout: 10000 });
   assert.match(await dial.innerText(), /00:50/);
+  await setTheme(coachPage, 'light');
   await dial.screenshot({ path: path.join(artifacts, 'stage05-replay-deadline.png') });
+  await setTheme(coachPage, 'dark');
+  assert.match(await dial.innerText(), /00:50/);
+  await dial.screenshot({ path: path.join(artifacts, 'stage05-replay-deadline-dark.png') });
   await coachPage.getByRole('button', { name: 'Seek to 10:00' }).click();
   await coachPage.getByTestId('monitor-perspective-select').selectOption('OBSERVER');
   await coachPage.getByTestId('monitor-preset-540').click();

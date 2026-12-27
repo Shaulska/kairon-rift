@@ -1,4 +1,5 @@
 // Local visual and behavioral checks. Requires an isolated development database.
+import { expectTheme, setTheme } from "./browser_theme.mjs";
 import {createRequire} from "node:module";
 import {mkdir} from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -114,11 +115,12 @@ try {
   const namesVisible = () => roleMarks.evaluateAll(nodes => nodes.every(n =>
     getComputedStyle(n.querySelector(".kr-role-name")).clipPath === "none"));
   assert.equal(await namesVisible(), false);
+  await expectTheme(coach, "dark");
+  await setTheme(coach, "light");
   await capture("coach-compare");
-  await ctl("Dark theme").click();
+  await setTheme(coach, "dark");
   await capture("coach-compare-dark");
-  assert.equal(await ctl("Dark theme").getAttribute("aria-pressed"), "true");
-  await ctl("Dark theme").click();
+  await setTheme(coach, "light");
   await roleLabels.press("Space");
   assert.ok(await namesVisible());
   await capture("coach-compare-names");
@@ -322,6 +324,8 @@ try {
     assert.equal(await theme.getAttribute("aria-pressed"), String(value === "dark"));
     assert.equal(await page.locator("html").getAttribute("data-theme"), value);
   };
+  await verifyTheme("dark");
+  await theme.click();
   await verifyTheme("light");
   await theme.click();
   await verifyTheme("dark");

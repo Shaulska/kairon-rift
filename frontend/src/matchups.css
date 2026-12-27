@@ -146,9 +146,9 @@
 }
 
 .matchups-badge-stage {
-  background: #e0f2fe;
-  color: #075985;
-  border-color: #0284c7;
+  background: var(--ro-selected);
+  color: var(--ro-interactive);
+  border-color: var(--ro-interactive);
 }
 
 [data-theme="dark"] .matchups-badge-stage {
@@ -170,9 +170,9 @@
 }
 
 .matchups-badge-warn {
-  background: #fef3c7;
-  color: #78350f;
-  border-color: #d97706;
+  background: var(--ro-color-warning-bg);
+  color: var(--ro-color-warning);
+  border-color: var(--border-strong);
 }
 
 [data-theme="dark"] .matchups-badge-warn {
@@ -182,9 +182,9 @@
 }
 
 .matchups-badge-ok {
-  background: #d1fae5;
-  color: #065f46;
-  border-color: #059669;
+  background: var(--ro-color-success-bg);
+  color: var(--ro-color-success);
+  border-color: var(--border-strong);
 }
 
 [data-theme="dark"] .matchups-badge-ok {

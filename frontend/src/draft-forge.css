@@ -549,6 +549,8 @@
   background: var(--ro-color-team-blue);
 }
 
+[data-theme="light"] .forge-split { background: var(--border-glass); }
+
 .forge-split > div {
   height: 100%;
   background: var(--ro-color-action);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Anonymous public routes only. No live credentials, player data or changes.
+import { expectTheme, setTheme } from "./browser_theme.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -32,9 +33,8 @@ try {
   const pages = { overview: "Product tour", privacy: "Privacy Policy", terms: "Terms of Service" };
   async function checkLayout(name, size, theme) {
     await page.setViewportSize({ width: size, height: 900 });
-    if (await page.locator("html").getAttribute("data-theme") !== theme) await button("Dark theme").click();
+    await setTheme(page, theme);
     await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, [name, size, theme, overflow].join(" "));
     if (size === 1440 || size === 360) {
@@ -42,6 +42,7 @@ try {
     }
   }
   await page.goto(base + "/");
+  await expectTheme(page, "dark");
   await expect(page.getByRole("heading", { name: "Clash & 5-Stack", exact: true })).toBeVisible();
   await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
   await expect(button("Team sign-in")).toBeVisible();
@@ -113,6 +114,7 @@ try {
   for (const slug of Object.keys(pages)) {
     await noJS.goto(base + "/" + slug + "/");
     await expect(noJS.locator("main h1")).toBeVisible();
+    await expect(noJS.locator("main h1")).toHaveCSS("color", "rgb(248, 250, 252)");
     await expect(noJS.locator("main a[href^='mailto:']")).toBeVisible();
     await expect(noJS.locator("main a[href^='mailto:']")).toHaveCount(1);
     await expect(noJS.locator("main a[href^='mailto:']")).toHaveAttribute("href", "mailto:support@kairon-rift.com");

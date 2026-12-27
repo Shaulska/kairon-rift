@@ -265,7 +265,7 @@ export function CommandPalette({
         id: "action-theme",
         group: "Quick Actions",
         label: "Switch Theme",
-        keywords: "dark light sapphire glacial theme",
+        keywords: "dark light sapphire warm paper theme",
         icon: "patch-regime",
         run: onToggleTheme,
       },

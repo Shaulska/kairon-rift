@@ -1,4 +1,5 @@
 /** Run against a fictional workspace. Capture before navigating to any source-backed view. */
+import { expectTheme } from './browser_theme.mjs';
 import { minimumTextContrast } from './browser_text_contrast.mjs';
 
 export async function checkVisualWorkspace({ page, expect, assert, snapshot, capture, checks, base, verifyCached }) {
@@ -46,14 +47,14 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
 
   const widths = [1440, 1280, 1024, 768, 390, 360];
   const minContrast = {};
-  for (const dark of [false, true]) {
-    if (dark) await theme.click();
-    await expect(theme).toHaveAttribute('aria-pressed', String(dark));
+  for (const tone of ['dark', 'light']) {
+    if (tone === 'light') await theme.click();
+    await expectTheme(page, tone);
+    const ink = tone === 'dark' ? 'rgb(248, 250, 252)' : 'rgb(22, 34, 56)';
     await expect(page.getByRole('img', { name: 'Kairon Rift', exact: true }).first()).toBeVisible();
     await expect(page.locator('.brand-name').first()).toHaveText('KAIRON RIFT');
-    await expect(page.locator('.brand-name').first()).toHaveCSS('color', dark ? 'rgb(248, 250, 252)' : 'rgb(10, 36, 88)');
+    await expect(page.locator('.brand-name').first()).toHaveCSS('color', ink);
     await expect(page).toHaveTitle(/Kairon Rift/);
-    const tone = dark ? 'dark' : 'light';
     await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
     const contrastSample = await page.evaluate(minimumTextContrast, 'main *, .topbar *, .sidebar *');
     assert.ok(contrastSample[0] >= 4.5, `Text contrast below 4.5 in ${tone}: ${JSON.stringify(contrastSample)}`);
@@ -64,7 +65,7 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
       await expect(confirm).toBeEnabled();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Draft overflows at ${width}/${tone}`);
       const title = await page.locator('h1').evaluate(el => getComputedStyle(el).color);
-      assert.equal(title, dark ? 'rgb(248, 250, 252)' : 'rgb(10, 36, 88)');
+      assert.equal(title, ink);
       if (width === 1440) {
         for (const selector of ['.dw-board h2', '.dw-inspector h2', '.dw-inspector .dw-message', '.dw-primary']) {
           const box = await page.locator(selector).boundingBox();
@@ -107,9 +108,11 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
     await grid.getByRole('button').first().click();
     await expect(confirm).toBeEnabled();
   }
+  const savedTheme = () => page.evaluate(() => localStorage.getItem('rift-oracle.theme.v1'));
+  assert.equal(await savedTheme(), 'light');
   await page.reload();
-  await expect(theme).toHaveAttribute('aria-pressed', 'true');
-  await theme.click();
+  await expectTheme(page, 'light');
+  await expect(page.locator('.brand-name').first()).toHaveCSS('color', 'rgb(22, 34, 56)');
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce', contrast: 'more' });
   await page.getByRole('searchbox', { name: 'Search draft champions' }).focus();
   await page.keyboard.press('Tab');
@@ -122,7 +125,12 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
   assert.deepEqual(focus, { visible: true, forced: true, zeroMotion: true });
   await expect(page.locator('.brand-name').first()).toBeVisible();
   await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference', contrast: 'no-preference' });
-  checks.push(`Six viewport widths in both themes (min contrast light=${minContrast.light}:1, dark=${minContrast.dark}:1), v1.1 sapphire ink, first-viewport turn/choice/reason, keyboard focus, forced colors, reduced motion and persisted theme`);
+  await theme.click();
+  await expectTheme(page, 'dark');
+  assert.equal(await savedTheme(), 'dark');
+  await page.reload();
+  await expectTheme(page, 'dark');
+  checks.push(`Six viewport widths in both themes (min contrast light=${minContrast.light}:1, dark=${minContrast.dark}:1), v1.1 Zero-Black Sapphire and Warm Paper, first-viewport turn/choice/reason, keyboard focus, forced colors, reduced motion and persisted theme`);
 
   if (verifyCached) {
     const unexpected = [];

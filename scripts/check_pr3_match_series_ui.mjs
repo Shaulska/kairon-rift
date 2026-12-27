@@ -1,4 +1,5 @@
 /** PR 3 E2E Suite: Manual BO3 2-1, Roster/Sub, Dual Brief Canary, Two-Tab Revocation, 100dvh AppShell, Contrast & Viewports. */
+import { setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -58,15 +59,6 @@ async function waitServerReady() {
     await wait(100);
   }
   assert.ok(serverLog.includes(`Uvicorn running on ${base}`), `Server failed to start:\n${serverLog}`);
-}
-
-async function setTheme(page, theme) {
-  const toggle = page.getByRole('button', { name: 'Dark theme', exact: true });
-  const isDark = (await toggle.getAttribute('aria-pressed')) === 'true';
-  if (isDark !== (theme === 'dark')) {
-    await toggle.click();
-  }
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
 // Use the preview as a deterministic test script. Commit every turn on the original

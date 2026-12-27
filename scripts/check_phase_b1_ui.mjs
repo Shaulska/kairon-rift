@@ -1,4 +1,5 @@
 /** WF-105 · synthetic PostgreSQL workspace, local browser only. Run after the frontend build. */
+import { setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { spawn } from 'node:child_process';
@@ -28,11 +29,13 @@ const browser = await chromium.launch({ headless: true, executablePath: process.
 
 async function visual(page, screen) {
   for (const theme of ['light', 'dark']) {
-    const toggle = page.getByRole('button', { name:'Dark theme' });
-    if ((await toggle.getAttribute('aria-pressed') === 'true') !== (theme === 'dark')) await toggle.click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await setTheme(page, theme);
     for (const width of [1440, 1280, 1024, 768, 720, 360]) {
       await page.setViewportSize({ width, height: 900 });
+      // Wait for the toolbar's media-query listener to switch Share layouts.
+      if (screen !== 'signin') {
+        await expect(page.locator('.kr-secondary-tools')).toHaveJSProperty('open', width > 600);
+      }
       await page.evaluate(() => document.fonts.ready);
       const result = {
         overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
@@ -46,7 +49,7 @@ async function visual(page, screen) {
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name:'Dark theme' }).click();
+  await setTheme(page, 'light');
 }
 
 async function exercise(accounts) {

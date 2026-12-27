@@ -38,6 +38,7 @@
   font: 550 13px/1.4 var(--font-ui);
   color: var(--ink-primary);
 }
+[data-theme="light"] .clash-prep :is(input, select) { background: var(--z0-inset); }
 .clash-prep input::placeholder { color: var(--ink-secondary); opacity: 1; }
 .clash-prep :is(input,select):focus-visible, .clash-prep button:focus-visible {
   outline: 2px solid var(--ro-focus);
@@ -119,6 +120,7 @@
 .clash-readout > div { display: grid; align-content: start; gap: 8px; }
 .clash-readout > .clash-actions { display: flex; grid-column: 1/-1; }
 .clash-split { background: var(--semantic-emerald); border-radius: var(--radius-pill); height: 7px; }
+[data-theme="light"] .clash-split { background: var(--border-glass); }
 .clash-split span { background: var(--accent-cyan); height: 100%; display: block; border-radius: inherit; }
 .clash-prep pre { white-space: pre-wrap; font: 500 13px/1.6 var(--font-mono); }
 .clash-sync { border-top: 1px solid var(--border-strong); padding-top: 10px; }

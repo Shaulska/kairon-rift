@@ -1,4 +1,5 @@
 /** PA40 / PA44. Synthetic local store and PostgreSQL. No external browser requests. */
+import { setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { randomBytes } from 'node:crypto';
@@ -177,7 +178,7 @@ try {
     for (const width of [1440, 1024, 720, 360]) {
       await page.setViewportSize({ width, height: 900 });
       for (const theme of ['light','dark']) {
-        if (await page.locator('html').getAttribute('data-theme') !== theme) await button('Dark theme').click();
+        await setTheme(page, theme);
         await capture(state, width, theme);
       }
     }
@@ -239,8 +240,9 @@ try {
   await expect(forge.locator('.forge-column').first()).toContainText('Smoothed win rate 54.5%');
   await screens('sparse');
   await page.evaluate(() => { document.documentElement.style.zoom = '200%'; });
+  await setTheme(page, 'dark');
   await capture('zoom200', 1440, 'dark', true);
-  await button('Dark theme').click();
+  await setTheme(page, 'light');
   await capture('zoom200', 1440, 'light', true);
   await page.evaluate(() => { document.documentElement.style.zoom = ''; });
   await label('Title').fill('Prepare river control');

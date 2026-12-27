@@ -1,4 +1,5 @@
 /** WF-101 · synthetic PostgreSQL workspace, local browser only. Run after the frontend build. */
+import { setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -122,7 +123,7 @@ try {
   for (const width of [1440, 720, 360]) {
     await page.setViewportSize({ width, height: width === 360 ? 844 : 900 });
     for (const theme of ['light', 'dark']) {
-      if (await page.locator('html').getAttribute('data-theme') !== theme) await button('Dark theme').click();
+      await setTheme(page, theme);
       const ratios = [];
       async function capture(name, target) {
         await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });

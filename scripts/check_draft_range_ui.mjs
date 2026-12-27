@@ -1,4 +1,5 @@
 /** Playwright and Visual QA checks for the Stage 3 Shadow Draft-Range (M02_L2_cond) & 5! Flex panel. */
+import { expectTheme, setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -85,6 +86,8 @@ export async function checkDraftRangeUi({ browser, base, expect, artifacts, chec
 
     await expect(candidatesList.locator(`button[data-champion-id="${firstChampId}"]`)).toHaveCount(0);
 
+    await expectTheme(page, 'dark');
+    await setTheme(page, 'light');
     // Capture Visual QA screenshots at desktop light (1440px), desktop dark (1440px), 200% zoom (720px), mobile (360px).
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -94,15 +97,13 @@ export async function checkDraftRangeUi({ browser, base, expect, artifacts, chec
     let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 1440px light, got ${overflow}px`);
 
-    await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+    await setTheme(page, 'dark');
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       window.scrollTo(0, 0);
     });
     await page.screenshot({ path: path.join(artifacts, 'draft-range-desktop-dark.png'), fullPage: true });
-    await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+    await setTheme(page, 'light');
 
     await page.setViewportSize({ width: 720, height: 500 });
     await page.evaluate(() => {

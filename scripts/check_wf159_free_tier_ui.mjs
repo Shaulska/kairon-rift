@@ -12,7 +12,43 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { expectTheme, setTheme } from "./browser_theme.mjs";
 import { minimumTextContrast } from "./browser_text_contrast.mjs";
+
+// The one-game fixture cannot populate every band. Exercise the rendered
+// WinRate markup on both surface types without changing its source data.
+async function checkPaperRates(page) {
+  const floors = { low: 5.8, below: 5.2, even: 5.2, above: 5.2, high: 5.5 };
+  const sample = page.locator(".matchups-table .matchups-rate").first();
+  await expect(sample).toBeVisible();
+  await sample.evaluate((rate, bands) => {
+    for (const surface of ["kr-surface-z0", "kr-card-z1"]) {
+      const panel = document.createElement("div");
+      panel.className = surface;
+      panel.dataset.rateProbe = "";
+      for (const band of bands) {
+        const node = rate.cloneNode(true);
+        node.dataset.band = band;
+        panel.append(node);
+      }
+      document.body.append(panel);
+    }
+  }, Object.keys(floors));
+  try {
+    const colors = new Set();
+    for (const [band, floor] of Object.entries(floors)) {
+      const [ratio, , , color] = await page.evaluate(minimumTextContrast,
+        `[data-rate-probe] .matchups-rate[data-band="${band}"]`);
+      assert.ok(ratio >= floor, `${band} contrast ${ratio} below ${floor}`);
+      colors.add(color);
+    }
+    assert.equal(colors.size, 5, "All five Warm Paper win-rate inks must be distinct");
+    const [minimum] = await page.evaluate(minimumTextContrast, ".matchups-table .matchups-rate, .matchups-gold");
+    assert.ok(minimum >= 4.5, "Matchup table contrast " + minimum);
+  } finally {
+    await page.locator("[data-rate-probe]").evaluateAll(nodes => nodes.forEach(node => node.remove()));
+  }
+}
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const { chromium, expect } = createRequire(new URL("../frontend/package.json", import.meta.url))("@playwright/test");
@@ -120,6 +156,16 @@ try {
       assert.ok(metrics.fonts.some(f => f.includes(font)), JSON.stringify(metrics.fonts));
   }
   await page.goto(base);
+  await expectTheme(page, "dark");
+  await button("Dark theme").click();
+  await expectTheme(page, "light");
+  await page.reload();
+  await expectTheme(page, "light");
+  await button("Command palette").click();
+  await page.getByRole("option").filter({ hasText: "Switch Theme" }).click();
+  await expectTheme(page, "dark");
+  await button("Dark theme").click();
+  await expectTheme(page, "light");
   await expect(heading("Clash & 5-Stack")).toBeVisible();
   await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
   await expect(section("Own-team Riot sync")).toContainText("Production API Key");
@@ -147,8 +193,7 @@ try {
   await page.reload();
   await expect(ready).toContainText("Flex collision");
   for (const theme of ["light", "dark"]) {
-    const toggle = button("Dark theme");
-    if ((await toggle.getAttribute("aria-pressed") === "true") !== (theme === "dark")) await toggle.click();
+    await setTheme(page, theme);
     for (const width of [1440, 1280, 1024, 820, 768, 390, 360, 320]) await layout(theme, width, 1);
     await layout(theme, 1440, 2);
     await page.evaluate(() => document.documentElement.style.zoom = "");
@@ -187,6 +232,9 @@ try {
   await expect(section("Tier-1 Pro Knowledge Base")).toContainText("TIER1_MAJOR_ONLY");
   await button("Matchups 1v1 & 2v2").click();
   await expect(section("Matchup table")).toBeVisible();
+  await setTheme(page, "light");
+  await checkPaperRates(page);
+  await setTheme(page, "dark");
   await button("2v2 Duo").click();
   await expect(section("Matchup table")).toBeVisible();
   await page.getByRole("button", { name: /Opponent scouting/ }).click();
@@ -211,7 +259,7 @@ try {
   await page.goto(base + "/?signin=1");
   await expect(section("Hosted team sign-in")).toBeVisible();
   for (const theme of ["light", "dark"]) {
-    if ((await button("Dark theme").getAttribute("aria-pressed") === "true") !== (theme === "dark")) await button("Dark theme").click();
+    await setTheme(page, theme);
     for (const width of [360, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await shot("after-" + theme + width);
@@ -290,7 +338,7 @@ try {
   }
   await syncPlayer();
   for (const theme of ["light", "dark"]) {
-    if (await page.locator("html").getAttribute("data-theme") !== theme) await button("Dark theme").click();
+    await setTheme(page, theme);
     for (const width of [1440, 320]) await layout("linked-" + theme, width, 1);
   }
   await page.setViewportSize({ width: 1440, height: 900 });

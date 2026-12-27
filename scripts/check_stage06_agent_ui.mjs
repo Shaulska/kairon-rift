@@ -1,4 +1,5 @@
 /** Stage 6 Grounded Strategic Agent Q&A E2E & Visual QA check (Light/Dark, 1440/720/360px). */
+import { setTheme } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -50,9 +51,7 @@ async function waitReady(baseUrl, timeoutMs = 25000) {
 async function checkOverflowAndThemes(page, label, screenshotPrefix) {
   const results = {};
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((t) => {
-      document.documentElement.dataset.theme = t;
-    }, theme);
+    await setTheme(page, theme);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(150);
     if (screenshotPrefix) {
@@ -80,9 +79,7 @@ async function checkOverflowAndThemes(page, label, screenshotPrefix) {
       results[`${theme}_${width}`] = metrics;
     }
   }
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = 'light';
-  });
+  await setTheme(page, 'light');
   await page.setViewportSize({ width: 1440, height: 900 });
   return results;
 }
