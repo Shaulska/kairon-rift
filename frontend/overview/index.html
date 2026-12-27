@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Explore the coaching workflow and try a fictional weekly practice review without an account." />
+    <meta name="description" content="Prepare a League of Legends draft for Clash, Flex 5x5 or a tournament. Explore the free workspace and the coaching tools for invited teams." />
     <link rel="icon" type="image/svg+xml" href="/brand/v1.1/kairon-rift-mark.svg" />
     <title>Product tour · Kairon Rift</title>
   </head>
@@ -13,36 +13,62 @@
       <header>
         <a href="/overview/" id="identity">Kairon Rift</a>
         <div id="theme"></div>
-        <a class="button button-secondary" href="/">Staff sign-in</a>
+        <nav class="kr-entry" aria-label="Workspace access">
+          <a class="button button-primary" href="/">Open Free Clash &amp; Meta Workspace</a>
+          <a class="button button-secondary" href="/?signin=1">Team sign-in</a>
+        </nav>
       </header>
       <main id="main">
         <div class="kr-tour">
           <section class="kr-intro">
-            <p class="kr-label">League of Legends · Coaching workspace</p>
-            <h1>Prepare the next map</h1>
-            <p>Kairon Rift helps coaching staff compare drafts, investigate matchups and decide what to practice before the next game.</p>
+            <p class="kr-label">Competitive League of Legends · Team preparation</p>
+            <h1>Who can you pick after two target bans?</h1>
+            <p>From Clash and amateur five-stacks to pro coaching staffs, compare all five roles before you commit to a draft.</p>
+            <div class="kr-entry">
+              <a class="button button-primary" href="/">Open Free Clash &amp; Meta Workspace</a>
+              <a class="button button-secondary" href="/?signin=1">Team sign-in</a>
+            </div>
             <ol class="kr-workflow">
-              <li><strong>Scout the matchup</strong>Choose a patch range. Compare stage games by lane or duo and check how many games support each result.</li>
-              <li><strong>Rehearse the draft</strong>Test a ban or a substitution against the remaining champion pool. The coach chooses which plan to use.</li>
-              <li><strong>Review between maps</strong>Save a decision from the last map and assign a follow-up before game two.</li>
+              <li><strong>Build your five</strong>Enter each player’s practiced picks or try the sample squad.</li>
+              <li><strong>Test a ban</strong>Spot a shared fallback or an exposed role. Check lane and duo samples for the patch.</li>
+              <li><strong>Rehearse the alternative</strong>Take a lineup to Draft Forge or share a five-role brief. Your team decides what to play.</li>
             </ol>
           </section>
           <section class="kr-surface-z0 kr-example" id="practice" aria-labelledby="practice-title">
             <p class="kr-label">Fictional data · Mid lane</p>
             <h2 id="practice-title">Weekly practice</h2>
-            <p>Switch champions to see how a coach might interpret a change in SoloQ activity.</p>
+            <p>Switch champions to see which practice question a coach could ask before draft.</p>
             <div id="practice-log">
               <p>In this example, the player practiced Orianna six times this week and twice last week.
               Ask what changed before adjusting the draft.</p>
             </div>
           </section>
         </div>
+        <table class="kr-tiers">
+          <caption>Choose a workspace</caption>
+          <thead>
+            <tr>
+              <th scope="col">Free Public Tier<span>Clash, Flex 5x5 &amp; amateur teams</span></th>
+              <th scope="col">Pro Team Workspaces<span>Invited coaching staffs and organizations</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Open without an account. Keep your manual squad in this browser.</td>
+              <td>Sign in to a private team with coach, analyst or viewer access.</td></tr>
+            <tr><td>Explore Meta &amp; patches, Matchups and the Draft Forge sandbox.</td>
+              <td>Connect scouting and draft rehearsal to a saved series plan.</td></tr>
+            <tr><td>Test bans in Clash &amp; 5-Stack Prep and copy a five-role brief.</td>
+              <td>Review picks between maps, agree on adjustments and assign practice tasks.</td></tr>
+          </tbody>
+        </table>
         <section class="kr-access">
-          <h2>Access to the demo</h2>
-          <p>Invited staff can sign in with a team account or accept an invitation. This public example runs in your browser.
-          No Riot login or real player history is used. Ranked practice is separate from stage results.</p>
-          <p>Use this demo for preparation and review outside live play. For access or support, contact
-          <a href="mailto:support@kairon-rift.com">support@kairon-rift.com</a>.</p>
+          <h2>Fair Play &amp; Riot Data Policy</h2>
+          <p>Prepare before games and review between or after them. No live-game coaching, client interaction,
+          opponent account scraping or attempts to uncover hidden identities. Pro Stage Reference describes
+          historical stage games separately from team practice.</p>
+          <p>Own-team Riot sync awaits production approval and Riot Sign On. It requires each player’s explicit consent.
+          Links expire after 30 days. Coaches and analysts can delete linked data immediately.</p>
+          <p>For access or support, contact <a href="mailto:support@kairon-rift.com">support@kairon-rift.com</a>.</p>
         </section>
       </main>
       <div id="product-footer">

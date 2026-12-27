@@ -12,6 +12,10 @@ from rift_contracts.models import (
 )
 
 from .assessment_models import AssessmentOperation, AssessmentView, PracticeSlot, RevisionComparison
+from .clash_sync_models import (
+    RiotClashSyncStatusResponse, RiotClashLinksResponse, RiotClashLinkSyncRequest,
+    RiotClashLinkView, RiotClashDeleteResponse,
+)
 from .clash_models import ClashPoolEvaluateRequest, ClashPoolEvaluateResponse
 from .draft_forge_models import (
     DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
@@ -747,4 +751,6 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     ScrimListResponse, ScrimMetadata, ScrimDeleteResponse,
     DiscardedGamesSummary, OpsHealthResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
     ClashPoolEvaluateRequest, ClashPoolEvaluateResponse,
+    RiotClashSyncStatusResponse, RiotClashLinksResponse, RiotClashLinkSyncRequest,
+    RiotClashLinkView, RiotClashDeleteResponse,
 )}

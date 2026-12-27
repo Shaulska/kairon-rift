@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState } from "react";
 import type {
-  CatalogView, ClashChampionEntry as Pick, ClashPoolEvaluateResponse as Result,
+  AuthStatusResponse, RiotClashLinkView, CatalogView, ClashChampionEntry as Pick, ClashPoolEvaluateResponse as Result,
   ClashPoolEvaluateRequest as Request, ClashRolePoolInput, ClashProReference,
 } from "../../contracts/generated/http";
 import { ApiError, requestData } from "./api";
 import { ChampionPortrait, useCatalogPortraits } from "./Champion";
 import { Icon } from "./Icons";
 import { lanes, RoleMark, roleOrder } from "./RoleMark";
+import { RiotClashSync } from "./RiotClashSync";
 import { gameCount } from "./sampleSize";
 import { readStorage, writeStorage } from "./storage";
 import { WinRate, WinRateNote } from "./WinRate";
@@ -109,7 +110,7 @@ function Reference({ row }: { row: ClashProReference }) {
   </details>;
 }
 
-function briefText(result: Result, team: Squad, name: (id: string) => string) {
+function briefText(result: Result, team: Squad, name: (id: string) => string, linked: boolean) {
   const names = (ids: string[]) => ids.map(name).join(", ") || "—";
   const clean = (value: string) => value.replace(/[\r\n*_~`@]/g, " ").trim();
   return [
@@ -120,11 +121,14 @@ function briefText(result: Result, team: Squad, name: (id: string) => string) {
     "**Draft checklist**",
     "Target bans · " + (team.enemy_target_bans.length ? names(team.enemy_target_bans) : "Top two ready picks per role, tested separately"),
     ...result.draft_checklist.map(item => "- " + item),
-    "Manual preparation · Non-predictive" + (result.reference_scope.synthetic ? " · Fictional stage evidence" : ""),
+    (linked ? "Includes an own-team Riot sample" : "Manual preparation") + " · Non-predictive" +
+      (result.reference_scope.synthetic ? " · Fictional stage evidence" : ""),
   ].join("\n");
 }
 
-export default function ClashPrepPanel({ onAuthError }: { onAuthError: (error: unknown) => void }) {
+export default function ClashPrepPanel({ auth, onAuthError }: {
+  auth: AuthStatusResponse | null; onAuthError: (error: unknown) => void;
+}) {
   const { handoffToDraftForge } = useWorkspaceShell();
   const [team, setTeam] = useState(restore);
   const [draftId, setDraftId] = useState(0);
@@ -134,10 +138,21 @@ export default function ClashPrepPanel({ onAuthError }: { onAuthError: (error: u
   const [retry, setRetry] = useState(0);
   const [copy, setCopy] = useState("");
   const [saved, setSaved] = useState(false);
-  // Labels stay in this browser, including during live evaluation.
+  // Team data is a transient overlay. Never serialize it into the shared browser draft.
+  const [links, setLinks] = useState<RiotClashLinkView[]>([]);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const roster = team.roster.map(pool => {
+    const link = team.sample ? undefined : links.find(l => l.role === pool.role);
+    const manual = pool.champions;
+    const imported = link?.summary.champions.filter(p => !manual.some(m => m.champion_id === p.champion_id) &&
+      !excluded.includes(link.link_id + p.champion_id)) ?? [];
+    const champions = [...manual, ...imported].slice(0, 12);
+    return { ...pool, champions, link, manual, omitted: manual.length + imported.length - champions.length };
+  });
+  // Only the picks and constraints enter the stateless evaluator.
   const request: Request = {
     format: team.format, league: team.league,
-    roster: team.roster.map(({ role, champions }) => ({
+    roster: roster.map(({ role, champions }) => ({
       role, champions: champions.map(({ champion_id, tier }) => ({ champion_id, tier })) as ClashRolePoolInput["champions"],
     })) as Request["roster"],
     planned_bans: team.planned_bans as Request["planned_bans"],
@@ -146,9 +161,9 @@ export default function ClashPrepPanel({ onAuthError }: { onAuthError: (error: u
   const key = JSON.stringify(request);
   const current = answer?.key === key ? answer : undefined;
   const result = current?.data;
-  const populated = team.roster.some(row => row.champions.length);
+  const populated = roster.some(row => row.champions.length);
   const name = (id: string) => catalog?.champions.find(c => c.id === id)?.name ?? id;
-  const brief = result ? briefText(result, team, name) : "";
+  const brief = result ? briefText(result, team, name, roster.some(r => r.champions.length > r.manual.length)) : "";
   useEffect(() => {
     const serialized = JSON.stringify(team);
     writeStorage("localStorage", storageKey, serialized);
@@ -172,6 +187,7 @@ export default function ClashPrepPanel({ onAuthError }: { onAuthError: (error: u
   }, [key, retry, onAuthError]);
 
   function startOver(sample = false) {
+    setExcluded([]);
     setTeam(squad(sample));
     setDraftId(n => n + 1);
   }
@@ -197,10 +213,11 @@ export default function ClashPrepPanel({ onAuthError }: { onAuthError: (error: u
       <Button variant={populated ? "secondary" : "primary"} onClick={() => startOver(true)}>Load sample Clash 5-stack</Button>
       <Button variant="ghost" onClick={() => startOver()}>Reset</Button>
     </div>
+    <RiotClashSync auth={auth} sample={team.sample} links={links} setLinks={setLinks} onAuthError={onAuthError} />
     <div className="clash-row">
       <h2>Role pools</h2>
       {team.sample && <strong className="clash-tag">INTERACTIVE_SAMPLE</strong>}
-      <span>{saved ? "Saved in this browser" : "Storage unavailable · Keep this tab open"} · Player names stay local</span>
+      <span>{saved ? "Manual picks saved in this browser" : "Storage unavailable · Keep this tab open"} · Manual labels stay local</span>
       {result && populated && <a href="#clash-readout">Review comp &amp; brief</a>}
     </div>
     <p>Start with signature and comfort picks. Aim for {team.format === "AMATEUR_BO3_FEARLESS" ? "five per role for three Fearless maps" : "three per role for Standard"}.
@@ -216,7 +233,7 @@ export default function ClashPrepPanel({ onAuthError }: { onAuthError: (error: u
         {result?.pool_basis === "KB_EDITION" ? gameCount(scope.total_matches) + " in scope" : "No stage source configured"}</span>}
     </div>
     <div className="clash-pools">
-      {team.roster.map(({ role, player_label, champions }) => {
+      {roster.map(({ role, player_label, champions, link, manual, omitted }) => {
         const row = result?.roles.find(r => r.role === role);
         const lane = lanes[role].name;
         return <section className="clash-lane kr-surface-z0" key={role} aria-label={lane + " pool"}>
@@ -224,29 +241,41 @@ export default function ClashPrepPanel({ onAuthError }: { onAuthError: (error: u
             {row && <span className="clash-count">{row.ready_count}/{row.required_depth} ready</span>}
           </h3>
           <span className="clash-risk" data-risk={row?.status}>{row ? words(row.status) : current?.error ? "Unchecked" : "Checking…"}</span>
-          <input aria-label={lane + " player"} placeholder="Player name" value={player_label} maxLength={64}
+          {link && <strong>{link.riot_id_display}</strong>}
+          <input aria-label={lane + " player"} placeholder={link ? "Manual label for brief" : "Player name"} value={player_label} maxLength={64}
             onChange={e => change(role, { player_label: e.target.value })} />
           {!champions.length && <div className="clash-empty"><span className="champ-slot-vacancy" /> Add a first pick</div>}
           {champions.map(({ champion_id: id, tier }) => {
+            const synced = link?.summary.champions.find(p => p.champion_id === id);
+            const imported = synced && !manual.some(p => p.champion_id === id);
             const ref = row?.pro_reference.find(c => c.champion_id === id);
             return <div className="clash-pick" key={id}>
               {portrait(id)}
               <div><strong>{name(id)}</strong>
-                <select value={tier} aria-label={lane + " " + name(id) + " tier"}
-                  onChange={e => change(role, { champions: champions.map(c => c.champion_id === id ?
+                {imported ? <p>{words(tier ?? "PRACTICING")}</p> : <select value={tier} aria-label={lane + " " + name(id) + " tier"}
+                  onChange={e => change(role, { champions: manual.map(c => c.champion_id === id ?
                     { ...c, tier: e.target.value as Pick["tier"] } : c) })}>
                   {tiers.map(t => <option key={t} value={t}>{words(t)}</option>)}
-                </select>
+                </select>}
               </div>
               <button className="clash-remove" type="button" aria-label={"Remove " + name(id) + " from " + lane}
-                onClick={() => change(role, { champions: champions.filter(c => c.champion_id !== id) })}>
+                onClick={() => {
+                  if (synced && link) setExcluded([...excluded, link.link_id + id]);
+                  if (!imported) change(role, { champions: manual.filter(c => c.champion_id !== id) });
+                }}>
                 <Icon name="close" size={14} />
               </button>
+              {link && <small>{!imported && "Manual"}{synced && <>
+                {!imported && " · "}Riot 30d + Mastery · {gameCount(synced.recent_games)} · Level {synced.mastery_level ?? "unknown"}
+              </>}</small>}
               {ref && <Reference row={ref} />}
             </div>;
           })}
+          {omitted > 0 && <small>{omitted} more Riot picks outside the 12-pick limit.</small>}
+          {link && excluded.some(k => k.startsWith(link.link_id)) && <Button variant="ghost"
+            onClick={() => setExcluded(excluded.filter(k => !k.startsWith(link.link_id)))}>Restore hidden Riot picks</Button>}
           <Picker label={"Add " + lane + " champion"} catalog={catalog} ids={champions.map(c => c.champion_id)}
-            limit={12} add={id => change(role, { champions: [...champions, { champion_id: id, tier: "COMFORT" }] })} />
+            limit={12} add={id => change(role, { champions: [...manual, { champion_id: id, tier: "COMFORT" }] })} />
           {row && champions.length > 0 && <p className="clash-survivors">
             <strong>{row.target_ban_survivors.length} left</strong> after target bans
             <br />{row.target_ban_survivors.map(name).join(", ") || "No ready fallback"}
@@ -316,6 +345,5 @@ export default function ClashPrepPanel({ onAuthError }: { onAuthError: (error: u
         {" · "}{result.horizon.warnings.join(" ")} {scope?.license_tags.join(", ")} · {result.predictive_model_status}</p>}
       <p>Portrait catalog {catalog?.version ?? "unavailable"} · {catalog?.status ?? "unknown"}. Check tournament availability separately.</p>
     </details>
-    <p className="clash-sync">Opt-in own-team Riot Sync (Account-V1 · Mastery-V4 · Match-V5 · Clash-V1) activates upon Riot Production API Key approval. Manual pool builder is live now.</p>
   </section>;
 }

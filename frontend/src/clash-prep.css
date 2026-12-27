@@ -154,3 +154,12 @@
     padding: 0;
   }
 }
+.clash-sync, .clash-link-form { display: grid; gap: 10px; justify-items: start; }
+.clash-sync > *, .clash-link-form { min-width: 0; max-width: 100%; }
+.clash-sync > details { width: min(100%, 800px); }
+.clash-link-form { padding-block: 10px; }
+.clash-link-form .clash-toolbar { width: 100%; }
+.clash-consent { display: flex; gap: 10px; align-items: center; }
+.clash-consent input { width: 20px; height: 20px; flex: none; accent-color: var(--ro-interactive); }
+.clash-sync summary { min-height: 36px; padding-block: 6px; cursor: pointer; }
+.clash-pick small { grid-column: 1/-1; }

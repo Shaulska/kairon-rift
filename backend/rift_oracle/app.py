@@ -41,6 +41,11 @@ from .playbook_models import (
 )
 from .brief_service import BriefAudience, BriefFormat, export_dual_brief
 from .catalog_routes import catalog_routes
+from . import clash_sync
+from .clash_sync_models import (
+    RiotClashSyncStatusResponse, RiotClashLinksResponse, RiotClashLinkSyncRequest,
+    RiotClashLinkView, RiotClashDeleteResponse,
+)
 from .clash_models import ClashPoolEvaluateRequest, ClashPoolEvaluateResponse
 from .clash_prep import evaluate_clash_pool
 from .demo_guards import (
@@ -135,7 +140,7 @@ def is_free_route(method: str, path: str) -> bool:
     if method == "POST":
         return path in {"/v1/draft-forge/evaluate", "/v1/clash/pool-evaluate"}
     return method == "GET" and (
-        path in {"/v1/catalog/champions", "/v1/catalog/patch-evidence", "/v1/kb/status",
+        path in {"/v1/clash/riot-sync/status", "/v1/catalog/champions", "/v1/catalog/patch-evidence", "/v1/kb/status",
                  "/v1/kb/champions", "/v1/kb/matchups", "/v1/patch-regimes"}
         or re.fullmatch(r"/v1/catalog/images/[^/]+/[^/]+/[^/]+", path) is not None
         or re.fullmatch(r"/v1/kb/champions/[^/]+/relations", path) is not None
@@ -287,16 +292,27 @@ def create_app(
         OpsRunner(resolved_ops_dir, read_only=True) if resolved_ops_dir is not None else None
     )
 
+    async def prune_expired_links():
+        # Also sweep idle teams after sync is disabled. Reads enforce the cutoff independently.
+        while True:
+            await asyncio.sleep(60)
+            with suppress(psycopg.Error):
+                await run_in_threadpool(clash_sync.prune, store)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if authenticator.mode != "HOSTED_TEAM":
             store.initialize()
         if isinstance(authenticator, AccountsAuthenticator):
             authenticator.initialize()
+        sweeper = asyncio.create_task(prune_expired_links())
         poller = asyncio.create_task(series_observer.poll()) if series_observer.configured else None
         try:
             yield
         finally:
+            sweeper.cancel()
+            with suppress(asyncio.CancelledError):
+                await sweeper
             playback.close()
             draft_range.close()
             scouting.close()
@@ -532,6 +548,31 @@ def create_app(
         actor = preparation_actor(request)
         return evaluate_forge(body, actor, comfort, reference(request), current_reset_patch(),
                               catalog_path, draft_range, scouting)
+
+    @app.get("/v1/clash/riot-sync/status", response_model=RiotClashSyncStatusResponse)
+    def riot_sync_status():
+        return clash_sync.status()
+
+    @app.get("/v1/clash/riot-links", response_model=RiotClashLinksResponse)
+    def riot_links(request: Request):
+        return clash_sync.links(store, authenticator.require_principal(request))
+
+    @app.post("/v1/clash/riot-links/sync", response_model=RiotClashLinkView)
+    def riot_link_sync(request: Request, body: RiotClashLinkSyncRequest):
+        try:
+            return clash_sync.sync(store, authenticator.require_principal(request), body)
+        except clash_sync.RiotRateLimitError as exc:
+            response = error_response("RATE_LIMITED", f"Riot rate limit reached. Retry in {exc.retry_after} seconds.", 429)
+            response.headers["Retry-After"] = str(exc.retry_after)
+            return response
+
+    @app.delete("/v1/clash/riot-links/{link_id}", response_model=RiotClashDeleteResponse)
+    def unlink_player(request: Request, link_id: str):
+        return clash_sync.delete(store, authenticator.require_principal(request), link_id)
+
+    @app.delete("/v1/clash/riot-links", response_model=RiotClashDeleteResponse)
+    def unlink_team(request: Request):
+        return clash_sync.delete(store, authenticator.require_principal(request))
 
     @app.post("/v1/clash/pool-evaluate", response_model=ClashPoolEvaluateResponse)
     def clash_pool(request: Request, body: ClashPoolEvaluateRequest):
@@ -855,7 +896,9 @@ def create_app(
                 )
             # A session cookie is shared across tabs. A stale editor must not publish to
             # a different team or create drafts under a different signed-in user.
-            editor_path = (path + "/").startswith(("/v1/playbooks/", "/v1/draft-forge/", "/v1/scrims/"))
+            editor_path = (path + "/").startswith((
+                "/v1/playbooks/", "/v1/draft-forge/", "/v1/scrims/", "/v1/clash/riot-links/",
+            ))
             if principal is not None and editor_path and (
                 request.headers.get("X-Playbook-Actor", principal.actor_id) != principal.actor_id
                 or request.headers.get("X-Playbook-Team", principal.team_id or "") != (principal.team_id or "")
@@ -863,6 +906,11 @@ def create_app(
                 return _with_cors(error_response(
                     "UNAUTHENTICATED", "Account or team changed. Reload this tab to continue.", 401,
                 ), cors_origin)
+
+        if path.startswith(("/v1/clash/riot-links", "/v1/clash/riot-sync/")) and (
+            request.query_params or any(h in request.headers for h in ("x-riot-token", "x-api-key", "x-riot-api-key"))
+        ):
+            return _with_cors(error_response("INVALID_SCHEMA", "Unexpected sync parameters.", 400), cors_origin)
 
         if request.method in ("POST", "PUT", "PATCH"):
             try:

@@ -1616,7 +1616,7 @@ function AppShell() {
             </section>
           ) : view === "clash" && !choosingScenario && (guest || auth?.authenticated) ? (
             <Suspense fallback={LAZY_FALLBACK}>
-              <ClashPrepPanel onAuthError={report} />
+              <ClashPrepPanel key={sessionKey} auth={auth} onAuthError={report} />
             </Suspense>
           ) : view === "forge" && !choosingScenario ? null
             : !state && view === "signals" && !choosingScenario && auth?.authenticated ? (

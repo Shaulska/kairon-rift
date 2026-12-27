@@ -122,6 +122,9 @@ try {
   await page.goto(base);
   await expect(heading("Clash & 5-Stack")).toBeVisible();
   await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
+  await expect(section("Own-team Riot sync")).toContainText("Production API Key");
+  await expect(page.getByLabel("Riot ID", { exact: true })).toHaveCount(0);
+  assert.ok(guestRequests.includes("/v1/clash/riot-sync/status"));
   await shot("empty");
   await expect(page.locator(".legal-notice a")).toHaveCount(3);
   await expect(page.locator(".legal-notice")).toContainText("isn't endorsed by Riot Games");
@@ -214,7 +217,7 @@ try {
       await shot("after-" + theme + width);
     }
   }
-  assert.deepEqual(guestRequests.filter(p => !/^\/v1\/(auth\/me$|catalog\/|kb\/|patch-regimes$|clash\/pool-evaluate$|draft-forge\/evaluate$)/.test(p)), []);
+  assert.deepEqual(guestRequests.filter(p => !/^\/v1\/(auth\/me$|catalog\/|kb\/|patch-regimes$|clash\/pool-evaluate$|clash\/riot-sync\/status$|draft-forge\/evaluate$)/.test(p)), []);
   guest = false;
   await page.locator("input[name=email]").fill("coach@example.test");
   await page.locator("input[name=password]").fill(password);
@@ -229,6 +232,80 @@ try {
   assert.equal(new URL(page.url()).searchParams.has("workspace"), false);
   await button("Reset").click();
   await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
+  // Exercise the signed-in overlay with a fictional API projection, never a live provider.
+  await button("Team sign-in").click();
+  await page.locator("input[name=email]").fill("coach@example.test");
+  await page.locator("input[name=password]").fill(password);
+  await button("Sign in").click();
+  await expect(page.getByTestId("staff-identity")).toContainText("COACH");
+  const linked = [];
+  const deleted = [];
+  await page.route("**/v1/clash/riot-sync/status", route => route.fulfill({ json: {
+    sync_enabled: true, status: "ACTIVE", supported_queues: [420, 440, 700], cache_ttl_days: 30,
+    own_team_consent_required: true, rso_status: "PLANNED_ON_PRODUCTION_APPROVAL",
+  }}));
+  await page.route("**/v1/clash/riot-links**", route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    assert.equal(req.headers()["x-playbook-team"], "glacier");
+    if (req.method() === "GET") return route.fulfill({ json: { links: linked } });
+    const now = new Date().toISOString();
+    if (req.method() === "DELETE") {
+      deleted.push(url.pathname);
+      return route.fulfill({ json: { deleted_count: linked.splice(0).length, deleted_at_utc: now } });
+    }
+    assert.equal(url.pathname, "/v1/clash/riot-links/sync");
+    assert.deepEqual(req.postDataJSON(), { role: "TOP", platform: "euw1", game_name: "Pilot", tag_line: "TES",
+      consent_confirmed: true, consent_scope: "OWN_TEAM_PREP" });
+    const expires = new Date(Date.now() + 30 * 86400000).toISOString();
+    const link = { link_id: "test-link", role: "TOP", platform: "euw1", riot_id_display: "Pilot#TES",
+      consent_recorded_at_utc: now, synced_at_utc: now, expires_at_utc: expires,
+      summary: { source: "RIOT_OWN_TEAM_OPT_IN", queues_included: [420,440,700], window_days: 30,
+        synced_at_utc: now, expires_at_utc: expires, predictive_model_status: "MODEL_NOT_ADMITTED",
+        matches_sampled: 10, unresolved_champions: 0, catalog_version: null, active_clash_team: null,
+        tournaments: [{ theme: "Pilot Cup", start_time_ms: Date.now() + 86400000 }],
+        champions: ["Ornn", "Gnar"].map(champion_id => ({ champion_id, tier: "SIGNATURE", mastery_rank: 1,
+          mastery_level: 9, mastery_points: 3200, last_play_time_ms: null, recent_games: 5 })) } };
+    linked.push(link);
+    return route.fulfill({ json: link });
+  });
+  await page.goto(base + "/?view=clash");
+  await page.getByRole("searchbox", { name: "Add Top champion", exact: true }).fill("Ornn");
+  await page.getByRole("searchbox", { name: "Add Top champion", exact: true }).press("Enter");
+  await page.locator(".clash-sync summary").first().press("Enter");
+  const consent = page.getByRole("checkbox", { name: /explicitly consented/ });
+  const submit = button("Sync Own-Team Pool");
+  async function syncPlayer() {
+    await expect(consent).not.toBeChecked();
+    await page.getByLabel("Riot ID", { exact: true }).fill("Pilot#TES");
+    await expect(submit).toBeDisabled();
+    await consent.check();
+    await submit.click();
+    await expect(section("Top pool")).toContainText("2/3 ready");
+    await expect(section("Top pool")).toContainText("Riot 30d + Mastery");
+    await expect(page.getByLabel("Top Ornn tier")).toHaveValue("COMFORT");
+    await expect(section("Own-team Riot sync")).toContainText("Pilot Cup");
+    const local = await page.evaluate(() => localStorage.getItem("kairon-rift.clash-prep.v1"));
+    assert.ok(local.includes("Ornn") && !/Gnar|Pilot|test-link/.test(local));
+  }
+  await syncPlayer();
+  for (const theme of ["light", "dark"]) {
+    if (await page.locator("html").getAttribute("data-theme") !== theme) await button("Dark theme").click();
+    for (const width of [1440, 320]) await layout("linked-" + theme, width, 1);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await button("Remove Gnar from Top").click();
+  await expect(section("Top pool")).toContainText("1/3 ready");
+  await button("Restore hidden Riot picks").click();
+  await expect(section("Top pool")).toContainText("2/3 ready");
+  await button("Unlink & Delete Riot Data").click();
+  await expect(section("Top pool")).toContainText("1/3 ready");
+  await syncPlayer();
+  await button("Delete all linked Riot data").click();
+  await expect(section("Top pool")).toContainText("1/3 ready");
+  await expect(section("Own-team Riot sync")).not.toContainText("Pilot");
+  assert.deepEqual(deleted, ["/v1/clash/riot-links/test-link", "/v1/clash/riot-links"]);
+  console.log("PASS signed-in fixture consent, manual priority, private overlay, single and team deletion");
   assert.deepEqual(errors, []);
   const min = Math.min(...layouts.map(m => m.contrast[0]));
   assert.ok(min >= 4.5, JSON.stringify(layouts.find(m => m.contrast[0] === min)));

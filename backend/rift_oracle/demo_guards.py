@@ -44,6 +44,7 @@ DEMO_GATE_EXEMPT_PATHS = frozenset({
 _HEAVY_EXACT_PATHS = frozenset({
     "/v1/draft-forge/evaluate",
     "/v1/clash/pool-evaluate",
+    "/v1/clash/riot-links/sync",
     "/v1/scrims/import",
     "/v1/scrims/import-csv",
     "/v1/demo/unlock",

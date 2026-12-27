@@ -167,7 +167,7 @@ export const authApi = {
 };
 
 const booksPath = "/v1/playbooks/blueprints";
-function actorHeaders(auth: AuthStatusResponse) {
+export function actorHeaders(auth: AuthStatusResponse) {
   return {
     "X-Playbook-Actor": auth.principal?.actor_id ?? "",
     "X-Playbook-Team": auth.principal?.team_id ?? "",

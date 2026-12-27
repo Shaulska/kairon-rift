@@ -32,6 +32,20 @@ class Store:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS rift_clash_riot_links (
+                    link_id TEXT PRIMARY KEY,
+                    auth_mode TEXT NOT NULL, team_scope TEXT NOT NULL, owner_actor_id TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK (role IN ('TOP','JUNGLE','MIDDLE','BOTTOM','SUPPORT')),
+                    platform TEXT NOT NULL, riot_game_name TEXT NOT NULL, riot_tag_line TEXT NOT NULL,
+                    puuid_hash TEXT NOT NULL, puuid_value TEXT NOT NULL,
+                    consent_confirmed BOOLEAN NOT NULL CHECK (consent_confirmed = TRUE),
+                    consent_recorded_at_utc TIMESTAMPTZ NOT NULL,
+                    summary_json JSONB NOT NULL,
+                    synced_at_utc TIMESTAMPTZ NOT NULL, expires_at_utc TIMESTAMPTZ NOT NULL,
+                    UNIQUE (auth_mode, team_scope, role),
+                    UNIQUE (auth_mode, team_scope, puuid_hash)
+                );
+                CREATE INDEX IF NOT EXISTS rift_clash_riot_expiry ON rift_clash_riot_links(expires_at_utc);
                 CREATE TABLE IF NOT EXISTS rift_users (
                     user_id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL,
                     email_verified BOOLEAN NOT NULL DEFAULT FALSE, google_sub TEXT UNIQUE,

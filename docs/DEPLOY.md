@@ -144,10 +144,12 @@ Create restricted backups using `umask 077` so dump files are never group- or wo
 mkdir -p -m 0700 /srv/kairon/backups
 (
   umask 077
-  docker compose exec -T db pg_dump -U "${POSTGRES_USER:-kairon}" -Fc "${POSTGRES_DB:-kairon_rift}" \
+  docker compose exec -T db pg_dump --exclude-table-data=public.rift_clash_riot_links -U "${POSTGRES_USER:-kairon}" -Fc "${POSTGRES_DB:-kairon_rift}" \
     > "/srv/kairon/backups/kairon_$(date -u +%Y%m%dT%H%M%SZ).dump"
 )
 ```
+
+Apply the same exclusion to any other database backup jobs. The ephemeral Riot cache must never be copied into a recovery target. Hosted restore truncates existing target links and omits source links. After recovery, obtain consent again before importing.
 
 Encrypt the resulting `.dump` file at rest (for example with `age` or `gpg`) before copying to off-host backup storage.
 
@@ -214,6 +216,14 @@ docker compose run --rm api python -m rift_oracle.hosted_ops retire-audit --rete
 ## 7. Public Judge Demo Overlay (`docker-compose.demo.yml`)
 
 See [Riot product review](RIOT_PRODUCT_REVIEW.md) for the public pages, optional temporary site proof, anonymous acceptance checks and hosted practice restrictions. These notices describe the specific Kairon Rift demonstration operated by the owner. Other operators must review the content and contact information before making their own installation available.
+
+### Public preparation and player sync
+
+The overlay enables anonymous preparation by default. Verify the [public stage generation and guest routes](FIRST_SLICE_API.md#public-competitive-free-tier-and-clash-preparation) before enabling it. Keep `RIFT_RIOT_SYNC_ENABLED` pinned to false in the overlay. Neither Compose file forwards `RIFT_RIOT_API_KEY`. Never provision Development or Personal Keys on the public host. The [application packet](RIOT_PRODUCTION_APPLICATION_PACKET.md) separates local verification, site verification and any future production release.
+
+Run `python -m rift_oracle.hosted_ops migrate` in the new API image before serving the new routes. Migration creates the team-scoped link table even with sync off. Anonymous `GET /v1/clash/riot-sync/status` must report `RIOT_KEY_PENDING_PRODUCTION` with the free tier enabled. An unauthenticated link list must return 401. Disabling refresh preserves team list and deletion access. Enforce deletion and allow the expiry sweep to continue during suspension. Avoid logging request bodies and upstream URLs.
+
+### HTTPS overlay
 
 For a dedicated HTTPS judge demo host with automatic Let's Encrypt certificates via Caddy and read-only public Leaguepedia + Data Dragon stores:
 

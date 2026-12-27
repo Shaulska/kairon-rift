@@ -95,7 +95,12 @@ export type RiftOracleHttpContract =
   | WorkspaceExportRequest
   | WorkspaceExportResponse
   | ClashPoolEvaluateRequest
-  | ClashPoolEvaluateResponse;
+  | ClashPoolEvaluateResponse
+  | RiotClashSyncStatusResponse
+  | RiotClashLinksResponse
+  | RiotClashLinkSyncRequest
+  | RiotClashLinkView
+  | RiotClashDeleteResponse;
 export type AwayTeamId = string;
 export type AwayTeamName = string;
 export type BlueTeamId = string | null;
@@ -2599,6 +2604,85 @@ export type Roles2 = ClashRoleReadiness[];
 export type SchemaVersion43 = '1.0';
 export type TeamName4 = string;
 export type UnresolvedChampions = string[];
+export type CacheTtlDays = 30;
+export type OwnTeamConsentRequired = true;
+export type RsoStatus = 'PLANNED_ON_PRODUCTION_APPROVAL';
+export type Status29 = 'ACTIVE' | 'RIOT_KEY_PENDING_PRODUCTION' | 'DISABLED';
+export type SupportedQueues = (420 | 440 | 700)[];
+export type SyncEnabled = boolean;
+export type ConsentRecordedAtUtc = string;
+export type ExpiresAtUtc = string;
+export type LinkId = string;
+export type Platform =
+  | 'na1'
+  | 'br1'
+  | 'la1'
+  | 'la2'
+  | 'euw1'
+  | 'eun1'
+  | 'tr1'
+  | 'ru'
+  | 'kr'
+  | 'jp1'
+  | 'oc1'
+  | 'ph2'
+  | 'sg2'
+  | 'th2'
+  | 'tw2'
+  | 'vn2';
+export type RiotIdDisplay = string;
+export type Role23 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type MemberCount = number;
+export type Name9 = string;
+export type Position = string;
+export type Tier1 = number;
+export type CatalogVersion = string | null;
+export type ChampionId30 = string;
+export type LastPlayTimeMs = number | null;
+export type MasteryLevel = number | null;
+export type MasteryPoints = number | null;
+export type MasteryRank = number | null;
+export type RecentGames = number;
+export type Tier2 = 'SIGNATURE' | 'COMFORT' | 'PRACTICING';
+export type Champions5 = RiotPoolPick[];
+export type ExpiresAtUtc1 = string;
+export type MatchesSampled = number;
+export type PredictiveModelStatus1 = 'MODEL_NOT_ADMITTED';
+export type QueuesIncluded = (420 | 440 | 700)[];
+export type Source5 = 'RIOT_OWN_TEAM_OPT_IN';
+export type SyncedAtUtc = string;
+export type StartTimeMs = number;
+export type Theme = string;
+export type Tournaments = RiotClashTournament[];
+export type UnresolvedChampions1 = number;
+export type WindowDays = 30;
+export type SyncedAtUtc1 = string;
+export type Links = RiotClashLinkView[];
+export type ConsentConfirmed = boolean;
+export type ConsentScope = 'OWN_TEAM_PREP';
+export type ForceRefresh = boolean;
+export type GameName = string;
+export type Platform1 =
+  | 'na1'
+  | 'br1'
+  | 'la1'
+  | 'la2'
+  | 'euw1'
+  | 'eun1'
+  | 'tr1'
+  | 'ru'
+  | 'kr'
+  | 'jp1'
+  | 'oc1'
+  | 'ph2'
+  | 'sg2'
+  | 'th2'
+  | 'tw2'
+  | 'vn2';
+export type Role24 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type TagLine = string;
+export type DeletedAtUtc = string;
+export type DeletedCount = number;
 
 export interface ManualSeriesSetup {
   away_team_id: AwayTeamId;
@@ -5245,4 +5329,71 @@ export interface ClashProReference {
   games: Games12;
   presence_rate: PresenceRate2;
   shrunk_win_rate: ShrunkWinRate7;
+}
+export interface RiotClashSyncStatusResponse {
+  cache_ttl_days: CacheTtlDays;
+  own_team_consent_required: OwnTeamConsentRequired;
+  rso_status: RsoStatus;
+  status: Status29;
+  supported_queues: SupportedQueues;
+  sync_enabled: SyncEnabled;
+}
+export interface RiotClashLinksResponse {
+  links: Links;
+}
+export interface RiotClashLinkView {
+  consent_recorded_at_utc: ConsentRecordedAtUtc;
+  expires_at_utc: ExpiresAtUtc;
+  link_id: LinkId;
+  platform: Platform;
+  riot_id_display: RiotIdDisplay;
+  role: Role23;
+  summary: RiotPlayerPoolSummary;
+  synced_at_utc: SyncedAtUtc1;
+}
+export interface RiotPlayerPoolSummary {
+  active_clash_team: RiotClashTeam | null;
+  catalog_version: CatalogVersion;
+  champions: Champions5;
+  expires_at_utc: ExpiresAtUtc1;
+  matches_sampled: MatchesSampled;
+  predictive_model_status: PredictiveModelStatus1;
+  queues_included: QueuesIncluded;
+  source: Source5;
+  synced_at_utc: SyncedAtUtc;
+  tournaments: Tournaments;
+  unresolved_champions: UnresolvedChampions1;
+  window_days: WindowDays;
+}
+export interface RiotClashTeam {
+  member_count: MemberCount;
+  name: Name9;
+  position: Position;
+  tier: Tier1;
+}
+export interface RiotPoolPick {
+  champion_id: ChampionId30;
+  last_play_time_ms: LastPlayTimeMs;
+  mastery_level: MasteryLevel;
+  mastery_points: MasteryPoints;
+  mastery_rank: MasteryRank;
+  recent_games: RecentGames;
+  tier?: Tier2;
+}
+export interface RiotClashTournament {
+  start_time_ms: StartTimeMs;
+  theme: Theme;
+}
+export interface RiotClashLinkSyncRequest {
+  consent_confirmed: ConsentConfirmed;
+  consent_scope: ConsentScope;
+  force_refresh?: ForceRefresh;
+  game_name: GameName;
+  platform: Platform1;
+  role: Role24;
+  tag_line: TagLine;
+}
+export interface RiotClashDeleteResponse {
+  deleted_at_utc: DeletedAtUtc;
+  deleted_count: DeletedCount;
 }

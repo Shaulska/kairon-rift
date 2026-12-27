@@ -110,22 +110,7 @@ class RiotMatchV5Client:
     def _get(self, path, routing):
         if routing not in _ROUTES:
             raise ValueError("Invalid Riot route.")
-        url = (self.base_url or f"https://{routing}.api.riotgames.com") + path
-        deadline = time.monotonic() + self.timeout
-        for attempt in range(self.max_retries + 1):
-            request = Request(url, headers={"X-Riot-Token": self.api_key})
-            future = _POOL.submit(_fetch, request, deadline)
-            try:
-                return future.result(timeout=max(0, deadline-time.monotonic()))
-            except RiotRateLimitError as exc:
-                delay = exc.retry_after
-            except Exception:
-                raise RuntimeError("Riot request failed.") from None
-            finally:
-                future.cancel()
-            if attempt == self.max_retries or delay > 5 or time.monotonic() + delay >= deadline:
-                raise RiotRateLimitError(delay)
-            self.sleeper(delay)
+        return _request(self, path, routing, time.monotonic() + self.timeout)
 
     def resolve_account_puuid(self, game_name, tag_line, regional_routing=None):
         data = self._get(f"/riot/account/v1/accounts/by-riot-id/{_segment(game_name)}/{_segment(tag_line)}",
@@ -148,6 +133,25 @@ class RiotMatchV5Client:
         if not isinstance(data, dict) or not isinstance(data.get("info"), dict):
             raise ValueError("Invalid Riot match response.")
         return data
+
+
+def _request(client: RiotMatchV5Client, path, routing, deadline):
+    """Send a bounded GET after the endpoint owner validates its routing allowlist."""
+    url = (client.base_url or f"https://{routing}.api.riotgames.com") + path
+    for attempt in range(client.max_retries + 1):
+        request = Request(url, headers={"X-Riot-Token": client.api_key})
+        future = _POOL.submit(_fetch, request, deadline)
+        try:
+            return future.result(timeout=max(0, deadline-time.monotonic()))
+        except RiotRateLimitError as exc:
+            delay = exc.retry_after
+        except Exception:
+            raise RuntimeError("Riot request failed.") from None
+        finally:
+            future.cancel()
+        if attempt == client.max_retries or delay > 5 or time.monotonic() + delay >= deadline:
+            raise RiotRateLimitError(delay)
+        client.sleeper(delay)
 
 
 def patch_version(raw):

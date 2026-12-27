@@ -14,7 +14,7 @@ initializeTheme();
 // These are fictional practice logs. No authenticated app, network reads or persistent player state.
 const sample = [
   { champion: "Orianna", games: [0, 1, 0, 0, 1, 0, 0, 1, 0, 2, 0, 1, 1, 1],
-    prompt: "Review two replays with the mid laner. Did the extra games focus on the same lane matchup?",
+    prompt: "Ask your mid laner which matchup they practiced. Would Orianna still be a fallback if the first pick is banned?",
     exercise: "Compare the first three waves against a ranged opponent. Choose one trade to repeat in a scrim." },
   { champion: "Azir", games: [1, 1, 0, 2, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0],
     prompt: "One game is too little to infer a change in the draft plan. Check the practice schedule first.",

@@ -48,6 +48,7 @@ RESTORE_TABLES: tuple[str, ...] = (
 )
 
 TRUNCATE_TARGET_TABLES: tuple[str, ...] = (
+    "public.rift_clash_riot_links",
     "hosted.sessions",
     "public.rift_auth_oidc_states",
     "public.rift_observer_commands",

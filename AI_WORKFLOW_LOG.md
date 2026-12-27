@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.33 (WF-159, public competitive preparation)
+**Log version:** 1.34 (WF-160, own-team preparation and Riot review)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2060,6 +2060,16 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Verification** — Generated Python schema and TypeScript checks, frontend typecheck and production build passed. Main JS 264.69 kB, lazy Clash 13.68 kB, zero Vite warnings, undefined variables or legacy imports. Required pytest selection passed 49 tests and 34 subtests with one Starlette TestClient deprecation warning. [Hosted Chromium](scripts/check_wf159_free_tier_ui.mjs) passed guest navigation, sample edits, stress, clipboard, print view, Forge handoff, private prompts, login, practice and logout. Across 18 light/dark cases including 320 px and 200% CSS zoom, maximum horizontal overflow was 0 px and minimum sampled contrast was 5.51 to 1. Reviewed screenshots and checked reduced motion, forced colors, local fonts and keyboard use. Browser including scouting, Phase B3, PR4 and coach experience suites passed unchanged.
 - **Evidence limits** — PA24 and PA25 guide fallback comparison and coach authority. Existing browser regressions cover expiring options and map carry for PA26 and PA27. PA42 checks use fictional cohort filters and generation replacement. No live-feed, forecast or causal inference. H06 `human_coach_validation: NOT_RUN`, coaching effects NOT_MEASURED, PENDING_CROSS_OS_MATRIX. Caveman and UI Slop Audit used. Advisory scanner and independent audit NOT_RUN. Architect review comes before WF-160. Own-team Riot import remains pending production approval.
 
+### WF-160 — Own-team preparation and Riot review · 2026-12-27
+
+- **Authority** — The owner authorized OpenAI Codex to implement and commit PR 2 on `feat/wf160-riot-clash-sync-and-portal-readiness` from main `59c37056cdf62e5dcbad9872022063e9439eb837`. No merge, push, deployment, live player request or portal submission.
+- **Decision** — Before Clash, the captain compares declared picks with a consenting player's sampled activity and mastery, then tests alternatives under target bans. PA24 and PA25 guide evidence and fallback comparison. No inferred pick activates intent. Account ownership verification remains pending. H06 human_coach_validation: NOT_RUN. Impact and savings NOT_MEASURED.
+- **Implementation** — The [adapter](backend/rift_oracle/adapters/kb/riot_team_sync.py) samples up to 20 matches from queues 420, 440 and 700. The [link service](backend/rift_oracle/clash_sync.py) scopes links to the authenticated team, checks consent, limits refresh and deletes expired rows. Restore discards the cache. Manual entries override imported picks and the browser never saves the linked overlay to its squad draft. The [review packet](docs/RIOT_PRODUCTION_APPLICATION_PACKET.md) separates local recording, public deployment, production review and the subsequent RSO request.
+- **Governance** — G1 retains MODEL_NOT_ADMITTED and null M01/M04/M08 estimates. G2 isolates team observations from PRO_STAGE. Scrim and coordinate feeds remain unprovisioned. G3 preserves PA37, AS_KNOWN_THEN and coach authority. G4 limits public sync access to capability status. G5 retains Visual System v1.1. G6 adds no dependencies. The demo Compose configuration kept sync false even under an environment override and exposed no player credential mapping.
+- **Client checks** — Caveman and UI Slop Audit applied. The bundled browser was absent, so Playwright used system Chrome 158.0.8127.108. A new ambiguous search locator was narrowed to its exact role. The [hosted walkthrough](scripts/check_wf159_free_tier_ui.mjs) then passed 22 layouts, 0 px maximum horizontal overflow and minimum sampled contrast 5.51 to 1, including a fictional signed-in overlay. Local HTTPS [review](scripts/check_riot_review.mjs), browser with scouting and coach experience passed. Compared light and dark desktop and mobile captures. A separate local browser exercise against the loopback provider and PostgreSQL verified consent, reload and unlink. PA26 and PA27 remain covered by existing expiry and carry scenarios. Assistive technology, advisory scanner and independent audit NOT_RUN.
+- **Checks** — Schema and TypeScript drift checks, frontend typecheck and build passed. Main JS 264.71 kB, zero warnings, undefined CSS variables or legacy imports. Required pytest selection passed 55 tests and 34 subtests. Existing Riot adapter regressions passed five tests. Full backend passed 425 tests and three subtests with one research-only skip. The skipped M02 parity test passed in the research environment. Pytest reported the existing Starlette TestClient deprecation. Two isolated hosted CLI migrations and verify-audit passed. Clean-copy documentation had zero errors. The staged diff passed whitespace, credential pattern and language checks. LICENSE matched the input hash.
+- **Limits and next step** — No production application, account ownership verification, live API call, legal approval or measured benefit. PENDING_CROSS_OS_MATRIX. GITHUB_PUBLICATION_PENDING. The private receipt records readback separately. Owner review precedes merge, hosted release and portal submission.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2246,6 +2256,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.31 | 2026-12-27 | WF-157. Owner-authorized release of WF-156 and hosted preflight. |
 | 1.32 | 2026-12-27 | WF-158. Opponent scouting portraits, name hints and release preflight. |
 | 1.33 | 2026-12-27 | WF-159. Opt-in public preparation, guest isolation, Clash pool checks and hosted browser verification. |
+| 1.34 | 2026-12-27 | WF-160. Own-team preparation, retention and Riot application review. |
 
 ## 10. Provenance of the forwarded review summary
 

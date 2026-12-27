@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="What the hosted Kairon Rift demo processes, how long information is kept and how to request removal." />
+    <meta name="description" content="What the Kairon Rift service processes, how long information is kept and how to request removal." />
     <link rel="icon" type="image/svg+xml" href="/brand/v1.1/kairon-rift-mark.svg" />
     <title>Privacy Policy · Kairon Rift</title>
   </head>
@@ -13,25 +13,48 @@
       <header>
         <a href="/overview/" id="identity">Kairon Rift</a>
         <div id="theme"></div>
-        <a class="button button-secondary" href="/">Staff sign-in</a>
+        <nav class="kr-entry" aria-label="Workspace access">
+          <a class="button button-primary" href="/">Open Free Clash &amp; Meta Workspace</a>
+          <a class="button button-secondary" href="/?signin=1">Team sign-in</a>
+        </nav>
       </header>
       <main id="main">
         <article class="kr-reading kr-surface-z0">
-          <p class="kr-label">Hosted demo · 26 December 2026</p>
+          <p class="kr-label">Kairon Rift · 27 December 2026</p>
           <h1>Privacy Policy</h1>
-          <p>Mykola Shaulskyi operates the Kairon Rift demo at kairon-rift.com.
+          <p>Mykola Shaulskyi operates the Kairon Rift at kairon-rift.com.
           Contact <a href="mailto:support@kairon-rift.com">support@kairon-rift.com</a> about your information.</p>
-          <h2>Visiting the site</h2>
+          <h2>Public Free Tier</h2>
+          <p>Browse Meta &amp; patches and Matchups without an account. The Draft Forge sandbox and Clash &amp; 5-Stack Prep
+          send choices such as champions, roles, comfort tiers and bans to the server for evaluation. These public
+          calculations do not create a team workspace. Your manual Clash squad, including labels, stays in browser storage
+          across sign-out. Use Reset or clear site data on shared devices.</p>
           <p>Our hosting infrastructure processes your IP address and request details, such as the time, requested URL,
-          browser information and response status, to deliver pages, diagnose failures and prevent abuse.
+          browser information and response status, for delivery, access logs, rate limiting and abuse prevention.
           The public tour contains fictional practice data. Its champion switch runs in your browser.</p>
-          <h2>Signing in and working with a team</h2>
+          <h2>Opt-in own-team Riot account sync</h2>
+          <p>Public sync is off pending Riot production approval and Riot Sign On. When enabled, a coach or analyst
+          must confirm each player’s explicit consent to use their Riot ID for their own team’s preparation.
+          The server sends the game name, tag and platform to Riot and processes the account identifier (PUUID),
+          top champion mastery levels, points and last-play dates. It samples up to 20 games from the preceding 30 days
+          across Solo/Duo (420), Ranked Flex (440) and Clash (700).</p>
+          <p>We take only that player’s champion, position, queue, result, game version and start time.
+          We immediately discard other participants’ records. Clash-V1 provides the team name, tier, player position,
+          member count and tournament dates and themes. We do not retain a teammate list.</p>
+          <p>The private team cache stores the Riot ID, platform, role, PUUID and its hash, staff identity and consent time,
+          champion summary, Clash context and sync and expiry times. Team members see the display ID and summary,
+          never the PUUID. We keep these records separate from pro stage statistics.</p>
+          <p>Each link expires automatically 30 days after sync. Coaches and analysts can select
+          <strong>Unlink &amp; Delete Riot Data</strong> for immediate deletion from the active database, or delete all
+          of their team’s links. To withdraw consent or request removal, email the support address above.
+          We verify requests before acting. Copies you share outside the service remain with their recipients.</p>
+          <h2>Team workspaces</h2>
           <p>We use your email, display name, password hash, team membership, role, invitation and recovery records
           to authenticate you and manage permissions. Security and audit records can include an account ID,
           team, action, request path and outcome.</p>
           <p>Team workspaces may contain rosters, picks, drafts, plans, comments, saved decisions, practice tasks and
           match information that staff provide. These records support shared coaching work, exports and recovery.
-          Use fictional or authorized material only. Avoid confidential scrims and sensitive personal data in this demo.</p>
+          Use fictional or authorized material only. Avoid confidential scrims and sensitive personal data on this service.</p>
           <h2>Browser storage</h2>
           <p>Sign-in sets a secure, HTTP-only session cookie with a maximum lifetime of eight hours. Signing out ends that
           session. The browser can also remember theme, layout, role labels, workspace references and saved draft choices.
@@ -39,16 +62,16 @@
           <h2>Who can see the data</h2>
           <p>Authorized team members can view shared work according to their permissions. Administrators manage membership.
           The operator and hosting provider process data to run, protect and recover the service.
-          Recipients of exported files can retain their own copies. The demo has no advertising or third-party analytics.</p>
+          Recipients of exported files can retain their own copies. The service has no advertising or third-party analytics.</p>
           <h2>League of Legends data</h2>
           <p>Stage analysis uses historical esports records, including public team and player names. The server obtains
-          game versions and static game information from Riot Data Dragon. The hosted demo has no Riot Sign On,
-          linked ranked accounts or individual SoloQ history. We do not ask for your Riot password.</p>
+          game versions and static game information from Riot Data Dragon. We do not ask for your Riot password.</p>
           <h2>Retention and removal</h2>
           <p>Account and workspace data remain until removed by the operator. Clearing a series saves a backup.
           Invitation links expire after 24 hours and recovery tickets after one hour. Expiration does not delete
           the underlying records. Security audit entries are retained for at least 30 days and can remain longer
-          until rotation. Backup copies and deletion records can outlast the primary workspace.</p>
+          until rotation. Backup copies and deletion records can outlast the primary workspace.
+          The linked Riot cache is excluded from workspace recovery.</p>
           <p>For access, correction, objection or deletion, email the operator with your account email and the team or
           public record involved. We may ask you to verify the request. Do not send passwords, recovery tickets or API keys.
           Some security records may need to be kept to protect accounts or meet legal obligations.</p>

@@ -6,6 +6,7 @@
 services:
   api:
     environment:
+      RIFT_RIOT_SYNC_ENABLED: "false"
       RIFT_PUBLIC_FREE_TIER: ${RIFT_PUBLIC_FREE_TIER:-true}
       RIFT_KB_DB_PATH: ${RIFT_KB_DB_PATH:-/data/tier1_kb.sqlite}
       RIFT_SCOUTING_DB_PATH: ${RIFT_SCOUTING_DB_PATH:-/data/scouting_stage02.sqlite}

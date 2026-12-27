@@ -14939,6 +14939,484 @@
       "title": "RevokeBriefRequest",
       "type": "object"
     },
+    "RiotClashDeleteResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "deleted_at_utc": {
+          "title": "Deleted At Utc",
+          "type": "string"
+        },
+        "deleted_count": {
+          "minimum": 0,
+          "title": "Deleted Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "deleted_count",
+        "deleted_at_utc"
+      ],
+      "title": "RiotClashDeleteResponse",
+      "type": "object"
+    },
+    "RiotClashLinkSyncRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "consent_confirmed": {
+          "title": "Consent Confirmed",
+          "type": "boolean"
+        },
+        "consent_scope": {
+          "const": "OWN_TEAM_PREP",
+          "title": "Consent Scope",
+          "type": "string"
+        },
+        "force_refresh": {
+          "default": false,
+          "title": "Force Refresh",
+          "type": "boolean"
+        },
+        "game_name": {
+          "maxLength": 16,
+          "minLength": 1,
+          "title": "Game Name",
+          "type": "string"
+        },
+        "platform": {
+          "enum": [
+            "na1",
+            "br1",
+            "la1",
+            "la2",
+            "euw1",
+            "eun1",
+            "tr1",
+            "ru",
+            "kr",
+            "jp1",
+            "oc1",
+            "ph2",
+            "sg2",
+            "th2",
+            "tw2",
+            "vn2"
+          ],
+          "title": "Platform",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "tag_line": {
+          "maxLength": 5,
+          "minLength": 1,
+          "title": "Tag Line",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "platform",
+        "game_name",
+        "tag_line",
+        "consent_confirmed",
+        "consent_scope"
+      ],
+      "title": "RiotClashLinkSyncRequest",
+      "type": "object"
+    },
+    "RiotClashLinkView": {
+      "additionalProperties": false,
+      "properties": {
+        "consent_recorded_at_utc": {
+          "title": "Consent Recorded At Utc",
+          "type": "string"
+        },
+        "expires_at_utc": {
+          "title": "Expires At Utc",
+          "type": "string"
+        },
+        "link_id": {
+          "title": "Link Id",
+          "type": "string"
+        },
+        "platform": {
+          "enum": [
+            "na1",
+            "br1",
+            "la1",
+            "la2",
+            "euw1",
+            "eun1",
+            "tr1",
+            "ru",
+            "kr",
+            "jp1",
+            "oc1",
+            "ph2",
+            "sg2",
+            "th2",
+            "tw2",
+            "vn2"
+          ],
+          "title": "Platform",
+          "type": "string"
+        },
+        "riot_id_display": {
+          "title": "Riot Id Display",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/RiotPlayerPoolSummary"
+        },
+        "synced_at_utc": {
+          "title": "Synced At Utc",
+          "type": "string"
+        }
+      },
+      "required": [
+        "link_id",
+        "role",
+        "platform",
+        "riot_id_display",
+        "consent_recorded_at_utc",
+        "synced_at_utc",
+        "expires_at_utc",
+        "summary"
+      ],
+      "title": "RiotClashLinkView",
+      "type": "object"
+    },
+    "RiotClashLinksResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "items": {
+            "$ref": "#/$defs/RiotClashLinkView"
+          },
+          "title": "Links",
+          "type": "array"
+        }
+      },
+      "required": [
+        "links"
+      ],
+      "title": "RiotClashLinksResponse",
+      "type": "object"
+    },
+    "RiotClashSyncStatusResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_ttl_days": {
+          "const": 30,
+          "title": "Cache Ttl Days",
+          "type": "integer"
+        },
+        "own_team_consent_required": {
+          "const": true,
+          "title": "Own Team Consent Required",
+          "type": "boolean"
+        },
+        "rso_status": {
+          "const": "PLANNED_ON_PRODUCTION_APPROVAL",
+          "title": "Rso Status",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ACTIVE",
+            "RIOT_KEY_PENDING_PRODUCTION",
+            "DISABLED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "supported_queues": {
+          "items": {
+            "enum": [
+              420,
+              440,
+              700
+            ],
+            "type": "integer"
+          },
+          "title": "Supported Queues",
+          "type": "array"
+        },
+        "sync_enabled": {
+          "title": "Sync Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sync_enabled",
+        "status",
+        "supported_queues",
+        "cache_ttl_days",
+        "rso_status",
+        "own_team_consent_required"
+      ],
+      "title": "RiotClashSyncStatusResponse",
+      "type": "object"
+    },
+    "RiotClashTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "member_count": {
+          "minimum": 0,
+          "title": "Member Count",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "position": {
+          "maxLength": 24,
+          "title": "Position",
+          "type": "string"
+        },
+        "tier": {
+          "title": "Tier",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "tier",
+        "position",
+        "member_count"
+      ],
+      "title": "RiotClashTeam",
+      "type": "object"
+    },
+    "RiotClashTournament": {
+      "additionalProperties": false,
+      "properties": {
+        "start_time_ms": {
+          "minimum": 0,
+          "title": "Start Time Ms",
+          "type": "integer"
+        },
+        "theme": {
+          "maxLength": 64,
+          "title": "Theme",
+          "type": "string"
+        }
+      },
+      "required": [
+        "theme",
+        "start_time_ms"
+      ],
+      "title": "RiotClashTournament",
+      "type": "object"
+    },
+    "RiotPlayerPoolSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "active_clash_team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RiotClashTeam"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalog_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Catalog Version"
+        },
+        "champions": {
+          "items": {
+            "$ref": "#/$defs/RiotPoolPick"
+          },
+          "title": "Champions",
+          "type": "array"
+        },
+        "expires_at_utc": {
+          "title": "Expires At Utc",
+          "type": "string"
+        },
+        "matches_sampled": {
+          "minimum": 0,
+          "title": "Matches Sampled",
+          "type": "integer"
+        },
+        "predictive_model_status": {
+          "const": "MODEL_NOT_ADMITTED",
+          "title": "Predictive Model Status",
+          "type": "string"
+        },
+        "queues_included": {
+          "items": {
+            "enum": [
+              420,
+              440,
+              700
+            ],
+            "type": "integer"
+          },
+          "title": "Queues Included",
+          "type": "array"
+        },
+        "source": {
+          "const": "RIOT_OWN_TEAM_OPT_IN",
+          "title": "Source",
+          "type": "string"
+        },
+        "synced_at_utc": {
+          "title": "Synced At Utc",
+          "type": "string"
+        },
+        "tournaments": {
+          "items": {
+            "$ref": "#/$defs/RiotClashTournament"
+          },
+          "title": "Tournaments",
+          "type": "array"
+        },
+        "unresolved_champions": {
+          "minimum": 0,
+          "title": "Unresolved Champions",
+          "type": "integer"
+        },
+        "window_days": {
+          "const": 30,
+          "title": "Window Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "queues_included",
+        "window_days",
+        "synced_at_utc",
+        "expires_at_utc",
+        "predictive_model_status",
+        "catalog_version",
+        "matches_sampled",
+        "unresolved_champions",
+        "champions",
+        "active_clash_team",
+        "tournaments"
+      ],
+      "title": "RiotPlayerPoolSummary",
+      "type": "object"
+    },
+    "RiotPoolPick": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "last_play_time_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Play Time Ms"
+        },
+        "mastery_level": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mastery Level"
+        },
+        "mastery_points": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mastery Points"
+        },
+        "mastery_rank": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mastery Rank"
+        },
+        "recent_games": {
+          "minimum": 0,
+          "title": "Recent Games",
+          "type": "integer"
+        },
+        "tier": {
+          "default": "COMFORT",
+          "enum": [
+            "SIGNATURE",
+            "COMFORT",
+            "PRACTICING"
+          ],
+          "title": "Tier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "champion_id",
+        "recent_games",
+        "mastery_rank",
+        "mastery_level",
+        "mastery_points",
+        "last_play_time_ms"
+      ],
+      "title": "RiotPoolPick",
+      "type": "object"
+    },
     "RolePoolEntry": {
       "additionalProperties": false,
       "properties": {
@@ -19486,6 +19964,21 @@
     },
     {
       "$ref": "#/$defs/ClashPoolEvaluateResponse"
+    },
+    {
+      "$ref": "#/$defs/RiotClashSyncStatusResponse"
+    },
+    {
+      "$ref": "#/$defs/RiotClashLinksResponse"
+    },
+    {
+      "$ref": "#/$defs/RiotClashLinkSyncRequest"
+    },
+    {
+      "$ref": "#/$defs/RiotClashLinkView"
+    },
+    {
+      "$ref": "#/$defs/RiotClashDeleteResponse"
     }
   ],
   "title": "RiftOracleHttpContract"

@@ -192,6 +192,7 @@ When authentication is required and enabled guest access is reported by `GET /v1
 |---|---|
 | GET | `/v1/catalog/champions`, `/v1/catalog/images/{version}/{locale}/{filename}`, `/v1/catalog/patch-evidence` |
 | GET | `/v1/kb/status`, `/v1/kb/champions`, `/v1/kb/champions/{champion_id}/relations`, `/v1/kb/matchups`, `/v1/patch-regimes` |
+| GET | `/v1/clash/riot-sync/status` |
 | POST | `/v1/draft-forge/evaluate`, `/v1/clash/pool-evaluate` |
 
 Anonymous Forge accepts manual preparation only. Workspace pools, scouting mode, workspace or scouting team IDs and stale editor identity headers return `401 UNAUTHENTICATED`. The service skips comfort overrides. Private resources still require authentication. Hosted guest preparation performs no PostgreSQL writes and reads no workspace or team content. Hosted release readiness and session validation still apply. Sign-in, private route denials and authenticated team operations retain hosted auditing.
@@ -220,7 +221,22 @@ This stateless request is allowed in read-only demo mode and counts against `RAT
 - Up to five explicit enemy targets test the original pools. With no targets, remove each role's first two ready picks in separate scenarios. In the example, Top is ban vulnerable with Gnar remaining. Up to ten planned squad bans exclude primary and backup choices. Shared picks flag the roles that would lack depth if denied. The evaluator can move a flex pick to fill another role with no alternative.
 - The response includes survivors, the distinct primary lineup, the Forge structural passport, five player briefs and a checklist. Role-specific stage games, shrunk win rate, 95% Wilson interval and presence are descriptive. Without a configured KB, use local catalog IDs or the synthetic fixture, surface unresolved IDs and missing profiles, and omit stage rates. Manual counts remain the captain's declarations. `predictive_model_status` is `MODEL_NOT_ADMITTED` and `estimate` is null.
 
-The guest shell opens Clash by default and supports `?view=clash|forge|meta|matchups`. Other views offer team sign-in without loading private data. Use `?signin=1` to enter the staff flow directly. Squad edits persist under `kairon-rift.clash-prep.v1` on the browser profile across sign-out. Use Reset before handing over a shared device. A captain chooses whether to open a full lineup in Forge, copy the brief or print it. None of these actions activates a plan. Riot team import is pending separately.
+The guest shell opens Clash by default and supports `?view=clash|forge|meta|matchups`. Other views offer team sign-in without loading private data. Use `?signin=1` to enter the staff flow directly. Squad edits persist under `kairon-rift.clash-prep.v1` on the browser profile across sign-out. Use Reset before handing over a shared device. A captain chooses whether to open a full lineup in Forge, copy the brief or print it. None of these actions activates a plan. Riot observations stay in memory and outside the saved browser draft.
+
+### Own-team Riot links
+
+[Transport models](../backend/rift_oracle/clash_sync_models.py) and [service](../backend/rift_oracle/clash_sync.py) implement a separate, optional team cache. Sync is off by default. Never send a credential from the browser. The hosted demo cannot enable sync through an environment override. See the [review packet](RIOT_PRODUCTION_APPLICATION_PACKET.md).
+
+| Request | Access and result |
+|---|---|
+| `GET /v1/clash/riot-sync/status` | Capability only. Anonymous for the free tier. Disabled or unconfigured returns `RIOT_KEY_PENDING_PRODUCTION`. |
+| `GET /v1/clash/riot-links` | Team members including viewers see unexpired links, display IDs, timestamps and sanitized summaries. |
+| `POST /v1/clash/riot-links/sync` | Coach or analyst. Require role, platform, game_name, tag_line, consent_scope `OWN_TEAM_PREP` and boolean consent_confirmed (also accepted as player_consent_confirmed). False returns 400 INVALID_SCHEMA. Disabled returns 503 RIOT_SYNC_UNAVAILABLE. |
+| `DELETE /v1/clash/riot-links/{link_id}` or `DELETE /v1/clash/riot-links` | Coach or analyst. Delete one or all team links and return deleted_count and deleted_at_utc even when refresh is off. A foreign or missing link removes zero rows. |
+
+The team comes from the session, or `local` for loopback. Auth modes are isolated. One link per player and role within a team. Unlink before replacing either. The server serializes team writes, enforces a ten-minute cooldown across actors and reserves force_refresh for loopback. Provider rate limits return 429 and Retry-After. A failed sync retains prior unexpired evidence. Each snapshot expires 30 days after sync. Reads prune expired rows and a background sweep runs once a minute. No PUUID or hash is exposed.
+
+The adapter samples at most 20 unique matches by interleaving three recent lists, up to ten each from queues 420, 440 and 700. It checks timestamps against the sync cutoff and resolves numeric IDs against the local catalog. Limited or missing coverage cannot establish a player's complete history. Mastery and all-role play are descriptive. Manual tiers take priority in the 12 slots per role. Imported picks can be hidden for this session. Fictional sample squads remain separate.
 
 ## Stage 5 real-telemetry plan monitor, 10 s / 2 s spatial windows & review-to-next-draft loop
 

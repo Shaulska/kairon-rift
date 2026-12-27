@@ -79,3 +79,21 @@
   .kr-week-plot li div { background: CanvasText; }
   .kr-ex-switch button[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
+
+.kr-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kr-public .kr-entry .button { min-width: 0; white-space: normal; text-align: center; text-decoration: none; font-size: 14px; }
+.kr-public .kr-entry .button-primary { color: var(--ro-on-interactive); }
+.kr-intro .kr-entry { margin-bottom: 28px; }
+.kr-tiers { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 40px; text-align: left; }
+.kr-tiers caption { text-align: left; font-size: 22px; font-weight: 700; padding-bottom: 14px; }
+.kr-tiers :is(th, td) { padding: 14px 16px; vertical-align: top; border-bottom: 1px solid var(--ro-border); }
+.kr-tiers th { background: var(--ro-selected); }
+.kr-tiers span { display: block; font-weight: 500; font-size: 14px; }
+.kr-tiers td, .kr-tiers span { color: var(--ro-text-secondary); }
+@media (max-width: 740px) {
+  .kr-public header .kr-entry { flex-basis: 100%; }
+}
+@media (max-width: 520px) {
+  .kr-entry .button { flex: 1 1 100%; }
+  .kr-tiers :is(th, td) { padding: 10px 6px; font-size: 14px; }
+}
