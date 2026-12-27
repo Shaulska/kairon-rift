@@ -58,6 +58,10 @@ def test_role_sort(postgres, tmp_path):
         assert [c["shrunk_win_rate"] for c in ranked[:5]] == pytest.approx([8/13, 7/12, 6/11, 6/11, 5/17])
         assert all(c["games"] == 0 and c["shrunk_win_rate"] is None for c in ranked[5:])
         assert ranked[5]["bans"] == 7 and not ranked[-1]["bans"]
+        presence = client.post(FORGE, json={"next_role": "TOP", "sort_by": "PRESENCE", "limit": 200}).json()["candidates"]
+        assert [c["champion_id"] for c in presence[:5]] == ["Ornn", "Gnar", "Rumble", "KSante", "Renekton"]
+        assert all(c["games"] > 0 for c in presence[:5])
+        assert presence[5]["games"] == 0 and presence[5]["bans"] == 7
         assert client.post(FORGE, json={"limit": 201}).status_code == 422
 
 

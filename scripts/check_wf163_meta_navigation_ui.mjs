@@ -180,6 +180,8 @@ try {
   await expect(first).toContainText('7 games');
   await expect(first).toContainText('Pres 100.0%');
   await expect(first.locator('.matchups-rate').first()).toHaveText('29.4%');
+  await expect(forge.locator('.forge-rail .forge-list article')).toHaveCount(5);
+  await expect(forge.locator('.forge-rail .forge-list')).not.toContainText('Garen');
   await expect(first.locator('img')).toHaveJSProperty('complete', true);
   assert.ok(await first.locator('img').evaluate(img => img.naturalWidth > 0));
   await expect(forge.locator('.forge-canvas .forge-list')).toHaveCount(0);

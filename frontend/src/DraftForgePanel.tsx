@@ -861,8 +861,10 @@ export function DraftForgePanel(props: Props) {
   const candidates = (result?.candidates ?? []).filter(c => matchesSearch(c.champion_id));
   const groupByActivity = !searchNeedle && !!result?.total_matches;
   const ranked = candidates.filter(c => !pins.includes(c.champion_id));
-  const leaders = groupByActivity ? ranked.filter(c => c.games || c.bans) : ranked;
-  const offMeta = groupByActivity ? ranked.filter(c => !c.games && !c.bans) : [];
+  const isRoleLeader = (c: ForgeCandidate) => c.games > 0 || Boolean(c.coach_override);
+  const groupLeaders = groupByActivity && ranked.some(isRoleLeader);
+  const leaders = groupLeaders ? ranked.filter(isRoleLeader) : ranked;
+  const offMeta = groupLeaders ? ranked.filter(c => !isRoleLeader(c)) : [];
   const occupied = railRole !== "ALL" && next && slots.find(s => s.role === railRole);
 
   const range = result?.workspace_range;
