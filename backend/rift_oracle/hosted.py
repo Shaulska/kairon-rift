@@ -17,7 +17,7 @@ import psycopg
 from starlette.concurrency import run_in_threadpool
 
 from .accounts_auth import Attempts
-from .app import create_app, error_response
+from .app import create_app, error_response, is_free_route
 from .auth import StaffAuthenticator, StaffPrincipal
 from .demo_guards import resolve_client_ip
 from .domain import DomainError
@@ -425,7 +425,16 @@ def create_hosted_app(
         if not is_immutable_asset:
             response.headers["Cache-Control"] = "no-store"
 
-        if release_ok and path.startswith("/v1/"):
+        # The free sandbox has no persistent identity. Keep sign-in, rejected private
+        # access and authenticated team requests in the normal hosted audit.
+        # A rate limit can terminate the request before session resolution.
+        # A stale cookie alone cannot establish an authenticated request.
+        guest = getattr(request.state, "free_tier_guest", None)
+        if guest is None and authenticator.public_free_tier_enabled:
+            guest = is_free_route(request.method, path) or (
+                request.method == "GET" and path in {"/v1/auth/me", "/v1/demo/status"}
+            )
+        if release_ok and path.startswith("/v1/") and not guest:
             principal = getattr(request.state, "staff_principal", None)
             await run_in_threadpool(
                 _audit_http_request,

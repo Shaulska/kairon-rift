@@ -153,8 +153,9 @@ def profiles(db, limits, cid=None):
 
 
 class KbService:
-    def __init__(self, path: Path | None):
+    def __init__(self, path: Path | None, *, public_only: bool = False):
         self.path = path
+        self.public_only = public_only
 
     @contextmanager
     def read(self):
@@ -176,6 +177,14 @@ class KbService:
                 if (signature(path) != generation[0]
                         or dict(db.execute("SELECT * FROM kb_meta"))["schema"] != "tier1-v1"):
                     raise ValueError("KB generation unavailable")
+                # Precomputed aggregates cannot be filtered by provider after ingestion.
+                # Check the same generation being served, including any quarantines.
+                if self.public_only and json.loads(dict(db.execute("SELECT * FROM kb_meta"))["synthetic"]) is not True:
+                    if db.execute("""SELECT 1 FROM kb_pro_matches
+                            WHERE provider != 'LEAGUEPEDIA' OR license_tag != 'CC_BY_SA_3_0'
+                            UNION ALL SELECT 1 FROM kb_quarantined_records
+                            WHERE provider NOT IN ('LEAGUEPEDIA','PRO_PLAYER_SOLOQ') LIMIT 1""").fetchone():
+                        raise ValueError("Private KB edition")
                 yield db, digest
         except (sqlite3.Error, OSError, ValueError, KeyError, TypeError, DomainError) as exc:
             raise DomainError("SOURCE_UNAVAILABLE", "Local Tier-1 Knowledge Base unavailable.", 503) from exc

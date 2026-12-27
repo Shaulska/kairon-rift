@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { KaironIcon, type KaironIconName } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
-import type { DensityMode, PeekTab, View } from "./WorkspaceShellContext";
+import { FREE_VIEWS, type DensityMode, type PeekTab, type View } from "./WorkspaceShellContext";
 
 export interface PaletteItem {
   id: string;
@@ -19,6 +19,7 @@ export interface PaletteItem {
 
 export function CommandPalette({
   localArchives,
+  guest,
   open,
   state,
   density,
@@ -36,6 +37,7 @@ export function CommandPalette({
   onRefresh,
 }: {
   localArchives: boolean;
+  guest: boolean;
   open: boolean;
   state: WorkspaceSnapshot | null;
   density: DensityMode;
@@ -117,6 +119,15 @@ export function CommandPalette({
         hint: "Draft & Playbooks",
         icon: "contour-draft",
         run: () => onNavigateView("forge"),
+      },
+      {
+        id: "view-clash",
+        group: "Contours & Views",
+        label: "Clash & 5-Stack",
+        keywords: "squad team pool bans flex preparation",
+        hint: "Draft & Playbooks",
+        icon: "contour-draft",
+        run: () => onNavigateView("clash"),
       },
       {
         id: "view-playbook",
@@ -276,9 +287,13 @@ export function CommandPalette({
         run: onRefresh,
       },
     ];
+    if (guest) return list.filter(item => item.group !== "Archives").map(item =>
+      item.group === "Contours & Views" && !FREE_VIEWS.has(item.id.slice(5) as View)
+        ? { ...item, hint: "Pro", disabled: false } : item);
     return localArchives ? list : list.filter(item => !["archive-retrospective", "archive-delayed"].includes(item.id));
   }, [
     localArchives,
+    guest,
     canCreate,
     density,
     onChooseSeries,

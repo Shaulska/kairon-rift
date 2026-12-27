@@ -7,6 +7,7 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 from typing import Literal
@@ -40,6 +41,8 @@ from .playbook_models import (
 )
 from .brief_service import BriefAudience, BriefFormat, export_dual_brief
 from .catalog_routes import catalog_routes
+from .clash_models import ClashPoolEvaluateRequest, ClashPoolEvaluateResponse
+from .clash_prep import evaluate_clash_pool
 from .demo_guards import (
     DEMO_GATE_EXEMPT_PATHS,
     DemoGuard,
@@ -128,6 +131,34 @@ _PUBLIC_AUTH_PATHS = frozenset({
 }) | DEMO_GATE_EXEMPT_PATHS
 
 
+def is_free_route(method: str, path: str) -> bool:
+    if method == "POST":
+        return path in {"/v1/draft-forge/evaluate", "/v1/clash/pool-evaluate"}
+    return method == "GET" and (
+        path in {"/v1/catalog/champions", "/v1/catalog/patch-evidence", "/v1/kb/status",
+                 "/v1/kb/champions", "/v1/kb/matchups", "/v1/patch-regimes"}
+        or re.fullmatch(r"/v1/catalog/images/[^/]+/[^/]+/[^/]+", path) is not None
+        or re.fullmatch(r"/v1/kb/champions/[^/]+/relations", path) is not None
+    )
+
+
+def _requests_team_context(payload) -> bool:
+    # Reject private bindings before OpponentFrame cross-field validation can return 422.
+    if not isinstance(payload, dict):
+        return False
+    if payload.get("pool_workspace_id") is not None:
+        return True
+    for field in ("opponent_frame", "opponent"):
+        frame = payload.get(field)
+        if isinstance(frame, dict) and (
+            frame.get("mode") == "WORKSPACE_SCOUTING"
+            or frame.get("workspace_id") is not None
+            or frame.get("scouting_team_id") is not None
+        ):
+            return True
+    return False
+
+
 def error_response(
     code: str,
     message: str,
@@ -208,6 +239,7 @@ def create_app(
     accounts_auth: dict | None = None,
     staff_auth: StaffAuthenticator | dict | Path | None = None,
     demo_guard_config: DemoGuardConfig | None = None,
+    public_free_tier: bool | None = None,
 ) -> FastAPI:
     demo_guard = DemoGuard(
         demo_guard_config if demo_guard_config is not None else DemoGuardConfig.from_env()
@@ -218,6 +250,9 @@ def create_app(
     scouting = scouting_service if scouting_service is not None else ScoutingService(scouting_db_path)
     store = Store(url, scouting=scouting, catalog_path=catalog_path)
     authenticator = resolve_accounts(store, staff_auth, accounts_auth)
+    if public_free_tier is None:
+        public_free_tier = os.getenv("RIFT_PUBLIC_FREE_TIER", "").strip().lower() in {"1", "true", "yes"}
+    authenticator.public_free_tier_enabled = public_free_tier
     books = PlaybookStore(store)
     series_observer = delayed_series if delayed_series is not None else SeriesStateObserver()
 
@@ -307,6 +342,7 @@ def create_app(
     @app.get("/v1/auth/me", response_model=AuthStatusResponse)
     def auth_me(request: Request):
         principal = authenticator.authenticate_request(request)
+        request.state.free_tier_guest = public_free_tier and principal is None
         return authenticator.status_payload(principal)
 
     @app.post("/v1/auth/session", response_model=AuthStatusResponse)
@@ -455,6 +491,18 @@ def create_app(
     env_kb = os.environ.get("RIFT_KB_DB_PATH", "").strip()
     kb = kb_service or KbService(kb_db_path or (Path(env_kb) if env_kb else None))
     app.state.kb_service = kb
+    public_kb = KbService(kb.path, public_only=True)
+
+    def reference(request: Request):
+        return public_kb if getattr(request.state, "free_tier_guest", False) else kb
+
+    def preparation_actor(request: Request):
+        if getattr(request.state, "free_tier_guest", False):
+            return None
+        principal = authenticator.require_principal(request)
+        require_operation(principal, "workspace.read")
+        return principal
+
     # The hosted KB is shared across tenants. A query filter cannot authorize
     # private practice records. Keep both read paths closed until player grants exist.
     hosted_workspace = authenticator.mode == "HOSTED_TEAM"
@@ -481,14 +529,22 @@ def create_app(
 
     @app.post("/v1/draft-forge/evaluate", response_model=DraftForgeEvaluateResponse)
     def draft_forge(request: Request, body: DraftForgeEvaluateRequest):
-        actor = authenticator.require_principal(request)
-        require_operation(actor, "workspace.read")
-        return evaluate_forge(body, actor, comfort, kb, current_reset_patch(), catalog_path, draft_range, scouting)
+        actor = preparation_actor(request)
+        return evaluate_forge(body, actor, comfort, reference(request), current_reset_patch(),
+                              catalog_path, draft_range, scouting)
 
-    def kb_reset(request: Request):
-        require_operation(authenticator.require_principal(request), "workspace.read")
+    @app.post("/v1/clash/pool-evaluate", response_model=ClashPoolEvaluateResponse)
+    def clash_pool(request: Request, body: ClashPoolEvaluateRequest):
+        preparation_actor(request)
+        return evaluate_clash_pool(body, reference(request), current_reset_patch(), catalog_path)
+
+    def check_filters(request: Request):
+        preparation_actor(request)
         if any(len(request.query_params.getlist(k)) != 1 for k in request.query_params):
             raise DomainError("INVALID_SCHEMA", "Supply each KB filter once.")
+
+    def kb_reset(request: Request):
+        check_filters(request)
         return current_reset_patch()
 
     scrims = ScrimStore(store)
@@ -518,24 +574,24 @@ def create_app(
 
     @app.get("/v1/kb/status", response_model=KbStatusResponse)
     def kb_status(request: Request, league: Cohort = "ALL_TIER1"):
-        return kb.status(league, kb_reset(request))
+        return reference(request).status(league, kb_reset(request))
 
     @app.get("/v1/kb/champions", response_model=KbChampionsResponse)
     def kb_champions(request: Request, query: KbQuery = Query()):
-        return kb.champions(query, kb_reset(request))
+        return reference(request).champions(query, kb_reset(request))
 
     @app.get("/v1/kb/champions/{champion_id}/relations", response_model=KbChampionRelationsResponse)
     def kb_relations(request: Request, champion_id: str, query: KbQuery = Query()):
-        return kb.relations(champion_id, query, kb_reset(request))
+        return reference(request).relations(champion_id, query, kb_reset(request))
 
     @app.get("/v1/kb/matchups", response_model=KbMatchupsResponse)
     def kb_matchups(request: Request, query: KbMatchupsQuery = Query()):
-        return kb.matchups(query, kb_reset(request), include_soloq=not hosted_workspace)
+        service = reference(request)
+        return service.matchups(query, kb_reset(request), include_soloq=not hosted_workspace and service is kb)
 
     @app.get("/v1/patch-regimes", response_model=PatchRegimesResponse)
     def read_patch_regimes(request: Request):
-        principal = authenticator.require_principal(request)
-        require_operation(principal, "workspace.read")
+        check_filters(request)
         runner = app.state.ops_runner
         try:
             regimes = PatchAnalyzer(runner.db_path, read_only=True).list_regimes() if runner else []
@@ -769,7 +825,8 @@ def create_app(
                 principal = await run_in_threadpool(authenticator.authenticate_request, request)
             except psycopg.Error as exc:
                 return _with_cors(await handle_database(request, exc), cors_origin)
-            if principal is None:
+            request.state.free_tier_guest = principal is None and public_free_tier and is_free_route(request.method, path)
+            if principal is None and not request.state.free_tier_guest:
                 return _with_cors(
                     error_response(
                         "UNAUTHENTICATED",
@@ -783,6 +840,7 @@ def create_app(
             request.state.staff_principal = principal
             if (
                 authenticator.mode == "HOSTED_TEAM"
+                and principal is not None
                 and principal.role is None
                 and not path.startswith(("/v1/auth/", "/v1/team/"))
             ):
@@ -797,7 +855,8 @@ def create_app(
                 )
             # A session cookie is shared across tabs. A stale editor must not publish to
             # a different team or create drafts under a different signed-in user.
-            if (path + "/").startswith(("/v1/playbooks/", "/v1/draft-forge/", "/v1/scrims/")) and (
+            editor_path = (path + "/").startswith(("/v1/playbooks/", "/v1/draft-forge/", "/v1/scrims/"))
+            if principal is not None and editor_path and (
                 request.headers.get("X-Playbook-Actor", principal.actor_id) != principal.actor_id
                 or request.headers.get("X-Playbook-Team", principal.team_id or "") != (principal.team_id or "")
             ):
@@ -837,7 +896,13 @@ def create_app(
                 raise ValueError("Non-finite JSON numbers are not allowed.")
 
             try:
-                json.loads(raw, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
+                payload = json.loads(raw, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
+                if (getattr(request.state, "free_tier_guest", False) and path == "/v1/draft-forge/evaluate"
+                        and (_requests_team_context(payload) or request.headers.get("X-Playbook-Actor")
+                             or request.headers.get("X-Playbook-Team"))):
+                    return _with_cors(error_response(
+                        "UNAUTHENTICATED", "Sign in for team preparation.", 401,
+                    ), cors_origin)
             except (ValueError, UnicodeDecodeError, RecursionError):
                 return _with_cors(
                     error_response(

@@ -8,6 +8,7 @@ import type { WorkspaceSnapshot } from "./types";
 import { words } from "./WorkspaceUi";
 import {
   CONTOUR_META,
+  FREE_VIEWS,
   CONTOUR_ORDER,
   type Contour,
   type View,
@@ -44,6 +45,7 @@ export function WorkspaceSidebar({
   offline,
   isSharedMode,
   needsSignIn,
+  guest,
   canCreate,
   manageSeries,
   clearDisabled,
@@ -62,6 +64,7 @@ export function WorkspaceSidebar({
   offline: boolean;
   isSharedMode: boolean;
   needsSignIn: boolean;
+  guest: boolean;
   canCreate: boolean;
   manageSeries?: (mode: "clear" | "history") => void;
   clearDisabled: boolean;
@@ -110,7 +113,7 @@ export function WorkspaceSidebar({
           className="brand"
           onClick={(event) => {
             event.preventDefault();
-            go(() => navigateContour("series"));
+            go(() => guest ? navigateView("clash") : navigateContour("series"));
           }}
           aria-label="Kairon Rift workspace"
         >
@@ -160,6 +163,7 @@ export function WorkspaceSidebar({
                   >
                     <KaironIcon name={meta.icon} size={20} duotone={active} />
                     <span className={collapsed ? "sr-only" : "kr-nav-label"}>{meta.label}</span>
+                    {guest && !collapsed && !FREE_VIEWS.has(meta.defaultView) && <small className="kr-pro">Pro</small>}
                   </button>
                 </li>
               );
@@ -170,7 +174,7 @@ export function WorkspaceSidebar({
         {menuOpen && !needsSignIn && (
           <div className="kr-mobile-sublinks" aria-label="Quick section jump">
             {CONTOUR_META[contour].views
-              .filter((id) => state || id !== "scouting")
+              .filter((id) => guest || state || id !== "scouting")
               .map((id) => (
                 <button
                   key={id}
@@ -180,6 +184,7 @@ export function WorkspaceSidebar({
                   onClick={() => go(() => navigateView(id))}
                 >
                   <span>{viewTitle(id)}</span>
+                  {guest && !FREE_VIEWS.has(id) && <small className="kr-pro">Pro</small>}
                 </button>
               ))}
           </div>
@@ -221,7 +226,7 @@ export function WorkspaceSidebar({
         )}
       </nav>
 
-      {!collapsed && (
+      {!guest && !collapsed && (
         <div className="sidebar-series">
           <span className="sidebar-section-label">ACTIVE SERIES</span>
           <div className="series-sidebar-icon">
@@ -235,10 +240,10 @@ export function WorkspaceSidebar({
       )}
 
       <div className="sidebar-bottom">
-        <div className="local-status" title={isSharedMode ? "Shared staff workspace" : "Local development"}>
+        <div className="local-status" title={guest ? "Free Competitive Mode" : isSharedMode ? "Shared staff workspace" : "Local development"}>
           <span className={`status-dot ${offline ? "dot-warning" : ""}`} />
           <span className={collapsed ? "sr-only" : undefined}>
-            {isSharedMode ? "Shared staff workspace" : "Local development"}
+            {guest ? "Free Competitive Mode" : isSharedMode ? "Shared staff workspace" : "Local development"}
           </span>
         </div>
       </div>

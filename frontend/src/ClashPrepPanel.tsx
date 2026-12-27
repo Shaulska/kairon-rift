@@ -1,0 +1,321 @@
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useEffect, useState } from "react";
+import type {
+  CatalogView, ClashChampionEntry as Pick, ClashPoolEvaluateResponse as Result,
+  ClashPoolEvaluateRequest as Request, ClashRolePoolInput, ClashProReference,
+} from "../../contracts/generated/http";
+import { ApiError, requestData } from "./api";
+import { ChampionPortrait, useCatalogPortraits } from "./Champion";
+import { Icon } from "./Icons";
+import { lanes, RoleMark, roleOrder } from "./RoleMark";
+import { gameCount } from "./sampleSize";
+import { readStorage, writeStorage } from "./storage";
+import { WinRate, WinRateNote } from "./WinRate";
+import { useWorkspaceShell, type ForgeRole } from "./WorkspaceShellContext";
+import { Button, words } from "./WorkspaceUi";
+import "./clash-prep.css";
+
+const storageKey = "kairon-rift.clash-prep.v1";
+const formats = {
+  CLASH_3_STANDARD: "Clash Bracket · 3 Games · Standard",
+  AMATEUR_BO3_STANDARD: "Amateur BO3 · Standard",
+  AMATEUR_BO3_FEARLESS: "Amateur BO3 · Fearless",
+};
+const tiers = ["SIGNATURE", "COMFORT", "PRACTICING"] as const;
+const cohorts = ["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"] as const;
+const example = [
+  ["Rowan", "Ornn", "Gnar", "Poppy"],
+  ["Mika", "Vi", "Sejuani", "Poppy"],
+  ["Cleo", "Ahri", "Orianna", "Syndra"],
+  ["Kai", "Jinx", "Ashe", "Jhin"],
+  ["Sol", "Rakan", "Nautilus", "Lulu"],
+];
+type Pool = { role: ForgeRole; player_label: string; champions: Pick[] };
+type Squad = {
+  team_name: string;
+  format: Result["format"];
+  league: typeof cohorts[number];
+  roster: Pool[];
+  planned_bans: string[];
+  enemy_target_bans: string[];
+  sample: boolean;
+};
+
+function squad(sample = false): Squad {
+  return {
+    sample, team_name: sample ? "Glacier Five" : "My 5-Stack", format: "CLASH_3_STANDARD",
+    league: "ALL_TIER1", planned_bans: [], enemy_target_bans: [],
+    roster: roleOrder.map((role, i) => ({
+      role, player_label: sample ? example[i][0] : "",
+      champions: sample ? example[i].slice(1).map((champion_id, index) => ({
+        champion_id, tier: index === 0 ? "SIGNATURE" : role === "BOTTOM" && index === 2 ? "PRACTICING" : "COMFORT",
+      })) : [],
+    })),
+  };
+}
+
+function restore(): Squad {
+  const idsValid = (ids: string[], limit: number) => Array.isArray(ids) && ids.length <= limit &&
+    ids.every(id => typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(id)) &&
+    new Set(ids).size === ids.length;
+  try {
+    const data: Squad = JSON.parse(readStorage("localStorage", storageKey) ?? "null");
+    if (data && typeof data.sample === "boolean" && typeof data.format === "string" && Object.hasOwn(formats, data.format) && cohorts.includes(data.league) &&
+        typeof data.team_name === "string" && data.team_name.length <= 80 &&
+        idsValid(data.planned_bans, 10) && idsValid(data.enemy_target_bans, 5) &&
+        data.roster.length === 5 && data.roster.every((row, i) =>
+          row.role === roleOrder[i] && typeof row.player_label === "string" && row.player_label.length <= 64 &&
+          idsValid(row.champions.map(c => c.champion_id), 12) && row.champions.every(c => c.tier && tiers.includes(c.tier)))) {
+      return data;
+    }
+  } catch { /* A partial browser save cannot supply a valid roster. */ }
+  return squad();
+}
+
+function Picker({ label, catalog, ids, limit, add }: {
+  label: string; catalog: CatalogView | null | undefined; ids: string[]; limit: number; add: (id: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const q = search.trim().toLowerCase();
+  const matches = q ? catalog?.champions.filter(c => !ids.includes(c.id) &&
+    (c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q))).slice(0, 8) ?? [] : [];
+  function choose(id: string) {
+    add(id);
+    setSearch("");
+  }
+  if (ids.length >= limit) return <small>{limit} selected · Remove one to add another.</small>;
+  return <div className="clash-picker" onKeyDown={event => {
+    if (event.key === "Escape") setSearch("");
+  }}>
+    <input type="search" aria-label={label} placeholder="Find champion" autoComplete="off"
+      disabled={!catalog?.champions.length} value={search} onChange={event => setSearch(event.target.value)}
+      onKeyDown={event => {
+        if (event.key === "Enter" && matches.length) choose(matches.find(c => c.name.toLowerCase() === q)?.id ?? matches[0].id);
+      }} />
+    {q && <div className="clash-options" role="group" aria-label={label + " results"}>
+      {matches.length ? matches.map(c => <button type="button" key={c.id} onClick={() => choose(c.id)}>
+        <ChampionPortrait name={c.name} imagePath={c.image_url} fallbackLabel="No art" compact /> {c.name}
+      </button>) : <small role="status">No other matches</small>}
+    </div>}
+  </div>;
+}
+
+const percent = (n: number | null) => n === null ? "—" : (100 * n).toFixed(1) + "%";
+function Reference({ row }: { row: ClashProReference }) {
+  return <details className="clash-reference">
+    <summary><WinRate value={row.shrunk_win_rate} /> · {gameCount(row.games)}</summary>
+    <p>95% range {percent(row.ci_low)} – {percent(row.ci_high)} · Presence {percent(row.presence_rate)}</p>
+  </details>;
+}
+
+function briefText(result: Result, team: Squad, name: (id: string) => string) {
+  const names = (ids: string[]) => ids.map(name).join(", ") || "—";
+  const clean = (value: string) => value.replace(/[\r\n*_~`@]/g, " ").trim();
+  return [
+    "**" + clean(team.team_name) + " · " + formats[team.format] + "**" + (team.sample ? " · INTERACTIVE_SAMPLE" : ""),
+    ...result.player_briefs.map((b, i) => "**" + lanes[b.role].name + " · " + (clean(team.roster[i].player_label) || "Open") +
+      "** · Priority " + names(b.priority_picks) + " · Backup " + names(b.backup_picks) + "\nBan alert · " + b.ban_risk_note +
+      " Remaining " + names(result.roles[i].target_ban_survivors)),
+    "**Draft checklist**",
+    "Target bans · " + (team.enemy_target_bans.length ? names(team.enemy_target_bans) : "Top two ready picks per role, tested separately"),
+    ...result.draft_checklist.map(item => "- " + item),
+    "Manual preparation · Non-predictive" + (result.reference_scope.synthetic ? " · Fictional stage evidence" : ""),
+  ].join("\n");
+}
+
+export default function ClashPrepPanel({ onAuthError }: { onAuthError: (error: unknown) => void }) {
+  const { handoffToDraftForge } = useWorkspaceShell();
+  const [team, setTeam] = useState(restore);
+  const [draftId, setDraftId] = useState(0);
+  const [catalog, setCatalog] = useState<CatalogView | null>();
+  const images = useCatalogPortraits(true, setCatalog);
+  const [answer, setAnswer] = useState<{ key: string; data?: Result; error?: string }>();
+  const [retry, setRetry] = useState(0);
+  const [copy, setCopy] = useState("");
+  const [saved, setSaved] = useState(false);
+  // Labels stay in this browser, including during live evaluation.
+  const request: Request = {
+    format: team.format, league: team.league,
+    roster: team.roster.map(({ role, champions }) => ({
+      role, champions: champions.map(({ champion_id, tier }) => ({ champion_id, tier })) as ClashRolePoolInput["champions"],
+    })) as Request["roster"],
+    planned_bans: team.planned_bans as Request["planned_bans"],
+    enemy_target_bans: team.enemy_target_bans as Request["enemy_target_bans"],
+  };
+  const key = JSON.stringify(request);
+  const current = answer?.key === key ? answer : undefined;
+  const result = current?.data;
+  const populated = team.roster.some(row => row.champions.length);
+  const name = (id: string) => catalog?.champions.find(c => c.id === id)?.name ?? id;
+  const brief = result ? briefText(result, team, name) : "";
+  useEffect(() => {
+    const serialized = JSON.stringify(team);
+    writeStorage("localStorage", storageKey, serialized);
+    setSaved(readStorage("localStorage", storageKey) === serialized);
+    setCopy("");
+  }, [team]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
+      try {
+        const data: Result = await requestData("/v1/clash/pool-evaluate", JSON.parse(key), signal);
+        if (!signal.aborted) setAnswer({ key, data });
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ApiError && error.status === 401) onAuthError(error);
+        setAnswer({ key, error: error instanceof Error ? error.message : "Could not check squad." });
+      }
+    }, 320);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [key, retry, onAuthError]);
+
+  function startOver(sample = false) {
+    setTeam(squad(sample));
+    setDraftId(n => n + 1);
+  }
+  const edit = (patch: Partial<Squad>) => setTeam({ ...team, ...patch });
+  function change(role: ForgeRole, patch: Partial<Pool>) {
+    edit({ roster: team.roster.map(row => row.role === role ? { ...row, ...patch } : row) });
+  }
+  function portrait(id: string) {
+    return <ChampionPortrait name={name(id)} imagePath={images[id]} fallbackLabel="No portrait" compact />;
+  }
+  const report = result?.structural_passport;
+  const scope = result?.reference_scope;
+  const complete = result?.primary_comp.length === 5;
+  return <section key={draftId} className="clash-prep" aria-label="Clash squad preparation">
+    <div className="clash-toolbar">
+      <label>Squad name<input value={team.team_name} maxLength={80} onChange={e => edit({ team_name: e.target.value })} /></label>
+      <label>Format<select aria-label="Format" value={team.format} onChange={e => edit({ format: e.target.value as Squad["format"] })}>
+        {Object.entries(formats).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+      <label>Pro reference<select value={team.league} onChange={e => edit({ league: e.target.value as Squad["league"] })}>
+        {cohorts.map(c => <option key={c} value={c}>{c === "ALL_TIER1" ? "All Tier-1" : c}</option>)}
+      </select></label>
+      <Button variant={populated ? "secondary" : "primary"} onClick={() => startOver(true)}>Load sample Clash 5-stack</Button>
+      <Button variant="ghost" onClick={() => startOver()}>Reset</Button>
+    </div>
+    <div className="clash-row">
+      <h2>Role pools</h2>
+      {team.sample && <strong className="clash-tag">INTERACTIVE_SAMPLE</strong>}
+      <span>{saved ? "Saved in this browser" : "Storage unavailable · Keep this tab open"} · Player names stay local</span>
+      {result && populated && <a href="#clash-readout">Review comp &amp; brief</a>}
+    </div>
+    <p>Start with signature and comfort picks. Aim for {team.format === "AMATEUR_BO3_FEARLESS" ? "five per role for three Fearless maps" : "three per role for Standard"}.
+      Practicing picks stay out of the draft.</p>
+    {catalog === undefined ? <p role="status">Loading champion catalog…</p> : !catalog?.champions.length ?
+      <p role="status">Local portraits and champion search are unavailable. You can still test the sample.</p> : null}
+    {current?.error && <div role="alert">{current.error} <Button variant="secondary" onClick={() => {
+      setAnswer(undefined); setRetry(n => n + 1);
+    }}>Retry evaluation</Button></div>}
+    <div className="clash-row">
+      <strong className="clash-tag">Pro Stage Reference · Non-predictive (M04 not admitted)</strong>
+      {scope && <span>{scope.synthetic ? "Fictional stage fixture · " : ""}
+        {result?.pool_basis === "KB_EDITION" ? gameCount(scope.total_matches) + " in scope" : "No stage source configured"}</span>}
+    </div>
+    <div className="clash-pools">
+      {team.roster.map(({ role, player_label, champions }) => {
+        const row = result?.roles.find(r => r.role === role);
+        const lane = lanes[role].name;
+        return <section className="clash-lane kr-surface-z0" key={role} aria-label={lane + " pool"}>
+          <h3><RoleMark lane={role} size={22} /> <span>{lane}</span>
+            {row && <span className="clash-count">{row.ready_count}/{row.required_depth} ready</span>}
+          </h3>
+          <span className="clash-risk" data-risk={row?.status}>{row ? words(row.status) : current?.error ? "Unchecked" : "Checking…"}</span>
+          <input aria-label={lane + " player"} placeholder="Player name" value={player_label} maxLength={64}
+            onChange={e => change(role, { player_label: e.target.value })} />
+          {!champions.length && <div className="clash-empty"><span className="champ-slot-vacancy" /> Add a first pick</div>}
+          {champions.map(({ champion_id: id, tier }) => {
+            const ref = row?.pro_reference.find(c => c.champion_id === id);
+            return <div className="clash-pick" key={id}>
+              {portrait(id)}
+              <div><strong>{name(id)}</strong>
+                <select value={tier} aria-label={lane + " " + name(id) + " tier"}
+                  onChange={e => change(role, { champions: champions.map(c => c.champion_id === id ?
+                    { ...c, tier: e.target.value as Pick["tier"] } : c) })}>
+                  {tiers.map(t => <option key={t} value={t}>{words(t)}</option>)}
+                </select>
+              </div>
+              <button className="clash-remove" type="button" aria-label={"Remove " + name(id) + " from " + lane}
+                onClick={() => change(role, { champions: champions.filter(c => c.champion_id !== id) })}>
+                <Icon name="close" size={14} />
+              </button>
+              {ref && <Reference row={ref} />}
+            </div>;
+          })}
+          <Picker label={"Add " + lane + " champion"} catalog={catalog} ids={champions.map(c => c.champion_id)}
+            limit={12} add={id => change(role, { champions: [...champions, { champion_id: id, tier: "COMFORT" }] })} />
+          {row && champions.length > 0 && <p className="clash-survivors">
+            <strong>{row.target_ban_survivors.length} left</strong> after target bans
+            <br />{row.target_ban_survivors.map(name).join(", ") || "No ready fallback"}
+          </p>}
+        </section>;
+      })}
+    </div>
+    <details className="clash-bans">
+      <summary>Ban rehearsal · {team.enemy_target_bans.length ? team.enemy_target_bans.map(name).join(", ") : "Test the top two ready picks in each role separately"}</summary>
+      {(["enemy_target_bans", "planned_bans"] as const).map(field => {
+        const label = field === "planned_bans" ? "Our planned bans" : "Enemy target bans";
+        return <div key={field} className="clash-row"><strong>{label}</strong>
+          <Picker label={label} catalog={catalog} ids={team[field]} limit={field === "planned_bans" ? 10 : 5}
+            add={id => edit({ [field]: [...team[field], id] })} />
+          {team[field].map(id => <Button key={id} variant="secondary" icon="close"
+            onClick={() => edit({ [field]: team[field].filter(c => c !== id) })}>{name(id)}</Button>)}
+        </div>;
+      })}
+      <p>Our bans exclude primary and backup picks. Enemy bans only stress-test the original pools.</p>
+    </details>
+    {result && populated && report && <section className="clash-readout kr-surface-z0" id="clash-readout" tabIndex={-1} aria-label="Squad readiness">
+      <div>
+        <h2>Primary comp · {report.evaluated_slots}/5</h2>
+        <div className="clash-row">
+          {result.primary_comp.map(slot => <span className="clash-primary" key={slot.role}>
+            {portrait(slot.champion_id)} {name(slot.champion_id)}
+          </span>)}
+        </div>
+        {!complete && <p>Fill each role with a distinct ready pick outside your planned bans to open Forge.</p>}
+        {result.flex_collisions.map(c => <p key={c.champion_id}>
+          <strong>{c.at_risk_roles.length ? "Flex collision" : "Flex option"} · {name(c.champion_id)}</strong>
+          {" · "}{c.roles.map(r => lanes[r].name).join(" / ")}
+          {c.at_risk_roles.length > 0 && <> · Below depth if denied in {c.at_risk_roles.map(r => lanes[r].name).join(", ")}</>}
+        </p>)}
+        {!!result.unresolved_champions.length && <p>Unverified IDs · {result.unresolved_champions.join(", ")}</p>}
+        <details><summary>5-role brief &amp; draft checklist</summary><pre>{brief}</pre></details>
+      </div>
+      <div>
+        <h2>Structural passport</h2>
+        <p>{report.structural_coverage_count} profiles · Data Dragon {report.ddragon_build ?? "unavailable"}</p>
+        {report.damage_ad_avg_pct !== null && <>
+          <strong>AD {report.damage_ad_avg_pct.toFixed(0)}% · AP {report.damage_ap_avg_pct?.toFixed(0)}%</strong>
+          <div className="clash-split" aria-hidden="true"><span style={{ width: report.damage_ad_avg_pct + "%" }} /></div>
+          <p>Engage {report.engage_max?.toFixed(2)} · Peel {report.disengage_max?.toFixed(2)} · High waveclear {report.waveclear_counts.HIGH ?? 0}</p>
+        </>}
+        {report.gaps.map(g => <p key={g.code}><strong>{g.summary}</strong> {g.remediation_hint}</p>)}
+      </div>
+      <div className="clash-actions">
+        <Button disabled={!complete} onClick={() => handoffToDraftForge({
+          source: "clash", sourceLabel: team.team_name + " · " + formats[team.format],
+          league: team.league, fromPatch: "", toPatch: "", allySlots: result.primary_comp, enemySlots: [],
+        })}>Open primary comp in Draft Forge</Button>
+        <Button variant="secondary" icon="copy" onClick={async () => {
+          try { await navigator.clipboard.writeText(brief); setCopy("5-role brief copied"); }
+          catch { setCopy("Clipboard unavailable. Select the text in the brief above."); }
+        }}>Copy 5-Role Clash Brief</Button>
+        <Button variant="ghost" onClick={() => window.print()}>Print Brief</Button>
+        <span role="status">{copy}</span>
+      </div>
+      <pre className="clash-print">{brief}</pre>
+    </section>}
+    <details>
+      <summary>Evidence &amp; coverage</summary>
+      <p>Tier-1 only · LCK, LPL, LEC, LCP and LCS. No SoloQ or amateur records. Presence counts lane picks plus bans across the selected games.</p>
+      <p><WinRateNote weight={10} /></p>
+      {result && <p>{result.pool_basis} · {result.horizon.effective_from_patch ?? "All patches"} – {result.horizon.to_patch ?? "latest"}
+        {" · "}{result.horizon.warnings.join(" ")} {scope?.license_tags.join(", ")} · {result.predictive_model_status}</p>}
+      <p>Portrait catalog {catalog?.version ?? "unavailable"} · {catalog?.status ?? "unknown"}. Check tournament availability separately.</p>
+    </details>
+    <p className="clash-sync">Opt-in own-team Riot Sync (Account-V1 · Mastery-V4 · Match-V5 · Clash-V1) activates upon Riot Production API Key approval. Manual pool builder is live now.</p>
+  </section>;
+}

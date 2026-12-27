@@ -1475,3 +1475,21 @@
     border: 2px solid Highlight;
   }
 }
+
+.kr-pro {
+  flex: none;
+  white-space: nowrap;
+  color: var(--ink-secondary);
+  background: var(--z0-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 2px 6px;
+  font: 600 11px/1.3 var(--font-ui);
+}
+.kr-pro-preview { max-width: 62ch; }
+.kr-pro-preview p { margin-block: 12px; color: var(--ink-secondary); }
+.kr-contour-btn:has(.kr-pro) { gap: 6px; padding-inline: 6px; }
+.kr-contour-btn:has(.kr-pro) .kr-nav-label { white-space: normal; text-align: left; }
+.kr-global-bar:has(.kr-team-signin) .kr-bar-right { width: auto; }
+.main-shell > .legal-notice .kr-product-links { justify-content: start; font-size: 12px; }
+.main-shell > .legal-notice .kr-product-links a { min-block-size: 26px; }

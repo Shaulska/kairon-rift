@@ -6,6 +6,8 @@
 
 ## Current stage
 
+**WF-159 (2026-12-27)** — Local candidate on `feat/wf159-public-free-tier-clash-prep` from `f5a59b417590`. The [optional free tier](FIRST_SLICE_API.md#public-competitive-free-tier-and-clash-preparation) opens Clash preparation, manual Forge, Meta and Matchups. A captain can rehearse target bans, inspect shared picks and structural gaps, then choose a lineup and share a five-role brief. The server flag defaults off, the demo overlay defaults on, and the browser retains the squad across sign-out until Reset. A restricted or mixed stage edition blocks public KB-backed reads. Check the intended edition before enabling guest access. Local contract, PostgreSQL and browser gates passed on fictional data. No deployment or measured coaching benefit. Architect review precedes WF-160. Riot team import is pending production approval.
+
 **WF-158 (2026-12-27)** — The owner authorized the release of opponent scouting portraits on top of 37cac9c. Local catalog portraits replace list names for game trends, role pools, bans, training cohorts and preparation. See the [workflow log](../AI_WORKFLOW_LOG.md) for the checks and limitations. The separate release receipt records the hosted revision and live results.
 
 **WF-157 (2026-12-27)** — The owner authorized release of WF-156 on top of bb212e0. The [workflow log](../AI_WORKFLOW_LOG.md) covers the change and preflight. The separate release receipt records the final commit, served assets and live verification.

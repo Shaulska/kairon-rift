@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   AuthStatusResponse,
   ManualSeriesSetup,
@@ -36,6 +36,7 @@ import { ExportModal } from "./ExportModal";
 import {
   type View,
   WorkspaceShellProvider,
+  FREE_VIEWS,
   readWorkspaceIdFromUrl,
   stageView,
   useWorkspaceShell,
@@ -43,6 +44,7 @@ import {
   writeWorkspaceIdToUrl,
 } from "./WorkspaceShellContext";
 
+const ClashPrepPanel = lazy(() => import("./ClashPrepPanel"));
 const StrategicAgentPanel = lazy(() => import("./StrategicAgentPanel"));
 const DraftForgePanel = lazy(() =>
   import("./DraftForgePanel").then((m) => ({ default: m.DraftForgePanel })),
@@ -528,7 +530,29 @@ function AppShell() {
 
   const allowed = new Set(auth?.allowed_operations ?? []);
   const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
-  const needsSignIn = isSharedMode && !auth?.authenticated;
+  const [signInRequested, setSignInRequested] = useState(() => new URLSearchParams(location.search).get("signin") === "1");
+  const freeAccess = Boolean(auth?.public_free_tier_enabled && !auth.authenticated);
+  const guest = freeAccess && !signInRequested && !demoGateRequired;
+  const needsSignIn = isSharedMode && !auth?.authenticated && !guest;
+
+  function requestSignIn(show: boolean) {
+    const url = new URL(location.href);
+    if (show) url.searchParams.set("signin", "1");
+    else url.searchParams.delete("signin");
+    history.replaceState(null, "", url);
+    setAuthError(null);
+    setSignInRequested(show);
+  }
+
+  const wasGuest = useRef(false);
+  useLayoutEffect(() => {
+    if (guest && !wasGuest.current) {
+      setChoosingScenario(false);
+      const requested = new URLSearchParams(location.search).get("view");
+      if (requested !== view && !FREE_VIEWS.has(view)) navigateView("clash");
+    }
+    wasGuest.current = guest;
+  }, [guest, view, navigateView]);
   const gateBlocked = demoGateRequired || needsSignIn;
   const canCreate = !auth || allowed.has("workspace.create");
   const archived = Boolean(state?.series.backup && !state.series.backup.restored_at);
@@ -548,14 +572,14 @@ function AppShell() {
 
   // Keep-Alive tracker for DraftForgePanel (resets cleanly on team/account change).
   useEffect(() => {
-    if (!auth?.authenticated || gateBlocked) {
+    if ((!auth?.authenticated && !guest) || gateBlocked) {
       setForgeMountedFor(null);
       return;
     }
     if (view === "forge" && !choosingScenario && forgeMountedFor !== sessionKey) {
       setForgeMountedFor(sessionKey);
     }
-  }, [auth?.authenticated, choosingScenario, forgeMountedFor, gateBlocked, sessionKey, view]);
+  }, [auth?.authenticated, choosingScenario, forgeMountedFor, gateBlocked, guest, sessionKey, view]);
 
   async function handleDemoUnlock(payload: DemoUnlockPayload) {
     setDemoGateBusy(true);
@@ -590,6 +614,10 @@ function AppShell() {
             : token.action === "reset"
               ? await authApi.resetPassword(token.body)
               : await authApi.email(token.action, token.body);
+      if (freeAccess) {
+        requestSignIn(false);
+        resetNavigationForSessionChange(false);
+      }
       setAuth(status);
     } catch (error) {
       setAuthError(
@@ -633,7 +661,8 @@ function AppShell() {
         team === undefined
           ? await authApi.signOut()
           : await authApi.switchTeam(team);
-      resetNavigationForSessionChange(team !== undefined);
+      if (team === undefined && status.public_free_tier_enabled) requestSignIn(false);
+      resetNavigationForSessionChange(team !== undefined || Boolean(status.public_free_tier_enabled));
       setForgeMountedFor(null);
       stateRef.current = null;
       setState(null);
@@ -1156,10 +1185,11 @@ function AppShell() {
   ]);
 
   const showWelcomeHeading =
-    !gateBlocked &&
+    !gateBlocked && !guest &&
     (choosingScenario ||
       (!state &&
         view !== "signals" &&
+        view !== "clash" &&
         view !== "forge" &&
         view !== "playbook" &&
         view !== "meta" &&
@@ -1174,7 +1204,7 @@ function AppShell() {
         : view === "replay" && state?.series.origin === "MANUAL" ? "Map log & result" : viewTitle(view);
 
   const showKeepAliveForge = Boolean(
-    forgeMountedFor === sessionKey && auth?.authenticated && !gateBlocked,
+    forgeMountedFor === sessionKey && (auth?.authenticated || guest) && !gateBlocked,
   );
   const forgeVisible = showKeepAliveForge && view === "forge" && !choosingScenario;
 
@@ -1258,6 +1288,7 @@ function AppShell() {
 
       {seriesModal}
       <WorkspaceSidebar
+        guest={guest}
         showRoleNames={showRoleNames}
         onRoleNamesChange={(visible) => {
           setShowRoleNames(visible);
@@ -1291,6 +1322,7 @@ function AppShell() {
 
       <div className="main-shell">
         <WorkspaceTopbar
+          onTeamSignIn={guest ? () => requestSignIn(true) : undefined}
           auth={auth}
           authBusy={authBusy}
           busy={busy}
@@ -1326,6 +1358,7 @@ function AppShell() {
         />
 
         <SubNav
+          guest={guest}
           localArchives={auth?.auth_mode === "LOCAL_LOOPBACK"}
           contour={contour}
           view={view}
@@ -1404,6 +1437,7 @@ function AppShell() {
 
         {!gateBlocked && (
           <CommandPalette
+            guest={guest}
             localArchives={auth?.auth_mode === "LOCAL_LOOPBACK"}
             open={paletteOpen}
             state={state}
@@ -1528,13 +1562,26 @@ function AppShell() {
               onUnlock={handleDemoUnlock}
             />
           ) : needsSignIn ? (
-            <StaffSignIn
-              auth={auth}
-              busy={authBusy}
-              error={authError}
-              requestedWorkspace={readWorkspaceIdFromUrl()}
-              onSignIn={handleSignIn}
-            />
+            <>
+              {freeAccess && <Button variant="secondary" disabled={authBusy} onClick={() => requestSignIn(false)}>
+                Back to Free Tier
+              </Button>}
+              <StaffSignIn
+                auth={auth}
+                busy={authBusy}
+                error={authError}
+                requestedWorkspace={readWorkspaceIdFromUrl()}
+                onSignIn={handleSignIn}
+              />
+            </>
+          ) : guest && !FREE_VIEWS.has(view) ? (
+            <section className="panel kr-pro-preview" aria-label="Pro Team Workspaces">
+              <h2>Pro Team Workspaces</h2>
+              <p>Sign in to use {viewTitle(view)} with your team. Prepare Fearless BO3 and BO5 series
+                with private scrims, opponent scouting and shared playbooks.</p>
+              <p>Follow the active plan in Plan Monitor and issue separate staff and player briefs.</p>
+              <Button onClick={() => requestSignIn(true)}>Team sign-in</Button>
+            </section>
           ) : notice?.forbidden && !state && readWorkspaceIdFromUrl() ? (
             <section className="panel" aria-label="Workspace access restricted">
               <EmptyPanel icon="lock" title="Team isolation active">
@@ -1542,7 +1589,7 @@ function AppShell() {
                 or plan state is displayed outside the authorized team.
               </EmptyPanel>
             </section>
-          ) : pendingCreate && !busy ? (
+          ) : !guest && pendingCreate && !busy ? (
             <section className="panel" aria-label="Pending series creation">
               <h2>Recover series creation</h2>
               <p>
@@ -1567,11 +1614,16 @@ function AppShell() {
                 Start a different series
               </Button>
             </section>
-          ) : forgeVisible ? null : !state && view === "signals" && !choosingScenario && auth?.authenticated ? (
+          ) : view === "clash" && !choosingScenario && (guest || auth?.authenticated) ? (
+            <Suspense fallback={LAZY_FALLBACK}>
+              <ClashPrepPanel onAuthError={report} />
+            </Suspense>
+          ) : view === "forge" && !choosingScenario ? null
+            : !state && view === "signals" && !choosingScenario && auth?.authenticated ? (
             <Suspense fallback={LAZY_FALLBACK}>
               <SoloqScrimsPanel auth={auth} onAuthError={report} />
             </Suspense>
-          ) : !state && view === "meta" && !choosingScenario && auth?.authenticated ? (
+          ) : !state && view === "meta" && !choosingScenario && (guest || auth?.authenticated) ? (
             <Suspense fallback={LAZY_FALLBACK}>
               <MetaPatchesPanel
                 state={null}
@@ -1580,7 +1632,7 @@ function AppShell() {
                 championFor={(id) => id}
               />
             </Suspense>
-          ) : !state && view === "matchups" && !choosingScenario && auth?.authenticated ? (
+          ) : !state && view === "matchups" && !choosingScenario && (guest || auth?.authenticated) ? (
             <Suspense fallback={LAZY_FALLBACK}>
               <MatchupsPanel onAuthError={report} />
             </Suspense>
@@ -1642,6 +1694,7 @@ function AppShell() {
                     view !== "meta" &&
                     view !== "matchups" &&
                     view !== "playbook" &&
+                    view !== "clash" &&
                     view !== "forge" &&
                     view !== "signals" && (
                       <Suspense fallback={null}>
@@ -1670,7 +1723,7 @@ function AppShell() {
             </>
           )}
         </main>
-        <LegalNotice />
+        <LegalNotice links={guest} />
       </div>
     </div>
   );

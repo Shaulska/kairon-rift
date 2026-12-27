@@ -19,6 +19,7 @@ export type View =
   | "matchups"
   | "scouting"
   | "signals"
+  | "clash"
   | "forge"
   | "playbook"
   | "draft"
@@ -39,6 +40,7 @@ export interface ForgeHandoffSlot {
 export interface ForgeHandoffPayload {
   nonce: number;
   sourceLabel: string;
+  source?: "clash";
   league?: string;
   fromPatch?: string;
   toPatch?: string;
@@ -71,7 +73,7 @@ export const CONTOUR_META: Record<
     shortLabel: "Forge",
     icon: "contour-draft",
     defaultView: "forge",
-    views: ["forge", "playbook"],
+    views: ["forge", "clash", "playbook"],
   },
   series: {
     label: "Match Series",
@@ -102,6 +104,7 @@ export const VIEW_TITLES: Record<View, string> = {
   scouting: "Opponent scouting",
   signals: "Pro SoloQ & Scrims",
   forge: "Draft Forge",
+  clash: "Clash & 5-Stack",
   playbook: "Playbook",
   draft: "Draft workspace",
   strategy: "Strategy plan",
@@ -125,13 +128,15 @@ export const SERIES_STEP_META: Array<{
 const VALID_VIEWS = new Set<string>(Object.keys(VIEW_TITLES));
 const VALID_CONTOURS = new Set<string>(CONTOUR_ORDER);
 
+export const FREE_VIEWS = new Set<View>(["clash", "forge", "meta", "matchups"]);
+
 export function viewTitle(view: View): string {
   return VIEW_TITLES[view];
 }
 
 export function contourForView(view: View): Contour {
   if (view === "meta" || view === "matchups" || view === "scouting" || view === "signals") return "intel";
-  if (view === "forge" || view === "playbook") return "draft_playbooks";
+  if (view === "forge" || view === "clash" || view === "playbook") return "draft_playbooks";
   if (view === "research") return "lab";
   return "series";
 }

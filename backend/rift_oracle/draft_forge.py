@@ -222,6 +222,9 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
     limits = bounds(query, reset)
     frame = body.opponent_frame or OpponentFrame()
     workspace_id = frame.workspace_id or body.pool_workspace_id
+    if actor is None and (workspace_id is not None or frame.mode == "WORKSPACE_SCOUTING"
+                          or frame.scouting_team_id is not None):
+        raise domain.DomainError("UNAUTHENTICATED", "Sign in for team preparation.", 401)
     state = comfort.store.read_state(workspace_id, principal=actor) if workspace_id else None
     threats = {s.champion_id: s.role for s in frame.slots}
     if state is not None:
@@ -281,7 +284,7 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
         universe = set(names)
     legal = universe.difference(excluded, allies)
     annotations = {}
-    for item in comfort.list(actor, body.override_scope):
+    for item in comfort.list(actor, body.override_scope) if actor is not None else ():
         # Personal wins when both scopes apply. Never mix a coach weight into a KB row.
         annotations.setdefault((item.player_slot,item.champion_id), item)
 

@@ -1176,6 +1176,11 @@
             }
           ]
         },
+        "public_free_tier_enabled": {
+          "default": false,
+          "title": "Public Free Tier Enabled",
+          "type": "boolean"
+        },
         "schema_version": {
           "const": "1.0",
           "title": "Schema Version",
@@ -1822,6 +1827,544 @@
         "fallback_used"
       ],
       "title": "ClaimVerificationResult",
+      "type": "object"
+    },
+    "ClashChampionEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "tier": {
+          "default": "COMFORT",
+          "enum": [
+            "SIGNATURE",
+            "COMFORT",
+            "PRACTICING"
+          ],
+          "title": "Tier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "champion_id"
+      ],
+      "title": "ClashChampionEntry",
+      "type": "object"
+    },
+    "ClashFlexCollision": {
+      "additionalProperties": false,
+      "properties": {
+        "at_risk_roles": {
+          "items": {
+            "enum": [
+              "TOP",
+              "JUNGLE",
+              "MIDDLE",
+              "BOTTOM",
+              "SUPPORT"
+            ],
+            "type": "string"
+          },
+          "title": "At Risk Roles",
+          "type": "array"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "TOP",
+              "JUNGLE",
+              "MIDDLE",
+              "BOTTOM",
+              "SUPPORT"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "champion_id",
+        "roles",
+        "at_risk_roles"
+      ],
+      "title": "ClashFlexCollision",
+      "type": "object"
+    },
+    "ClashPlayerBriefPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "backup_picks": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Backup Picks",
+          "type": "array"
+        },
+        "ban_risk_note": {
+          "title": "Ban Risk Note",
+          "type": "string"
+        },
+        "player_label": {
+          "title": "Player Label",
+          "type": "string"
+        },
+        "priority_picks": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Priority Picks",
+          "type": "array"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "player_label",
+        "priority_picks",
+        "backup_picks",
+        "ban_risk_note"
+      ],
+      "title": "ClashPlayerBriefPayload",
+      "type": "object"
+    },
+    "ClashPoolEvaluateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "enemy_target_bans": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Enemy Target Bans",
+          "type": "array"
+        },
+        "format": {
+          "default": "CLASH_3_STANDARD",
+          "enum": [
+            "CLASH_3_STANDARD",
+            "AMATEUR_BO3_STANDARD",
+            "AMATEUR_BO3_FEARLESS"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "from_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
+        "league": {
+          "default": "ALL_TIER1",
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "League",
+          "type": "string"
+        },
+        "planned_bans": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Planned Bans",
+          "type": "array"
+        },
+        "roster": {
+          "items": {
+            "$ref": "#/$defs/ClashRolePoolInput"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Roster",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "team_name": {
+          "default": "My 5-Stack",
+          "maxLength": 80,
+          "pattern": "^[^\\x00]*$",
+          "title": "Team Name",
+          "type": "string"
+        },
+        "to_patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Patch"
+        }
+      },
+      "required": [
+        "roster"
+      ],
+      "title": "ClashPoolEvaluateRequest",
+      "type": "object"
+    },
+    "ClashPoolEvaluateResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "data_basis": {
+          "const": "DDRAGON_STRUCTURAL_AND_TIER1_REFERENCE",
+          "title": "Data Basis",
+          "type": "string"
+        },
+        "draft_checklist": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Draft Checklist",
+          "type": "array"
+        },
+        "estimate": {
+          "title": "Estimate",
+          "type": "null"
+        },
+        "flex_collisions": {
+          "items": {
+            "$ref": "#/$defs/ClashFlexCollision"
+          },
+          "title": "Flex Collisions",
+          "type": "array"
+        },
+        "format": {
+          "enum": [
+            "CLASH_3_STANDARD",
+            "AMATEUR_BO3_STANDARD",
+            "AMATEUR_BO3_FEARLESS"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "horizon": {
+          "$ref": "#/$defs/KbHorizon"
+        },
+        "player_briefs": {
+          "items": {
+            "$ref": "#/$defs/ClashPlayerBriefPayload"
+          },
+          "title": "Player Briefs",
+          "type": "array"
+        },
+        "pool_basis": {
+          "enum": [
+            "KB_EDITION",
+            "LOCAL_CATALOG",
+            "SYNTHETIC_FIXTURE"
+          ],
+          "title": "Pool Basis",
+          "type": "string"
+        },
+        "predictive_model_status": {
+          "const": "MODEL_NOT_ADMITTED",
+          "title": "Predictive Model Status",
+          "type": "string"
+        },
+        "primary_comp": {
+          "items": {
+            "$ref": "#/$defs/BlueprintSlot"
+          },
+          "title": "Primary Comp",
+          "type": "array"
+        },
+        "reference_scope": {
+          "$ref": "#/$defs/KbScope"
+        },
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/ClashRoleReadiness"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "structural_passport": {
+          "$ref": "#/$defs/StructuralPassport"
+        },
+        "team_name": {
+          "title": "Team Name",
+          "type": "string"
+        },
+        "unresolved_champions": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Unresolved Champions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "format",
+        "team_name",
+        "pool_basis",
+        "reference_scope",
+        "horizon",
+        "unresolved_champions",
+        "roles",
+        "flex_collisions",
+        "primary_comp",
+        "structural_passport",
+        "player_briefs",
+        "draft_checklist",
+        "data_basis",
+        "predictive_model_status",
+        "estimate"
+      ],
+      "title": "ClashPoolEvaluateResponse",
+      "type": "object"
+    },
+    "ClashProReference": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "ci_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ci High"
+        },
+        "ci_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ci Low"
+        },
+        "games": {
+          "minimum": 0,
+          "title": "Games",
+          "type": "integer"
+        },
+        "presence_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Presence Rate"
+        },
+        "shrunk_win_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Shrunk Win Rate"
+        }
+      },
+      "required": [
+        "champion_id",
+        "games",
+        "shrunk_win_rate",
+        "ci_low",
+        "ci_high",
+        "presence_rate"
+      ],
+      "title": "ClashProReference",
+      "type": "object"
+    },
+    "ClashRolePoolInput": {
+      "additionalProperties": false,
+      "properties": {
+        "champions": {
+          "items": {
+            "$ref": "#/$defs/ClashChampionEntry"
+          },
+          "maxItems": 12,
+          "title": "Champions",
+          "type": "array"
+        },
+        "player_label": {
+          "default": "",
+          "maxLength": 64,
+          "pattern": "^[^\\x00]*$",
+          "title": "Player Label",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "champions"
+      ],
+      "title": "ClashRolePoolInput",
+      "type": "object"
+    },
+    "ClashRoleReadiness": {
+      "additionalProperties": false,
+      "properties": {
+        "practicing_count": {
+          "minimum": 0,
+          "title": "Practicing Count",
+          "type": "integer"
+        },
+        "pro_reference": {
+          "items": {
+            "$ref": "#/$defs/ClashProReference"
+          },
+          "title": "Pro Reference",
+          "type": "array"
+        },
+        "ready_count": {
+          "minimum": 0,
+          "title": "Ready Count",
+          "type": "integer"
+        },
+        "required_depth": {
+          "enum": [
+            3,
+            5
+          ],
+          "title": "Required Depth",
+          "type": "integer"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "CRITICAL_GAP",
+            "BAN_VULNERABLE",
+            "READY"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "target_ban_survivors": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Target Ban Survivors",
+          "type": "array"
+        },
+        "target_bans": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Target Bans",
+          "type": "array"
+        }
+      },
+      "required": [
+        "role",
+        "ready_count",
+        "practicing_count",
+        "required_depth",
+        "status",
+        "target_bans",
+        "target_ban_survivors",
+        "pro_reference"
+      ],
+      "title": "ClashRoleReadiness",
       "type": "object"
     },
     "CoachIntent": {
@@ -6311,6 +6854,103 @@
         "role"
       ],
       "title": "KbRelation",
+      "type": "object"
+    },
+    "KbScope": {
+      "additionalProperties": false,
+      "properties": {
+        "admitted_leagues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Admitted Leagues",
+          "type": "array"
+        },
+        "cohort_exclusion_policy": {
+          "const": "TIER1_MAJOR_ONLY",
+          "title": "Cohort Exclusion Policy",
+          "type": "string"
+        },
+        "evidence_basis": {
+          "const": "DESCRIPTIVE_PRO_COHORT",
+          "title": "Evidence Basis",
+          "type": "string"
+        },
+        "excluded_scope": {
+          "const": "NON_TIER1_AND_ACADEMY_EXCLUDED",
+          "title": "Excluded Scope",
+          "type": "string"
+        },
+        "league_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "League Counts",
+          "type": "object"
+        },
+        "license_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "License Tags",
+          "type": "array"
+        },
+        "quarantine_summary": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Quarantine Summary",
+          "type": "object"
+        },
+        "selected_cohort": {
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "Selected Cohort",
+          "type": "string"
+        },
+        "sqlite_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sqlite Sha256"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "total_matches": {
+          "minimum": 0,
+          "title": "Total Matches",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cohort_exclusion_policy",
+        "admitted_leagues",
+        "selected_cohort",
+        "excluded_scope",
+        "license_tags",
+        "evidence_basis",
+        "league_counts",
+        "quarantine_summary",
+        "total_matches",
+        "sqlite_sha256",
+        "synthetic"
+      ],
+      "title": "KbScope",
       "type": "object"
     },
     "KbStatusResponse": {
@@ -18840,6 +19480,12 @@
     },
     {
       "$ref": "#/$defs/WorkspaceExportResponse"
+    },
+    {
+      "$ref": "#/$defs/ClashPoolEvaluateRequest"
+    },
+    {
+      "$ref": "#/$defs/ClashPoolEvaluateResponse"
     }
   ],
   "title": "RiftOracleHttpContract"

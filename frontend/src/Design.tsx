@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { readStorage, writeStorage } from "./storage";
 import { Icon } from "./Icons";
+import { ProductLinks } from "./ProductLinks";
 
 const themeKey = "rift-oracle.theme.v1";
 
@@ -42,9 +43,10 @@ export function ThemeToggle() {
   );
 }
 
-export function LegalNotice() {
+export function LegalNotice({ links = false }: { links?: boolean }) {
   return (
     <footer className="legal-notice">
+      {links && <ProductLinks />}
       Kairon Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games
       or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all
       associated properties are trademarks or registered trademarks of Riot Games, Inc.

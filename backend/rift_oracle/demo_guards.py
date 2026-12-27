@@ -43,6 +43,7 @@ DEMO_GATE_EXEMPT_PATHS = frozenset({
 
 _HEAVY_EXACT_PATHS = frozenset({
     "/v1/draft-forge/evaluate",
+    "/v1/clash/pool-evaluate",
     "/v1/scrims/import",
     "/v1/scrims/import-csv",
     "/v1/demo/unlock",
@@ -61,6 +62,7 @@ _READ_ONLY_ALLOWED_POST_EXACT = frozenset({
     "/v1/auth/logout",
     "/v1/drafts/validate",
     "/v1/draft-forge/evaluate",
+    "/v1/clash/pool-evaluate",
 })
 _READ_ONLY_ALLOWED_POST_PATTERNS = (
     re.compile(r"^/v1/workspaces/[^/]+/agent/ask$"),

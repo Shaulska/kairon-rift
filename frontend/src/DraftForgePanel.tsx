@@ -54,9 +54,9 @@ const counts = (data: Record<string, number>) =>
     .map(([key, n]) => words(key) + " " + n)
     .join(" · ") || "Unknown";
 
-function readInitialPins(): string[] {
+function readInitialPins(key: string): string[] {
   try {
-    const raw = readStorage("localStorage", PINS_STORAGE_KEY);
+    const raw = readStorage("localStorage", key);
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((item): item is string => typeof item === "string" && item.length > 0);
@@ -449,6 +449,7 @@ function BlueprintActions({
 
 export function DraftForgePanel(props: Props) {
   const { state, auth, onAuthError, disabled, hidden = false } = props;
+  const guest = !auth.authenticated;
   const { forgeHandoff, clearForgeHandoff, navigateView } = useWorkspaceShell();
 
   const [branch, setBranch] = useState<Branch>("A");
@@ -456,8 +457,10 @@ export function DraftForgePanel(props: Props) {
   const [target, setTarget] = useState<Role>("TOP");
   const [railRole, setRailRole] = useState<RailRole>("ALL");
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("opponent");
-  const [pins, setPins] = useState<string[]>(readInitialPins);
+  const pinsKey = guest ? PINS_STORAGE_KEY + ".guest" : PINS_STORAGE_KEY;
+  const [pins, setPins] = useState<string[]>(() => readInitialPins(pinsKey));
   const [handoffBanner, setHandoffBanner] = useState<string>("");
+  const [clashSource, setClashSource] = useState(false);
 
   const [mode, setMode] = useState<NonNullable<OpponentFrame["mode"]>>(state && !state.synthetic ? "WORKSPACE_SCOUTING" : "NONE");
   const [scoutingTeamId, setScoutingTeamId] = useState<string | null>(null);
@@ -631,6 +634,7 @@ export function DraftForgePanel(props: Props) {
     }
     const nextOpen = incomingAllies.find(s => !valid(s) && !merged.some(m => m.role === s.role))?.role ?? roles.find((r) => !merged.some((s) => s.role === r));
     if (nextOpen) setTarget(nextOpen);
+    setClashSource(forgeHandoff.source === "clash");
     setHandoffBanner(forgeHandoff.sourceLabel);
     setDrawerTab("opponent");
     clearForgeHandoff();
@@ -668,6 +672,7 @@ export function DraftForgePanel(props: Props) {
   }, [auth]);
 
   useEffect(() => {
+    if (guest) return;
     const controller = new AbortController();
     coreApi
       .scoutingTeams(state?.context.history_cutoff, controller.signal)
@@ -684,6 +689,7 @@ export function DraftForgePanel(props: Props) {
   }, [auth, state?.context.history_cutoff]);
 
   useEffect(() => {
+    if (guest) return;
     const controller = new AbortController();
     api
       .list(controller.signal)
@@ -751,7 +757,7 @@ export function DraftForgePanel(props: Props) {
   function togglePin(id: string) {
     setPins((prev) => {
       const nextPins = prev.includes(id) ? prev.filter((item) => item !== id) : [id, ...prev];
-      writeStorage("localStorage", PINS_STORAGE_KEY, JSON.stringify(nextPins));
+      writeStorage("localStorage", pinsKey, JSON.stringify(nextPins));
       return nextPins;
     });
   }
@@ -893,6 +899,7 @@ export function DraftForgePanel(props: Props) {
   return (
     <section className="forge" aria-label="Draft Forge workbench">
       <div className="forge-strip" role="status">
+        {guest && <span>Sandbox mode · Sign in for Team Playbooks &amp; Coach Overrides</span>}
         <strong>
           Preparation · Branch {branch} · {slots.length} / 5
         </strong>
@@ -928,7 +935,7 @@ export function DraftForgePanel(props: Props) {
       {handoffBanner && !blocked.length && (
         <div className="forge-handoff-banner" role="status" data-testid="forge-handoff-banner">
           <span>
-            <strong>Matchups reference</strong> · {handoffBanner}
+            <strong>{clashSource ? "Clash & 5-Stack" : "Matchups reference"}</strong> · {handoffBanner}
           </span>
           <Button variant="ghost" onClick={() => setHandoffBanner("")}>
             Dismiss
@@ -1020,7 +1027,7 @@ export function DraftForgePanel(props: Props) {
               <label>
                 Sort by
                 <select value={sort} onChange={(e) => setSort(e.target.value as SortBy)}>
-                  {Object.entries(sortLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  {Object.entries(sortLabels).filter(([id]) => !guest || id !== "COACH_COMFORT").map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                 </select>
               </label>
 
@@ -1059,7 +1066,7 @@ export function DraftForgePanel(props: Props) {
             </summary>
             {state && <p>Game {state.series.game_no} · Fearless always on · {fearless.map(c => c.name).join(", ") || "No earlier picks"}</p>}
             <label>
-              Manual ban
+              {guest ? "Manual ban · Standard or Fearless prior pick" : "Manual ban"}
               <select value="" onChange={(e) => setBans([...bans, e.target.value])}>
                 <option value="" disabled>
                   Exclude champion
@@ -1357,11 +1364,11 @@ export function DraftForgePanel(props: Props) {
             {(
               [
                 ["patch", "Patch Delta"],
-                ["opponent", "Opponent & SoloQ"],
+                ["opponent", guest ? "Opponent" : "Opponent & SoloQ"],
                 ["playbooks", "Playbooks"],
                 ["ask", "Ask Kairon"],
               ] as const
-            ).map(([tabId, labelText]) => (
+            ).filter(([id]) => !guest || id === "patch" || id === "opponent").map(([tabId, labelText]) => (
               <button
                 key={tabId}
                 id={`forge-tab-${tabId}`}
@@ -1477,9 +1484,9 @@ export function DraftForgePanel(props: Props) {
                 >
                   <option value="NONE">General Meta (No Opponent)</option>
                   <option value="MANUAL_DRAFT">Manual Enemy Picks</option>
-                  <option value="WORKSPACE_SCOUTING" disabled={!state && scoutingTeams.length === 0}>
+                  {!guest && <option value="WORKSPACE_SCOUTING" disabled={!state && scoutingTeams.length === 0}>
                     Bound Series / Scouting Opponent
-                  </option>
+                  </option>}
                 </select>
               </label>
 
@@ -1551,11 +1558,12 @@ export function DraftForgePanel(props: Props) {
                     <PairList rows={result.matchups} vs />
                   </div>
                 </section>
-                <ForgeSignals auth={auth} result={result} onAuthError={onAuthError} />
+                {!guest && <ForgeSignals auth={auth} result={result} onAuthError={onAuthError} />}
               </>
             )}
           </div>
 
+          {!guest && <>
           <div
             id="forge-panel-playbooks"
             role="tabpanel"
@@ -1608,6 +1616,7 @@ export function DraftForgePanel(props: Props) {
               </section>
             )}
           </div>
+          </>}
         </aside>
       </fieldset>
     </section>

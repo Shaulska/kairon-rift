@@ -19,6 +19,7 @@ import {
 export function WorkspaceTopbar({
   auth,
   authBusy,
+  onTeamSignIn,
   busy,
   state,
   contour,
@@ -42,6 +43,7 @@ export function WorkspaceTopbar({
 }: {
   auth: AuthStatusResponse | null;
   authBusy: boolean;
+  onTeamSignIn?: () => void;
   busy: string | null;
   state: WorkspaceSnapshot | null;
   contour: Contour;
@@ -171,6 +173,7 @@ export function WorkspaceTopbar({
       view !== "meta" &&
       view !== "matchups" &&
       view !== "playbook" &&
+      view !== "clash" &&
       view !== "forge" &&
       view !== "signals",
   );
@@ -207,7 +210,7 @@ export function WorkspaceTopbar({
               </Badge>
             )
           ) : (
-            <Badge tone="muted">No active series</Badge>
+            onTeamSignIn ? <Badge tone="accent">Free Tier</Badge> : <Badge tone="muted">No active series</Badge>
           ))}
       </div>
 
@@ -444,7 +447,9 @@ export function WorkspaceTopbar({
 
         <ThemeToggle />
 
-        <button
+        {onTeamSignIn ? <button type="button" className="button button-primary kr-team-signin" onClick={onTeamSignIn}>
+          Team sign-in
+        </button> : <button
           type="button"
           className="icon-button kr-bar-icon"
           onClick={refresh}
@@ -453,7 +458,7 @@ export function WorkspaceTopbar({
           title="Refresh confirmed server state"
         >
           <Icon name="refresh" className={busy === "Refreshing workspace" ? "spin" : ""} size={16} />
-        </button>
+        </button>}
       </div>
     </header>
   );

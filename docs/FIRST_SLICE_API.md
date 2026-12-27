@@ -170,7 +170,7 @@ Read-only loopback `GET /v1/workspaces/{workspace_id}/draft-range` (`Cache-Contr
 The default local runtime preserves `LOCAL_LOOPBACK` single-user behavior (`actor_id="local-coach"`, `role="COACH"`, `team_id=null`) with zero login friction or breaking changes to loopback tooling. Opt-in `SHARED_STAFF` mode is enabled via `create_app(..., staff_auth=...)`, `scripts/dev.py --shared-auth-config <path>`, or `RIFT_SHARED_AUTH_JSON` (fail-closed `ValueError` on duplicate, weak `<16`-char, or empty tokens). Non-loopback `--host` bindings require shared authentication; `RIFT_ALLOWED_HOSTS` and `RIFT_ALLOWED_ORIGINS` enforce an explicit allowlist (wildcard `*` rejected).
 
 - **Authentication & session endpoints (`Cache-Control: no-store`):**
-  - `GET /v1/auth/me` returns `AuthStatusResponse` (`auth_mode`, `authenticated`, `principal`, `allowed_operations`).
+  - `GET /v1/auth/me` returns `AuthStatusResponse` (`auth_mode`, `authenticated`, `principal`, `allowed_operations`, `public_free_tier_enabled`).
   - `POST /v1/auth/session` exchanges a staff access token (`Authorization: Bearer` or JSON `token`) validated via constant-time SHA-256 `secrets.compare_digest` for an HMAC-SHA256 signed `HttpOnly`, `SameSite=Lax` cookie (`kairon_staff_session`). Tokens are never echoed in responses, logs, or browser storage.
   - `POST /v1/auth/logout` clears the session cookie (`Max-Age=0`).
   - All `/v1/*` routes emit `Cache-Control: no-store` except successful `200` immutable versioned portraits under `/v1/catalog/images/*`.
@@ -181,6 +181,46 @@ The default local runtime preserves `LOCAL_LOOPBACK` single-user behavior (`acto
   - **`ANALYST`:** all reads plus team-scoped `POST /v1/workspaces`, `POST /v1/drafts/validate`, and `POST /v1/workspaces/{id}/assessment` (`ASSESS` / `ATTACH_SCOUTING`). Blocked (`403 FORBIDDEN_ROLE`) on `draft.action`, `draft.lock`, `plan.activate`, `replay.command`, `coach.response`, `map.review`, `series.next_map`, and `SELECT_BRANCH`.
   - **`VIEWER`:** reads only; all mutations return `403 FORBIDDEN_ROLE`.
 - **Per-actor idempotency, URL sync & concurrency (`PA36`, `PA39`):** Idempotency namespaces key on `(actor_id, operation, workspace_id, idempotency_key)` so concurrent staff never collide on keys, while optimistic concurrency (`expected_state_version` + `context_ref`) returns `409 VERSION_CONFLICT` / `STALE_CONTEXT` on racing writes. The React client syncs `?workspace=<id>`, polls snapshots every 3 s while visible in `SHARED_STAFF` mode, refreshes on `online` / `visibilitychange`, surfaces non-destructive `409` recovery, and disables Coach-only controls with `"Coach authority required"` hints for `ANALYST`/`VIEWER`. [Stage 4 backend tests](../tests/backend/test_stage04_shared_workspace.py) · [Concurrency harness](../scripts/check_stage04_concurrency.py) · [3-context UI check](../scripts/check_stage04_shared_ui.mjs)
+
+## Public competitive free tier and Clash preparation
+
+`RIFT_PUBLIC_FREE_TIER` defaults to false. The server accepts `1`, `true` or `yes` case-insensitively. An explicit `create_app(public_free_tier=...)` overrides the environment. The demo Compose overlay defaults to true. Set the flag to `0` for invite-only hosting. Transport checks, rate limits, the optional demo gate and read-only restrictions still apply before guest access. Local loopback keeps its existing coach identity.
+
+When authentication is required and enabled guest access is reported by `GET /v1/auth/me`, a visitor without a session gets no principal or staff operations. The following table lists every additional guest route. Existing session and demo bootstrap endpoints keep their own checks.
+
+| Method | Paths |
+|---|---|
+| GET | `/v1/catalog/champions`, `/v1/catalog/images/{version}/{locale}/{filename}`, `/v1/catalog/patch-evidence` |
+| GET | `/v1/kb/status`, `/v1/kb/champions`, `/v1/kb/champions/{champion_id}/relations`, `/v1/kb/matchups`, `/v1/patch-regimes` |
+| POST | `/v1/draft-forge/evaluate`, `/v1/clash/pool-evaluate` |
+
+Anonymous Forge accepts manual preparation only. Workspace pools, scouting mode, workspace or scouting team IDs and stale editor identity headers return `401 UNAUTHENTICATED`. The service skips comfort overrides. Private resources still require authentication. Hosted guest preparation performs no PostgreSQL writes and reads no workspace or team content. Hosted release readiness and session validation still apply. Sign-in, private route denials and authenticated team operations retain hosted auditing.
+
+Supply each KB and patch filter once. Public matchup reads exclude SoloQ. Because provider contributions cannot be separated after aggregation, each immutable public KB generation must contain only Leaguepedia stage matches tagged `CC_BY_SA_3_0` and no restricted stage quarantines. The public reader rejects a mixed or restricted generation with `503 SOURCE_UNAVAILABLE` even for a narrower league filter. Use the synthetic marker only for wholly fictional verification bundles. The existing staff path retains its access checks.
+
+### POST /v1/clash/pool-evaluate
+
+This stateless request is allowed in read-only demo mode and counts against `RATE_LIMIT_HEAVY_RPM`. See the [version 1.0 models](../backend/rift_oracle/clash_models.py) and [evaluator](../backend/rift_oracle/clash_prep.py). A captain can start with one role and inspect which additional picks to rehearse.
+
+```json
+{
+  "format": "CLASH_3_STANDARD",
+  "roster": [
+    {"role": "TOP", "champions": [
+      {"champion_id": "Ornn", "tier": "SIGNATURE"},
+      {"champion_id": "Gnar"}
+    ]}
+  ],
+  "enemy_target_bans": ["Ornn"]
+}
+```
+
+- Supply one to five distinct roles with up to 12 distinct IDs each. Optional team and player labels allow 80 and 64 characters. The UI keeps labels in the browser. League defaults to `ALL_TIER1`. The optional patch bounds use the same inclusive horizon and reset floor as PA42.
+- All five rows return, including empty roles. Signature and comfort picks count toward depth, in that order with ties in input order. Practicing picks count separately. Zero or one ready pick is a critical gap. Below the target the role is ban vulnerable. Both Standard formats require three ready picks and `AMATEUR_BO3_FEARLESS` requires five. These are rehearsal thresholds. They cannot certify availability over a series.
+- Up to five explicit enemy targets test the original pools. With no targets, remove each role's first two ready picks in separate scenarios. In the example, Top is ban vulnerable with Gnar remaining. Up to ten planned squad bans exclude primary and backup choices. Shared picks flag the roles that would lack depth if denied. The evaluator can move a flex pick to fill another role with no alternative.
+- The response includes survivors, the distinct primary lineup, the Forge structural passport, five player briefs and a checklist. Role-specific stage games, shrunk win rate, 95% Wilson interval and presence are descriptive. Without a configured KB, use local catalog IDs or the synthetic fixture, surface unresolved IDs and missing profiles, and omit stage rates. Manual counts remain the captain's declarations. `predictive_model_status` is `MODEL_NOT_ADMITTED` and `estimate` is null.
+
+The guest shell opens Clash by default and supports `?view=clash|forge|meta|matchups`. Other views offer team sign-in without loading private data. Use `?signin=1` to enter the staff flow directly. Squad edits persist under `kairon-rift.clash-prep.v1` on the browser profile across sign-out. Use Reset before handing over a shared device. A captain chooses whether to open a full lineup in Forge, copy the brief or print it. None of these actions activates a plan. Riot team import is pending separately.
 
 ## Stage 5 real-telemetry plan monitor, 10 s / 2 s spatial windows & review-to-next-draft loop
 
@@ -245,7 +285,7 @@ Verification uses `tests/backend/test_phase_a1_research_and_export.py` and `node
 
 ### GET /v1/patch-regimes
 
-Requires `workspace.read` and returns `Cache-Control: no-store`. The service reads the same local ops database as `GET /v1/ops/health`. Both expose `active_regime`. With no database, the regime endpoint returns `configured=false`, empty `regimes`, and null active regime and default floor. An unreadable store returns `503 SOURCE_UNAVAILABLE`.
+Requires `workspace.read` outside the [guest allowlist](#public-competitive-free-tier-and-clash-preparation) and returns `Cache-Control: no-store`. The service reads the same local ops database as `GET /v1/ops/health`. Both expose `active_regime`. With no database, the regime endpoint returns `configured=false`, empty `regimes`, and null active regime and default floor. An unreadable store returns `503 SOURCE_UNAVAILABLE`.
 
 The response includes `regimes` in descending numeric order, `default_floor_policy=LATEST_MAJOR_REGIME_RESET`, `default_from_patch`, `pre_reset_status=PRE_RESET_ARCHIVAL` and `model_regime_status` for the frozen M02 starter domain and registered model versions. A compatibility flag cannot admit a model. Serving remains `MODEL_NOT_ADMITTED`.
 
@@ -292,7 +332,7 @@ Responses use `Cache-Control: no-store`. Send JSON on POST, including `{}` for l
 
 | Route | Request and result |
 |---|---|
-| GET /v1/auth/me | AuthStatusResponse with principal, allowed operations, user_id, email, memberships, google_oidc_enabled and email_registration_enabled. |
+| GET /v1/auth/me | AuthStatusResponse with principal, allowed operations, user_id, email, memberships, google_oidc_enabled, email_registration_enabled and public_free_tier_enabled. |
 | POST /v1/auth/register | Email and password in fields `email` and `password`, optional `display_name`. Returns 201 and signs in an unverified personal account. Duplicate normalized email returns 409 EMAIL_ALREADY_REGISTERED, disclosing registration. |
 | POST /v1/auth/login | Same credentials without display_name. Returns 200 and selects the first active membership by join time then team ID, or personal-only context. Invalid credentials return 401. |
 | POST /v1/auth/team-switch | Authenticated. Supply `team_id` or explicit null. Reissues the cookie for that active membership or personal-only VIEWER. Other teams return 403 FORBIDDEN_TEAM. Personal writing remains available. |
@@ -357,7 +397,7 @@ The [builder](../scripts/build_tier1_kb.py) sorts normalized input, precomputes 
 
 ### Read endpoints
 
-All reads require `workspace.read` under the configured authentication mode and return `Cache-Control: no-store`. Every successful response identifies `TIER1_MAJOR_ONLY`, the admitted leagues, selected cohort, `NON_TIER1_AND_ACADEMY_EXCLUDED`, `DESCRIPTIVE_PRO_COHORT`, synthetic flag, snapshot digest, match license tags, league counts and store-wide quarantine counts. Choose `league=ALL_TIER1` (default), `LCK`, `LPL`, `LEC`, `LCP` or `LCS`. Other cohorts return `422 INVALID_SCHEMA`. Academy and Tier-2 competitions, other leagues and invalid matches are quarantined separately.
+Reads require `workspace.read` outside the [guest allowlist](#public-competitive-free-tier-and-clash-preparation) and return `Cache-Control: no-store`. Every successful response identifies `TIER1_MAJOR_ONLY`, the admitted leagues, selected cohort, `NON_TIER1_AND_ACADEMY_EXCLUDED`, `DESCRIPTIVE_PRO_COHORT`, synthetic flag, snapshot digest, match license tags, league counts and store-wide quarantine counts. Choose `league=ALL_TIER1` (default), `LCK`, `LPL`, `LEC`, `LCP` or `LCS`. Other cohorts return `422 INVALID_SCHEMA`. Academy and Tier-2 competitions, other leagues and invalid matches are quarantined separately.
 
 | GET path | Result |
 |---|---|
@@ -379,7 +419,7 @@ Use **Prepare & Scout → Draft Forge** before a series or during rehearsal to c
 
 ### Evaluation
 
-`POST /v1/draft-forge/evaluate` requires `workspace.read`. It returns a preparation view with `Cache-Control: no-store` and changes no workspace, draft or plan. The following request compares jungle candidates against a manual top pick.
+`POST /v1/draft-forge/evaluate` requires `workspace.read` outside the [guest sandbox](#public-competitive-free-tier-and-clash-preparation). It returns a preparation view with `Cache-Control: no-store` and changes no workspace, draft or plan. The following request compares jungle candidates against a manual top pick.
 
 ```json
 {

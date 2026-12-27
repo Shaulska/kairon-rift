@@ -93,7 +93,9 @@ export type RiftOracleHttpContract =
   | PatchRegimesResponse
   | ResearchRunsResponse
   | WorkspaceExportRequest
-  | WorkspaceExportResponse;
+  | WorkspaceExportResponse
+  | ClashPoolEvaluateRequest
+  | ClashPoolEvaluateResponse;
 export type AwayTeamId = string;
 export type AwayTeamName = string;
 export type BlueTeamId = string | null;
@@ -1722,6 +1724,7 @@ export type ActorId1 = string;
 export type DisplayName1 = string;
 export type Role8 = ('COACH' | 'ANALYST' | 'VIEWER') | null;
 export type TeamId8 = string | null;
+export type PublicFreeTierEnabled = boolean;
 export type SchemaVersion34 = '1.0';
 export type UserId = string | null;
 export type Email1 = string;
@@ -2408,6 +2411,194 @@ export type ContextHash9 = string;
 export type ExportId1 = string;
 export type Format2 = 'MARKDOWN' | 'PRINT_HTML';
 export type SchemaVersion41 = '1.0';
+/**
+ * @maxItems 5
+ */
+export type EnemyTargetBans =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string];
+export type Format3 = 'CLASH_3_STANDARD' | 'AMATEUR_BO3_STANDARD' | 'AMATEUR_BO3_FEARLESS';
+export type FromPatch6 = string | null;
+export type League3 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
+/**
+ * @maxItems 10
+ */
+export type PlannedBans =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 5
+ */
+export type Roster1 =
+  | [ClashRolePoolInput]
+  | [ClashRolePoolInput, ClashRolePoolInput]
+  | [ClashRolePoolInput, ClashRolePoolInput, ClashRolePoolInput]
+  | [ClashRolePoolInput, ClashRolePoolInput, ClashRolePoolInput, ClashRolePoolInput]
+  | [
+      ClashRolePoolInput,
+      ClashRolePoolInput,
+      ClashRolePoolInput,
+      ClashRolePoolInput,
+      ClashRolePoolInput
+    ];
+/**
+ * @maxItems 12
+ */
+export type Champions4 =
+  | []
+  | [ClashChampionEntry]
+  | [ClashChampionEntry, ClashChampionEntry]
+  | [ClashChampionEntry, ClashChampionEntry, ClashChampionEntry]
+  | [ClashChampionEntry, ClashChampionEntry, ClashChampionEntry, ClashChampionEntry]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ];
+export type ChampionId27 = string;
+export type Tier = 'SIGNATURE' | 'COMFORT' | 'PRACTICING';
+export type PlayerLabel3 = string;
+export type Role20 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type SchemaVersion42 = '1.0';
+export type TeamName3 = string;
+export type ToPatch3 = string | null;
+export type DataBasis = 'DDRAGON_STRUCTURAL_AND_TIER1_REFERENCE';
+export type DraftChecklist = string[];
+export type Estimate4 = null;
+export type AtRiskRoles = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT')[];
+export type ChampionId28 = string;
+export type Roles1 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT')[];
+export type FlexCollisions = ClashFlexCollision[];
+export type Format4 = 'CLASH_3_STANDARD' | 'AMATEUR_BO3_STANDARD' | 'AMATEUR_BO3_FEARLESS';
+export type BackupPicks = string[];
+export type BanRiskNote = string;
+export type PlayerLabel4 = string;
+export type PriorityPicks = string[];
+export type Role21 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type PlayerBriefs = ClashPlayerBriefPayload[];
+export type PoolBasis6 = 'KB_EDITION' | 'LOCAL_CATALOG' | 'SYNTHETIC_FIXTURE';
+export type PredictiveModelStatus = 'MODEL_NOT_ADMITTED';
+export type PrimaryComp = BlueprintSlot[];
+export type AdmittedLeagues6 = string[];
+export type CohortExclusionPolicy6 = 'TIER1_MAJOR_ONLY';
+export type EvidenceBasis25 = 'DESCRIPTIVE_PRO_COHORT';
+export type ExcludedScope6 = 'NON_TIER1_AND_ACADEMY_EXCLUDED';
+export type LicenseTags5 = string[];
+export type SelectedCohort6 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
+export type SqliteSha2566 = string | null;
+export type Synthetic14 = boolean;
+export type TotalMatches5 = number;
+export type PracticingCount = number;
+export type ChampionId29 = string;
+export type CiHigh = number | null;
+export type CiLow = number | null;
+export type Games12 = number;
+export type PresenceRate2 = number | null;
+export type ShrunkWinRate7 = number | null;
+export type ProReference = ClashProReference[];
+export type ReadyCount = number;
+export type RequiredDepth = 3 | 5;
+export type Role22 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Status28 = 'CRITICAL_GAP' | 'BAN_VULNERABLE' | 'READY';
+export type TargetBanSurvivors = string[];
+export type TargetBans = string[];
+export type Roles2 = ClashRoleReadiness[];
+export type SchemaVersion43 = '1.0';
+export type TeamName4 = string;
+export type UnresolvedChampions = string[];
 
 export interface ManualSeriesSetup {
   away_team_id: AwayTeamId;
@@ -4093,6 +4284,7 @@ export interface AuthStatusResponse {
   grants?: Grants;
   memberships?: Memberships;
   principal: StaffPrincipalView | null;
+  public_free_tier_enabled?: PublicFreeTierEnabled;
   schema_version: SchemaVersion34;
   user_id?: UserId;
 }
@@ -4966,4 +5158,91 @@ export interface WorkspaceExportResponse {
   export_id: ExportId1;
   format: Format2;
   schema_version?: SchemaVersion41;
+}
+export interface ClashPoolEvaluateRequest {
+  enemy_target_bans?: EnemyTargetBans;
+  format?: Format3;
+  from_patch?: FromPatch6;
+  league?: League3;
+  planned_bans?: PlannedBans;
+  roster: Roster1;
+  schema_version?: SchemaVersion42;
+  team_name?: TeamName3;
+  to_patch?: ToPatch3;
+}
+export interface ClashRolePoolInput {
+  champions: Champions4;
+  player_label?: PlayerLabel3;
+  role: Role20;
+}
+export interface ClashChampionEntry {
+  champion_id: ChampionId27;
+  tier?: Tier;
+}
+export interface ClashPoolEvaluateResponse {
+  data_basis: DataBasis;
+  draft_checklist: DraftChecklist;
+  estimate: Estimate4;
+  flex_collisions: FlexCollisions;
+  format: Format4;
+  horizon: KbHorizon;
+  player_briefs: PlayerBriefs;
+  pool_basis: PoolBasis6;
+  predictive_model_status: PredictiveModelStatus;
+  primary_comp: PrimaryComp;
+  reference_scope: KbScope;
+  roles: Roles2;
+  schema_version: SchemaVersion43;
+  structural_passport: StructuralPassport;
+  team_name: TeamName4;
+  unresolved_champions: UnresolvedChampions;
+}
+export interface ClashFlexCollision {
+  at_risk_roles: AtRiskRoles;
+  champion_id: ChampionId28;
+  roles: Roles1;
+}
+export interface ClashPlayerBriefPayload {
+  backup_picks: BackupPicks;
+  ban_risk_note: BanRiskNote;
+  player_label: PlayerLabel4;
+  priority_picks: PriorityPicks;
+  role: Role21;
+}
+export interface KbScope {
+  admitted_leagues: AdmittedLeagues6;
+  cohort_exclusion_policy: CohortExclusionPolicy6;
+  evidence_basis: EvidenceBasis25;
+  excluded_scope: ExcludedScope6;
+  league_counts: LeagueCounts5;
+  license_tags: LicenseTags5;
+  quarantine_summary: QuarantineSummary5;
+  selected_cohort: SelectedCohort6;
+  sqlite_sha256: SqliteSha2566;
+  synthetic: Synthetic14;
+  total_matches: TotalMatches5;
+}
+export interface LeagueCounts5 {
+  [k: string]: number;
+}
+export interface QuarantineSummary5 {
+  [k: string]: number;
+}
+export interface ClashRoleReadiness {
+  practicing_count: PracticingCount;
+  pro_reference: ProReference;
+  ready_count: ReadyCount;
+  required_depth: RequiredDepth;
+  role: Role22;
+  status: Status28;
+  target_ban_survivors: TargetBanSurvivors;
+  target_bans: TargetBans;
+}
+export interface ClashProReference {
+  champion_id: ChampionId29;
+  ci_high: CiHigh;
+  ci_low: CiLow;
+  games: Games12;
+  presence_rate: PresenceRate2;
+  shrunk_win_rate: ShrunkWinRate7;
 }

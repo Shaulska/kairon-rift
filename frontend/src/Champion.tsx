@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "./Icons";
 import type { CatalogView } from "../../contracts/generated/http";
 
-export function useCatalogPortraits(enabled: boolean) {
+export function useCatalogPortraits(enabled: boolean, onCatalog?: (catalog: CatalogView | null) => void) {
   const [images, setImages] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!enabled) return;
@@ -12,16 +12,21 @@ export function useCatalogPortraits(enabled: boolean) {
     })
       .then(res => res.ok ? res.json() as Promise<CatalogView> : null)
       .then(data => {
-        if (controller.signal.aborted || !Array.isArray(data?.champions)) return;
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(data?.champions)) {
+          onCatalog?.(null);
+          return;
+        }
+        onCatalog?.(data);
         const paths: Record<string, string> = {};
         for (const item of data.champions) {
           if (item.image_url) paths[item.id] = item.image_url;
         }
         setImages(paths);
       })
-      .catch(() => { /* Portraits have a local monogram fallback. */ });
+      .catch(() => { if (!controller.signal.aborted) onCatalog?.(null); });
     return () => controller.abort();
-  }, [enabled]);
+  }, [enabled, onCatalog]);
   return enabled ? images : {};
 }
 import "./champion.css";

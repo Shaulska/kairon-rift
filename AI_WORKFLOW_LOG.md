@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.32 (WF-158, opponent scouting portraits)
+**Log version:** 1.33 (WF-159, public competitive preparation)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2052,6 +2052,14 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Verification** — TypeScript, production build, check_browser, check_pr4_forge_intel_ui and check_coach_experience passed. The new browser regression scrolls to the pool before verifying lazy image loading, missing artwork, unknown IDs, hover, focus and Escape. WebKit and Chromium checked 77 portraits on a local 36-map fictional archive, touch and layout at 14 widths from 320 to 1920 px. Compared both themes at 1440 and 390 px. No separate lint script. Physical devices and screen readers NOT_RUN. Coaching benefit and H06 NOT_MEASURED.
 - **Release** — Private main, PyCharm and the clean server checkout agreed on 37cac9ca0286. Readiness, nginx configuration and the hosted audit of 5,782 rows and checkpoints passed before release. Keep a rollback image and verified server backup, update the application and verify the served assets and authenticated scouting view. Record the final commit, image and results in the separate release receipt. DRIVE_SYNC_PENDING.
 
+### WF-159 — Public competitive free tier and Clash preparation · 2026-12-27
+
+- **Authority** — The owner authorized OpenAI Codex to implement and commit PR 1 locally on `feat/wf159-public-free-tier-clash-prep` from `f5a59b417590a1fbdb98c6c6559607ec140b9afc`. No merge, push, hosted change or production data acquisition. GITHUB_PUBLICATION_PENDING. The private checkpoint receipt records individual file hashes separately.
+- **Decision** — A captain chooses which role needs another practiced fallback before a Standard bracket or Fearless BO3. The [pool evaluator](backend/rift_oracle/clash_prep.py) separates declared depth, independent target-ban tests, shared picks and planned exclusions. Structural gaps and descriptive Tier-1 samples support comparison. The captain chooses whether to rehearse the five picks in Forge or share the brief. The browser keeps labels and the local draft across logout until Reset. See the [API boundary](docs/FIRST_SLICE_API.md#public-competitive-free-tier-and-clash-preparation).
+- **Controls** — G1 keeps M01, M04 and M08 unadmitted with null estimates. G2 excludes SoloQ, scrims, coordinates and restricted stage data from public evidence. Mixed generations fail closed. G3 preserves PA37 and AS_KNOWN_THEN. G4 uses exact methods and paths after the demo gate. [PostgreSQL tests](tests/backend/test_wf159_public_free_tier_clash.py) observed only hosted readiness reads on cookie-free preparation, rejected private bindings, checked rate limits with a stale cookie, and verified signed-in coach access. G5 retains Visual System v1.1. G6 keeps the application default off and adds no runtime dependencies.
+- **Verification** — Generated Python schema and TypeScript checks, frontend typecheck and production build passed. Main JS 264.69 kB, lazy Clash 13.68 kB, zero Vite warnings, undefined variables or legacy imports. Required pytest selection passed 49 tests and 34 subtests with one Starlette TestClient deprecation warning. [Hosted Chromium](scripts/check_wf159_free_tier_ui.mjs) passed guest navigation, sample edits, stress, clipboard, print view, Forge handoff, private prompts, login, practice and logout. Across 18 light/dark cases including 320 px and 200% CSS zoom, maximum horizontal overflow was 0 px and minimum sampled contrast was 5.51 to 1. Reviewed screenshots and checked reduced motion, forced colors, local fonts and keyboard use. Browser including scouting, Phase B3, PR4 and coach experience suites passed unchanged.
+- **Evidence limits** — PA24 and PA25 guide fallback comparison and coach authority. Existing browser regressions cover expiring options and map carry for PA26 and PA27. PA42 checks use fictional cohort filters and generation replacement. No live-feed, forecast or causal inference. H06 `human_coach_validation: NOT_RUN`, coaching effects NOT_MEASURED, PENDING_CROSS_OS_MATRIX. Caveman and UI Slop Audit used. Advisory scanner and independent audit NOT_RUN. Architect review comes before WF-160. Own-team Riot import remains pending production approval.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2237,6 +2245,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.30 | 2026-12-27 | WF-156. Updated win rate displays, matchup portraits and sample labels. Local checks only. |
 | 1.31 | 2026-12-27 | WF-157. Owner-authorized release of WF-156 and hosted preflight. |
 | 1.32 | 2026-12-27 | WF-158. Opponent scouting portraits, name hints and release preflight. |
+| 1.33 | 2026-12-27 | WF-159. Opt-in public preparation, guest isolation, Clash pool checks and hosted browser verification. |
 
 ## 10. Provenance of the forwarded review summary
 

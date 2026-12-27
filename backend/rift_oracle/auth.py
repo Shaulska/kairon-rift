@@ -257,6 +257,7 @@ class StaffAuthenticator:
         allowed_origins: frozenset[str] = frozenset(),
     ):
         self.mode: AuthMode = mode
+        self.public_free_tier_enabled = False
         self._token_entries: tuple[tuple[str, StaffPrincipal], ...] = accounts
         self._by_actor: dict[str, StaffPrincipal] = {principal.actor_id: principal for _, principal in accounts}
         self._digest_by_actor: dict[str, str] = {principal.actor_id: digest for digest, principal in accounts}
@@ -506,6 +507,7 @@ class StaffAuthenticator:
                 "schema_version": "1.0",
                 "auth_mode": self.mode,
                 "authenticated": False,
+                "public_free_tier_enabled": self.public_free_tier_enabled,
                 "principal": None,
                 "allowed_operations": [],
             }
@@ -513,6 +515,7 @@ class StaffAuthenticator:
             "schema_version": "1.0",
             "auth_mode": self.mode,
             "authenticated": True,
+            "public_free_tier_enabled": self.public_free_tier_enabled,
             "principal": principal.to_view(),
             "allowed_operations": allowed_operations(principal.role),
         }

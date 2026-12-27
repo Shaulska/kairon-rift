@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { WorkspaceSnapshot } from "./types";
 import { MatchSeriesHeader } from "./MatchSeriesHeader";
-import { type Contour, type View } from "./WorkspaceShellContext";
+import { CONTOUR_META, FREE_VIEWS, viewTitle, type Contour, type View } from "./WorkspaceShellContext";
 
 export function SubNav({
   localArchives,
@@ -12,6 +12,7 @@ export function SubNav({
   state,
   choosingScenario,
   needsSignIn,
+  guest,
   onNavigate,
   onSelectStep,
   onToggleRoster,
@@ -24,6 +25,7 @@ export function SubNav({
   state: WorkspaceSnapshot | null;
   choosingScenario: boolean;
   needsSignIn: boolean;
+  guest: boolean;
   onNavigate: (next: View) => void;
   onSelectStep: (next: "draft" | "strategy" | "replay" | "review") => void;
   onToggleRoster?: () => void;
@@ -32,7 +34,7 @@ export function SubNav({
 }) {
   if (needsSignIn) return null;
 
-  if (contour === "series") {
+  if (!guest && contour === "series") {
     if (!state || choosingScenario) return null;
     return (
       <MatchSeriesHeader
@@ -46,80 +48,21 @@ export function SubNav({
     );
   }
 
-  if (contour === "intel") {
-    return (
-      <nav className="kr-subnav" aria-label="Contour sections">
-        <button
-          type="button"
-          className={`kr-subnav-tab ${view === "meta" ? "is-active" : ""}`}
-          aria-current={view === "meta" ? "page" : undefined}
-          onClick={() => onNavigate("meta")}
-        >
-          Meta &amp; patches
-        </button>
-        <button
-          type="button"
-          className={`kr-subnav-tab ${view === "matchups" ? "is-active" : ""}`}
-          aria-current={view === "matchups" ? "page" : undefined}
-          onClick={() => onNavigate("matchups")}
-        >
-          Matchups 1v1 &amp; 2v2
-        </button>
-        <button
-          type="button"
-          className={`kr-subnav-tab ${view === "scouting" ? "is-active" : ""}`}
-          aria-current={view === "scouting" ? "page" : undefined}
-          disabled={!state}
-          title={!state ? "Open or create a series to attach opponent scouting" : undefined}
-          onClick={() => onNavigate("scouting")}
-        >
-          Opponent scouting
-        </button>
-        <button
-          type="button"
-          className={`kr-subnav-tab ${view === "signals" ? "is-active" : ""}`}
-          aria-current={view === "signals" ? "page" : undefined}
-          onClick={() => onNavigate("signals")}
-        >
-          Pro SoloQ &amp; Scrims
-        </button>
-      </nav>
-    );
-  }
-
-  if (contour === "draft_playbooks") {
-    return (
-      <nav className="kr-subnav" aria-label="Contour sections">
-        <button
-          type="button"
-          className={`kr-subnav-tab ${view === "forge" ? "is-active" : ""}`}
-          aria-current={view === "forge" ? "page" : undefined}
-          onClick={() => onNavigate("forge")}
-        >
-          Draft Forge
-        </button>
-        <button
-          type="button"
-          className={`kr-subnav-tab ${view === "playbook" ? "is-active" : ""}`}
-          aria-current={view === "playbook" ? "page" : undefined}
-          onClick={() => onNavigate("playbook")}
-        >
-          Playbook
-        </button>
-      </nav>
-    );
-  }
-
   return (
     <nav className="kr-subnav" aria-label="Contour sections">
-      <button
-        type="button"
-        className={`kr-subnav-tab ${view === "research" ? "is-active" : ""}`}
-        aria-current={view === "research" ? "page" : undefined}
-        onClick={() => onNavigate("research")}
-      >
-        Research lab
-      </button>
+      {CONTOUR_META[contour].views.map(id => {
+        const disabled = !guest && !state && id === "scouting";
+        return <button key={id} type="button"
+          className={view === id ? "kr-subnav-tab is-active" : "kr-subnav-tab"}
+          aria-current={view === id ? "page" : undefined}
+          disabled={disabled}
+          title={disabled ? "Open or create a series to attach opponent scouting" : undefined}
+          onClick={() => onNavigate(id)}>
+          {viewTitle(id)}
+          {guest && !FREE_VIEWS.has(id) && <small className="kr-pro">Pro</small>}
+        </button>;
+      })}
+      {!guest && contour === "lab" && <>
       <a className="kr-subnav-tab" href="?workspace=timed-replay">
         Timed replay
       </a>
@@ -129,6 +72,7 @@ export function SubNav({
       <a className="kr-subnav-tab" href="?workspace=delayed-analysis">
         Delayed series
       </a></> : <span className="body-muted">Local archives only · Try Timed replay</span>}
+      </>}
     </nav>
   );
 }

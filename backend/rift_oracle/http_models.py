@@ -12,6 +12,7 @@ from rift_contracts.models import (
 )
 
 from .assessment_models import AssessmentOperation, AssessmentView, PracticeSlot, RevisionComparison
+from .clash_models import ClashPoolEvaluateRequest, ClashPoolEvaluateResponse
 from .draft_forge_models import (
     DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
     RosterComfortOverrides, RosterComfortOverrideView,
@@ -705,6 +706,7 @@ class AuthStatusResponse(Contract):
     schema_version: Literal["1.0"]
     auth_mode: AuthMode
     authenticated: bool = Field(strict=True)
+    public_free_tier_enabled: bool = False
     principal: StaffPrincipalView | None
     allowed_operations: list[str]
     user_id: Identifier | None = None
@@ -744,4 +746,5 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     SoloqSignalsResponse, ScrimImportRequest, ScrimCsvImportRequest, ScrimCsvImportResponse,
     ScrimListResponse, ScrimMetadata, ScrimDeleteResponse,
     DiscardedGamesSummary, OpsHealthResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
+    ClashPoolEvaluateRequest, ClashPoolEvaluateResponse,
 )}

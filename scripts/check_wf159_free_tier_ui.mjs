@@ -1,0 +1,244 @@
+// Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
+// SPDX-License-Identifier: AGPL-3.0-only
+/** Hosted guest-to-coach walkthrough on isolated loopback HTTPS and PostgreSQL. */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { minimumTextContrast } from "./browser_text_contrast.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const { chromium, expect } = createRequire(new URL("../frontend/package.json", import.meta.url))("@playwright/test");
+const out = path.join(root, ".test-artifacts", "wf159");
+await mkdir(out, { recursive: true });
+const probe = createServer().listen(0, "127.0.0.1");
+await once(probe, "listening");
+const { port } = probe.address();
+await new Promise(resolve => probe.close(resolve));
+const base = "https://127.0.0.1:" + port;
+const dir = await mkdtemp(path.join(tmpdir(), "wf159-"));
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
+  !/^(RIFT_|KAIRON_|DEMO_|RATE_LIMIT_|READ_ONLY_DEMO)/.test(k)));
+env.RIFT_PUBLIC_FREE_TIER = "1";
+const password = randomBytes(24).toString("hex");
+const python = process.env.RIFT_PYTHON ?? path.join(root, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+const server = spawn(python, ["-c", `
+import json, subprocess, sys
+from pathlib import Path
+import uvicorn
+from scripts.local_postgres import LocalPostgres
+from rift_oracle.adapters.riot_catalog import DEFAULT_CACHE, refresh_catalog
+from rift_oracle.hosted import create_hosted_app
+from rift_oracle.hosted_store import HostedSettings, migrate, provision_active_member
+from rift_oracle.kb_store import build_kb
+from tests.adapters.test_phase_b2_kb_adapters import Catalog, edition, rows, source
+from tests.catalog.test_riot_catalog import PublicFiles
+
+folder, port, origin = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+cert, key = folder / "cert.pem", folder / "key.pem"
+subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                "-subj", "/CN=127.0.0.1", "-keyout", key, "-out", cert], check=True, capture_output=True)
+ids = "Ornn Vi Ahri Jinx Rakan Gnar Sejuani Orianna Ashe Nautilus Poppy Syndra Jhin Lulu Caitlyn".split()
+ids += ["C" + str(i) for i in range(16, 21)]
+data_file = edition(folder, "27.1")
+data = json.loads(data_file.read_text())
+data["data"] = {cid: dict(row, id=cid) for cid, row in zip(ids, data["data"].values())}
+data_file.write_text(json.dumps(data))
+records = list(rows("friendly", "LCK", "27.01"))
+for row in records:
+    for field, value in row.items():
+        if field.startswith(("pick", "ban")) and value.startswith("C"):
+            row[field] = ids[int(value[1:])-1]
+kb = folder / "fixture.sqlite"
+build_kb(kb, Catalog([data_file]), [source(folder, records)], synthetic=True)
+catalog = DEFAULT_CACHE
+if not catalog.is_file():
+    catalog = folder / "catalog.sqlite"
+    files = PublicFiles()
+    files.rows = {cid: (str(i+1), cid) for i, cid in enumerate(ids)}
+    refresh_catalog(catalog, fetch=files)
+with LocalPostgres(folder / "pg") as pg:
+    cfg = HostedSettings(url=pg.get_uri(), origin=origin, inbox=folder / "inbox", environment="test", build="0.1.0")
+    migrate(cfg)
+    provision_active_member(cfg, team_id="glacier", team_label="Glacier", organization_id="club",
+                            organization_name="Club", email="coach@example.test", password=input(),
+                            display_name="Test captain", role="COACH", grants=[])
+    app = create_hosted_app(cfg, serve_static_dir=Path("frontend/dist"), catalog_path=catalog, kb_db_path=kb)
+    uvicorn.run(app, host="127.0.0.1", port=port, ssl_keyfile=key, ssl_certfile=cert, access_log=False)
+`, dir, String(port), base], { cwd: root, env, stdio: ["pipe", "ignore", "pipe"] });
+server.stdin.end(password + "\n");
+let log = "";
+server.stderr.on("data", chunk => { log = (log + chunk.toString()).slice(-4096); });
+const stopped = once(server, "close");
+let browser;
+const errors = [], layouts = [], guestRequests = [];
+try {
+  for (let i = 0; i < 300 && !log.includes("Uvicorn running") && server.exitCode === null; ++i) await wait(100);
+  assert.ok(log.includes("Uvicorn running"), log);
+  browser = await chromium.launch({ executablePath: process.env.RIFT_BROWSER_EXECUTABLE });
+  const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
+  page.setDefaultTimeout(8000);
+  let guest = true;
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("response", r => { if (r.status() >= 400) errors.push([r.status(), new URL(r.url()).pathname]); });
+  page.on("request", r => {
+    const url = new URL(r.url());
+    if (url.origin !== base) errors.push("Off-origin request");
+    if (guest && url.pathname.startsWith("/v1/")) guestRequests.push(url.pathname);
+  });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const section = name => page.getByRole("region", { name, exact: true });
+  const ready = section("Squad readiness");
+  const checked = url => page.waitForResponse(r => r.url().endsWith(url) && r.status() === 200);
+  const heading = name => page.getByRole("heading", { name, exact: true });
+  const shot = name => page.screenshot({ path: path.join(out, name + ".png"), fullPage: true });
+  async function layout(theme, width, zoom) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(z => { document.documentElement.style.zoom = String(z); }, zoom);
+    await page.evaluate(() => document.fonts.ready);
+    const metrics = await page.evaluate(() => {
+      const main = document.querySelector("main");
+      return {
+        overflow: Math.max(document.documentElement.scrollWidth - innerWidth, main.scrollWidth - main.clientWidth),
+        fonts: Array.from(document.fonts).filter(f => f.status === "loaded").map(f => f.family),
+      };
+    });
+    const contrast = await page.evaluate(minimumTextContrast, ".clash-prep *, .kr-pro, .kr-subnav-tab, .kr-global-bar button, .legal-notice, .legal-notice a");
+    layouts.push({ theme, width, zoom, overflow: metrics.overflow, contrast });
+    if ([1440, 390, 360, 320].includes(width)) await shot([theme, width, zoom].join("-"));
+    assert.ok(metrics.overflow <= 1, JSON.stringify(layouts.at(-1)));
+    for (const font of ["Kairon Rift Heading", "Plus Jakarta Sans", "IBM Plex Mono"])
+      assert.ok(metrics.fonts.some(f => f.includes(font)), JSON.stringify(metrics.fonts));
+  }
+  await page.goto(base);
+  await expect(heading("Clash & 5-Stack")).toBeVisible();
+  await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
+  await shot("empty");
+  await expect(page.locator(".legal-notice a")).toHaveCount(3);
+  await expect(page.locator(".legal-notice")).toContainText("isn't endorsed by Riot Games");
+  await Promise.all([checked("/v1/clash/pool-evaluate"), button("Load sample Clash 5-stack").click()]);
+  await expect(ready).toContainText("Flex collision");
+  await expect(section("Bottom pool")).toContainText("Ban vulnerable");
+  await expect(page.locator(".clash-pick .matchups-rate").first()).toBeVisible();
+  await expect(page.locator(".clash-lane")).toHaveCount(5);
+  await button("Copy 5-Role Clash Brief").click();
+  await expect(ready).toContainText("5-role brief copied");
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  for (const s of ["Glacier Five", "Rowan", "Jinx", "Ban alert", "Draft checklist"]) assert.ok(text.includes(s));
+  await page.evaluate(() => { window.print = () => { document.body.dataset.printRequested = "true"; }; });
+  await button("Print Brief").click();
+  await expect(page.locator("body")).toHaveAttribute("data-print-requested", "true");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".clash-print")).toBeVisible();
+  await expect(page.locator(".clash-toolbar")).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await page.reload();
+  await expect(ready).toContainText("Flex collision");
+  for (const theme of ["light", "dark"]) {
+    const toggle = button("Dark theme");
+    if ((await toggle.getAttribute("aria-pressed") === "true") !== (theme === "dark")) await toggle.click();
+    for (const width of [1440, 1280, 1024, 820, 768, 390, 360, 320]) await layout(theme, width, 1);
+    await layout(theme, 1440, 2);
+    await page.evaluate(() => document.documentElement.style.zoom = "");
+  }
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(button("Open primary comp in Draft Forge")).toBeVisible();
+  await shot("forced-colors");
+  await page.emulateMedia({ forcedColors: "none" });
+  await page.getByLabel("Bottom Jhin tier").selectOption("COMFORT");
+  await expect(section("Bottom pool").locator(".clash-risk")).toHaveText("Ready");
+  await page.getByRole("combobox", { name: "Format", exact: true }).selectOption("AMATEUR_BO3_FEARLESS");
+  await expect(section("Top pool")).toContainText("3/5 ready");
+  const picker = page.getByRole("searchbox", { name: "Add Bottom champion", exact: true });
+  await picker.fill("Caitlyn");
+  await picker.press("Enter");
+  await expect(section("Bottom pool")).toContainText("4/5 ready");
+  await button("Remove Caitlyn from Bottom").click();
+  await expect(section("Bottom pool")).toContainText("3/5 ready");
+  await page.locator(".clash-bans summary").click();
+  const targetBan = page.getByRole("searchbox", { name: "Enemy target bans", exact: true });
+  await targetBan.fill("Ornn");
+  await targetBan.press("Enter");
+  await expect(section("Top pool")).toContainText("2 left");
+  await page.locator(".clash-bans").getByRole("button", { name: "Ornn" }).click();
+  await expect(section("Top pool")).toContainText("1 left");
+  const forgeResponse = page.waitForResponse(r => r.url().endsWith("/v1/draft-forge/evaluate") &&
+    r.status() === 200 && r.request().postDataJSON().ally_slots.length === 5);
+  await button("Open primary comp in Draft Forge").click();
+  const forge = await (await forgeResponse).json();
+  assert.deepEqual(forge.locked.map(s => s.champion_id), ["Ornn", "Vi", "Ahri", "Jinx", "Rakan"]);
+  await expect(section("Draft Forge workbench")).toContainText("Sandbox mode");
+  await expect(page.locator(".forge-pick-order")).toHaveCount(5);
+  await expect(page.locator("#forge-tab-playbooks")).toHaveCount(0);
+  await shot("forge");
+  await button("Meta & Intel").click();
+  await expect(section("Tier-1 Pro Knowledge Base")).toContainText("TIER1_MAJOR_ONLY");
+  await button("Matchups 1v1 & 2v2").click();
+  await expect(section("Matchup table")).toBeVisible();
+  await button("2v2 Duo").click();
+  await expect(section("Matchup table")).toBeVisible();
+  await page.getByRole("button", { name: /Opponent scouting/ }).click();
+  await expect(section("Pro Team Workspaces")).toBeVisible();
+  await section("Pro Team Workspaces").getByRole("button", { name: "Team sign-in" }).click();
+  await expect(section("Hosted team sign-in")).toBeVisible();
+  await button("Back to Free Tier").click();
+  for (const label of ["Pro SoloQ & Scrims", "Playbook", "Draft workspace", "Strategy plan", "Map replay", "Series review", "Research lab"]) {
+    await button("Command palette").click();
+    const command = page.getByRole("option").filter({ has: page.getByText(label, { exact: true }) });
+    await expect(command.locator(".kr-palette-meta")).toHaveText("Pro");
+    await command.click();
+    await expect(section("Pro Team Workspaces")).toContainText(label);
+  }
+  for (const [view, title] of Object.entries({ meta: "Meta & patches", matchups: "Matchups 1v1 & 2v2", forge: "Draft Forge", clash: "Clash & 5-Stack" })) {
+    await page.goto(base + "/?view=" + view);
+    await expect(heading(title).first()).toBeVisible();
+    await expect(page.locator({ meta: ".kb", matchups: ".matchups-panel", forge: ".forge", clash: ".clash-prep" }[view]).first()).toBeVisible();
+  }
+  await button("Team sign-in").click();
+  await expect(section("Hosted team sign-in")).toBeVisible();
+  await page.goto(base + "/?signin=1");
+  await expect(section("Hosted team sign-in")).toBeVisible();
+  for (const theme of ["light", "dark"]) {
+    if ((await button("Dark theme").getAttribute("aria-pressed") === "true") !== (theme === "dark")) await button("Dark theme").click();
+    for (const width of [360, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await shot("after-" + theme + width);
+    }
+  }
+  assert.deepEqual(guestRequests.filter(p => !/^\/v1\/(auth\/me$|catalog\/|kb\/|patch-regimes$|clash\/pool-evaluate$|draft-forge\/evaluate$)/.test(p)), []);
+  guest = false;
+  await page.locator("input[name=email]").fill("coach@example.test");
+  await page.locator("input[name=password]").fill(password);
+  await button("Sign in").click();
+  await expect(page.getByTestId("staff-identity")).toContainText("COACH");
+  await button("Start Game 2 practice").click();
+  await expect(button("Set starting five")).toBeVisible();
+  await page.getByTestId("staff-identity").click();
+  await button("Sign out").click();
+  await expect(heading("Clash & 5-Stack")).toBeVisible();
+  await expect(ready).toContainText("Flex collision");
+  assert.equal(new URL(page.url()).searchParams.has("workspace"), false);
+  await button("Reset").click();
+  await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
+  assert.deepEqual(errors, []);
+  const min = Math.min(...layouts.map(m => m.contrast[0]));
+  assert.ok(min >= 4.5, JSON.stringify(layouts.find(m => m.contrast[0] === min)));
+  console.log("PASS HOSTED_TEAM guest, pool stress, brief, Forge, Meta, Matchups, Pro gate, COACH practice, logout");
+  console.log(JSON.stringify({ layouts: layouts.length, maxOverflow: Math.max(...layouts.map(m => m.overflow)),
+    minContrast: min, errors, chromium: browser.version() }));
+} finally {
+  await writeFile(path.join(out, "layouts.json"), JSON.stringify({ layouts, errors }, null, 2));
+  await browser?.close();
+  if (server.exitCode === null) server.kill("SIGINT");
+  await stopped;
+  await rm(dir, { recursive: true, force: true });
+}
