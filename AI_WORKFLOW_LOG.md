@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-27
-**Log version:** 1.34 (WF-160, own-team preparation and Riot review)
+**Log version:** 1.35 (WF-161, Dark default and Warm Paper)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2070,6 +2070,14 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Checks** — Schema and TypeScript drift checks, frontend typecheck and build passed. Main JS 264.71 kB, zero warnings, undefined CSS variables or legacy imports. Required pytest selection passed 55 tests and 34 subtests. Existing Riot adapter regressions passed five tests. Full backend passed 425 tests and three subtests with one research-only skip. The skipped M02 parity test passed in the research environment. Pytest reported the existing Starlette TestClient deprecation. Two isolated hosted CLI migrations and verify-audit passed. Clean-copy documentation had zero errors. The staged diff passed whitespace, credential pattern and language checks. LICENSE matched the input hash.
 - **Limits and next step** — No production application, account ownership verification, live API call, legal approval or measured benefit. PENDING_CROSS_OS_MATRIX. GITHUB_PUBLICATION_PENDING. The private receipt records readback separately. Owner review precedes merge, hosted release and portal submission.
 
+### WF-161 — Dark default and Warm Paper · 2026-12-27
+
+- **Authority and decision** — The owner authorized OpenAI Codex to implement the theme brief and commit locally on `feat/wf161-dark-default-and-warm-light-theme` from main `40e6fc4c030a36fe7474e56d5b2c5c184f6f6901`. Captains compare historical rates, Wilson intervals, signed gold gaps and ban exposure to decide whether to retain a pick or rehearse a fallback (PA24 and PA25). Existing expiry and carry tests cover PA26 and PA27. No change to calculations, eligibility, evidence or activation.
+- **Selection** — Compared Cream Linen (A), Alabaster (B) and Sand and Cobalt (C) at 1440 × 900 in headless Chrome 158.0.8127.108. Across empty and populated Clash, Forge, Meta, 1v1, 2v2 and Overview, the respective minimum text ratios were 5.29, 5.23 and 5.61 to 1. C's cobalt distinguished actions from teal rates and its navy retained the brand contrast. A's ivory lowered the card brightness and B's slate separated captions from actions. [Tokens](frontend/src/design/v1.1/tokens.css) and [rate colors](frontend/src/win-rate.css) preserve the Dark palette. The [theme control](frontend/src/Design.tsx) follows both toolbar and command palette changes. Only a saved Light selection overrides Dark.
+- **Measurements** — The final 1440 and 360 px review set added Opponent scouting. The sampled Light minimum was 5.71:1, with 0 px page overflow. All 16 Dark captures matched the baseline byte for byte. A translucent warning on the scouting canvas initially reached only 4.34:1. An opaque sand fill raised it to 5.73:1. Primary ink reached 15.01:1 on Z0 and 12.58:1 at the canvas edge. Secondary and muted inks reached 8.27 and 6.86 to 1 at that edge. From low to high, the five rates measured 8.10, 6.46, 6.69, 6.32 and 8.84 to 1 on Z0 and 7.50, 5.99, 6.20, 5.86 and 8.19 on Z1. Positive and negative gold measured 8.84 and 8.10. Ready, Ban vulnerable and Critical gap measured 8.84, 6.69 and 8.10. Primary buttons reached 7.96. The local comparison and screenshot pairs are in `.test-artifacts/wf161/`. The one-game fixture uses separate CSS probes for absent bands and signs. These are rendered CSS samples, with no claim of full WCAG conformance or measured comfort.
+- **Verification** — Caveman and UI Slop Audit applied. The 15 local Playwright suites passed on fictional data, covering browser (including scouting, draft, range, series and workspace), coach experience, A1–A2, B1–B4, PR3–PR4, Stages 4–6, WF-159 and Riot review over loopback HTTPS. B1 initially measured 31 px of transient overflow during resize. It now asserts the responsive Share state before measurement. The 360 px editor passed with 0 px overflow. Playbook team and archived screens separately reached 5.00:1 in Light and 4.68:1 in Dark. Verified keyboard focus, 200% CSS zoom, reduced motion and transparency, low blur, forced colors, A4 output, local fonts, persistence, storage denial and JS-free public routes. Contract drift, typecheck, build (264.55 kB main JS, zero Vite warnings), CSS variable and legacy import scans, whitespace, privacy patterns, LICENSE and clean-copy document checks passed. Existing Starlette test-client deprecation warnings remain.
+- **Governance and next step** — G1 MODEL_NOT_ADMITTED, G2 source separation, G3 AS_KNOWN_THEN and coach authority, G4 guest and team boundaries, G5 Visual System v1.1 and G6 license and dependency constraints retained. No backend, schema, data access or deployment changes. GITHUB_PUBLICATION_PENDING. H06 human_coach_validation: NOT_RUN. PENDING_CROSS_OS_MATRIX. Assistive technology, independent audit and advisory scanner NOT_RUN. Coaching effects, glare reduction and savings NOT_MEASURED. Architect and owner review the local comparisons before any merge or rollout.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2257,6 +2265,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.32 | 2026-12-27 | WF-158. Opponent scouting portraits, name hints and release preflight. |
 | 1.33 | 2026-12-27 | WF-159. Opt-in public preparation, guest isolation, Clash pool checks and hosted browser verification. |
 | 1.34 | 2026-12-27 | WF-160. Own-team preparation, retention and Riot application review. |
+| 1.35 | 2026-12-27 | WF-161. Dark default, Warm Paper, contrast tests and visual comparisons. |
 
 ## 10. Provenance of the forwarded review summary
 
