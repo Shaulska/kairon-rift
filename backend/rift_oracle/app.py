@@ -49,6 +49,11 @@ from .clash_sync_models import (
 )
 from .clash_models import ClashPoolEvaluateRequest, ClashPoolEvaluateResponse
 from .clash_prep import evaluate_clash_pool
+from .copilot_models import (
+    MAX_AUDIO, CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse,
+    CopilotTestRequest, CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
+)
+from .copilot_service import CopilotService
 from .demo_guards import (
     DEMO_GATE_EXEMPT_PATHS,
     DemoGuard,
@@ -197,6 +202,12 @@ def error_response(
     )
 
 
+def _body_limit(path: str) -> int:
+    if path == "/v1/copilot/transcribe":
+        return MAX_AUDIO * 4 // 3 + 4096
+    return _CSV_IMPORT_BYTES if path == "/v1/scrims/import-csv" else _COMMAND_BYTES
+
+
 class CoachingApp(FastAPI):
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         # Wrap the framework's error middleware as well as the transport/auth guard.
@@ -218,7 +229,7 @@ class CoachingApp(FastAPI):
 
         if scope.get("method") in ("POST", "PUT", "PATCH"):
             # Bound chunked requests before Starlette buffers the JSON command.
-            remaining = _CSV_IMPORT_BYTES if path == "/v1/scrims/import-csv" else _COMMAND_BYTES
+            remaining = _body_limit(path)
 
             async def bounded_receive() -> Message:
                 nonlocal remaining
@@ -316,6 +327,8 @@ def create_app(
     async def lifespan(app: FastAPI):
         if authenticator.mode != "HOSTED_TEAM":
             store.initialize()
+            with store.connect() as db:
+                db.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
         if isinstance(authenticator, AccountsAuthenticator):
             authenticator.initialize()
         sweeper = asyncio.create_task(prune_expired_links())
@@ -527,6 +540,42 @@ def create_app(
     kb = kb_service or KbService(kb_db_path or (Path(env_kb) if env_kb else None))
     app.state.kb_service = kb
     public_kb = KbService(kb.path, public_only=True)
+
+    # Explicitly omit the optional environment rephraser from the offline path.
+    offline = StrategicAgentService(scouting=scouting, draft_range=draft_range, plan_monitor=plan_monitor)
+    copilot = CopilotService(store, offline, public_kb, current_reset_patch)
+    app.state.copilot = copilot
+
+    def copilot_actor(request: Request):
+        principal = authenticator.require_principal(request)
+        require_operation(principal, "workspace.read")
+        return principal
+
+    def copilot_key(request: Request):
+        keys = request.headers.getlist("X-Kairon-LLM-Key")
+        if len(keys) > 1:
+            raise DomainError("INVALID_SCHEMA", "Use one provider credential.", 400)
+        # The hosted transport guard already checked the trusted proxy scheme.
+        if keys and authenticator.mode != "HOSTED_TEAM" and request.url.scheme != "https":
+            raise DomainError("TLS_REQUIRED", "Use HTTPS for provider credentials.", 400)
+        return keys[0] if keys else ""
+
+    @app.get("/v1/copilot/status", response_model=CopilotStatusResponse)
+    def copilot_status(request: Request):
+        return copilot.status(copilot_actor(request))
+
+    @app.post("/v1/copilot/test", response_model=CopilotTestResponse)
+    def copilot_test(request: Request, body: CopilotTestRequest):
+        copilot_actor(request)
+        return copilot.test(body, copilot_key(request))
+
+    @app.post("/v1/copilot/chat", response_model=CopilotChatResponse)
+    def copilot_chat(request: Request, body: CopilotChatRequest):
+        return copilot.chat(copilot_actor(request), body, copilot_key(request))
+
+    @app.post("/v1/copilot/transcribe", response_model=CopilotTranscribeResponse)
+    def copilot_transcribe(request: Request, body: CopilotTranscribeRequest):
+        return copilot.transcribe(copilot_actor(request), body, copilot_key(request))
 
     def reference(request: Request):
         return public_kb if getattr(request.state, "free_tier_guest", False) else kb
@@ -817,7 +866,7 @@ def create_app(
                 headers={
                     "Access-Control-Allow-Origin": cors_origin,
                     "Access-Control-Allow-Credentials": "true",
-                    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Playbook-Actor, X-Playbook-Team",
+                    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Playbook-Actor, X-Playbook-Team, X-Kairon-LLM-Key",
                     "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
                     "Vary": "Origin",
                 },
@@ -920,7 +969,7 @@ def create_app(
             # A session cookie is shared across tabs. A stale editor must not publish to
             # a different team or create drafts under a different signed-in user.
             editor_path = (path + "/").startswith((
-                "/v1/playbooks/", "/v1/draft-forge/", "/v1/scrims/", "/v1/clash/riot-links/",
+                "/v1/copilot/", "/v1/playbooks/", "/v1/draft-forge/", "/v1/scrims/", "/v1/clash/riot-links/",
             ))
             if principal is not None and editor_path and (
                 request.headers.get("X-Playbook-Actor", principal.actor_id) != principal.actor_id
@@ -948,7 +997,7 @@ def create_app(
                     error_response("INVALID_SCHEMA", "A JSON request body is required.", 422),
                     cors_origin,
                 )
-            body_limit = _CSV_IMPORT_BYTES if path == "/v1/scrims/import-csv" else _COMMAND_BYTES
+            body_limit = _body_limit(path)
             if len(raw) > body_limit:
                 return _with_cors(
                     error_response("INVALID_SCHEMA", "The local command exceeds the supported size.", 422),

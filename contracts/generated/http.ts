@@ -103,7 +103,14 @@ export type RiftOracleHttpContract =
   | RiotClashDeleteResponse
   | ChampionKitResponse
   | CatalogPatchDiffResponse
-  | TacticalRulesetResponse;
+  | TacticalRulesetResponse
+  | CopilotChatRequest
+  | CopilotChatResponse
+  | CopilotStatusResponse
+  | CopilotTestRequest
+  | CopilotTestResponse
+  | CopilotTranscribeRequest
+  | CopilotTranscribeResponse;
 export type AwayTeamId = string;
 export type AwayTeamName = string;
 export type BlueTeamId = string | null;
@@ -2755,6 +2762,131 @@ export type Event = string;
 export type Note6 = string;
 export type Timing1 = string;
 export type Windows = TacticalWindowItem[];
+export type ActiveView = string | null;
+export type ContextId = string | null;
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+export type Messages =
+  | [CopilotMessage]
+  | [CopilotMessage, CopilotMessage]
+  | [CopilotMessage, CopilotMessage, CopilotMessage]
+  | [CopilotMessage, CopilotMessage, CopilotMessage, CopilotMessage]
+  | [CopilotMessage, CopilotMessage, CopilotMessage, CopilotMessage, CopilotMessage]
+  | [CopilotMessage, CopilotMessage, CopilotMessage, CopilotMessage, CopilotMessage, CopilotMessage]
+  | [
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage
+    ]
+  | [
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage
+    ]
+  | [
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage
+    ]
+  | [
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage
+    ]
+  | [
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage
+    ]
+  | [
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage,
+      CopilotMessage
+    ];
+export type Content2 = string;
+export type Role25 = 'user' | 'assistant';
+export type Mode8 = 'auto' | 'byok' | 'demo' | 'deterministic';
+export type Model = string | null;
+export type Provider = ('openai' | 'anthropic' | 'gemini') | null;
+export type WorkspaceId28 = string | null;
+export type Citations1 = string[];
+export type ContextId1 = string | null;
+export type DemoRemainingToday = number;
+export type FallbackReason = string | null;
+export type GroundingStatus = 'VERIFIED' | 'FALLBACK_DETERMINISTIC';
+export type ModeUsed = 'byok' | 'demo' | 'deterministic';
+export type Provider1 = ('openai' | 'anthropic' | 'gemini') | null;
+export type Reply = string;
+export type DemoDailyLimit = number;
+export type DemoEnabled = boolean;
+export type DemoModel = string | null;
+export type DemoProvider = ('openai' | 'anthropic' | 'gemini') | null;
+export type DemoRemainingToday1 = number;
+export type DeterministicAvailable = true;
+export type DefaultModel = string;
+export type Provider2 = 'openai' | 'anthropic' | 'gemini';
+export type SuggestedModels = string[];
+export type SupportsStt = boolean;
+export type SupportedProviders = CopilotProvider[];
+export type Model1 = string | null;
+export type Provider3 = 'openai' | 'anthropic' | 'gemini';
+export type Detail2 = string;
+export type LatencyMs = number;
+export type Model2 = string;
+export type Ok1 = boolean;
+export type Provider4 = 'openai' | 'anthropic' | 'gemini';
+export type SupportsStt1 = boolean;
+export type AudioBase64 = string;
+export type MimeType = 'audio/webm' | 'audio/mp4' | 'audio/ogg' | 'audio/wav' | 'audio/mpeg';
+export type Mode9 = 'byok' | 'demo';
+export type Model3 = string | null;
+export type Provider5 = ('openai' | 'anthropic' | 'gemini') | null;
+export type WorkspaceId29 = string | null;
+export type DurationMs = number;
+export type Provider6 = 'openai' | 'anthropic' | 'gemini';
+export type SttMode = 'byok' | 'demo';
+export type Transcript = string;
 
 export interface ManualSeriesSetup {
   away_team_id: AwayTeamId;
@@ -5564,4 +5696,68 @@ export interface TacticalWindowItem {
   event: Event;
   note: Note6;
   timing: Timing1;
+}
+export interface CopilotChatRequest {
+  active_view?: ActiveView;
+  context_id?: ContextId;
+  messages: Messages;
+  mode?: Mode8;
+  model?: Model;
+  provider?: Provider;
+  workspace_id?: WorkspaceId28;
+}
+export interface CopilotMessage {
+  content: Content2;
+  role: Role25;
+}
+export interface CopilotChatResponse {
+  citations: Citations1;
+  context_id: ContextId1;
+  demo_remaining_today: DemoRemainingToday;
+  fallback_reason: FallbackReason;
+  grounding_status: GroundingStatus;
+  mode_used: ModeUsed;
+  provider: Provider1;
+  reply: Reply;
+}
+export interface CopilotStatusResponse {
+  demo_daily_limit: DemoDailyLimit;
+  demo_enabled: DemoEnabled;
+  demo_model: DemoModel;
+  demo_provider: DemoProvider;
+  demo_remaining_today: DemoRemainingToday1;
+  deterministic_available?: DeterministicAvailable;
+  supported_providers: SupportedProviders;
+}
+export interface CopilotProvider {
+  default_model: DefaultModel;
+  provider: Provider2;
+  suggested_models: SuggestedModels;
+  supports_stt: SupportsStt;
+}
+export interface CopilotTestRequest {
+  model?: Model1;
+  provider: Provider3;
+}
+export interface CopilotTestResponse {
+  detail: Detail2;
+  latency_ms: LatencyMs;
+  model: Model2;
+  ok: Ok1;
+  provider: Provider4;
+  supports_stt: SupportsStt1;
+}
+export interface CopilotTranscribeRequest {
+  audio_base64: AudioBase64;
+  mime_type: MimeType;
+  mode: Mode9;
+  model?: Model3;
+  provider?: Provider5;
+  workspace_id?: WorkspaceId29;
+}
+export interface CopilotTranscribeResponse {
+  duration_ms: DurationMs;
+  provider: Provider6;
+  stt_mode: SttMode;
+  transcript: Transcript;
 }

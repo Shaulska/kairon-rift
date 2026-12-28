@@ -40,6 +40,10 @@ FREE_TIER_PUBLIC = REFERENCE_READS | {
     ("GET", "/v1/kb/champions/{champion_id}/relations"),
     ("POST", "/v1/draft-forge/evaluate"), ("POST", "/v1/clash/pool-evaluate"),
 }
+COPILOT_STAFF = {
+    ("GET", "/v1/copilot/status"), ("POST", "/v1/copilot/test"),
+    ("POST", "/v1/copilot/chat"), ("POST", "/v1/copilot/transcribe"),
+}
 PUBLIC_ROUTE_ALLOWLIST = {False: ALWAYS_PUBLIC, True: ALWAYS_PUBLIC | FREE_TIER_PUBLIC}
 DOCS = ("/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json")
 
@@ -70,7 +74,8 @@ def _inventory(app):
         assert route.methods and route.path
         routes.extend((method, route.path) for method in route.methods)
     assert len(routes) == len(set(routes)), "Duplicate method and path can hide a handler"
-    assert ALWAYS_PUBLIC | FREE_TIER_PUBLIC <= set(routes)
+    assert ALWAYS_PUBLIC | FREE_TIER_PUBLIC | COPILOT_STAFF <= set(routes)
+    assert COPILOT_STAFF.isdisjoint(ALWAYS_PUBLIC | FREE_TIER_PUBLIC)
     return sorted(routes)
 
 
@@ -99,6 +104,8 @@ def test_anonymous_route_inventory(hosted, free):
             kwargs = {"json": {}} if method in {"POST", "PATCH", "PUT"} else {}
             response = client.request(method, path, follow_redirects=False, **kwargs)
             print("staff", method, template, response.status_code)
+            if (method, template) in COPILOT_STAFF:
+                assert response.status_code == 401
             assert response.status_code in (401, 403), (method, template, response.status_code)
             assert "set-cookie" not in response.headers
     print(f"free={free} public={len(public)} staff={len(routes)-len(public)} total={len(routes)}")
@@ -159,6 +166,8 @@ def test_reads_never_write_or_change_cookies(hosted, teams):
             for reader in (anonymous, client):
                 response = reader.request(method, path, params=params.get(template), follow_redirects=False)
                 print("read", method, template, "guest" if reader is anonymous else "staff", response.status_code)
+                if (method, template) in COPILOT_STAFF:
+                    assert response.status_code == (401 if reader is anonymous else 200)
                 assert response.status_code not in (422, 500), template
                 assert "set-cookie" not in response.headers, template
                 assert db.execute("SELECT is_called FROM write_probe").fetchone() == (False,), template

@@ -12,6 +12,7 @@ import {
   api,
   ApiError,
   authApi,
+  copilotStorage,
   demoApi,
   type CreateSeriesBody,
   type DemoUnlockPayload,
@@ -45,6 +46,7 @@ import {
   writeWorkspaceIdToUrl,
 } from "./WorkspaceShellContext";
 
+const KaironCopilotOrb = lazy(() => import("./KaironCopilotOrb"));
 const ClashPrepPanel = lazy(() => import("./ClashPrepPanel"));
 const StrategicAgentPanel = lazy(() => import("./StrategicAgentPanel"));
 const DraftForgePanel = lazy(() =>
@@ -241,6 +243,7 @@ function AppShell() {
               "UNEXPECTED_ERROR",
               0,
             );
+      if (failure.status === 401) writeStorage("sessionStorage", copilotStorage, "");
       if (failure.status === 401 && failure.code === "DEMO_AUTH_REQUIRED") {
         requestSequence.current += 1;
         setBusy(null);
@@ -631,6 +634,7 @@ function AppShell() {
   }
 
   async function handleHostedSessionRevoked() {
+    writeStorage("sessionStorage", copilotStorage, "");
     requestSequence.current += 1;
     setExportMode(null);
     setLockModalOpen(false);
@@ -661,6 +665,7 @@ function AppShell() {
         team === undefined
           ? await authApi.signOut()
           : await authApi.switchTeam(team);
+      writeStorage("sessionStorage", copilotStorage, "");
       if (team === undefined && status.public_free_tier_enabled) requestSignIn(false);
       resetNavigationForSessionChange(team !== undefined || Boolean(status.public_free_tier_enabled));
       setForgeMountedFor(null);
@@ -1736,6 +1741,13 @@ function AppShell() {
           )}
         </main>
         <LegalNotice links={guest} />
+        {!gateBlocked && auth && (auth.auth_mode === "LOCAL_LOOPBACK" ||
+          (auth.authenticated && allowed.has("workspace.read"))) && (
+          <Suspense fallback={null}>
+            <KaironCopilotOrb key={sessionKey} auth={auth} view={view}
+              state={choosingScenario ? null : state} onError={report} />
+          </Suspense>
+        )}
       </div>
     </div>
   );

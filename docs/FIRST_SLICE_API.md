@@ -2,6 +2,29 @@
 
 This document describes the bounded first implementation. It includes the original fictional two-map fixture and additional BO3/BO5 rehearsals under versioned custom global Fearless rules. It does not establish official tournament legality, real match knowledge, or a validated model.
 
+## Staff Copilot
+
+The floating Ask Kairon drawer requires local loopback access or a signed-in staff session. All four routes require `workspace.read`. Anonymous hosted requests return 401 with either Free Tier setting. The existing guest questions stay separate. A workspace ID triggers a team ownership check before any provider call or quota reservation.
+
+| Request | Behavior |
+| --- | --- |
+| GET `/v1/copilot/status` | Returns supported providers, model defaults and suggestions, transcription support, deterministic availability, demo configuration and remaining UTC allowance. A missing counter means the full configured allowance remains. This read creates no rows. |
+| POST `/v1/copilot/test` | Fetches model metadata with the personal key and exact model ID. A successful lookup returns `Connected · model verified`. It generates no completion and cannot establish chat or transcription quality. Returns the provider, model, latency, transcription support and connection status. No workspace or demo allowance is used. |
+| POST `/v1/copilot/chat` | Accepts 1–12 user or assistant messages of up to 2,000 characters each, ending in a user question. Optional fields include `workspace_id`, `context_id`, `active_view`, `provider` and `model`. A mismatched context returns 409 `STALE_CONTEXT`. Refresh before asking again. |
+| POST `/v1/copilot/transcribe` | Accepts `byok` or `demo`, optional workspace, and `audio_base64` up to 1.5 MiB decoded. Allowed MIME types are audio/webm, audio/mp4, audio/ogg, audio/wav and audio/mpeg. OpenAI or Gemini receives the recording and a short vocabulary hint including known champion names. The response contains the editable transcript, provider, mode and elapsed server time in `duration_ms`. |
+
+For chat, `auto` selects BYOK when given a key, otherwise the configured demo, then deterministic guidance. Select `deterministic` to keep typed questions on the server without outbound inference. Use `X-Kairon-LLM-Key` over HTTPS only for BYOK. Never put credentials in JSON, URLs or chat. Only `gemini`, `anthropic` and `openai` are accepted. Custom origins and unknown fields return 422. See [operator settings](DEPLOY.md#optional-staff-copilot) before sending team material.
+
+Settings reads `suggested_models` and `default_model` from status. Changing provider clears the tab key and resets the model. Custom IDs allow 1–128 ASCII letters, digits, underscores, hyphens and periods. Start with a letter, digit or underscore. Consecutive periods and credential prefixes are rejected. A valid ID still needs model access on the selected account.
+
+Voice routing is independent of chat. OpenAI and Gemini BYOK use their own keys for voice. Claude BYOK can use an eligible OpenAI or Gemini demo for transcription while chat stays on Claude. This clip uses `mode: "demo"` without a personal key, provider or model override. It spends one demo slot. Mixed credentials return 400. When the service is unavailable, exhausted or fails, the next microphone press uses browser dictation if available. Browser dictation may send voice to the browser vendor. Typed input remains available throughout recovery.
+
+The server assembles the current series revision, score, draft, prior Fearless picks, intent, objectives and recent carried notes. A view name is only a hint. Cached kit ranges, base cooldowns, build changes and tactical windows are references. Confirm the match build, actual cooldowns and visible map state before revising a reset or trade. Questions without a series can use public aggregate samples. No chat action locks a draft, accepts a recommendation, activates intent or records execution.
+
+Read `mode_used`, `context_id`, `citations`, `grounding_status`, `fallback_reason` and `demo_remaining_today` with the reply. `VERIFIED` indicates the applicable output checks passed. It provides no forecast admission or guarantee of factual accuracy. Unsupported claims and provider unavailability yield `FALLBACK_DETERMINISTIC` in chat. The service withholds unsupported probabilities, scrim claims, hidden positions and activation claims. `MODEL_NOT_ADMITTED` remains in force.
+
+A rejected key returns 400 `PROVIDER_AUTH_FAILED`. A provider 404 becomes 400 `INVALID_MODEL`. Provider throttling and exhausted server allowance return 429 with `PROVIDER_RATE_LIMITED` or `DEMO_QUOTA_EXCEEDED`. Test and transcription failures can return 502 `PROVIDER_UNAVAILABLE`. One optional same-provider demo retry shares the original quota slot and deadline. If throttling persists, choose **Open BYOK Settings** or **Use Deterministic Offline**. The question remains editable until you send it. The browser stops recording at 60 seconds and reserves room for JSON under the proxy body limit. The server checks bytes and declared type. Review or edit the transcript before sending.
+
 ## Series backups
 
 A coach with both `draft.lock` and `workspace.create` can use these routes within the owning team. POST bodies use `WorkspaceCommand` with the workspace ID, expected state version, context reference and a fresh idempotency key. Reuse the same body for a retry after a lost response.
@@ -41,7 +64,7 @@ The optional observer session has its own typed routes, admission gate and file-
 
 ## Local transport
 
-The backend listens on loopback. All API requests use JSON. For POST, PUT and PATCH under `/v1/`, the server stops reading at the first chunk that takes the body over 131,072 bytes and returns `422 INVALID_SCHEMA` with `Cache-Control: no-store`. `POST /v1/workspaces` accepts `{"schema_version":"1.0","idempotency_key":"<client UUID>"}` and creates a workspace with the fixed local coach actor. `GET /v1/workspaces/{id}/snapshot` returns the current state. `GET /v1/demo/fixture` returns public synthetic catalog metadata only, never undisclosed future events or outcomes.
+The backend listens on loopback. All API requests use JSON. For POST, PUT and PATCH under `/v1/`, the server stops reading at the first chunk that exceeds the route limit (131,072 bytes by default, 589,824 for `/v1/scrims/import-csv` and 2,101,248 for the base64 envelope on `/v1/copilot/transcribe`) and returns `422 INVALID_SCHEMA` with `Cache-Control: no-store`. `POST /v1/workspaces` accepts `{"schema_version":"1.0","idempotency_key":"<client UUID>"}` and creates a workspace with the fixed local coach actor. `GET /v1/workspaces/{id}/snapshot` returns the current state. `GET /v1/demo/fixture` returns public synthetic catalog metadata only, never undisclosed future events or outcomes.
 
 Every successful mutation returns the complete workspace snapshot. Every state-changing request after creation includes `schema_version`, `workspace_id`, `context_ref`, `expected_state_version`, and `idempotency_key`. The server resolves actor and permission; the client cannot supply them.
 

@@ -3191,6 +3191,549 @@
       "title": "ControlTimedReplay",
       "type": "object"
     },
+    "CopilotChatRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "active_view": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active View"
+        },
+        "context_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Id"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/CopilotMessage"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Messages",
+          "type": "array"
+        },
+        "mode": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "byok",
+            "demo",
+            "deterministic"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "openai",
+                "anthropic",
+                "gemini"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workspace Id"
+        }
+      },
+      "required": [
+        "messages"
+      ],
+      "title": "CopilotChatRequest",
+      "type": "object"
+    },
+    "CopilotChatResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
+        "context_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Context Id"
+        },
+        "demo_remaining_today": {
+          "minimum": 0,
+          "title": "Demo Remaining Today",
+          "type": "integer"
+        },
+        "fallback_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fallback Reason"
+        },
+        "grounding_status": {
+          "enum": [
+            "VERIFIED",
+            "FALLBACK_DETERMINISTIC"
+          ],
+          "title": "Grounding Status",
+          "type": "string"
+        },
+        "mode_used": {
+          "enum": [
+            "byok",
+            "demo",
+            "deterministic"
+          ],
+          "title": "Mode Used",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "openai",
+                "anthropic",
+                "gemini"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Provider"
+        },
+        "reply": {
+          "title": "Reply",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reply",
+        "mode_used",
+        "provider",
+        "grounding_status",
+        "citations",
+        "context_id",
+        "demo_remaining_today",
+        "fallback_reason"
+      ],
+      "title": "CopilotChatResponse",
+      "type": "object"
+    },
+    "CopilotMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "title": "CopilotMessage",
+      "type": "object"
+    },
+    "CopilotProvider": {
+      "additionalProperties": false,
+      "properties": {
+        "default_model": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$",
+          "title": "Default Model",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "openai",
+            "anthropic",
+            "gemini"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "suggested_models": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$",
+            "type": "string"
+          },
+          "title": "Suggested Models",
+          "type": "array"
+        },
+        "supports_stt": {
+          "title": "Supports Stt",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "provider",
+        "default_model",
+        "suggested_models",
+        "supports_stt"
+      ],
+      "title": "CopilotProvider",
+      "type": "object"
+    },
+    "CopilotStatusResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "demo_daily_limit": {
+          "minimum": 0,
+          "title": "Demo Daily Limit",
+          "type": "integer"
+        },
+        "demo_enabled": {
+          "title": "Demo Enabled",
+          "type": "boolean"
+        },
+        "demo_model": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Demo Model"
+        },
+        "demo_provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "openai",
+                "anthropic",
+                "gemini"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Demo Provider"
+        },
+        "demo_remaining_today": {
+          "minimum": 0,
+          "title": "Demo Remaining Today",
+          "type": "integer"
+        },
+        "deterministic_available": {
+          "const": true,
+          "default": true,
+          "title": "Deterministic Available",
+          "type": "boolean"
+        },
+        "supported_providers": {
+          "items": {
+            "$ref": "#/$defs/CopilotProvider"
+          },
+          "title": "Supported Providers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "demo_enabled",
+        "demo_provider",
+        "demo_model",
+        "demo_daily_limit",
+        "demo_remaining_today",
+        "supported_providers"
+      ],
+      "title": "CopilotStatusResponse",
+      "type": "object"
+    },
+    "CopilotTestRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "provider": {
+          "enum": [
+            "openai",
+            "anthropic",
+            "gemini"
+          ],
+          "title": "Provider",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "CopilotTestRequest",
+      "type": "object"
+    },
+    "CopilotTestResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "latency_ms": {
+          "minimum": 0,
+          "title": "Latency Ms",
+          "type": "integer"
+        },
+        "model": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$",
+          "title": "Model",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "provider": {
+          "enum": [
+            "openai",
+            "anthropic",
+            "gemini"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "supports_stt": {
+          "title": "Supports Stt",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok",
+        "provider",
+        "model",
+        "latency_ms",
+        "supports_stt",
+        "detail"
+      ],
+      "title": "CopilotTestResponse",
+      "type": "object"
+    },
+    "CopilotTranscribeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "audio_base64": {
+          "maxLength": 2097152,
+          "minLength": 4,
+          "title": "Audio Base64",
+          "type": "string"
+        },
+        "mime_type": {
+          "enum": [
+            "audio/webm",
+            "audio/mp4",
+            "audio/ogg",
+            "audio/wav",
+            "audio/mpeg"
+          ],
+          "title": "Mime Type",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "byok",
+            "demo"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "openai",
+                "anthropic",
+                "gemini"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workspace Id"
+        }
+      },
+      "required": [
+        "audio_base64",
+        "mime_type",
+        "mode"
+      ],
+      "title": "CopilotTranscribeRequest",
+      "type": "object"
+    },
+    "CopilotTranscribeResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "provider": {
+          "enum": [
+            "openai",
+            "anthropic",
+            "gemini"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "stt_mode": {
+          "enum": [
+            "byok",
+            "demo"
+          ],
+          "title": "Stt Mode",
+          "type": "string"
+        },
+        "transcript": {
+          "title": "Transcript",
+          "type": "string"
+        }
+      },
+      "required": [
+        "transcript",
+        "provider",
+        "stt_mode",
+        "duration_ms"
+      ],
+      "title": "CopilotTranscribeResponse",
+      "type": "object"
+    },
     "CreateBlueprintRequest": {
       "additionalProperties": false,
       "properties": {
@@ -20570,6 +21113,27 @@
     },
     {
       "$ref": "#/$defs/TacticalRulesetResponse"
+    },
+    {
+      "$ref": "#/$defs/CopilotChatRequest"
+    },
+    {
+      "$ref": "#/$defs/CopilotChatResponse"
+    },
+    {
+      "$ref": "#/$defs/CopilotStatusResponse"
+    },
+    {
+      "$ref": "#/$defs/CopilotTestRequest"
+    },
+    {
+      "$ref": "#/$defs/CopilotTestResponse"
+    },
+    {
+      "$ref": "#/$defs/CopilotTranscribeRequest"
+    },
+    {
+      "$ref": "#/$defs/CopilotTranscribeResponse"
     }
   ],
   "title": "RiftOracleHttpContract"

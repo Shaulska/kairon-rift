@@ -16,6 +16,10 @@ from .clash_sync_models import (
     RiotClashSyncStatusResponse, RiotClashLinksResponse, RiotClashLinkSyncRequest,
     RiotClashLinkView, RiotClashDeleteResponse,
 )
+from .copilot_models import (
+    CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse, CopilotTestRequest,
+    CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
+)
 from .clash_models import ClashPoolEvaluateRequest, ClashPoolEvaluateResponse
 from .draft_forge_models import (
     DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
@@ -865,4 +869,6 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     RiotClashSyncStatusResponse, RiotClashLinksResponse, RiotClashLinkSyncRequest,
     RiotClashLinkView, RiotClashDeleteResponse,
     ChampionKitResponse, CatalogPatchDiffResponse, TacticalRulesetResponse,
+    CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse, CopilotTestRequest,
+    CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
 )}

@@ -58,6 +58,34 @@ Optional read-only external stores (Tier-1 Knowledge Base SQLite, Stage 2 scouti
 
 ---
 
+### Optional staff Copilot
+
+The default is deterministic chat. No new service or package is required. Both database initialization paths create `rift_copilot_quota` idempotently. A signed-in staff member can inspect `GET /v1/copilot/status` without spending a request or creating a counter.
+
+| Server variable | Effect |
+| --- | --- |
+| `KAIRON_DEMO_LLM_PROVIDER` | Choose `gemini`, `anthropic` or `openai`. Leaving the provider or key empty disables the demo. |
+| `KAIRON_DEMO_LLM_API_KEY` | Inject a server-only secret at runtime. Keep it out of source, rendered Compose output, diagnostics and browser configuration. |
+| `KAIRON_DEMO_LLM_MODEL` | Optional provider model override. Check availability before enabling a paid demo. |
+| `KAIRON_DEMO_LLM_FALLBACK_MODEL` | Optional second model on the same provider and key. Blank, malformed or identical IDs disable the retry. |
+| `KAIRON_DEMO_LLM_DAILY_LIMIT` | Defaults to 25 and caps at 200 per team per UTC day, or per actor without a team. Invalid or nonpositive values disable the demo. |
+
+Recreate the API service after changing these settings. Clear the provider and server key to disable the demo. Chat and transcription each reserve one slot atomically before the provider call, including failed attempts. BYOK, connection tests and deterministic questions spend no demo quota. At the cap, switch to BYOK or deterministic mode until midnight UTC.
+
+| Provider and model reference | Default | Other suggestions | Transcription |
+| --- | --- | --- | --- |
+| [Google Gemini](https://ai.google.dev/gemini-api/docs/models) | `gemini-3.8-flash` | `gemini-3.5-flash-lite`, `gemini-4-neon` | Inline audio on the selected model |
+| [Anthropic Claude](https://platform.claude.com/docs/en/about-claude/models/overview) | `claude-sonnet-5-6` | `claude-haiku-5-5`, `claude-opus-5-6` | Browser dictation or eligible demo voice for Claude BYOK |
+| [OpenAI GPT](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | `gpt-5.4-mini` | `gpt-5.4`, `gpt-4.1-mini` | Fixed `gpt-4o-mini-transcribe` endpoint model |
+
+Check the account and intended model before use. Test connection performs a metadata GET without generating tokens. Available suggestions do not establish account access, price or capability. See the [Gemini](https://ai.google.dev/api/models), [Anthropic](https://platform.claude.com/docs/en/api/models/retrieve) and [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/retrieve) model lookup references.
+
+For example, set `KAIRON_DEMO_LLM_PROVIDER=gemini`, `KAIRON_DEMO_LLM_MODEL=gemini-3.8-flash` and `KAIRON_DEMO_LLM_FALLBACK_MODEL=gemini-3.5-flash-lite`. Only provider throttling triggers one retry for demo chat or transcription. Both attempts share the initial slot and deadline. OpenAI transcription always uses its dedicated transcription model, including a retry. The fallback chat model cannot replace that model. A second throttle returns 429. Team quota exhaustion never calls a provider. BYOK requests never switch models automatically.
+
+Require HTTPS for personal keys and preserve the trusted proxy scheme. Exclude `X-Kairon-LLM-Key`, request bodies and provider headers from logging and tracing. The browser holds the key in tab session storage. Use Clear key or sign out after use. The Copilot contacts only `generativelanguage.googleapis.com`, `api.anthropic.com` and `api.openai.com` over HTTPS. The transport pins an approved resolved address, rejects redirects and limits responses to 512 KiB. Test, transcription and chat budgets are 10, 20 and 25 seconds respectively.
+
+Use the free demo only for public or practice evaluation. Never send confidential scrims or private rosters through demo chat or demo voice. Check the voice label independently before recording, particularly when using Claude BYOK. Only use external providers for approved material. Chat can send conversation history, draft data, intent and carried notes. Transcription can send voice and workspace vocabulary. Browser dictation may use a separate browser vendor service even with deterministic chat. Use typed deterministic questions for material that must stay local. See [Staff Copilot](FIRST_SLICE_API.md#staff-copilot) for the data boundary, failure modes and recovery.
+
 ## 3. First-Time Migration & Team Provisioning
 
 Build images and start PostgreSQL first:

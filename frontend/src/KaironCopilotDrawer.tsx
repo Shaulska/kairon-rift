@@ -1,0 +1,516 @@
+import { useEffect, useRef, useState } from "react";
+import type {
+  CopilotChatRequest, CopilotChatResponse, CopilotProvider, CopilotStatusResponse, MimeType,
+} from "../../contracts/generated/http";
+import { ApiError, copilotApi, copilotStorage, requireCurrentContext } from "./api";
+import { Brand } from "./Design";
+import { Icon } from "./Icons";
+import { KaironIcon } from "./components/icons";
+import type { CopilotProps } from "./KaironCopilotOrb";
+import { readStorage, writeStorage } from "./storage";
+import { viewTitle } from "./WorkspaceShellContext";
+
+type Provider = CopilotProvider["provider"];
+type Settings = {
+  owner: string;
+  mode: CopilotChatResponse["mode_used"] | "auto";
+  provider: Provider;
+  model: string;
+  custom: boolean;
+  key: string;
+};
+type Props = CopilotProps & {
+  open: boolean;
+  close: () => void;
+  status: CopilotStatusResponse | null;
+  setStatus: (status: CopilotStatusResponse) => void;
+  setActivity: (state: string) => void;
+  setConnected: (ready: boolean) => void;
+};
+type Turn = { question: string; answer: CopilotChatResponse };
+const labels: Record<Provider, string> = {
+  gemini: "Google Gemini", anthropic: "Anthropic (Claude)", openai: "OpenAI (GPT)",
+};
+const demoNotice = "Free Demo AI is for public and practice evaluation only. Do not share confidential team scrims or private rosters. Switch to your own paid BYOK key or Deterministic Offline for private preparation.";
+
+function loadSettings(owner: string): Settings {
+  const defaults: Settings = { owner, mode: "auto", provider: "gemini", model: "", custom: false, key: "" };
+  try {
+    const stored = JSON.parse(readStorage("sessionStorage", copilotStorage) ?? "null");
+    if (stored?.owner !== owner) return defaults;
+    if (typeof stored.provider !== "string" || !Object.hasOwn(labels, stored.provider)) {
+      return { ...defaults, mode: "byok" };
+    }
+    if (["auto", "byok", "demo", "deterministic"].includes(stored.mode)
+        && typeof stored.key === "string" && typeof stored.model === "string") {
+      return { owner, provider: stored.provider, mode: stored.mode, key: stored.key,
+        model: stored.model, custom: stored.custom === true };
+    }
+  } catch { /* An unreadable tab preference is safe to discard. */ }
+  return defaults;
+}
+
+type Recognition = {
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror: () => void;
+  onend: () => void;
+};
+const speech = window as Window & {
+  SpeechRecognition?: new () => Recognition;
+  webkitSpeechRecognition?: new () => Recognition;
+};
+const Speech = speech.SpeechRecognition ?? speech.webkitSpeechRecognition;
+const formats = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"];
+const format = typeof MediaRecorder !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function"
+  ? formats.find(mime => MediaRecorder.isTypeSupported(mime)) : undefined;
+// Keep the encoded recording plus JSON under the existing 2 MiB edge limit.
+const recordingLimit = 1536 * 1024 - 3072;
+
+function audioData(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+function useVoice(open: boolean, accept: (text: string) => void, fail: (error: string) => void,
+                  upload?: (data: string, mime: MimeType) => Promise<string>) {
+  const [elapsed, setElapsed] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const capture = useRef<{ stop(): void; cancel(): void } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      capture.current?.cancel();
+      capture.current = null;
+      setElapsed(null);
+      setPending(false);
+    };
+  }, [open]);
+
+  async function toggle() {
+    if (capture.current) return capture.current.stop();
+    let stream: MediaStream | undefined;
+    let timer: number;
+    let timeout: number;
+    let cancelled = false;
+    let stop = () => {};
+    let abort = () => {};
+    function release() {
+      window.clearInterval(timer);
+      window.clearTimeout(timeout);
+      stream?.getTracks().forEach(track => track.stop());
+    }
+    function finish(error?: string) {
+      release();
+      if (cancelled) return;
+      cancelled = true;
+      capture.current = null;
+      setElapsed(null);
+      setPending(false);
+      if (error) fail(error);
+    }
+    function start() {
+      const started = performance.now();
+      setPending(false);
+      setElapsed(0);
+      timer = window.setInterval(() => setElapsed(Math.floor((performance.now() - started) / 1000)), 500);
+      timeout = window.setTimeout(stop, 60000);
+    }
+    capture.current = {
+      stop: () => stop(),
+      cancel: () => { cancelled = true; release(); abort(); },
+    };
+    fail("");
+    if (!upload || !format) {
+      if (!Speech) return finish("Dictation unavailable. Type your question instead.");
+      try {
+        const recognition = new Speech();
+        stop = () => recognition.stop();
+        abort = () => recognition.abort();
+        recognition.onresult = event => {
+          if (!cancelled) accept(Array.from(event.results, row => row[0].transcript).join(" "));
+          finish();
+        };
+        recognition.onend = () => finish();
+        recognition.onerror = () => finish("Browser dictation failed. Check microphone access or type.");
+        recognition.start();
+        start();
+      } catch { finish("Browser dictation unavailable. Type your question instead."); }
+      return;
+    }
+    setPending(true);
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (cancelled) return release();
+      const recorder = new MediaRecorder(stream, { mimeType: format, audioBitsPerSecond: 64000 });
+      const chunks: Blob[] = [];
+      let bytes = 0;
+      stop = abort = () => { if (recorder.state === "recording") recorder.stop(); };
+      recorder.ondataavailable = event => {
+        bytes += event.data.size;
+        if (bytes > recordingLimit) stop();
+        else chunks.push(event.data);
+      };
+      recorder.onerror = () => finish("Recording failed. Try browser dictation or type.");
+      recorder.onstop = async () => {
+        release();
+        if (cancelled) return;
+        if (!bytes || bytes > recordingLimit) return finish("Record a shorter, audible instruction.");
+        setElapsed(null);
+        setPending(true);
+        try {
+          const data = await audioData(new Blob(chunks));
+          if (cancelled) return;
+          const transcript = await upload(data, format.split(";")[0] as MimeType);
+          if (!cancelled) accept(transcript);
+          finish();
+        } catch (error) {
+          finish(error instanceof ApiError ? error.message : "Transcription failed. Retry or type.");
+        }
+      };
+      recorder.start(500);
+      start();
+    } catch { finish("Microphone unavailable. Check access or type your instruction."); }
+  }
+  return { toggle, elapsed, pending };
+}
+
+function SettingsIcon() {
+  return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+    <path strokeLinejoin="round" d="M10 2h4l.6 2.6 2.1 1.2 2.6-.7 2 3.5-1.9 1.9v3l1.9 1.9-2 3.5-2.6-.7-2.1 1.2L14 22h-4l-.6-2.6-2.1-1.2-2.6.7-2-3.5 1.9-1.9v-3L2.7 8.6l2-3.5 2.6.7 2.1-1.2Z" />
+    <circle cx="12" cy="12" r="3.5" />
+  </svg>;
+}
+
+export function KaironCopilotDrawer({ auth, open, close, state, view, onError, status, setStatus, setActivity, setConnected }: Props) {
+  const owner = JSON.stringify([auth.auth_mode, auth.principal?.actor_id, auth.principal?.team_id]);
+  const [options, setOptions] = useState(() => loadSettings(owner));
+  const [settings, showSettings] = useState(false);
+  const [thread, setThread] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState("");
+  const [limited, setLimited] = useState(false);
+  const [browserVoice, setBrowserVoice] = useState(false);
+  const [copied, setCopied] = useState(-1);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const stream = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const task = useRef<AbortController | null>(null);
+  const api = copilotApi(auth);
+  const { provider, model, key } = options;
+  useEffect(() => {
+    // Rewrite old tab settings without obsolete fields or credentials from a removed provider.
+    writeStorage("sessionStorage", copilotStorage, JSON.stringify(options));
+  }, [options]);
+  const mode = options.mode === "auto" || (options.mode === "demo" && !status?.demo_enabled)
+    ? status?.demo_enabled ? "demo" : "deterministic" : options.mode;
+  const byok = mode === "byok";
+  const selected = byok ? provider : mode === "demo" ? status?.demo_provider : null;
+  const providerInfo = status?.supported_providers.find(item => item.provider === selected);
+  const custom = options.custom || Boolean(model && !providerInfo?.suggested_models.includes(model));
+  const modelId = custom ? model : model || providerInfo?.default_model;
+  const secure = location.protocol === "https:";
+  const ready = Boolean(selected && (byok ? key && secure && modelId : status?.demo_remaining_today));
+  const config = byok ? { provider, model: modelId } : {};
+  const credential = byok ? key : "";
+  const demoVoice = status?.demo_enabled && status.demo_remaining_today > 0
+    && status.supported_providers.find(item => item.provider === status.demo_provider && item.supports_stt);
+  const directVoice = byok && providerInfo?.supports_stt;
+  const voiceProvider = directVoice ? providerInfo : demoVoice;
+  const useProviderVoice = Boolean(!browserVoice && ready && voiceProvider && format);
+  const workspace_id = state?.workspace_id;
+  const context_id = state?.context_ref.immutable_context_id;
+  const label = byok ? "BYOK · " + labels[provider] : mode === "demo"
+    ? "Demo Pro · " + status?.demo_remaining_today + "/" + status?.demo_daily_limit : "Deterministic";
+
+  function update(change: Partial<Settings>) {
+    setBrowserVoice(false);
+    setLimited(false);
+    setOptions({ ...options, ...change });
+    setNote("");
+  }
+
+  function feedback(error: unknown) {
+    if (error instanceof ApiError && error.status === 401) return onError(error);
+    setLimited(error instanceof ApiError && error.status === 429);
+    setNote(error instanceof ApiError ? error.message : "No response. Retry or choose offline mode.");
+  }
+
+  function refresh() {
+    const signal = task.current?.signal;
+    if (signal) void api.status(signal).then(setStatus).catch(() => {});
+  }
+
+  async function transcribe(audio_base64: string, mime_type: MimeType) {
+    const controller = new AbortController();
+    task.current = controller;
+    try {
+      const clip = { audio_base64, mime_type, workspace_id };
+      const result = directVoice
+        ? await api.transcribe({ ...clip, mode: "byok", provider, model: modelId }, key, controller.signal)
+        : await api.transcribe({ ...clip, mode: "demo" }, "", controller.signal);
+      return result.transcript;
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        feedback(error);
+        setBrowserVoice(true);
+      }
+      throw error;
+    } finally {
+      if (!controller.signal.aborted) refresh();
+      task.current = null;
+    }
+  }
+
+  const voice = useVoice(open, text => {
+    const value = [draft, text.trim()].filter(Boolean).join(" ");
+    setDraft(value);
+    if (value.length > 2000) setNote("Shorten the instruction to 2,000 characters.");
+    requestAnimationFrame(() => editor.current?.focus());
+  }, setNote, useProviderVoice ? transcribe : undefined);
+  const recording = voice.elapsed !== null;
+  const pending = Boolean(busy || voice.pending);
+  const blocked = pending || recording;
+  const prompts = [
+    state ? view === "forge" ? "Compare our remaining Fearless options" : "Summarize our Game " + state.series.game_no + " draft options"
+      : "Which champions have a meta sample?",
+    state && view !== "research" ? "Explain cooldowns and patch changes for our draft" : "When should we prepare for Baron?",
+    "Prepare early, mid and late game talking points",
+  ];
+
+  useEffect(() => { setConnected(ready); }, [ready, setConnected]);
+  useEffect(() => {
+    setActivity(!open ? "idle" : recording ? "listening" : pending ? "thinking" : "idle");
+  }, [open, pending, recording, setActivity]);
+  useEffect(() => {
+    if (!open) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.isComposing) { event.stopPropagation(); close(); }
+    };
+    document.addEventListener("keydown", escape, true);
+    return () => document.removeEventListener("keydown", escape, true);
+  }, [open, close]);
+  useEffect(() => {
+    if (open) (editor.current ?? panel.current)?.focus({ preventScroll: true });
+    else setBusy("");
+    return () => { task.current?.abort(); task.current = null; };
+  }, [open, settings]);
+  useEffect(() => {
+    if (stream.current) stream.current.scrollTop = stream.current.scrollHeight;
+  }, [thread, busy, settings, open]);
+
+  async function run(question?: string) {
+    if (task.current || blocked) return;
+    if (mode !== "deterministic" && !ready) {
+      showSettings(byok);
+      setLimited(!byok);
+      setNote(byok ? "Enter your provider details." : "Daily demo quota reached. Resets at midnight UTC.");
+      return;
+    }
+    const controller = new AbortController();
+    task.current = controller;
+    setNote("");
+    setLimited(false);
+    setBusy(question ? "Checking evidence…" : "Testing connection…");
+    try {
+      if (!question) {
+        const result = await api.test({ ...config, provider }, credential, controller.signal);
+        if (!controller.signal.aborted) setNote(result.detail + " · " + result.latency_ms + " ms");
+        return;
+      }
+      const messages = thread.slice(-5).flatMap(t => [
+        { role: "user", content: t.question }, { role: "assistant", content: t.answer.reply },
+      ]);
+      messages.push({ role: "user", content: question });
+      const answer = await api.chat({ ...config, mode, workspace_id, context_id, active_view: view,
+        messages: messages as CopilotChatRequest["messages"] }, credential, controller.signal);
+      if (controller.signal.aborted) return;
+      requireCurrentContext(context_id ?? "", answer.context_id ?? "");
+      if (status) setStatus({ ...status, demo_remaining_today: answer.demo_remaining_today });
+      setThread(old => [...old, { question, answer }].slice(-6));
+      setDraft("");
+      setCopied(-1);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        if (question) setDraft(question);
+        feedback(error);
+        refresh();
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        task.current = null;
+        setBusy("");
+        requestAnimationFrame(() => editor.current?.focus({ preventScroll: true }));
+      }
+    }
+  }
+
+  const time = voice.elapsed ?? 0;
+  const voiceHint = useProviderVoice && voiceProvider
+    ? byok && !directVoice
+      ? "Voice via Demo STT (" + labels[voiceProvider.provider] + ") · Chat via " + labels[provider]
+      : "Voice via " + labels[voiceProvider.provider]
+    : Speech ? "Browser dictation may send audio to your browser provider." : "Dictation unavailable. Type instead.";
+  return (
+    <aside id="kc-drawer" aria-label="Kairon Copilot" className="kc-panel" hidden={!open} tabIndex={-1} ref={panel}>
+      <header>
+        <Brand compact />
+        <div className="kc-title">
+          <strong>Ask Kairon</strong>
+          <span className="kc-mode">{label}</span>
+        </div>
+        <button type="button" title="Copilot settings" aria-label="Copilot settings" aria-pressed={settings}
+          disabled={blocked} onClick={() => { showSettings(!settings); setNote(""); setLimited(false); }}><SettingsIcon /></button>
+        <button type="button" title="Clear thread" aria-label="Clear thread" disabled={blocked || (!thread.length && !draft)}
+          onClick={() => { setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
+          <Icon name="refresh" size={17} />
+        </button>
+        <button type="button" title="Close (Esc)" aria-label="Close Copilot" onClick={close}><Icon name="close" size={19} /></button>
+      </header>
+      {settings ? (
+        <div className="kc-settings">
+          <h2>Provider &amp; API key</h2>
+          <label>Mode
+            <select value={mode} disabled={pending} onChange={e => update({ mode: e.target.value as Settings["mode"] })}>
+              {status?.demo_enabled && <option value="demo">Server Demo AI</option>}
+              <option value="byok">My API Key (BYOK)</option>
+              <option value="deterministic">Deterministic Offline</option>
+            </select>
+          </label>
+          {byok ? (
+            <>
+              <label>Provider
+                <select disabled={pending} value={provider} onChange={e => update({
+                  provider: e.target.value as Provider, key: "", model: "", custom: false,
+                })}>
+                  {status?.supported_providers.map(p => (
+                    <option key={p.provider} value={p.provider}>{labels[p.provider]}</option>
+                  ))}
+                </select>
+              </label>
+              <label>Model
+                <select value={custom ? "__custom__" : modelId ?? ""} disabled={pending || !providerInfo}
+                  onChange={e => update(e.target.value === "__custom__"
+                    ? { custom: true, model: "" } : { custom: false, model: e.target.value })}>
+                  {providerInfo?.suggested_models.map(id => (
+                    <option key={id} value={id}>{id}{id === providerInfo.default_model && " (default)"}</option>
+                  ))}
+                  <option value="__custom__">Custom model ID…</option>
+                </select>
+              </label>
+              {custom && <label>Custom model ID
+                <input value={model} maxLength={128} spellCheck={false} autoComplete="off" disabled={pending}
+                  onChange={e => update({ model: e.target.value })} />
+              </label>}
+              <label>API key
+                <input type="password" autoComplete="off" spellCheck={false} value={key} disabled={pending}
+                  maxLength={1024} onChange={e => update({ key: e.target.value.trim() })} />
+              </label>
+              <small>Kept in this browser tab only. Never saved to the database.</small>
+              {!secure && <small>Keys require HTTPS. Use offline mode here.</small>}
+              <div className="kc-actions">
+                <button type="button" disabled={!ready || pending} onClick={() => void run()}>Test connection</button>
+                <button type="button" disabled={pending || !key} onClick={() => update({ key: "" })}>Clear key</button>
+              </div>
+            </>
+          ) : mode === "demo" ? (
+            <>
+              <p>{demoNotice}</p>
+              <small>{status?.demo_model} · Demo chat and transcription share the daily team allowance. Resets at midnight UTC.</small>
+            </>
+          ) : <p>Uses the saved series, cached references and tactical rules. Chat stays on this server.</p>}
+          {busy && <p role="status">{busy}</p>}
+          {note && <p role="status">{note}</p>}
+          <button type="button" className="kc-primary" disabled={pending}
+            onClick={() => { showSettings(false); setNote(""); setLimited(false); }}>Back to chat</button>
+        </div>
+      ) : (
+        <>
+          <div className="kc-context">
+            <KaironIcon name={view === "forge" ? "contour-draft" : "coach-decision"} size={18} />
+            <span>{viewTitle(view)}{state && " · Game " + state.series.game_no + " · " + state.series.teams.map(t => t.name).join(" vs ")}</span>
+          </div>
+          <div ref={stream} className="kc-stream" role="log" aria-label="Coaching thread" aria-live="polite">
+            {!thread.length && !busy && (
+              <div className="kc-starters">
+                <h2>What should we check?</h2>
+                {prompts.map((text, i) => (
+                  <button key={text} type="button" disabled={blocked} onClick={() => void run(text)}>
+                    <KaironIcon name={i === 0 ? "draft-pick" : i === 1 ? "action-window" : "plan-edit"} size={19} />
+                    <span>{text}</span><Icon name="chevron" size={16} />
+                  </button>
+                ))}
+              </div>
+            )}
+            {thread.map(({ question, answer }, index) => (
+              <div key={index} className="kc-turn">
+                <p className="kc-question">{question}</p>
+                <article>
+                  <div className="kc-byline">
+                    <strong>Kairon</strong>
+                    <span>{answer.mode_used === "deterministic" ? "Deterministic" : answer.mode_used === "demo" ? "Demo Pro" : "BYOK"}</span>
+                    <button type="button" aria-label={copied === index ? "Copied" : "Copy answer"}
+                      onClick={async () => {
+                        try { await navigator.clipboard.writeText(answer.reply); setCopied(index); }
+                        catch { setNote("Clipboard blocked. Select the answer to copy it."); }
+                      }}><Icon name={copied === index ? "check" : "copy"} size={16} /></button>
+                  </div>
+                  {answer.fallback_reason && <small>{answer.fallback_reason} Showing offline guidance.</small>}
+                  <p>{answer.reply}</p>
+                  <details>
+                    <summary>{answer.grounding_status === "VERIFIED" ? "Evidence checks passed" : "Offline fallback"} · Sources</summary>
+                    {answer.citations.map(c => <small key={c}>{c}</small>)}
+                  </details>
+                </article>
+              </div>
+            ))}
+            {busy && <p role="status">{busy}</p>}
+          </div>
+          <form className="kc-compose" onSubmit={e => { e.preventDefault(); if (draft.trim()) void run(draft.trim()); }}>
+            {note && <p role="status">{note}</p>}
+            {limited && <div className="kc-actions">
+              <button type="button" disabled={blocked} onClick={() => { update({ mode: "byok" }); showSettings(true); }}>
+                Open BYOK Settings
+              </button>
+              <button type="button" disabled={blocked} onClick={() => update({ mode: "deterministic" })}>
+                Use Deterministic Offline
+              </button>
+            </div>}
+            {mode === "demo" && <small>{demoNotice}</small>}
+            {byok && <small>Sending shares this thread and series context with {labels[provider]}. Use approved data only.
+              {useProviderVoice && !directVoice && " Demo voice is for public practice only and spends one demo request."}</small>}
+            <textarea aria-label="Copilot question" ref={editor} value={draft} rows={2} maxLength={2000}
+              placeholder="Ask about a pick, timing or trade…" readOnly={blocked} onChange={e => setDraft(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  if (!blocked && draft.trim() && draft.length <= 2000) void run(draft.trim());
+                }
+              }} />
+            <div className="kc-controls">
+              <button type="button" aria-pressed={recording} aria-label={recording ? "Stop recording" : "Record voice instruction"}
+                disabled={pending || (!useProviderVoice && !Speech)} title={voiceHint} onClick={() => { setLimited(false); void voice.toggle(); }}>
+                {recording ? <Icon name="pause" size={18} /> :
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round">
+                    <rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6" />
+                  </svg>}
+              </button>
+              <small className={recording ? "kc-clock" : ""}>{recording
+                ? Math.floor(time / 60) + ":" + String(time % 60).padStart(2, "0") + " / 1:00"
+                : voice.pending ? "Processing voice…" : voiceHint}</small>
+              <button type="submit" aria-label="Send question" className="kc-primary"
+                disabled={blocked || !draft.trim() || draft.length > 2000}><Icon name="arrow" size={19} /></button>
+            </div>
+          </form>
+        </>
+      )}
+    </aside>
+  );
+}

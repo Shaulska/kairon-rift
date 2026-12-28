@@ -5,6 +5,8 @@ import type {
   DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
   RosterComfortOverrides, RosterComfortOverrideView,
   ChampionKitResponse, CatalogPatchDiffResponse, TacticalRulesetResponse,
+  CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse, CopilotTestRequest,
+  CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
   CatalogView, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse, KbMatchupsResponse,
   BlueprintListResponse, PlaybookBlueprintView, SendToWorkspaceResponse, EmailRegisterRequest,
   AuthStatusResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
@@ -53,13 +55,15 @@ export async function requestData(
   method = body ? "POST" : "GET",
 ) {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 20000);
+  const copilot = path.startsWith("/v1/copilot/");
+  const timeout = window.setTimeout(() => controller.abort(), copilot ? 30000 : 20000);
   try {
     const response = await fetch(path, {
       method,
       headers: { "Content-Type": "application/json", ...headers },
       body: body ? JSON.stringify(body) : undefined,
       credentials: "same-origin",
+      redirect: copilot ? "error" : "follow",
       signal: signal
         ? AbortSignal.any([signal, controller.signal])
         : controller.signal,
@@ -172,6 +176,27 @@ export function actorHeaders(auth: AuthStatusResponse) {
   return {
     "X-Playbook-Actor": auth.principal?.actor_id ?? "",
     "X-Playbook-Team": auth.principal?.team_id ?? "",
+  };
+}
+
+export const copilotStorage = "kairon.copilot.tab";
+
+export function copilotApi(auth: AuthStatusResponse) {
+  function headers(key?: string) {
+    if (key && location.protocol !== "https:") {
+      throw new ApiError("Open Kairon Rift over HTTPS to use a key.", "TLS_REQUIRED", 400);
+    }
+    return { ...actorHeaders(auth), ...(key ? { "X-Kairon-LLM-Key": key } : {}) };
+  }
+  return {
+    status: (signal: AbortSignal): Promise<CopilotStatusResponse> =>
+      requestData("/v1/copilot/status", undefined, signal, headers()),
+    test: (body: CopilotTestRequest, key: string, signal: AbortSignal): Promise<CopilotTestResponse> =>
+      requestData("/v1/copilot/test", { ...body }, signal, headers(key)),
+    chat: (body: CopilotChatRequest, key: string, signal: AbortSignal): Promise<CopilotChatResponse> =>
+      requestData("/v1/copilot/chat", { ...body }, signal, headers(key)),
+    transcribe: (body: CopilotTranscribeRequest, key: string, signal: AbortSignal): Promise<CopilotTranscribeResponse> =>
+      requestData("/v1/copilot/transcribe", { ...body }, signal, headers(key)),
   };
 }
 
