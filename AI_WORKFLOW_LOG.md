@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-28
-**Log version:** 1.51 (WF-176, multilingual Copilot and coach-reviewed map plans)
+**Log version:** 1.52 (WF-177, workspace spacing and evidence disclosures)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2209,6 +2209,14 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Rehearsal and recovery** — A local provider double used 2,133 admitted historical matches, 70 eligible FlyQuest maps and ten fictional Game 1 exclusions. Two Russian requests, Korean scouting, Spanish matchups, English Forge, three plan stages and hosted Analyst controls passed. Across 72 Dark and Light layouts the largest horizontal overflow was 0 px and the lowest sampled contrast was 5.63 to 1 rounded. Four older tests exposed a catalog preview regression. The fix preserves previews across editions while blocking unavailable transfers and checking all series priority bans. Protected tracked files matched their inputs. A local ignored JetBrains workspace file changed outside the patch and was left in place. The private WF-176 review package contains the report, screenshot gallery, manifest and SHA-256 receipts.
 - **Limits and next step** — English offline summaries and bounded language checks cannot establish provider quality in every language. Live providers, the optional scanner, cross-OS testing, independent audit and H06 coach evaluation were not run. Coach benefit, victory effects and time or token savings are NOT_MEASURED. Owner and architect review the private checkpoint and decide on further provider checks and publication.
 
+### WF-177 — Workspace spacing and evidence disclosures · 2026-12-28
+
+- **Actor and scope** — Codex used Caveman and the existing-screen UI audit. The owner approved changes to the shared shell and coach screens on `feat/wf177-breathing-room-and-declutter` from main `601d680f189b21acb919f3e1d780d99a4472fddf`. Only frontend presentation and the two checkpoint documents changed. The candidate is unstaged and uncommitted. No push, merge or deployment.
+- **Coach decision** — Before choosing a Game 2 pick or fallback, the coach can see the patch and Fearless context alongside historical candidates, compare role and sample evidence, then inspect carried notes and the lineup (PA24, PA25 and PA27). Patch provenance and all nine checks per research run remain available on demand. Model withholding stays visible. No change to PA26 timing, model admission or coach authority. See the [acceptance scenarios](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios).
+- **Verification** — TypeScript, Vite, CSS references and the ten required unmodified Playwright suites passed, as did PR4 and the WF-176 provider double and hosted Analyst checks. Phase A2 timed out once in a parallel run waiting for sign-in after a simulated Research 401. The isolated rerun passed unchanged. The personal IDE workspace file changed outside the patch and was left in place.
+- **Visual evidence** — The private WF-177 gallery contains 64 matched pairs across eight screens, two themes and four sizes. Across 128 measured candidate layouts the maximum horizontal overflow was 0 px and sampled text contrast was at least 5.02 to 1. At 1440 × 900 the first Meta entry moved from 848.78 to 596.92 px and all 16 Draft cards fit. The first Forge candidate remained fully visible at 1222 × 666. The Research title cleared the subnavigation by 24–28 px. Keyboard checks reached all 90 gate results. See `.test-artifacts/wf177/HANDOFF.md` and the separate private SHA-256 receipt for the checkpoint.
+- **Limits and next step** — Owner and architect review the gallery, especially short-screen Forge, mobile Meta and the expanded evidence. Independent review and H06 human coach validation were NOT_RUN. PENDING_CROSS_OS_MATRIX. Decision benefit, victory effects and time or token savings are NOT_MEASURED. Publication requires separate approval.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2412,6 +2420,8 @@ The three-minute main product demo and the separate workflow story are different
 | 1.48 | 2026-12-28 | WF-173. Staff action proposals, tactical brief synthesis and local exports. |
 | 1.49 | 2026-12-28 | WF-174. Copilot reliability, voice recovery and platform audit. |
 | 1.50 | 2026-12-28 | WF-175. Workspace spacing, navigation and page footers. |
+| 1.51 | 2026-12-28 | WF-176. Multilingual Copilot and coach-reviewed map plans. |
+| 1.52 | 2026-12-28 | WF-177. Workspace spacing and evidence disclosures. |
 
 ## 10. Provenance of the forwarded review summary
 
@@ -2439,4 +2449,3 @@ Both v0.17 Drive journals contained the following owner-forwarded text. Junie’
 > - **Verification reported by Junie:** 178 adapter tests and 37/37 independent fictional probes passed; the structural scaling test fails against the old WF-026 reducer and passes on the corrected implementation. Offline reconstruction took 14.12 s; prefix check took 58.70 s. Both aggregate outputs reportedly match WF-030 byte for byte, with 8,298 envelope cutoffs, 67 reversals and six frozen-segment comparisons. Matched synthetic 2k/4k/8k apply benchmark before: 2.79/10.36/40.93 s; after: 0.039/0.066/0.127 s. The full check_all.py runner passed all seven checks (207 Python tests, 32 subtests, real PostgreSQL); documentation and whitespace checks passed.
 > - **Verification boundary:** Browser check, source acquisition and GitHub PR metadata were not rerun by Junie; the eight synthetic browser checks remain WF-030 evidence. These results are owner-forwarded agent observations, not checks independently repeated by ChatGPT. Pinned-sample agreement does not establish canonical gameplay, general inventory semantics, historical receipt or TEAM visibility. No coaching/model benefit or workflow time/token savings measured.
 > - **Drive / owner decision:** DRIVE_SYNC_PENDING in the local Junie session: the mounted Drive lacked the project folder and private links reportedly returned HTTP 400 without sign-in. WF-031 was not reconciled and nothing uploaded. Review of existing source copies and sync settings remains an owner task. Owner code acceptance and publication/merge approval remain pending.
-| 1.51 | 2026-12-28 | WF-176. Multilingual Copilot and coach-reviewed map plans. |

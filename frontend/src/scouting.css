@@ -24,10 +24,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
   gap: var(--ro-space-12);
-  padding: var(--ro-space-16);
-  border: 1px solid var(--ro-border);
-  border-radius: var(--ro-radius-control);
-  background: var(--ro-background);
+  padding-block: var(--ro-space-16);
+  border-block: 1px solid var(--border-subtle);
 }
 
 .scouting-control {

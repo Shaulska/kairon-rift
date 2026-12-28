@@ -37,33 +37,33 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
   const active = data?.active_regime;
   const latestPatch = data?.regimes[0];
   return <>
-    {state && (
-      <section className="panel evidence-stack" aria-label="Workspace rules">
-        <p className="section-kicker">
-          {state.series.origin === "MANUAL" ? "Manual series" : "Current rehearsal"} · Map {state.series.game_no}
-        </p>
-        <h2>{state.context.patch_id ? `Patch ${state.context.patch_id}` : "Workspace patch unknown"}</h2>
-        <h3>{state.ruleset.label}</h3>
-        <p>Confirmed picks leave both teams’ pools for later maps. Bans apply only to the current map.</p>
-        <p className="body-muted">{state.ruleset.ruleset_id} · {state.ruleset.provenance} · DISABLEMENTS_UNVERIFIED</p>
-      </section>
-    )}
-    <section className="panel evidence-stack kb-regime" aria-label="Patch regimes">
-      <h2>{active ? `Active era ${active.era_id} · From patch ${active.reset_patch}` : "Patch regimes"}</h2>
-      {failed ? <div role="alert">
-        Patch history unavailable. Check the scouting horizon before using earlier maps.{" "}
-        <Button onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry</Button>
-      </div> : !data ? <p role="status">Loading patch history…</p> : <>
-        {!data.configured ? <p>Local patch registry unconfigured. No default floor is connected.</p>
+    <section className="panel kb-context-strip" aria-label="Patch regimes">
+      <div className="kb-context">
+        {state && <strong>
+          {state.series.origin === "MANUAL" ? "Manual series" : "Current rehearsal"} · Map {state.series.game_no} ·{" "}
+          {state.context.patch_id ? `Patch ${state.context.patch_id}` : "Workspace patch unknown"}{" "}
+          <span className="kb-tag">{state.ruleset.label}</span>
+        </strong>}
+        <h2>{active
+          ? `Active era ${active.era_id} · From patch ${active.reset_patch} · Latest ${latestPatch?.reset_patch ?? "unknown"}`
+          : "Patch regimes"}</h2>
+        {failed ? <div role="alert">
+          Patch history unavailable. Check the scouting horizon before using earlier maps.{" "}
+          <Button onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry</Button>
+        </div> : !data ? <p role="status">Loading patch history…</p>
+          : !data.configured ? <p>Local patch registry unconfigured. No default floor is connected.</p>
           : !active && <p>No major reset recorded. All available patches remain in scope.</p>}
-        {active && <>
-          <p>Latest registered patch <strong>{latestPatch?.reset_patch}</strong>. Use <b>From patch</b> to
-            include earlier games. Saved replays keep their original cutoff.</p>
-          {data.model_regime_status.M02_L2_cond === "MODEL_NOT_ADMITTED_NEW_REGIME" &&
-            <p className="body-muted">Earlier model withheld · MODEL_NOT_ADMITTED_NEW_REGIME</p>}
-        </>}
-        {data.regimes.length > 0 && <details>
-          <summary>Patch history ({data.regimes.length})</summary>
+        {data?.model_regime_status.M02_L2_cond === "MODEL_NOT_ADMITTED_NEW_REGIME" &&
+          <p className="body-muted">Earlier model withheld · MODEL_NOT_ADMITTED_NEW_REGIME</p>}
+      </div>
+      {(state || !!data?.regimes.length) && <details>
+        <summary>{state ? "Rules & patch history" : "Patch history"}{data && ` (${data.regimes.length})`}</summary>
+        {state && <div role="region" aria-label="Workspace rules">
+          <p>Confirmed picks leave both teams’ pools for later maps. Bans apply only to the current map.</p>
+          <p className="body-muted">{state.ruleset.ruleset_id} · {state.ruleset.provenance} · DISABLEMENTS_UNVERIFIED</p>
+        </div>}
+        {active && <p>Use <b>From patch</b> to include earlier games. Saved replays keep their original cutoff.</p>}
+        {data && data.regimes.length > 0 && <>
           <p className="body-muted">M02 · {data.model_regime_status.M02_L2_cond}. Dates show when the registry first observed each patch.</p>
           <div className="kr-patch-history" role="region" aria-label="Registered patches" tabIndex={0}>
             <table>
@@ -80,8 +80,8 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
               </tr>)}</tbody>
             </table>
           </div>
-        </details>}
-      </>}
+        </>}
+      </details>}
     </section>
     <KnowledgeBase onAuthError={onAuthError} />
     {state && <SeriesPlanning state={state} nameFor={nameFor} championFor={championFor} />}
@@ -160,7 +160,11 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
         <strong>{data.admitted_leagues.join(" · ")}</strong>
         <span className="kb-code">{data.excluded_scope}</span>
       </div>
-      <div ref={filtersRef} className="kb-filters" onChange={() => setExpanded("")}>
+      <div ref={filtersRef} className="kb-filters" onChange={e => {
+        // Reordering the same rows keeps the coach's open pair comparison.
+        if (e.target instanceof HTMLSelectElement && e.target.name === "sort") return;
+        setExpanded("");
+      }}>
         <label className="evidence-select">Role<select value={role} onChange={e => setRole(e.target.value)}>
           {["ALL", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"].map(r => <option key={r}>{r}</option>)}
         </select></label>
@@ -178,11 +182,17 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
         <label className="kb-search">Find champion
           <input type="search" value={search} onChange={e => setSearch(e.target.value)} />
         </label>
+        <label className="evidence-select">Sort by
+          <select name="sort" value={byRate ? "WIN_RATE" : "PRESENCE"} onChange={e => setByRate(e.target.value === "WIN_RATE")}>
+            <option value="PRESENCE">Presence</option>
+            <option value="WIN_RATE">Smoothed win rate</option>
+          </select>
+        </label>
       </div>
       {invalid ? <p role="alert">Choose an end patch on or after the start patch.</p> :
         <KbResults generation={data.sqlite_sha256} reset={data.active_reset_patch} catalog={catalog?.champions}
           key={filters.toString()} filters={filters.toString()} onAuthError={onAuthError}
-          byRate={byRate} setByRate={setByRate} search={search} expanded={expanded} setExpanded={setExpanded} />}
+          byRate={byRate} search={search} expanded={expanded} setExpanded={setExpanded} />}
     </>}
   </section>;
 }
@@ -262,8 +272,8 @@ function Pairings({ id, filters, onAuthError, source, art }: ResultsProps & {
   </div>;
 }
 
-function KbResults({ filters, onAuthError, generation, reset, catalog, search, byRate, setByRate, expanded, setExpanded }: ResultsProps & {
-  byRate: boolean; setByRate: (value: boolean) => void;
+function KbResults({ filters, onAuthError, generation, reset, catalog, search, byRate, expanded, setExpanded }: ResultsProps & {
+  byRate: boolean;
   generation: string | null; reset: string | null; catalog?: CatalogChampion[];
   search: string; expanded: string; setExpanded: (id: string) => void;
 }) {
@@ -279,12 +289,6 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, b
   if (byRate) visible.sort(byWinRate);
   else visible.sort((a, b) => (b.presence_rate ?? -1) - (a.presence_rate ?? -1));
   return <>
-    <label className="evidence-select">Sort by
-      <select value={byRate ? "WIN_RATE" : "PRESENCE"} onChange={e => setByRate(e.target.value === "WIN_RATE")}>
-        <option value="PRESENCE">Presence</option>
-        <option value="WIN_RATE">Smoothed win rate</option>
-      </select>
-    </label>
     <p role="status"><strong>{stageCount(data.total_matches)}</strong>
       {Object.entries(data.league_counts).map(([league, n]) => <span key={league}> · {league} {n}</span>)}
       {h.pre_reset_excluded_matches > 0 && <> · {h.pre_reset_excluded_matches} archival excluded</>}

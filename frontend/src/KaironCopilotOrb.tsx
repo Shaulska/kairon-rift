@@ -86,7 +86,7 @@ function useControlClearance(open: boolean) {
       }
       orb.parentElement?.style.setProperty("--kc-raise", (bottom - 20) + "px");
       orb.style.bottom = bottom === 20 ? "" : bottom + "px";
-      orb.style.right = right + "px";
+      orb.style.right = right === 20 ? "" : right + "px";
       orb.style.setProperty("--kc-shift", (20 - right) + "px");
     }
     function schedule() {

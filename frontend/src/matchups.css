@@ -4,16 +4,12 @@
 
 .matchups-panel {
   display: grid;
-  gap: var(--ro-space-16);
+  gap: var(--ro-space-24);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.matchups-controls-card {
-  display: grid;
-  gap: var(--ro-space-12);
-  padding: var(--ro-space-16);
-}
+.matchups-controls-card { display: grid; }
 
 .matchups-header {
   display: flex;
@@ -111,13 +107,8 @@
 .matchups-provenance {
   display: grid;
   gap: 4px;
-  padding: var(--ro-space-12);
-  border-left: 4px solid var(--ro-interactive);
-  border-radius: var(--radius-control);
-  background: var(--z0-surface-opaque);
-  border-top: 1px solid var(--border-glass);
-  border-right: 1px solid var(--border-glass);
-  border-bottom: 1px solid var(--border-glass);
+  padding-top: var(--ro-space-12);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .matchups-badge-row,
@@ -217,7 +208,6 @@
 
 .matchups-table-card {
   container-type: inline-size;
-  padding: var(--ro-space-12);
   min-width: 0;
 }
 
@@ -227,11 +217,7 @@
   gap: var(--ro-space-4);
 }
 
-.matchups-table-scroll {
-  max-width: 100%;
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-control);
-}
+.matchups-table-scroll { max-width: 100%; }
 
 .matchups-table {
   width: 100%;

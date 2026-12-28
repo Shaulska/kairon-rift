@@ -46,6 +46,7 @@ const sortLabels: Record<SortBy, string> = {
   PRESENCE: "Presence", WIN_RATE: "Win rate", BLIND_PICK: "Blind Pick", SYNERGY: "Synergy",
   STRUCTURAL_FIT: "Structural Fit", COACH_COMFORT: "Roster Comfort",
 };
+const primarySorts: SortBy[] = ["PRESENCE", "WIN_RATE", "SYNERGY"];
 const shortSortLabels = { ...sortLabels, BLIND_PICK: "Blind", STRUCTURAL_FIT: "Fit", COACH_COMFORT: "Comfort" };
 const tiers = ["SIGNATURE", "COMFORT", "PRACTICING", "AVOID"] as const;
 const pct = (n: number | null) => (n == null ? "—" : (100 * n).toFixed(1) + "%");
@@ -480,6 +481,7 @@ export function DraftForgePanel(props: Props) {
   const [blocked, setBlocked] = useState<string[]>([]);
   const [league, setLeague] = useState<LeagueCohort>("ALL_TIER1");
   const [sort, setSort] = useState<SortBy>("PRESENCE");
+  const [moreSorts, setMoreSorts] = useState(false);
   const [patch, setPatch] = useState({ from: "", to: "" });
   const [search, setSearch] = useState("");
   const [catalog, setCatalog] = useState<CatalogChampion[]>([]);
@@ -962,6 +964,13 @@ export function DraftForgePanel(props: Props) {
     );
   }
 
+  function sortButton(id: SortBy) {
+    return <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)}
+      title={id === "WIN_RATE" ? "Smoothed pro stage win rate · Non-predictive" : sortLabels[id]}>
+      {shortSortLabels[id]}
+    </button>;
+  }
+
   return (
     <section className="forge" aria-label="Draft Forge workbench">
       <div className="forge-strip" role="status">
@@ -1055,12 +1064,14 @@ export function DraftForgePanel(props: Props) {
 
           {next && railRole !== "ALL" && !occupied && (
             <div className="forge-sorts" role="group" aria-label="Sort candidates">
-              {sorts.map(id => (
-                <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)}
-                  title={id === "WIN_RATE" ? "Smoothed pro stage win rate · Non-predictive" : sortLabels[id]}>
-                  {shortSortLabels[id]}
-                </button>
-              ))}
+              {primarySorts.map(sortButton)}
+              <button type="button" aria-expanded={moreSorts} aria-label="More sorts"
+                onClick={() => setMoreSorts(!moreSorts)}>
+                More <span aria-hidden="true">{moreSorts ? "▴" : "▾"}</span>
+              </button>
+              {moreSorts && <div className="forge-extra-sorts">
+                {sorts.filter(id => !primarySorts.includes(id)).map(sortButton)}
+              </div>}
             </div>
           )}
           <details className="forge-filters">
@@ -1070,6 +1081,9 @@ export function DraftForgePanel(props: Props) {
               <span>Target: {next ? lanes[next].name : "Full"} · {sortLabels[sort]}</span>
             </summary>
             <div className="forge-filter-fields">
+              {railRole !== "ALL" && result && !isDay1 && <p className="forge-caption">
+                Smoothed win rate · {lanes[railRole].name} picks + all bans
+              </p>}
               <div className="forge-fields">
                 <label>
                   League cohort
@@ -1163,8 +1177,7 @@ export function DraftForgePanel(props: Props) {
             (next || railRole === "ALL") && result && (
               <div className="forge-pool-section" aria-label="Champion pool" key={railRole}>
                 {railRole !== "ALL" && <p className="forge-caption">
-                  {result.synthetic && "Fictional · "}Pro Stage Reference · Non-predictive
-                  {!isDay1 && <> · Smoothed win rate · {lanes[railRole].name} picks + all bans</>}
+                  {result.synthetic && "Fictional · "}Pro stage reference · non-predictive
                 </p>}
                 <div className="forge-list" aria-label="Ranked candidate list">
                   {!!railPinned.length && <div className="forge-pinned-section" aria-label="Pinned champions">

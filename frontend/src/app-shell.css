@@ -11,6 +11,25 @@
   --kr-rail-width: 64px;
 }
 
+.main-content {
+  --kr-content-width: 1200px;
+  --kr-content-gap: 16px;
+  scroll-padding-block: 24px 12px;
+  gap: var(--kr-content-gap);
+}
+
+/* Inactive Forge and Draft trees can remain mounted between views. */
+.main-content:has(.kr-keepalive-host:not([hidden]), .kr-plan-col:not([hidden]) > .dw) {
+  --kr-content-width: 1380px;
+}
+
+.main-content > *,
+.kr-workspace-head > * {
+  width: 100%;
+  max-width: var(--kr-content-width);
+  margin-inline: auto;
+}
+
 /* Desktop >= 1024px: locked 100dvh frame with single scrollable .main-content */
 @media (min-width: 1024px) {
   html:has(.app-shell),
@@ -78,8 +97,34 @@
     overflow-x: hidden;
     min-height: 0;
     overscroll-behavior: contain;
-    padding: 12px var(--ro-space-24) 16px;
-    gap: var(--bento-gap-dense);
+    padding: 20px 32px 36px;
+    --kr-content-gap: 20px;
+  }
+
+  .workspace-primary { gap: 24px; }
+
+  .main-shell { --kr-bar-inset: 24px; }
+}
+
+@media (min-width: 1440px) {
+  .main-shell { --kr-bar-inset: 32px; }
+
+  .main-content {
+    padding: 28px 44px 48px;
+    --kr-content-gap: 24px;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 740px) {
+  .main-content {
+    padding-top: 16px;
+    --kr-content-gap: 16px;
+  }
+}
+
+@media (max-width: 1439px), (max-height: 740px) {
+  .main-content:has(.research-lab) {
+    padding-top: 24px;
   }
 }
 
@@ -143,8 +188,7 @@
     width: 100%;
     overflow: visible;
     flex: 1;
-    padding: 12px 16px;
-    gap: var(--bento-gap-dense);
+    padding: 16px;
   }
 }
 
@@ -299,7 +343,7 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 48px;
-  margin: 8px 16px 0;
+  margin: 12px var(--kr-bar-inset, 16px) 0;
   padding: 4px 8px;
   border-radius: var(--radius-panel);
   flex-wrap: wrap;
@@ -477,7 +521,7 @@
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
-  margin: 8px 16px 0;
+  margin: 12px var(--kr-bar-inset, 16px) 0;
   padding: 4px 8px;
   min-height: 40px;
   border: 1px solid var(--border-glass);
@@ -527,7 +571,7 @@
 .kr-series-header {
   display: grid;
   gap: 4px;
-  margin: 8px 16px 0;
+  margin: 12px var(--kr-bar-inset, 16px) 0;
   padding: 4px 8px;
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-panel);
@@ -673,8 +717,10 @@
 }
 
 .kr-view-heading h1 {
+  margin: 0;
+  padding-top: 2px;
   font-size: 20px;
-  line-height: 1.2;
+  line-height: 1.24;
 }
 
 .kr-keepalive-host[hidden] {
@@ -966,14 +1012,21 @@
 }
 
 /* Series Chooser (Manual + Synthetic) */
+.kr-opening + .kr-chooser-grid {
+  margin-block-start: calc(28px - var(--kr-content-gap));
+}
+
 .kr-chooser-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 472px), 1fr));
-  gap: var(--bento-gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 448px), 1fr));
+  gap: 24px;
   align-items: start;
 }
 
 .kr-chooser-grid > .panel { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 1024px) {
+  .kr-chooser-grid > .panel { padding: 24px; }
+}
 .kr-chooser-grid .planning-field {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -985,19 +1038,19 @@
   container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 16px;
 }
 
 .kr-form-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 
 .kr-form-row-3 {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(10rem, 1fr) minmax(6rem, .6fr);
-  gap: 12px;
+  gap: 16px;
 }
 
 .kr-manual-form input,
@@ -1179,23 +1232,33 @@
   border-color: var(--border-strong);
 }
 
-.kr-carried-content, .kr-carried-chips {
+.kr-draft-context:empty { display: none; }
+.kr-draft-context { font-size: 13px; }
+.kr-draft-context .kr-series-roster.panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.kr-draft-context .kr-series-roster[open] { flex-basis: 100%; }
+
+.kr-carried {
   display: flex;
-  min-width: 0;
+  flex: 1 1 420px;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 4px 12px;
+  min-width: 0;
 }
-
+.kr-carried-content { flex: 1 1 300px; min-width: 0; }
+.kr-carried-chips { display: grid; gap: 4px; }
 .kr-carried-chip {
   overflow-wrap: anywhere;
-  padding: 4px 8px;
-  border-radius: var(--ro-radius-badge);
-  background: var(--z0-surface-opaque);
-  border: 1px solid var(--border-glass);
   font-size: 12px;
   color: var(--ink-primary);
 }
+.kr-carried-chip .kr-create-task { padding-inline: 4px; }
+.kr-carried-chip + .kr-carried-chip { border-top: 1px solid var(--border-subtle); }
 
 /* Step 2: 2-Column Active Plan + Role Tasks & Dual Briefs */
 .kr-plan-grid {
@@ -1236,7 +1299,7 @@
 
 .kr-plan-col {
   display: grid;
-  gap: var(--bento-gap-dense);
+  gap: var(--bento-gap);
   min-width: 0;
 }
 
@@ -1616,11 +1679,6 @@
     width: 15px;
     height: 15px;
     font-size: 10px;
-  }
-
-  .main-content {
-    padding: 8px 16px 16px;
-    gap: 8px;
   }
 
   .kr-view-heading h1 {

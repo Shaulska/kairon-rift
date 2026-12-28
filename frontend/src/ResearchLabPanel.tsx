@@ -23,10 +23,10 @@ function coachRunTitle(modelId: string) {
 // Keep the original finding in the audit. New findings fall back to the supplied text.
 const reasons = new Map([
   ["WF-092 F3 · G4 calibration and G6 subgroup stability open.",
-    "WF-092 F3 · Reliability across groups is still unverified."],
+    "Reliability across groups is still unverified."],
   ["G4 failed on bans. G8 awaits H06 and owner sign-off.",
-    "Ban predictions missed the reliability target. Coach review is pending."],
-  ["No dynamic win model has passed G0–G8.", "This is a proposal. No live forecast has passed all nine checks."],
+    "Ban predictions missed the reliability target and still need coach review."],
+  ["No dynamic win model has passed G0–G8.", "No proposed live forecast has passed all nine checks."],
   ["Needs an unopened holdout.", "The forecast still needs a test on matches the researchers have never seen."],
   ["Prospective ranking passed. Calibration and subgroup evidence still required.",
     "The rankings passed, but prediction reliability across groups is still unknown."],
@@ -82,17 +82,18 @@ function RunCard({ run }: { run: ResearchRun }) {
     <div className="research-row">
       <span className="research-status">Not approved for matches</span>
       <span className="research-pill" data-result={run.serving_admission}>{run.serving_admission}</span>
+      <span className="research-pill">{passed}/{gates.length} checks passed</span>
     </div>
     {run.rejection_reason && <p>{reasons.get(run.rejection_reason) ?? run.rejection_reason}</p>}
-    <ul className="research-gates" aria-label="Offline gate results">
-      {gates.map(gate => <li key={gate.gate_id} data-result={gate.status}
-        title={`${gate.gate_id} ${gate.name}: ${gate.status}`}>
-        {gate.gate_id}<span aria-hidden="true">{gateMarks[gate.status]}</span>
-        <span className="sr-only"> {gate.name} · {gate.status.replaceAll("_", " ")}</span>
-      </li>)}
-    </ul>
     <details>
       <summary>Technical audit &amp; G0–G8 gates ({passed}/{gates.length} passed)</summary>
+      <ul className="research-gates" aria-label="Offline gate results">
+        {gates.map(gate => <li key={gate.gate_id} data-result={gate.status}
+          title={`${gate.gate_id} ${gate.name}: ${gate.status}`}>
+          {gate.gate_id}<span aria-hidden="true">{gateMarks[gate.status]}</span>
+          <span className="sr-only"> {gate.name} · {gate.status.replaceAll("_", " ")}</span>
+        </li>)}
+      </ul>
       <table aria-label={`Gate results for ${run.run_id}`}>
         <thead><tr><th>Gate</th><th>Check</th><th>Result</th></tr></thead>
         <tbody>{gates.map(gate => (

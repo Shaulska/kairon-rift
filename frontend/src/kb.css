@@ -1,17 +1,32 @@
-.kb-regime { position: relative; container-type: inline-size; gap: var(--ro-space-8); padding-block: var(--ro-space-16); }
-.kb-regime summary { color: var(--ro-interactive); font-weight: 600; }
-.kb-regime details[open] > p { margin-block-start: var(--ro-space-8); }
-/* Keep the full-width history below the note and its toggle beside the title. */
+.panel.kb-context-strip {
+  position: relative;
+  container-type: inline-size;
+  padding: 12px 20px;
+  overflow-wrap: anywhere;
+  font-size: var(--ro-type-label-size);
+}
+.kb-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.kb-context h2 { font: inherit; font-weight: 600; text-wrap: balance; }
+.kb-context .kb-tag { display: inline-block; }
+.kb-context-strip summary { color: var(--ro-interactive); font-weight: 600; cursor: pointer; padding-block: 8px; }
+.kb-context-strip details[open] > *:not(summary) { margin-block-start: 8px; }
+/* Reserve the toggle's slot even when history opens across the whole strip. */
 @container (min-width: 48rem) {
-  .kb-regime > h2 { padding-inline-end: 14rem; }
-  .kb-regime > details { margin-block-start: calc(-1 * var(--ro-space-8)); }
-  .kb-regime summary {
+  .kb-context-strip:has(details) .kb-context { min-height: 36px; padding-inline-end: 14rem; }
+  .kb-context-strip summary {
     position: absolute;
-    inset-block-start: var(--ro-space-4);
-    inset-inline-end: var(--ro-space-16);
-    min-height: var(--ro-target);
-    padding-block: var(--ro-space-12);
+    inset-block-start: 12px;
+    inset-inline-end: 20px;
+    max-width: 14rem;
   }
+}
+@media (min-width: 1024px) {
+  .panel.kb { padding: 24px; }
 }
 
 .kb { container-type: inline-size; }
@@ -40,13 +55,11 @@
 .kb-warning { padding: var(--ro-space-12); border-inline-start: var(--ro-space-4) solid var(--ro-color-warning); }
 .kb-code, .kb-sparse, .kb-tag { font: var(--ro-type-caption-size)/var(--ro-type-caption-line) var(--ro-font-mono); }
 .kb-filters { display: grid; gap: var(--ro-space-12); grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.kb-search { grid-column: 1 / -1; }
-@container (min-width: 630px) {
-  .kb-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (min-width: 600px) {
+  .kb-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@container (min-width: 770px) {
-  .kb-filters { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); }
-  .kb-search { grid-column: auto; }
+@container (min-width: 880px) {
+  .kb-filters { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.35fr) minmax(0, 1.25fr); }
 }
 @container (max-width: 269px) {
   .kb-filters { grid-template-columns: minmax(0, 1fr); }
@@ -152,7 +165,7 @@
 }
 .kb input { padding-inline: var(--ro-space-12); font: 500 var(--ro-type-body-size)/1.5 var(--ro-font-body); }
 @media (pointer: coarse) {
-  .kb summary, .kb-regime summary { min-height: var(--ro-target); padding-block: var(--ro-space-12); }
+  .kb summary, .kb-context-strip summary { min-height: var(--ro-target); padding-block: var(--ro-space-12); }
 }
 .kb-entry {
   display: grid;

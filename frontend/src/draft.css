@@ -3,6 +3,10 @@
   min-width: 0;
   gap: var(--ro-space-12);
 }
+@media (min-width: 1024px) {
+  .dw-board + .dw-modes { margin-top: 8px; }
+  .dw-work .dw-inspector { padding: 20px; }
+}
 .dw * {
   box-sizing: border-box;
 }

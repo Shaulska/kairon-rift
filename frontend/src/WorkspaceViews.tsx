@@ -275,38 +275,6 @@ export function WorkspaceViews({
     <>
       {(view === "draft" || (view === "review" && state.stage === "DRAFT")) && (
         <div hidden={view !== "draft"} className="kr-plan-col">
-          {carriedNotes.length > 0 && (
-            <section
-              className="kr-inline-banner kr-inline-banner--accent"
-              aria-label="Carried notes from previous map"
-              data-testid="carried-notes-banner"
-            >
-              <div className="kr-carried-content">
-                <strong>
-                  Carried notes from previous map ({carriedNotes.length})
-                </strong>
-                <div className="kr-carried-chips">
-                  {carriedNotes.map((note) => (
-                    <span key={note.note_id} className="kr-carried-chip">
-                      Map {note.map_no} · {note.text}
-                      {canEditTasks && state.plan && state.stage !== "REVIEW" && state.stage !== "COMPLETE" &&
-                        <button type="button" className="kr-create-task" disabled={disabled}
-                          onClick={() => { setTasksClosedFor(""); setTaskNoteId(note.note_id); setView("strategy"); }}>
-                          Create task
-                        </button>}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <Button
-                variant="secondary"
-                onClick={() => onOpenPeek("pool")}
-              >
-                Inspect all notes
-              </Button>
-            </section>
-          )}
-
           {state.assessment?.assessment_stale && (
             <div
               className="kr-inline-banner kr-inline-banner--warning"
@@ -326,23 +294,57 @@ export function WorkspaceViews({
             </Suspense>
           )}
 
-          <SeriesRosterPanel
-            key={
-              state.draft.draft_id +
-              ":" +
-              (state.roster?.lineups.at(-1)?.confirmed_at ?? "new")
-            }
-            state={state}
-            disabled={disabled}
-            canConfirm={canLockDraft}
-            save={(fields) =>
-              void command(
-                "Confirming team lineup",
-                `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/lineup`,
-                { game_no: state.series.game_no, ...fields },
-              )
-            }
-          />
+          <div className="kr-inline-banner kr-draft-context">
+            {carriedNotes.length > 0 && (
+              <section
+                className="kr-carried"
+                aria-label="Carried notes from previous map"
+                data-testid="carried-notes-banner"
+              >
+                <div className="kr-carried-content">
+                  <strong>
+                    Carried notes from previous map ({carriedNotes.length})
+                  </strong>
+                  <div className="kr-carried-chips">
+                    {carriedNotes.map((note) => (
+                      <span key={note.note_id} className="kr-carried-chip">
+                        Map {note.map_no} · {note.text}
+                        {canEditTasks && state.plan && state.stage !== "REVIEW" && state.stage !== "COMPLETE" &&
+                          <button type="button" className="kr-create-task" disabled={disabled}
+                            onClick={() => { setTasksClosedFor(""); setTaskNoteId(note.note_id); setView("strategy"); }}>
+                            Create task
+                          </button>}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={() => onOpenPeek("pool")}
+                >
+                  Inspect all notes
+                </Button>
+              </section>
+            )}
+
+            <SeriesRosterPanel
+              key={
+                state.draft.draft_id +
+                ":" +
+                (state.roster?.lineups.at(-1)?.confirmed_at ?? "new")
+              }
+              state={state}
+              disabled={disabled}
+              canConfirm={canLockDraft}
+              save={(fields) =>
+                void command(
+                  "Confirming team lineup",
+                  `/v1/workspaces/${encodeURIComponent(state.workspace_id)}/lineup`,
+                  { game_no: state.series.game_no, ...fields },
+                )
+              }
+            />
+          </div>
           <DraftWorkspace
             key={state.draft.draft_id}
             state={state}
