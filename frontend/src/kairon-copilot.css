@@ -100,8 +100,8 @@
   right: 20px;
   bottom: calc(88px + var(--kc-raise, 0px));
   z-index: 25;
-  width: min(430px, calc(min(100%, 100vw) - 32px));
-  max-height: min(640px, calc(min(100%, 100dvh) - 120px - var(--kc-raise, 0px)));
+  width: min(460px, calc(min(100%, 100vw) - 32px));
+  max-height: min(760px, calc(min(100%, 100dvh) - 120px - var(--kc-raise, 0px)));
   display: flex;
   flex-direction: column;
   overflow: auto;
@@ -211,14 +211,73 @@
 .kc-controls button { border-color: var(--border-glass); min-width: 40px; min-height: 40px; }
 .kc-controls .kc-clock { font: 500 14px var(--font-mono); color: var(--ro-selection-text); }
 
+.kc-workflows, .kc-brief-card, .kc-proposal-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.kc-turn + .kc-workflows { margin-top: 18px; }
+.kc-panel .kc-workflows button {
+  display: flex;
+  gap: 10px;
+  min-height: 40px;
+  justify-content: flex-start;
+  padding: 8px 12px;
+  color: var(--ro-selection-text);
+  background: var(--accent-cyan-soft);
+  border-color: var(--z2-liquid-rim);
+  font: 700 13px/1.4 var(--font-ui);
+  text-align: left;
+}
+.kc-panel .kc-workflows button:not(:disabled):hover { border-color: var(--ro-interactive); }
+.kc-brief-card, .kc-proposal-card {
+  background: var(--z1-glass-bg);
+  border: 1px solid color-mix(in srgb, var(--ro-interactive) 40%, var(--border-glass));
+  padding: 14px;
+  border-radius: var(--radius-panel);
+  font-size: 13px;
+  margin-top: 12px;
+}
+.kc-brief-card { gap: 12px; }
+.kc-brief-card h3, .kc-kind {
+  margin: 0;
+  font: 700 13px/1.5 var(--font-ui);
+  color: var(--ro-selection-text);
+}
+.kc-directive, .kc-kind {
+  padding: 6px 10px;
+  background: var(--accent-cyan-soft);
+  border-radius: var(--radius-control);
+}
+.kc-kind { font: 500 12px/1.35 var(--font-mono); }
+.kc-turn ul { margin: 3px 0 0; padding-left: 18px; }
+.kc-turn li + li { margin-top: 4px; }
+.kc-turn li::marker { color: var(--ro-interactive); }
+.kc-task, .kc-brief-card footer { border-top: 1px solid var(--border-glass); padding-top: 9px; }
+.kc-brief-card .kc-actions { flex-wrap: wrap; margin-top: 8px; gap: 6px; }
+.kc-turn button { min-height: 38px; font-weight: 650; }
+.kc-turn .kc-primary:disabled { color: var(--ink-secondary); }
+.kc-inline, .kc-lineup, .kc-lineup > span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kc-lineup > strong { min-width: 46px; }
+.kc-lineup > span { min-width: 0; }
+.kc-task .kc-inline { margin-bottom: 4px; color: var(--ro-selection-text); }
+.kc-task .kc-inline small { margin-left: auto; }
+
 @media (max-width: 600px) {
   .kc-orb { width: 48px; height: 48px; }
-  .kc-panel { right: 16px; bottom: calc(80px + var(--kc-raise, 0px)); max-height: min(640px, calc(min(100%, 100dvh) - 96px - var(--kc-raise, 0px))); }
+  .kc-panel { right: 16px; bottom: calc(80px + var(--kc-raise, 0px)); max-height: min(760px, calc(min(100%, 100dvh) - 96px - var(--kc-raise, 0px))); }
   .kc-panel > header, .kc-context, .kc-stream, .kc-settings, .kc-compose { padding: 12px; }
   .kc-panel .oracle-brand { margin-right: 2px; }
   .kc-panel .brand-mark { width: 24px; }
   .kc-panel :is(select, input, textarea) { font-size: 16px; }
   .kc-starters button { padding: 10px; }
+  .kc-brief-card, .kc-proposal-card { padding: 10px; }
+  .kc-turn button, .kc-panel .kc-workflows button { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .kc-orb, .kc-core, .kc-orb::before, .kc-orb::after, .kc-panel, .kc-orb:is(:hover, :focus-visible) {

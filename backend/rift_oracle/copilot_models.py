@@ -73,7 +73,97 @@ class CopilotMessage(Contract):
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
+CopilotViewTarget = Literal[
+    "meta", "matchups", "scouting", "signals", "clash", "forge", "playbook",
+    "draft", "strategy", "replay", "review", "research",
+]
+CopilotRole = Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+Bullet = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+PhasePoints = Annotated[list[Bullet], Field(min_length=1, max_length=3)]
+Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Rationale = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class CopilotForgeSlot(Contract):
+    role: CopilotRole
+    champion_id: Identifier
+    champion_name: Name
+
+
+class CopilotProposedRoleTask(Contract):
+    role: CopilotRole
+    phase: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=64, pattern=r"^[^\x00-\x1f\x7f]+$")]
+    trigger: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=180)]
+    fallback: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=180)]
+    audience: Literal["PLAYER_VISIBLE", "STAFF_ONLY"] = "PLAYER_VISIBLE"
+
+
+class TacticalBriefDraft(Contract):
+    title: str = Field(min_length=4, max_length=120)
+    coach_directive: str = Field(min_length=4, max_length=220)
+    draft_plan: list[Bullet] = Field(min_length=1, max_length=4)
+    early_game: PhasePoints
+    mid_game: PhasePoints
+    late_game: PhasePoints
+    vision_and_river: PhasePoints
+    macro_and_micro: PhasePoints
+    caveats: list[Annotated[str, Field(min_length=1, max_length=180)]] = Field(max_length=4)
+
+
+class CopilotNavigateAction(Contract):
+    kind: Literal["navigate_ui"]
+    view: CopilotViewTarget
+    label: Label
+    rationale: Rationale
+    patch_filter: Name | None = None
+    opponent_filter: Label | None = None
+
+
+class CopilotForgeLineupAction(Contract):
+    kind: Literal["propose_forge_lineup"]
+    label: Label
+    rationale: Rationale
+    ally_slots: list[CopilotForgeSlot] = Field(max_length=5)
+    enemy_slots: list[CopilotForgeSlot] = Field(max_length=5)
+
+
+class CopilotDraftStepAction(Contract):
+    kind: Literal["propose_draft_step"]
+    action_type: Literal["BAN", "PICK"]
+    team_id: Identifier
+    team_name: Name
+    champion_id: Identifier
+    champion_name: Name
+    rationale: Rationale
+
+
+class CopilotPlanDraftAction(Contract):
+    kind: Literal["propose_plan_draft"]
+    label: Label
+    series_intent: str = Field(min_length=1, max_length=280)
+    win_condition: str = Field(min_length=1, max_length=220)
+    map_objectives: list[Bullet] = Field(min_length=1, max_length=5)
+    fallback_plan: str = Field(min_length=1, max_length=220)
+    rationale: Rationale
+
+
+class CopilotRoleTasksAction(Contract):
+    kind: Literal["propose_role_tasks"]
+    label: Label
+    tasks: list[CopilotProposedRoleTask] = Field(min_length=1, max_length=5)
+    rationale: Rationale
+
+
+CopilotActionProposal = Annotated[
+    CopilotNavigateAction | CopilotForgeLineupAction | CopilotDraftStepAction |
+    CopilotPlanDraftAction | CopilotRoleTasksAction,
+    Field(discriminator="kind"),
+]
+
+
 class CopilotChatRequest(Contract):
+    requested_intent: Literal["auto", "tactical_brief", "draft_plan", "role_tasks", "navigate"] = "auto"
     messages: list[CopilotMessage] = Field(min_length=1, max_length=12)
     workspace_id: Identifier | None = None
     context_id: Identifier | None = None
@@ -98,3 +188,5 @@ class CopilotChatResponse(Contract):
     context_id: Identifier | None
     demo_remaining_today: NonNegativeInt
     fallback_reason: str | None
+    proposed_actions: list[CopilotActionProposal] = Field(default_factory=list, max_length=4)
+    tactical_brief: TacticalBriefDraft | None = None

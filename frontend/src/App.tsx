@@ -17,6 +17,8 @@ import {
   type CreateSeriesBody,
   type DemoUnlockPayload,
 } from "./api";
+import { useCatalogLookup } from "./Champion";
+import type { CopilotHostActions } from "./KaironCopilotOrb";
 import { emitBriefEvent } from "./briefSync";
 import { Icon } from "./Icons";
 import { LegalNotice, toggleTheme } from "./Design";
@@ -130,6 +132,11 @@ function AppShell() {
     rosterPopoverOpen,
     navigateView,
     navigateContour,
+    setPatchFilter,
+    setOpponentFilter,
+    patchFilter,
+    opponentFilter,
+    handoffToDraftForge,
     setDensity,
     toggleRail,
     openPeek,
@@ -151,6 +158,7 @@ function AppShell() {
   const [demoGateError, setDemoGateError] = useState<string | null>(null);
   const [state, setState] = useState<WorkspaceSnapshot | null>(null);
   // Staff drafts live in memory for one map only. Do not write them to browser storage.
+  const [intentLoad, setIntentLoad] = useState(0);
   const [intentDraft, setIntentDraft] = useState<Record<string,string>>({});
   useEffect(() => { setIntentDraft({}); }, [authEpoch, state?.draft.draft_id, state?.assessment?.game_no]);
   useEffect(() => {
@@ -937,6 +945,80 @@ function AppShell() {
     [command],
   );
 
+  const staffCopilot = !gateBlocked && auth && (auth.auth_mode === "LOCAL_LOOPBACK" ||
+    (auth.authenticated && allowed.has("workspace.read")));
+  const { catalog } = useCatalogLookup(Boolean(staffCopilot));
+  // The shell writes both filter values to the URL from the current render.
+  const filteredTarget = useRef<View | null>(null);
+  useEffect(() => {
+    if (filteredTarget.current) {
+      navigateView(filteredTarget.current, { syncSeriesUrl: true });
+      filteredTarget.current = null;
+    }
+  }, [navigateView]);
+
+  useEffect(() => {
+    // In an existing comparison the editable intent is inside a closed disclosure.
+    if (!intentLoad) return;
+    const editor = document.querySelector<HTMLInputElement>('.kr-comparison input[name="objective"]');
+    const details = editor?.closest("details");
+    if (details) {
+      details.open = true;
+      details.scrollIntoView({ block: "nearest" });
+    }
+  }, [intentLoad]);
+
+  const copilotHost: CopilotHostActions = {
+    catalog,
+    blockedReason: stale ? "Refresh the series first" : archived ? "Restore the series first" :
+      actionBusy ? "Wait for the current operation" : "",
+    canMutateDraft: !stale && !archived && allowed.has("draft.lock") && allowed.has("draft.action"),
+    canMutatePlan: !stale && !archived && allowed.has("plan.activate"),
+    navigateView(target, filters) {
+      if (filters?.patch) setPatchFilter(filters.patch);
+      if (filters?.opponent) setOpponentFilter(filters.opponent);
+      if ((filters?.patch && filters.patch !== patchFilter) ||
+          (filters?.opponent && filters.opponent !== opponentFilter)) filteredTarget.current = target;
+      else navigateView(target, { syncSeriesUrl: true });
+    },
+    handoffToDraftForge(allySlots, enemySlots, label) {
+      handoffToDraftForge({ allySlots, enemySlots, sourceLabel: "Copilot · " + label });
+    },
+    async applyDraftAction(action) {
+      const current = stateRef.current;
+      const next = current?.draft.next_action;
+      if (!current || !next || !copilotHost.canMutateDraft || current.context_ref.immutable_context_id !==
+          state?.context_ref.immutable_context_id || next.kind !== action.action_type ||
+          next.acting_team_id !== action.team_id) return false;
+      return Boolean(await command("Applying copilot draft suggestion",
+        `/v1/drafts/${encodeURIComponent(current.draft.draft_id)}/actions`, {
+          expected_draft_version: current.draft.draft_version,
+          action: { ...next, champion_id: action.champion_id },
+        }, "draft"));
+    },
+    loadPlanDraft(draft) {
+      if (!copilotHost.canMutatePlan || !state || state.stage !== "DRAFT" || state.draft.actions.length) return;
+      const priority = draft.mapObjectives.join(" · ");
+      setIntentDraft(previous => ({
+        ...previous, objective: draft.seriesIntent, win_condition: draft.winCondition,
+        priority: priority.length > 400 ? priority.slice(0, 399) + "…" : priority, fallback: draft.fallbackPlan,
+      }));
+      setIntentLoad(n => n + 1);
+      navigateView("strategy", { syncSeriesUrl: true });
+    },
+    async saveRoleTask(task) {
+      // Each save advances the context. Never continue onto a different map or plan.
+      const current = stateRef.current;
+      if (!copilotHost.canMutatePlan || !allowed.has("workspace.role_task") || !state ||
+          current?.workspace_id !== state.workspace_id || current.context.map_id !== state.context.map_id ||
+          current.plan?.lifecycle !== "ACTIVE" || current.plan.plan_id !== state.plan?.plan_id ||
+          current.plan.plan_version !== state.plan.plan_version) return false;
+      return handleSaveRoleTask(task);
+    },
+    openDualBrief: !stale && (state?.active_brief || state?.plan?.lifecycle === "ACTIVE")
+      ? () => setExportMode("dual") : undefined,
+  };
+
   const handleRecordResult = useCallback(
     async (winnerTeamId: string) => {
       const current = stateRef.current;
@@ -1678,7 +1760,7 @@ function AppShell() {
                 <div className="workspace-primary">
                   <ErrorBoundary key={`ws:${sessionKey}:${state.workspace_id}`} resetKey={view} label={pageHeadingText}>
                     <WorkspaceViews
-                      intentDraft={intentDraft} setIntentDraft={setIntentDraft}
+                      intentLoad={intentLoad} intentDraft={intentDraft} setIntentDraft={setIntentDraft}
                       onProposal={handleProposal}
                       state={state}
                       view={view}
@@ -1741,10 +1823,9 @@ function AppShell() {
           )}
         </main>
         <LegalNotice links={guest} />
-        {!gateBlocked && auth && (auth.auth_mode === "LOCAL_LOOPBACK" ||
-          (auth.authenticated && allowed.has("workspace.read"))) && (
+        {staffCopilot && auth && (
           <Suspense fallback={null}>
-            <KaironCopilotOrb key={sessionKey} auth={auth} view={view}
+            <KaironCopilotOrb key={`${sessionKey}:${authEpoch}`} host={copilotHost} auth={auth} view={view}
               state={choosingScenario ? null : state} onError={report} />
           </Suspense>
         )}

@@ -191,3 +191,27 @@ class Provider:
         payload.extend(audio)
         payload.extend(f"\r\n--{boundary}--\r\n".encode())
         return self._request("/audio/transcriptions", bytes(payload), deadline, "multipart/form-data; boundary=" + boundary)
+
+
+def chat_envelope(text: str) -> tuple[str, list, object]:
+    """Decode a single response. Never show broken structured output as prose."""
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.I | re.S)
+    content = fenced[1].strip() if fenced else text
+    if not content.startswith(("{", "[", "```")):
+        return content, [], None
+
+    def unique_fields(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError
+        return result
+
+    try:
+        envelope = json.loads(content, object_pairs_hook=unique_fields)
+        if not isinstance(envelope, dict) or not isinstance(envelope.get("reply"), str):
+            raise ValueError
+        json.dumps(envelope, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        actions = envelope.get("proposed_actions")
+        return envelope["reply"].strip(), actions if isinstance(actions, list) else [], envelope.get("tactical_brief")
+    except (ValueError, RecursionError):
+        return "", [], None

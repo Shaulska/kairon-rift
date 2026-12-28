@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-28
-**Log version:** 1.47 (WF-172B, Copilot providers and voice routing)
+**Log version:** 1.48 (WF-173, Copilot actions and tactical briefs)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2174,6 +2174,15 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **UI** — The initial WF-163 check found a clipped first Forge card at 1222 × 666. Reducing the short desktop footer reservation and orb inset together restored full visibility across the 80-layout suite. One repeated WF-159 run hit a loopback navigation error. The unchanged browser, coach, WF-159, WF-163, PR3 Match Series and HTTPS Riot checks passed. The repository provides the PR3 script under its Match Series name and the contracts package in `contracts/`. Provider selection, voice separation, tab migration, limit recovery, typing without speech, reduced motion, keyboard access, forced colors and zoom were exercised in Chromium. Six targeted layouts showed zero horizontal overflow and minimum sampled text contrast above 5.62 to 1.
 - **Review** — The gallery, handoff, candidate hashes and private receipts are in `.test-artifacts/wf172b/`. No live provider calls, microphone hardware, production deployment, independent audit or screen reader study. Advisory detector NOT_RUN. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`. Owner and architect review of the combined uncommitted candidate comes next.
 
+### WF-173 — Copilot actions and tactical briefs · 2026-12-28
+
+- **Scope** — OpenAI Codex created `feat/wf173-copilot-ui-actions-and-tactical-brief` at clean tracked main `426d580063d5149c6640d3a3eecc261d74cdb78f`. The owner authorized local implementation, five verification gates and a private review checkpoint. The pre-existing untracked skills directory was excluded. Caveman and the Existing Screen Audit were used. No new dependency, protected-path edit, commit, push, merge or deployment.
+- **Decision and evidence** — A coach between maps can compare a legal option with a substitute, assess whether the lanes can move before an objective and choose a cross-map fallback. Public samples remain descriptive (PA24). The [brief and action cards](frontend/src/CopilotActionCards.tsx) load an unsaved plan before the first turn (PA25). A changed context disables obsolete commands (PA26). Carried notes stay separate from current priorities and player-visible tasks (PA27). Draft lock, activation, issuance and execution remain separate coach decisions.
+- **Implementation** — The [read-only service](backend/rift_oracle/copilot_service.py) validates one provider envelope or synthesizes locally with the same output checks. The [staff API](docs/FIRST_SLICE_API.md#copilot-proposals-and-tactical-briefs) documents provenance, availability, fallback and role boundaries. Regenerated the HTTP schema and TypeScript. Existing versioned commands handle individual draft and role-task saves. The drawer survives view and revision changes. The client exports staff drafts as Markdown, PNG, JPEG or Word HTML.
+- **Checks** — 109 targeted Python tests passed, including [18 WF-173 tests](tests/backend/test_wf173_copilot_actions_and_brief.py) with provider doubles, fictional data and temporary PostgreSQL. One existing Starlette TestClient deprecation warning. All 186 anonymous staff probes returned 401 across the two Free Tier configurations. Both contract checks, typecheck, production build, CSS audit, whitespace and clean-copy documentation passed. All six required browser suites passed. WF-159 encountered a loopback navigation error at sign-in before passing unchanged in a fresh isolated run.
+- **Visual and functional verification** — Chromium exercised Dark and Stone Paper at 1440, 1280 and 360 px. Maximum horizontal overflow was 0 px. Minimum sampled drawer contrast exceeded 5.62 to 1. Both themes passed keyboard, forced colors, reduced motion, CSS zoom, dual-side Forge import, plan prefill without activation, confirmed ban and pick, five task saves and download signature checks. A simulated conflict on the third save stopped the batch at two. A hosted Analyst could navigate, copy and export with all four mutation controls disabled. Review caught a raw cooldown label, a sample unrelated to the named matchup and a numeric check masking the empty-editor starter. These were corrected.
+- **Limits and next step** — The gallery, manifests and itemized private receipts are in `.test-artifacts/wf173/`. Owner and architect visual review precedes publication. No live providers, microphone hardware, screen reader, independent audit or tournament validation. Advisory detector NOT_RUN. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Coach benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2374,6 +2383,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.45 | 2026-12-28 | WF-171. Cached champion kits, mechanical build comparisons, tactical clocks and two coach disclosures. |
 | 1.46 | 2026-12-28 | WF-172. Staff Copilot, bounded provider access, atomic demo quota and editable voice input. |
 | 1.47 | 2026-12-28 | WF-172B. Three approved providers, metadata checks, voice routing and demo recovery. |
+| 1.48 | 2026-12-28 | WF-173. Staff action proposals, tactical brief synthesis and local exports. |
 
 ## 10. Provenance of the forwarded review summary
 

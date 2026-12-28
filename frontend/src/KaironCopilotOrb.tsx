@@ -1,13 +1,29 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { AuthStatusResponse, CopilotStatusResponse } from "../../contracts/generated/http";
+import type { AuthStatusResponse, CatalogView, CopilotDraftStepAction, CopilotProposedRoleTask, CopilotStatusResponse } from "../../contracts/generated/http";
 import { ApiError, copilotApi } from "./api";
 import { BRAND_PATH } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
-import type { View } from "./WorkspaceShellContext";
+import type { ForgeHandoffSlot, View } from "./WorkspaceShellContext";
 import { KaironCopilotDrawer } from "./KaironCopilotDrawer";
 import "./kairon-copilot.css";
 
+export interface CopilotHostActions {
+  canMutateDraft: boolean;
+  canMutatePlan: boolean;
+  blockedReason: string;
+  catalog: CatalogView | null;
+  navigateView: (view: View, filters?: { patch?: string; opponent?: string }) => void;
+  handoffToDraftForge: (ally: ForgeHandoffSlot[], enemy: ForgeHandoffSlot[], label: string) => void;
+  applyDraftAction: (action: CopilotDraftStepAction) => Promise<boolean>;
+  loadPlanDraft: (draft: {
+    seriesIntent: string; winCondition: string; mapObjectives: string[]; fallbackPlan: string;
+  }) => void;
+  saveRoleTask: (task: Required<CopilotProposedRoleTask>) => Promise<boolean>;
+  openDualBrief?: () => void;
+}
+
 export type CopilotProps = {
+  host: CopilotHostActions;
   auth: AuthStatusResponse;
   state: WorkspaceSnapshot | null;
   view: View;
@@ -120,7 +136,7 @@ export default function KaironCopilotOrb(props: CopilotProps) {
         <span className="kc-mode-dot" aria-hidden="true" />
         <span className="kc-tip" role="tooltip">Ask Kairon · Voice &amp; Plan Copilot</span>
       </button>
-      <KaironCopilotDrawer {...props} key={state?.context_ref.immutable_context_id ?? "reference"}
+      <KaironCopilotDrawer {...props} key={state?.workspace_id ?? "reference"}
         open={open} close={close} status={status} setStatus={setStatus}
         setActivity={setActivity} setConnected={setConnected} />
     </>

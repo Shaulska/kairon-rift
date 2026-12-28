@@ -2849,6 +2849,7 @@ export type Role25 = 'user' | 'assistant';
 export type Mode8 = 'auto' | 'byok' | 'demo' | 'deterministic';
 export type Model = string | null;
 export type Provider = ('openai' | 'anthropic' | 'gemini') | null;
+export type RequestedIntent = 'auto' | 'tactical_brief' | 'draft_plan' | 'role_tasks' | 'navigate';
 export type WorkspaceId28 = string | null;
 export type Citations1 = string[];
 export type ContextId1 = string | null;
@@ -2856,8 +2857,223 @@ export type DemoRemainingToday = number;
 export type FallbackReason = string | null;
 export type GroundingStatus = 'VERIFIED' | 'FALLBACK_DETERMINISTIC';
 export type ModeUsed = 'byok' | 'demo' | 'deterministic';
+/**
+ * @maxItems 4
+ */
+export type ProposedActions =
+  | []
+  | [
+      | CopilotNavigateAction
+      | CopilotForgeLineupAction
+      | CopilotDraftStepAction
+      | CopilotPlanDraftAction
+      | CopilotRoleTasksAction
+    ]
+  | [
+      (
+        | CopilotNavigateAction
+        | CopilotForgeLineupAction
+        | CopilotDraftStepAction
+        | CopilotPlanDraftAction
+        | CopilotRoleTasksAction
+      ),
+      (
+        | CopilotNavigateAction
+        | CopilotForgeLineupAction
+        | CopilotDraftStepAction
+        | CopilotPlanDraftAction
+        | CopilotRoleTasksAction
+      )
+    ]
+  | [
+      (
+        | CopilotNavigateAction
+        | CopilotForgeLineupAction
+        | CopilotDraftStepAction
+        | CopilotPlanDraftAction
+        | CopilotRoleTasksAction
+      ),
+      (
+        | CopilotNavigateAction
+        | CopilotForgeLineupAction
+        | CopilotDraftStepAction
+        | CopilotPlanDraftAction
+        | CopilotRoleTasksAction
+      ),
+      (
+        | CopilotNavigateAction
+        | CopilotForgeLineupAction
+        | CopilotDraftStepAction
+        | CopilotPlanDraftAction
+        | CopilotRoleTasksAction
+      )
+    ]
+  | [
+      (
+        | CopilotNavigateAction
+        | CopilotForgeLineupAction
+        | CopilotDraftStepAction
+        | CopilotPlanDraftAction
+        | CopilotRoleTasksAction
+      ),
+      (
+        | CopilotNavigateAction
+        | CopilotForgeLineupAction
+        | CopilotDraftStepAction
+        | CopilotPlanDraftAction
+        | CopilotRoleTasksAction
+      ),
+      (
+        | CopilotNavigateAction
+        | CopilotForgeLineupAction
+        | CopilotDraftStepAction
+        | CopilotPlanDraftAction
+        | CopilotRoleTasksAction
+      ),
+      (
+        | CopilotNavigateAction
+        | CopilotForgeLineupAction
+        | CopilotDraftStepAction
+        | CopilotPlanDraftAction
+        | CopilotRoleTasksAction
+      )
+    ];
+export type Kind12 = 'navigate_ui';
+export type Label12 = string;
+export type OpponentFilter = string | null;
+export type PatchFilter1 = string | null;
+export type Rationale1 = string;
+export type View =
+  | 'meta'
+  | 'matchups'
+  | 'scouting'
+  | 'signals'
+  | 'clash'
+  | 'forge'
+  | 'playbook'
+  | 'draft'
+  | 'strategy'
+  | 'replay'
+  | 'review'
+  | 'research';
+/**
+ * @maxItems 5
+ */
+export type AllySlots5 =
+  | []
+  | [CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
+export type ChampionId33 = string;
+export type ChampionName4 = string;
+export type Role26 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+/**
+ * @maxItems 5
+ */
+export type EnemySlots =
+  | []
+  | [CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
+export type Kind13 = 'propose_forge_lineup';
+export type Label13 = string;
+export type Rationale2 = string;
+export type ActionType = 'BAN' | 'PICK';
+export type ChampionId34 = string;
+export type ChampionName5 = string;
+export type Kind14 = 'propose_draft_step';
+export type Rationale3 = string;
+export type TeamId15 = string;
+export type TeamName5 = string;
+export type FallbackPlan4 = string;
+export type Kind15 = 'propose_plan_draft';
+export type Label14 = string;
+/**
+ * @minItems 1
+ * @maxItems 5
+ */
+export type MapObjectives2 =
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string];
+export type Rationale4 = string;
+export type SeriesIntent2 = string;
+export type WinCondition5 = string;
+export type Kind16 = 'propose_role_tasks';
+export type Label15 = string;
+export type Rationale5 = string;
+/**
+ * @minItems 1
+ * @maxItems 5
+ */
+export type Tasks =
+  | [CopilotProposedRoleTask]
+  | [CopilotProposedRoleTask, CopilotProposedRoleTask]
+  | [CopilotProposedRoleTask, CopilotProposedRoleTask, CopilotProposedRoleTask]
+  | [
+      CopilotProposedRoleTask,
+      CopilotProposedRoleTask,
+      CopilotProposedRoleTask,
+      CopilotProposedRoleTask
+    ]
+  | [
+      CopilotProposedRoleTask,
+      CopilotProposedRoleTask,
+      CopilotProposedRoleTask,
+      CopilotProposedRoleTask,
+      CopilotProposedRoleTask
+    ];
+export type Audience3 = 'PLAYER_VISIBLE' | 'STAFF_ONLY';
+export type Fallback7 = string;
+export type Phase5 = string;
+export type Role27 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Trigger2 = string;
 export type Provider1 = ('openai' | 'anthropic' | 'gemini') | null;
 export type Reply = string;
+/**
+ * @maxItems 4
+ */
+export type Caveats =
+  [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
+export type CoachDirective = string;
+/**
+ * @minItems 1
+ * @maxItems 4
+ */
+export type DraftPlan =
+  [string] | [string, string] | [string, string, string] | [string, string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type EarlyGame = [string] | [string, string] | [string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type LateGame = [string] | [string, string] | [string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type MacroAndMicro = [string] | [string, string] | [string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type MidGame = [string] | [string, string] | [string, string, string];
+export type Title7 = string;
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type VisionAndRiver = [string] | [string, string] | [string, string, string];
 export type DemoDailyLimit = number;
 export type DemoEnabled = boolean;
 export type DemoModel = string | null;
@@ -5704,6 +5920,7 @@ export interface CopilotChatRequest {
   mode?: Mode8;
   model?: Model;
   provider?: Provider;
+  requested_intent?: RequestedIntent;
   workspace_id?: WorkspaceId28;
 }
 export interface CopilotMessage {
@@ -5717,8 +5934,72 @@ export interface CopilotChatResponse {
   fallback_reason: FallbackReason;
   grounding_status: GroundingStatus;
   mode_used: ModeUsed;
+  proposed_actions?: ProposedActions;
   provider: Provider1;
   reply: Reply;
+  tactical_brief?: TacticalBriefDraft | null;
+}
+export interface CopilotNavigateAction {
+  kind: Kind12;
+  label: Label12;
+  opponent_filter?: OpponentFilter;
+  patch_filter?: PatchFilter1;
+  rationale: Rationale1;
+  view: View;
+}
+export interface CopilotForgeLineupAction {
+  ally_slots: AllySlots5;
+  enemy_slots: EnemySlots;
+  kind: Kind13;
+  label: Label13;
+  rationale: Rationale2;
+}
+export interface CopilotForgeSlot {
+  champion_id: ChampionId33;
+  champion_name: ChampionName4;
+  role: Role26;
+}
+export interface CopilotDraftStepAction {
+  action_type: ActionType;
+  champion_id: ChampionId34;
+  champion_name: ChampionName5;
+  kind: Kind14;
+  rationale: Rationale3;
+  team_id: TeamId15;
+  team_name: TeamName5;
+}
+export interface CopilotPlanDraftAction {
+  fallback_plan: FallbackPlan4;
+  kind: Kind15;
+  label: Label14;
+  map_objectives: MapObjectives2;
+  rationale: Rationale4;
+  series_intent: SeriesIntent2;
+  win_condition: WinCondition5;
+}
+export interface CopilotRoleTasksAction {
+  kind: Kind16;
+  label: Label15;
+  rationale: Rationale5;
+  tasks: Tasks;
+}
+export interface CopilotProposedRoleTask {
+  audience?: Audience3;
+  fallback: Fallback7;
+  phase: Phase5;
+  role: Role27;
+  trigger: Trigger2;
+}
+export interface TacticalBriefDraft {
+  caveats: Caveats;
+  coach_directive: CoachDirective;
+  draft_plan: DraftPlan;
+  early_game: EarlyGame;
+  late_game: LateGame;
+  macro_and_micro: MacroAndMicro;
+  mid_game: MidGame;
+  title: Title7;
+  vision_and_river: VisionAndRiver;
 }
 export interface CopilotStatusResponse {
   demo_daily_limit: DemoDailyLimit;

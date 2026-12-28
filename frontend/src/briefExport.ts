@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { CatalogView, DualBriefExportResponse, WorkspaceExportResponse } from "../../contracts/generated/http";
+import type { CatalogView, DualBriefExportResponse, TacticalBriefDraft, WorkspaceExportResponse } from "../../contracts/generated/http";
 import { championMonogram, localPortraitPath } from "./Champion";
 import { BRAND_PATH, riotNotice } from "./Design";
 
@@ -290,7 +290,10 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>) {
 
 export async function createBriefFile(brief: ApprovedBrief, format: DownloadFormat,
   catalog: CatalogView | null, signal: AbortSignal): Promise<Blob> {
-  const parsed = parseBrief(brief);
+  return renderFile(parseBrief(brief), format, catalog, signal);
+}
+
+async function renderFile(parsed: Brief, format: DownloadFormat, catalog: CatalogView | null, signal: AbortSignal) {
   if (format === "DOC") return wordDocument(parsed);
   const art = await portraits(parsed, catalog, signal);
   try {
@@ -305,4 +308,49 @@ export async function createBriefFile(brief: ApprovedBrief, format: DownloadForm
   } finally {
     art.forEach(image => image.close());
   }
+}
+
+export function tacticalSections(brief: TacticalBriefDraft) {
+  return [
+    ["Draft Plan", brief.draft_plan],
+    ["Early", brief.early_game],
+    ["Mid", brief.mid_game],
+    ["Late", brief.late_game],
+    ["Vision & River", brief.vision_and_river],
+    ["Macro & Micro", brief.macro_and_micro],
+  ] as const;
+}
+
+function staffDraft(brief: TacticalBriefDraft, citations: string[]): Brief {
+  const rows = (items: string[]) => items.map(value => ({ label: "", value }));
+  return {
+    title: brief.title, audience: "STAFF DRAFT · FOR REVIEW",
+    meta: rows([brief.coach_directive]),
+    sections: [
+      ...tacticalSections(brief).map(([heading, items]) => ({ heading, rows: rows(items) })),
+      { heading: "Limits and sources", rows: rows([...brief.caveats, ...citations]) },
+    ],
+    footer: "Copilot proposal · Coach review required", hash: "",
+  };
+}
+
+export function tacticalMarkdown(brief: TacticalBriefDraft, citations: string[]) {
+  const draft = staffDraft(brief, citations);
+  const literal = (value: string) => value.replace(/\s+/g, " ").replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;").replaceAll(">", "&gt;").replace(/[\\`*_[\]~|]/g, "\\$&");
+  return [
+    "# " + literal(draft.title), draft.audience, literal(brief.coach_directive),
+    ...draft.sections.map(s => "## " + s.heading + "\n" + s.rows.map(r => "- " + literal(r.value)).join("\n")),
+    draft.footer,
+  ].join("\n\n");
+}
+
+export async function exportCopilotTacticalBrief(brief: TacticalBriefDraft, citations: string[],
+  format: DownloadFormat, theme: "dark" | "light", catalog: CatalogView | null) {
+  const blob = await renderFile(staffDraft(brief, citations), format, catalog, new AbortController().signal);
+  const link = document.createElement("a");
+  link.download = `kairon-staff-draft-${theme}.${format.toLowerCase()}`;
+  link.href = URL.createObjectURL(blob);
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

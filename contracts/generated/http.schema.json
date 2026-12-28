@@ -3276,6 +3276,18 @@
           "default": null,
           "title": "Provider"
         },
+        "requested_intent": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "tactical_brief",
+            "draft_plan",
+            "role_tasks",
+            "navigate"
+          ],
+          "title": "Requested Intent",
+          "type": "string"
+        },
         "workspace_id": {
           "anyOf": [
             {
@@ -3355,6 +3367,40 @@
           "title": "Mode Used",
           "type": "string"
         },
+        "proposed_actions": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "navigate_ui": "#/$defs/CopilotNavigateAction",
+                "propose_draft_step": "#/$defs/CopilotDraftStepAction",
+                "propose_forge_lineup": "#/$defs/CopilotForgeLineupAction",
+                "propose_plan_draft": "#/$defs/CopilotPlanDraftAction",
+                "propose_role_tasks": "#/$defs/CopilotRoleTasksAction"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/CopilotNavigateAction"
+              },
+              {
+                "$ref": "#/$defs/CopilotForgeLineupAction"
+              },
+              {
+                "$ref": "#/$defs/CopilotDraftStepAction"
+              },
+              {
+                "$ref": "#/$defs/CopilotPlanDraftAction"
+              },
+              {
+                "$ref": "#/$defs/CopilotRoleTasksAction"
+              }
+            ]
+          },
+          "maxItems": 4,
+          "title": "Proposed Actions",
+          "type": "array"
+        },
         "provider": {
           "anyOf": [
             {
@@ -3374,6 +3420,17 @@
         "reply": {
           "title": "Reply",
           "type": "string"
+        },
+        "tactical_brief": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TacticalBriefDraft"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3387,6 +3444,150 @@
         "fallback_reason"
       ],
       "title": "CopilotChatResponse",
+      "type": "object"
+    },
+    "CopilotDraftStepAction": {
+      "additionalProperties": false,
+      "properties": {
+        "action_type": {
+          "enum": [
+            "BAN",
+            "PICK"
+          ],
+          "title": "Action Type",
+          "type": "string"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "champion_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "kind": {
+          "const": "propose_draft_step",
+          "title": "Kind",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Team Id",
+          "type": "string"
+        },
+        "team_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Team Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "action_type",
+        "team_id",
+        "team_name",
+        "champion_id",
+        "champion_name",
+        "rationale"
+      ],
+      "title": "CopilotDraftStepAction",
+      "type": "object"
+    },
+    "CopilotForgeLineupAction": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_slots": {
+          "items": {
+            "$ref": "#/$defs/CopilotForgeSlot"
+          },
+          "maxItems": 5,
+          "title": "Ally Slots",
+          "type": "array"
+        },
+        "enemy_slots": {
+          "items": {
+            "$ref": "#/$defs/CopilotForgeSlot"
+          },
+          "maxItems": 5,
+          "title": "Enemy Slots",
+          "type": "array"
+        },
+        "kind": {
+          "const": "propose_forge_lineup",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "rationale",
+        "ally_slots",
+        "enemy_slots"
+      ],
+      "title": "CopilotForgeLineupAction",
+      "type": "object"
+    },
+    "CopilotForgeSlot": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "champion_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "champion_id",
+        "champion_name"
+      ],
+      "title": "CopilotForgeSlot",
       "type": "object"
     },
     "CopilotMessage": {
@@ -3412,6 +3613,196 @@
         "content"
       ],
       "title": "CopilotMessage",
+      "type": "object"
+    },
+    "CopilotNavigateAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "navigate_ui",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "opponent_filter": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opponent Filter"
+        },
+        "patch_filter": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Patch Filter"
+        },
+        "rationale": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "view": {
+          "enum": [
+            "meta",
+            "matchups",
+            "scouting",
+            "signals",
+            "clash",
+            "forge",
+            "playbook",
+            "draft",
+            "strategy",
+            "replay",
+            "review",
+            "research"
+          ],
+          "title": "View",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "view",
+        "label",
+        "rationale"
+      ],
+      "title": "CopilotNavigateAction",
+      "type": "object"
+    },
+    "CopilotPlanDraftAction": {
+      "additionalProperties": false,
+      "properties": {
+        "fallback_plan": {
+          "maxLength": 220,
+          "minLength": 1,
+          "title": "Fallback Plan",
+          "type": "string"
+        },
+        "kind": {
+          "const": "propose_plan_draft",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "map_objectives": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Map Objectives",
+          "type": "array"
+        },
+        "rationale": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "series_intent": {
+          "maxLength": 280,
+          "minLength": 1,
+          "title": "Series Intent",
+          "type": "string"
+        },
+        "win_condition": {
+          "maxLength": 220,
+          "minLength": 1,
+          "title": "Win Condition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "series_intent",
+        "win_condition",
+        "map_objectives",
+        "fallback_plan",
+        "rationale"
+      ],
+      "title": "CopilotPlanDraftAction",
+      "type": "object"
+    },
+    "CopilotProposedRoleTask": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "default": "PLAYER_VISIBLE",
+          "enum": [
+            "PLAYER_VISIBLE",
+            "STAFF_ONLY"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "fallback": {
+          "maxLength": 180,
+          "minLength": 4,
+          "title": "Fallback",
+          "type": "string"
+        },
+        "phase": {
+          "maxLength": 64,
+          "minLength": 2,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Phase",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "trigger": {
+          "maxLength": 180,
+          "minLength": 4,
+          "title": "Trigger",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "phase",
+        "trigger",
+        "fallback"
+      ],
+      "title": "CopilotProposedRoleTask",
       "type": "object"
     },
     "CopilotProvider": {
@@ -3455,6 +3846,45 @@
         "supports_stt"
       ],
       "title": "CopilotProvider",
+      "type": "object"
+    },
+    "CopilotRoleTasksAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "propose_role_tasks",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "tasks": {
+          "items": {
+            "$ref": "#/$defs/CopilotProposedRoleTask"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Tasks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "tasks",
+        "rationale"
+      ],
+      "title": "CopilotRoleTasksAction",
       "type": "object"
     },
     "CopilotStatusResponse": {
@@ -19690,6 +20120,112 @@
         "missing_reasons"
       ],
       "title": "Support",
+      "type": "object"
+    },
+    "TacticalBriefDraft": {
+      "additionalProperties": false,
+      "properties": {
+        "caveats": {
+          "items": {
+            "maxLength": 180,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Caveats",
+          "type": "array"
+        },
+        "coach_directive": {
+          "maxLength": 220,
+          "minLength": 4,
+          "title": "Coach Directive",
+          "type": "string"
+        },
+        "draft_plan": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Draft Plan",
+          "type": "array"
+        },
+        "early_game": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Early Game",
+          "type": "array"
+        },
+        "late_game": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Late Game",
+          "type": "array"
+        },
+        "macro_and_micro": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Macro And Micro",
+          "type": "array"
+        },
+        "mid_game": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Mid Game",
+          "type": "array"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 4,
+          "title": "Title",
+          "type": "string"
+        },
+        "vision_and_river": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Vision And River",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "coach_directive",
+        "draft_plan",
+        "early_game",
+        "mid_game",
+        "late_game",
+        "vision_and_river",
+        "macro_and_micro",
+        "caveats"
+      ],
+      "title": "TacticalBriefDraft",
       "type": "object"
     },
     "TacticalPhaseAnchor": {

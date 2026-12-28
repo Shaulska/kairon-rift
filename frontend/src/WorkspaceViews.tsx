@@ -64,7 +64,7 @@ const LAZY_FALLBACK = (
 );
 
 export function WorkspaceViews({
-  intentDraft, setIntentDraft,
+  intentLoad, intentDraft, setIntentDraft,
   state,
   view,
   onProposal,
@@ -86,6 +86,7 @@ export function WorkspaceViews({
   report,
   choose,
 }: {
+  intentLoad: number;
   intentDraft: Record<string,string>;
   setIntentDraft: (fields: Record<string,string>) => void;
   state: WorkspaceSnapshot;
@@ -232,7 +233,7 @@ export function WorkspaceViews({
   const assessmentPanel = (
     <PlanAssessment
       intentDraft={intentDraft} setIntentDraft={setIntentDraft}
-      key={state.draft.draft_id}
+      key={`${state.draft.draft_id}:${intentLoad}`}
       state={state}
       disabled={disabled}
       canAssess={canAssess}

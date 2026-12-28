@@ -3,6 +3,7 @@ import type {
   CopilotChatRequest, CopilotChatResponse, CopilotProvider, CopilotStatusResponse, MimeType,
 } from "../../contracts/generated/http";
 import { ApiError, copilotApi, copilotStorage, requireCurrentContext } from "./api";
+import { CopilotActionCards } from "./CopilotActionCards";
 import { Brand } from "./Design";
 import { Icon } from "./Icons";
 import { KaironIcon } from "./components/icons";
@@ -27,7 +28,12 @@ type Props = CopilotProps & {
   setActivity: (state: string) => void;
   setConnected: (ready: boolean) => void;
 };
-type Turn = { question: string; answer: CopilotChatResponse };
+const workflows = [
+  ["Build 5-min Tactical Brief", "tactical_brief", "plan-edit"],
+  ["Draft Options & Next Step", "draft_plan", "draft-pick"],
+  ["Generate Role Tasks", "role_tasks", "coach-decision"],
+] as const;
+type Turn = { id: number; question: string; answer: CopilotChatResponse };
 const labels: Record<Provider, string> = {
   gemini: "Google Gemini", anthropic: "Anthropic (Claude)", openai: "OpenAI (GPT)",
 };
@@ -188,10 +194,11 @@ function SettingsIcon() {
   </svg>;
 }
 
-export function KaironCopilotDrawer({ auth, open, close, state, view, onError, status, setStatus, setActivity, setConnected }: Props) {
+export function KaironCopilotDrawer({ auth, open, close, state, host, view, onError, status, setStatus, setActivity, setConnected }: Props) {
   const owner = JSON.stringify([auth.auth_mode, auth.principal?.actor_id, auth.principal?.team_id]);
   const [options, setOptions] = useState(() => loadSettings(owner));
   const [settings, showSettings] = useState(false);
+  const sequence = useRef(0);
   const [thread, setThread] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState("");
@@ -303,10 +310,15 @@ export function KaironCopilotDrawer({ auth, open, close, state, view, onError, s
     return () => { task.current?.abort(); task.current = null; };
   }, [open, settings]);
   useEffect(() => {
-    if (stream.current) stream.current.scrollTop = stream.current.scrollHeight;
-  }, [thread, busy, settings, open]);
+    const log = stream.current;
+    if (!log) return;
+    const turns = log.querySelectorAll(".kc-turn");
+    const last = turns[turns.length - 1];
+    if (busy) log.scrollTop = log.scrollHeight;
+    else if (last) log.scrollTop += last.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+  }, [thread, busy, settings]);
 
-  async function run(question?: string) {
+  async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto") {
     if (task.current || blocked) return;
     if (mode !== "deterministic" && !ready) {
       showSettings(byok);
@@ -329,12 +341,13 @@ export function KaironCopilotDrawer({ auth, open, close, state, view, onError, s
         { role: "user", content: t.question }, { role: "assistant", content: t.answer.reply },
       ]);
       messages.push({ role: "user", content: question });
-      const answer = await api.chat({ ...config, mode, workspace_id, context_id, active_view: view,
+      const answer = await api.chat({ ...config, mode, requested_intent, workspace_id, context_id, active_view: view,
         messages: messages as CopilotChatRequest["messages"] }, credential, controller.signal);
       if (controller.signal.aborted) return;
       requireCurrentContext(context_id ?? "", answer.context_id ?? "");
       if (status) setStatus({ ...status, demo_remaining_today: answer.demo_remaining_today });
-      setThread(old => [...old, { question, answer }].slice(-6));
+      const id = ++sequence.current;
+      setThread(old => [...old, { id, question, answer }].slice(-6));
       setDraft("");
       setCopied(-1);
     } catch (error) {
@@ -352,6 +365,16 @@ export function KaironCopilotDrawer({ auth, open, close, state, view, onError, s
     }
   }
 
+  const starters = (
+    <div className="kc-workflows">
+      {workflows.map(([text, intent, icon]) => (
+        <button key={intent} type="button" disabled={blocked || draft.length > 2000}
+          onClick={() => void run(draft.trim() || text, intent)}>
+          <KaironIcon name={icon} size={17} />{text}
+        </button>
+      ))}
+    </div>
+  );
   const time = voice.elapsed ?? 0;
   const voiceHint = useProviderVoice && voiceProvider
     ? byok && !directVoice
@@ -441,6 +464,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, view, onError, s
             {!thread.length && !busy && (
               <div className="kc-starters">
                 <h2>What should we check?</h2>
+                {starters}
                 {prompts.map((text, i) => (
                   <button key={text} type="button" disabled={blocked} onClick={() => void run(text)}>
                     <KaironIcon name={i === 0 ? "draft-pick" : i === 1 ? "action-window" : "plan-edit"} size={19} />
@@ -449,8 +473,8 @@ export function KaironCopilotDrawer({ auth, open, close, state, view, onError, s
                 ))}
               </div>
             )}
-            {thread.map(({ question, answer }, index) => (
-              <div key={index} className="kc-turn">
+            {thread.map(({ id, question, answer }, index) => (
+              <div key={id} className="kc-turn">
                 <p className="kc-question">{question}</p>
                 <article>
                   <div className="kc-byline">
@@ -464,6 +488,8 @@ export function KaironCopilotDrawer({ auth, open, close, state, view, onError, s
                   </div>
                   {answer.fallback_reason && <small>{answer.fallback_reason} Showing offline guidance.</small>}
                   <p>{answer.reply}</p>
+                  {answer.context_id && answer.context_id !== context_id && <small>Earlier series revision</small>}
+                  <CopilotActionCards host={host} state={state} answer={answer} close={close} />
                   <details>
                     <summary>{answer.grounding_status === "VERIFIED" ? "Evidence checks passed" : "Offline fallback"} · Sources</summary>
                     {answer.citations.map(c => <small key={c}>{c}</small>)}
@@ -471,6 +497,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, view, onError, s
                 </article>
               </div>
             ))}
+            {thread.length > 0 && !busy && starters}
             {busy && <p role="status">{busy}</p>}
           </div>
           <form className="kc-compose" onSubmit={e => { e.preventDefault(); if (draft.trim()) void run(draft.trim()); }}>
