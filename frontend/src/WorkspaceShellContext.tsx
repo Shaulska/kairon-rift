@@ -42,6 +42,9 @@ export interface CopilotViewDirective {
   role?: ForgeRole;
   sortBy?: CopilotSortBy;
   championSearch?: string;
+  matchupMode?: CopilotNavigateAction["matchup_mode"];
+  matchupLane?: CopilotNavigateAction["matchup_lane"];
+  opponentChampion?: string;
   opponent?: string;
   patch?: string;
 }

@@ -125,6 +125,9 @@ class CopilotNavigateAction(Contract):
     role_filter: CopilotRole | None = None
     sort_by: CopilotSortBy | None = None
     champion_search: Name | None = None
+    matchup_mode: Literal["1v1", "2v2"] | None = None
+    matchup_lane: Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT", "BOT_2V2", "MID_JGL_2V2"] | None = None
+    opponent_champion: Name | None = None
     auto_apply: bool = False
 
 

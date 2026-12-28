@@ -444,6 +444,7 @@ def verify_candidate_prose(
     candidate_prose: str,
     citations: list[AgentCitation],
     ctx: VerificationContext,
+    *, max_chars: int = MAX_REPHRASED_SUMMARY_CHARS,
 ) -> tuple[bool, list[str], list[str]]:
     """Deterministic ClaimVerifier per STRATEGIC_AGENT.md §4 & §13 and ADR-012.
 
@@ -454,7 +455,7 @@ def verify_candidate_prose(
         return False, ["REPHRASER_EMPTY_OUTPUT"], []
 
     text = candidate_prose.strip()
-    if len(text) > MAX_REPHRASED_SUMMARY_CHARS:
+    if len(text) > max_chars:
         return False, ["REPHRASER_LENGTH_EXCEEDED"], []
 
     allowed_numbers, allowed_iso = _collect_allowed_numbers(citations, ctx.allowed_extra_numbers)

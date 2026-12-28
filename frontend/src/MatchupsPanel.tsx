@@ -142,14 +142,19 @@ export function MatchupsPanel({
   useCopilotDirective("matchups", directive => {
     const champion = directive.championSearch ?? "";
     const patch = directive.patch ?? "";
-    setMode("1v1");
+    const opponent = directive.opponentChampion ?? "";
+    const nextMode = directive.matchupMode ?? "1v1";
+    const nextLane = directive.matchupLane;
+    const duo = nextLane === "BOT_2V2" || nextLane === "MID_JGL_2V2";
+    setMode(nextMode);
     setLeague("ALL_TIER1");
-    setLane(directive.role ?? (mode === "1v1" ? lane : "TOP"));
+    setLane(nextMode === "2v2" ? (duo ? nextLane : "BOT_2V2")
+      : (!duo && nextLane) || directive.role || "TOP");
     setChampionInput(champion);
-    setOpponentInput("");
+    setOpponentInput(opponent);
     setFromInput(patch);
     setToInput(patch);
-    setApplied({ champion, opponent: "", fromPatch: patch, toPatch: patch });
+    setApplied({ champion, opponent, fromPatch: patch, toPatch: patch });
     setExpandedKey(null);
   });
 

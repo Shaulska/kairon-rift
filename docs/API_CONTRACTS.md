@@ -205,6 +205,7 @@ ExecutionObservation contains observed_action, occurred_at/game_ms, source/evide
 | POST /v1/workspaces | Create a preparation context | Teams, cutoff, ruleset, mode |
 | GET /v1/workspaces/{id}/context | Read a consistent context | Perspective and role |
 | GET /v1/scouting?team_id&as_of | Point-in-time scouting | Verified historical availability |
+| POST /v1/workspaces/{workspace_id}/maps/{map_no}/tasks/batch | Commit one reviewed set of role tasks | Coach, workspace.role_task, current map, context and idempotency |
 | POST /v1/drafts/validate | Validate a prefix and option | Ruleset version, pool, flex feasibility |
 | POST /v1/drafts/{id}/actions | Commit one pick/ban action | Branch, expected versions, legality, idempotency |
 | POST /v1/drafts/{id}/lock | Lock at the ruleset boundary | Expected versions, complete legal draft, allowed actor |
@@ -237,6 +238,14 @@ These are accepted design contracts awaiting executable schemas and implementati
 | Fork branch | schema_version, parent_branch_id, source_context_ref, fork_from_draft_version when a draft prefix is used, idempotency_key | Create a new branch_id and generation_id, retain parent/prefix lineage and return its new context. Parent state and active plan are unchanged. A copied plan is a proposal requiring activation in the new branch; missing or inaccessible source context is rejected |
 
 All mutations check current policy inside the transaction. A successful validation preview provides no lock or authorization for a later commit. Existing idempotency identity in §10 remains unchanged; branch and expected versions are part of the canonical request body, so reuse of a key with different branch/body is a conflict. Undo/redo serialization is resolved with the first draft schema; it must preserve immutable history and the stable branch semantics above.
+
+### 9.2. Staff Copilot and role task batches
+
+[Staff Copilot](FIRST_SLICE_API.md#staff-copilot) reads a snapshot. A mismatch returns 409 `STALE_CONTEXT`. The caller may refresh and resubmit explicitly. A verified reply can contain up to 2,000 characters. Percentages require exact decimal equivalence within the stated entity, role and metric. Objective clocks use their event in the tactical reference. Verification limits apply separately to each retained string. A rejected reply falls back to deterministic guidance. A provider has no write authority.
+
+Only navigation can apply automatically. The optional Matchups fields are `matchup_mode` (1v1 or 2v2), `matchup_lane` (a single role, BOT_2V2 or MID_JGL_2V2) and `opponent_champion` (the opposing side to `champion_search`). A missing compatible role may come from one unambiguous request. Explicit `auto_apply=false` remains manual.
+
+`RoleTaskBatchRequest` extends `WorkspaceCommand` with one to five `RoleTaskInput` records and optional `revoke_active_brief` (default false). Each record has the same content and visibility rules as a single task. The service requires the Coach role and `workspace.role_task`. The existing single-task permissions remain unchanged. The command checks team ownership, `context_ref`, `expected_state_version` and the current map. The locked workspace row, one version increment, one context, the ledger and the response commit together. Player visibility changes or an explicit revocation request revoke the current brief at most once. Failure rolls the batch back. An identical replay under the same actor, workspace, operation and `idempotency_key` returns the stored snapshot. A different payload under that key conflicts.
 
 ## 10. Asynchronous Work and Idempotency
 

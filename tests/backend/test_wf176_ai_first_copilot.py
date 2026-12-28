@@ -162,12 +162,13 @@ def test_open_series_role_meta_and_scouting(local, tmp_path):
     assert not wire.calls
 
 
-def test_offline_russian_draft_uses_current_turn(local):
+def test_offline_russian_pick_waits_for_ban(local):
     client, wire = local
     state = _workspace(client)
-    step, = ask(client, state, DRAFT)["proposed_actions"]
-    assert step["kind"] == "propose_draft_step"
-    assert step["team_id"] == state["draft"]["next_action"]["acting_team_id"]
+    result = ask(client, state, DRAFT)
+    assert state["draft"]["next_action"]["kind"] == "BAN"
+    assert "acts next (BAN)" in result["reply"]
+    assert not any(a["kind"] == "propose_draft_step" for a in result["proposed_actions"])
     assert not wire.calls
 
 

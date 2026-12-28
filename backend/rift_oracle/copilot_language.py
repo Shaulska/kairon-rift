@@ -1,4 +1,6 @@
 """Bounded routing hints and output checks for staff Copilot, independent of provider."""
+from dataclasses import dataclass
+from decimal import Decimal
 import re
 import unicodedata
 
@@ -17,8 +19,10 @@ _ROLE_HINTS = {
 
 def requested_roles(question):
     text = unicodedata.normalize("NFKC", question).casefold()
-    # "Top meta junglers" asks for a ranking, not the top lane.
-    text = re.sub(r"\btop\s+(?=(?:\d+\s+)?(?:pro\b|meta\b|jung|mid|adc|bot|supp))", "", text)
+    # Keep explicit role lists and lane names. Remove ranking prefixes only.
+    if not all(re.search(pattern, text) for pattern in _ROLE_HINTS.values()):
+        text = re.sub(r"\b(?:top|\u0442\u043e\u043f)(?:[- ]+\d+\b|[- ]+(?=pro\b|meta\b|jung|mid|adc|bot|supp|jg\b|jgl\b|selva|wald|tirador|soporte|"
+                      r"champion|\u043b\u0435\u0441|\u043b\u0456\u0441|\u043c[\u0438\u0456]\u0434|\u0431\u043e\u0442|\u0430\u0434\u043a|\u0441\u0430\u043f|\u0441\u0442\u0440[\u0435\u0456]\u043b|\u0447\u0435\u043c\u043f|\u043f\u0456\u0434\u0442\u0440|\u043f\u043e\u0434\u0434\u0435\u0440\u0436))", "", text)
     return [role for role, pattern in _ROLE_HINTS.items() if re.search(pattern, text)]
 
 
@@ -76,6 +80,140 @@ _STRUCTURE = re.compile(
     r"\b(?:[1-5](?:-[\u0439\u044f]|-\u0456\u0439)? (?:\u043a\u0430\u0440\u0442|\u0433\u0440)\w*|(?:\u043a\u0430\u0440\u0442\w*|\u0438\u0433\u0440\w*|\u0433\u0440[\u0430\u0438]) [1-5])\b", re.I)
 
 
+WIN_RATE = re.compile(
+    r"win[ -]?rates?|\bwr\b|[\u0432\u0412][\u0438\u0456]\u043d\u0440\u0435\u0439\u0442|승률|胜率|勝率|(?:porcentaje de |tasa de )?victorias?|(?:taux de )?victoires?|siegquote|"
+    r"\u0432\u0456\u0434\u0441\u043e\u0442\u043e\u043a \u043f\u0435\u0440\u0435\u043c\u043e\u0433|\u043f\u0440\u043e\u0446\u0435\u043d\u0442 \u043f\u043e\u0431\u0435\u0434|zwycięstwa|taxa de vitória|kazanma oran", re.I)
+_PRESENCE = re.compile(r"presence|\u043f\u0440\u0438\u0441\u0443\u0442\u0441\u0442\u0432|\u043f\u0440\u0438\u0441\u0443\u0442\u043d|픽밴|ban rate|pick.?ban|出场率|出場率|presencia|présence|präsenz|obecność", re.I)
+_EVENTS = {
+    "FIRST_DRAGON": r"drag[oó]n|drake|\u0434\u0440\u0430\u043a\u043e\u043d|드래곤|ドラゴン|小[龙龍]|drache|smok",
+    "RIFT_HERALD": r"herald|\u0433\u0435\u0440[\u043e\u0430]\u043b\u044c\u0434|\u0432\u0456\u0441\u043d\u0438\u043a|전령|ヘラルド|先锋|先鋒|héraut|herold",
+    "BARON_NASHOR": r"bar[oó]n|nashor|\u0431\u0430\u0440\u043e\u043d|바론|バロン|大[龙龍]",
+    "VOIDGRUBS": r"(?:void ?)?grubs?|\u043b\u0438\u0447\u0438\u043d\u043a|\u043b\u0438\u0447\u0438\u043d\u043e\u043a|유충|ヴォイドグラブ|巢[虫蟲]|larv|maden|larw",
+    "ATAKHAN": r"atakhan|\u0430\u0442\u0430\u0445\u0430\u043d|아타칸|アタカン|厄塔汗",
+}
+_CLOCK = re.compile(r"(?<!\d)\d{1,2}:\d{2}(?!\d)")
+_CLAUSE = re.compile(r"[!?;。\n]|(?<!\w)[.]|[.](?!\w)|,(?!\d)|\s+(?:and|or|\u0438|\u0438\u043b\u0438|\u0456|\u0442\u0430|et|und|y)\s+", re.I)
+
+
+def objective_events(text):
+    text = re.sub(r"\bdata dragon\b", "", text, flags=re.I)
+    if re.search(r"elder dragon|\u0441\u0442\u0430\u0440\u0448\w* \u0434\u0440\u0430\u043a\u043e\u043d", text, re.I):
+        text = re.sub(r"elder dragon|\u0441\u0442\u0430\u0440\u0448\w* \u0434\u0440\u0430\u043a\u043e\u043d", "elder", text, flags=re.I)
+        yield "ELDER_DRAGON"
+    for event, pattern in _EVENTS.items():
+        if re.search(pattern, text, re.I):
+            yield event
+
+
+def _decimal(token):
+    return Decimal(token.rstrip("% ").replace(",", "."))
+
+
+@dataclass(frozen=True)
+class RateFact:
+    # Ordered groups of name/ID aliases, one group per participant.
+    entities: tuple[frozenset[str], ...]
+    role: str | None
+    metric: str
+    value: Decimal
+
+
+class FactRegistry:
+    """Only structured stage, scouting and tactical records can authorize a claim."""
+
+    def __init__(self, facts):
+        self.rates: list[RateFact] = []
+        self.clocks = set()
+        catalog = facts.get("catalog", {})
+
+        def aliases(cid, name=None):
+            return frozenset(s.casefold() for s in (cid, name, catalog.get(cid)) if s)
+
+        def add(entities, role, metric, token):
+            if all(entities) and isinstance(token, str) and _PERCENT.fullmatch(token):
+                self.rates.append(RateFact(entities, role, metric, _decimal(token)))
+
+        for role, rows in facts.get("meta_by_role", {}).items():
+            for row in rows:
+                subject = (aliases(row.get("champion_id"), row.get("name")),)
+                add(subject, role, "presence", row.get("presence_pct"))
+                add(subject, role, "win_rate", row.get("smoothed_stage_wr_pct"))
+        for row in facts.get("matchup_context", []):
+            sides = row.get("ally_champions", [row.get("champion")]) + row.get("enemy_champions", [row.get("other")])
+            add(tuple(aliases(cid) for cid in sides), row.get("role"), "win_rate", row.get("smoothed_stage_wr_pct"))
+
+        def scout(data, team=None):
+            if isinstance(data, list):
+                for item in data:
+                    scout(item, team)
+            elif isinstance(data, dict):
+                team = data.get("team_name", team)
+                for key, item in data.items():
+                    if key.endswith("_pct") and team:
+                        metric = "win_rate" if key.endswith(("wr_pct", "win_rate_pct")) else key[:-4]
+                        if metric in ("ban_rate", "pick_ban"):
+                            metric = "presence"
+                        add((aliases(team),), None, metric, item)
+                    elif isinstance(item, (dict, list)):
+                        scout(item, team)
+
+        scout(facts.get("scouting"))
+        self.names = {s for rate in self.rates for group in rate.entities for s in group}
+        self.names.update(s.casefold() for s in (*catalog, *catalog.values(), *facts.get("workspace", {}).get("teams", {}).values()))
+        self.other_metrics = {row.metric for row in self.rates} - {"presence", "win_rate"}
+        for window in facts.get("tactical_reference", {}).get("windows", []):
+            for token in _CLOCK.findall(window["timing"]):
+                self.clocks.add((window["event"], token))
+
+    def bound(self, text):
+        """Fail closed on mixed metrics, ambiguous sides or conflicting local labels."""
+        # Keep comma-separated times and a leading event label together.
+        text = re.sub(r",\s*(?=(?:at\s+)?\d{1,2}:\d{2})", " ", text, flags=re.I)
+        for clause in _CLAUSE.split(text.casefold()):
+            clocks = _CLOCK.findall(clause)
+            if clocks:
+                events = set(objective_events(clause))
+                if any((event, token) not in self.clocks for token in clocks for event in events):
+                    return False
+            tokens = _PERCENT.findall(clause)
+            if not tokens:
+                continue
+            metrics = {kind for kind, cue in (("win_rate", WIN_RATE), ("presence", _PRESENCE)) if cue.search(clause)}
+            metrics.update(metric for metric in self.other_metrics if metric.replace("_", " ") in clause)
+            roles = {role for role, hint in _ROLE_HINTS.items() if re.search(hint, clause)}
+            names = sorted((match.start(), name) for name in self.names
+                           if (match := re.search(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", clause)))
+            if len(metrics) != 1 or len(roles) > 1:
+                return False
+            for token in tokens:
+                value = _decimal(token)
+                matches = [row for row in self.rates if row.metric in metrics and row.value == value
+                           and (not roles or row.role in roles)]
+                if names:
+                    if not any(len(names) == len(row.entities) and all(
+                            name in group for (_, name), group in zip(names, row.entities)) for row in matches):
+                        return False
+                else:
+                    # Only a standalone historical label with one possible subject may omit it.
+                    label = WIN_RATE.sub("", _PRESENCE.sub("", _PERCENT.sub("", clause)))
+                    if re.sub(r"\b(?:historical|stage|smoothed|\u0438\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\w*|\u0456\u0441\u0442\u043e\u0440\u0438\u0447\u043d\w*|\u043f\u0440\u043e-\u0441\u0446\u0435\u043d\u044b|\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|históric\w*|"
+                              r"historique|historische|historyczne|과거)\b|過去の|历史|[\W_]", "", label):
+                        return False
+                    subjects = {r.entities for r in self.rates if r.metric in metrics}
+                    if len(subjects) != 1 or len(matches) != 1 or len(matches[0].entities) != 1:
+                        return False
+        return True
+
+
+# Location predicates and observations are distinct from coaching instructions.
+_OBSERVATION = re.compile(
+    r"\b(?:near|behind|inside|hiding|spotted|seen|located|at|in|on|by|wards?|coordinates?|coords?|"
+    r"\u0443|\u0432|\u0431\u0456\u043b\u044f|\u0432\u043e\u0437\u043b\u0435|\u043e\u043a\u043e\u043b\u043e|\u043d\u0430 (?=\u0431\u0430\u0440\u043e\u043d|\u0434\u0440\u0430\u043a\u043e\u043d|\u0440\u0435\u043a)|\u043f\u0440\u044f\u0447\w*|\u0445\u043e\u0432\u0430\w*|\u0437\u0430\u043c\u0435\u0447\w*|\u0432\u0430\u0440\u0434\w*|\u043a\u043e\u043e\u0440\u0434\u0438\u043d\u0430\u0442\w*|"
+    r"está|están|centinela|est|sont|ist|sind|jest|są|dentro|perto|estão)\b|"
+    r"에\s*있|숨어|와드|にいる|にいま|隠れ|ワード|在|躲|插眼", re.I)
+_WARD = re.compile(r"\b(?:enemy|opponent|their|\u0432\u0440\u0430\u0436\u0435\u0441\u043a\w*|\u0432\u043e\u0440\u043e\u0436\w*)\s+(?:control )?(?:ward|\u0432\u0430\u0440\u0434)|\b(?:coordinates|coords|\u043a\u043e\u043e\u0440\u0434\u0438\u043d\u0430\u0442\w*)\b", re.I)
+
+
 def grounded_fact_percentages(facts):
     """A coach note, query or a numeric coincidence cannot authorize a rate."""
     values = set()
@@ -101,24 +239,37 @@ def checked_prose(text, facts, opponent):
     text = unicodedata.normalize("NFKC", text).replace("\u066a", "%")
     if _FORBIDDEN.search(text):
         return None
+    if ("%" in text or _CLOCK.search(text)) and not FactRegistry(facts).bound(text):
+        return None
     text = " ".join(text.split())
     # Narrow disclaimer exceptions do not suppress a separate affirmative claim.
     text = re.sub(r"\b(?:\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|not a (?:live )?(?:match )?(?:win )?forecast)\b", "disclaimer", text, flags=re.I)
     if _FORECAST.search(text) or _EXECUTED.search(text):
         return None
-    enemy = _ENEMY + (rf"|\b{re.escape(opponent)}\b" if opponent else "")
+    enemy = re.compile(_ENEMY + (rf"|\b{re.escape(opponent)}\b" if opponent else ""), re.I)
     for clause in re.split(r"[.!?;\u3002\uff01\uff1f]", text):
-        if re.search(enemy, clause, re.I) and re.search(_LOCATION, clause, re.I):
+        if _WARD.search(clause):
             return None
+        if not (re.search(_LOCATION, clause, re.I) or any(objective_events(clause))):
+            continue
+        for subject in enemy.finditer(clause):
+            # A prepositional opponent is not the actor of a vision instruction.
+            prefix, predicate = clause[:subject.start()], clause[subject.end():]
+            if re.search(r"(?:against|\u043f\u0440\u043e\u0442\u0438\u0432|\u043f\u0440\u043e\u0442\u0438|contra|contre|gegen|przeciwko|对阵)\s*$", prefix, re.I):
+                if not re.search(r"\b(?:is|are|was|were|has|have|spotted|hiding|warded)\b", predicate, re.I):
+                    continue
+            if _OBSERVATION.search(predicate) or re.search(r"\b(?:spotted|saw|found)\b", prefix, re.I):
+                return None
+    # The shared checker treats a named team's river count as redacted.
+    # Normalize only the neutral vision directive, retaining all team names and numbers.
+    text = re.sub(r"\briver vision\b", "vision setup", text, flags=re.I)
     if "%" in text or _RATE.search(text):
         rates = grounded_fact_percentages(facts)
         tokens = _PERCENT.findall(text)
         if tokens:
-            if any(token.replace(" ", "").replace(",", ".") not in rates for token in tokens):
-                return None
             # The shared verifier rejects all percentages by design. Retain the surrounding
             # prose for its causal, perspective, activation and numeric checks.
-            text = _PERCENT.sub("historical value", text)
+            text = _PERCENT.sub("rate", text)
             if "%" in text or re.search(r"\d\s*(?:percent|pct|por ciento|prozent|\u043f\u0440\u043e\u0446\u0435\u043d\u0442|\u0432\u0456\u0434\u0441\u043e\u0442|\ud37c\uc13c\ud2b8)", text, re.I):
                 return None
         elif "%" in text or not rates or _PERCENT_WORD.search(text):

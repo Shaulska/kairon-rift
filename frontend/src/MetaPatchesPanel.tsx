@@ -140,7 +140,7 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
     setByRate(directive.sortBy === "WIN_RATE");
     setExpanded("");
   }, !!data);
-  const filters = new URLSearchParams({ league, role });
+  const filters = new URLSearchParams({ league, role, limit: "250" });
   if (from) filters.set("from_patch", from);
   if (to) filters.set("to_patch", to);
   const patches = data?.available_patches ?? [];
@@ -290,6 +290,7 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, b
   else visible.sort((a, b) => (b.presence_rate ?? -1) - (a.presence_rate ?? -1));
   return <>
     <p role="status"><strong>{stageCount(data.total_matches)}</strong>
+      <span> · {h.effective_from_patch ?? "Earliest"} – {h.to_patch ?? "Latest"}</span>
       {Object.entries(data.league_counts).map(([league, n]) => <span key={league}> · {league} {n}</span>)}
       {h.pre_reset_excluded_matches > 0 && <> · {h.pre_reset_excluded_matches} archival excluded</>}
     </p>

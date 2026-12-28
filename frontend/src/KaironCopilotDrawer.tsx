@@ -46,7 +46,7 @@ function loadSettings(owner: string): Settings {
     const stored = JSON.parse(readStorage("sessionStorage", copilotStorage) ?? "null");
     if (stored?.owner !== owner) return defaults;
     if (typeof stored.provider !== "string" || !Object.hasOwn(labels, stored.provider)) {
-      return { ...defaults, mode: "byok" };
+      return defaults;
     }
     if (["auto", "byok", "demo", "deterministic"].includes(stored.mode)
         && typeof stored.key === "string" && typeof stored.model === "string") {
@@ -227,6 +227,8 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
+  const [staleContext, setStaleContext] = useState(false);
+  const setupAction = useRef<HTMLButtonElement>(null);
   const [limited, setLimited] = useState(false);
   const [browserVoice, setBrowserVoice] = useState(false);
   const [copied, setCopied] = useState(-1);
@@ -274,8 +276,23 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
 
   function feedback(error: unknown) {
     if (error instanceof ApiError && error.status === 401) return onError(error);
+    setStaleContext(error instanceof ApiError && error.status === 409 && error.code === "STALE_CONTEXT");
     setLimited(error instanceof ApiError && error.status === 429);
     setNote(error instanceof ApiError ? error.message : "No response. Retry or choose offline mode.");
+  }
+
+  async function refreshSeries() {
+    setBusy("Refreshing series…");
+    try {
+      await host.refreshWorkspace();
+      setStaleContext(false);
+      setNote("");
+    } catch {
+      setNote("Could not refresh the series. Retry when connected.");
+    } finally {
+      setBusy("");
+      requestAnimationFrame(() => editor.current?.focus());
+    }
   }
 
   function refresh() {
@@ -352,7 +369,15 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   }, [thread, busy, settings]);
 
   async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto") {
-    if (task.current || blocked || needsSetup) return;
+    if (task.current || blocked) return;
+    if (needsSetup) {
+      setNote(status?.demo_enabled
+        ? "Enter an API key or switch to Server Demo AI or Offline to send."
+        : "Enter an API key or switch to Offline to send.");
+      setupAction.current?.focus();
+      return;
+    }
+    setStaleContext(false);
     if (mode === "demo" && !ready) {
       setLimited(true);
       setNote("Daily demo quota reached. Resets at midnight UTC.");
@@ -542,13 +567,15 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
               <p id="kc-setup-reason">{!key ? "BYOK mode needs an API key to send messages."
                 : !secure ? "BYOK mode requires HTTPS." : "Choose a model in Settings to send messages."}</p>
               <div className="kc-actions">
-                <button type="button" disabled={blocked} onClick={() => showSettings(true)}>Enter API Key</button>
-                {status?.demo_enabled && <button type="button" disabled={blocked}
+                <button type="button" ref={status?.demo_enabled ? null : setupAction} disabled={blocked} onClick={() => showSettings(true)}>Enter API Key</button>
+                {status?.demo_enabled && <button type="button" ref={setupAction} disabled={blocked}
                   onClick={() => update({ mode: "demo" })}>Use Server Demo AI</button>}
                 <button type="button" disabled={blocked} onClick={() => update({ mode: "deterministic" })}>Use Offline</button>
               </div>
             </div>}
             {note && <p role="status">{note}</p>}
+            {staleContext && <button type="button" disabled={blocked}
+              onClick={() => void refreshSeries()}>Refresh series</button>}
             {limited && <div className="kc-actions">
               <button type="button" disabled={blocked} onClick={() => { update({ mode: "byok" }); showSettings(true); }}>
                 Open BYOK Settings
@@ -582,7 +609,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                 : voice.pending ? "Processing voice…" : voiceHint}</small>
               <button type="submit" aria-label="Send question" className="kc-primary"
                 title={needsSetup ? "Add an API key in Settings or switch mode" : undefined}
-                disabled={blocked || needsSetup || !draft.trim() || draft.length > 2000}><Icon name="arrow" size={19} /></button>
+                disabled={blocked || !draft.trim() || draft.length > 2000}><Icon name="arrow" size={19} /></button>
             </div>
           </form>
         </>

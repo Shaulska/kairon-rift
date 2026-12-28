@@ -196,7 +196,7 @@ class MapNoteRequest(WorkspaceCommand):
     carry_to_next: bool = False
 
 
-class RoleTaskRequest(WorkspaceCommand):
+class RoleTaskInput(Contract):
     source_note_id: Identifier | None = None
     task_id: Identifier | None = None
     role: RoleName
@@ -205,6 +205,15 @@ class RoleTaskRequest(WorkspaceCommand):
     fallback: Annotated[TaskBodyText, AfterValidator(sanitize_stop_prefix)]
     audience: RoleTaskAudience = "STAFF_ONLY"
     revoke: bool = False
+
+
+class RoleTaskRequest(WorkspaceCommand, RoleTaskInput):
+    pass
+
+
+class RoleTaskBatchRequest(WorkspaceCommand):
+    tasks: list[RoleTaskInput] = Field(min_length=1, max_length=5)
+    revoke_active_brief: bool = False
 
 
 class ResultCorrection(Contract):
@@ -852,7 +861,7 @@ class SendToWorkspaceResponse(Contract):
 HTTP_CONTRACTS = {model.__name__: model for model in (
     ManualSeriesSetup, CreateWorkspaceRequest, WorkspaceCommand, ConfirmLineupRequest, PatchMapLineupRequest,
     NextMapRequest, AssessPlanRequest, ReviewAdaptRequest, DraftActionRequest, DraftLockRequest, PracticeCopyRequest, PracticePreview,
-    MapNote, MapNoteRequest, RoleTask, RoleTaskRequest, ResultCorrection, RecordMapResultRequest,
+    MapNote, MapNoteRequest, RoleTask, RoleTaskInput, RoleTaskRequest, RoleTaskBatchRequest, ResultCorrection, RecordMapResultRequest,
     BriefSnapshot, IssueBriefRequest, RevokeBriefRequest, DualBriefExportResponse,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
     WorkspaceSnapshot, SeriesHistory, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,

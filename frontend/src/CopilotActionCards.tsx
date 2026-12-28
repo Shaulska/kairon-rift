@@ -92,6 +92,7 @@ function BriefCard({ brief, ...props }: Props & { brief: TacticalBriefDraft }) {
 function ActionCard({ action, ...props }: Props & { action: Proposal }) {
   const { host, state } = props;
   const [done, setDone] = useState("");
+  const [batchKey] = useState(() => crypto.randomUUID());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const chip = (slot: Pick<CopilotForgeSlot, "champion_id" | "champion_name">) =>
@@ -124,15 +125,9 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
             mapObjectives: action.map_objectives, fallbackPlan: action.fallback_plan });
           return setDone("Loaded in Plan ✓");
         case "propose_role_tasks": {
-          let count = 0;
-          for (const task of action.tasks) {
-            if (!await host.saveRoleTask({ ...task, audience: task.audience ?? "PLAYER_VISIBLE" })) {
-              setError(`Added ${count}/${action.tasks.length}. Check the plan before retrying.`);
-              return;
-            }
-            count++;
-          }
-          setDone(`Added ${count}/${count} ✓`);
+          const tasks = action.tasks.map(task => ({ ...task, audience: task.audience ?? "PLAYER_VISIBLE" as const }));
+          if (await host.saveRoleTasksBatch(tasks, batchKey)) setDone(`Added ${tasks.length}/${tasks.length} ✓`);
+          else setError("Save unconfirmed. Retry this batch or refresh to check the plan.");
         }
       }
     } finally {
@@ -147,12 +142,12 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
     case "navigate_ui": {
       const shown = done || action === props.answer.proposed_actions?.find(a => a.kind === "navigate_ui" && a.auto_apply);
       const title = viewTitle(action.view, state);
-      const filters = [action.role_filter, action.sort_by].map(value =>
+      const filters = [action.matchup_mode, action.matchup_lane ?? action.role_filter, action.sort_by].map(value =>
         value?.toLowerCase().replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase()));
       label = shown ? "Show again" : "Open " + title;
       preview = <>
         <div className="kc-inline"><KaironIcon name={CONTOUR_META[contourForView(action.view)].icon} size={18} />
-          <strong>{[title, ...filters, action.champion_search, action.patch_filter, action.opponent_filter].filter(Boolean).join(" · ")}</strong>
+          <strong>{[title, ...filters, action.champion_search, action.opponent_champion && "vs " + action.opponent_champion, action.patch_filter, action.opponent_filter].filter(Boolean).join(" · ")}</strong>
         </div>
         {shown ? <small role="status">Shown in workspace ✓</small> : <small>{action.label}</small>}
       </>;
@@ -171,7 +166,9 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
       }
       break;
     case "propose_draft_step":
-      label = action.action_type === "BAN" ? "Confirm Ban" : "Confirm Pick";
+      label = state && action.team_id !== state.context.perspective.team_id
+        ? `Record opponent turn · ${action.team_name} ${action.action_type}`
+        : action.action_type === "BAN" ? "Confirm Ban" : "Confirm Pick";
       reason = blocked(props, true);
       if (!reason && (state?.draft.next_action?.kind !== action.action_type ||
           state.draft.next_action.acting_team_id !== action.team_id ||

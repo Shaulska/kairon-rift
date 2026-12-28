@@ -9,7 +9,7 @@ in-memory database when no external store is configured.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 import heapq
 import math
@@ -973,7 +973,7 @@ class ScoutingService:
                 raise FileNotFoundError(f"Scouting SQLite store not found: {resolved}")
             self._db_path: Path | None = resolved
             quoted_path = quote(resolved.as_posix(), safe="/:")
-            with sqlite3.connect(f"file:{quoted_path}?mode=ro", uri=True) as conn:
+            with closing(sqlite3.connect(f"file:{quoted_path}?mode=ro", uri=True)) as conn:
                 row = conn.execute("SELECT value FROM meta WHERE key = 'source_mode'").fetchone()
                 receipt_schemas = []
                 for table in ("team_maps", "role_picks", "draft_actions"):

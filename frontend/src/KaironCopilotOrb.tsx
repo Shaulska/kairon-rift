@@ -18,7 +18,8 @@ export interface CopilotHostActions {
   loadPlanDraft: (draft: {
     seriesIntent: string; winCondition: string; mapObjectives: CoachPlanEdits["map_objectives"]; fallbackPlan: string;
   }) => void;
-  saveRoleTask: (task: Required<CopilotProposedRoleTask>) => Promise<boolean>;
+  refreshWorkspace: () => Promise<void>;
+  saveRoleTasksBatch: (tasks: CopilotProposedRoleTask[], idempotencyKey: string) => Promise<boolean>;
   openDualBrief?: () => void;
 }
 

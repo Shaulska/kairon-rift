@@ -400,6 +400,8 @@ class Store:
                 # Check workspace team ownership before touching idempotency or role details.
                 self._authorize_workspace_row(connection, workspace_id, principal)
             require_operation(principal, permission)
+            if operation == "workspace.role_task" and "tasks" in body and principal.role != "COACH":
+                raise DomainError("FORBIDDEN_ROLE", "Only the coach can save a role task batch.", 403)
             previous = self._lookup_command(
                 connection,
                 operation,

@@ -101,6 +101,7 @@ from .http_models import (
     ReplayCommandRequest,
     ReviewAdaptRequest,
     RevokeBriefRequest,
+    RoleTaskBatchRequest,
     RoleTaskRequest,
     ScoutingProfileResponse,
     ScoutingTeamsResponse,
@@ -1207,6 +1208,18 @@ def create_app(
 
     @app.post("/v1/workspaces/{workspace_id}/maps/{map_no}/tasks", response_model=WorkspaceSnapshot)
     def upsert_role_task(workspace_id: str, map_no: int, body: RoleTaskRequest, request: Request):
+        principal = authenticator.require_principal(request)
+        _require_workspace_scope(workspace_id, body.workspace_id, principal)
+        _require_map_no(map_no)
+        return store.mutate(
+            "workspace.role_task",
+            f"{workspace_id}:{map_no}",
+            body.model_dump(mode="json"),
+            principal=principal,
+        )
+
+    @app.post("/v1/workspaces/{workspace_id}/maps/{map_no}/tasks/batch", response_model=WorkspaceSnapshot)
+    def save_role_tasks_batch(workspace_id: str, map_no: int, body: RoleTaskBatchRequest, request: Request):
         principal = authenticator.require_principal(request)
         _require_workspace_scope(workspace_id, body.workspace_id, principal)
         _require_map_no(map_no)

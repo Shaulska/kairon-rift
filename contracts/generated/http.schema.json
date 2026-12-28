@@ -3737,6 +3737,57 @@
           "title": "Label",
           "type": "string"
         },
+        "matchup_lane": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT",
+                "BOT_2V2",
+                "MID_JGL_2V2"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Matchup Lane"
+        },
+        "matchup_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "1v1",
+                "2v2"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Matchup Mode"
+        },
+        "opponent_champion": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opponent Champion"
+        },
         "opponent_filter": {
           "anyOf": [
             {
@@ -17219,6 +17270,151 @@
       "title": "RoleTask",
       "type": "object"
     },
+    "RoleTaskBatchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "revoke_active_brief": {
+          "default": false,
+          "title": "Revoke Active Brief",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "tasks": {
+          "items": {
+            "$ref": "#/$defs/RoleTaskInput"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Tasks",
+          "type": "array"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key",
+        "tasks"
+      ],
+      "title": "RoleTaskBatchRequest",
+      "type": "object"
+    },
+    "RoleTaskInput": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "default": "STAFF_ONLY",
+          "enum": [
+            "STAFF_ONLY",
+            "PLAYER_VISIBLE"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "fallback": {
+          "maxLength": 240,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Fallback",
+          "type": "string"
+        },
+        "phase": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Phase",
+          "type": "string"
+        },
+        "revoke": {
+          "default": false,
+          "title": "Revoke",
+          "type": "boolean"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "source_note_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Note Id"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "trigger": {
+          "maxLength": 240,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Trigger",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "phase",
+        "trigger",
+        "fallback"
+      ],
+      "title": "RoleTaskInput",
+      "type": "object"
+    },
     "RoleTaskRequest": {
       "additionalProperties": false,
       "properties": {
@@ -17327,15 +17523,15 @@
         }
       },
       "required": [
+        "role",
+        "phase",
+        "trigger",
+        "fallback",
         "schema_version",
         "workspace_id",
         "context_ref",
         "expected_state_version",
-        "idempotency_key",
-        "role",
-        "phase",
-        "trigger",
-        "fallback"
+        "idempotency_key"
       ],
       "title": "RoleTaskRequest",
       "type": "object"
@@ -21534,7 +21730,13 @@
       "$ref": "#/$defs/RoleTask"
     },
     {
+      "$ref": "#/$defs/RoleTaskInput"
+    },
+    {
       "$ref": "#/$defs/RoleTaskRequest"
+    },
+    {
+      "$ref": "#/$defs/RoleTaskBatchRequest"
     },
     {
       "$ref": "#/$defs/ResultCorrection"

@@ -1253,6 +1253,20 @@ def upsert_role_task(state: dict, target: str, body: dict, *, actor_id: str = AC
             422,
             "Lock the current map draft first, then add role tasks.",
         )
+    # Store.mutate holds one workspace row lock and commits one version and receipt.
+    revoke = body.get("revoke_active_brief", False)
+    for item in body.get("tasks", [body]):
+        if _apply_role_task(state, plan, item, actor_id):
+            revoke = True
+    PlanRevision.model_validate(plan)
+    if revoke:
+        brief_service.revoke_active_brief(state, map_no, reason="TASK_VISIBILITY_CHANGED")
+    bump(state)
+    if plan.get("lifecycle") == "PROPOSED":
+        plan["originating_context_ref"] = context_reference(current_context(state))
+
+
+def _apply_role_task(state: dict, plan: dict, body: dict, actor_id: str) -> bool:
     tasks = plan.setdefault("role_tasks", [])
     requested_id = body.get("task_id")
     existing_idx = next((idx for idx, item in enumerate(tasks) if item["task_id"] == requested_id), None) if requested_id else None
@@ -1285,14 +1299,7 @@ def upsert_role_task(state: dict, target: str, body: dict, *, actor_id: str = AC
         tasks[existing_idx] = record
     else:
         tasks.append(record)
-    PlanRevision.model_validate(plan)
-
-    now_player_visible = record["audience"] == "PLAYER_VISIBLE" and record["revoked_at"] is None
-    if was_player_visible or now_player_visible:
-        brief_service.revoke_active_brief(state, map_no, reason="TASK_VISIBILITY_CHANGED")
-    bump(state)
-    if plan.get("lifecycle") == "PROPOSED":
-        plan["originating_context_ref"] = context_reference(current_context(state))
+    return was_player_visible or (record["audience"] == "PLAYER_VISIBLE" and record["revoked_at"] is None)
 
 
 def record_map_result(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:

@@ -49,7 +49,7 @@ We estimate 7 to 28 upstream requests per fresh player sync, including up to 20 
 
 Only authenticated coaches and analysts can initiate imports. Guest status and cached team reads make no Riot requests. The server serializes writes per team, applies a ten-minute refresh cooldown per linked player, limits heavy requests and stops on 429 with Retry-After. There is no automatic refresh. Before production, enforce the approved shared upstream budget across workers, including the full backoff after a 429.
 
-A separate PostgreSQL cache stores team-bound consent, identity and player summaries. Links expire after 30 days. Reads enforce expiry and prune stale rows. A running server also sweeps idle rows every minute. **Unlink & Delete Riot Data** immediately deletes a player's link and cached data. A staff member can also delete all links for the team. Players may contact support for withdrawal. The cache stays outside stage statistics, workspace recovery and the prescribed backup. Exported briefs remain with recipients.
+A separate PostgreSQL cache stores team-bound consent, identity and player summaries. Links expire after 30 days. Reads immediately hide expired links. A separate background sweep deletes expired rows every minute while the server runs. **Unlink & Delete Riot Data** immediately deletes a player's link and cached data. A staff member can also delete all links for the team. Players may contact support for withdrawal. The cache stays outside stage statistics, workspace recovery and the prescribed backup. Exported briefs remain with recipients.
 
 ### RSO follow-up application
 

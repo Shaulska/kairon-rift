@@ -159,6 +159,19 @@ function AppShell() {
   const [mapEdits, setMapEdits] = useState<CoachPlanEdits | null>(null);
   const [intentLoad, setIntentLoad] = useState(0);
   const [intentDraft, setIntentDraft] = useState<Record<string,string>>({});
+  const dirtyPlan = mapEdits !== null || (state?.stage === "DRAFT" && Object.keys(intentDraft).length > 0);
+  function canLeaveSeries() {
+    return !dirtyPlan || window.confirm("Discard unsaved plan edits and leave this series?");
+  }
+  useEffect(() => {
+    if (!dirtyPlan) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirtyPlan]);
   useEffect(() => { setMapEdits(null); }, [authEpoch, state?.draft.draft_id]);
   useEffect(() => {
     if (state?.stage !== "PLAN" && (state?.stage !== "DRAFT" || !state.draft.actions.length)) setMapEdits(null);
@@ -477,6 +490,7 @@ function AppShell() {
         if (force || requestedNotice?.offline || requestedNotice?.refreshOnSync) {
           setNotice(null);
         }
+        return true;
       } catch (error) {
         if (superseded()) return;
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -667,6 +681,7 @@ function AppShell() {
   }
 
   async function changeSession(team?: string | null) {
+    if (!canLeaveSeries()) return;
     requestSequence.current += 1;
     setExportMode(null);
     setLockModalOpen(false);
@@ -696,6 +711,7 @@ function AppShell() {
   }
 
   async function create(fixtureId: string) {
+    if (!canLeaveSeries()) return;
     if (commandInFlight.current) return;
     commandInFlight.current = true;
     const body: CreateSeriesBody =
@@ -729,6 +745,7 @@ function AppShell() {
   }
 
   async function createManual(manualSetup: ManualSeriesSetup, practice = false) {
+    if (!canLeaveSeries()) return;
     if (commandInFlight.current) return;
     commandInFlight.current = true;
     const body: CreateSeriesBody = {
@@ -765,6 +782,7 @@ function AppShell() {
       await create(body.fixture_id);
       return;
     }
+    if (!canLeaveSeries()) return;
     if (commandInFlight.current) return;
     commandInFlight.current = true;
     const sequence = ++requestSequence.current;
@@ -791,7 +809,7 @@ function AppShell() {
     const sequence = ++requestSequence.current;
     setBusy("Refreshing workspace");
     try {
-      await syncLatest({ force: true });
+      return await syncLatest({ force: true });
     } finally {
       if (sequence === requestSequence.current) setBusy(null);
     }
@@ -964,6 +982,9 @@ function AppShell() {
   }, [intentLoad]);
 
   const copilotHost: CopilotHostActions = {
+    async refreshWorkspace() {
+      if (!await refresh()) throw new Error("Could not refresh this series.");
+    },
     catalog,
     blockedReason: stale ? "Refresh the series first" : archived ? "Restore the series first" :
       actionBusy ? "Wait for the current operation" : "",
@@ -974,6 +995,8 @@ function AppShell() {
         view: target, patch: filters?.patch_filter ?? undefined, opponent: filters?.opponent_filter ?? undefined,
         role: filters?.role_filter ?? undefined, sortBy: filters?.sort_by ?? undefined,
         championSearch: filters?.champion_search ?? undefined,
+        matchupMode: filters?.matchup_mode, matchupLane: filters?.matchup_lane,
+        opponentChampion: filters?.opponent_champion ?? undefined,
       });
     },
     handoffToDraftForge(allySlots, enemySlots, label, priorityBans) {
@@ -1010,14 +1033,16 @@ function AppShell() {
       setIntentLoad(n => n + 1);
       navigateView("strategy", { syncSeriesUrl: true });
     },
-    async saveRoleTask(task) {
-      // Each save advances the context. Never continue onto a different map or plan.
+    async saveRoleTasksBatch(tasks, idempotencyKey) {
       const current = stateRef.current;
       if (!copilotHost.canMutatePlan || !allowed.has("workspace.role_task") || !state ||
           current?.workspace_id !== state.workspace_id || current.context.map_id !== state.context.map_id ||
           current.plan?.lifecycle !== "ACTIVE" || current.plan.plan_id !== state.plan?.plan_id ||
           current.plan.plan_version !== state.plan.plan_version) return false;
-      return handleSaveRoleTask(task);
+      if (current.context_ref.immutable_context_id !== state.context_ref.immutable_context_id) return false;
+      return Boolean(await command("Saving role tasks",
+        `/v1/workspaces/${encodeURIComponent(current.workspace_id)}/maps/${current.series.game_no}/tasks/batch`,
+        { tasks, idempotency_key: idempotencyKey }));
     },
     openDualBrief: !stale && (state?.active_brief || state?.plan?.lifecycle === "ACTIVE")
       ? () => setExportMode("dual") : undefined,
@@ -1314,6 +1339,7 @@ function AppShell() {
   const confirmSeries = async () => {
     const source = seriesDialog?.source;
     if (!source || !manageSeries || actionBusy || stale || source.workspace_id !== stateRef.current?.workspace_id) return;
+    if (!canLeaveSeries()) return;
     const restore = seriesDialog.mode === "restore";
     const next = await command(
       restore ? "Restoring series" : "Saving backup and clearing series",
