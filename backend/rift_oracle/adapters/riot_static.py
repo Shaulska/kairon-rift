@@ -1,13 +1,16 @@
-"""Bounded transport and validation for the base-game Data Dragon champion summary and squares."""
+"""Bounded transport and validation for the base-game Data Dragon champion summary, kits and squares."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from hashlib import sha256
+from html import unescape
 from http.client import HTTPException, HTTPSConnection
 import json
+from math import isfinite
 import re
 import struct
 from time import monotonic
+from typing import Any
 import zlib
 
 
@@ -20,6 +23,7 @@ IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9]{0,63}")
 FILENAME = re.compile(rf"{IDENTIFIER.pattern}\.png")
 KEY = re.compile(r"[1-9][0-9]{0,9}")
 JSON_LIMIT = 2 * 1024 * 1024
+FULL_JSON_LIMIT = 8 * 1024 * 1024
 PNG_LIMIT = 256 * 1024
 FETCH_TIMEOUT = 15
 
@@ -29,8 +33,8 @@ class CatalogError(ValueError):
 
 
 def official_get(path: str, limit: int) -> bytes:
-    # Only the manifest, base-game champion summary and versioned square images can leave this process.
-    summary = rf"/cdn/{BUILD.pattern}/data/{LOCALE.pattern}/champion\.json"
+    # Only the manifest, base-game champion documents and versioned square images can leave this process.
+    summary = rf"/cdn/{BUILD.pattern}/data/{LOCALE.pattern}/champion(?:Full)?\.json"
     square = rf"/cdn/{BUILD.pattern}/img/champion/{FILENAME.pattern}"
     if path != "/api/versions.json" and not re.fullmatch(rf"(?:{summary}|{square})", path):
         raise CatalogError("INVALID_OFFICIAL_PATH")
@@ -62,7 +66,7 @@ def official_get(path: str, limit: int) -> bytes:
         connection.close()
 
 
-def parse_json(data: bytes):
+def parse_json(data: bytes, limit: int = JSON_LIMIT):
     def unique(pairs):
         result = dict(pairs)
         if len(result) != len(pairs):
@@ -72,7 +76,7 @@ def parse_json(data: bytes):
     def reject_constant(_):
         raise CatalogError("INVALID_JSON_NUMBER")
 
-    if len(data) > JSON_LIMIT:
+    if len(data) > limit:
         raise CatalogError("FILE_SIZE_LIMIT")
     try:
         return json.loads(data.decode("utf-8"), object_pairs_hook=unique, parse_constant=reject_constant)
@@ -152,6 +156,86 @@ def alternate_champion_form_ids(rows: dict[str, object], build: str) -> set[str]
         and isinstance(row.get("name"), str)
         and len(canonical_names.get(row["name"].casefold(), ())) == 1
     }
+
+
+def _strip_ddragon_html(value: str) -> str:
+    spaced = re.sub(r"<br\s*/?>", " ", unescape(value), flags=re.IGNORECASE)
+    plain = re.sub(r"<[^>]+>", "", spaced)
+    return " ".join(plain.split())
+
+
+def _kit_text(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip() or len(value) > 8192:
+        raise CatalogError("INVALID_KIT_TEXT")
+    return value.strip()
+
+
+def _description(row: dict) -> str:
+    return _kit_text(_strip_ddragon_html(_kit_text(row.get("description") or row.get("tooltip"))))
+
+
+def _spell(slot: str, row: dict) -> dict[str, Any]:
+    if not isinstance(row, dict) or type(row.get("maxrank")) is not int or row["maxrank"] < 1:
+        raise CatalogError("INVALID_KIT_SPELL")
+    return {
+        "slot": slot, "id": _kit_text(row.get("id")), "name": _kit_text(row.get("name")),
+        "description": _description(row), "maxrank": row["maxrank"],
+        "cooldown_burn": _kit_text(row.get("cooldownBurn")),
+        "cost_burn": _kit_text(row.get("costBurn")), "range_burn": _kit_text(row.get("rangeBurn")),
+    }
+
+
+def champion_kits_from_full(data: bytes, build: str) -> dict[str, dict[str, Any]]:
+    full = parse_json(data, FULL_JSON_LIMIT)
+    if (not isinstance(full, dict) or full.get("type") not in ("champion", "championFull")
+            or full.get("version") != build or not BUILD.fullmatch(build)):
+        raise CatalogError("INVALID_FULL_IDENTITY")
+    rows = full.get("data")
+    if not isinstance(rows, dict) or not 1 <= len(rows) <= 512:
+        raise CatalogError("INVALID_CHAMPION_COUNT")
+    # Full documents normally carry the build only at the root, unlike champion.json.
+    for identifier, row in rows.items():
+        if (not isinstance(row, dict) or row.get("id") != identifier
+                or row.setdefault("version", build) != build):
+            raise CatalogError("INVALID_CHAMPION_IDENTITY")
+    alternate_ids = alternate_champion_form_ids(rows, build)
+    result = {}
+    for identifier, row in sorted(rows.items()):
+        if identifier in alternate_ids:
+            continue
+        if not IDENTIFIER.fullmatch(identifier) or not KEY.fullmatch(_kit_text(row.get("key"))):
+            raise CatalogError("INVALID_CHAMPION_IDENTITY")
+        passive, spells, stats = row.get("passive"), row.get("spells"), row.get("stats")
+        tags, resource = row.get("tags"), row.get("partype")
+        if (not isinstance(passive, dict) or not isinstance(spells, list) or len(spells) != 4
+                or not isinstance(stats, dict) or not isinstance(tags, list) or not isinstance(resource, str)):
+            raise CatalogError("INVALID_KIT")
+        abilities = [_spell(slot, spell) for slot, spell in zip("QWER", spells, strict=True)]
+        values = {field: stats.get(field.replace("_", "")) for field in (
+            "hp", "hp_per_level", "mp", "mp_per_level", "movespeed", "armor", "armor_per_level",
+            "spellblock", "spellblock_per_level", "attackrange", "attackdamage", "attackdamage_per_level",
+            "attackspeed", "attackspeed_per_level",
+        )}
+        # Reject missing values, booleans, overflowing exponents and lossy integer conversions.
+        if any(not ((type(v) is int and abs(v) < 2**53) or (type(v) is float and isfinite(v)))
+               for v in values.values()):
+            raise CatalogError("INVALID_KIT_STATS")
+        attack_range = values["attackrange"]
+        result[identifier] = {
+            "champion_id": identifier, "key": row["key"], "name": _kit_text(row.get("name")),
+            "title": _kit_text(row.get("title")), "tags": [_kit_text(t) for t in tags],
+            "partype": resource, "stats": values, "spells": abilities,
+            "passive": {"name": _kit_text(passive.get("name")), "description": _description(passive)},
+            "profile": {
+                "range_band": "MELEE" if attack_range < 300 else "MID_RANGE" if attack_range < 525 else "LONG_RANGE",
+                "resource": " ".join(resource.split()) or "Unknown",
+                "ultimate_cooldown": abilities[3]["cooldown_burn"],
+                "basic_cooldowns": {s["slot"]: s["cooldown_burn"] for s in abilities[:3]},
+            },
+        }
+    if len({kit["key"] for kit in result.values()}) != len(result):
+        raise CatalogError("DUPLICATE_CHAMPION_IDENTITY")
+    return result
 
 
 def portrait_digest(data: bytes) -> str:

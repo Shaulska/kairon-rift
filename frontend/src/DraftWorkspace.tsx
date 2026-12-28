@@ -6,6 +6,7 @@ import type { KeyboardEvent } from "react";
 import type { CatalogView, ChampionView, KbChampion, PracticePreview } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 import { useCatalogPortraits, ChampionCard, ChampionChip, ChampionPortrait, DraftSlot } from "./Champion";
+import { ChampionKitCard } from "./ChampionKitCard";
 import { DraftRangePanel } from "./DraftRangePanel";
 import { PatchReference } from "./PatchReference";
 import { Icon } from "./Icons";
@@ -931,6 +932,9 @@ export function DraftWorkspace({
                 <dd>{state.context.patch_id ?? "Unknown"}</dd>
               </dl>
             </details>
+            {!state.synthetic && selection && (
+              <ChampionKitCard key={selection.champion_id} championId={selection.champion_id} draft />
+            )}
           </section>
         </div>
       )}

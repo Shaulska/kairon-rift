@@ -570,6 +570,117 @@ class CatalogView(Contract):
     champions: list[CatalogChampion]
 
 
+class ChampionSpellView(Contract):
+    slot: Literal["Q", "W", "E", "R"]
+    id: str
+    name: str
+    description: str
+    cooldown_burn: str
+    cost_burn: str
+    range_burn: str
+    maxrank: PositiveInt
+
+
+class ChampionPassiveView(Contract):
+    name: str
+    description: str
+
+
+class ChampionStatsView(Contract):
+    hp: float
+    hp_per_level: float
+    mp: float
+    mp_per_level: float
+    movespeed: float
+    armor: float
+    armor_per_level: float
+    spellblock: float
+    spellblock_per_level: float
+    attackrange: float
+    attackdamage: float
+    attackdamage_per_level: float
+    attackspeed: float
+    attackspeed_per_level: float
+
+
+class ChampionMechanicalProfile(Contract):
+    range_band: Literal["MELEE", "MID_RANGE", "LONG_RANGE"]
+    resource: str
+    ultimate_cooldown: str
+    basic_cooldowns: dict[Literal["Q", "W", "E"], str]
+
+
+class ChampionKitView(Contract):
+    champion_id: str
+    key: str
+    name: str
+    title: str
+    tags: list[str]
+    partype: str
+    stats: ChampionStatsView
+    passive: ChampionPassiveView
+    spells: list[ChampionSpellView] = Field(min_length=4, max_length=4)
+    profile: ChampionMechanicalProfile
+
+    @model_validator(mode="after")
+    def check_slots(self):
+        if [s.slot for s in self.spells] != list("QWER"):
+            raise ValueError("Expected ordered Q, W, E and R spells")
+        return self
+
+
+class ChampionKitResponse(Contract):
+    status: Literal["ready", "kit_unavailable"]
+    version: str | None
+    locale: str
+    catalog_status: Literal["ready", "stale", "unavailable", "unknown_patch"]
+    checked_at: Timestamp | None
+    kit: ChampionKitView | None
+
+
+class MechanicalChangeItem(Contract):
+    category: Literal["STAT", "SPELL_COOLDOWN", "SPELL_COST", "SPELL_RANGE"]
+    field: str
+    before: float | str
+    after: float | str
+
+
+class ChampionPatchDiffItem(Contract):
+    champion_id: str
+    name: str
+    changes: list[MechanicalChangeItem]
+
+
+class CatalogPatchDiffResponse(Contract):
+    status: Literal["ready", "insufficient_editions", "champion_unavailable", "unavailable"]
+    locale: str
+    cached_versions: list[str]
+    from_version: str | None
+    to_version: str | None
+    champions: list[ChampionPatchDiffItem]
+
+
+class TacticalWindowItem(Contract, frozen=True):
+    event: str
+    timing: str
+    note: str
+
+
+class TacticalPhaseAnchor(Contract, frozen=True):
+    phase: Literal["EARLY_GAME", "MID_GAME", "LATE_GAME", "OBJECTIVE_SETUP"]
+    timing: str
+    focus: str
+
+
+class TacticalRulesetResponse(Contract, frozen=True):
+    version: str
+    patch: str | None
+    provenance: Literal["curated_competitive_reference"]
+    verification_note: str
+    windows: tuple[TacticalWindowItem, ...]
+    phases: tuple[TacticalPhaseAnchor, ...]
+
+
 class ObservedDraftAction(Contract):
     sequence: PositiveInt
     kind: Literal["pick", "ban"]
@@ -753,4 +864,5 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     ClashPoolEvaluateRequest, ClashPoolEvaluateResponse,
     RiotClashSyncStatusResponse, RiotClashLinksResponse, RiotClashLinkSyncRequest,
     RiotClashLinkView, RiotClashDeleteResponse,
+    ChampionKitResponse, CatalogPatchDiffResponse, TacticalRulesetResponse,
 )}

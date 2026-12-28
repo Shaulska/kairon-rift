@@ -8,6 +8,7 @@ import type {
   LeagueCohort,
 } from "../../contracts/generated/http";
 import { ApiError, kbApi } from "./api";
+import { ChampionKitCard } from "./ChampionKitCard";
 import { ChampionPortrait } from "./Champion";
 import { gameCount, stageCount } from "./sampleSize";
 import { WinRate, WinRateNote } from "./WinRate";
@@ -132,8 +133,11 @@ export function MatchupsPanel({
   }
 
   const keyFor = (name: string) => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const unrecognized = catalog.length ? [applied.champion, applied.opponent].filter(value =>
-    value && !catalog.some(c => [c.id, c.name].some(n => keyFor(n) === keyFor(value)))) : [];
+  const selections = [applied.champion, applied.opponent].filter(Boolean);
+  const findChampion = (value: string) =>
+    catalog.find(c => [c.id, c.name].some(n => keyFor(n) === keyFor(value)));
+  const unrecognized = catalog.length ? selections.filter(value => !findChampion(value)) : [];
+  const inspected = new Set(selections.map(findChampion));
 
   function submitFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -278,6 +282,10 @@ export function MatchupsPanel({
             </Button>
           </div>
         </form>
+
+        {[...inspected].map(champion => champion && (
+          <ChampionKitCard key={champion.id} championId={champion.id} name={champion.name} />
+        ))}
 
         {data && (
           <div className="matchups-provenance" role="status">

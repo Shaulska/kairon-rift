@@ -28,7 +28,11 @@ ALWAYS_PUBLIC = {
     ("GET", "/v1/auth/me"), ("POST", "/v1/auth/login"), ("POST", "/v1/auth/logout"),
     ("POST", "/v1/auth/accept"), ("POST", "/v1/auth/recover"), ("POST", "/v1/auth/reset"),
 }
-FREE_TIER_PUBLIC = {
+REFERENCE_READS = {
+    ("GET", "/v1/catalog/champions/{champion_id}/kit"),
+    ("GET", "/v1/catalog/patch-diff"), ("GET", "/v1/catalog/tactical-ruleset"),
+}
+FREE_TIER_PUBLIC = REFERENCE_READS | {
     ("GET", "/v1/catalog/champions"), ("GET", "/v1/catalog/patch-evidence"),
     ("GET", "/v1/catalog/images/{version}/{locale}/{filename}"),
     ("GET", "/v1/clash/riot-sync/status"), ("GET", "/v1/patch-regimes"),
@@ -83,6 +87,11 @@ def test_anonymous_route_inventory(hosted, free):
         for method, template in routes:
             path = _path(template)
             assert is_free_route(method, path) == ((method, template) in FREE_TIER_PUBLIC)
+            if (method, template) in REFERENCE_READS:
+                response = client.get(path)
+                assert response.status_code == (200 if free else 401)
+                assert "set-cookie" not in response.headers
+                assert response.headers["cache-control"] == "no-store"
             if (method, template) in public:
                 print("public", method, template)
                 continue

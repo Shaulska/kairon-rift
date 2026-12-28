@@ -100,7 +100,10 @@ export type RiftOracleHttpContract =
   | RiotClashLinksResponse
   | RiotClashLinkSyncRequest
   | RiotClashLinkView
-  | RiotClashDeleteResponse;
+  | RiotClashDeleteResponse
+  | ChampionKitResponse
+  | CatalogPatchDiffResponse
+  | TacticalRulesetResponse;
 export type AwayTeamId = string;
 export type AwayTeamName = string;
 export type BlueTeamId = string | null;
@@ -2684,6 +2687,74 @@ export type Role24 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type TagLine = string;
 export type DeletedAtUtc = string;
 export type DeletedCount = number;
+export type CatalogStatus = 'ready' | 'stale' | 'unavailable' | 'unknown_patch';
+export type CheckedAt1 = string | null;
+export type ChampionId31 = string;
+export type Key1 = string;
+export type Name10 = string;
+export type Partype = string;
+export type Description3 = string;
+export type Name11 = string;
+export type RangeBand1 = 'MELEE' | 'MID_RANGE' | 'LONG_RANGE';
+export type Resource = string;
+export type UltimateCooldown = string;
+/**
+ * @minItems 4
+ * @maxItems 4
+ */
+export type Spells = [ChampionSpellView, ChampionSpellView, ChampionSpellView, ChampionSpellView];
+export type CooldownBurn = string;
+export type CostBurn = string;
+export type Description4 = string;
+export type Id1 = string;
+export type Maxrank = number;
+export type Name12 = string;
+export type RangeBurn = string;
+export type Slot = 'Q' | 'W' | 'E' | 'R';
+export type Armor = number;
+export type ArmorPerLevel = number;
+export type Attackdamage = number;
+export type AttackdamagePerLevel = number;
+export type Attackrange = number;
+export type Attackspeed = number;
+export type AttackspeedPerLevel = number;
+export type Hp = number;
+export type HpPerLevel = number;
+export type Movespeed = number;
+export type Mp = number;
+export type MpPerLevel = number;
+export type Spellblock = number;
+export type SpellblockPerLevel = number;
+export type Tags1 = string[];
+export type Title6 = string;
+export type Locale1 = string;
+export type Status30 = 'ready' | 'kit_unavailable';
+export type Version5 = string | null;
+export type CachedVersions = string[];
+export type ChampionId32 = string;
+export type After2 = number | string;
+export type Before2 = number | string;
+export type Category = 'STAT' | 'SPELL_COOLDOWN' | 'SPELL_COST' | 'SPELL_RANGE';
+export type Field3 = string;
+export type Changes1 = MechanicalChangeItem[];
+export type Name13 = string;
+export type Champions6 = ChampionPatchDiffItem[];
+export type FromVersion = string | null;
+export type Locale2 = string;
+export type Status31 = 'ready' | 'insufficient_editions' | 'champion_unavailable' | 'unavailable';
+export type ToVersion = string | null;
+export type Patch1 = string | null;
+export type Focus1 = string;
+export type Phase4 = 'EARLY_GAME' | 'MID_GAME' | 'LATE_GAME' | 'OBJECTIVE_SETUP';
+export type Timing = string;
+export type Phases = TacticalPhaseAnchor[];
+export type Provenance1 = 'curated_competitive_reference';
+export type VerificationNote = string;
+export type Version6 = string;
+export type Event = string;
+export type Note6 = string;
+export type Timing1 = string;
+export type Windows = TacticalWindowItem[];
 
 export interface ManualSeriesSetup {
   away_team_id: AwayTeamId;
@@ -5397,4 +5468,100 @@ export interface RiotClashLinkSyncRequest {
 export interface RiotClashDeleteResponse {
   deleted_at_utc: DeletedAtUtc;
   deleted_count: DeletedCount;
+}
+export interface ChampionKitResponse {
+  catalog_status: CatalogStatus;
+  checked_at: CheckedAt1;
+  kit: ChampionKitView | null;
+  locale: Locale1;
+  status: Status30;
+  version: Version5;
+}
+export interface ChampionKitView {
+  champion_id: ChampionId31;
+  key: Key1;
+  name: Name10;
+  partype: Partype;
+  passive: ChampionPassiveView;
+  profile: ChampionMechanicalProfile;
+  spells: Spells;
+  stats: ChampionStatsView;
+  tags: Tags1;
+  title: Title6;
+}
+export interface ChampionPassiveView {
+  description: Description3;
+  name: Name11;
+}
+export interface ChampionMechanicalProfile {
+  basic_cooldowns: BasicCooldowns;
+  range_band: RangeBand1;
+  resource: Resource;
+  ultimate_cooldown: UltimateCooldown;
+}
+export interface BasicCooldowns {
+  [k: string]: string;
+}
+export interface ChampionSpellView {
+  cooldown_burn: CooldownBurn;
+  cost_burn: CostBurn;
+  description: Description4;
+  id: Id1;
+  maxrank: Maxrank;
+  name: Name12;
+  range_burn: RangeBurn;
+  slot: Slot;
+}
+export interface ChampionStatsView {
+  armor: Armor;
+  armor_per_level: ArmorPerLevel;
+  attackdamage: Attackdamage;
+  attackdamage_per_level: AttackdamagePerLevel;
+  attackrange: Attackrange;
+  attackspeed: Attackspeed;
+  attackspeed_per_level: AttackspeedPerLevel;
+  hp: Hp;
+  hp_per_level: HpPerLevel;
+  movespeed: Movespeed;
+  mp: Mp;
+  mp_per_level: MpPerLevel;
+  spellblock: Spellblock;
+  spellblock_per_level: SpellblockPerLevel;
+}
+export interface CatalogPatchDiffResponse {
+  cached_versions: CachedVersions;
+  champions: Champions6;
+  from_version: FromVersion;
+  locale: Locale2;
+  status: Status31;
+  to_version: ToVersion;
+}
+export interface ChampionPatchDiffItem {
+  champion_id: ChampionId32;
+  changes: Changes1;
+  name: Name13;
+}
+export interface MechanicalChangeItem {
+  after: After2;
+  before: Before2;
+  category: Category;
+  field: Field3;
+}
+export interface TacticalRulesetResponse {
+  patch: Patch1;
+  phases: Phases;
+  provenance: Provenance1;
+  verification_note: VerificationNote;
+  version: Version6;
+  windows: Windows;
+}
+export interface TacticalPhaseAnchor {
+  focus: Focus1;
+  phase: Phase4;
+  timing: Timing;
+}
+export interface TacticalWindowItem {
+  event: Event;
+  note: Note6;
+  timing: Timing1;
 }

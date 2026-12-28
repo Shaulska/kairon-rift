@@ -151,7 +151,9 @@ def is_free_route(method: str, path: str) -> bool:
         return path in {"/v1/draft-forge/evaluate", "/v1/clash/pool-evaluate"}
     return method == "GET" and (
         path in {"/v1/clash/riot-sync/status", "/v1/catalog/champions", "/v1/catalog/patch-evidence", "/v1/kb/status",
+                 "/v1/catalog/patch-diff", "/v1/catalog/tactical-ruleset",
                  "/v1/kb/champions", "/v1/kb/matchups", "/v1/patch-regimes"}
+        or re.fullmatch(r"/v1/catalog/champions/[^/]+/kit", path) is not None
         or re.fullmatch(r"/v1/catalog/images/[^/]+/[^/]+/[^/]+", path) is not None
         or re.fullmatch(r"/v1/kb/champions/[^/]+/relations", path) is not None
     )

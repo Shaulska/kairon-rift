@@ -13,10 +13,13 @@ import sqlite3
 from time import monotonic
 from typing import Literal
 
-from ..http_models import CatalogChampion, CatalogView
+from ..http_models import (
+    CatalogChampion, CatalogPatchDiffResponse, CatalogView, ChampionKitResponse, ChampionKitView,
+    ChampionPatchDiffItem, MechanicalChangeItem,
+)
 from .riot_static import (
-    BUILD, FILENAME, JSON_LIMIT, LOCALE, PATCH, PNG_LIMIT, CatalogError, SummaryRow,
-    champion_rows, newest_build, official_get, portrait_digest,
+    BUILD, FILENAME, FULL_JSON_LIMIT, JSON_LIMIT, LOCALE, PATCH, PNG_LIMIT, CatalogError, SummaryRow,
+    champion_kits_from_full, champion_rows, newest_build, official_get, portrait_digest,
 )
 
 
@@ -31,6 +34,10 @@ CREATE TABLE IF NOT EXISTS editions (
 CREATE TABLE IF NOT EXISTS portraits (
     version TEXT, locale TEXT, filename TEXT, digest TEXT NOT NULL, png BLOB NOT NULL,
     PRIMARY KEY (version, locale, filename)
+);
+CREATE TABLE IF NOT EXISTS champion_kits (
+    version TEXT NOT NULL, locale TEXT NOT NULL, champion_id TEXT NOT NULL, payload TEXT NOT NULL,
+    PRIMARY KEY (version, locale, champion_id)
 );
 CREATE TABLE IF NOT EXISTS selections (
     selector TEXT, locale TEXT, version TEXT, checked_at TEXT NOT NULL, failed INTEGER NOT NULL,
@@ -55,10 +62,28 @@ def _select(db, selector, locale, version, checked_at, failed):
     """, (selector, locale, version, checked_at, failed))
 
 
+def _fetch_kits(fetch, build: str, locale: str, rows: list[SummaryRow], required: bool) -> dict[str, str]:
+    try:
+        data = fetch(f"/cdn/{build}/data/{locale}/championFull.json", FULL_JSON_LIMIT)
+    except (CatalogError, KeyError) as exc:
+        if isinstance(exc, CatalogError) and str(exc) != "OFFICIAL_FILE_UNAVAILABLE":
+            raise
+        if required:
+            raise CatalogError("OFFICIAL_FILE_UNAVAILABLE") from exc
+        return {}
+    kits = champion_kits_from_full(data, build)
+    if {cid: (kit["key"], kit["name"]) for cid, kit in kits.items()} != {r.id: (r.key, r.name) for r in rows}:
+        raise CatalogError("KIT_ROSTER_MISMATCH")
+    return {cid: json.dumps(kit, sort_keys=True, separators=(",", ":")) for cid, kit in kits.items()}
+
+
 def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch: str | None = None,
+                    include_kits: bool = True, require_kits: bool = False,
                     fetch: Callable[[str, int], bytes] = official_get, now: datetime | None = None) -> CatalogView:
     """Explicit refresh only. Fetch the complete public edition and publish in one transaction."""
     validate_selection(locale, patch)
+    if require_kits and not include_kits:
+        raise CatalogError("INVALID_KIT_OPTIONS")
     scope: Scope = "historical" if patch else "current"
     selector = patch or "current"
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -71,6 +96,7 @@ def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch
         try:
             build = newest_build(fetch("/api/versions.json", JSON_LIMIT), patch)
             rows = champion_rows(fetch(f"/cdn/{build}/data/{locale}/champion.json", JSON_LIMIT), build)
+            kits = _fetch_kits(fetch, build, locale, rows, require_kits) if include_kits else {}
             deadline = monotonic() + 180
 
             def download(row: SummaryRow):
@@ -92,6 +118,13 @@ def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch
                 raise CatalogError("PUBLISHED_EDITION_CHANGED")
             db.execute("INSERT OR IGNORE INTO editions VALUES (?, ?, ?, ?)", (build, locale, manifest, checked))
             db.executemany("INSERT OR REPLACE INTO portraits VALUES (?, ?, ?, ?, ?)", portraits)
+            if kits:
+                pinned = dict(db.execute(
+                    "SELECT champion_id, payload FROM champion_kits WHERE version=? AND locale=?", (build, locale)))
+                if pinned and pinned != kits:
+                    raise CatalogError("PUBLISHED_EDITION_CHANGED")
+                db.executemany("INSERT OR IGNORE INTO champion_kits VALUES (?, ?, ?, ?)",
+                               ((build, locale, cid, payload) for cid, payload in kits.items()))
             _select(db, build.rsplit(".", 1)[0], locale, build, checked, False)
             if scope == "current":
                 _select(db, "current", locale, build, checked, False)
@@ -189,3 +222,130 @@ def resolve_champion(catalog: CatalogView, namespace: Literal["riot-id", "riot-k
         if (namespace == "riot-id" and row.id == identity) or (namespace == "riot-key" and row.key == identity):
             return ChampionMatch("resolved", row)
     return ChampionMatch("unresolved", None)
+
+
+def _champion(catalog: CatalogView, identity: str) -> CatalogChampion | None:
+    direct = resolve_champion(catalog, "riot-id", identity)
+    if direct.champion:
+        return direct.champion
+    folded = identity.casefold()
+    matches = [c for c in catalog.champions if folded in (c.id.casefold(), c.name.casefold())]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _kits(db, version: str, locale: str, champion_id: str | None) -> dict[str, ChampionKitView]:
+    sql = "SELECT champion_id, payload FROM champion_kits WHERE version=? AND locale=?"
+    params = (version, locale)
+    if champion_id is not None:
+        sql += " AND champion_id=?"
+        params += (champion_id,)
+    result = {}
+    for cid, payload in db.execute(sql, params):
+        kit = ChampionKitView.model_validate_json(payload)
+        if cid != kit.champion_id:
+            raise CatalogError("INVALID_KIT_IDENTITY")
+        result[cid] = kit
+    return result
+
+
+def validated_kit_count(cache: Path, catalog: CatalogView) -> int:
+    """Verify stored payloads for the refresh report, including any retained immutable edition."""
+    if not catalog.version:
+        return 0
+    try:
+        with closing(_readonly(cache)) as db:
+            kits = _kits(db, catalog.version, catalog.locale, None)
+    except (ValueError, TypeError) as exc:
+        raise CatalogError("INVALID_CACHED_KIT") from exc
+    if kits and {k: v.key for k, v in kits.items()} != {c.id: c.key for c in catalog.champions}:
+        raise CatalogError("KIT_ROSTER_MISMATCH")
+    return len(kits)
+
+
+def read_champion_kit(cache: Path, champion_id: str, *, scope: Scope = "current", locale: str = "en_US",
+                      patch: str | None = None, version: str | None = None) -> ChampionKitResponse:
+    catalog = read_catalog(cache, scope=scope, patch=patch, version=version, locale=locale)
+    champion = _champion(catalog, champion_id)
+    kit = None
+    if champion and catalog.version:
+        try:
+            with closing(_readonly(cache)) as db:
+                candidate = _kits(db, catalog.version, locale, champion.id).get(champion.id)
+                if candidate and (candidate.key, candidate.name) == (champion.key, champion.name):
+                    kit = candidate
+        except (sqlite3.Error, OSError, TypeError, ValueError):
+            # Older caches only contain the summary and portraits. Never migrate on a read.
+            pass
+    return ChampionKitResponse(status="ready" if kit else "kit_unavailable", version=catalog.version,
+                               locale=locale, catalog_status=catalog.status, checked_at=catalog.checked_at, kit=kit)
+
+
+def _changes(old: ChampionKitView, new: ChampionKitView) -> list[MechanicalChangeItem]:
+    changes = []
+    for field, before in old.stats.model_dump().items():
+        after = getattr(new.stats, field)
+        if before != after:
+            changes.append(MechanicalChangeItem(category="STAT", field=field, before=before, after=after))
+    for left, right in zip(old.spells, new.spells, strict=True):
+        for field, category in (("cooldown_burn", "SPELL_COOLDOWN"), ("cost_burn", "SPELL_COST"),
+                                ("range_burn", "SPELL_RANGE")):
+            before, after = getattr(left, field), getattr(right, field)
+            if before != after:
+                changes.append(MechanicalChangeItem(category=category, field=f"{right.slot}.{field}",
+                                                    before=before, after=after))
+    return changes
+
+
+def _build_key(version: str) -> tuple[int, ...]:
+    return tuple(map(int, version.split(".")))
+
+
+def read_catalog_patch_diff(cache: Path, *, from_version: str | None = None, to_version: str | None = None,
+                            locale: str = "en_US", champion_id: str | None = None) -> CatalogPatchDiffResponse:
+    validate_selection(locale, None, from_version)
+    validate_selection(locale, None, to_version)
+    if from_version and to_version and _build_key(from_version) >= _build_key(to_version):
+        raise CatalogError("INVALID_CATALOG_SELECTOR")
+    result = CatalogPatchDiffResponse(status="insufficient_editions", locale=locale, cached_versions=[],
+                                      from_version=from_version, to_version=to_version, champions=[])
+    if not cache.is_file():
+        return result
+    try:
+        with closing(_readonly(cache)) as db:
+            db.execute("BEGIN")
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='champion_kits'").fetchone():
+                return result
+            versions = db.execute("SELECT DISTINCT version FROM champion_kits WHERE locale=?", (locale,))
+            builds = sorted((v for v, in versions if BUILD.fullmatch(v)), key=_build_key)
+            result.cached_versions = builds
+            if len(builds) < 2:
+                return result
+            end = to_version or builds[-1]
+            if end not in builds or end == builds[0]:
+                return result
+            start = from_version or builds[builds.index(end) - 1]
+            if start not in builds or start == end:
+                return result
+            result.from_version, result.to_version = start, end
+            if champion_id is not None:
+                catalog = read_catalog(cache, scope="historical", version=end, locale=locale)
+                champion = _champion(catalog, champion_id)
+                if not champion:
+                    result.status = "champion_unavailable"
+                    return result
+                champion_id = champion.id
+            old = _kits(db, start, locale, champion_id)
+            new = _kits(db, end, locale, champion_id)
+    except (sqlite3.Error, OSError, TypeError, ValueError):
+        result.status = "unavailable"
+        return result
+    shared = [cid for cid in sorted(old.keys() & new.keys()) if old[cid].key == new[cid].key]
+    if champion_id and not shared:
+        result.status = "champion_unavailable"
+        return result
+    result.status = "ready"
+    result.champions = [
+        ChampionPatchDiffItem(champion_id=cid, name=new[cid].name, changes=changes)
+        for cid in shared if (changes := _changes(old[cid], new[cid]))
+    ]
+    return result

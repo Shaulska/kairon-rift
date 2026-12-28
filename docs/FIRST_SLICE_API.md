@@ -143,6 +143,31 @@ In **Draft workspace → Preparation catalog → Patch 26.23 · Syndra E**, a co
 
 `GET /v1/catalog/champions` reads the cached current build. Historical reads require `scope=historical` and an admitted Data Dragon patch or pinned version. `GET /v1/catalog/images/{version}/{locale}/{filename}` serves an immutable verified PNG or a 404. All catalog metadata responses and errors carry `Cache-Control: no-store`. Successful versioned portraits carry `private, max-age=31536000, immutable`. These routes read the local cache. Only the explicit refresh CLI makes public network requests. [Catalog operation](VISUAL_FIRST_CANDIDATE.md)
 
+### Champion kits, build comparisons and tactical clocks
+
+Use **Abilities & cooldowns** after applying a champion or opponent in Matchups. In a non-synthetic draft, select a candidate from the pool or Preparation catalog and open **Kit & cooldowns** below Draft rules and history. The card reads on demand and pins its comparison to the returned build. A coach can check whether a planned trade assumes the right range or cooldown before confirming a choice. This reference never changes availability, validates tournament rules, predicts a matchup or activates a plan.
+
+| Read-only request | Selection and response |
+|---|---|
+| `GET /v1/catalog/champions/{champion_id}/kit` | Defaults to `scope=current` and `locale=en_US`. Use `scope=historical` with Data Dragon `patch=16.23` or `version=16.23.1`. An exact Riot ID wins, followed by a unique case-insensitive ID or display name match. For example, Wukong resolves to `MonkeyKing`. A ready result includes the build, catalog freshness, check time, stats, passive, ordered Q/W/E/R, rank strings and range profile. A missing build, old cache or unknown champion returns HTTP 200 with `kit_unavailable` and a null kit. |
+| `GET /v1/catalog/patch-diff` | Compares the newest two kit editions for `locale` in numeric order. Pin `to_version` to use its cached predecessor or supply `from_version` to choose the earlier build. Optionally filter by `champion_id`. Only shared ID/key pairs are compared. Changes include the field, before and after values and one of `STAT`, `SPELL_COOLDOWN`, `SPELL_COST` or `SPELL_RANGE`. A ready empty list means no tracked changes. Missing builds return `insufficient_editions` with the cached versions. Missing filtered identities return `champion_unavailable`. Unreadable comparisons return `unavailable`. |
+| `GET /v1/catalog/tactical-ruleset` | Returns the versioned [Summoner's Rift reference](../backend/rift_oracle/tactical_ruleset.py), planning windows, four phase anchors and a tournament verification note. Optional `patch` echoes the requested public label, including forms such as `27.01`. It confers no realm verification. |
+
+Invalid selectors, inconsistent patch and version pairs and reversed or identical explicit builds return 422. The three routes use local reference data, set no cookies and perform no writes. They require hosted authentication unless guest preparation is enabled. No champion or match selection leaves the service.
+
+The current card is a base-game reference independent of the workspace patch, historical matchup cohort, ability haste, items and live cast state. The bands use base attack range below 300, from 300 through 524 and at least 525. Data Dragon rank strings are displayed as supplied. Cached builds can skip releases. The comparison omits other mechanics and cannot establish the direction of a balance change or a win-rate effect.
+
+Refresh the two editions explicitly, using the desired historical Data Dragon patch in the first command.
+
+```sh
+uv run python scripts/refresh_riot_catalog.py --patch 16.23 --require-kits
+uv run python scripts/refresh_riot_catalog.py --require-kits
+```
+
+The [refresh command](../scripts/refresh_riot_catalog.py) reports `validated_kits` for the selected edition. The 8 MiB full document must agree with the summary roster. The summary, portraits and kits publish atomically. Without `--require-kits`, an unavailable full file permits summary and portrait publication. Malformed data fails the refresh. Existing pinned kits cannot be replaced. A failed refresh retains the prior selection and marks it stale.
+
+The curated timing reference distinguishes older examples from changes in Riot's [25.09 notes](https://www.leagueoflegends.com/en-gb/news/game-updates/patch-25-09-notes/) for Voidgrubs and Herald and [26.1 notes](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) for the earlier start, Scuttle, Homeguard, plating and Baron. Wave, level and setup windows are planning cues. Check the realm, actual wave state and objective timers before using them. [Offline regression cases](../tests/backend/test_wf171_champion_kits_and_tactical_ruleset.py)
+
 ## Timed archive observer
 
 `POST /v1/retrospective/replay` accepts `source` of `SYNTHETIC` or `HISTORICAL`. It creates the local active session at cursor zero. Historical mode requires source-enabled admission. `GET /v1/retrospective/replay/{session}` returns the confirmed cursor, playback status, speed, source identity, perspective and latest admissible frame. `POST` to the same session accepts one `command` of `play`, `pause`, `speed_1` or `speed_2`. EOF and ERROR are terminal. Superseded session IDs return 409. All responses use no-store. [Playback and disclosure](SOURCE_BACKED_COACHING.md#timed-local-playback)
@@ -192,6 +217,7 @@ When authentication is required and enabled guest access is reported by `GET /v1
 | Method | Paths |
 |---|---|
 | GET | `/v1/catalog/champions`, `/v1/catalog/images/{version}/{locale}/{filename}`, `/v1/catalog/patch-evidence` |
+| GET | `/v1/catalog/champions/{champion_id}/kit`, `/v1/catalog/patch-diff`, `/v1/catalog/tactical-ruleset` |
 | GET | `/v1/kb/status`, `/v1/kb/champions`, `/v1/kb/champions/{champion_id}/relations`, `/v1/kb/matchups`, `/v1/patch-regimes` |
 | GET | `/v1/clash/riot-sync/status` |
 | POST | `/v1/draft-forge/evaluate`, `/v1/clash/pool-evaluate` |

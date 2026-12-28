@@ -4,8 +4,8 @@
 **Competition:** Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL)  
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
-**Last updated:** 2026-12-27
-**Log version:** 1.44 (WF-170, Hosted access and export formats)
+**Last updated:** 2026-12-28
+**Log version:** 1.45 (WF-171, Champion kits and tactical reference)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2146,6 +2146,16 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Verification** — 53 required and 20 related pytest cases passed with the existing Starlette TestClient deprecation. Generator, contract types, frontend typecheck, build, CSS references, whitespace and clean-copy documentation passed. All four requested Playwright suites passed. Local HTTPS retained a session on cross-site navigation, served a single CSP per review page and returned 404 for hosted documentation. The two-theme checks at 1440 and 360 px covered 16 files and five formats. Minimum sampled dialog text contrast was 7.02 to 1 with zero horizontal overflow. Local Nginx 1.27.5 syntax and burst tests, Caddy validation and Compose configuration passed.
 - **Limits and next step** — The first database probe used an incorrect context field. The corrected check uses the immutable context ID and a positive write control. Docker was offline. The proxy fixture substituted loopback addresses. The gallery and handoff in `.test-artifacts/wf170/` use fictional data. The private receipt records synchronization separately. No live edge, Office, screen reader, advisory detector or independent audit. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`. Next, owner review of the diff, evidence and [deployment procedure](docs/DEPLOY.md) before any release.
 
+### WF-171 — Champion kits and tactical reference · 2026-12-28
+
+- **Authority** — OpenAI Codex used Caveman and the Existing Screen Audit on `feat/wf171-champion-kits-and-tactical-ruleset` from main `7ac550254002757f53b633f6103f889b744a515a`. The owner approved the Matchups and Draft disclosure plan. G1–G6 preserved. No new dependency, commit, push, merge or VPS change.
+- **Source check** — Riot's public English full documents for 16.23.1 and 16.24.1 each contained 173 champions and four spells per champion. Riot labels these documents `champion` and supplies the version at the root. [Patch 26.1](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) changed minion, Scuttle, Baron and plating rules. Keep older regime examples separate from match evidence.
+- **Decision support (PA24–PA27)** — A coach can compare a trade or reset assumption against base range, costs and cooldowns in [Matchups](frontend/src/MatchupsPanel.tsx) or [Candidate preview](frontend/src/DraftWorkspace.tsx). [Kit details](frontend/src/ChampionKitCard.tsx) show the cached build, stale state and applicable diff. Server confirmation, legal alternatives, active intent and execution records remain independent. Historical advice and live windows require separate evidence.
+- **Mechanics** — The [catalog](backend/rift_oracle/adapters/riot_catalog.py) checks roster identity and publishes immutable kits alongside portraits. The [three GET routes](docs/FIRST_SLICE_API.md#champion-kits-build-comparisons-and-tactical-clocks) use the regenerated transport contracts. The two isolated official refreshes validated 173 kits and 173 squares per build. Five champions had seven tracked changes. A repeat CLI check encountered a connection failure and succeeded on retry.
+- **Verification** — 114 targeted pytest cases passed with the existing Starlette TestClient deprecation warning. The first run exposed an obsolete plain-text 500 assertion. The revised check enforces WF-162 sanitized JSON, error redaction and no-store. [Hosted inventory](tests/backend/test_wf170_hosted_security.py) covered 111 pairs, 15 public with guest preparation off and 29 with it on. All three new reads returned 401 or 200 as configured. PostgreSQL statement probes detected no writes across 48 GET and two HEAD paths for anonymous and staff readers in both modes. No cookies changed.
+- **Browser and build** — Both contract checks, typecheck, Vite, CSS references, whitespace and clean-copy documentation passed. The unchanged browser, PR3, PR4, WF-159 and local HTTPS Riot review suites passed. The new card had zero horizontal overflow and minimum sampled text contrast of 6.83 to 1 across 24 Chromium layouts. Dark and Light comparisons covered both views at 1440 and 360 px. The desktop pool now stays visible beside a long kit. Additional checks covered keyboard access, missing and stale data, cancellation, retry, forced colors and 200% CSS zoom.
+- **Limits and next step** — The local gallery and handoff in `.test-artifacts/wf171/` use public static references and fictional practice data. The private receipt records mirror verification separately. No live tournament verification, production refresh, screen reader, advisory detector or independent audit. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`. Owner review precedes publication, deployment, hosted catalog refresh and WF-172.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2343,6 +2353,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.42 | 2026-12-27 | WF-168. Model admission explanations, draft comparison, Active Plan actions and staff authority. |
 | 1.43 | 2026-12-27 | WF-169. Manual draft reset, role scanning, practice portraits, plan presets, TEAM downloads and scoreboard parity. |
 | 1.44 | 2026-12-27 | WF-170. Hosted route inventory, authenticated writes, edge request limits, crawler controls and five TEAM brief formats. |
+| 1.45 | 2026-12-28 | WF-171. Cached champion kits, mechanical build comparisons, tactical clocks and two coach disclosures. |
 
 ## 10. Provenance of the forwarded review summary
 

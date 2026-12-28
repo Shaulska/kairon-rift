@@ -1,0 +1,95 @@
+.kit-disclosure {
+  min-width: 0;
+  font: 400 var(--ro-type-label-size)/1.55 var(--font-ui);
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.kit-disclosure > summary {
+  min-height: var(--ro-target);
+  padding: 12px 0;
+  font-weight: 650;
+  color: var(--ro-interactive);
+  cursor: pointer;
+}
+
+.kit-disclosure > summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.champion-kit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ro-space-12);
+}
+
+.kit-source {
+  font-size: var(--ro-type-caption-size);
+}
+
+.champion-kit strong,
+.kit-spell,
+.kit-stats {
+  color: var(--ink-primary);
+}
+
+.kit-spell,
+.kit-stats {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px var(--ro-space-12);
+}
+
+.kit-spell strong {
+  margin-right: auto;
+}
+
+.kit-spell span {
+  font: 500 var(--ro-type-caption-size)/1.5 var(--font-mono);
+}
+
+.kit-diff {
+  background: var(--accent-cyan-soft);
+  border-radius: var(--radius-control);
+  padding: var(--ro-space-8) var(--ro-space-12);
+  color: var(--ink-primary);
+}
+
+.champion-kit table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: inherit;
+  color: inherit;
+}
+
+.champion-kit th,
+.champion-kit td {
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--border-glass);
+  padding: var(--ro-space-8) 0;
+}
+
+.champion-kit th {
+  width: 24px;
+  color: var(--accent-cyan-bright);
+  font: 600 var(--ro-type-body-size)/1.45 var(--font-mono);
+}
+
+.kit-disclosure[open] > summary {
+  margin-bottom: var(--ro-space-8);
+}
+
+/* Keep the filtered pool in sight while reading a longer kit beside it. */
+@media (min-width: 1000px) {
+  @container (min-width: 741px) {
+    .dw-work:has(.kit-disclosure[open]) > .dw-pool {
+      position: sticky;
+      top: var(--ro-space-8);
+    }
+  }
+}

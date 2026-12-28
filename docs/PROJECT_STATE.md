@@ -2,9 +2,11 @@
 
 **Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
 
-**Updated:** 2026-12-27 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-28 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
+
+**WF-171 (2026-12-28)** — Local uncommitted candidate on `feat/wf171-champion-kits-and-tactical-ruleset` from main `7ac550254002`. In Matchups and non-synthetic Draft, coaches can [inspect base abilities and compare cached builds](FIRST_SLICE_API.md#champion-kits-build-comparisons-and-tactical-clocks) before confirming a choice. The [tactical reference](../backend/rift_oracle/tactical_ruleset.py) separates patch regimes and requires realm verification. The hosted inventory covers 111 method and path pairs. [WF-171](../AI_WORKFLOW_LOG.md#wf-171--champion-kits-and-tactical-reference--2026-12-28) records local tests, public Data Dragon checks and limitations. No change to coach authority, model admission or deployment. H06 `human_coach_validation: NOT_RUN`. `PENDING_CROSS_OS_MATRIX`. Next, owner review of the local diff and gallery before release, hosted catalog refresh or WF-172.
 
 **WF-170 (2026-12-27)** — Uncommitted candidate on `feat/wf170-hosted-security-and-export-format-sync` from main `6cc38127a18f`. [Hosted access](DEPLOY.md) retains public review pages, closes schema routes, requires same-origin writes and preserves a signed-in coach's workspace link. The [route inventory](../tests/backend/test_wf170_hosted_security.py) checks 108 method and path pairs per mode. [Export brief](../frontend/src/ExportModal.tsx) offers five formats and shows the approved TEAM card before download. [WF-170](../AI_WORKFLOW_LOG.md#wf-170--hosted-access-and-export-formats--2026-12-27) records local checks and limits. No contract change or deployment. H06 `human_coach_validation: NOT_RUN`. `PENDING_CROSS_OS_MATRIX`. Next, owner review before publication and separate validation and recreation of the API, Nginx and Caddy containers.
 

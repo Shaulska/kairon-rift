@@ -1603,6 +1603,71 @@
       "title": "CatalogChampion",
       "type": "object"
     },
+    "CatalogPatchDiffResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "cached_versions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cached Versions",
+          "type": "array"
+        },
+        "champions": {
+          "items": {
+            "$ref": "#/$defs/ChampionPatchDiffItem"
+          },
+          "title": "Champions",
+          "type": "array"
+        },
+        "from_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "From Version"
+        },
+        "locale": {
+          "title": "Locale",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "insufficient_editions",
+            "champion_unavailable",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "to_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "To Version"
+        }
+      },
+      "required": [
+        "status",
+        "locale",
+        "cached_versions",
+        "from_version",
+        "to_version",
+        "champions"
+      ],
+      "title": "CatalogPatchDiffResponse",
+      "type": "object"
+    },
     "CatalogView": {
       "additionalProperties": false,
       "properties": {
@@ -1749,6 +1814,366 @@
         "share"
       ],
       "title": "ChampionFrequency",
+      "type": "object"
+    },
+    "ChampionKitResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "catalog_status": {
+          "enum": [
+            "ready",
+            "stale",
+            "unavailable",
+            "unknown_patch"
+          ],
+          "title": "Catalog Status",
+          "type": "string"
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checked At"
+        },
+        "kit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChampionKitView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locale": {
+          "title": "Locale",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "kit_unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        }
+      },
+      "required": [
+        "status",
+        "version",
+        "locale",
+        "catalog_status",
+        "checked_at",
+        "kit"
+      ],
+      "title": "ChampionKitResponse",
+      "type": "object"
+    },
+    "ChampionKitView": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "partype": {
+          "title": "Partype",
+          "type": "string"
+        },
+        "passive": {
+          "$ref": "#/$defs/ChampionPassiveView"
+        },
+        "profile": {
+          "$ref": "#/$defs/ChampionMechanicalProfile"
+        },
+        "spells": {
+          "items": {
+            "$ref": "#/$defs/ChampionSpellView"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Spells",
+          "type": "array"
+        },
+        "stats": {
+          "$ref": "#/$defs/ChampionStatsView"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "champion_id",
+        "key",
+        "name",
+        "title",
+        "tags",
+        "partype",
+        "stats",
+        "passive",
+        "spells",
+        "profile"
+      ],
+      "title": "ChampionKitView",
+      "type": "object"
+    },
+    "ChampionMechanicalProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "basic_cooldowns": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "Q",
+              "W",
+              "E"
+            ]
+          },
+          "title": "Basic Cooldowns",
+          "type": "object"
+        },
+        "range_band": {
+          "enum": [
+            "MELEE",
+            "MID_RANGE",
+            "LONG_RANGE"
+          ],
+          "title": "Range Band",
+          "type": "string"
+        },
+        "resource": {
+          "title": "Resource",
+          "type": "string"
+        },
+        "ultimate_cooldown": {
+          "title": "Ultimate Cooldown",
+          "type": "string"
+        }
+      },
+      "required": [
+        "range_band",
+        "resource",
+        "ultimate_cooldown",
+        "basic_cooldowns"
+      ],
+      "title": "ChampionMechanicalProfile",
+      "type": "object"
+    },
+    "ChampionPassiveView": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "description"
+      ],
+      "title": "ChampionPassiveView",
+      "type": "object"
+    },
+    "ChampionPatchDiffItem": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/MechanicalChangeItem"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "champion_id",
+        "name",
+        "changes"
+      ],
+      "title": "ChampionPatchDiffItem",
+      "type": "object"
+    },
+    "ChampionSpellView": {
+      "additionalProperties": false,
+      "properties": {
+        "cooldown_burn": {
+          "title": "Cooldown Burn",
+          "type": "string"
+        },
+        "cost_burn": {
+          "title": "Cost Burn",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "maxrank": {
+          "minimum": 1,
+          "title": "Maxrank",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "range_burn": {
+          "title": "Range Burn",
+          "type": "string"
+        },
+        "slot": {
+          "enum": [
+            "Q",
+            "W",
+            "E",
+            "R"
+          ],
+          "title": "Slot",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slot",
+        "id",
+        "name",
+        "description",
+        "cooldown_burn",
+        "cost_burn",
+        "range_burn",
+        "maxrank"
+      ],
+      "title": "ChampionSpellView",
+      "type": "object"
+    },
+    "ChampionStatsView": {
+      "additionalProperties": false,
+      "properties": {
+        "armor": {
+          "title": "Armor",
+          "type": "number"
+        },
+        "armor_per_level": {
+          "title": "Armor Per Level",
+          "type": "number"
+        },
+        "attackdamage": {
+          "title": "Attackdamage",
+          "type": "number"
+        },
+        "attackdamage_per_level": {
+          "title": "Attackdamage Per Level",
+          "type": "number"
+        },
+        "attackrange": {
+          "title": "Attackrange",
+          "type": "number"
+        },
+        "attackspeed": {
+          "title": "Attackspeed",
+          "type": "number"
+        },
+        "attackspeed_per_level": {
+          "title": "Attackspeed Per Level",
+          "type": "number"
+        },
+        "hp": {
+          "title": "Hp",
+          "type": "number"
+        },
+        "hp_per_level": {
+          "title": "Hp Per Level",
+          "type": "number"
+        },
+        "movespeed": {
+          "title": "Movespeed",
+          "type": "number"
+        },
+        "mp": {
+          "title": "Mp",
+          "type": "number"
+        },
+        "mp_per_level": {
+          "title": "Mp Per Level",
+          "type": "number"
+        },
+        "spellblock": {
+          "title": "Spellblock",
+          "type": "number"
+        },
+        "spellblock_per_level": {
+          "title": "Spellblock Per Level",
+          "type": "number"
+        }
+      },
+      "required": [
+        "hp",
+        "hp_per_level",
+        "mp",
+        "mp_per_level",
+        "movespeed",
+        "armor",
+        "armor_per_level",
+        "spellblock",
+        "spellblock_per_level",
+        "attackrange",
+        "attackdamage",
+        "attackdamage_per_level",
+        "attackspeed",
+        "attackspeed_per_level"
+      ],
+      "title": "ChampionStatsView",
       "type": "object"
     },
     "ChampionView": {
@@ -8039,6 +8464,55 @@
         "missing_reason"
       ],
       "title": "MapSelection",
+      "type": "object"
+    },
+    "MechanicalChangeItem": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "After"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Before"
+        },
+        "category": {
+          "enum": [
+            "STAT",
+            "SPELL_COOLDOWN",
+            "SPELL_COST",
+            "SPELL_RANGE"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "field",
+        "before",
+        "after"
+      ],
+      "title": "MechanicalChangeItem",
       "type": "object"
     },
     "ModelGateCheck": {
@@ -18675,6 +19149,113 @@
       "title": "Support",
       "type": "object"
     },
+    "TacticalPhaseAnchor": {
+      "additionalProperties": false,
+      "properties": {
+        "focus": {
+          "title": "Focus",
+          "type": "string"
+        },
+        "phase": {
+          "enum": [
+            "EARLY_GAME",
+            "MID_GAME",
+            "LATE_GAME",
+            "OBJECTIVE_SETUP"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "timing": {
+          "title": "Timing",
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase",
+        "timing",
+        "focus"
+      ],
+      "title": "TacticalPhaseAnchor",
+      "type": "object"
+    },
+    "TacticalRulesetResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "patch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Patch"
+        },
+        "phases": {
+          "items": {
+            "$ref": "#/$defs/TacticalPhaseAnchor"
+          },
+          "title": "Phases",
+          "type": "array"
+        },
+        "provenance": {
+          "const": "curated_competitive_reference",
+          "title": "Provenance",
+          "type": "string"
+        },
+        "verification_note": {
+          "title": "Verification Note",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "windows": {
+          "items": {
+            "$ref": "#/$defs/TacticalWindowItem"
+          },
+          "title": "Windows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "version",
+        "patch",
+        "provenance",
+        "verification_note",
+        "windows",
+        "phases"
+      ],
+      "title": "TacticalRulesetResponse",
+      "type": "object"
+    },
+    "TacticalWindowItem": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "title": "Event",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "timing": {
+          "title": "Timing",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "timing",
+        "note"
+      ],
+      "title": "TacticalWindowItem",
+      "type": "object"
+    },
     "TeamFlexAssignment": {
       "additionalProperties": false,
       "properties": {
@@ -19980,6 +20561,15 @@
     },
     {
       "$ref": "#/$defs/RiotClashDeleteResponse"
+    },
+    {
+      "$ref": "#/$defs/ChampionKitResponse"
+    },
+    {
+      "$ref": "#/$defs/CatalogPatchDiffResponse"
+    },
+    {
+      "$ref": "#/$defs/TacticalRulesetResponse"
     }
   ],
   "title": "RiftOracleHttpContract"

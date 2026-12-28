@@ -58,6 +58,8 @@ class PublicFiles:
         self.paths.append(path)
         if path == "/api/versions.json":
             return json.dumps(self.versions).encode()
+        if path.endswith("/championFull.json"):
+            raise KeyError(path)  # This legacy transport has only summaries and squares.
         if path.endswith(".png"):
             return self.image
         head, cdn, version, data, locale, summary = path.split("/")
@@ -117,7 +119,8 @@ def test_refresh_and_offline_routes_keep_current_and_historical_builds_separate(
     assert client.get(BASE, params={"locale": "fr_FR"}).json()["status"] == "unavailable"
     assert sorted(files.paths) == sorted(["/api/versions.json"] * 2 + [
         f"/cdn/{build}/{part}" for build in ["90.9.10", "90.10.1"]
-        for part in ["data/en_US/champion.json", "img/champion/Copper.png", "img/champion/Glass.png"]])
+        for part in ["data/en_US/champion.json", "data/en_US/championFull.json",
+                     "img/champion/Copper.png", "img/champion/Glass.png"]])
 
     files.versions = ["90.11.1", "90.10.1"]
     files.rows = {"Tide": ("777", "Ocean")}
@@ -337,5 +340,34 @@ def test_metadata_cache_policy_covers_route_errors_and_framework_failure(tmp_pat
 
     monkeypatch.setattr(routes, "read_catalog", unavailable)
     response = client.get(BASE)
-    assert response.status_code == 500 and response.text == "Internal Server Error"
+    assert response.status_code == 500 and response.json()["error"]["code"] == "INTERNAL_ERROR"
+    assert "Fictional cache failure" not in response.text
     assert response.headers.get("cache-control") == "no-store"
+
+
+def test_full_transport_errors_and_size_limits(tmp_path):
+    from rift_oracle.adapters.riot_catalog import CatalogError, refresh_catalog
+    from rift_oracle.adapters.riot_static import FULL_JSON_LIMIT, JSON_LIMIT, parse_json
+
+    data = b"{}" + b" " * JSON_LIMIT
+    with pytest.raises(CatalogError, match="FILE_SIZE_LIMIT"):
+        parse_json(data)
+    assert parse_json(data, FULL_JSON_LIMIT) == {}
+    with pytest.raises(CatalogError, match="FILE_SIZE_LIMIT"):
+        parse_json(b" " * (FULL_JSON_LIMIT + 1), FULL_JSON_LIMIT)
+
+    cache, files = tmp_path / "catalog.sqlite3", PublicFiles()
+    def fetch(path, limit):
+        if path.endswith("championFull.json"):
+            if error == "INVALID_JSON":
+                return b"{"
+            raise CatalogError(error)
+        return files(path, limit)
+
+    error = "OFFICIAL_FILE_UNAVAILABLE"
+    assert refresh_catalog(cache, fetch=fetch).status == "ready"
+    with pytest.raises(CatalogError, match=error):
+        refresh_catalog(cache, fetch=fetch, require_kits=True)
+    for error in ("INVALID_JSON", "FILE_SIZE_LIMIT", "OFFICIAL_FILE_TIMEOUT"):
+        with pytest.raises(CatalogError, match=error):
+            refresh_catalog(cache, fetch=fetch)

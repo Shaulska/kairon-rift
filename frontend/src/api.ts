@@ -4,6 +4,7 @@ import type {
   SoloqSignalsResponse, ScrimListResponse, ScrimImportRequest, ScrimCsvImportRequest, ScrimCsvImportResponse, ScrimDeleteResponse, ScrimMetadata,
   DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
   RosterComfortOverrides, RosterComfortOverrideView,
+  ChampionKitResponse, CatalogPatchDiffResponse, TacticalRulesetResponse,
   CatalogView, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse, KbMatchupsResponse,
   BlueprintListResponse, PlaybookBlueprintView, SendToWorkspaceResponse, EmailRegisterRequest,
   AuthStatusResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
@@ -340,6 +341,15 @@ export const api = {
     if (fromPatch) params.set("from_patch", fromPatch);
     return requestData(`/v1/scouting/profile?${params}`, undefined, signal);
   },
+  championKit: (championId: string, signal: AbortSignal): Promise<ChampionKitResponse> =>
+    requestData(`/v1/catalog/champions/${encodeURIComponent(championId)}/kit`, undefined, signal),
+  catalogPatchDiff: (
+    params: { champion_id?: string; from_version?: string; to_version?: string; locale?: string },
+    signal: AbortSignal,
+  ): Promise<CatalogPatchDiffResponse> =>
+    requestData(`/v1/catalog/patch-diff?${new URLSearchParams(params)}`, undefined, signal),
+  tacticalRuleset: (patch: string | undefined, signal: AbortSignal): Promise<TacticalRulesetResponse> =>
+    requestData("/v1/catalog/tactical-ruleset" + (patch ? "?" + new URLSearchParams({ patch }) : ""), undefined, signal),
   publicPatchEvidence: (signal: AbortSignal): Promise<PatchLookup> => {
     const params = new URLSearchParams({
       scope: "PUBLIC_PATCH", official_label: "26.23", source_build: "16.23.1",
