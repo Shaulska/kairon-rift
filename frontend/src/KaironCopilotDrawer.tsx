@@ -57,11 +57,14 @@ function loadSettings(owner: string): Settings {
 }
 
 type Recognition = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
   start(): void;
   stop(): void;
   abort(): void;
   onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-  onerror: () => void;
+  onerror: (event: { error: string }) => void;
   onend: () => void;
 };
 const speech = window as Window & {
@@ -74,6 +77,7 @@ const format = typeof MediaRecorder !== "undefined" && typeof navigator.mediaDev
   ? formats.find(mime => MediaRecorder.isTypeSupported(mime)) : undefined;
 // Keep the encoded recording plus JSON under the existing 2 MiB edge limit.
 const recordingLimit = 1536 * 1024 - 3072;
+const noAudio = "No audio captured. Check Safari microphone permission and try again.";
 
 function audioData(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
@@ -137,6 +141,9 @@ function useVoice(open: boolean, accept: (text: string) => void, fail: (error: s
       if (!Speech) return finish("Dictation unavailable. Type your question instead.");
       try {
         const recognition = new Speech();
+        recognition.lang = navigator.language || "en-US";
+        recognition.interimResults = false;
+        recognition.continuous = false;
         stop = () => recognition.stop();
         abort = () => recognition.abort();
         recognition.onresult = event => {
@@ -144,9 +151,17 @@ function useVoice(open: boolean, accept: (text: string) => void, fail: (error: s
           finish();
         };
         recognition.onend = () => finish();
-        recognition.onerror = () => finish("Browser dictation failed. Check microphone access or type.");
+        recognition.onerror = ({ error }) => {
+          if (error === "not-allowed" || error === "service-not-allowed") {
+            finish("Microphone or browser dictation permission blocked. Allow mic access in browser settings or type.");
+          } else if (error === "no-speech") {
+            finish("No speech detected. Check microphone input and try again.");
+          } else {
+            finish("Browser dictation unavailable. Use Gemini/OpenAI voice or type.");
+          }
+        };
         recognition.start();
-        start();
+        if (!cancelled) start();
       } catch { finish("Browser dictation unavailable. Type your question instead."); }
       return;
     }
@@ -157,7 +172,11 @@ function useVoice(open: boolean, accept: (text: string) => void, fail: (error: s
       const recorder = new MediaRecorder(stream, { mimeType: format, audioBitsPerSecond: 64000 });
       const chunks: Blob[] = [];
       let bytes = 0;
-      stop = abort = () => { if (recorder.state === "recording") recorder.stop(); };
+      stop = abort = () => {
+        if (recorder.state !== "recording") return;
+        try { recorder.requestData(); } catch { /* stop still emits the final chunk. */ }
+        recorder.stop();
+      };
       recorder.ondataavailable = event => {
         bytes += event.data.size;
         if (bytes > recordingLimit) stop();
@@ -167,13 +186,16 @@ function useVoice(open: boolean, accept: (text: string) => void, fail: (error: s
       recorder.onstop = async () => {
         release();
         if (cancelled) return;
-        if (!bytes || bytes > recordingLimit) return finish("Record a shorter, audible instruction.");
+        if (!bytes) return finish(noAudio);
+        if (bytes > recordingLimit) return finish("Record a shorter, audible instruction.");
         setElapsed(null);
         setPending(true);
         try {
-          const data = await audioData(new Blob(chunks));
+          const effectiveMime = recorder.mimeType || format;
+          const data = await audioData(new Blob(chunks, { type: effectiveMime }));
           if (cancelled) return;
-          const transcript = await upload(data, format.split(";")[0] as MimeType);
+          if (!data || data.length < 16 || data.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return finish(noAudio);
+          const transcript = await upload(data, effectiveMime.split(";")[0] as MimeType);
           if (!cancelled) accept(transcript);
           finish();
         } catch (error) {
@@ -222,20 +244,24 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const selected = byok ? provider : mode === "demo" ? status?.demo_provider : null;
   const providerInfo = status?.supported_providers.find(item => item.provider === selected);
   const custom = options.custom || Boolean(model && !providerInfo?.suggested_models.includes(model));
-  const modelId = custom ? model : model || providerInfo?.default_model;
+  const modelId = custom ? model.trim() : model || providerInfo?.default_model;
+  const safeModel = modelId && !/^(sk-|AIza|Bearer)/i.test(modelId) && !(key && modelId.includes(key));
   const secure = location.protocol === "https:";
-  const ready = Boolean(selected && (byok ? key && secure && modelId : status?.demo_remaining_today));
+  const ready = Boolean(selected && (byok ? key && secure && safeModel : status?.demo_remaining_today));
+  const needsSetup = byok && !ready;
   const config = byok ? { provider, model: modelId } : {};
   const credential = byok ? key : "";
-  const demoVoice = status?.demo_enabled && status.demo_remaining_today > 0
+  const demoVoice = status?.demo_enabled && (mode === "demo" || status.demo_remaining_today > 0)
     && status.supported_providers.find(item => item.provider === status.demo_provider && item.supports_stt);
   const directVoice = byok && providerInfo?.supports_stt;
-  const voiceProvider = directVoice ? providerInfo : demoVoice;
+  const voiceProvider = mode === "deterministic" ? null : directVoice ? providerInfo : demoVoice;
   const useProviderVoice = Boolean(!browserVoice && ready && voiceProvider && format);
+  const canDictate = Boolean(Speech && (browserVoice || !voiceProvider));
   const workspace_id = state?.workspace_id;
   const context_id = state?.context_ref.immutable_context_id;
-  const label = byok ? "BYOK · " + labels[provider] : mode === "demo"
-    ? "Demo Pro · " + status?.demo_remaining_today + "/" + status?.demo_daily_limit : "Deterministic";
+  const label = byok ? "BYOK · " + (safeModel ? modelId : labels[provider]) : mode === "demo"
+    ? `Demo Pro · ${status?.demo_model} · ${status?.demo_remaining_today}/${status?.demo_daily_limit}`
+    : "Deterministic · Offline";
 
   function update(change: Partial<Settings>) {
     setBrowserVoice(false);
@@ -267,7 +293,9 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     } catch (error) {
       if (!controller.signal.aborted) {
         feedback(error);
-        setBrowserVoice(true);
+        if (error instanceof ApiError && error.status === 400 && error.code === "STT_UNAVAILABLE") {
+          setBrowserVoice(true);
+        }
       }
       throw error;
     } finally {
@@ -319,11 +347,10 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   }, [thread, busy, settings]);
 
   async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto") {
-    if (task.current || blocked) return;
-    if (mode !== "deterministic" && !ready) {
-      showSettings(byok);
-      setLimited(!byok);
-      setNote(byok ? "Enter your provider details." : "Daily demo quota reached. Resets at midnight UTC.");
+    if (task.current || blocked || needsSetup) return;
+    if (mode === "demo" && !ready) {
+      setLimited(true);
+      setNote("Daily demo quota reached. Resets at midnight UTC.");
       return;
     }
     const controller = new AbortController();
@@ -368,7 +395,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const starters = (
     <div className="kc-workflows">
       {workflows.map(([text, intent, icon]) => (
-        <button key={intent} type="button" disabled={blocked || draft.length > 2000}
+        <button key={intent} type="button" disabled={blocked || needsSetup || draft.length > 2000}
           onClick={() => void run(draft.trim() || text, intent)}>
           <KaironIcon name={icon} size={17} />{text}
         </button>
@@ -380,7 +407,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     ? byok && !directVoice
       ? "Voice via Demo STT (" + labels[voiceProvider.provider] + ") · Chat via " + labels[provider]
       : "Voice via " + labels[voiceProvider.provider]
-    : Speech ? "Browser dictation may send audio to your browser provider." : "Dictation unavailable. Type instead.";
+    : canDictate ? "Browser dictation may send audio to your browser provider." : "Dictation unavailable. Type instead.";
   return (
     <aside id="kc-drawer" aria-label="Kairon Copilot" className="kc-panel" hidden={!open} tabIndex={-1} ref={panel}>
       <header>
@@ -466,7 +493,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                 <h2>What should we check?</h2>
                 {starters}
                 {prompts.map((text, i) => (
-                  <button key={text} type="button" disabled={blocked} onClick={() => void run(text)}>
+                  <button key={text} type="button" disabled={blocked || needsSetup} onClick={() => void run(text)}>
                     <KaironIcon name={i === 0 ? "draft-pick" : i === 1 ? "action-window" : "plan-edit"} size={19} />
                     <span>{text}</span><Icon name="chevron" size={16} />
                   </button>
@@ -501,6 +528,16 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
             {busy && <p role="status">{busy}</p>}
           </div>
           <form className="kc-compose" onSubmit={e => { e.preventDefault(); if (draft.trim()) void run(draft.trim()); }}>
+            {needsSetup && <div className="kc-setup">
+              <p id="kc-setup-reason">{!key ? "BYOK mode needs an API key to send messages."
+                : !secure ? "BYOK mode requires HTTPS." : "Choose a model in Settings to send messages."}</p>
+              <div className="kc-actions">
+                <button type="button" disabled={blocked} onClick={() => showSettings(true)}>Enter API Key</button>
+                {status?.demo_enabled && <button type="button" disabled={blocked}
+                  onClick={() => update({ mode: "demo" })}>Use Server Demo AI</button>}
+                <button type="button" disabled={blocked} onClick={() => update({ mode: "deterministic" })}>Use Offline</button>
+              </div>
+            </div>}
             {note && <p role="status">{note}</p>}
             {limited && <div className="kc-actions">
               <button type="button" disabled={blocked} onClick={() => { update({ mode: "byok" }); showSettings(true); }}>
@@ -511,9 +548,10 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
               </button>
             </div>}
             {mode === "demo" && <small>{demoNotice}</small>}
-            {byok && <small>Sending shares this thread and series context with {labels[provider]}. Use approved data only.
+            {byok && ready && <small>Sending shares this thread and series context with {labels[provider]}. Use approved data only.
               {useProviderVoice && !directVoice && " Demo voice is for public practice only and spends one demo request."}</small>}
             <textarea aria-label="Copilot question" ref={editor} value={draft} rows={2} maxLength={2000}
+              aria-describedby={needsSetup ? "kc-setup-reason" : undefined}
               placeholder="Ask about a pick, timing or trade…" readOnly={blocked} onChange={e => setDraft(e.target.value)}
               onKeyDown={e => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -523,7 +561,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
               }} />
             <div className="kc-controls">
               <button type="button" aria-pressed={recording} aria-label={recording ? "Stop recording" : "Record voice instruction"}
-                disabled={pending || (!useProviderVoice && !Speech)} title={voiceHint} onClick={() => { setLimited(false); void voice.toggle(); }}>
+                disabled={pending || (!useProviderVoice && !canDictate)} title={voiceHint} onClick={() => { setLimited(false); void voice.toggle(); }}>
                 {recording ? <Icon name="pause" size={18} /> :
                   <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round">
                     <rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6" />
@@ -533,7 +571,8 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                 ? Math.floor(time / 60) + ":" + String(time % 60).padStart(2, "0") + " / 1:00"
                 : voice.pending ? "Processing voice…" : voiceHint}</small>
               <button type="submit" aria-label="Send question" className="kc-primary"
-                disabled={blocked || !draft.trim() || draft.length > 2000}><Icon name="arrow" size={19} /></button>
+                title={needsSetup ? "Add an API key in Settings or switch mode" : undefined}
+                disabled={blocked || needsSetup || !draft.trim() || draft.length > 2000}><Icon name="arrow" size={19} /></button>
             </div>
           </form>
         </>

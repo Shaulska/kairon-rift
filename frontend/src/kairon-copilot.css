@@ -35,7 +35,7 @@
 .kc-orb::before { box-shadow: 0 0 18px #00aeef85; }
 .kc-orb::after { border: 2px solid #38cfff; opacity: 0; }
 .kc-orb > svg { width: 72%; height: 72%; }
-.kc-core { fill: #38cfff; filter: drop-shadow(0 0 40px #38cfff); }
+.kc-core { color: white; fill: currentColor; filter: drop-shadow(0 0 12px #38cfff66); }
 /* Two calm breaths on arrival or return from interaction, then let the board settle. */
 .kc-orb[data-activity=idle][aria-expanded=false]:not(:hover, :focus-visible)::before,
 .kc-orb[data-activity=idle][aria-expanded=false]:not(:hover, :focus-visible) .kc-core {
@@ -101,6 +101,7 @@
   bottom: calc(88px + var(--kc-raise, 0px));
   z-index: 25;
   width: min(460px, calc(min(100%, 100vw) - 32px));
+  max-height: min(760px, calc(100vh - 120px - var(--kc-raise, 0px)));
   max-height: min(760px, calc(min(100%, 100dvh) - 120px - var(--kc-raise, 0px)));
   display: flex;
   flex-direction: column;
@@ -207,6 +208,9 @@
 .kc-turn summary { display: list-item; color: var(--ro-selection-text); }
 .kc-compose { flex: none; display: grid; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--border-glass); }
 .kc-compose textarea { resize: none; }
+.kc-setup { display: grid; gap: 8px; color: var(--ro-selection-text); font-size: 13px; font-weight: 600; }
+.kc-setup .kc-actions button { flex: auto; padding: 4px 6px; }
+.kc-setup .kc-actions button:first-child { color: var(--ro-selection-text); background: var(--accent-cyan-soft); }
 .kc-controls small { flex: 1; line-height: 1.35; }
 .kc-controls button { border-color: var(--border-glass); min-width: 40px; min-height: 40px; }
 .kc-controls .kc-clock { font: 500 14px var(--font-mono); color: var(--ro-selection-text); }
@@ -230,6 +234,7 @@
   text-align: left;
 }
 .kc-panel .kc-workflows button:not(:disabled):hover { border-color: var(--ro-interactive); }
+.kc-panel .kc-workflows button:disabled { background: var(--z0-inset); color: var(--ink-muted); }
 .kc-brief-card, .kc-proposal-card {
   background: var(--z1-glass-bg);
   border: 1px solid color-mix(in srgb, var(--ro-interactive) 40%, var(--border-glass));
@@ -292,6 +297,6 @@
 }
 @media (forced-colors: active) {
   .kc-orb, .kc-panel, .kc-panel button { border: 1px solid ButtonText; background: Canvas; color: CanvasText; }
-  .kc-core { fill: currentColor; }
+  .kc-core { color: CanvasText; fill: currentColor; }
 }
 @media print { .kc-orb, .kc-panel { display: none; } }

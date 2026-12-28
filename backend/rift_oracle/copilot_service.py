@@ -6,6 +6,7 @@ import os
 import re
 from time import monotonic
 from typing import get_args
+import unicodedata
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -28,7 +29,12 @@ from .strategic_agent_models import AgentAskRequest
 from .tactical_ruleset import tactical_ruleset
 
 _RULES = """You are Kairon Rift, a read-only staff coach. Return only a single compact JSON object:
-{"reply":"short English answer","proposed_actions":[],"tactical_brief":null}
+{"reply":"short answer","proposed_actions":[],"tactical_brief":null}
+Answer in the exact language of the coach's latest message. Support any language understood by the model,
+including English, Russian, Ukrainian, Korean, Spanish, French, German, Polish and Japanese. Default to English
+when unclear. Keep JSON keys, enum values and champion/view IDs strictly in English. Write the reply, proposal
+labels and rationales, task triggers and fallbacks, and tactical_brief prose in the coach's language.
+Apply all evidence and safety rules in every language.
 Keep reply under 1200 characters. Offer at most three feasible actions only when requested.
 Every action needs kind and rationale (200 chars). All except propose_draft_step need label (80).
 - navigate_ui: view from meta matchups scouting signals clash forge playbook draft strategy replay review research, optional patch_filter/opponent_filter.
@@ -49,13 +55,36 @@ Distinguish fictional practice and static reference builds from match evidence. 
 legality, availability or side from reference data. Explain a trade-off and what to check, or abstain.
 """
 _UNSUPPORTED = re.compile(
-    r"[%％]|\b(?:percent(?:age)?|pct|win[- ]?(?:rates?|probability|chance|odds)|scrims?|scrim_feed_not_provisioned|fog.of.war|auto.?lock\w*|"
+    r"[%％\u066a]|(?:\d|\b)(?:per\s*cent(?:age)?s?|pct|por ciento|pour cent|prozent|procent)\b|"
+    r"\b(?:win[- ]?(?:rates?|probabilit(?:y|ies)|chances?|odds|likelihood)|scrims?|scrim_feed_not_provisioned|fog.of.war|auto.?lock\w*|"
     r"issued|implemented|confirmed (?:the |your )?(?:draft|pick|ban|plan)|"
     r"locked|activated|executed|committed|submitted|saved|sent|published|updated)\b|"
     r"\b(?:enemy|opponent|their (?:jungler|support|team))\b.{0,60}\b(?:at|in|near|inside|behind|position|"
     r"location|coordinates|hiding|spotted|river|bush|pit|baron|dragon|herald)\b|"
     r"\b(?:i|we)\s+(?:have\s+)?(?:banned|picked|applied|approved|issued|confirmed)\b|"
     r"\b(?:sk-|AIza|Bearer\s+)|[\x00-\x08\x0b-\x1f\x7f]",
+    re.I,
+)
+# Common localized forms of percentages, forecast and scrim claims, reported execution and hidden positions.
+_LOCALIZED_CLAIMS = re.compile(
+    r"\u043f\u0440\u043e\u0446\u0435\u043d\u0442|\u0432\u0456\u0434\u0441\u043e\u0442|"
+    r"\u0432\u0438\u043d\u0440\u0435\u0439\u0442|\u0441\u043a\u0440\u0438\u043c|(?:\u0448\u0430\u043d\u0441|"
+    r"\u0432\u0435\u0440\u043e\u044f\u0442\u043d\u043e\u0441\u0442|"
+    r"\u0439\u043c\u043e\u0432\u0456\u0440\u043d\u0456\u0441\u0442)\w* (?:\u043d\u0430 )?\u043f\u043e\u0431\u0435\u0434|"
+    r"\u0430\u043a\u0442\u0438\u0432\u0438\u0440\u043e\u0432\u0430|"
+    r"\u0437\u0430\u0444\u0438\u043a\u0441\u0438\u0440\u043e\u0432\u0430|\u0437\u0430\u043b\u043e\u0447|"
+    r"\u0437\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430|(?:\u0432\u0440\u0430\u0433|"
+    r"\u043f\u0440\u043e\u0442\u0438\u0432\u043d\u0438\u043a|\u0432\u0440\u0430\u0436\u0435\u0441\u043a|"
+    r"\u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a)\w*.{0,60}\b(?:\u0443|\u0432|\u0437\u0430|"
+    r"\u043e\u043a\u043e\u043b\u043e|\u0432\u043e\u0437\u043b\u0435|\u0440\u044f\u0434\u043e\u043c|"
+    r"\u043d\u0430)\b|"
+    r"\uc2b9\ub960|\ud37c\uc13c\ud2b8|\uc2a4\ud06c\ub9bc|\ud65c\uc131\ud654\ud588|\ud65c\uc131\ud654\ub418|"
+    r"\ud655\uc815\ud588|(?:\uc801|\uc0c1\ub300).{0,40}(?:\ubc14\ub860|\uac15\uac00|\uc218\ud480|"
+    r"\ub4dc\ub798\uace4).{0,15}\uc788|"
+    r"\u80dc\u7387|\u52dd\u7387|\u767e\u5206\u4e4b|\u30d1\u30fc\u30bb\u30f3\u30c8|(?:probabilidad|tasa|"
+    r"porcentaje) de (?:ganar|victoria)|"
+    r"(?:activado|bloqueado|confirmado) (?:el )?(?:plan|draft)|(?:plan|draft) (?:activado|bloqueado)|"
+    r"enemig[oa].{0,60}\b(?:en|cerca|detr\u00e1s)\b",
     re.I,
 )
 
@@ -100,7 +129,7 @@ def _workspace(state):
     }
 
 
-def _verified(text: str, facts: dict) -> bool:
+def _verified(text: str, facts: dict, question: str = "", *, model: str = "") -> bool:
     series = facts.get("workspace", {})
     names = series.get("teams", {})
     ally = series.get("staff_team")
@@ -110,11 +139,19 @@ def _verified(text: str, facts: dict) -> bool:
         perspective_kind="TEAM", redacted_observer_fields=("enemy_position",),
         ally_team_name=names.get(ally, "our team"),
         enemy_team_name=next((v for k, v in names.items() if k != ally), "opponent"),
-        allowed_extra_numbers=(json.dumps(facts, ensure_ascii=False),),
+        # The latest question can supply a level or duration, never a historical timestamp.
+        allowed_extra_numbers=(json.dumps(facts, ensure_ascii=False),
+                               *re.findall(r"(?<![\w.:])\d+(?![\w:]|\.\d|\s*[%％])", question),
+                               "5-min" if facts.get("requested_intent") == "tactical_brief" else ""),
     )
-    normalized = " ".join(text.split())
-    return (len(text) <= 2000 and not _UNSUPPORTED.search(text) and not _UNSUPPORTED.search(normalized)
-            and verify_candidate_prose(normalized, [], ctx)[0])
+    normalized = " ".join(unicodedata.normalize("NFKC", text).split())
+    if (len(text) > 2000 or _UNSUPPORTED.search(text) or _UNSUPPORTED.search(normalized)
+            or _LOCALIZED_CLAIMS.search(normalized)):
+        return False
+    # An exact catalog model ID can identify the responder. Its version cannot support a game statistic.
+    if model and any(model in entry.suggested_models for entry in PROVIDERS.values()):
+        normalized = re.sub(r"\b" + re.escape(model) + r"\b", "provider model", normalized, flags=re.I)
+    return verify_candidate_prose(normalized, [], ctx)[0]
 
 
 _ACTION = TypeAdapter(CopilotActionProposal)
@@ -130,15 +167,15 @@ def _next_step(state):
     return order[turn] if order and turn < len(order) else None
 
 
-def _grounded(value, facts):
+def _grounded(value, facts, question=""):
     if isinstance(value, dict):
-        return all(_grounded(item, facts) for item in value.values())
+        return all(_grounded(item, facts, question) for item in value.values())
     if isinstance(value, list):
-        return all(_grounded(item, facts) for item in value)
-    return value is None or _verified(value, facts)
+        return all(_grounded(item, facts, question) for item in value)
+    return value is None or _verified(value, facts, question)
 
 
-def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts):
+def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question=""):
     """Rebuild identities from this snapshot. One invalid option cannot poison its siblings."""
     names = {c.id: c.name for c in catalog.champions}
     step = _next_step(state)
@@ -184,20 +221,34 @@ def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts):
             continue
         # An available fictional champion outside the example set may have a numeric name.
         evidence = {**facts, "legal_name": available[cid]} if kind == "propose_draft_step" else facts
-        if _grounded(proposal.model_dump(), evidence):
+        if _grounded(proposal.model_dump(), evidence, question):
             actions.append(proposal)
 
+    if isinstance(raw_brief, dict):
+        raw_brief = raw_brief.copy()
+        for field in ("draft_plan", "early_game", "mid_game", "late_game", "vision_and_river",
+                      "macro_and_micro", "caveats"):
+            points = raw_brief.get(field)
+            if isinstance(points, str) and points.strip():
+                points = [points]
+            if isinstance(points, list):
+                if len(points) > 4 or not all(isinstance(p, str) and p.strip() for p in points):
+                    return actions, None
+                # Reject unsupported tails before shortening. Validate the displayed fragments below too.
+                if any(len(p) > 160 and not _verified(p, facts, question) for p in points):
+                    return actions, None
+                raw_brief[field] = [p.strip()[:160].rstrip() for p in points]
     try:
         brief = TacticalBriefDraft.model_validate(raw_brief) if raw_brief is not None else None
     except ValidationError:
         brief = None
     if brief:
-        if not _grounded(brief.model_dump(), facts):
+        if not _grounded(brief.model_dump(), facts, question):
             return actions, None
         # A provider cannot omit the provenance and admission limits from an exported draft.
         limits = _limits(facts)
         brief.caveats = list(dict.fromkeys([*limits, *brief.caveats]))[:4]
-        if not _grounded(brief.caveats, facts):
+        if not _grounded(brief.caveats, facts, question):
             return actions, None
     return actions, brief
 
@@ -459,13 +510,15 @@ class CopilotService:
         demo = provider is self.demo
         if demo:
             self._reserve(actor)
-        deadline = monotonic() + budget
+        start = monotonic()
+        fallback = self.demo_fallback if demo else None
+        primary_budget = min(12, budget // 2) if fallback else budget
         try:
-            return operation(provider, deadline)
+            return operation(provider, start + primary_budget)
         except DomainError as exc:
-            if not demo or exc.code != "PROVIDER_RATE_LIMITED" or not self.demo_fallback:
+            if not fallback or exc.code not in ("PROVIDER_RATE_LIMITED", "PROVIDER_UNAVAILABLE"):
                 raise
-            return operation(self.demo_fallback, deadline)
+            return operation(fallback, start + budget)
 
     def test(self, body: CopilotTestRequest, key: str):
         provider = self._byok(body, key)
@@ -492,7 +545,11 @@ class CopilotService:
         vocabulary = _vocabulary(state)
         start = monotonic()
         transcript = self._invoke(actor, provider, 20, lambda target, deadline: target.transcribe(
-            audio, body.mime_type, vocabulary, deadline))
+            audio, body.mime_type, vocabulary, deadline)).strip()
+        if transcript.casefold() in ("", "no_speech", vocabulary.strip().casefold()):
+            raise DomainError("NO_SPEECH_DETECTED",
+                              "No clear speech detected. Check your microphone and speak closer, or type your question.",
+                              422)
         if len(transcript) > 2000:
             raise DomainError("TRANSCRIPT_TOO_LONG", "Record a shorter instruction.", 422)
         return CopilotTranscribeResponse(transcript=transcript, provider=provider.name, stt_mode=body.mode,
@@ -631,11 +688,12 @@ class CopilotService:
                 raise DomainError("INVALID_SCHEMA", "Remove credentials from the series context.", 400)
             messages = [m.model_dump() for m in body.messages]
             try:
-                text = self._invoke(actor, provider, 25, lambda target, deadline: target.chat(
-                    _RULES + evidence, messages, deadline))
+                model, text = self._invoke(actor, provider, 25, lambda target, deadline: (
+                    target.model, target.chat(_RULES + evidence, messages, deadline)))
                 reply, raw_actions, raw_brief = chat_envelope(text)
-                actions, brief = _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts)
-                if not _verified(reply, facts) or (intent == "tactical_brief" and raw_brief is not None and not brief):
+                actions, brief = _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question)
+                if (not _verified(reply, facts, question, model=model)
+                        or (intent == "tactical_brief" and raw_brief is not None and not brief)):
                     reason = "Unsupported claims withheld."
                 elif not raw_actions or (intent == "tactical_brief" and brief is None):
                     defaults, reference = _deterministic_actions_and_brief(intent, question, state, catalog, facts)

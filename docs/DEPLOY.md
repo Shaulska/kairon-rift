@@ -74,13 +74,15 @@ Recreate the API service after changing these settings. Clear the provider and s
 
 | Provider and model reference | Default | Other suggestions | Transcription |
 | --- | --- | --- | --- |
-| [Google Gemini](https://ai.google.dev/gemini-api/docs/models) | `gemini-3.8-flash` | `gemini-3.5-flash-lite`, `gemini-4-neon` | Inline audio on the selected model |
+| [Google Gemini](https://ai.google.dev/gemini-api/docs/models) | `gemini-3.5-flash-lite` | `gemini-3.8-flash`, `gemini-4-neon` | Inline audio on the selected model |
 | [Anthropic Claude](https://platform.claude.com/docs/en/about-claude/models/overview) | `claude-sonnet-5-6` | `claude-haiku-5-5`, `claude-opus-5-6` | Browser dictation or eligible demo voice for Claude BYOK |
 | [OpenAI GPT](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | `gpt-5.4-mini` | `gpt-5.4`, `gpt-4.1-mini` | Fixed `gpt-4o-mini-transcribe` endpoint model |
 
 Check the account and intended model before use. Test connection performs a metadata GET without generating tokens. Available suggestions do not establish account access, price or capability. See the [Gemini](https://ai.google.dev/api/models), [Anthropic](https://platform.claude.com/docs/en/api/models/retrieve) and [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/retrieve) model lookup references.
 
-For example, set `KAIRON_DEMO_LLM_PROVIDER=gemini`, `KAIRON_DEMO_LLM_MODEL=gemini-3.8-flash` and `KAIRON_DEMO_LLM_FALLBACK_MODEL=gemini-3.5-flash-lite`. Only provider throttling triggers one retry for demo chat or transcription. Both attempts share the initial slot and deadline. OpenAI transcription always uses its dedicated transcription model, including a retry. The fallback chat model cannot replace that model. A second throttle returns 429. Team quota exhaustion never calls a provider. BYOK requests never switch models automatically.
+For Gemini, set `KAIRON_DEMO_LLM_PROVIDER=gemini` and leave the model override blank to use `gemini-3.5-flash-lite`. Existing explicit overrides take precedence. Check the account before choosing a distinct fallback such as `gemini-3.1-flash-lite`. Gemini chat requests JSON output. Only `gemini-3.8-flash` requests low thinking.
+
+With a fallback configured, demo chat gives the primary 12 of 25 seconds and voice gives it 10 of 20 seconds. Provider throttling (429) or unavailability (including 503 and timeout) permits one retry with the time left before the original deadline. Both attempts share one team reservation. Actual provider billing is separate. Without a fallback the primary has the full budget. Authentication and model lookup failures do not trigger a retry. OpenAI transcription always uses its dedicated transcription model, including a retry. The fallback chat model cannot replace that model. A second throttle returns 429. Team quota exhaustion never calls a provider. BYOK requests never switch models automatically.
 
 Require HTTPS for personal keys and preserve the trusted proxy scheme. Exclude `X-Kairon-LLM-Key`, request bodies and provider headers from logging and tracing. The browser holds the key in tab session storage. Use Clear key or sign out after use. The Copilot contacts only `generativelanguage.googleapis.com`, `api.anthropic.com` and `api.openai.com` over HTTPS. The transport pins an approved resolved address, rejects redirects and limits responses to 512 KiB. Test, transcription and chat budgets are 10, 20 and 25 seconds respectively.
 

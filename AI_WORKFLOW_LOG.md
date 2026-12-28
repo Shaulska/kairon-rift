@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-28
-**Log version:** 1.48 (WF-173, Copilot actions and tactical briefs)
+**Log version:** 1.49 (WF-174, Copilot reliability and platform audit)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2183,6 +2183,15 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Visual and functional verification** — Chromium exercised Dark and Stone Paper at 1440, 1280 and 360 px. Maximum horizontal overflow was 0 px. Minimum sampled drawer contrast exceeded 5.62 to 1. Both themes passed keyboard, forced colors, reduced motion, CSS zoom, dual-side Forge import, plan prefill without activation, confirmed ban and pick, five task saves and download signature checks. A simulated conflict on the third save stopped the batch at two. A hosted Analyst could navigate, copy and export with all four mutation controls disabled. Review caught a raw cooldown label, a sample unrelated to the named matchup and a numeric check masking the empty-editor starter. These were corrected.
 - **Limits and next step** — The gallery, manifests and itemized private receipts are in `.test-artifacts/wf173/`. Owner and architect visual review precedes publication. No live providers, microphone hardware, screen reader, independent audit or tournament validation. Advisory detector NOT_RUN. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Coach benefit and time savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`.
 
+### WF-174 — Copilot reliability and platform audit · 2026-12-28
+
+- **Scope** — OpenAI Codex started `feat/wf174-copilot-live-fixes-and-platform-audit` from clean tracked main `e70803b0037712ef5c27b430a5337ef7799af619`. The owner authorized local fixes, platform review and private Drive handoff. The pre-existing untracked skills directory stayed outside the work. Used Caveman and Existing Screen Audit. No dependency or contract change, commit, push, merge, VPS access or deployment.
+- **Decision** — Between maps the coach can ask in their preferred language, check a level or brief duration, compare an eligible substitute (PA24), revise a draft plan (PA25) and reject stale options (PA26). Carried evidence, active intent and player-facing tasks remain distinct (PA27). The [staff workflow](docs/FIRST_SLICE_API.md#staff-copilot) keeps sends, confirmation, activation and issuance explicit.
+- **Implementation** — The [provider adapter](backend/rift_oracle/copilot_llm.py) defaults to Gemini 3.5 Flash-Lite and separates JSON chat from speech. The [service](backend/rift_oracle/copilot_service.py) reserves time for one demo retry under the same quota reservation, checks repeated question numbers and brief bullets and rejects empty or echoed transcripts. The [drawer](frontend/src/KaironCopilotDrawer.tsx) exposes the model, setup choices, voice route and recovery. Dark uses a white orb center.
+- **Checks** — 156 targeted tests including [WF-174](tests/backend/test_wf174_copilot_live_fixes.py) and 119 additional platform tests passed with temporary PostgreSQL and fictional data. Both runs reported the existing Starlette TestClient deprecation warning. Both Free Tier configurations covered 115 routes each. No writes across 204 GET/HEAD probes. Contracts, typecheck, build, CSS and all six requested Playwright suites passed. Chromium and WebKit checked both themes at 1440, 1280 and 360 px with 0 px overflow and a sampled Copilot minimum of 5.62 to 1 or higher. Native WebKit produced an MP4 from a synthetic silent stream. STT responses and provider failures were simulated.
+- **Findings and recovery** — The additional PR4 first-card visibility assertion failed at 1222 by 666. Scrolling and keyboard selection succeeded. Review also found raw champion IDs in secondary practice rows and missing legacy viewport fallbacks in the shell. No additional blocker or high finding. The kit retry probe initially reopened before unmount. The Chromium status mock raced browser shutdown. Both passed with corrected harness timing. See the report, gallery, handoff and separate verification receipts in `.test-artifacts/wf174/`.
+- **Limits and next step** — Owner and architect review precedes publication. Validate the intended server override, actual model access and physical Safari dictation separately. No live provider, restricted feeds, screen reader, independent audit or advisory detector run. Language checks cover tested patterns only. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Coach benefit and savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2384,6 +2393,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.46 | 2026-12-28 | WF-172. Staff Copilot, bounded provider access, atomic demo quota and editable voice input. |
 | 1.47 | 2026-12-28 | WF-172B. Three approved providers, metadata checks, voice routing and demo recovery. |
 | 1.48 | 2026-12-28 | WF-173. Staff action proposals, tactical brief synthesis and local exports. |
+| 1.49 | 2026-12-28 | WF-174. Copilot reliability, voice recovery and platform audit. |
 
 ## 10. Provenance of the forwarded review summary
 

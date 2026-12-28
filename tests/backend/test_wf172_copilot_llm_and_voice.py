@@ -164,7 +164,7 @@ def test_byok_secret_hygiene(hosted, caplog):
 
 
 MODELS = {
-    "gemini": ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-neon"],
+    "gemini": ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-neon"],
     "anthropic": ["claude-sonnet-5-6", "claude-haiku-5-5", "claude-opus-5-6"],
     "openai": ["gpt-5.4-mini", "gpt-5.4", "gpt-4.1-mini"],
 }
@@ -276,8 +276,8 @@ def test_reasoning_chat_wire(local, name, model):
     args = json.loads(data)
     assert "temperature" not in args
     if name == "gemini":
-        assert url.endswith("/models/gemini-3.8-flash:generateContent")
-        assert args["generationConfig"] == {"maxOutputTokens": 4096}
+        assert url.endswith("/models/gemini-3.5-flash-lite:generateContent")
+        assert args["generationConfig"] == {"maxOutputTokens": 4096, "responseMimeType": "application/json"}
     else:
         assert args["model"] == (model or MODELS[name][0])
         if name == "anthropic":
@@ -392,30 +392,44 @@ def test_quota_demo_cannot_be_redirected(hosted):
 
 
 @pytest.mark.parametrize(("route", "body"), [("chat", CHAT), ("transcribe", AUDIO)])
-@pytest.mark.parametrize("retry_status", [200, 429])
-def test_demo_retry_costs_one(postgres, tmp_path, monkeypatch, route, body, retry_status):
+@pytest.mark.parametrize(("first_status", "retry_status"), [(429, 200), (429, 429), (503, 200), (0, 200), (503, 503)])
+def test_demo_retry_costs_one(postgres, tmp_path, monkeypatch, route, body, first_status, retry_status):
     monkeypatch.setenv("KAIRON_DEMO_LLM_PROVIDER", "gemini")
     monkeypatch.setenv("KAIRON_DEMO_LLM_API_KEY", "demo-secret")
+    monkeypatch.setenv("KAIRON_DEMO_LLM_MODEL", "gemini-3.8-flash")
     monkeypatch.setenv("KAIRON_DEMO_LLM_FALLBACK_MODEL", "gemini-3.5-flash-lite")
     with _isolated_hosted_db(postgres.get_uri(), tmp_path) as cfg:
         app = create_app(cfg.url)
         service = app.state.copilot
         wire = ProviderDouble()
-        wire.statuses = [429, retry_status]
+        wire.statuses = [first_status, retry_status]
         service.demo = replace(service.demo, transport=wire)
         service.demo_fallback = replace(service.demo_fallback, transport=wire)
         with TestClient(app, base_url="https://testserver") as client:
             r = client.post(ROOT + route, json=dict(body, mode="demo"))
-            assert r.status_code == retry_status
-            if retry_status == 429:
+            if retry_status == 503 and route == "chat":
+                assert r.status_code == 200 and r.json()["mode_used"] == "deterministic"
+                assert r.json()["fallback_reason"] == "Provider unavailable."
+            elif retry_status == 503:
+                assert r.status_code == 502 and r.json()["error"]["code"] == "PROVIDER_UNAVAILABLE"
+            elif retry_status == 429:
+                assert r.status_code == 429
                 assert r.json()["error"]["code"] == "PROVIDER_RATE_LIMITED"
+            else:
+                assert r.status_code == 200
+                assert r.json()["reply" if route == "chat" else "transcript"] == wire.reply
             assert client.get(ROOT + "status").json()["demo_remaining_today"] == 24
             with service.store.connect() as db:
                 assert db.execute("SELECT used_count FROM rift_copilot_quota").fetchall() == [(1,)]
-            assert wire.methods == ["POST", "POST"] and wire.deadlines[0] == wire.deadlines[1]
-            for call, model in zip(wire.calls, MODELS["gemini"][:2], strict=True):
+            assert wire.methods == ["POST", "POST"]
+            assert wire.calls[0][3] == (12 if route == "chat" else 10)
+            assert wire.deadlines[1] - wire.deadlines[0] == (13 if route == "chat" else 10)
+            first, second = (json.loads(call[2]) for call in wire.calls)
+            assert first["generationConfig"].pop("thinkingConfig") == {"thinkingLevel": "low"}
+            assert first == second and "thinkingConfig" not in second["generationConfig"]
+            for call, model in zip(wire.calls, reversed(MODELS["gemini"][:2]), strict=True):
                 assert call[0].endswith("/models/" + model + ":generateContent")
-                assert call[1]["x-goog-api-key"] == "demo-secret" and call[2] == wire.calls[0][2]
+                assert call[1]["x-goog-api-key"] == "demo-secret"
             wire.status = 429
             service.transport = wire
             r = client.post(ROOT + route, json=dict(body, mode="byok", provider="gemini"), headers=HEADER)
