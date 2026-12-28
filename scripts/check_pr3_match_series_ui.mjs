@@ -276,7 +276,7 @@ try {
   checks.push('Map 1 draft lock -> Z3 modal Confirm & Activate Plan -> Step 3 Quick Map Log (zero fabricated telemetry)');
 
   // Step 2: add STAFF_ONLY (with canary) + PLAYER_VISIBLE task -> Issue & Export Brief -> verify canary isolation across md/html/chat
-  await page.getByRole('button', { name: '2. Active Plan', exact: true }).click();
+  await page.getByRole('button', { name: '2. Plan', exact: true }).click();
   await page.getByLabel('Task role').selectOption('JUNGLE');
   await page.getByLabel('Task phase').fill('03:30-05:30 · First Grubs');
   await page.getByLabel('Task trigger').fill('STAFF_CANARY_PR3 vertical invade check');
@@ -321,7 +321,7 @@ try {
   checks.push('Dual Brief canary isolation verified: STAFF_CANARY_PR3 present in Staff and absent across Player md/html/chat');
 
   // Step 3: add manual note -> We Won (1-0) -> Step 4 Review & Carry -> Start Map 2 with Ember Blue & First Pick
-  await page.getByRole('button', { name: '3. Map log & result', exact: true }).click();
+  await page.getByRole('button', { name: '3. Map Log', exact: true }).click();
   await page.getByLabel('Map note clock').fill('07:45');
   await page.getByLabel('Map note text').fill('Map 1 mid wave timing held cleanly');
   await page.getByRole('button', { name: 'Save note', exact: true }).click();
@@ -350,7 +350,7 @@ try {
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
   await page.getByRole('button', { name: 'Review full plan first', exact: true }).click();
-  await page.getByRole('button', { name: '3. Map log & result', exact: true }).click();
+  await page.getByRole('button', { name: '3. Map Log', exact: true }).click();
   await page.getByLabel('Map note text').fill('PRE_FINAL_FLAG_PR3');
   await page.getByLabel('Carry to next map').check();
   await page.getByRole('button', { name: 'Save note', exact: true }).click();
@@ -443,7 +443,7 @@ try {
   await expect(page.getByRole('button', { name: 'Lock draft', exact: true })).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Lock draft', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm & Activate Plan', exact: true }).click();
-  await page.getByRole('button', { name: '2. Active Plan', exact: true }).click();
+  await page.getByRole('button', { name: '2. Plan', exact: true }).click();
 
   await page.getByLabel('Task role').selectOption('MIDDLE');
   await page.getByLabel('Task phase').fill('06:00 · Dragon setup');
@@ -460,7 +460,7 @@ try {
   tabB.setDefaultTimeout(10000);
   attachTraps('tabB', tabB);
   await tabB.goto(syncUrl, { waitUntil: 'networkidle' });
-  await tabB.getByRole('button', { name: '2. Active Plan', exact: true }).click();
+  await tabB.getByRole('button', { name: '2. Plan', exact: true }).click();
   await tabB.getByRole('button', { name: 'Open Brief Export', exact: true }).click();
   await expect(tabB.getByTestId('dual-brief-markdown')).toContainText('Hold flash for river skirmish');
 
@@ -564,9 +564,9 @@ try {
   await forge.getByRole('combobox', { name: 'League cohort', exact: true }).selectOption('LCK');
   await forge.getByRole('combobox', { name: 'Target role', exact: true }).selectOption('MIDDLE');
   await expect(forge.getByRole('combobox', { name: 'Target role', exact: true })).toHaveValue('MIDDLE');
-  await page.getByRole('button', { name: 'Match Series', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Draft workspace', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Draft & Playbooks', exact: true }).click();
+  await page.getByRole('button', { name: 'Series', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Draft', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Forge', exact: true }).click();
   await expect(filters).toContainText('LCK');
   await expect(filters).toContainText('Target: Middle');
   await filters.press('Enter');
@@ -574,7 +574,7 @@ try {
   await expect(forge.getByRole('combobox', { name: 'Target role', exact: true })).toHaveValue('MIDDLE');
 
   // Density toggle (Coach -> Analyst) & Level-3 Evidence & Provenance Peek Drawer
-  await page.getByRole('button', { name: 'Match Series', exact: true }).click();
+  await page.getByRole('button', { name: 'Series', exact: true }).click();
   const densityGroup = page.getByRole('group', { name: 'Density mode' });
   await densityGroup.getByRole('button', { name: 'Analyst', exact: true }).click();
   await expect(page.locator('.app-shell')).toHaveAttribute('data-density', 'analyst');

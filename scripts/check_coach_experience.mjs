@@ -47,7 +47,7 @@ try {
   assert.ok(await roleLabels.isChecked());
   const firstCard = await coach.locator(".dw-grid .champ-card").first().boundingBox();
   assert.ok(firstCard && firstCard.y + 50 < 680, "First portrait is below fold · " + JSON.stringify(firstCard));
-  await ctl("4. Review & Carry").click();
+  await ctl("4. Review").click();
   const review = coach.getByLabel("Map to review");
   const reviewURL = "**/reviews/*";
   await coach.route(reviewURL, r => r.fulfill({status:503, json:{error:{code:"BUSY"}}}), {times:1});
@@ -69,7 +69,7 @@ try {
   await roleLabels.waitFor();
   assert.ok(await roleLabels.isChecked(), "Role names should persist across reload");
   await roleLabels.press("Space");
-  await ctl("4. Review & Carry").click();
+  await ctl("4. Review").click();
   await review.selectOption({label:"Map 1"});
   await coach.getByText(/Original result · FlyQuest/).waitFor();
   await ctl("1. Draft").click();
@@ -224,15 +224,35 @@ try {
   await button("Start Game 2 practice").waitFor();
   await snap("start");
   const checkFooter = async () => {
-    assert.ok(await page.locator(".main-shell > .legal-notice").evaluate(el => {
-      const box = el.getBoundingClientRect();
-      return box.height >= el.scrollHeight - 1 && box.bottom <= innerHeight && box.top >= 0;
-    }), "Riot notice must have room even when SubNav is absent");
+    const footer = page.locator(".main-content > .kr-product-footer:last-child");
+    const notice = footer.locator(".legal-notice");
+    assert.equal(await notice.innerText(), "Kairon Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.");
+    assert.deepEqual(await footer.locator("a").evaluateAll(links => links.map(a => a.getAttribute("href"))),
+      ["/overview/", "/privacy/", "/terms/"]);
+    assert.ok(await footer.evaluate(el => {
+      const main = el.parentElement;
+      const start = main.scrollTop;
+      const top = el.getBoundingClientRect().top;
+      try {
+        main.scrollTop = main.scrollHeight;
+        const box = el.getBoundingClientRect();
+        const orb = document.querySelector(".kc-orb")?.getBoundingClientRect();
+        const visible = [...el.querySelectorAll("a, .legal-notice")].every(node => {
+          const r = node.getBoundingClientRect();
+          return r.height >= node.scrollHeight - 1 && r.top >= main.getBoundingClientRect().top &&
+            r.bottom <= innerHeight && (!orb || r.bottom <= orb.top || r.right <= orb.left);
+        });
+        return visible && Math.abs(top - box.top - (main.scrollTop - start)) <= 1 &&
+          window.scrollY === 0 && main.parentElement.scrollTop === 0;
+      } finally {
+        main.scrollTop = start;
+      }
+    }), "The complete footer must scroll into view without moving the shell, with or without SubNav");
   };
   await checkFooter();
   // Regression WF-123: clicking Meta & Intel before opening a series must open Meta & patches, not Pro SoloQ & Scrims.
-  await page.locator("aside button").filter({hasText: /^Meta & Intel$/}).click();
-  await page.getByRole("heading", {name: "Meta & patches", exact: true}).waitFor();
+  await page.locator("aside button").filter({hasText: /^Intel$/}).click();
+  await page.getByRole("heading", {name: "Meta", exact: true}).waitFor();
   const evidenceLayout = async () => page.locator(".kb").evaluate(el => {
     const { display, rowGap } = getComputedStyle(el);
     return { display, rowGap };
@@ -241,11 +261,11 @@ try {
   assert.equal(firstVisit.display, "grid");
   assert.ok(parseFloat(firstVisit.rowGap) >= 8);
   await checkFooter();
-  await button("Lab & Verification").click();
+  await button("Lab").click();
   await page.getByRole("combobox", {name: "Model", exact: true}).waitFor();
-  await button("Meta & Intel").click();
+  await button("Intel").click();
   assert.deepEqual(await evidenceLayout(), firstVisit, "Research CSS changed the Meta layout");
-  await page.locator("aside button").filter({hasText: /^Match Series$/}).click();
+  await page.locator("aside button").filter({hasText: /^Series$/}).click();
   await button("Start Game 2 practice").waitFor();
   assert(await button("Start Game 2 practice").evaluate(el => {
     const box = el.getBoundingClientRect();
@@ -254,8 +274,8 @@ try {
   await button("Start Game 2 practice").click();
   await button("Assess a series plan").waitFor();
   // Regression WF-123: Step 4 Review & Carry during Map 2 DRAFT must hide Draft workspace ([hidden] honored) and show ReviewPanel.
-  await page.getByRole("button", {name: /4\.\s*Review & Carry/}).click();
-  await page.getByRole("heading", {name: "Series review", exact: true}).waitFor();
+  await page.getByRole("button", {name: /^4\.\s*Review$/}).click();
+  await page.getByRole("heading", {name: "Review", exact: true}).waitFor();
   assert.equal(await page.getByRole("searchbox", {name: "Search draft champions"}).isVisible(), false, "hidden draft leaked into review");
   await button("1. Draft").click();
   await button("Assess a series plan").waitFor();

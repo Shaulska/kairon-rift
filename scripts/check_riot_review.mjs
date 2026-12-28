@@ -43,12 +43,12 @@ try {
   }
   await page.goto(base + "/");
   await expectTheme(page, "dark");
-  await expect(page.getByRole("heading", { name: "Clash & 5-Stack", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Clash", exact: true })).toBeVisible();
   await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
   await expect(button("Team sign-in")).toBeVisible();
-  await expect(button("Meta & Intel")).toBeVisible();
-  await button("Meta & Intel").click();
-  await expect(page.getByRole("heading", { name: "Meta & patches", exact: true }).first()).toBeVisible();
+  await expect(button("Intel")).toBeVisible();
+  await button("Intel").click();
+  await expect(page.getByRole("heading", { name: "Meta", exact: true }).first()).toBeVisible();
   await expect(page.locator(".kb").first()).toBeVisible();
   assert.deepEqual(errors, []);
   console.log("PASS anonymous Free Tier, Clash & 5-Stack, Meta and Team sign-in");
@@ -71,7 +71,7 @@ try {
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     for (const host of [access, ...(slug === "overview" ? [page.locator(".kr-intro")] : [])]) {
-      await expect(host.getByRole("link", { name: "Open Free Clash & Meta Workspace", exact: true })).toHaveAttribute("href", "/");
+      await expect(host.getByRole("link", { name: "Open free workspace", exact: true })).toHaveAttribute("href", "/");
       await expect(host.getByRole("link", { name: "Team sign-in", exact: true })).toHaveAttribute("href", "/?signin=1");
     }
     await expect(page.locator("main a[href^='mailto:']")).toHaveCount(1);

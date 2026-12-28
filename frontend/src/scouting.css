@@ -151,7 +151,7 @@
   z-index: 100;
   transform: translateX(-50%);
   pointer-events: none;
-  padding: 5px 10px;
+  padding: 4px 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--ro-radius-badge);
   background: var(--ro-surface);
@@ -183,7 +183,7 @@
 }
 
 .scout-numbers {
-  gap: 0;
+  gap: 4px;
   color: var(--ro-text-secondary);
   font-size: var(--ro-type-caption-size);
 }
@@ -380,7 +380,7 @@
 .scouting-episodes-table th,
 .scouting-episodes-table td {
   text-align: left;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--ro-border);
   white-space: nowrap;
 }
@@ -404,8 +404,8 @@
 .scouting-subtabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px;
+  gap: 8px;
+  padding: 8px;
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-panel);
   background: var(--z0-surface-opaque);
@@ -413,7 +413,7 @@
 
 .scouting-subtab {
   min-height: 36px;
-  padding: 6px 12px;
+  padding: 4px 12px;
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-control);
   background: var(--z0-inset);
@@ -459,7 +459,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--ro-type-caption-size);
   color: var(--ro-text);
 }
@@ -620,6 +620,6 @@
   }
   .scouting-role-row {
     grid-template-columns: 1fr;
-    gap: 2px;
+    gap: 4px;
   }
 }

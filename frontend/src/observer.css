@@ -1,5 +1,7 @@
 .review-observer {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   overflow-wrap: anywhere;
   color: var(--ro-text);
   font: 400 14px/1.5 var(--ro-font-body);
@@ -15,7 +17,7 @@
 .review-content {
   max-width: 1280px;
   margin: 0 auto;
-  padding-inline: clamp(16px, 4vw, 48px);
+  padding-inline: var(--ro-space-24);
 }
 
 .review-masthead > div,
@@ -24,7 +26,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
 
 .review-masthead > div { min-height: 72px; }
@@ -33,7 +35,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 38px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   font-size: 13px;
   font-weight: 650;
   color: var(--ink-primary);
@@ -47,13 +49,13 @@
   border-color: var(--ro-interactive);
 }
 .review-masthead .theme-toggle { width: 40px; min-height: 40px; padding: 0; }
-.review-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 24px; }
+.review-content { width: 100%; flex: 1; display: flex; flex-direction: column; gap: 20px; padding-block: 24px; }
 
 .review-observer h1,
 .review-observer h2,
 .review-observer h3,
 .review-observer h4,
-.review-observer p,
+.review-observer p:not(.legal-notice),
 .review-observer dl,
 .review-observer dd { margin: 0; }
 
@@ -99,7 +101,7 @@
 .observer-mode span {
   border: 1px solid var(--ro-control);
   border-radius: var(--ro-radius-badge);
-  padding: 2px 8px;
+  padding: 4px 8px;
   color: var(--ro-text);
 }
 
@@ -170,7 +172,7 @@
 .observer-money { text-align: end; }
 .observer-clock { text-align: center; }
 .observer-clock dt, .observer-money dt { font-size: 12px; color: var(--ink-secondary); }
-.observer-clock .kr-dial-outer { display: inline-block; margin-top: 5px; padding: 6px; }
+.observer-clock .kr-dial-outer { display: inline-block; margin-top: 4px; padding: 8px; }
 .observer-clock .kr-dial-core { width: 92px; height: 92px; font: 500 14px/1.2 var(--font-mono); }
 .observer-clock strong { font-size: 23px; }
 .observer-clock small { font-size: 12px; }
@@ -183,8 +185,8 @@
   gap: 8px;
   font: 700 15px/1.4 var(--font-ui);
   border-radius: var(--radius-pill);
-  padding: 5px 12px;
-  margin-top: 5px;
+  padding: 4px 12px;
+  margin-top: 4px;
 }
 .observer-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .observer-status:is([data-status="PLAYING"], [data-status="ready"]) {
@@ -203,8 +205,8 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   list-style: none;
-  gap: 6px;
-  margin: 0 0 10px;
+  gap: 4px;
+  margin: 0 0 8px;
   padding: 0;
   text-align: center;
   font-weight: 600;
@@ -231,7 +233,7 @@
 .observer-progress::-moz-progress-bar { border-radius: inherit; background: var(--ro-interactive); }
 
 .observer-cursor { gap: 8px; align-items: end; }
-.observer-transport { align-items: center; gap: 10px; }
+.observer-transport { align-items: center; gap: 12px; }
 .observer-transport button { min-width: 94px; }
 .observer-cutoff-field { display: grid; min-width: 0; gap: 4px; }
 .observer-cutoff-field label { color: var(--ro-text-secondary); font-size: 12px; }
@@ -256,7 +258,7 @@
 .observer-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 .observer-metrics p { background: var(--z0-inset); border-radius: var(--radius-control); padding: 12px 16px; }
 .observer-metrics strong, .observer-scoreboard dd {
@@ -334,19 +336,19 @@
 
 @media (max-width: 600px) {
   .review-masthead > div { padding-block: 12px; gap: 8px; }
-  .review-masthead nav { gap: 6px; }
-  .review-masthead a { padding-inline: 9px; font-size: 12px; }
+  .review-masthead nav { gap: 8px; }
+  .review-masthead a { padding-inline: 8px; font-size: 12px; }
   .observer-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 13px; }
   .observed-team-heading { margin: -16px -16px 0; padding: 12px 16px; }
   .observer-transport { order: 1; flex-basis: 100%; }
-  .review-content { padding-block: 24px; gap: 16px; }
+  .review-content { padding-inline: 16px; gap: 16px; }
   .observer-card, .observed-team, .observer-result, .observer-error { padding: 16px; }
   .observer-evidence { padding: 0; }
   .observer-cutoff-field { width: 100%; }
   .observer-cutoff-field select { width: 100%; }
   .observer-turn-col { width: 40px; }
   .observer-comparison td, .observer-comparison th { padding: 8px 4px; }
-  .observer-evidence dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .observer-evidence dl > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
 @media (pointer: coarse) {

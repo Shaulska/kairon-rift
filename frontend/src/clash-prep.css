@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-only */
 .clash-prep {
   display: grid;
-  gap: 12px;
+  gap: 20px;
   container-type: inline-size;
   color: var(--ink-primary);
   font: 500 14px/1.5 var(--font-ui);
@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 .clash-row { font-size: 13px; }
 .clash-row a { color: var(--ro-interactive); font-weight: 650; text-underline-offset: 3px; }
@@ -34,7 +34,7 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   min-height: 38px;
-  padding: 6px 9px;
+  padding: 8px;
   font: 550 13px/1.4 var(--font-ui);
   color: var(--ink-primary);
 }
@@ -48,23 +48,23 @@
 .clash-tag {
   background: var(--ro-selected);
   border-radius: var(--radius-pill);
-  padding: 4px 10px;
+  padding: 4px 8px;
   font: 600 12px/1.45 var(--font-ui);
 }
 .clash-pools {
   display: grid;
-  gap: 10px;
+  gap: 16px;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: stretch;
 }
 .clash-lane.kr-surface-z0, .clash-readout.kr-surface-z0 {
   border-radius: var(--radius-panel);
-  padding: 13px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
-.clash-lane h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 15px; }
+.clash-lane h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 15px; }
 .clash-lane h3 .kr-role-mark { color: var(--ink-primary); }
 .app-shell[data-role-names="on"] .clash-lane h3 .kr-role-mark + span { display: none; }
 .clash-count { margin-left: auto; font: 500 12px/1.4 var(--font-mono); }
@@ -78,13 +78,13 @@
 .clash-pick {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 3px 6px;
+  gap: 4px 8px;
   align-items: center;
   border-bottom: 1px solid var(--border-glass);
   padding-bottom: 8px;
   font-size: 13px;
 }
-.clash-pick select { min-height: 30px; font-size: 12px; padding: 2px; margin-top: 2px; }
+.clash-pick select { min-height: 30px; font-size: 12px; padding: 4px; margin-top: 4px; }
 .clash-remove {
   background: transparent;
   border: 0;
@@ -100,7 +100,7 @@
 .clash-starters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
-  gap: 5px;
+  gap: 4px;
 }
 .clash-starters button {
   justify-content: flex-start;
@@ -111,8 +111,8 @@
   border-color: var(--border-glass);
   background: var(--z0-inset);
   font: 600 12px/1.3 var(--font-ui);
-  gap: 3px;
-  padding: 4px 3px;
+  gap: 4px;
+  padding: 4px;
 }
 .clash-starters .champ-portrait { width: 22px; flex: none; border-radius: 6px; }
 .clash-bans .role-picker { width: min(240px, 100%); }
@@ -120,12 +120,12 @@
 .clash-primary .champ-portrait { flex: none; width: 32px; }
 .clash-primary { font-weight: 650; }
 .clash-lane .clash-survivors { margin-top: auto; font-size: 12px; }
-.clash-bans .clash-row, .clash-bans p { margin-top: 10px; }
+.clash-bans .clash-row, .clash-bans p { margin-top: 12px; }
 .clash-readout.kr-surface-z0 {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 14px 24px;
-  padding: 18px;
+  gap: 16px 24px;
+  padding: 20px;
 }
 .clash-readout > div { display: grid; align-content: start; gap: 8px; }
 .clash-readout > .clash-actions { display: flex; grid-column: 1/-1; }
@@ -133,13 +133,13 @@
 [data-theme="light"] .clash-split { background: var(--border-glass); }
 .clash-split span { background: var(--accent-cyan); height: 100%; display: block; border-radius: inherit; }
 .clash-prep pre { white-space: pre-wrap; font: 500 13px/1.6 var(--font-mono); }
-.clash-sync { border-top: 1px solid var(--border-strong); padding-top: 10px; }
+.clash-sync { border-top: 1px solid var(--border-strong); padding-top: 12px; }
 .clash-print { display: none; }
 @container (max-width: 1070px) {
   .clash-pools { grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
 }
 @container (max-width: 700px) {
-  .clash-readout.kr-surface-z0 { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .clash-readout.kr-surface-z0 { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .clash-prep .button { min-height: 44px; }
   .clash-pick select { min-height: 36px; }
   .clash-remove { width: 36px; height: 38px; }
@@ -151,7 +151,7 @@
 }
 @media print {
   body:has(.clash-print)::before,
-  .app-shell:has(.clash-print) :is(.sidebar,.topbar,.kr-subnav,.legal-notice,.kr-view-heading),
+  .app-shell:has(.clash-print) :is(.sidebar,.topbar,.kr-subnav,.kr-product-footer,.kr-view-heading),
   .clash-prep:has(.clash-print) > :not(.clash-readout),
   .clash-readout > :not(.clash-print) { display: none; }
   .app-shell:has(.clash-print), .main-shell:has(.clash-print), .main-content:has(.clash-print),
@@ -166,12 +166,12 @@
     padding: 0;
   }
 }
-.clash-sync, .clash-link-form { display: grid; gap: 10px; justify-items: start; }
+.clash-sync, .clash-link-form { display: grid; gap: 12px; justify-items: start; }
 .clash-sync > *, .clash-link-form { min-width: 0; max-width: 100%; }
 .clash-sync > details { width: min(100%, 800px); }
-.clash-link-form { padding-block: 10px; }
+.clash-link-form { padding-block: 12px; }
 .clash-link-form .clash-toolbar { width: 100%; }
-.clash-consent { display: flex; gap: 10px; align-items: center; }
+.clash-consent { display: flex; gap: 12px; align-items: center; }
 .clash-consent input { width: 20px; height: 20px; flex: none; accent-color: var(--ro-interactive); }
-.clash-sync summary { min-height: 36px; padding-block: 6px; cursor: pointer; }
+.clash-sync summary { min-height: 36px; padding-block: 8px; cursor: pointer; }
 .clash-pick small { grid-column: 1/-1; }

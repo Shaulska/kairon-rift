@@ -551,8 +551,8 @@ export function ScoutingPanel({
 
   if (teamsError) {
     return (
-      <section className="panel scouting-panel" aria-label="Opponent scouting">
-        <h2>Opponent scouting unavailable</h2>
+      <section className="panel scouting-panel" aria-label="Scouting">
+        <h2>Scouting unavailable</h2>
         <p role="alert">{teamsError}</p>
         <div>
           <button
@@ -569,7 +569,7 @@ export function ScoutingPanel({
 
   if (!teamsData) {
     return (
-      <section className="panel scouting-panel" aria-label="Opponent scouting">
+      <section className="panel scouting-panel" aria-label="Scouting">
         <div className="operation-status" role="status" aria-live="polite">
           <span className="loading-dot" />
           Loading opponent scouting store…
@@ -579,10 +579,10 @@ export function ScoutingPanel({
   }
 
   if (coaching && teamsData.synthetic) {
-    return <section className="panel scouting-panel" aria-label="Opponent scouting">
+    return <section className="panel scouting-panel" aria-label="Scouting">
       <h2>No match archive connected</h2>
       <p>There is no observed opponent history here. You can still compare legal picks and record staff observations in the match log.</p>
-      <button type="button" className="button button-secondary" onClick={onStrategy}>Open strategy plan</button>
+      <button type="button" className="button button-secondary" onClick={onStrategy}>Open Plan</button>
     </section>;
   }
 
@@ -596,7 +596,7 @@ export function ScoutingPanel({
   const visibleTabs = teamsData.source_mode === "LEAGUEPEDIA_ARCHIVE" ? tabOptions.slice(0, 1) : tabOptions;
 
   return <ScoutingCatalog>
-    <section className="panel scouting-panel" aria-label="Opponent scouting">
+    <section className="panel scouting-panel" aria-label="Scouting">
       <div className="scouting-header">
         <div>
           <p className="section-kicker">
@@ -1121,7 +1121,7 @@ export function ScoutingPanel({
                 <div className="scouting-card-head">
                   <h3>Attached to current workspace ({attachedFindings.length})</h3>
                   <button type="button" className="button button-secondary" onClick={onStrategy}>
-                    Review in strategy plan
+                    Review in Plan
                   </button>
                 </div>
                 <ul className="scouting-attached-list">

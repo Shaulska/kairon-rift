@@ -506,7 +506,7 @@ export default function StrategicAgentPanel({
                   const findings = document.getElementById("link-finding");
                   if (activeView !== "scouting") navigateView("scouting");
                   else (findings ?? document.querySelector<HTMLSelectElement>('select[aria-label="Opponent"]'))?.focus();
-                }}>{activeView === "scouting" ? "Review opponent evidence" : "Open opponent scouting"}</button>
+                }}>{activeView === "scouting" ? "Review opponent evidence" : "Open Scouting"}</button>
               </div>}
               {density === "coach" && !isStaleAnswer && <p className="kr-next-step">{answer.sections.available_option}</p>}
               {density === "coach" && !state.synthetic && answer.intent === "DRAFT_BRANCH" ? (

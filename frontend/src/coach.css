@@ -9,10 +9,6 @@
   letter-spacing: .04em
 }
 
-.main-content:has(> .kr-opening) {
-  grid-auto-rows: max-content
-}
-
 .kr-profile {
   position: relative
 }
@@ -24,7 +20,7 @@
 .kr-profile-menu {
   display: grid;
   gap: 12px;
-  padding: 14px;
+  padding: 16px;
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
@@ -59,7 +55,7 @@
 .kr-profile-menu .sessions-popover {
   position: static;
   width: 100%;
-  padding: 10px 12px;
+  padding: 12px;
   box-shadow: none;
   background: var(--z0-inset);
   border-color: var(--ro-border)
@@ -68,7 +64,7 @@
 .kr-profile-menu .session-row {
   flex-direction: column;
   align-items: stretch;
-  gap: 6px
+  gap: 8px
 }
 
 .kr-profile-menu .sessions-popover-foot button {
@@ -76,9 +72,8 @@
 }
 
 .main-content:has(> .auth-panel) {
-  justify-items: center;
-  align-content: start;
-  padding-top: clamp(16px, 5vh, 48px)
+  align-items: center;
+  padding-top: var(--ro-space-32)
 }
 
 .main-content > .auth-panel {
@@ -110,8 +105,8 @@
   display: grid;
   grid-template-columns:minmax(0, 1fr) minmax(245px, 32%);
   align-items: center;
-  gap: 1.5rem;
-  padding: clamp(20px, 2.4vw, 38px);
+  gap: var(--ro-space-24);
+  padding: var(--ro-space-24);
   border-radius: 18px;
   background: radial-gradient(ellipse at 95% 135%, #075985, transparent 65%), linear-gradient(125deg, #010a1d, #041b42);
   color: #f8fafc;
@@ -123,7 +118,7 @@
 .kr-opening h2 {
   font: 700 clamp(28px, 3vw, 44px)/1.18 var(--font-display);
   color: #f8fafc;
-  margin: .35em 0
+  margin: 8px 0
 }
 
 .kr-opening h2 span, .kr-score-dash {
@@ -150,7 +145,7 @@
 
 .kr-opening small {
   display: block;
-  margin-top: 10px;
+  margin-top: 12px;
   color: #c2d8f5
 }
 
@@ -189,7 +184,7 @@
 }
 
 .kr-pair {
-  gap: 18px;
+  gap: 16px;
   font: 600 14px var(--font-display);
   color: #f8fafc
 }
@@ -205,7 +200,7 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   font: 700 22px/1 var(--font-display);
   color: #f8fafc
 }
@@ -260,31 +255,31 @@
 .kr-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px
+  gap: 12px;
+  margin-top: 20px
 }
 
 .kr-next-step {
   font-weight: 600;
-  padding: .75rem;
+  padding: 12px;
   background: var(--ro-surface);
   border-inline-start: 3px solid var(--ro-interactive)
 }
 
-.kr-spent .kr-branch-roles { display:block; margin-top:10px }
+.kr-spent .kr-branch-roles { display:block; margin-top:12px }
 .kr-branch-roles p { margin-block:4px }
 .kr-spent details summary { cursor:pointer; font-weight:650 }
 .kr-leader, .kr-sim-slot {
-  display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; justify-content:space-between;
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; justify-content:space-between;
   padding:8px 0; border-bottom:1px solid var(--ro-border)
 }
-.kr-sim-slot { justify-content:flex-start; font-size:13px; padding:5px 0 }
+.kr-sim-slot { justify-content:flex-start; font-size:13px; padding:4px 0 }
 .kr-sim-slot > small { min-width: 24px }
 .kr-sim-slot > span:last-child { margin-inline-start: auto; color: var(--ink-secondary) }
 .kr-simulation .champ-row { margin-top: 8px }
 @media (max-width: 520px) {
-  .dw .kr-simulation { padding: 14px }
-  .kr-sim-slot { column-gap: 6px }
+  .dw .kr-simulation { padding: 16px }
+  .kr-sim-slot { column-gap: 8px }
 }
 .kr-leader b,.kr-current-actor,.kr-intent-notice { color:var(--ro-interactive) }
 .kr-intent-notice { grid-column:1/-1; margin:0 }
@@ -299,26 +294,27 @@
   .app-shell .kr-bar-right { flex:none; white-space:nowrap }
   .app-shell .kr-bar-left .breadcrumb, .app-shell .kr-bar-matchup { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
   .app-shell .kr-bar-left .badge { flex:none; white-space:nowrap }
-  .app-shell .kr-global-bar .copy-feedback { position:absolute; right:18px; top:100%; z-index:5; padding:6px; background:var(--ro-surface) }
+  .app-shell .kr-global-bar .copy-feedback { position:absolute; right:18px; top:100%; z-index:5; padding:8px; background:var(--ro-surface) }
 }
 @media(min-width:900px) and (max-width:1570px) {
   .app-shell .kr-global-bar .kr-hide-compact { display:none }
-  .app-shell .kr-global-bar .kr-bar-pill:where(:not(.kr-search-trigger)) { padding-inline:6px }
-  .app-shell .kr-global-bar .kr-density-toggle button { padding-inline:7px }
+  .app-shell .kr-global-bar .kr-bar-pill:where(:not(.kr-search-trigger)) { padding-inline:4px }
+  .app-shell .kr-global-bar .kr-density-toggle button { padding-inline:4px }
 }
 @media(min-width:1120px) and (max-width:1400px) {
-  .app-shell .kr-global-bar .kr-hide-narrow-desktop { display:none }
+  .app-shell .kr-global-bar .kr-hide-narrow-desktop,
+  .main-shell:has(.kr-series-header) .breadcrumb:has(.kr-hide-narrow-desktop) { display:none }
 }
 @media(min-width:1120px) and (max-width:1260px) {
   .app-shell .kr-bar-left .breadcrumb { display:none }
 }
 @media(max-width:520px) {
   .app-shell .kr-global-bar .kr-bar-right { gap:4px }
-  .app-shell .kr-global-bar .kr-bar-pill { padding-inline:5px }
-  .app-shell .kr-global-bar .theme-toggle { padding-inline:6px }
+  .app-shell .kr-global-bar .kr-bar-pill { padding-inline:4px }
+  .app-shell .kr-global-bar .theme-toggle { padding-inline:4px }
 }
 .app-shell .dw-inspector .kr-current-actor { font-size:13px; font-weight:750; margin-bottom:4px }
-.matchups-table caption { padding-block:10px; text-align:left }
+.matchups-table caption { padding-block:8px; text-align:left }
 .kr-simulation {
   width: min(94vw, 640px);
   max-height: 92dvh; overflow:auto;
@@ -336,7 +332,7 @@
 [data-theme="light"] .kr-simulation::backdrop { background: var(--z3-backdrop) }
 
 .kr-simulation :is(section,h2) {
-  margin: 14px 0
+  margin: 16px 0
 }
 
 .kr-simulation section {
@@ -345,7 +341,7 @@
 }
 
 .kr-simulation h3 {
-  margin-bottom: 6px
+  margin-bottom: 8px
 }
 
 .main-content {
@@ -363,7 +359,7 @@
 
 .app-shell .kr-series-roster:not([open]) summary {
   min-height: 40px;
-  padding-block: 6px
+  padding-block: 8px
 }
 
 .app-shell .kr-inline-banner {
@@ -379,7 +375,7 @@
 }
 
 .app-shell .kr-chooser-grid h2 {
-  margin-block: 6px
+  margin-block: 8px
 }
 
 .app-shell .kr-chooser-grid .body-muted {
@@ -389,12 +385,12 @@
 
 @media (min-width: 1000px) {
   .main-content:has(.kr-plan-col:not([hidden]) > .dw) {
-    padding-top: 6px;
-    gap: 6px
+    padding-top: 8px;
+    gap: 8px
   }
 
   .app-shell .kr-plan-col:has(> .dw), .app-shell .dw {
-    gap: 6px
+    gap: 8px
   }
 
   .app-shell .kr-inline-banner:has(.kr-carried-content) .button {
@@ -402,28 +398,14 @@
     padding-block: 4px
   }
 
-  .app-shell .kr-global-bar {
-    padding: 5px 10px;
-    min-height: 48px
-  }
-
-  .app-shell .kr-series-header {
-    padding: 5px 10px;
-    gap: 4px
-  }
-
-  .app-shell .dw-panel {
-    padding: 8px 12px
-  }
-
   .app-shell .dw-panel-heading {
-    margin-bottom: 6px
+    margin-bottom: 4px
   }
 
   .app-shell .dw-board .dw-panel-heading > div:first-child {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap
   }
 
@@ -437,7 +419,7 @@
   .app-shell .dw-tools p { font-size: 12px }
 
   .app-shell .dw-rail {
-    padding: 5px 8px
+    padding: 4px 8px
   }
 
   .app-shell .dw-picks {
@@ -451,7 +433,7 @@
   .app-shell .dw-picks .champ-slot-open {
     display: flex;
     align-items: center;
-    gap: 6px
+    gap: 4px
   }
 
   .app-shell .dw-picks .champ-slot-open .champ-slot-vacancy {
@@ -472,12 +454,12 @@
   }
 
   .app-shell .dw-tools {
-    margin-bottom: 7px
+    margin-bottom: 8px
   }
 
   .app-shell .dw-grid {
     grid-template-columns:repeat(8, minmax(0, 1fr));
-    gap: 5px
+    gap: 4px
   }
 
   .dw-pool { container-type: inline-size }
@@ -487,8 +469,8 @@
   }
 
   .app-shell .dw-grid .champ-card {
-    padding: 5px 2px;
-    gap: 2px
+    padding: 4px;
+    gap: 4px
   }
 
   .app-shell .dw-grid .champ-portrait {
@@ -515,15 +497,11 @@
 @media (min-width: 1000px) and (max-height: 780px) {
   .app-shell .kr-view-heading {
     font-size: 18px;
-    margin-block: 0 2px
+    margin-block: 0
   }
 
   .app-shell .kr-inline-banner {
-    padding: 6px 10px
-  }
-
-  .app-shell .dw-panel {
-    padding: 8px 10px
+    padding: 8px
   }
 }
 
@@ -533,20 +511,20 @@
 }
 @media (max-width: 1480px) {
   .app-shell .kr-map-pill.is-upcoming span { display:none }
-  .app-shell .kr-map-strip { gap:6px }
+  .app-shell .kr-map-strip { gap:8px }
 }
 .kr-spent { width:100%; min-width:0; border-top:1px solid var(--ro-border) }
 .kr-spent[open] { display:grid; gap:8px }
-.kr-spent > div { display:flex; justify-content:space-between; gap:6px; align-items:center; flex-wrap:wrap }
+.kr-spent > div { display:flex; justify-content:space-between; gap:8px; align-items:center; flex-wrap:wrap }
 .kr-spent b { font-size:12px; overflow-wrap:anywhere }
-.kr-spent > div > span { display:flex; gap:5px }
+.kr-spent > div > span { display:flex; gap:4px }
 .kr-spent .champ-portrait { width:27px; height:27px }
 .kr-spent .kr-only .champ-portrait { outline:2px solid var(--ro-interactive); outline-offset:1px }
 .kr-spent small { font-size:12px; line-height:1.45 }
 @media(max-width: 560px) {
   .app-shell .kr-map-pills { display:flex; gap:4px; min-width:0; flex-wrap:wrap }
   .app-shell .kr-map-pill.is-upcoming span { display:none }
-  .app-shell .kr-map-pill.is-upcoming { padding-inline:5px }
+  .app-shell .kr-map-pill.is-upcoming { padding-inline:4px }
   .app-shell .kr-series-header .kr-step-btn { min-height:36px }
   .app-shell .kr-map-strip .kr-bar-pill { min-height:32px }
   .app-shell .kr-reserve-row { grid-template-columns:62px 36px minmax(0,1fr); overflow-wrap:anywhere }
@@ -555,8 +533,8 @@
 .kr-reserves {
   display: grid;
   grid-template-columns:1fr 1fr;
-  gap: 18px;
-  margin: 18px 0
+  gap: 16px;
+  margin: 20px 0
 }
 
 .kr-reserve-row {
@@ -564,7 +542,7 @@
   align-items: start;
   grid-template-columns:78px 48px 1fr;
   gap: 8px;
-  padding-block: 10px;
+  padding-block: 12px;
   border-top: 1px solid var(--ro-border)
 }
 
@@ -583,7 +561,7 @@
   grid-template-columns: 14px minmax(110px,1.25fr) 1fr 1.1fr 1.25fr minmax(84px,1fr);
   gap:8px;
   align-items:center;
-  padding:10px 4px;
+  padding:12px 4px;
   font-weight:500;
   font-variant-numeric:tabular-nums;
   overflow-wrap:anywhere;
@@ -600,9 +578,9 @@
   .kr-access p { padding-inline:4px; }
 }
 .kr-evidence {
-  padding: 18px;
+  padding: 20px;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   border-radius: 14px;
   border: 1px solid var(--ro-border);
   border-left: 4px solid var(--ro-interactive);
@@ -632,7 +610,7 @@
 }
 
 .kr-evidence details button {
-  margin-left: 10px
+  margin-left: 8px
 }
 
 .kr-warning {
@@ -658,6 +636,6 @@
     border-left: 0;
     border-top: 1px solid var(--border-strong);
     padding: 12px 0 0;
-    gap: 6px
+    gap: 8px
   }
 }

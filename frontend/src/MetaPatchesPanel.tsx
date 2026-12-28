@@ -213,7 +213,7 @@ function Pairings({ id, filters, onAuthError, source, art }: ResultsProps & {
   const { data, pending } = useKb(kbApi.relations, onAuthError, filters + "&limit=6", id);
   if (!data) return pending;
   if (data.sqlite_sha256 !== source.sqlite_sha256 || data.horizon.active_reset_patch !== source.horizon.active_reset_patch)
-    return <p role="alert">The store or patch regime changed. Reopen Meta &amp; patches to refresh.</p>;
+    return <p role="alert">The store or patch regime changed. Reopen Meta to refresh.</p>;
   const selected = art.get(id);
   return <div className="kb-pairs">
     <p className="kb-pair-scope">
@@ -256,7 +256,7 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, e
   if (!data) return pending;
   const h = data.horizon;
   if (data.sqlite_sha256 !== generation || h.active_reset_patch !== reset)
-    return <p role="alert">Evidence changed. Reopen Meta &amp; patches to refresh the patch list.</p>;
+    return <p role="alert">Evidence changed. Reopen Meta to refresh the patch list.</p>;
   const art = new Map<string, CatalogChampion>(catalog?.map(c => [c.id, c]));
   const quarantine = Object.entries(data.quarantine_summary);
   const visible = data.champions.filter(({ champion_id: id }) =>

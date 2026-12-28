@@ -1,6 +1,6 @@
 .kr-lineup-decision {
-  margin-block: 1rem;
-  padding-inline-start: 1rem;
+  margin-block: 16px;
+  padding-inline-start: 16px;
   border-inline-start: 3px solid var(--ro-interactive);
   overflow-wrap: anywhere;
   line-height: 1.5;
@@ -9,7 +9,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 8px;
 }
-.kr-lineup-decision p { margin: 0.4rem 0; }
+.kr-lineup-decision p { margin: 4px 0; }
 .kr-lineup-decision small { font-size: 0.8125rem; }

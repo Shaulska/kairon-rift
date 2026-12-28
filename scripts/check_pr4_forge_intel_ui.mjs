@@ -140,7 +140,7 @@ try {
   // =========================================================================
   // 1. Draft Forge 3-Column 100dvh Workbench + Keep-Alive + 4 Drawer Tabs
   // =========================================================================
-  await page.getByRole('button', { name: 'Draft & Playbooks', exact: true }).click();
+  await page.getByRole('button', { name: 'Forge', exact: true }).click();
   const forge = page.getByRole('region', { name: 'Draft Forge workbench' });
   await expect(forge).toBeVisible();
   await expect(forge.locator('.kr-canvas-dotgrid')).toBeVisible();
@@ -222,8 +222,8 @@ try {
   await snap(page, 'forge-3col-1440-light.png');
 
   // Switch contour and back: verify Keep-Alive preserved C01 in tree & C01 pin!
-  await page.getByRole('button', { name: 'Meta & Intel', exact: true }).click();
-  await page.getByRole('button', { name: 'Draft & Playbooks', exact: true }).click();
+  await page.getByRole('button', { name: 'Intel', exact: true }).click();
+  await page.getByRole('button', { name: 'Forge', exact: true }).click();
   await expect(forge.getByRole('button', { name: 'Remove C01', exact: true })).toBeVisible();
   await expect(forge.getByRole('button', { name: 'Unpin C01', exact: true })).toBeVisible();
   checks.push('Draft Forge 3-col 100dvh workbench, dot-grid, pin persistence, Keep-Alive & 4 drawer tabs');
@@ -231,8 +231,8 @@ try {
   // =========================================================================
   // 2. Matchups 1v1 & 2v2 Explorer + Test in Draft Forge -> Handoff
   // =========================================================================
-  await page.getByRole('button', { name: 'Meta & Intel', exact: true }).click();
-  await page.getByRole('button', { name: 'Matchups 1v1 & 2v2', exact: true }).click();
+  await page.getByRole('button', { name: 'Intel', exact: true }).click();
+  await page.getByRole('button', { name: 'Matchups', exact: true }).click();
   const matchups = page.getByRole('region', { name: 'Matchups 1v1 and 2v2 explorer' });
   await expect(matchups).toBeVisible();
   const lanes = matchups.getByRole("group",{name:"Lane selector"});
@@ -325,8 +325,8 @@ try {
   // =========================================================================
   // 3. Unified BYOD CSV Import (1 valid + 1 malformed -> preview -> commit -> draft_id=NULL badge)
   // =========================================================================
-  await page.getByRole('button', { name: 'Meta & Intel', exact: true }).click();
-  await page.getByRole('button', { name: 'Pro SoloQ & Scrims', exact: true }).click();
+  await page.getByRole('button', { name: 'Intel', exact: true }).click();
+  await page.getByRole('button', { name: 'Scrims', exact: true }).click();
   await page.getByRole('button', { name: 'Private Club Scrims', exact: true }).click();
   const signals = page.locator('.signals');
   await expect(signals).toBeVisible();
@@ -362,8 +362,8 @@ try {
   // =========================================================================
   // 4. Opponent Scouting: 3-Cohort Pool Comparison + Early Game Sub-Tabs
   // =========================================================================
-  await page.getByRole('button', { name: 'Opponent scouting', exact: true }).click();
-  const scouting = page.getByRole('region', { name: 'Opponent scouting' });
+  await page.getByRole('button', { name: 'Scouting', exact: true }).click();
+  const scouting = page.getByRole('region', { name: 'Scouting', exact: true });
   await expect(scouting).toBeVisible();
 
   const cohorts = scouting.getByRole('region', { name: '3-Cohort Pool Comparison' });
@@ -423,7 +423,7 @@ try {
   // =========================================================================
   // 5. Responsive Overflow (0 px) & Contrast (>= 4.5:1) Matrix Across Viewports + 200% Zoom
   // =========================================================================
-  await page.getByRole('button', { name: 'Draft & Playbooks', exact: true }).click();
+  await page.getByRole('button', { name: 'Forge', exact: true }).click();
   await expect(forge).toBeVisible();
   for (const width of [1440, 1280, 1024, 768, 720, 390, 360]) {
     await auditViewportAndContrast(page, `forge-${width}`, '.forge, .forge *', {
@@ -446,8 +446,8 @@ try {
   });
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name: 'Meta & Intel', exact: true }).click();
-  await page.getByRole('button', { name: 'Matchups 1v1 & 2v2', exact: true }).click();
+  await page.getByRole('button', { name: 'Intel', exact: true }).click();
+  await page.getByRole('button', { name: 'Matchups', exact: true }).click();
   await expect(matchups).toBeVisible();
   await auditViewportAndContrast(page, 'matchups-1440-dark', '.matchups-panel, .matchups-panel *', {
     width: 1440,
@@ -459,7 +459,7 @@ try {
   });
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name: 'Opponent scouting', exact: true }).click();
+  await page.getByRole('button', { name: 'Scouting', exact: true }).click();
   await expect(scouting).toBeVisible();
   await auditViewportAndContrast(page, 'scouting-1440-dark', '.scouting-panel, .scouting-panel *', {
     width: 1440,
@@ -471,7 +471,7 @@ try {
   });
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name: 'Pro SoloQ & Scrims', exact: true }).click();
+  await page.getByRole('button', { name: 'Scrims', exact: true }).click();
   await page.getByRole('button', { name: 'Private Club Scrims', exact: true }).click();
   await auditViewportAndContrast(page, 'byod-1440-light', '.signals, .signals *', {
     width: 1440,

@@ -58,7 +58,7 @@ export function ReplayPanel({
         </EmptyPanel>
         <div className="empty-action">
           <Button onClick={onPlan} variant="secondary" icon="arrow">
-            Review strategy plan
+            Review Plan
           </Button>
         </div>
       </section>
@@ -340,7 +340,7 @@ export function ReplayPanel({
             </div>
           </form>
           {(state.map_notes ?? []).length > 0 && (
-            <ul className="kr-notes-list" style={{ marginTop: "10px" }}>
+            <ul className="kr-notes-list" style={{ marginTop: "12px" }}>
               {(state.map_notes ?? []).map((note) => (
                 <li key={note.note_id} className="kr-note-item">
                   <span className="kr-mono-meta">

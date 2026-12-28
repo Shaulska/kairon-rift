@@ -78,7 +78,7 @@
 
 .signal-dropzone {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   padding: var(--ro-space-12);
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-control);
@@ -126,13 +126,13 @@
 
 .signal-quarantine-box ul {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 20px;
 }
 
 .signal-draft-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 0 8px;
   border-radius: var(--ro-radius-badge);
   font: 600 11px/1.35 var(--ro-font-mono);
   border: 1px solid var(--border-strong);

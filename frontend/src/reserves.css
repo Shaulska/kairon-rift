@@ -12,20 +12,20 @@
   border-radius: var(--radius-panel);
 }
 .kr-next-pool table { table-layout:fixed; width:100%; border-collapse:collapse; font-size:13px }
-.kr-next-pool :is(td,th) { text-align:left; padding:5px 6px; border-top:1px solid var(--ro-border); vertical-align:top }
+.kr-next-pool :is(td,th) { text-align:left; padding:4px 8px; border-top:1px solid var(--ro-border); vertical-align:top }
 .kr-next-pool th:first-child { width:21% }
 .kr-next-pool b, .kr-next-pool thead { color:var(--ro-interactive) }
-.kr-next-pool p, .kr-branch-check p { margin:6px 0; font-size:13px }
-.kr-next-pool summary, .kr-branch-check summary, .kr-pool-check summary { cursor:pointer; padding:6px 0; font-weight:650 }
+.kr-next-pool p, .kr-branch-check p { margin:8px 0; font-size:13px }
+.kr-next-pool summary, .kr-branch-check summary, .kr-pool-check summary { cursor:pointer; padding:8px 0; font-weight:650 }
 .kr-branch-check select { width:100%; min-width:0 }
 .kr-path-actions,.kr-outcome { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
 .kr-outcome { margin:12px 0 }
 .kr-outcome p { flex-basis:100% }
-.kr-compare-start { scroll-margin-block-start:14px }
+.kr-compare-start { scroll-margin-block-start:16px }
 .kr-compare-start:focus-visible { outline-offset:3px }
 @media (max-width:600px) {
   .kr-next-pool { padding:8px }
-  .kr-next-pool :is(td,th) { padding:5px 3px; font-size:12px }
+  .kr-next-pool :is(td,th) { padding:4px; font-size:12px }
   .kr-next-pool th:first-child { width:26% }
   .kr-next-pool summary,.kr-branch-check summary,.kr-path-actions button,.kr-outcome button { min-height:44px }
 }
@@ -33,29 +33,29 @@
 /* Keep the search and first row available on short laptop displays. */
 @media (min-width:1000px) and (max-height:800px) {
   .app-shell .dw-board[data-empty="true"] :is(.dw-picks,.dw-bans) { display:none }
-  .app-shell .kr-series-roster:not([open]) { padding:2px 10px; margin:0 }
-  .app-shell .kr-series-roster:not([open]) summary { min-height:32px; padding:3px 0 }
+  .app-shell .kr-series-roster:not([open]) { padding:4px 12px; margin:0 }
+  .app-shell .kr-series-roster:not([open]) summary { min-height:32px; padding:4px 0 }
   .app-shell [data-testid="carried-notes-banner"] > div { display:flex; gap:8px; align-items:center }
   .app-shell [data-testid="carried-notes-banner"] > div > strong { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  .app-shell [data-testid="carried-notes-banner"] { padding:3px 8px }
+  .app-shell [data-testid="carried-notes-banner"] { padding:4px 8px }
   .app-shell [data-testid="carried-notes-banner"] .button,.app-shell .dw-board .button { min-height:34px; padding-block:4px }
-  .app-shell .kr-plan-col:has(.dw) { gap:6px }
-  .app-shell .kr-pool-check summary { padding:1px 0 4px }
+  .app-shell .kr-plan-col:has(.dw) { gap:8px }
+  .app-shell .kr-pool-check summary { padding:0 0 4px }
   .app-shell .kr-plan-grid .planning-panel:has(.kr-path-actions) { gap:8px; padding:12px }
   .app-shell .kr-plan-grid .kr-next-pool { padding:8px }
-  .app-shell .kr-next-pool :is(td,th) { padding-block:3px }
+  .app-shell .kr-next-pool :is(td,th) { padding-block:4px }
 }
 
-.kr-task-editor > summary:not([hidden]) { padding-block:6px; font-size:13px; color:var(--ro-interactive); font-weight:650 }
+.kr-task-editor > summary:not([hidden]) { padding-block:8px; font-size:13px; color:var(--ro-interactive); font-weight:650 }
 .kr-task-editor { min-width:0 }
 .kr-comparison .kr-next-pool .kr-different { background:color-mix(in srgb,var(--ro-interactive) 9%,transparent) }
-.kr-secondary-tools > div { display:flex; gap:5px }
+.kr-secondary-tools > div { display:flex; gap:4px }
 .kr-secondary-tools > summary.kr-bar-pill { display:none }
 @media (max-width:600px) {
   .kr-secondary-tools { position:relative }
   .kr-secondary-tools > summary.kr-bar-pill { display:inline-flex; cursor:pointer }
   .kr-secondary-tools > div {
-    position:absolute; z-index:30; left:50%; transform:translateX(-50%); margin-top:6px; padding:6px;
+    position:absolute; z-index:30; left:50%; transform:translateX(-50%); margin-top:8px; padding:8px;
     flex-direction:column; background:var(--ro-surface); border:1px solid var(--ro-border); border-radius:12px;
   }
   .app-shell .kr-secondary-tools > div .kr-hide-compact { display:inline }
@@ -72,6 +72,6 @@
 
 .kr-next-pool :is(th, td) .champ-row { gap: 4px; }
 @container (max-width: 420px) {
-  .kr-next-pool .champ-chip { padding: 1px 3px 1px 1px; gap: 3px; }
+  .kr-next-pool .champ-chip { padding: 0 4px 0 0; gap: 4px; }
   .kr-next-pool thead .champ-chip { display: flex; width: fit-content; }
 }

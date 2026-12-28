@@ -56,11 +56,11 @@ export const riotNotice = "Kairon Rift isn't endorsed by Riot Games and doesn't 
   "or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all " +
   "associated properties are trademarks or registered trademarks of Riot Games, Inc.";
 
-export function LegalNotice({ links = false }: { links?: boolean }) {
+export function LegalNotice() {
   return (
-    <footer className="legal-notice">
-      {links && <ProductLinks />}
-      {riotNotice}
+    <footer className="kr-product-footer">
+      <ProductLinks />
+      <p className="legal-notice">{riotNotice}</p>
     </footer>
   );
 }

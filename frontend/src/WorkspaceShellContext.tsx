@@ -62,28 +62,28 @@ export const CONTOUR_META: Record<
   { label: string; shortLabel: string; icon: KaironIconName; defaultView: View; views: View[] }
 > = {
   intel: {
-    label: "Meta & Intel",
+    label: "Intel",
     shortLabel: "Intel",
     icon: "contour-intel",
     defaultView: "meta",
     views: ["meta", "matchups", "scouting", "signals"],
   },
   draft_playbooks: {
-    label: "Draft & Playbooks",
+    label: "Forge",
     shortLabel: "Forge",
     icon: "contour-draft",
     defaultView: "forge",
     views: ["forge", "clash", "playbook"],
   },
   series: {
-    label: "Match Series",
+    label: "Series",
     shortLabel: "Series",
     icon: "contour-series",
     defaultView: "draft",
     views: ["draft", "strategy", "replay", "review"],
   },
   lab: {
-    label: "Lab & Verification",
+    label: "Lab",
     shortLabel: "Lab",
     icon: "contour-lab",
     defaultView: "research",
@@ -99,38 +99,34 @@ export const CONTOUR_ORDER: Contour[] = [
 ];
 
 export const VIEW_TITLES: Record<View, string> = {
-  meta: "Meta & patches",
-  matchups: "Matchups 1v1 & 2v2",
-  scouting: "Opponent scouting",
-  signals: "Pro SoloQ & Scrims",
+  meta: "Meta",
+  matchups: "Matchups",
+  scouting: "Scouting",
+  signals: "Scrims",
   forge: "Draft Forge",
-  clash: "Clash & 5-Stack",
+  clash: "Clash",
   playbook: "Playbook",
-  draft: "Draft workspace",
-  strategy: "Strategy plan",
-  replay: "Map replay",
-  review: "Series review",
-  research: "Research lab",
+  draft: "Draft",
+  strategy: "Plan",
+  replay: "Replay",
+  review: "Review",
+  research: "Research",
 };
 
-export const SERIES_STEP_META: Array<{
-  step: number;
-  view: "draft" | "strategy" | "replay" | "review";
-  label: string;
-  heading: string;
-}> = [
-  { step: 1, view: "draft", label: "1. Draft", heading: "Draft workspace" },
-  { step: 2, view: "strategy", label: "2. Active Plan", heading: "Strategy plan" },
-  { step: 3, view: "replay", label: "3. Monitor & Replay", heading: "Map replay" },
-  { step: 4, view: "review", label: "4. Review & Carry", heading: "Series review" },
-];
+export const SERIES_STEP_META = [
+  { step: 1, view: "draft" },
+  { step: 2, view: "strategy" },
+  { step: 3, view: "replay" },
+  { step: 4, view: "review" },
+] as const;
 
 const VALID_VIEWS = new Set<string>(Object.keys(VIEW_TITLES));
 const VALID_CONTOURS = new Set<string>(CONTOUR_ORDER);
 
 export const FREE_VIEWS = new Set<View>(["clash", "forge", "meta", "matchups"]);
 
-export function viewTitle(view: View): string {
+export function viewTitle(view: View, state?: WorkspaceSnapshot | null): string {
+  if (view === "replay" && state?.series.origin === "MANUAL") return "Map Log";
   return VIEW_TITLES[view];
 }
 

@@ -17,7 +17,7 @@
 }
 
 .sa-header-title h2 {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
 }
 
 .sa-header-controls {
@@ -42,7 +42,7 @@
 
 .sa-chip {
   min-height: 36px;
-  padding: 6px 12px;
+  padding: 4px 12px;
   border-radius: var(--ro-radius-control);
   border: 1px solid var(--ro-control);
   background: var(--ro-background);
@@ -116,8 +116,8 @@
 .sa-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 4px;
+  padding: 4px 8px;
   border-radius: var(--ro-radius-badge);
   font-size: var(--ro-type-caption-size);
   font-weight: 600;
@@ -324,14 +324,14 @@
 .sa-kv-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .sa-kv-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 0 8px;
   border-radius: var(--ro-radius-badge);
   border: 1px solid var(--ro-border);
   background: var(--ro-surface);
@@ -356,7 +356,7 @@
 }
 
 .sa-trace-grid dd {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   font: 500 12px/1.4 var(--ro-font-mono);
   color: var(--ro-text);
   overflow-wrap: anywhere;

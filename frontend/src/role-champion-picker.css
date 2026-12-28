@@ -1,7 +1,7 @@
 /* Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
    SPDX-License-Identifier: AGPL-3.0-only */
 .role-picker { position: relative; min-width: 0; }
-.role-picker-field { display: flex; align-items: center; gap: 6px; }
+.role-picker-field { display: flex; align-items: center; gap: 4px; }
 .role-picker-field :is(.champ-portrait, .champ-slot-vacancy) { width: 34px; flex: none; }
 .role-picker-field input { min-width: 0; width: 100%; }
 .role-options {
@@ -11,7 +11,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
-  padding: 7px;
+  padding: 8px;
   background: var(--z0-surface-opaque);
   background-color: rgb(from var(--z0-surface-opaque) r g b / 1);
   color: var(--ink-primary);
@@ -29,7 +29,7 @@
 }
 .role-picker button, .clash-starters button {
   display: flex;
-  gap: 7px;
+  gap: 8px;
   align-items: center;
   color: var(--ink-primary);
   background: transparent;
@@ -37,12 +37,12 @@
   border-radius: var(--radius-control);
   text-align: left;
   font: inherit;
-  padding: 5px;
+  padding: 4px;
   min-height: 32px;
 }
 .role-picker .role-picker-clear { font-size: 20px; justify-content: center; min-width: 28px; }
-.role-picker-sort { display: grid; grid-template-columns: 1fr 1fr; margin-block: 5px; }
-.role-picker-sort button { font-size: 12px; padding: 3px; justify-content: center; }
+.role-picker-sort { display: grid; grid-template-columns: 1fr 1fr; margin-block: 4px; }
+.role-picker-sort button { font-size: 12px; padding: 4px; justify-content: center; }
 .role-picker button:is(:hover, :focus-visible, [aria-pressed="true"]), .clash-starters button:is(:hover, :focus-visible) {
   background: var(--ro-selected);
   border-color: var(--ro-interactive);

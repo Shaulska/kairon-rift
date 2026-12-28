@@ -74,8 +74,8 @@ try {
   await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
   const button = name => page.getByRole('button', { name, exact: true });
   const navTarget = {
-    'Meta & patches': ['Meta & Intel', 'Meta & patches'],
-    'Draft workspace': ['Match Series', '1. Draft'],
+    'Meta': ['Intel', 'Meta'],
+    'Draft': ['Series', '1. Draft'],
   };
   async function navigate(name) {
     const [contourName, tabName] = navTarget[name] ?? [null, name];
@@ -110,11 +110,11 @@ try {
   const role = kb.getByRole('combobox', { name: 'Role', exact: true });
   const results = '**/v1/kb/champions?*';
   await page.route('**/v1/kb/status', route => route.fulfill({ json: { configured: false } }), { times: 1 });
-  await navigate('Meta & patches');
+  await navigate('Meta');
   await expect(kb).toContainText('Local Tier-1 Knowledge Base not configured');
-  await navigate('Draft workspace');
+  await navigate('Draft');
   await page.route(results, route => route.fulfill({ status: 503, json: {} }), { times: 1 });
-  await navigate('Meta & patches');
+  await navigate('Meta');
   await kb.getByRole('button', { name: 'Retry' }).click();
   await expect(kb).toContainText('NEW_REGIME_INSUFFICIENT_PRO_SAMPLE');
   await expect(kb).toContainText('TIER1_MAJOR_ONLY');

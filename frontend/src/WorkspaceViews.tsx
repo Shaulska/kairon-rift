@@ -311,7 +311,7 @@ export function WorkspaceViews({
             >
               <strong>Assessment outdated · Reassess</strong>
               <Button variant="secondary" onClick={openAssessment}>
-                Open Active Plan
+                Open Plan
               </Button>
             </div>
           )}
@@ -475,7 +475,7 @@ export function WorkspaceViews({
                     variant="secondary"
                     onClick={() => setView("scouting")}
                   >
-                    Open opponent scouting
+                    Open Scouting
                   </Button>
                 </div>
                 <ul className="scouting-attached-list">

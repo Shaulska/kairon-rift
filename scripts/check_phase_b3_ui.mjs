@@ -63,8 +63,8 @@ try {
   await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
   const button = name => page.getByRole('button', { name, exact: true });
   const navTarget = {
-    'Draft Forge': ['Draft & Playbooks', 'Draft Forge'],
-    'Playbook': ['Draft & Playbooks', 'Playbook'],
+    'Draft Forge': ['Forge', 'Draft Forge'],
+    'Playbook': ['Forge', 'Playbook'],
   };
   async function navigate(name) {
     const [contourName, tabName] = navTarget[name] ?? [null, name];
@@ -253,7 +253,7 @@ try {
   await button('Publish to Team Playbook').click();
   await expect(forge).toContainText('Team Playbook · PROPOSED');
   await forge.getByRole('combobox', { name: 'Anchor timing' }).selectOption('SECOND');
-  await forge.getByRole('combobox', { name: 'If C01 is banned' }).selectOption('C08');
+  await forge.getByRole('combobox', { name: 'If Champion 01 is banned' }).selectOption('C08');
   const response = page.waitForResponse('**/send-to-workspace');
   await button('Send to Series Workspace').click();
   const sent = await (await response).json();
@@ -262,7 +262,7 @@ try {
   assert.equal(sent.blueprint.scope, 'TEAM');
   assert.equal(sent.blueprint.structural_passport.evaluated_slots, 5);
   assert.equal(sent.blueprint.opponent_frame.slots[0].champion_id, 'C06');
-  await expect(page.getByRole('heading', { name: 'Strategy plan', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Plan', exact: true })).toBeVisible();
   const assessment = sent.workspace.assessment;
   const review = assessment.playbook_review;
   assert.deepEqual(review.ally_slots, sent.blueprint.ally_slots);
@@ -280,9 +280,13 @@ try {
   await expect(submitted).toContainText('Submitted lineup · 5 / 5');
   await expect(submitted.locator('.handoff-slots .kr-role-mark svg')).toHaveCount(5);
   await expect(submitted.locator('p .kr-role-mark[data-lane="TOP"]')).toHaveAttribute('title', 'Top');
-  await expect(submitted).toContainText('Support · C05');
-  await expect(submitted).toContainText('Opponent · Top C06');
-  await expect(submitted).toContainText('Replacement · C08 · Staff selected');
+  await expect(submitted.locator('.handoff-slots .kr-role-mark[data-lane="SUPPORT"]')).toHaveAttribute('title', 'Support');
+  await expect(submitted).toContainText('Champion 05');
+  await expect(submitted).toContainText('Opponent ·');
+  await expect(submitted).toContainText('Champion 06');
+  await expect(submitted).toContainText('Replacement ·');
+  await expect(submitted).toContainText('Champion 08');
+  await expect(submitted).toContainText('Staff selected');
   await expect(submitted).toContainText('Different patches');
   await expect(submitted).toContainText('Manual review only');
   await page.screenshot({ path: path.join(artifacts, 'proposal.png'), fullPage: true });

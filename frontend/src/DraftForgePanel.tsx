@@ -633,7 +633,7 @@ export function DraftForgePanel(props: Props) {
     const nextOpen = incomingAllies.find(s => !valid(s) && !merged.some(m => m.role === s.role))?.role ?? roles.find((r) => !merged.some((s) => s.role === r));
     selectRole(nextOpen ?? "TOP");
     const prefix = forgeHandoff.source === "playbook" ? "" :
-      forgeHandoff.source === "clash" ? "Clash & 5-Stack · " : "Matchups reference · ";
+      forgeHandoff.source === "clash" ? "Clash · " : "Matchups reference · ";
     setHandoffBanner(prefix + forgeHandoff.sourceLabel);
     setDrawerTab("opponent");
     clearForgeHandoff();
@@ -1615,7 +1615,7 @@ export function DraftForgePanel(props: Props) {
             ) : (
               <section className="panel">
                 <h3>Ask Kairon</h3>
-                <p>Open a Match Series workspace to run context-bound Q&amp;A.</p>
+                <p>Open a Series workspace to run context-bound Q&amp;A.</p>
                 <p className="forge-muted">
                   Strategic Agent queries bind to a versioned workspace context hash so cited evidence stays verified
                   and read-only.

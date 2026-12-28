@@ -148,7 +148,7 @@ try {
         fonts: Array.from(document.fonts).filter(f => f.status === "loaded").map(f => f.family),
       };
     });
-    const contrast = await page.evaluate(minimumTextContrast, ".clash-prep *, .kr-pro, .kr-subnav-tab, .kr-global-bar button, .legal-notice, .legal-notice a");
+    const contrast = await page.evaluate(minimumTextContrast, ".clash-prep *, .kr-pro, .kr-subnav-tab, .kr-global-bar button, .legal-notice, .kr-product-footer .kr-product-links a");
     layouts.push({ theme, width, zoom, overflow: metrics.overflow, contrast });
     if ([1440, 390, 360, 320].includes(width)) await shot([theme, width, zoom].join("-"));
     assert.ok(metrics.overflow <= 1, JSON.stringify(layouts.at(-1)));
@@ -166,14 +166,14 @@ try {
   await expectTheme(page, "dark");
   await button("Dark theme").click();
   await expectTheme(page, "light");
-  await expect(heading("Clash & 5-Stack")).toBeVisible();
+  await expect(heading("Clash")).toBeVisible();
   await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
   await expect(section("Own-team Riot sync")).toContainText("Production API Key");
   await expect(page.getByLabel("Riot ID", { exact: true })).toHaveCount(0);
   assert.ok(guestRequests.includes("/v1/clash/riot-sync/status"));
   await shot("empty");
-  await expect(page.locator(".legal-notice a")).toHaveCount(3);
-  await expect(page.locator(".legal-notice")).toContainText("isn't endorsed by Riot Games");
+  await expect(page.locator(".kr-product-footer .kr-product-links a")).toHaveCount(3);
+  await expect(page.locator(".kr-product-footer .legal-notice")).toHaveText("Kairon Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.");
   await Promise.all([checked("/v1/clash/pool-evaluate"), button("Load sample Clash 5-stack").click()]);
   await expect(ready).toContainText("Flex collision");
   await expect(section("Bottom pool")).toContainText("Ban vulnerable");
@@ -228,28 +228,28 @@ try {
   await expect(page.locator(".forge-pick-order")).toHaveCount(5);
   await expect(page.locator("#forge-tab-playbooks")).toHaveCount(0);
   await shot("forge");
-  await button("Meta & Intel").click();
+  await button("Intel").click();
   await expect(section("Tier-1 Pro Knowledge Base")).toContainText("TIER1_MAJOR_ONLY");
-  await button("Matchups 1v1 & 2v2").click();
+  await button("Matchups").click();
   await expect(section("Matchup table")).toBeVisible();
   await setTheme(page, "light");
   await checkPaperRates(page);
   await setTheme(page, "dark");
   await button("2v2 Duo").click();
   await expect(section("Matchup table")).toBeVisible();
-  await page.getByRole("button", { name: /Opponent scouting/ }).click();
+  await page.getByRole("button", { name: "Scouting Pro", exact: true }).click();
   await expect(section("Pro Team Workspaces")).toBeVisible();
   await section("Pro Team Workspaces").getByRole("button", { name: "Team sign-in" }).click();
   await expect(section("Hosted team sign-in")).toBeVisible();
   await button("Back to Free Tier").click();
-  for (const label of ["Pro SoloQ & Scrims", "Playbook", "Draft workspace", "Strategy plan", "Map replay", "Series review", "Research lab"]) {
+  for (const label of ["Scrims", "Playbook", "Draft", "Plan", "Replay", "Review", "Research"]) {
     await button("Command palette").click();
     const command = page.getByRole("option").filter({ has: page.getByText(label, { exact: true }) });
     await expect(command.locator(".kr-palette-meta")).toHaveText("Pro");
     await command.click();
     await expect(section("Pro Team Workspaces")).toContainText(label);
   }
-  for (const [view, title] of Object.entries({ meta: "Meta & patches", matchups: "Matchups 1v1 & 2v2", forge: "Draft Forge", clash: "Clash & 5-Stack" })) {
+  for (const [view, title] of Object.entries({ meta: "Meta", matchups: "Matchups", forge: "Draft Forge", clash: "Clash" })) {
     await page.goto(base + "/?view=" + view);
     await expect(heading(title).first()).toBeVisible();
     await expect(page.locator({ meta: ".kb", matchups: ".matchups-panel", forge: ".forge", clash: ".clash-prep" }[view]).first()).toBeVisible();
@@ -275,7 +275,7 @@ try {
   await expect(button("Set starting five")).toBeVisible();
   await page.getByTestId("staff-identity").click();
   await button("Sign out").click();
-  await expect(heading("Clash & 5-Stack")).toBeVisible();
+  await expect(heading("Clash")).toBeVisible();
   await expect(ready).toContainText("Flex collision");
   assert.equal(new URL(page.url()).searchParams.has("workspace"), false);
   await button("Reset").click();

@@ -8,7 +8,7 @@ import "./styles.css";
 import "./design/v1.1/surfaces.css";
 import "./app-shell.css";
 import "./coach.css";
-import { initializeTheme } from "./Design";
+import { initializeTheme, LegalNotice } from "./Design";
 import App from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { authApi } from "./api";
@@ -35,11 +35,12 @@ function Archive({route}: {route: string}) {
     return () => controller.abort();
   }, []);
   if (local === null) return fallback;
-  if (route !== "timed-replay" && !local) return <main className="review-content">
+  if (route !== "timed-replay" && !local) return <main className="archive-required">
     <h1>Local archive required</h1>
     <p>Historical and delayed analysis use a configured local source. Try the offline fictional example here.</p>
     <a className="button button-primary" href="?workspace=timed-replay">Timed replay</a>
-    <a className="button button-secondary" href="./">Match Series</a>
+    <a className="button button-secondary" href="./">Series</a>
+    <LegalNotice />
   </main>;
   return <Suspense fallback={fallback}>
     {route === "delayed-analysis" ? <DelayedSeries /> :

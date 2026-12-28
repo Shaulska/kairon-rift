@@ -181,7 +181,7 @@
   grid-template-columns: 28px minmax(0, 1fr) 58px;
   gap: var(--ro-space-8);
   align-items: center;
-  padding: 6px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--ro-border);
   border-radius: var(--ro-radius-control);
   background: var(--ro-surface);
@@ -243,7 +243,7 @@
   grid-template-columns: minmax(0, 1fr) 58px;
   gap: var(--ro-space-8);
   align-items: center;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px dashed var(--ro-control);
   border-radius: var(--ro-radius-control);
   background: var(--ro-surface);
@@ -299,7 +299,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .dr-flex-pick {
@@ -308,7 +308,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--ro-space-4) var(--ro-space-8);
-  padding-top: 6px;
+  padding-top: 8px;
   border-top: 1px solid var(--ro-border);
   font-size: var(--ro-type-caption-size);
 }
@@ -360,7 +360,7 @@
 
 .dr-limits {
   margin: var(--ro-space-8) 0 0;
-  padding-left: 18px;
+  padding-left: 20px;
   display: grid;
   gap: 4px;
   font-size: var(--ro-type-caption-size);
@@ -376,7 +376,7 @@
 @media (max-width: 480px) {
   .dr-candidate {
     grid-template-columns: 24px minmax(0, 1fr) 52px;
-    padding: 6px 8px;
+    padding: 8px;
   }
   .dr-prov-dl {
     grid-template-columns: minmax(0, 1fr);

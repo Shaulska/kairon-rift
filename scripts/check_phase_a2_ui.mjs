@@ -92,12 +92,12 @@ try {
   await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
   const button = name => page.getByRole('button', { name, exact: true });
   const navTarget = {
-    'Research lab': ['Lab & Verification', 'Research lab'],
-    'Meta & patches': ['Meta & Intel', 'Meta & patches'],
-    'Opponent scouting': ['Meta & Intel', 'Opponent scouting'],
-    'Draft workspace': ['Match Series', '1. Draft'],
-    'Strategy plan': ['Match Series', '2. Active Plan'],
-    'Series review': ['Match Series', '4. Review & Carry'],
+    'Research': ['Lab', 'Research'],
+    'Meta': ['Intel', 'Meta'],
+    'Scouting': ['Intel', 'Scouting'],
+    'Draft': ['Series', '1. Draft'],
+    'Plan': ['Series', '2. Plan'],
+    'Review': ['Series', '4. Review'],
   };
   async function navigate(name) {
     const [contourName, tabName] = navTarget[name] ?? [null, name];
@@ -171,7 +171,7 @@ try {
   const horizon = page.getByLabel('From patch', { exact: true });
   const warning = page.locator('.regime-warning');
   await page.route('**/v1/patch-regimes', r => r.fulfill({ status: 503, json: {} }), { times: 1 });
-  await navigate('Meta & patches');
+  await navigate('Meta');
   await meta.getByRole('button', { name: 'Retry' }).click();
   await expect(meta).toContainText('2027-S1');
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -190,13 +190,13 @@ try {
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ fullPage: true, path: path.join(artifacts, name + '-' + width + '-' + theme + '.png') });
       }
-      await navigate('Meta & patches');
+      await navigate('Meta');
       await expect(meta).toContainText('Active era 2027-S1 · From patch 27.01');
       await expect(meta).toContainText('MODEL_NOT_ADMITTED_NEW_REGIME');
       await meta.locator('summary').press('Enter');
       await expect(meta.getByText(/MAJOR_REGIME_RESET/)).toBeVisible();
       await capture('meta', meta, meta.locator('h2'));
-      await navigate('Opponent scouting');
+      await navigate('Scouting');
       await page.getByLabel('Opponent', { exact: true }).selectOption('team-ember');
       await expect(horizon).toHaveValue('');
       await expect(warning).toContainText('6 archival maps excluded');
@@ -263,25 +263,25 @@ try {
       release.resolve();
     }
   }
-  await navigate('Draft workspace');
+  await navigate('Draft');
   for (const name of ['Fill legal fixture draft', 'Lock draft', 'Review full plan first', 'Activate plan', 'Seek to 20:01',
                       'Confirm result & review', 'Prepare map 2']) {
     await button(name).click({ timeout: 20000 });
   }
   await expect(button('Fill legal fixture draft')).toBeVisible();
-  await navigate('Series review');
+  await navigate('Review');
   const selectMap = () => page.getByLabel('Map to review').selectOption({ index: 1 });
   const preview = async () => {
     await button('Export brief').click();
     await button('Preview brief').click();
   };
-  await checkAbort(reviewUrl, selectMap, () => navigate('Draft workspace'));
+  await checkAbort(reviewUrl, selectMap, () => navigate('Draft'));
   await checkAbort(exportUrl, preview, () => page.keyboard.press('Escape'));
-  await navigate('Series review');
+  await navigate('Review');
   await expire(reviewUrl);
   await selectMap();
   await login();
-  await navigate('Series review');
+  await navigate('Review');
   await deny(reviewUrl);
   await selectMap();
   await expect(page.getByText('Team access denied', { exact: true })).toBeVisible();
@@ -333,7 +333,7 @@ try {
   await login();
   await expire('**/v1/research/runs');
   if (await button('Workspace').isVisible()) await button('Workspace').click();
-  await button('Lab & Verification').click();
+  await button('Lab').click();
   await expect(signIn).toBeVisible();
   assert.deepEqual(errors, []);
   console.log('PASS keyboard, retry, 200% CSS zoom, export and research 401 sign-in');

@@ -90,7 +90,7 @@
   color: var(--ro-text-muted);
 }
 .dw-turn-label {
-  padding: 2px 6px;
+  padding: 0 4px;
   border-radius: var(--ro-radius-badge);
   margin-left: auto;
   color: var(--ro-selection-text);
@@ -129,7 +129,7 @@
   color: var(--ro-text-muted);
 }
 .dw-bans .champ-slot-compact {
-  padding: 2px 4px;
+  padding: 0 4px;
   border: 1px solid var(--ro-border);
   border-radius: var(--ro-radius-badge);
 }
@@ -160,7 +160,7 @@
 .dw-phases {
   display: flex;
   list-style: none;
-  gap: 3px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   color: var(--ink-secondary);
@@ -168,7 +168,7 @@
 }
 .dw-phases li {
   white-space: nowrap;
-  padding: 3px 6px;
+  padding: 4px;
   border: 1px solid var(--ro-border);
   border-radius: var(--radius-pill);
 }
@@ -181,11 +181,11 @@
 @media (forced-colors: active) {
   .dw-phases .is-active { outline: 2px solid Highlight; }
 }
-.dw-turn-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.dw-turn-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .dw-turn .kr-pool-check summary { font-size: 12px; }
 @container (max-width: 1110px) {
-  .app-shell .dw-turn { gap: 5px; }
-  .app-shell .dw-turn :is(.button, .dw-control) { padding-inline: 7px; }
+  .app-shell .dw-turn { gap: 4px; }
+  .app-shell .dw-turn :is(.button, .dw-control) { padding-inline: 8px; }
   .dw-phases li { padding-inline: 4px; }
 }
 .dw-modes .dw-revision { margin-inline-start: auto; }
@@ -203,9 +203,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   min-height: var(--ro-target);
-  padding: 6px 12px;
+  padding: 4px 12px;
   border: 1px solid var(--ro-control);
   border-radius: var(--ro-radius-control);
   background: var(--ro-surface);
@@ -446,7 +446,7 @@
     font-size: 11px;
   }
   .dw-picks .champ-slot {
-    padding: 2px;
+    padding: 0;
   }
   .dw-picks .champ-slot-copy strong {
     font-size: 11px;

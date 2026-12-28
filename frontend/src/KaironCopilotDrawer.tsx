@@ -485,7 +485,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
         <>
           <div className="kc-context">
             <KaironIcon name={view === "forge" ? "contour-draft" : "coach-decision"} size={18} />
-            <span>{viewTitle(view)}{state && " · Game " + state.series.game_no + " · " + state.series.teams.map(t => t.name).join(" vs ")}</span>
+            <span>{viewTitle(view, state)}{state && " · Game " + state.series.game_no + " · " + state.series.teams.map(t => t.name).join(" vs ")}</span>
           </div>
           <div ref={stream} className="kc-stream" role="log" aria-label="Coaching thread" aria-live="polite">
             {!thread.length && !busy && (

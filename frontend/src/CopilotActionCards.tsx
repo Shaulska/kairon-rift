@@ -78,7 +78,7 @@ function BriefCard({ brief, ...props }: Props & { brief: TacticalBriefDraft }) {
           {host.openDualBrief && <button type="button" onClick={() => { close(); host.openDualBrief?.(); }}>Dual Brief</button>}
         </div>
         {!loaded && reason && props.state && <small>{reason}</small>}
-        {!reason && objectives.join(" · ").length > 400 && <small>Review the shortened map priority in Strategy Plan.</small>}
+        {!reason && objectives.join(" · ").length > 400 && <small>Review the shortened map priority in Plan.</small>}
         <div className="kc-actions" role="group" aria-label="Export staff draft">
           <small>Export</small>
           {(["PNG", "JPEG", "DOC"] as const).map(format => <button key={format} type="button" disabled={saving}
@@ -146,7 +146,7 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
   let preview: ReactNode;
   switch (action.kind) {
     case "navigate_ui":
-      label = "Open " + viewTitle(action.view);
+      label = "Open " + viewTitle(action.view, state);
       preview = <div className="kc-inline"><KaironIcon name={CONTOUR_META[contourForView(action.view)].icon} size={18} />
         <strong>{action.label}</strong>{[action.patch_filter, action.opponent_filter].filter(Boolean).join(" · ")}</div>;
       break;
@@ -169,13 +169,13 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
         <span className="kc-kind">{action.action_type}</span>{chip(action)}</div>;
       break;
     case "propose_plan_draft":
-      label = "Load into Strategy Plan";
+      label = "Load into Plan";
       reason = planReason(props);
       preview = <><strong>{action.label}</strong><p>Objective · {action.series_intent}</p>
         <p>Win condition · {action.win_condition}</p>
         <ul>{action.map_objectives.map((line, i) => <li key={i}>{line}</li>)}</ul>
         <p>Fallback · {action.fallback_plan}</p>
-        {action.map_objectives.join(" · ").length > 400 && <small>Review the shortened map priority in Strategy Plan.</small>}</>;
+        {action.map_objectives.join(" · ").length > 400 && <small>Review the shortened map priority in Plan.</small>}</>;
       break;
     case "propose_role_tasks":
       label = `Add ${action.tasks.length} Role Task${action.tasks.length === 1 ? "" : "s"}`;

@@ -239,7 +239,7 @@ try {
   const analystPillText = await pageAnalystA.getByTestId('staff-identity').innerText();
   assert.ok(analystPillText.includes('Nora') && analystPillText.includes('ANALYST') && analystPillText.includes('team-aurora'));
   assert.equal(new URL(pageAnalystA.url()).searchParams.get('workspace'), workspaceId);
-  await pageAnalystA.getByRole('heading', { name: 'Draft workspace' }).waitFor();
+  await pageAnalystA.getByRole('heading', { name: 'Draft', exact: true }).waitFor();
 
   // Verify Coach-only draft controls are visibly disabled with Coach authority required hint even on an available champion.
   await pageAnalystA
@@ -265,7 +265,7 @@ try {
   await pageCoachA.getByRole('button', { name: 'Activate plan', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
 
   // Analyst navigates to Strategy plan -> live sync updates snapshot, Activate plan is disabled + 403 FORBIDDEN_ROLE via direct API.
-  await pageAnalystA.getByRole('button', { name: '2. Active Plan', exact: true }).click();
+  await pageAnalystA.getByRole('button', { name: '2. Plan', exact: true }).click();
   const analystActivateBtn = pageAnalystA.getByRole('button', { name: 'Activate plan', exact: true });
   await analystActivateBtn.waitFor({ state: 'visible', timeout: 10000 });
   assert.equal(await analystActivateBtn.isDisabled(), true, 'Analyst Activate plan must be disabled');
@@ -295,7 +295,7 @@ try {
 
   // Coach activates plan -> Analyst live-syncs to "Coach activated" WITHOUT page reload!
   await pageCoachA.getByRole('button', { name: 'Activate plan', exact: true }).click();
-  await pageCoachA.getByRole('heading', { name: 'Map replay' }).waitFor({ timeout: 10000 });
+  await pageCoachA.getByRole('heading', { name: 'Replay', exact: true }).waitFor({ timeout: 10000 });
   await pageAnalystA.getByText('Coach activated').waitFor({ timeout: 10000 });
   checks.push({ name: 'multi_client_live_sync_without_reload', status: 'PASS' });
 

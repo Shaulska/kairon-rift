@@ -168,8 +168,8 @@ export default function Retrospective({ timed = false, local }: { timed?: boolea
     <header className="review-masthead kr-liquid-z2"><div>
       <Brand />
       <nav aria-label="Workspaces">
-        <a href="./" aria-label="Match Series">← Match Series</a>
-        <a href="?view=research">Lab &amp; Verification</a>
+        <a href="./" aria-label="Series">← Series</a>
+        <a href="?view=research">Lab</a>
         {local && <a href="?workspace=delayed-analysis">Delayed series</a>}
         {timed ? local && <a href="?workspace=retrospective">Checkpoint review</a> : <a href="?workspace=timed-replay">Timed replay</a>}
         <ThemeToggle />

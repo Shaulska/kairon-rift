@@ -5,7 +5,7 @@
 **Additional award:** Best AI-Powered Workflow Story  
 **Started:** 2026-11-30  
 **Last updated:** 2026-12-28
-**Log version:** 1.49 (WF-174, Copilot reliability and platform audit)
+**Log version:** 1.50 (WF-175, workspace spacing, navigation and page footers)
 **Date convention:** Europe/Kyiv; entries use the session date when exact activity timestamps were not recorded.  
 **Status:** Active working evidence log. This is not yet a final bonus-prize case study.
 
@@ -2192,6 +2192,15 @@ The follow-up [release receipt](https://drive.google.com/file/d/1xfaGjc1n4ScbFRj
 - **Findings and recovery** — The additional PR4 first-card visibility assertion failed at 1222 by 666. Scrolling and keyboard selection succeeded. Review also found raw champion IDs in secondary practice rows and missing legacy viewport fallbacks in the shell. No additional blocker or high finding. The kit retry probe initially reopened before unmount. The Chromium status mock raced browser shutdown. Both passed with corrected harness timing. See the report, gallery, handoff and separate verification receipts in `.test-artifacts/wf174/`.
 - **Limits and next step** — Owner and architect review precedes publication. Validate the intended server override, actual model access and physical Safari dictation separately. No live provider, restricted feeds, screen reader, independent audit or advisory detector run. Language checks cover tested patterns only. `MODEL_NOT_ADMITTED`. H06 `human_coach_validation: NOT_RUN`. Coach benefit and savings NOT_MEASURED. `PENDING_CROSS_OS_MATRIX`.
 
+### WF-175 — Workspace spacing, navigation and page footers · 2026-12-28
+
+- **Scope and authority** — OpenAI Codex started `feat/wf175-spacing-naming-and-centered-footer` from tracked-clean main `eed3f81294f3611e0c65b9ef9099ed8e9fb7e5fe`. The owner approved the read-only Phase 1 audit, two footer assertion updates, a 12 px legal line and the public “Open free workspace” link to `/`. This candidate remains uncommitted. No publication or deployment was authorized.
+- **Coaching decision** — The coach can see the first Forge candidate, sample limits and add action together on a short laptop, compare alternatives (PA24), and return to the correct draft or plan (PA25). Manual series use Map Log and simulated series use Replay. Evidence, stale-state recovery, review and carry remain separate from activation (PA26–PA27). The coach still chooses the next action. These are interface checks against [acceptance scenarios](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios).
+- **Implementation** — The [shell](frontend/src/app-shell.css) aligns the rail and canvas on a four-pixel scale. [Navigation metadata](frontend/src/WorkspaceShellContext.tsx) supplies short titles without changing URL identifiers. The [shared footer](frontend/src/Design.tsx) follows the last page content. Public HTML retains the full notice and links with scripting disabled. Only two spacing tokens were added. Theme values, fonts, application contracts and backend code are unchanged.
+- **Verification** — TypeScript, Vite, CSS reference checks, clean-copy documentation and all seven required browser scenarios passed. These cover the coach rehearsal, WF-159, WF-163, PR3, [PR4](scripts/check_pr4_forge_intel_ui.mjs), loopback HTTPS Riot review and the connected browser suite. The first Forge candidate at 1222 × 666 went from 71.60% to 100% visible in both themes. Across 198 layouts the four contours stayed within 1 px of each guide, horizontal overflow was zero and footer contrast was at least 5.14 to 1. Twenty-four supplemental checks covered backups, observers, the archive guard and public HTML without scripts. See the private WF-175 review archive and `.test-artifacts/wf175/` for the baseline, 210 screenshot pairs, measurements, file hashes and verification receipts.
+- **Recovery and limits** — Exact Scouting selectors distinguish the panel from its controls. A concurrent WF-159 theme check timed out once and passed unchanged on repeat and in the final run. Optional Phase B3 still expects a raw C01 label on both main and this candidate. An isolated diagnostic using the displayed champion names passed through proposal, no activation and access recovery. Its unrelated selectors remain outside the approved edits. Human coach validation, independent review and the cross-OS matrix were not run. H06 decision benefit and time savings are NOT_MEASURED.
+- **Next** — Owner and architect review the short-screen Forge comparison and mobile footer. Reconcile the separate Phase B3 champion-name expectations in a focused test change. Publication remains an owner decision.
+
 ## 6. Remaining implementation and evidence work — not completed
 
 The documentation work proposed in v0.2 of this log has been carried out and refined by the current methodology review. The items below are future implementation/evidence work, not claims of completion or an approved calendar.
@@ -2394,6 +2403,7 @@ The three-minute main product demo and the separate workflow story are different
 | 1.47 | 2026-12-28 | WF-172B. Three approved providers, metadata checks, voice routing and demo recovery. |
 | 1.48 | 2026-12-28 | WF-173. Staff action proposals, tactical brief synthesis and local exports. |
 | 1.49 | 2026-12-28 | WF-174. Copilot reliability, voice recovery and platform audit. |
+| 1.50 | 2026-12-28 | WF-175. Workspace spacing, navigation and page footers. |
 
 ## 10. Provenance of the forwarded review summary
 

@@ -40,7 +40,7 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 2px var(--ro-space-12);
+  gap: 4px var(--ro-space-12);
 }
 
 .kit-spell strong {

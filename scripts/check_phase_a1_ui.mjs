@@ -59,16 +59,16 @@ try {
   const button = name => page.getByRole('button', { name, exact: true });
   const dialog = page.getByRole('dialog');
   const navTarget = {
-    'Research lab': ['Lab & Verification', 'Research lab'],
-    'Meta & patches': ['Meta & Intel', 'Meta & patches'],
-    'Opponent scouting': ['Meta & Intel', 'Opponent scouting'],
-    'Pro SoloQ & Scrims': ['Meta & Intel', 'Pro SoloQ & Scrims'],
-    'Draft Forge': ['Draft & Playbooks', 'Draft Forge'],
-    'Playbook': ['Draft & Playbooks', 'Playbook'],
-    'Draft workspace': ['Match Series', '1. Draft'],
-    'Strategy plan': ['Match Series', '2. Active Plan'],
-    'Map replay': ['Match Series', '3. Monitor & Replay'],
-    'Series review': ['Match Series', '4. Review & Carry'],
+    'Research': ['Lab', 'Research'],
+    'Meta': ['Intel', 'Meta'],
+    'Scouting': ['Intel', 'Scouting'],
+    'Scrims': ['Intel', 'Scrims'],
+    'Draft Forge': ['Forge', 'Draft Forge'],
+    'Playbook': ['Forge', 'Playbook'],
+    'Draft': ['Series', '1. Draft'],
+    'Plan': ['Series', '2. Plan'],
+    'Replay': ['Series', '3. Replay'],
+    'Review': ['Series', '4. Review'],
   };
   async function navigate(name) {
     const [contourName, tabName] = navTarget[name] ?? [null, name];
@@ -99,7 +99,7 @@ try {
     assert.equal((await response.json()).error.code, 'POLICY_DENIED');
   }
   await page.route('**/v1/research/runs', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
-  await navigate('Research lab');
+  await navigate('Research');
   await button('Retry').click();
   await expect(page.getByText(/UNCONFIGURED/)).toBeVisible();
   await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('M08');
@@ -114,7 +114,7 @@ try {
   await expect(dialog.getByRole('alert')).toContainText('POLICY_DENIED');
   await expect(button('Download Markdown')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  for (const [view, scope] of [['Strategy plan', 'PLAN'], ['Series review', 'DECISION_REVIEW']]) {
+  for (const [view, scope] of [['Plan', 'PLAN'], ['Review', 'DECISION_REVIEW']]) {
     await navigate(view);
     await button('Export brief').click();
     await expect(dialog.getByLabel('Scope')).toHaveValue(scope);
@@ -134,14 +134,14 @@ try {
         ratios.push(ratio.toFixed(2));
         await page.screenshot({ path: path.join(artifacts, name + '-' + width + '-' + theme + '.png') });
       }
-      await navigate('Research lab');
+      await navigate('Research');
       await expect(page.locator('.research-boundary')).toContainText('MODEL_NOT_ADMITTED · M08_MODEL_NOT_ADMITTED');
       const shadow = page.locator('article').filter({ hasText: 'WF-092 F3' });
       await shadow.locator('summary').press('Enter');
       await expect(shadow.locator('tbody tr')).toHaveCount(9);
       for (const gate of ['G4', 'G6']) await expect(shadow.locator('tr').filter({ hasText: gate })).toContainText('OPEN');
       await capture('research', page.locator('.research-lab'));
-      await navigate('Meta & patches');
+      await navigate('Meta');
       const patch = page.getByRole('region', { name: 'Patch reference' });
       await patch.locator('summary').press('Enter');
       await expect(patch).toContainText('Rank-one base cooldown');
@@ -189,11 +189,11 @@ try {
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await navigate('Research lab');
+  await navigate('Research');
   await page.evaluate(() => { document.body.style.zoom = '200%'; });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '200% reflow');
   await page.evaluate(() => { document.body.style.zoom = ''; });
-  await navigate('Draft workspace');
+  await navigate('Draft');
   // A confirmed action must supersede a pending read, even if that read returns last.
   const held = Promise.withResolvers();
   const release = Promise.withResolvers();

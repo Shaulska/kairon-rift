@@ -49,7 +49,7 @@ export function WorkspaceHeading({
           {needsSignIn
             ? "Staff sign-in"
             : state
-              ? viewTitle(view)
+              ? viewTitle(view, state)
               : "Series preparation"}
         </h1>
       </div>

@@ -52,7 +52,7 @@
   .kb-filters { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 320px) {
-  .kb select { padding-inline: var(--ro-space-8) 26px; }
+  .kb select { padding-inline: var(--ro-space-8) 24px; }
   .kb .evidence-select::after { inset-inline-end: 10px; }
 }
 /* Keep the two lists separate, even when a role name is visible. */
@@ -139,7 +139,7 @@
 .kb label {
   display: grid;
   min-width: 0;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--ro-type-label-size);
   font-weight: 600;
   color: var(--ro-text-secondary);
@@ -156,7 +156,7 @@
 }
 .kb-entry {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   border-top: var(--ro-border-width) solid var(--ro-border);
   padding-block-start: var(--ro-space-16);
 }
@@ -181,7 +181,7 @@
 .kr-patch-history table { width: 100%; border-spacing: 0; table-layout: fixed; }
 .kr-patch-history :is(td, th) {
   text-align: start;
-  padding: 7px;
+  padding: 8px;
   border-bottom: 1px solid var(--ro-border);
   overflow-wrap: anywhere;
   white-space: normal;

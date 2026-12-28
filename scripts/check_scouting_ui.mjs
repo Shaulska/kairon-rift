@@ -22,7 +22,7 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
       return response.json();
     }
 
-    await page.getByRole('button', { name: 'Meta & Intel', exact: true }).click();
+    await page.getByRole('button', { name: 'Intel', exact: true }).click();
     // Only the first catalog item has art. Keep the name for missing or unknown portraits.
     const imagePath = '/v1/catalog/images/1.2.3/en_US/Fictional.png';
     await page.route('**/v1/catalog/champions', route => route.fulfill({ json: { champions: [
@@ -32,8 +32,8 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     await page.route('**' + imagePath, route => route.fulfill({ contentType: 'image/png', body: Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWeEAAAAASUVORK5CYII=', 'base64') }));
     await page.route('**/v1/catalog/images/1.2.3/en_US/Missing.png', route => route.fulfill({ status: 404, body: '' }));
-    await page.getByRole('button', { name: 'Opponent scouting', exact: true }).click();
-    const panel = page.getByRole('region', { name: 'Opponent scouting' });
+    await page.getByRole('button', { name: 'Scouting', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Scouting', exact: true });
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('SYNTHETIC FIXTURE');
     await expect(panel).toContainText('MODEL_NOT_ADMITTED');
@@ -158,15 +158,15 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
 
     // Toggle back to light, verify strategy plan displays attached scouting assumption.
     await setTheme(page, 'light');
-    await panel.getByRole('button', { name: 'Review in strategy plan', exact: true }).click();
+    await panel.getByRole('button', { name: 'Review in Plan', exact: true }).click();
     const strategyAttached = page.getByRole('region', { name: 'Attached scouting assumptions' });
     await expect(strategyAttached).toBeVisible();
     await expect(strategyAttached).toContainText('REOPENS · Re-evaluate bot-river contest vs Ember Five 0-10m Dragon setup');
 
     // Reload page and confirm persistence, then test mobile 360px & 200%-zoom 720px layout + keyboard focus.
     await page.reload({ waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Meta & Intel', exact: true }).click();
-    await page.getByRole('button', { name: 'Opponent scouting', exact: true }).click();
+    await page.getByRole('button', { name: 'Intel', exact: true }).click();
+    await page.getByRole('button', { name: 'Scouting', exact: true }).click();
     await expect(panel.getByRole('region', { name: 'Attached scouting findings' })).toBeVisible();
 
     await opponentSelect.focus();

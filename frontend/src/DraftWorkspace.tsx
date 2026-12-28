@@ -537,7 +537,7 @@ export function DraftWorkspace({
       return "Workspace changed or connection interrupted. Refresh before confirming.";
     if (busy) return `${busy}…`;
     if (reason) return reason;
-    if (needsBranch) return "A plan assessment is ready. Choose its draft in Strategy plan.";
+    if (needsBranch) return "A plan assessment is ready. Choose its draft in Plan.";
     if (draft.locked) return "The confirmed composition is locked.";
     if (draft.complete)
       return canLockDraft

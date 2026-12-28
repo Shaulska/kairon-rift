@@ -1282,7 +1282,7 @@ function AppShell() {
       ? "Staff sign-in"
       : showWelcomeHeading
         ? "Series preparation"
-        : view === "replay" && state?.series.origin === "MANUAL" ? "Map log & result" : viewTitle(view);
+        : viewTitle(view, state);
 
   const showKeepAliveForge = Boolean(
     forgeMountedFor === sessionKey && (auth?.authenticated || guest) && !gateBlocked,
@@ -1349,6 +1349,7 @@ function AppShell() {
         {notice && <p role="alert">{notice.message} {notice.hint}</p>}
         <SavedSeries state={state} manage={manageSeries} disabled={Boolean(actionBusy || stale)} />
         {seriesModal}
+        <LegalNotice />
       </main>
     );
   }
@@ -1545,93 +1546,95 @@ function AppShell() {
         )}
 
         <main id="main-content" tabIndex={-1} className="main-content">
-          <div className="kr-view-heading">
-            <h1>{pageHeadingText}</h1>
-          </div>
-
-          {seriesResult && seriesResult.id === state?.workspace_id && manageSeries && (
-            <div className="kr-backup-result" role="status">
-              <Icon name="shield" size={18}/>
-              <strong>{seriesResult.restored ? "Series restored" : "Series cleared · Backup saved"}</strong>
-              {!seriesResult.restored && state?.series.reset_from &&
-                <a href={"?workspace=" + encodeURIComponent(state.series.reset_from)}>Open backup</a>}
-              <button type="button" aria-label="Dismiss series update" onClick={() => setSeriesResult(null)}>
-                <Icon name="close" size={16} />
-              </button>
+          <div className="kr-workspace-head">
+            <div className="kr-view-heading">
+              <h1>{pageHeadingText}</h1>
             </div>
-          )}
-          {notice && !gateBlocked && (
-            <div
-              className={`notice ${notice.offline ? "notice-offline" : ""}`}
-              role="alert"
-            >
-              <Icon name="info" size={20} />
-              <div>
-                <strong>{notice.title}</strong>
-                <p>{notice.message}</p>
-                {notice.hint && <p>{notice.hint}</p>}
-                {state && !pendingCreate && notice.stale && (
-                  <p>
-                    Saved view from {lastVerified ?? "the previous session"}.
-                    Coaching actions are paused until the current server state
-                    is refreshed.
-                  </p>
-                )}
+
+            {seriesResult && seriesResult.id === state?.workspace_id && manageSeries && (
+              <div className="kr-backup-result" role="status">
+                <Icon name="shield" size={18}/>
+                <strong>{seriesResult.restored ? "Series restored" : "Series cleared · Backup saved"}</strong>
+                {!seriesResult.restored && state?.series.reset_from &&
+                  <a href={"?workspace=" + encodeURIComponent(state.series.reset_from)}>Open backup</a>}
+                <button type="button" aria-label="Dismiss series update" onClick={() => setSeriesResult(null)}>
+                  <Icon name="close" size={16} />
+                </button>
               </div>
-              {notice.forbidden && !state ? (
-                <Button
-                  onClick={() => {
-                    writeWorkspaceIdToUrl(null);
-                    writeStorage("localStorage", STORAGE_KEY, "");
-                    setNotice(null);
-                  }}
-                  variant="secondary"
-                  disabled={Boolean(busy)}
-                >
-                  Open your team workspace
-                </Button>
-              ) : (
-                !pendingCreate &&
-                (state ||
-                  readWorkspaceIdFromUrl() ||
-                  readStorage("localStorage", STORAGE_KEY)) && (
+            )}
+            {notice && !gateBlocked && (
+              <div
+                className={`notice ${notice.offline ? "notice-offline" : ""}`}
+                role="alert"
+              >
+                <Icon name="info" size={20} />
+                <div>
+                  <strong>{notice.title}</strong>
+                  <p>{notice.message}</p>
+                  {notice.hint && <p>{notice.hint}</p>}
+                  {state && !pendingCreate && notice.stale && (
+                    <p>
+                      Saved view from {lastVerified ?? "the previous session"}.
+                      Coaching actions are paused until the current server state
+                      is refreshed.
+                    </p>
+                  )}
+                </div>
+                {notice.forbidden && !state ? (
                   <Button
-                    onClick={() => void refresh()}
+                    onClick={() => {
+                      writeWorkspaceIdToUrl(null);
+                      writeStorage("localStorage", STORAGE_KEY, "");
+                      setNotice(null);
+                    }}
                     variant="secondary"
                     disabled={Boolean(busy)}
-                    icon="refresh"
                   >
-                    Refresh
+                    Open your team workspace
                   </Button>
-                )
-              )}
-            </div>
-          )}
+                ) : (
+                  !pendingCreate &&
+                  (state ||
+                    readWorkspaceIdFromUrl() ||
+                    readStorage("localStorage", STORAGE_KEY)) && (
+                    <Button
+                      onClick={() => void refresh()}
+                      variant="secondary"
+                      disabled={Boolean(busy)}
+                      icon="refresh"
+                    >
+                      Refresh
+                    </Button>
+                  )
+                )}
+              </div>
+            )}
 
-          {busy && (
-            <div className="operation-status" role="status" aria-live="polite">
-              <span className="loading-dot" />
-              {busy}…
-            </div>
-          )}
+            {busy && (
+              <div className="operation-status" role="status" aria-live="polite">
+                <span className="loading-dot" />
+                {busy}…
+              </div>
+            )}
 
-          {showKeepAliveForge && auth && (
-            <div className="kr-keepalive-host" hidden={!forgeVisible}>
-              <ErrorBoundary key={`forge:${sessionKey}:${forgeResetNonce}`} label="Draft Forge">
-                <Suspense fallback={LAZY_FALLBACK}>
-                  <DraftForgePanel
-                    key={`${sessionKey}:${forgeResetNonce}`}
-                    auth={auth}
-                    state={state}
-                    disabled={Boolean(actionBusy || stale)}
-                    hidden={!forgeVisible}
-                    onAuthError={report}
-                    onProposal={handleProposal}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-          )}
+            {showKeepAliveForge && auth && (
+              <div className="kr-keepalive-host" hidden={!forgeVisible}>
+                <ErrorBoundary key={`forge:${sessionKey}:${forgeResetNonce}`} label="Draft Forge">
+                  <Suspense fallback={LAZY_FALLBACK}>
+                    <DraftForgePanel
+                      key={`${sessionKey}:${forgeResetNonce}`}
+                      auth={auth}
+                      state={state}
+                      disabled={Boolean(actionBusy || stale)}
+                      hidden={!forgeVisible}
+                      onAuthError={report}
+                      onProposal={handleProposal}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
+            )}
+          </div>
 
           {authLoading && !auth && !demoGateRequired ? (
             <div className="operation-status" role="status" aria-live="polite">
@@ -1698,20 +1701,20 @@ function AppShell() {
               </Button>
             </section>
           ) : view === "clash" && !choosingScenario && (guest || auth?.authenticated) ? (
-            <ErrorBoundary key={`clash:${sessionKey}`} label="Clash & 5-Stack">
+            <ErrorBoundary key={`clash:${sessionKey}`} label={viewTitle(view)}>
               <Suspense fallback={LAZY_FALLBACK}>
                 <ClashPrepPanel key={sessionKey} auth={auth} onAuthError={report} />
               </Suspense>
             </ErrorBoundary>
           ) : view === "forge" && !choosingScenario ? null
             : !state && view === "signals" && !choosingScenario && auth?.authenticated ? (
-            <ErrorBoundary key={`signals:${sessionKey}`} label="Pro SoloQ & Scrims">
+            <ErrorBoundary key={`signals:${sessionKey}`} label={viewTitle(view)}>
               <Suspense fallback={LAZY_FALLBACK}>
                 <SoloqScrimsPanel auth={auth} onAuthError={report} />
               </Suspense>
             </ErrorBoundary>
           ) : !state && view === "meta" && !choosingScenario && (guest || auth?.authenticated) ? (
-            <ErrorBoundary key={`meta:${sessionKey}`} label="Meta & patches">
+            <ErrorBoundary key={`meta:${sessionKey}`} label={viewTitle(view)}>
               <Suspense fallback={LAZY_FALLBACK}>
                 <MetaPatchesPanel
                   state={null}
@@ -1722,19 +1725,19 @@ function AppShell() {
               </Suspense>
             </ErrorBoundary>
           ) : !state && view === "matchups" && !choosingScenario && (guest || auth?.authenticated) ? (
-            <ErrorBoundary key={`matchups:${sessionKey}`} label="Matchups 1v1 & 2v2">
+            <ErrorBoundary key={`matchups:${sessionKey}`} label={viewTitle(view)}>
               <Suspense fallback={LAZY_FALLBACK}>
                 <MatchupsPanel onAuthError={report} />
               </Suspense>
             </ErrorBoundary>
           ) : !state && view === "research" && !choosingScenario && auth?.authenticated ? (
-            <ErrorBoundary key={`research:${sessionKey}`} label="Research lab">
+            <ErrorBoundary key={`research:${sessionKey}`} label={viewTitle(view)}>
               <Suspense fallback={LAZY_FALLBACK}>
                 <ResearchLabPanel onAuthError={report} />
               </Suspense>
             </ErrorBoundary>
           ) : !state && view === "playbook" && !choosingScenario && auth?.authenticated ? (
-            <ErrorBoundary key={`playbook:${sessionKey}`} label="Playbook">
+            <ErrorBoundary key={`playbook:${sessionKey}`} label={viewTitle(view)}>
               <Suspense fallback={LAZY_FALLBACK}>
                 <PlaybookPanel
                   auth={auth}
@@ -1821,8 +1824,8 @@ function AppShell() {
               </footer>
             </>
           )}
+          <LegalNotice />
         </main>
-        <LegalNotice links={guest} />
         {staffCopilot && auth && (
           <Suspense fallback={null}>
             <KaironCopilotOrb key={`${sessionKey}:${authEpoch}`} host={copilotHost} auth={auth} view={view}

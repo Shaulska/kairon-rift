@@ -183,7 +183,7 @@ export function WorkspaceSidebar({
                   aria-current={view === id ? "page" : undefined}
                   onClick={() => go(() => navigateView(id))}
                 >
-                  <span>{viewTitle(id)}</span>
+                  <span>{viewTitle(id, state)}</span>
                   {guest && !FREE_VIEWS.has(id) && <small className="kr-pro">Pro</small>}
                 </button>
               ))}

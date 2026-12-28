@@ -316,12 +316,12 @@ try {
   assert.equal(state.stage, 'COMPLETE');
   assert.deepEqual(state.series.teams.map(team => team.score), [2, 0]);
   await expect(page.getByTestId('review-notes-card').getByRole('checkbox')).toHaveCount(0);
-  await page.getByRole('button', { name: '3. Monitor & Replay', exact: true }).click();
+  await page.getByRole('button', { name: '3. Replay', exact: true }).click();
   const replayNotes = page.locator('details[aria-label="Replay map notes"]');
   await replayNotes.locator('summary').press('Enter');
   await expect(replayNotes).toContainText('New notes stay with Map 2 only');
   await expect(replayNotes.getByRole('checkbox')).toHaveCount(0);
-  await page.getByRole('button', { name: '4. Review & Carry', exact: true }).click();
+  await page.getByRole('button', { name: '4. Review', exact: true }).click();
   await expect(page.getByTestId('review-notes-card')).toBeVisible();
   checks.push('Second map completes the connected series. Review and replay notes are map-only.');
 
@@ -347,7 +347,7 @@ try {
     const replay = await playback.newPage();
     replay.on('pageerror', err => scriptErrors.push(err.message));
     await replay.goto(base);
-    await replay.getByRole('button', { name: 'Lab & Verification', exact: true }).click();
+    await replay.getByRole('button', { name: 'Lab', exact: true }).click();
     await replay.getByRole('link', { name: 'Timed replay', exact: true }).click();
     const open = replay.getByRole('button', { name: 'Open replay', exact: true });
     const source = replay.getByLabel('Replay source', { exact: true });
@@ -467,7 +467,7 @@ try {
       await route.continue();
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByRole('button', { name: 'Lab & Verification', exact: true }).click();
+    await page.getByRole('button', { name: 'Lab', exact: true }).click();
     await page.getByRole('link', { name: 'Source-backed review' }).click();
     await page.getByRole('button', { name: 'Open local retrospective' }).click();
     if (sourceCoaching) {

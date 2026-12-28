@@ -6,7 +6,6 @@ import "./design/v1.1/tokens.css";
 import "./styles.css";
 import "./design/v1.1/surfaces.css";
 import { Brand, initializeTheme, LegalNotice, ThemeToggle } from "./Design";
-import { ProductLinks } from "./ProductLinks";
 import "./public-review.css";
 
 initializeTheme();
@@ -60,6 +59,6 @@ function Practice() {
 
 createRoot(document.getElementById("identity")!).render(<Brand />);
 createRoot(document.getElementById("theme")!).render(<ThemeToggle />);
-createRoot(document.getElementById("product-footer")!).render(<><ProductLinks /><LegalNotice /></>);
+createRoot(document.getElementById("product-footer")!).render(<LegalNotice />);
 const practice = document.getElementById("practice-log");
 if (practice) createRoot(practice).render(<Practice />);

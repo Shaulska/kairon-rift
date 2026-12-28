@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { KaironIcon } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
-import { SERIES_STEP_META, type View } from "./WorkspaceShellContext";
+import { SERIES_STEP_META, viewTitle, type View } from "./WorkspaceShellContext";
 
 export function MatchSeriesHeader({
   state,
@@ -45,7 +45,7 @@ export function MatchSeriesHeader({
     state.series.reachable_games.length === 0;
 
   return (
-    <div className="kr-series-header" role="region" aria-label="Match series navigation">
+    <div className="kr-series-header" role="region" aria-label="Series navigation">
       <div className="kr-map-strip">
         <div className="kr-map-strip-matchup matchup">
           {state.series.practice_source_id
@@ -109,24 +109,24 @@ export function MatchSeriesHeader({
         </div>
       </div>
 
-      <nav className="kr-stepper" aria-label="Match series steps">
+      <nav className="kr-stepper" aria-label="Series steps">
         {SERIES_STEP_META.map((item) => {
           const active = view === item.view;
           const done = isStepComplete(item.view);
-          const label = item.view === "replay" && state.series.origin === "MANUAL" ? "3. Map log & result" : item.label;
+          const label = viewTitle(item.view, state);
           return (
             <button
               key={item.view}
               type="button"
               className={`kr-step-btn ${active ? "is-active" : ""} ${done ? "is-done" : ""}`}
-              aria-label={label}
+              aria-label={`${item.step}. ${label}`}
               aria-current={active ? "step" : undefined}
               onClick={() => onSelectStep(item.view)}
             >
               <span className="kr-step-dot" aria-hidden="true">
                 {done ? "✓" : item.step}
               </span>
-              <span>{label.replace(/^\d+\. /, "")}</span>
+              <span>{label}</span>
             </button>
           );
         })}

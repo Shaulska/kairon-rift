@@ -77,8 +77,8 @@ try {
   await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
   const button = name => page.getByRole('button', { name, exact: true });
   const navTarget = {
-    'Pro SoloQ & Scrims': ['Meta & Intel', 'Pro SoloQ & Scrims'],
-    'Draft Forge': ['Draft & Playbooks', 'Draft Forge'],
+    'Scrims': ['Intel', 'Scrims'],
+    'Draft Forge': ['Forge', 'Draft Forge'],
   };
   async function navigate(name) {
     const [contourName, tabName] = navTarget[name] ?? [null, name];
@@ -90,7 +90,7 @@ try {
     await target.focus();
     // Signals is the final tab. The panel after it mounts new controls while
     // loading. Check the keyboard round-trip via its stable navigation neighbor.
-    const backFirst = name === 'Pro SoloQ & Scrims';
+    const backFirst = name === 'Scrims';
     await page.keyboard.press(backFirst ? 'Shift+Tab' : 'Tab');
     await page.keyboard.press(backFirst ? 'Tab' : 'Shift+Tab');
     await expect(target).toBeFocused();
@@ -138,7 +138,7 @@ try {
   await label('Password').fill(password);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('staff-identity')).toContainText('alpha');
-  const screen = 'Pro SoloQ & Scrims';
+  const screen = 'Scrims';
   const signals = '**/v1/soloq/signals*';
   await page.route(signals, route => route.fulfill({ status: 503, json: {} }), { times: 1 });
   await navigate(screen);

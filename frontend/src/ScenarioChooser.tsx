@@ -1,6 +1,5 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ProductLinks } from "./ProductLinks";
 import { RoleMark } from "./RoleMark";
 import { ChampionPortrait, useCatalogPortraits } from "./Champion";
 import { useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type FormEvent } from "react";
@@ -479,7 +478,6 @@ export function StaffSignIn({
             </form>
           </div>
         )}
-        <ProductLinks />
       </section>
     );
   }

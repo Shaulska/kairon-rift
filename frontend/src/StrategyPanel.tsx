@@ -30,7 +30,7 @@ export function StrategyPanel({
         </EmptyPanel>
         <div className="empty-action">
           <Button onClick={onDraft} variant="secondary" icon="arrow">
-            Open draft workspace
+            Open Draft
           </Button>
         </div>
       </section>
@@ -59,7 +59,7 @@ export function StrategyPanel({
             <Button onClick={onActivate} disabled={disabled || activationBlocked}>Record only</Button>
         ) : active ? (
           <Button onClick={onReplay} icon="arrow">
-            {manual ? "Open map log & result" : "Open map replay"}
+            {manual ? "Open Map Log" : "Open Replay"}
           </Button>
         ) : (
           <Button

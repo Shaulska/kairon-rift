@@ -266,7 +266,7 @@ export function ManualMapLogPanel({
             </div>
             <p className="body-muted">
               Confirm the winner for Map {state.series.game_no} to update the series score,
-              lock Fearless picks, and open Step 4 (Review &amp; Carry).
+              lock Fearless picks, and open Step 4 (Review).
             </p>
             <div className="kr-result-buttons" style={{ marginTop: "12px" }}>
               <Button
@@ -291,7 +291,7 @@ export function ManualMapLogPanel({
               <strong>{opponentTeam?.name ?? "Opponent"}</strong>.
             </p>
             {!canRecordResult && (
-              <p className="role-authority-hint" style={{ marginTop: "6px" }}>
+              <p className="role-authority-hint" style={{ marginTop: "8px" }}>
                 Coach authority required
               </p>
             )}
@@ -310,7 +310,7 @@ export function ManualMapLogPanel({
             <p className="body-muted">
               {tasks.length} active role task{tasks.length === 1 ? "" : "s"} on Map {state.series.game_no}.
             </p>
-            <div className="kr-brief-actions" style={{ marginTop: "10px" }}>
+            <div className="kr-brief-actions" style={{ marginTop: "12px" }}>
               {activeBrief ? (
                 <Button variant="secondary" disabled={disabled || !onOpenBrief} onClick={onOpenBrief}>
                   Open Brief Export
@@ -326,7 +326,7 @@ export function ManualMapLogPanel({
                 </Button>
               )}
               <Button variant="ghost" onClick={onOpenPlan}>
-                Edit tasks in Active Plan
+                Edit tasks in Plan
               </Button>
             </div>
           </section>

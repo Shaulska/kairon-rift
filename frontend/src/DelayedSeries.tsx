@@ -72,8 +72,8 @@ export default function DelayedSeries() {
     <header className="review-masthead kr-liquid-z2"><div>
       <Brand />
       <nav aria-label="Workspaces">
-        <a href="./" aria-label="Match Series">← Match Series</a>
-        <a href="?view=research">Lab &amp; Verification</a>
+        <a href="./" aria-label="Series">← Series</a>
+        <a href="?view=research">Lab</a>
         <a href="?workspace=retrospective">Local historical review</a>
         <a href="?workspace=timed-replay">Try fictional timed replay</a>
         <ThemeToggle />

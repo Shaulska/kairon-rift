@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef } from "react";
 import type { WorkspaceSnapshot } from "./types";
+import { viewTitle } from "./WorkspaceShellContext";
 import { Badge, Button } from "./WorkspaceUi";
 
 export function LockConfirmModal({
@@ -125,7 +126,7 @@ export function LockConfirmModal({
         <div className="kr-brief-controls">
           <p className="body-muted">
             Activating this proposed plan locks strategic intent for Map {state.series.game_no}{" "}
-            and advances to Step 3 (Monitor &amp; Replay).
+            and advances to Step 3 ({viewTitle("replay", state)}).
           </p>
           <div className="kr-brief-actions">
             <Button

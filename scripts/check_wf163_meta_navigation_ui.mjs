@@ -76,7 +76,7 @@ try {
   const fill = (label, value) => page.getByLabel(label, { exact: true }).fill(value);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(base, { waitUntil: "networkidle" });
-  await button("Draft & Playbooks").click();
+  await button("Forge").click();
   const forge = page.locator(".forge");
   const clash = page.locator(".clash-prep");
   const book = page.locator(".playbook");
@@ -223,7 +223,7 @@ try {
   await button('Reset').click();
   console.log('PASS five ranked clicks, complete pairs, full catalog, partial display name and off-meta search');
 
-  await button('Clash & 5-Stack').click();
+  await button('Clash').click();
   await expect(clash.locator('.clash-starters')).toHaveCount(5);
   await expect(clash.locator('.clash-starters button')).toHaveCount(20);
   await shot('clash-empty-1440-dark');

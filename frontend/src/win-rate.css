@@ -1,7 +1,7 @@
 .kr-rate-pair {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
 }
 
@@ -27,7 +27,7 @@
 .matchups-rate--pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 0 8px;
   border-radius: 6px;
   line-height: 1.35;
   border: 1px solid color-mix(in srgb, currentColor 24%, transparent);

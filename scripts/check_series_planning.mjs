@@ -156,7 +156,7 @@ async function checkFirstSelection({ browser, base, expect, artifacts, checks })
         await expect(page.getByRole('button', { name: 'Fill legal fixture draft' })).toBeDisabled();
         await expect(page.getByRole('button', { name: 'Confirm action' })).toBeDisabled();
         await expect(page.getByRole('region', { name: 'Champion pool' })).toContainText('64 available');
-        await page.getByRole('button', { name: '2. Active Plan', exact: true }).click();
+        await page.getByRole('button', { name: '2. Plan', exact: true }).click();
         await expect(page.getByRole('region', { name: 'Coach plan' })).toContainText('Draft priority unknown');
         await expect(page.getByRole('button', { name: 'Compare legal branches' })).toHaveCount(0);
         await page.getByRole('button', { name: 'New / Switch series', exact: true }).click();
@@ -323,7 +323,7 @@ export async function checkSeriesPlanning({ browser, base, expect, artifacts, ch
         if (selectPrimary) {
           await page.getByRole('button', { name: 'Seek to 20:00' }).click();
           await expect(page.locator('.replay-clock strong')).toHaveText('20:00');
-          for (const view of ['1. Draft', '2. Active Plan', '4. Review & Carry', '3. Monitor & Replay']) {
+          for (const view of ['1. Draft', '2. Plan', '4. Review', '3. Replay']) {
             await page.getByRole('button', { name: view, exact: true }).click();
             await expect(page.getByText(/wins map 1/i)).toHaveCount(0);
             await expect(page.getByRole('button', { name: 'Confirm result & review' })).toHaveCount(0);
@@ -369,7 +369,7 @@ export async function checkSeriesPlanning({ browser, base, expect, artifacts, ch
           if (selectPrimary) {
             assert.equal(next.plan.lifecycle, 'PROPOSED');
             assert.equal(next.active_series_plan.plan_version, confirmed.plan.plan_version);
-            await page.getByRole('button', { name: '4. Review & Carry', exact: true }).click();
+            await page.getByRole('button', { name: '4. Review', exact: true }).click();
             await page.getByLabel('Map to review').selectOption(confirmed.review.map_id);
             const saved = page.getByRole('region', { name: 'Saved map reviews' });
             await expect(saved).toContainText('Aurora won map 1');

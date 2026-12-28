@@ -414,12 +414,12 @@ export function ReviewPanel({
       <section className="panel">
         <EmptyPanel icon="review" title="The review follows the evidence">
           {isManual
-            ? "Record the Map outcome in Step 3 (Map log & result) to unlock between-map review and carryover."
+            ? "Record the Map outcome in Step 3 (Map Log) to unlock between-map review and carryover."
             : "Complete the replay and confirm the disclosed map result. The series score and next-map pool change only after that confirmation."}
         </EmptyPanel>
         <div className="empty-action">
           <Button onClick={onReplay} variant="secondary" icon="arrow">
-            {isManual ? "Open map log & result" : "Open map replay"}
+            {isManual ? "Open Map Log" : "Open Replay"}
           </Button>
         </div>
       </section>
@@ -515,7 +515,7 @@ export function ReviewPanel({
                 {editingResult ? "Cancel edit" : "Edit result"}
               </Button>
               {!canRecordResult && (
-                <p className="role-authority-hint" style={{ marginTop: "6px" }}>
+                <p className="role-authority-hint" style={{ marginTop: "8px" }}>
                   Coach authority required
                 </p>
               )}
