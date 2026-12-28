@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { WinRate, WinRateNote } from "./WinRate";
 import { gameCount, stageCount, winRecord } from "./sampleSize";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   AuthStatusResponse,
   BlueprintSlot,
@@ -481,6 +481,11 @@ export function DraftForgePanel(props: Props) {
   const [blocked, setBlocked] = useState<string[]>([]);
   const [league, setLeague] = useState<LeagueCohort>("ALL_TIER1");
   const [sort, setSort] = useState<SortBy>("PRESENCE");
+  const [poolExpanded, setPoolExpanded] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const canvas = useRef<HTMLDivElement>(null);
+  const previewRole = useRef<Role | null>(null);
+  const poolAnchor = useRef<{ card: HTMLElement; scroller: HTMLElement; top: number } | null>(null);
   const [moreSorts, setMoreSorts] = useState(false);
   const [patch, setPatch] = useState({ from: "", to: "" });
   const [search, setSearch] = useState("");
@@ -782,6 +787,7 @@ export function DraftForgePanel(props: Props) {
   }
 
   function change(picks: BlueprintSlot[]) {
+    previewRole.current = poolExpanded && picks.length > slots.length ? picks[picks.length - 1].role : null;
     setTrees({ ...trees, [branch]: picks });
     setSearch("");
     const nextOpen = roles.find(role => !picks.some(s => s.role === role));
@@ -849,6 +855,30 @@ export function DraftForgePanel(props: Props) {
     );
   }
 
+  // Follow an explicit addition in the preview without moving focus or the page.
+  // The server response may increase the height of earlier slots.
+  useLayoutEffect(() => {
+    const panel = canvas.current;
+    const role = previewRole.current;
+    if (!role || !panel) return;
+    const header = panel.querySelector<HTMLElement>(`.forge-tree-node[data-role="${role}"] .forge-slot-header`);
+    if (poolExpanded && header && panel.scrollHeight > panel.clientHeight) {
+      const bounds = panel.getBoundingClientRect();
+      const slot = header.getBoundingClientRect();
+      if (slot.bottom > bounds.bottom || slot.top < bounds.top) {
+        panel.scrollTop += slot.top - bounds.top - 12;
+      }
+    }
+    if (result || !poolExpanded) previewRole.current = null;
+  }, [poolExpanded, savedTrees, result]);
+
+  useLayoutEffect(() => {
+    const anchor = poolAnchor.current;
+    if (!anchor) return;
+    anchor.scroller.scrollTop += anchor.card.getBoundingClientRect().top - anchor.top;
+    poolAnchor.current = null;
+  }, [poolExpanded]);
+
   if (hidden) return null;
 
   const bannable = universe.filter(
@@ -884,6 +914,23 @@ export function DraftForgePanel(props: Props) {
   const range = result?.workspace_range;
   const isDay1 = Boolean(result && result.total_matches === 0);
   const startPatch = patch.from || result?.horizon.effective_from_patch || regimes?.active_regime?.reset_patch || (result ? "All" : "Default");
+
+  function togglePool(button: HTMLButtonElement) {
+    const rail = button.closest<HTMLElement>(".forge-rail")!;
+    const pool = rail.querySelector<HTMLElement>(".forge-pool-section");
+    if (pool) {
+      // Desktop scrolls the rail. Smaller layouts scroll the candidate list itself.
+      const scroller = pool.scrollHeight > pool.clientHeight ? pool : rail;
+      const top = Math.max(button.getBoundingClientRect().bottom, scroller.getBoundingClientRect().top);
+      const focused = pool.querySelector<HTMLElement>(".forge-rail-item:focus-within");
+      const card = focused ?? Array.from(pool.querySelectorAll<HTMLElement>(".forge-rail-item"))
+        .find(item => item.getBoundingClientRect().top >= top);
+      if (card && scroller.scrollTop > 0) {
+        poolAnchor.current = { card, scroller, top: card.getBoundingClientRect().top };
+      }
+    }
+    setPoolExpanded(value => !value);
+  }
 
   function renderRailItem(id: string, isPinned: boolean, c?: ForgeCandidate) {
     const { art, name } = championMeta(id);
@@ -948,7 +995,13 @@ export function DraftForgePanel(props: Props) {
           <span title="Role picks plus bans across the cohort">Pres {pct(c.presence_rate)}</span>
         </div>
         <Attribution note={c.coach_override} />
-        <details className="forge-card-details">
+        <details className="forge-card-details" onKeyDown={event => {
+          if (event.key !== "Escape" || !event.currentTarget.open) return;
+          event.preventDefault();
+          event.stopPropagation();
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+        }}>
           <summary>
             Fit &amp; pairs · {c.structural_fit < 0 ? "Unknown" : c.structural_fit + " gaps closed"}
             {c.sparse_support && <span className="forge-warning">Low sample</span>}
@@ -1030,12 +1083,20 @@ export function DraftForgePanel(props: Props) {
         </div>
       )}
 
-      <fieldset className="forge-grid" disabled={disabled || writing}>
+      <fieldset className="forge-grid" data-pool-expanded={poolExpanded} disabled={disabled || writing}>
         <section className="panel forge-rail" aria-label="Champion rail">
           <div className="forge-rail-head">
             <h2>{railRole === "ALL" ? "Champion universe" : !next ? "Ally picks" :
               (isDay1 || occupied ? "Champions" : "Pro meta") + " · " + lanes[railRole].name}</h2>
             {railRole === "ALL" && <span className="forge-mono-count">{universe.length}</span>}
+            <button type="button" className="button button-secondary forge-pool-toggle"
+              aria-expanded={poolExpanded}
+              onMouseDown={event => {
+                if (document.activeElement?.closest(".forge-rail-item")) event.preventDefault();
+              }}
+              onClick={event => togglePool(event.currentTarget)}>
+              {poolExpanded ? "Compact pool" : "Expand pool"}
+            </button>
           </div>
           <input ref={searchBox} disabled={!next && railRole !== "ALL"} type="search" maxLength={160}
             aria-label="Find champion" placeholder="Find champion" value={search} onChange={e => setSearch(e.target.value)} />
@@ -1202,7 +1263,7 @@ export function DraftForgePanel(props: Props) {
             )}
         </section>
 
-        <div className="forge-column forge-canvas">
+        <div className="forge-column forge-canvas" ref={canvas}>
           <section className="panel kr-canvas-dotgrid forge-tree-canvas" aria-label="Interactive draft tree">
             <div className="forge-tree-head">
               <h2>Composition tree</h2>
@@ -1241,7 +1302,7 @@ export function DraftForgePanel(props: Props) {
                 const profile = locked?.structural_profile;
                 const pairs = result?.synergies.filter((p) => p.ally_id === id || p.champion_id === id) ?? [];
                 return (
-                  <li key={role} className="forge-tree-node">
+                  <li key={role} className="forge-tree-node" data-role={role}>
                     <article className={`forge-slot-card ${role === next ? "forge-target" : ""}`}>
                       <div className="forge-slot-header">
                         <span className="forge-slot-role">
@@ -1397,6 +1458,12 @@ export function DraftForgePanel(props: Props) {
 
         {/* COLUMN 3: 4-Tab Contextual Forge Drawer (340px) */}
         <aside className="forge-column forge-right forge-drawer" aria-label="Forge contextual drawer">
+          {poolExpanded && (
+            <button type="button" className="button button-secondary forge-inspector-toggle"
+              aria-expanded={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}>
+              {inspectorOpen ? "Hide inspector" : "Show inspector"}
+            </button>
+          )}
           <div className="forge-drawer-tabs" role="tablist" aria-label="Forge drawer sections">
             {(
               [

@@ -1,11 +1,11 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { SeriesHistory } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 import { api } from "./api";
 import { Icon } from "./Icons";
-import { Button, words } from "./WorkspaceUi";
+import { Button, useModalDialog, words } from "./WorkspaceUi";
 import "./series-backup.css";
 
 export type SeriesAction = "clear" | "history" | "restore";
@@ -70,17 +70,11 @@ export function SeriesBackupDialog({ mode, state, changed, busy, close, confirm 
   mode: SeriesAction; state: WorkspaceSnapshot | null; changed: boolean; busy: boolean;
   close: () => void; confirm: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
+  const dialog = useModalDialog(() => { if (!busy) close(); });
   const restoring = mode === "restore";
   const history = mode === "history";
   return (
-    <dialog className="kr-backup-dialog" ref={ref} aria-labelledby="series-dialog-title"
-      onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
+    <dialog className="kr-backup-dialog" {...dialog} aria-labelledby="series-dialog-title">
       <div className="kr-backup-body">
         <span className="kr-overline"><Icon name="shield" size={16} /> Team workspace</span>
         <h2 id="series-dialog-title">{history ? "Series backups" : restoring ? "Restore this series?" : "Clear this series?"}</h2>

@@ -225,8 +225,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: var(--kr-compact-height);
+  height: var(--kr-compact-height);
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-control);
   background: var(--z0-inset);
@@ -255,9 +255,10 @@
 }
 
 .kr-contour-btn,
-.kr-switch-series-btn {
-  min-height: 40px;
-  padding: 8px;
+.kr-switch-series-btn,
+.app-shell .kr-rail .nav-item.kr-series-action {
+  min-height: var(--kr-control-height);
+  padding: 4px 8px;
   gap: 8px;
   border-radius: var(--radius-control);
   color: var(--ink-primary);
@@ -369,7 +370,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 30px;
+  min-height: var(--kr-compact-height);
   padding: 4px 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
@@ -489,7 +490,7 @@
 }
 
 .kr-density-toggle button {
-  min-height: 26px;
+  min-height: var(--kr-compact-height);
   padding: 4px 8px;
   border: 0;
   border-radius: var(--radius-pill);
@@ -533,7 +534,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 32px;
+  min-height: var(--kr-compact-height);
   padding: 4px 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
@@ -664,7 +665,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 32px;
+  min-height: var(--kr-compact-height);
   padding: 4px 8px;
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-control);
@@ -952,15 +953,17 @@
 .kr-palette-search input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 36px;
-  padding: 8px 12px;
+  min-height: var(--kr-control-height);
+  padding: 4px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--z0-surface-opaque);
   color: var(--ink-primary);
 }
 
-.kr-palette-search kbd {
+.kr-palette-search button {
+  min-height: var(--kr-control-height);
+  background: var(--z0-inset);
   padding: 4px 8px;
   border: 1px solid var(--border-glass);
   border-radius: var(--ro-radius-badge);
@@ -1056,8 +1059,8 @@
 .kr-manual-form input,
 .kr-manual-form select,
 .kr-manual-form textarea {
-  min-height: 38px;
-  padding: 8px 12px;
+  min-height: var(--kr-control-height);
+  padding: 4px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--z0-surface-opaque);
@@ -1100,7 +1103,7 @@
 .app-shell :is(.kr-manual-form, .matchups-filter-form, .forge-rail) select,
 .kr-team-select > span {
   appearance: none;
-  min-height: var(--ro-target);
+  min-height: var(--kr-control-height);
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -1361,7 +1364,7 @@
   gap: 8px;
 }
 .kr-presets button {
-  min-height: 32px;
+  min-height: var(--kr-compact-height);
   padding: 4px 8px;
   background: var(--z0-surface-opaque);
   border: 1px solid var(--border-strong);
@@ -1610,6 +1613,15 @@
 }
 
 @media (max-width: 768px) {
+  /* Reserve a separate dock. Padding alone cannot keep intermediate rows out of it. */
+  .app-shell:has(.main-shell > .kc-orb) {
+    --kr-dock: calc(76px + env(safe-area-inset-bottom, 0px));
+    min-height: 0;
+    height: calc(100dvh - var(--kr-dock));
+    overflow-y: auto;
+  }
+  .main-shell:has(> .kc-orb) .main-content { padding-bottom: var(--kr-dock); }
+
   .kr-stepper {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -1,6 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useModalDialog } from "./WorkspaceUi";
 import type { KeyboardEvent } from "react";
 import { KaironIcon, type KaironIconName } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
@@ -54,22 +55,17 @@ export function CommandPalette({
   onToggleDensity: () => void;
   onRefresh: () => void;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog(onClose, open);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open) {
-      setQuery("");
-      setActiveIndex(0);
-      if (!dialog.open) dialog.showModal();
-      requestAnimationFrame(() => inputRef.current?.focus());
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    if (!open) return;
+    setQuery("");
+    setActiveIndex(0);
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [open]);
 
   const items = useMemo<PaletteItem[]>(() => {
@@ -328,6 +324,7 @@ export function CommandPalette({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.target instanceof HTMLElement && event.target.closest(".kr-palette-search button")) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (filtered.length > 0) setActiveIndex((prev) => (prev + 1) % filtered.length);
@@ -345,16 +342,9 @@ export function CommandPalette({
 
   return (
     <dialog
-      ref={dialogRef}
+      {...dialog}
       className="kr-command-palette kr-surface-z3"
       aria-label="Command palette"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
-      }}
       onKeyDown={handleKeyDown}
     >
       <div className="kr-palette-search">
@@ -369,7 +359,7 @@ export function CommandPalette({
             setActiveIndex(0);
           }}
         />
-        <kbd>Esc</kbd>
+        <button type="button" aria-label="Close command palette" onClick={onClose}>Esc</button>
       </div>
       <div className="kr-palette-list" role="listbox" aria-label="Matching commands">
         {filtered.length === 0 ? (

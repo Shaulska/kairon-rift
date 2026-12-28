@@ -140,7 +140,7 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
     setByRate(directive.sortBy === "WIN_RATE");
     setExpanded("");
   }, !!data);
-  const filters = new URLSearchParams({ league, role, limit: "250" });
+  const filters = new URLSearchParams({ league, role });
   if (from) filters.set("from_patch", from);
   if (to) filters.set("to_patch", to);
   const patches = data?.available_patches ?? [];
@@ -277,7 +277,7 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, b
   generation: string | null; reset: string | null; catalog?: CatalogChampion[];
   search: string; expanded: string; setExpanded: (id: string) => void;
 }) {
-  const { data, pending } = useKb(kbApi.champions, onAuthError, filters);
+  const { data, pending } = useKb(kbApi.champions, onAuthError, filters + "&limit=250");
   if (!data) return pending;
   const h = data.horizon;
   if (data.sqlite_sha256 !== generation || h.active_reset_patch !== reset)

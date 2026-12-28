@@ -175,7 +175,7 @@
 }
 .kc-panel ::placeholder { color: var(--ink-secondary); opacity: 1; }
 .kc-actions button { border-color: var(--border-strong); flex: auto; font-size: 13px; }
-.kc-compose .kc-actions button { flex: 1; min-height: 44px; font-weight: 600; line-height: 1.3; }
+.kc-compose .kc-actions button { flex: 1; min-height: var(--kr-control-height); font-weight: 600; line-height: 1.3; }
 .kc-stream { min-height: 90px; }
 .kc-starters h2 { margin-bottom: 4px; }
 .kc-starters button {
@@ -212,7 +212,7 @@
 .kc-setup .kc-actions button { flex: auto; padding: 4px; }
 .kc-setup .kc-actions button:first-child { color: var(--ro-selection-text); background: var(--accent-cyan-soft); }
 .kc-controls small { flex: 1; line-height: 1.35; }
-.kc-controls button { border-color: var(--border-glass); min-width: 40px; min-height: 40px; }
+.kc-controls button { border-color: var(--border-glass); min-width: 40px; min-height: var(--kr-control-height); }
 .kc-controls .kc-clock { font: 500 14px var(--font-mono); color: var(--ro-selection-text); }
 
 .kc-workflows, .kc-brief-card, .kc-proposal-card {
@@ -224,9 +224,9 @@
 .kc-panel .kc-workflows button {
   display: flex;
   gap: 8px;
-  min-height: 40px;
+  min-height: var(--kr-control-height);
   justify-content: flex-start;
-  padding: 8px 12px;
+  padding: 4px 12px;
   color: var(--ro-selection-text);
   background: var(--accent-cyan-soft);
   border-color: var(--z2-liquid-rim);
@@ -273,8 +273,17 @@
 .kc-task .kc-inline { margin-bottom: 4px; color: var(--ro-selection-text); }
 .kc-task .kc-inline small { margin-left: auto; }
 
+@media (max-width: 768px) {
+  /* The mobile dock replaces the inline collision offsets used on tablets. */
+  .kc-orb {
+    right: 12px !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .kc-tip { right: 0; }
+  .kc-panel { --kc-raise: env(safe-area-inset-bottom, 0px); }
+  .main-shell:has(> .kc-orb) .kr-product-footer { padding-bottom: 0; }
+}
 @media (max-width: 600px) {
-  .main-shell:has(> .kc-orb) .kr-product-footer { padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
   .kc-orb { width: 48px; height: 48px; }
   .kc-panel { right: 16px; bottom: calc(80px + var(--kc-raise, 0px)); max-height: min(760px, calc(min(100%, 100dvh) - 96px - var(--kc-raise, 0px))); }
   .kc-panel > header, .kc-context, .kc-stream, .kc-settings, .kc-compose { padding: 16px; }

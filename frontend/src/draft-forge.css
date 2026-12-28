@@ -142,7 +142,7 @@
   border-radius: var(--ro-radius-control);
   border: var(--ro-border-width) solid var(--ro-control);
   font: 400 var(--ro-type-body-size)/1.4 var(--ro-font-body);
-  min-height: 40px;
+  min-height: var(--kr-control-height);
 }
 
 .forge textarea {
@@ -156,7 +156,7 @@
 
 .forge .button {
   white-space: normal;
-  padding: var(--ro-space-8) var(--ro-space-12);
+  padding: var(--ro-space-4) var(--ro-space-12);
 }
 
 .forge .button:disabled {
@@ -172,6 +172,67 @@
   flex: none;
   border-radius: var(--radius-slot);
   overflow: hidden;
+}
+
+/* Keep the layout switch in reach while browsing lower-ranked cards. */
+@media (min-width: 1200px) and (min-height: 600px) {
+  .forge-rail-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .forge-rail-head::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -16px 0 -4px;
+    background: linear-gradient(var(--z0-surface-opaque) 0 0), var(--ro-background);
+  }
+  .forge-rail :is(summary, input, select) { scroll-margin-top: 60px; }
+  .forge-pool-toggle, .forge-inspector-toggle { scroll-margin: 0; }
+}
+.forge .forge-pool-toggle {
+  margin-inline-start: auto;
+  min-height: var(--kr-compact-height);
+  padding-inline: 8px;
+  font-size: var(--ro-type-caption-size);
+}
+.forge-inspector-toggle[aria-expanded="false"] ~ * { display: none; }
+
+@container (min-width: 880px) {
+  .forge .forge-grid[data-pool-expanded="true"] {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 26cqw, 320px);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .forge .forge-grid[data-pool-expanded="true"] > .forge-rail {
+    grid-row: 1 / 3;
+    padding-inline: 12px;
+  }
+  .forge-grid[data-pool-expanded="true"] .forge-evidence { column-gap: 4px; }
+  .forge-grid[data-pool-expanded="true"] .forge-right { grid-column: 2; }
+  .forge-grid[data-pool-expanded="true"] :is(.forge-list, .forge-pinned-section) {
+    grid-template-columns: repeat(auto-fill, minmax(max(256px, (100% - 16px) / 3), 1fr));
+    align-items: start;
+  }
+  .forge-grid[data-pool-expanded="true"] .forge-list :is(.forge-pinned-section, .forge-rail-subhead),
+  .forge-grid[data-pool-expanded="true"] .forge-list > :is(button, p) { grid-column: 1 / -1; }
+  .forge-grid[data-pool-expanded="true"] .forge-filters summary span:last-child {
+    display: inline;
+    margin: 0 0 0 12px;
+  }
+}
+
+@media (min-width: 1200px) and (min-height: 600px) {
+  .forge-grid[data-pool-expanded="true"]:has(.forge-inspector-toggle[aria-expanded="true"]) {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .forge-inspector-toggle { position: sticky; top: 0; z-index: 1; }
+  .main-shell:has(> .kc-orb) .forge-inspector-toggle { margin-right: 32px; }
+}
+
+@media (max-width: 768px) {
+  .main-shell:has(> .kc-orb) .forge-pool-section { padding-bottom: var(--kr-dock); }
 }
 
 /* Column 1: Champion Rail (Z0/Z1 flat surface) */
@@ -317,7 +378,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 30px;
+  min-height: var(--kr-compact-height);
+  min-width: var(--kr-compact-height);
   padding: 4px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
@@ -507,7 +569,7 @@
 }
 .forge-sorts button {
   padding: 4px 2px;
-  min-height: 32px;
+  min-height: var(--kr-compact-height);
   font: 600 12px/1.3 var(--font-ui);
   background: transparent;
   color: var(--ro-text-secondary);
@@ -691,11 +753,20 @@
   .forge .forge-grid > .forge-rail { gap: var(--ro-space-4); }
   .forge-rail > details > summary { padding-block: 0; font-size: 12px; }
   .forge-filters summary span:last-child { margin-block-start: 0; }
-  .forge .forge-rail > input { min-height: 32px; padding-block: 4px; }
-  .forge-role-chip { min-height: 30px; }
-  .forge-sorts button { min-height: 24px; padding-block: 0; }
+  .forge-strip { padding-block: 4px; row-gap: 4px; }
+  .forge .forge-grid > .forge-rail { padding-top: 8px; }
+  .forge-card-details summary { padding-block: 2px; }
+  .forge-rail > details > summary, .forge-filters summary span { line-height: 1.25; }
   .forge .forge-rail .champ-portrait { width: 32px; }
   .forge article.forge-candidate-card { padding: 8px; gap: 4px; }
+}
+
+/* Short touch laptops still have room for six 44px role targets in one row. */
+@media (min-width: 1200px) and (min-height: 600px) and (max-height: 740px) and (pointer: coarse) {
+  .main-content:has(.kr-keepalive-host:not([hidden]) .forge) { padding-bottom: 12px; }
+  .forge .forge-grid[data-pool-expanded="false"] > .forge-rail { padding-inline: 8px; }
+  .app-shell[data-role-names="off"] .forge-role-chips { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .app-shell[data-role-names="off"] .forge-role-chip { min-width: 44px; }
 }
 
 /* 1024-1199px: 2-column fallback */

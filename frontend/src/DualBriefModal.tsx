@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type {
   AuthStatusResponse,
   DualBriefExportResponse,
@@ -10,7 +10,7 @@ import { createBriefFile, type DownloadFormat } from "./briefExport";
 import { useCatalogLookup } from "./Champion";
 import { subscribeBriefEvents } from "./briefSync";
 import type { WorkspaceSnapshot } from "./types";
-import { Badge, Button } from "./WorkspaceUi";
+import { Badge, Button, useModalDialog } from "./WorkspaceUi";
 
 type Audience = DualBriefExportResponse["audience"];
 type BriefFmt = DualBriefExportResponse["format"];
@@ -39,7 +39,7 @@ export function DualBriefModal({
   onAuthError: (error: unknown) => void;
   onSwitchLegacy?: () => void;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog(close);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const isViewer =
     Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK" && auth.principal?.role === "VIEWER");
@@ -71,15 +71,6 @@ export function DualBriefModal({
     setPrintReady(false);
     setError(null);
     setRevokedAlert(reason);
-  }, []);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
-    return () => {
-      if (dialog.open) dialog.close();
-    };
   }, []);
 
   // Invalidate the preview and any in-flight encoding synchronously.
@@ -182,14 +173,10 @@ export function DualBriefModal({
 
   return (
     <dialog
-      ref={dialogRef}
+      {...dialog}
       className="kr-z3-dialog kr-z3-dialog-wide kr-dual-brief"
       aria-labelledby="dual-brief-title"
       data-testid="dual-brief-modal"
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
     >
       <div className="panel-heading">
         <div>

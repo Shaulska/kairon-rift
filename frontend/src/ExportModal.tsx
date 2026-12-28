@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import type { WorkspaceExportRequest, WorkspaceExportResponse } from "../../contracts/generated/http";
 import { api, ApiError, isWorkspaceError, requireCurrentContext } from "./api";
 import type { WorkspaceSnapshot } from "./types";
 import type { View } from "./WorkspaceSidebar";
 import { createBriefFile, type DownloadFormat } from "./briefExport";
-import { Button } from "./WorkspaceUi";
+import { Button, useModalDialog } from "./WorkspaceUi";
 import "./export.css";
 
 type ExportFormat = WorkspaceExportRequest["format"] | DownloadFormat;
@@ -34,7 +34,7 @@ export function ExportModal({ state, view, close, onAuthError }: {
   view: View;
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog(close);
   const frame = useRef<HTMLIFrameElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [scope, setScope] = useState<WorkspaceExportRequest["scope"]>(
@@ -50,14 +50,6 @@ export function ExportModal({ state, view, close, onAuthError }: {
   const result = prepared?.brief;
   const card = prepared?.card;
   const [printReady, setPrintReady] = useState(false);
-
-  useEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => {
-      element.close();
-    };
-  }, []);
 
   function clearPreview() {
     pending.current?.abort();
@@ -120,7 +112,7 @@ export function ExportModal({ state, view, close, onAuthError }: {
     void prepare();
   }
 
-  return <dialog className="brief-dialog" aria-labelledby="brief-title" ref={dialog} onCancel={close}>
+  return <dialog className="brief-dialog" aria-labelledby="brief-title" {...dialog}>
     <div className="panel-heading">
       <h2 id="brief-title">Export brief</h2>
       <Button variant="ghost" onClick={close}>Close</Button>

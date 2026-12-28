@@ -1,6 +1,51 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import { Icon } from "./Icons";
 import type { IconName } from "./Icons";
+
+/** Keep focus across native dialog teardown, including a switch between brief formats. */
+export function useModalDialog(close: () => void, open = true) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement && active !== document.body && !dialog.contains(active)
+      ? active : null;
+    dialog.showModal();
+    return () => {
+      const opener = openerRef.current;
+      // On phones the Share popover closes when its action opens a dialog.
+      const summary = opener?.closest("details:not([open])")?.querySelector("summary");
+      dialog.close();
+      summary?.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        // A replacement modal owns focus until it closes.
+        if (document.querySelector("dialog[open]")) return;
+        const target = summary ?? opener;
+        if (target?.isConnected) target.focus({ preventScroll: true });
+        if (!target?.isConnected || document.activeElement === document.body || dialog.contains(document.activeElement)) {
+          const fallback = document.querySelector<HTMLElement>(".kr-search-trigger") ?? document.getElementById("main-content");
+          fallback?.focus({ preventScroll: true });
+        }
+      });
+    };
+  }, [open]);
+
+  return {
+    ref,
+    onCancel(event: SyntheticEvent<HTMLDialogElement>) {
+      event.preventDefault();
+      close();
+    },
+    onClick(event: MouseEvent<HTMLDialogElement>) {
+      if (event.target !== event.currentTarget) return;
+      const { top, bottom, left, right } = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) close();
+    },
+  };
+}
 
 export function time(ms: number | null | undefined): string {
   if (ms == null) return "Not started";

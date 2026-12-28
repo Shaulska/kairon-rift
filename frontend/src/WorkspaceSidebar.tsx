@@ -206,7 +206,7 @@ export function WorkspaceSidebar({
         {manageSeries && <>
           <button type="button" className="nav-item kr-switch-series-btn kr-series-action"
             title="Series backups" aria-label="Series backups" disabled={busy}
-            onClick={() => go(() => manageSeries("history"))}>
+            onClick={() => manageSeries("history")}>
             <Icon name="shield" size={18} />
             <span className={collapsed ? "sr-only" : "kr-nav-label"}>Series backups</span>
           </button>

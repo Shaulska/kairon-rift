@@ -1,11 +1,26 @@
 * { box-sizing: border-box; }
 :root {
+  --kr-control-height: var(--ro-desktop-control-min);
+  --kr-compact-height: 34px;
   font: 400 var(--ro-type-body-size)/1.55 var(--ro-font-body);
   color: var(--ro-text);
   background: var(--ro-background);
   -webkit-font-smoothing: antialiased;
 }
 body { margin: 0; }
+@media (pointer: coarse), (max-width: 768px) {
+  :root {
+    --kr-control-height: var(--ro-target);
+    --kr-compact-height: var(--ro-target);
+  }
+
+  /* Keep the touch floor even when lazy components set smaller desktop minima. */
+  /* The role switch uses its entire label as the target. */
+  :is(button, .button, select, input:not(.kr-role-preference input)) {
+    min-height: var(--ro-target) !important;
+  }
+  .kr-role-preference { min-height: var(--ro-target); }
+}
 h1, h2, h3, p, dl, dd { margin: 0; }
 h1, h2 {
   font-family: var(--ro-font-heading);
@@ -77,7 +92,17 @@ button { scroll-margin-block: 84px; }
 }
 .badge-positive { color: var(--ro-color-success); background: var(--ro-color-success-bg); }
 .icon-button { width: 40px; }
-.button { min-height: 44px; }
+.button { min-height: var(--kr-control-height); padding-block: var(--ro-space-4); }
+.app-shell :is(.main-content, dialog) :is(select, input:where(:not([type="checkbox"], [type="radio"], [type="range"]))) {
+  min-height: var(--kr-control-height);
+  padding-block: var(--ro-space-4);
+}
+.app-shell .dw-tools { align-items: center; }
+.app-shell :is(.role-picker, .clash-starters) button { min-height: var(--kr-compact-height); }
+.app-shell :is(.dw-primary, .dw-control, .dw-modes button, .dw-filters button,
+  .kr-opening .button, .kr-series-roster .button, .kr-backup-actions .button) {
+  min-height: var(--kr-control-height);
+}
 .button-primary { color: var(--ro-on-interactive); background: var(--ro-interactive); border-color: var(--ro-interactive); }
 .button-primary:not(:disabled):hover { background: var(--ro-interactive-hover); }
 .button-secondary, .context-button { color: var(--ro-interactive); }
@@ -117,7 +142,7 @@ button { scroll-margin-block: 84px; }
 .evidence-select { position: relative; min-width: 0; }
 .evidence-select select {
   appearance: none;
-  min-height: var(--ro-target);
+  min-height: var(--kr-control-height);
   padding-inline: var(--ro-space-12) 32px;
   font: 500 var(--ro-type-body-size)/1.5 var(--ro-font-body);
   text-overflow: ellipsis;
@@ -126,7 +151,7 @@ button { scroll-margin-block: 84px; }
   content: "";
   position: absolute;
   inset-inline-end: 14px;
-  bottom: calc(var(--ro-target) / 2 - 2px);
+  bottom: calc(var(--kr-control-height) / 2 - 2px);
   width: 6px;
   height: 6px;
   border: solid currentColor;
