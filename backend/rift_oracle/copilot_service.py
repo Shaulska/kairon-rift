@@ -216,6 +216,13 @@ def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question=
             if seen & excluded or (state and bans and not seen.issubset(available)):
                 continue
             data["priority_bans"] = canonical_bans
+        elif kind == "navigate_ui":
+            if not data.get("view"):
+                inferred = _target(question, facts) or ("meta" if (data.get("role_filter") or data.get("sort_by")) else None)
+                if inferred in _VIEWS:
+                    data["view"] = inferred
+            if "auto_apply" not in data and facts.get("requested_intent") == "navigate":
+                data["auto_apply"] = True
         elif kind in ("propose_plan_draft", "propose_role_tasks") and not state:
             continue
         try:
@@ -847,11 +854,12 @@ class CopilotService:
                 if (not _verified(reply, facts, question, model=model)
                         or (intent == "tactical_brief" and raw_brief is not None and not brief)):
                     reason = "Unsupported claims withheld."
-                elif not raw_actions or (intent == "tactical_brief" and brief is None and
-                                         (body.requested_intent == "tactical_brief" or
-                                          not any(a.kind == "propose_plan_draft" for a in actions))):
+                elif not raw_actions or (intent == "navigate" and not actions) or (
+                        intent == "tactical_brief" and brief is None and
+                        (body.requested_intent == "tactical_brief" or
+                         not any(a.kind == "propose_plan_draft" for a in actions))):
                     defaults, reference = _deterministic_actions_and_brief(intent, question, state, catalog, facts)
-                    if not raw_actions:
+                    if not raw_actions or (intent == "navigate" and not actions):
                         actions = defaults
                     if not brief:
                         brief = reference

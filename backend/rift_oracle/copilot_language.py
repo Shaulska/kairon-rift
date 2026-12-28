@@ -26,6 +26,9 @@ _RATE = re.compile(
     r"win[- ]?rates?|\bwr\b|(?:\d|\b)(?:per\s*cent(?:age)?s?|pct|por ciento|pour cent|prozent|procent)\b|"
     r"\u043f\u0440\u043e\u0446\u0435\u043d\u0442|\u0432\u0456\u0434\u0441\u043e\u0442|\u0432\u0438\u043d\u0440\u0435\u0439\u0442|\u0432\u0456\u043d\u0440\u0435\u0439\u0442|\uc2b9\ub960|\ud37c\uc13c\ud2b8|\u80dc\u7387|\u52dd\u7387|\u767e\u5206\u4e4b|\u30d1\u30fc\u30bb\u30f3\u30c8|porcentaje|"
     r"tasa de victorias|taux de victoire|siegquote|taxa de vit\u00f3ria|kazanma oran", re.I)
+_PERCENT_WORD = re.compile(
+    r"(?:\d|\b)(?:per\s*cent(?:age)?s?|pct|por ciento|pour cent|prozent|procent)\b|"
+    r"\u043f\u0440\u043e\u0446\u0435\u043d\u0442|\u0432\u0456\u0434\u0441\u043e\u0442|\ud37c\uc13c\ud2b8|\u767e\u5206\u4e4b|\u30d1\u30fc\u30bb\u30f3\u30c8|porcentaje", re.I)
 _FORECAST = re.compile(
     r"win(?:ning)?[- ]?(?:prob|chances?|odds|likelihood|forecast|prediction)|"
     r"(?:chance|odds|likelihood|probability|forecast|prediction)s? (?:of |to |for )?(?:a |our )?(?:win|victory)|"
@@ -66,7 +69,7 @@ _LOCATION = (r"\b(?:bush\w*|river|pit|bar[o\u00f3]n|drag[o\u00f3]n|drake|herald|
              r"r[i\u00ed]o|arbusto|niebla|centinela|coordenadas|buisson|rivi[e\u00e8]re|geb[u\u00fc]sch|fluss|krzak|rzece|drag\u00e3o|"
              r"nehir|s\u00f4ng|b\u1ee5i)\b|\ubc14\ub860|\ub4dc\ub798\uace4|\uc6a9|\uac15\uac00|\uc218\ud480|\ubd80\uc26c|\uc640\ub4dc|\u30d0\u30ed\u30f3|\u30c9\u30e9\u30b4\u30f3|\u30d6\u30c3\u30b7\u30e5|\u30ef\u30fc\u30c9|"
              r"\u5927\u9f99|\u5c0f\u9f99|\u6cb3\u9053|\u8349\u4e1b|\u89c6\u91ce|\u773c|\u0628\u0627\u0631\u0648\u0646|\u0627\u0644\u0646\u0647\u0631")
-_PERCENT = re.compile(r"(?<![\d.,+\-])\d{1,3}(?:\.\d+)?\s*%")
+_PERCENT = re.compile(r"(?<![\d.,+\-])\d{1,3}(?:[.,]\d+)?\s*%")
 # Mask only the conventional label itself, never an adjacent statistic or game clock.
 _STRUCTURE = re.compile(
     r"(?<!\S)[1-5]\.(?=\s)|\b(?:1v1|2v2|5v5|bo[35]|tier[ -]?1|g[1-5]|(?:map|game) [1-5](?:[-\u2013]5)?)\b(?!:\d|\.\d)|"
@@ -110,11 +113,14 @@ def checked_prose(text, facts, opponent):
     if "%" in text or _RATE.search(text):
         rates = grounded_fact_percentages(facts)
         tokens = _PERCENT.findall(text)
-        if not tokens or any(token.replace(" ", "") not in rates for token in tokens):
-            return None
-        # The shared verifier rejects all percentages by design. Retain the surrounding
-        # prose for its causal, perspective, activation and numeric checks.
-        text = _PERCENT.sub("historical value", text)
-        if "%" in text or re.search(r"\d\s*(?:percent|pct|por ciento|prozent|\u043f\u0440\u043e\u0446\u0435\u043d\u0442|\u0432\u0456\u0434\u0441\u043e\u0442|\ud37c\uc13c\ud2b8)", text, re.I):
+        if tokens:
+            if any(token.replace(" ", "").replace(",", ".") not in rates for token in tokens):
+                return None
+            # The shared verifier rejects all percentages by design. Retain the surrounding
+            # prose for its causal, perspective, activation and numeric checks.
+            text = _PERCENT.sub("historical value", text)
+            if "%" in text or re.search(r"\d\s*(?:percent|pct|por ciento|prozent|\u043f\u0440\u043e\u0446\u0435\u043d\u0442|\u0432\u0456\u0434\u0441\u043e\u0442|\ud37c\uc13c\ud2b8)", text, re.I):
+                return None
+        elif "%" in text or not rates or _PERCENT_WORD.search(text):
             return None
     return _STRUCTURE.sub("label", text)

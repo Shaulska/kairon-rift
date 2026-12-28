@@ -84,9 +84,12 @@ def test_percentage_provenance():
     facts = dict(FACTS, matchup_context=[{"smoothed_stage_wr_pct": "60.0%"}],
                  scouting={"presence_pct": "45.0%"}, note="95%")
     assert _grounded_fact_percentages(facts) == {"59.1%", "52.1%", "60.0%", "45.0%"}
+    assert _verified("Check historical Tier 1 records (presence and smoothed win rate).", facts)
+    assert _verified("Presence 59,1% and smoothed win rate 52,1%.", facts)
     assert not _verified("Presence 95%", facts, "95%")
     assert not _verified("Win rate 60%", facts)
     assert not _verified("Win rate", {})
+    assert not _verified("Historical five percent.", facts)
 
 
 @pytest.mark.parametrize("hints", [
@@ -200,6 +203,15 @@ def test_strict_navigation_and_priority_bans(local):
         assert not _sanitize_proposals([bad], None, None, catalog, facts)[0]
     wire.reply = json.dumps(dict(reply="Open the comparison.", proposed_actions=[nav]))
     assert ask(client, None, "show Wukong", provider="gemini")["proposed_actions"][0]["auto_apply"]
+    # Lightweight providers may omit view/auto_apply on a filtered navigate_ui request.
+    partial_nav = dict(kind="navigate_ui", label="Open Jungle meta", rationale="Inspect Jungle leaders.",
+                       role_filter="JUNGLE", sort_by="PRESENCE")
+    wire.reply = json.dumps(dict(reply="Review the Jungle meta.", proposed_actions=[partial_nav]))
+    inferred = ask(client, None, META, provider="gemini")
+    assert inferred["grounding_status"] == "VERIFIED"
+    assert inferred["proposed_actions"][0]["view"] == "meta"
+    assert inferred["proposed_actions"][0]["role_filter"] == "JUNGLE"
+    assert inferred["proposed_actions"][0]["auto_apply"] is True
 
 
 def test_only_explicit_activation_saves_reviewed_edits(local):
