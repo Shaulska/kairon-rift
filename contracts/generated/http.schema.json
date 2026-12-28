@@ -6,6 +6,17 @@
         "context_ref": {
           "$ref": "#/$defs/ContextReference"
         },
+        "edits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoachPlanEdits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "expected_plan_version": {
           "minimum": 1,
           "title": "Expected Plan Version",
@@ -2867,6 +2878,52 @@
       "title": "CoachIntent",
       "type": "object"
     },
+    "CoachPlanEdits": {
+      "additionalProperties": false,
+      "properties": {
+        "fallback_plan": {
+          "maxLength": 220,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Fallback Plan",
+          "type": "string"
+        },
+        "map_objectives": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Map Objectives",
+          "type": "array"
+        },
+        "series_intent": {
+          "maxLength": 280,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Series Intent",
+          "type": "string"
+        },
+        "win_condition": {
+          "maxLength": 220,
+          "minLength": 1,
+          "pattern": "^[^\\x00]+$",
+          "title": "Win Condition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "series_intent",
+        "win_condition",
+        "map_objectives",
+        "fallback_plan"
+      ],
+      "title": "CoachPlanEdits",
+      "type": "object"
+    },
     "CoachResponseRequest": {
       "additionalProperties": false,
       "properties": {
@@ -3189,6 +3246,30 @@
         "command"
       ],
       "title": "ControlTimedReplay",
+      "type": "object"
+    },
+    "CopilotChampionRef": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "champion_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Champion Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "champion_id",
+        "champion_name"
+      ],
+      "title": "CopilotChampionRef",
       "type": "object"
     },
     "CopilotChatRequest": {
@@ -3537,6 +3618,14 @@
           "title": "Label",
           "type": "string"
         },
+        "priority_bans": {
+          "items": {
+            "$ref": "#/$defs/CopilotChampionRef"
+          },
+          "maxItems": 5,
+          "title": "Priority Bans",
+          "type": "array"
+        },
         "rationale": {
           "maxLength": 200,
           "minLength": 1,
@@ -3583,9 +3672,9 @@
         }
       },
       "required": [
-        "role",
         "champion_id",
-        "champion_name"
+        "champion_name",
+        "role"
       ],
       "title": "CopilotForgeSlot",
       "type": "object"
@@ -3618,6 +3707,25 @@
     "CopilotNavigateAction": {
       "additionalProperties": false,
       "properties": {
+        "auto_apply": {
+          "default": false,
+          "title": "Auto Apply",
+          "type": "boolean"
+        },
+        "champion_search": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Champion Search"
+        },
         "kind": {
           "const": "navigate_ui",
           "title": "Kind",
@@ -3662,6 +3770,45 @@
           "minLength": 1,
           "title": "Rationale",
           "type": "string"
+        },
+        "role_filter": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role Filter"
+        },
+        "sort_by": {
+          "anyOf": [
+            {
+              "enum": [
+                "PRESENCE",
+                "WIN_RATE",
+                "BLIND_PICK",
+                "SYNERGY",
+                "STRUCTURAL_FIT",
+                "COACH_COMFORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sort By"
         },
         "view": {
           "enum": [

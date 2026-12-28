@@ -279,7 +279,15 @@ class DraftLockRequest(WorkspaceCommand):
     expected_draft_version: NonNegativeInt
 
 
+class CoachPlanEdits(Contract):
+    series_intent: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=280, pattern=r"^[^\x00]+$")]
+    win_condition: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=220, pattern=r"^[^\x00]+$")]
+    map_objectives: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160, pattern=r"^[^\x00]+$")]] = Field(min_length=1, max_length=5)
+    fallback_plan: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=220, pattern=r"^[^\x00]+$")]
+
+
 class ActivatePlanRequest(WorkspaceCommand):
+    edits: CoachPlanEdits | None = None
     record_only: bool = False
     expected_plan_version: PositiveInt
     selected_revision: PositiveInt

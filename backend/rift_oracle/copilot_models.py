@@ -77,6 +77,7 @@ CopilotViewTarget = Literal[
     "meta", "matchups", "scouting", "signals", "clash", "forge", "playbook",
     "draft", "strategy", "replay", "review", "research",
 ]
+CopilotSortBy = Literal["PRESENCE", "WIN_RATE", "BLIND_PICK", "SYNERGY", "STRUCTURAL_FIT", "COACH_COMFORT"]
 CopilotRole = Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 Bullet = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
@@ -85,10 +86,13 @@ Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 Rationale = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
-class CopilotForgeSlot(Contract):
-    role: CopilotRole
+class CopilotChampionRef(Contract):
     champion_id: Identifier
     champion_name: Name
+
+
+class CopilotForgeSlot(CopilotChampionRef):
+    role: CopilotRole
 
 
 class CopilotProposedRoleTask(Contract):
@@ -118,6 +122,10 @@ class CopilotNavigateAction(Contract):
     rationale: Rationale
     patch_filter: Name | None = None
     opponent_filter: Label | None = None
+    role_filter: CopilotRole | None = None
+    sort_by: CopilotSortBy | None = None
+    champion_search: Name | None = None
+    auto_apply: bool = False
 
 
 class CopilotForgeLineupAction(Contract):
@@ -126,6 +134,7 @@ class CopilotForgeLineupAction(Contract):
     rationale: Rationale
     ally_slots: list[CopilotForgeSlot] = Field(max_length=5)
     enemy_slots: list[CopilotForgeSlot] = Field(max_length=5)
+    priority_bans: list[CopilotChampionRef] = Field(default_factory=list, max_length=5)
 
 
 class CopilotDraftStepAction(Contract):

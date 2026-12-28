@@ -175,6 +175,8 @@ lifecycle: PROPOSED → ACTIVE → SUPERSEDED → ARCHIVED. A rejected PROPOSED 
 
 Creating a revision does not activate it. Activation requires expected_plan_version, originating_context_hash, selected_revision and an explicit human actor. The server rechecks legal prerequisites and current policy. A material state change between proposal and activation returns a conflict or requires a new proposal.
 
+For a locked draft at the PLAN stage, a coach may supply optional `edits` with `POST /v1/plans/{plan_id}/activate`. The selected and expected versions identify the proposal under review. After the same context, policy and readiness checks, the transaction archives that proposal and activates a HUMAN child version. It stores `series_intent`, the `win_condition` as the first objective followed by one to five `map_objectives`, and `fallback_plan` as the scenario option. The source references remain attached. The coach must verify the revised objectives manually because the original timing predicates no longer apply. Record-only and review commands reject edits. Omitting edits preserves direct activation of the selected revision.
+
 Observed window states may update automatically without changing plan intent. See [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md).
 
 ## 8. TimingWindow and Recommendation

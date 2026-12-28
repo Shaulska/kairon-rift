@@ -202,7 +202,7 @@ class KbService:
             return KbStatusResponse(**meta, configured=True, available_patches=patches,
                                     structural_champions_count=n, active_reset_patch=reset)
 
-    def champions(self, query: KbQuery, reset):
+    def champions(self, query: KbQuery, reset, *, by_presence: bool = False):
         limits = bounds(query, reset)
         with self.read() as (db, digest):
             meta, where, params = window(db, query, reset, limits, digest)
@@ -211,11 +211,13 @@ class KbService:
                 where += " AND (role=? OR role IS NULL)"
                 params.append(query.role)
             total = meta["total_matches"]
+            # Rank before LIMIT. Bans are shared across roles, picks use the selected role.
+            first = "sum(games) + sum(bans) DESC, " if by_presence else ""
             rows = {r["champion_id"]: r for r in db.execute(f"""
                 SELECT champion_id, {TOTALS}, sum(bans) bans, sum(blind_picks) blind, sum(response_picks) responses
                 FROM kb_champion_summary WHERE {where} GROUP BY champion_id
                 HAVING sum(games)>0 OR ?='ALL'
-                ORDER BY sum(games) DESC, sum(bans) DESC, champion_id LIMIT ?
+                ORDER BY {first}sum(games) DESC, sum(bans) DESC, champion_id LIMIT ?
             """, [*params,query.role,query.limit])}
             champions = []
             for cid in rows if total else list(structural)[:query.limit]:
@@ -228,7 +230,7 @@ class KbService:
                     structural_profile=structural.get(cid)))
             return KbChampionsResponse(**meta, champions=champions)
 
-    def relations(self, cid: str, query: KbQuery, reset):
+    def relations(self, cid: str, query: KbQuery, reset, *, lane_only: bool = False):
         limits = bounds(query, reset)
         with self.read() as (db, digest):
             meta, where, params = window(db, query, reset, limits, digest)
@@ -237,8 +239,11 @@ class KbService:
                 params.append(query.role)
 
             def pairs(kind, other):
+                if lane_only and kind != "matchup":
+                    return []
+                lane = " AND role_a = role_enemy" if lane_only else ""
                 rows = db.execute(f"""SELECT champ_{other} cid, role_{other} role, {TOTALS}
-                    FROM kb_pairwise_{kind} WHERE champ_a=? AND {where}
+                    FROM kb_pairwise_{kind} WHERE champ_a=? AND {where}{lane}
                     GROUP BY champ_{other},role_{other} ORDER BY sum(games) DESC,cid,role LIMIT ?""",
                     [cid,*params,query.limit])
                 return [dict(**record(r["cid"], r), role=r["role"]) for r in rows]

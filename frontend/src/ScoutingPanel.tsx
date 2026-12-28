@@ -4,7 +4,7 @@ import { ScoutingCatalog, ScoutingPortrait } from "./ScoutingPortrait";
 import { WinRate } from "./WinRate";
 import { mapCount, scoutingSamples, winRecord } from "./sampleSize";
 import { RoleMark } from "./RoleMark";
-import { useWorkspaceShell } from "./WorkspaceShellContext";
+import { useCopilotDirective, useWorkspaceShell } from "./WorkspaceShellContext";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type {
   AttachedScoutingFinding,
@@ -406,6 +406,17 @@ export function ScoutingPanel({
       });
     return () => controller.abort();
   }, [effectiveAsOf, opponentTeamId, reloadNonce, onAuthError]);
+
+  useCopilotDirective("scouting", directive => {
+    const target = (directive.opponent ?? opponentTeam?.name)?.toLowerCase();
+    const match = teamsData?.teams.find(t => [t.team_id, t.name].some(id => id.toLowerCase() === target));
+    setTeamId(match?.team_id ?? "");
+    setAsOfDate(defaultAsOf.slice(0, 10));
+    setActiveTab("overview");
+    setFromPatch("");
+    setPatch(directive.patch ?? "");
+    setTeamsError(match || !directive.opponent ? null : "No matching team at the series cutoff.");
+  }, !!teamsData);
 
   const selectedTeam = teamsData?.teams.find((t) => t.team_id === teamId) ?? null;
 

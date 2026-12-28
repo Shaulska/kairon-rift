@@ -7,8 +7,10 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
+import type { CopilotChampionRef, CopilotNavigateAction } from "../../contracts/generated/http";
 import type { KaironIconName } from "./components/icons";
 import { readStorage, writeStorage } from "./storage";
 import type { WorkspaceSnapshot } from "./types";
@@ -32,6 +34,18 @@ export type PeekTab = "pool" | "evidence" | "scouting";
 
 export type ForgeRole = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "SUPPORT";
 
+export type CopilotSortBy = NonNullable<CopilotNavigateAction["sort_by"]>;
+
+export interface CopilotViewDirective {
+  nonce: number;
+  view: View;
+  role?: ForgeRole;
+  sortBy?: CopilotSortBy;
+  championSearch?: string;
+  opponent?: string;
+  patch?: string;
+}
+
 export interface ForgeHandoffSlot {
   role: ForgeRole;
   champion_id: string;
@@ -40,7 +54,8 @@ export interface ForgeHandoffSlot {
 export interface ForgeHandoffPayload {
   nonce: number;
   sourceLabel: string;
-  source?: "clash" | "playbook";
+  source?: "clash" | "playbook" | "copilot";
+  priorityBans?: CopilotChampionRef[];
   league?: string;
   fromPatch?: string;
   toPatch?: string;
@@ -256,6 +271,9 @@ export interface WorkspaceShellContextValue {
   rosterPopoverOpen: boolean;
   patchFilter: string;
   opponentFilter: string;
+  copilotDirective: CopilotViewDirective | null;
+  applyCopilotDirective: (directive: Omit<CopilotViewDirective, "nonce">) => void;
+  clearCopilotDirective: () => void;
   forgeHandoff: ForgeHandoffPayload | null;
   navigateView: (next: View, options?: { syncSeriesUrl?: boolean }) => void;
   navigateContour: (next: Contour, hasWorkspace: boolean) => void;
@@ -290,6 +308,9 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
   const [rosterPopoverOpen, setRosterPopoverOpen] = useState(false);
   const [patchFilter, setPatchFilterState] = useState(initial.patch);
   const [opponentFilter, setOpponentFilterState] = useState(initial.opponent);
+  const [copilotDirective, setDirective] = useState<CopilotViewDirective | null>(null);
+  const nonce = useRef(0);
+  const clearCopilotDirective = useCallback(() => setDirective(null), []);
   const [forgeHandoff, setForgeHandoff] = useState<ForgeHandoffPayload | null>(null);
 
   const contour = contourForView(view);
@@ -351,12 +372,24 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
     (next: View, options?: { syncSeriesUrl?: boolean }) => {
       const nextContour = contourForView(next);
       const keepSeriesParam = Boolean(options?.syncSeriesUrl && nextContour === "series");
+      setDirective(null);
       setViewState(next);
       setExplicitSeriesUrl(keepSeriesParam);
       syncShellParams(next, density, patchFilter, opponentFilter, keepSeriesParam);
     },
     [density, opponentFilter, patchFilter, syncShellParams],
   );
+
+  const applyCopilotDirective = useCallback((directive: Omit<CopilotViewDirective, "nonce">) => {
+    const { view: next, patch = patchFilter, opponent = opponentFilter } = directive;
+    const series = contourForView(next) === "series";
+    setViewState(next);
+    setExplicitSeriesUrl(series);
+    setPatchFilterState(patch);
+    setOpponentFilterState(opponent);
+    syncShellParams(next, density, patch, opponent, series);
+    setDirective({ ...directive, nonce: ++nonce.current });
+  }, [density, opponentFilter, patchFilter, syncShellParams]);
 
   const navigateContour = useCallback(
     (next: Contour, _hasWorkspace: boolean) => {
@@ -443,6 +476,7 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
 
   const resetNavigationForSessionChange = useCallback(
     (clearWorkspace = false) => {
+      setDirective(null);
       setViewState("draft");
       setExplicitSeriesUrl(false);
       setPeekTab(null);
@@ -475,6 +509,9 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       rosterPopoverOpen,
       patchFilter,
       opponentFilter,
+      copilotDirective,
+      applyCopilotDirective,
+      clearCopilotDirective,
       forgeHandoff,
       navigateView,
       navigateContour,
@@ -504,6 +541,9 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       rosterPopoverOpen,
       patchFilter,
       opponentFilter,
+      copilotDirective,
+      applyCopilotDirective,
+      clearCopilotDirective,
       forgeHandoff,
       navigateView,
       navigateContour,
@@ -535,4 +575,16 @@ export function useWorkspaceShell(): WorkspaceShellContextValue {
     throw new Error("useWorkspaceShell must be used inside WorkspaceShellProvider.");
   }
   return ctx;
+}
+
+// Consume once, even when Forge stays mounted or a lazy panel waits for its index.
+export function useCopilotDirective(view: View, apply: (directive: CopilotViewDirective) => void, ready = true) {
+  const { copilotDirective, clearCopilotDirective } = useWorkspaceShell();
+  const last = useRef(0);
+  useEffect(() => {
+    if (!ready || copilotDirective?.view !== view || last.current >= copilotDirective.nonce) return;
+    last.current = copilotDirective.nonce;
+    apply(copilotDirective);
+    clearCopilotDirective();
+  }, [apply, clearCopilotDirective, copilotDirective, ready, view]);
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { mapCount } from "./sampleSize";
 import { lazy, Suspense, useState } from "react";
-import type { AuthStatusResponse, RoleTask } from "../../contracts/generated/http";
+import type { AuthStatusResponse, CoachPlanEdits, RoleTask } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
 import { DraftWorkspace } from "./DraftWorkspace";
 import { SeriesRosterPanel } from "./SeriesRosterPanel";
@@ -64,7 +64,7 @@ const LAZY_FALLBACK = (
 );
 
 export function WorkspaceViews({
-  intentLoad, intentDraft, setIntentDraft,
+  intentLoad, intentDraft, setIntentDraft, mapEdits, setMapEdits,
   state,
   view,
   onProposal,
@@ -87,6 +87,8 @@ export function WorkspaceViews({
   choose,
 }: {
   intentLoad: number;
+  mapEdits: CoachPlanEdits | null;
+  setMapEdits: (edits: CoachPlanEdits | null) => void;
   intentDraft: Record<string,string>;
   setIntentDraft: (fields: Record<string,string>) => void;
   state: WorkspaceSnapshot;
@@ -230,6 +232,8 @@ export function WorkspaceViews({
     (state.stage === "REPLAY" || state.stage === "PLAN");
 
   const editingDraft = state.stage === "DRAFT" && !state.draft.actions.length;
+  const showStrategy = (!editingDraft && mapEdits !== null) ||
+    ((state.plan !== null || state.draft.actions.length > 0) && !(state.assessment && state.stage === "DRAFT"));
   const assessmentPanel = (
     <PlanAssessment
       intentDraft={intentDraft} setIntentDraft={setIntentDraft}
@@ -426,9 +430,11 @@ export function WorkspaceViews({
               target?.scrollIntoView({block:"start"});
             }}>Jump to role tasks · {state.plan?.role_tasks?.length ?? 0} saved ↓</button>
             {editingDraft && assessmentPanel}
-            {(state.plan || state.draft.actions.length > 0) &&
-              !(state.assessment && state.stage === "DRAFT") && (
+            {showStrategy && (
                 <StrategyPanel
+                  edits={mapEdits}
+                  loadId={intentLoad}
+                  onEdit={setMapEdits}
                   state={state}
                   disabled={disabled}
                   canActivate={canActivatePlan}
@@ -444,6 +450,7 @@ export function WorkspaceViews({
                         `/v1/plans/${encodeURIComponent(state.plan.plan_id)}/activate`,
                         {
                           record_only: recordOnly,
+                          ...(!recordOnly && mapEdits ? { edits: mapEdits } : {}),
                           expected_plan_version: state.plan.plan_version,
                           selected_revision: state.plan.plan_version,
                           originating_context_hash:

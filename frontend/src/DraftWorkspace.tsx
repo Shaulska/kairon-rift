@@ -11,7 +11,7 @@ import { DraftRangePanel } from "./DraftRangePanel";
 import { PatchReference } from "./PatchReference";
 import { Icon } from "./Icons";
 import { api, ApiError } from "./api";
-import { useWorkspaceShell } from "./WorkspaceShellContext";
+import { useCopilotDirective, useWorkspaceShell } from "./WorkspaceShellContext";
 import { LineupAction, NextReserves, PoolBreakdown, starters } from "./NextReserves";
 import { RoleReserves } from "./CoachEvidence";
 import "./draft.css";
@@ -426,6 +426,14 @@ export function DraftWorkspace({
     setPageIndex(0);
     setPreview(null);
   }, [draft.draft_version]);
+  useCopilotDirective("draft", directive => {
+    setMode("pool");
+    setPoolFilter(directive.role ?? "All roles");
+    setByRate(directive.sortBy === "WIN_RATE");
+    setQuery(directive.championSearch ?? "");
+    setAvailability("All");
+    setPageIndex(0);
+  });
   const [simulation, setSimulation] = useState<{version: number; draft: PracticePreview} | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState("");

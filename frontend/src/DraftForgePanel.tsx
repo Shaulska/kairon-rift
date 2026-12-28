@@ -22,12 +22,12 @@ import type {
   WorkspaceSnapshot,
 } from "../../contracts/generated/http";
 import { api as coreApi, ApiError, draftForgeApi, kbApi, playbookApi } from "./api";
-import { ChampionPortrait } from "./Champion";
+import { ChampionChip, ChampionPortrait } from "./Champion";
 import { RoleMark, lanes, roleOrder as roles } from "./RoleMark";
 import { HandoffFields, handoffFields, handoffHint } from "./PlaybookHandoff";
 import { ForgeSignals } from "./SoloqScrimsPanel";
 import { readStorage, writeStorage } from "./storage";
-import { useWorkspaceShell } from "./WorkspaceShellContext";
+import { useCopilotDirective, useWorkspaceShell } from "./WorkspaceShellContext";
 import { Button, words } from "./WorkspaceUi";
 import "./draft-forge.css";
 
@@ -460,6 +460,7 @@ export function DraftForgePanel(props: Props) {
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("opponent");
   const pinsKey = guest ? PINS_STORAGE_KEY + ".guest" : PINS_STORAGE_KEY;
   const [pins, setPins] = useState<string[]>(() => readInitialPins(pinsKey));
+  const [priorityBans, setPriorityBans] = useState<NonNullable<typeof forgeHandoff>["priorityBans"]>();
   const [handoffBanner, setHandoffBanner] = useState<string>("");
 
   const [mode, setMode] = useState<NonNullable<OpponentFrame["mode"]>>(state && !state.synthetic ? "WORKSPACE_SCOUTING" : "NONE");
@@ -595,6 +596,16 @@ export function DraftForgePanel(props: Props) {
     } else setError(reason instanceof Error ? reason.message : "Could not verify this change.");
   }
 
+  useCopilotDirective("forge", directive => {
+    if (directive.role) {
+      if (open.includes(directive.role)) selectRole(directive.role);
+      else setRailRole(directive.role);
+    }
+    if (directive.sortBy) setSort(directive.sortBy);
+    if (directive.patch) setPatch({ from: directive.patch, to: directive.patch });
+    setSearch(directive.championSearch ?? "");
+  });
+
   // Accept each preparation handoff once. Preserve map restrictions on both sides.
   useEffect(() => {
     if (!forgeHandoff || forgeHandoff === lastHandoff.current) return;
@@ -632,7 +643,8 @@ export function DraftForgePanel(props: Props) {
     }
     const nextOpen = incomingAllies.find(s => !valid(s) && !merged.some(m => m.role === s.role))?.role ?? roles.find((r) => !merged.some((s) => s.role === r));
     selectRole(nextOpen ?? "TOP");
-    const prefix = forgeHandoff.source === "playbook" ? "" :
+    setPriorityBans(forgeHandoff.priorityBans);
+    const prefix = forgeHandoff.source === "playbook" || forgeHandoff.source === "copilot" ? "" :
       forgeHandoff.source === "clash" ? "Clash · " : "Matchups reference · ";
     setHandoffBanner(prefix + forgeHandoff.sourceLabel);
     setDrawerTab("opponent");
@@ -989,6 +1001,11 @@ export function DraftForgePanel(props: Props) {
       {handoffBanner && !blocked.length && (
         <div className="forge-handoff-banner" role="status" data-testid="forge-handoff-banner">
           <strong>{handoffBanner}</strong>
+          {!!priorityBans?.length && <div className="kb-line">
+            <strong>Priority bans</strong>
+            {priorityBans.map(ban => <ChampionChip key={ban.champion_id} name={ban.champion_name} size="sm"
+              imagePath={catalog.find(c => c.id === ban.champion_id)?.image_url} />)}
+          </div>}
           <Button variant="ghost" onClick={() => setHandoffBanner("")}>
             Dismiss
           </Button>

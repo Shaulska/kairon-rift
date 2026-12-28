@@ -32,6 +32,7 @@ const workflows = [
   ["Build 5-min Tactical Brief", "tactical_brief", "plan-edit"],
   ["Draft Options & Next Step", "draft_plan", "draft-pick"],
   ["Generate Role Tasks", "role_tasks", "coach-decision"],
+  ["Top Pro Meta & Scouting", "auto", "contour-intel"],
 ] as const;
 type Turn = { id: number; question: string; answer: CopilotChatResponse };
 const labels: Record<Provider, string> = {
@@ -221,6 +222,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const [options, setOptions] = useState(() => loadSettings(owner));
   const [settings, showSettings] = useState(false);
   const sequence = useRef(0);
+  const lastShown = useRef(0);
   const [thread, setThread] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState("");
@@ -343,7 +345,10 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     const turns = log.querySelectorAll(".kc-turn");
     const last = turns[turns.length - 1];
     if (busy) log.scrollTop = log.scrollHeight;
-    else if (last) log.scrollTop += last.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+    else if (last) {
+      const focus = last.querySelector('[data-kind="navigate_ui"] [role="status"]') ? last.querySelector("article")! : last;
+      log.scrollTop += focus.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+    }
   }, [thread, busy, settings]);
 
   async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto") {
@@ -374,6 +379,11 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
       requireCurrentContext(context_id ?? "", answer.context_id ?? "");
       if (status) setStatus({ ...status, demo_remaining_today: answer.demo_remaining_today });
       const id = ++sequence.current;
+      const show = answer.proposed_actions?.find(action => action.kind === "navigate_ui" && action.auto_apply);
+      if (show?.kind === "navigate_ui" && id > lastShown.current) {
+        lastShown.current = id;
+        host.navigateView(show.view, show);
+      }
       setThread(old => [...old, { id, question, answer }].slice(-6));
       setDraft("");
       setCopied(-1);

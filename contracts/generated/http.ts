@@ -698,6 +698,19 @@ export type ContextHash2 = string;
 export type ExportId = string;
 export type Format = 'md' | 'html' | 'chat';
 export type MapNo3 = number;
+export type FallbackPlan = string;
+/**
+ * @minItems 1
+ * @maxItems 5
+ */
+export type MapObjectives =
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string];
+export type SeriesIntent = string;
+export type WinCondition1 = string;
 export type ExpectedPlanVersion = number;
 export type ExpectedStateVersion14 = number;
 export type IdempotencyKey15 = string;
@@ -728,14 +741,14 @@ export type ChangeReason = string;
 export type Constraints = string[];
 export type EvidenceIds = string[];
 export type Lifecycle = 'PROPOSED' | 'ACTIVE' | 'SUPERSEDED' | 'ARCHIVED';
-export type MapObjectives = string[];
+export type MapObjectives1 = string[];
 export type ParentVersion = number | null;
 export type PlanId = string;
 export type PlanVersion1 = number;
 export type RoleTasks = RoleTask[];
 export type ScenarioOptions = string[];
 export type SchemaVersion18 = '1.0';
-export type SeriesIntent = string;
+export type SeriesIntent1 = string;
 export type TimingWindowIds = string[];
 export type WorkspaceId17 = string;
 export type AssessmentStale = boolean;
@@ -790,7 +803,7 @@ export type Note = string;
 export type Role4 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type BlueprintId = string;
 export type EraId = string | null;
-export type FallbackPlan = string;
+export type FallbackPlan1 = string;
 export type FromPatch1 = string | null;
 export type LeagueCohort = 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1';
 export type LineupConfirmedAt2 = string | null;
@@ -843,7 +856,7 @@ export type PassportBasis1 = 'DDRAGON_DETERMINISTIC_STRUCTURAL';
 export type StructuralCoverageCount = number;
 export type Title = string;
 export type Version = number;
-export type WinCondition1 = string;
+export type WinCondition2 = string;
 export type PoolBasis = 'OFFICIAL_VERIFIED' | 'PATCH_POOL_MINUS_FEARLESS';
 export type PoolBasisCaveats = string[];
 export type RulesetId1 = string;
@@ -1017,14 +1030,14 @@ export type ChangeReason1 = string;
 export type Constraints1 = string[];
 export type EvidenceIds5 = string[];
 export type Lifecycle1 = 'PROPOSED' | 'ACTIVE' | 'SUPERSEDED' | 'ARCHIVED';
-export type MapObjectives1 = string[];
+export type MapObjectives2 = string[];
 export type ParentVersion1 = number | null;
 export type PlanId3 = string;
 export type PlanVersion3 = number;
 export type RoleTasks1 = RoleTask[];
 export type ScenarioOptions1 = string[];
 export type SchemaVersion21 = '1.0';
-export type SeriesIntent1 = string;
+export type SeriesIntent2 = string;
 export type TimingWindowIds1 = string[];
 export type Title1 = string;
 export type WorkspaceId20 = string;
@@ -1804,7 +1817,7 @@ export type AuthorUserId = string;
 export type BlueprintId1 = string;
 export type CreatedAtUtc = string;
 export type EraId1 = string | null;
-export type FallbackPlan1 = string;
+export type FallbackPlan2 = string;
 export type FromPatch2 = string | null;
 export type LeagueCohort1 = 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1';
 export type LinkedWorkspaceId = string | null;
@@ -1818,7 +1831,7 @@ export type Status21 = 'DRAFT' | 'PROPOSED' | 'APPROVED' | 'ARCHIVED';
 export type Title3 = string;
 export type UpdatedAtUtc = string;
 export type Version3 = number;
-export type WinCondition2 = string;
+export type WinCondition3 = string;
 export type Blueprints = PlaybookBlueprintView[];
 /**
  * @maxItems 5
@@ -1832,13 +1845,13 @@ export type AllySlots2 =
   | [BlueprintSlot, BlueprintSlot, BlueprintSlot, BlueprintSlot, BlueprintSlot];
 export type Approve = boolean;
 export type EraId2 = string | null;
-export type FallbackPlan2 = string;
+export type FallbackPlan3 = string;
 export type FromPatch3 = string | null;
 export type LeagueCohort2 = 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1';
 export type PatchId8 = string;
 export type Scope4 = 'PERSONAL' | 'TEAM';
 export type Title4 = string;
-export type WinCondition3 = string;
+export type WinCondition4 = string;
 export type AllySlots3 =
   | []
   | [BlueprintSlot]
@@ -1849,12 +1862,12 @@ export type AllySlots3 =
   | null;
 export type EraId3 = string | null;
 export type ExpectedVersion1 = number;
-export type FallbackPlan3 = string | null;
+export type FallbackPlan4 = string | null;
 export type FromPatch4 = string | null;
 export type LeagueCohort3 = ('LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1') | null;
 export type PatchId9 = string | null;
 export type Title5 = string | null;
-export type WinCondition4 = string | null;
+export type WinCondition5 = string | null;
 export type ExpectedVersion2 = number;
 export type ExpectedVersion3 = number | null;
 export type Approve1 = boolean;
@@ -2938,11 +2951,16 @@ export type ProposedActions =
         | CopilotRoleTasksAction
       )
     ];
+export type AutoApply = boolean;
+export type ChampionSearch = string | null;
 export type Kind12 = 'navigate_ui';
 export type Label12 = string;
 export type OpponentFilter = string | null;
 export type PatchFilter1 = string | null;
 export type Rationale1 = string;
+export type RoleFilter = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+export type SortBy1 =
+  ('PRESENCE' | 'WIN_RATE' | 'BLIND_PICK' | 'SYNERGY' | 'STRUCTURAL_FIT' | 'COACH_COMFORT') | null;
 export type View =
   | 'meta'
   | 'matchups'
@@ -2981,30 +2999,48 @@ export type EnemySlots =
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
 export type Kind13 = 'propose_forge_lineup';
 export type Label13 = string;
-export type Rationale2 = string;
-export type ActionType = 'BAN' | 'PICK';
+/**
+ * @maxItems 5
+ */
+export type PriorityBans =
+  | []
+  | [CopilotChampionRef]
+  | [CopilotChampionRef, CopilotChampionRef]
+  | [CopilotChampionRef, CopilotChampionRef, CopilotChampionRef]
+  | [CopilotChampionRef, CopilotChampionRef, CopilotChampionRef, CopilotChampionRef]
+  | [
+      CopilotChampionRef,
+      CopilotChampionRef,
+      CopilotChampionRef,
+      CopilotChampionRef,
+      CopilotChampionRef
+    ];
 export type ChampionId34 = string;
 export type ChampionName5 = string;
+export type Rationale2 = string;
+export type ActionType = 'BAN' | 'PICK';
+export type ChampionId35 = string;
+export type ChampionName6 = string;
 export type Kind14 = 'propose_draft_step';
 export type Rationale3 = string;
 export type TeamId15 = string;
 export type TeamName5 = string;
-export type FallbackPlan4 = string;
+export type FallbackPlan5 = string;
 export type Kind15 = 'propose_plan_draft';
 export type Label14 = string;
 /**
  * @minItems 1
  * @maxItems 5
  */
-export type MapObjectives2 =
+export type MapObjectives3 =
   | [string]
   | [string, string]
   | [string, string, string]
   | [string, string, string, string]
   | [string, string, string, string, string];
 export type Rationale4 = string;
-export type SeriesIntent2 = string;
-export type WinCondition5 = string;
+export type SeriesIntent3 = string;
+export type WinCondition6 = string;
 export type Kind16 = 'propose_role_tasks';
 export type Label15 = string;
 export type Rationale5 = string;
@@ -3414,6 +3450,7 @@ export interface DualBriefExportResponse {
 }
 export interface ActivatePlanRequest {
   context_ref: ContextReference;
+  edits?: CoachPlanEdits | null;
   expected_plan_version: ExpectedPlanVersion;
   expected_state_version: ExpectedStateVersion14;
   idempotency_key: IdempotencyKey15;
@@ -3422,6 +3459,12 @@ export interface ActivatePlanRequest {
   schema_version: SchemaVersion15;
   selected_revision: SelectedRevision;
   workspace_id: WorkspaceId14;
+}
+export interface CoachPlanEdits {
+  fallback_plan: FallbackPlan;
+  map_objectives: MapObjectives;
+  series_intent: SeriesIntent;
+  win_condition: WinCondition1;
 }
 export interface ReplayCommandRequest {
   command: Command;
@@ -3482,7 +3525,7 @@ export interface PlanRevision {
   constraints: Constraints;
   evidence_ids: EvidenceIds;
   lifecycle: Lifecycle;
-  map_objectives: MapObjectives;
+  map_objectives: MapObjectives1;
   originating_context_ref: ContextReference;
   parent_version: ParentVersion;
   plan_id: PlanId;
@@ -3490,7 +3533,7 @@ export interface PlanRevision {
   role_tasks?: RoleTasks;
   scenario_options: ScenarioOptions;
   schema_version: SchemaVersion18;
-  series_intent: SeriesIntent;
+  series_intent: SeriesIntent1;
   timing_window_ids: TimingWindowIds;
   workspace_id: WorkspaceId17;
 }
@@ -3565,7 +3608,7 @@ export interface PlaybookReview {
   ally_slots?: AllySlots;
   blueprint_id: BlueprintId;
   era_id?: EraId;
-  fallback_plan: FallbackPlan;
+  fallback_plan: FallbackPlan1;
   from_patch?: FromPatch1;
   league_cohort?: LeagueCohort;
   lineup_confirmed_at: LineupConfirmedAt2;
@@ -3582,7 +3625,7 @@ export interface PlaybookReview {
   structural_passport?: StructuralPassport | null;
   title: Title;
   version: Version;
-  win_condition: WinCondition1;
+  win_condition: WinCondition2;
 }
 export interface BlueprintSlot {
   champion_id: ChampionId6;
@@ -3830,7 +3873,7 @@ export interface PlanView {
   constraints: Constraints1;
   evidence_ids: EvidenceIds5;
   lifecycle: Lifecycle1;
-  map_objectives: MapObjectives1;
+  map_objectives: MapObjectives2;
   originating_context_ref: ContextReference;
   parent_version: ParentVersion1;
   plan_id: PlanId3;
@@ -3838,7 +3881,7 @@ export interface PlanView {
   role_tasks?: RoleTasks1;
   scenario_options: ScenarioOptions1;
   schema_version: SchemaVersion21;
-  series_intent: SeriesIntent1;
+  series_intent: SeriesIntent2;
   timing_window_ids: TimingWindowIds1;
   title: Title1;
   workspace_id: WorkspaceId20;
@@ -4889,7 +4932,7 @@ export interface PlaybookBlueprintView {
   blueprint_id: BlueprintId1;
   created_at_utc: CreatedAtUtc;
   era_id?: EraId1;
-  fallback_plan: FallbackPlan1;
+  fallback_plan: FallbackPlan2;
   from_patch?: FromPatch2;
   league_cohort?: LeagueCohort1;
   linked_workspace_id: LinkedWorkspaceId;
@@ -4905,13 +4948,13 @@ export interface PlaybookBlueprintView {
   title: Title3;
   updated_at_utc: UpdatedAtUtc;
   version: Version3;
-  win_condition: WinCondition2;
+  win_condition: WinCondition3;
 }
 export interface CreateBlueprintRequest {
   ally_slots?: AllySlots2;
   approve?: Approve;
   era_id?: EraId2;
-  fallback_plan: FallbackPlan2;
+  fallback_plan: FallbackPlan3;
   from_patch?: FromPatch3;
   league_cohort?: LeagueCohort2;
   opponent_frame?: OpponentFrame | null;
@@ -4919,20 +4962,20 @@ export interface CreateBlueprintRequest {
   scope?: Scope4;
   structural_passport?: StructuralPassport | null;
   title: Title4;
-  win_condition: WinCondition3;
+  win_condition: WinCondition4;
 }
 export interface UpdateBlueprintRequest {
   ally_slots?: AllySlots3;
   era_id?: EraId3;
   expected_version: ExpectedVersion1;
-  fallback_plan?: FallbackPlan3;
+  fallback_plan?: FallbackPlan4;
   from_patch?: FromPatch4;
   league_cohort?: LeagueCohort3;
   opponent_frame?: OpponentFrame | null;
   patch_id?: PatchId9;
   structural_passport?: StructuralPassport | null;
   title?: Title5;
-  win_condition?: WinCondition4;
+  win_condition?: WinCondition5;
 }
 export interface BlueprintVersion {
   expected_version: ExpectedVersion2;
@@ -5940,11 +5983,15 @@ export interface CopilotChatResponse {
   tactical_brief?: TacticalBriefDraft | null;
 }
 export interface CopilotNavigateAction {
+  auto_apply?: AutoApply;
+  champion_search?: ChampionSearch;
   kind: Kind12;
   label: Label12;
   opponent_filter?: OpponentFilter;
   patch_filter?: PatchFilter1;
   rationale: Rationale1;
+  role_filter?: RoleFilter;
+  sort_by?: SortBy1;
   view: View;
 }
 export interface CopilotForgeLineupAction {
@@ -5952,6 +5999,7 @@ export interface CopilotForgeLineupAction {
   enemy_slots: EnemySlots;
   kind: Kind13;
   label: Label13;
+  priority_bans?: PriorityBans;
   rationale: Rationale2;
 }
 export interface CopilotForgeSlot {
@@ -5959,23 +6007,27 @@ export interface CopilotForgeSlot {
   champion_name: ChampionName4;
   role: Role26;
 }
-export interface CopilotDraftStepAction {
-  action_type: ActionType;
+export interface CopilotChampionRef {
   champion_id: ChampionId34;
   champion_name: ChampionName5;
+}
+export interface CopilotDraftStepAction {
+  action_type: ActionType;
+  champion_id: ChampionId35;
+  champion_name: ChampionName6;
   kind: Kind14;
   rationale: Rationale3;
   team_id: TeamId15;
   team_name: TeamName5;
 }
 export interface CopilotPlanDraftAction {
-  fallback_plan: FallbackPlan4;
+  fallback_plan: FallbackPlan5;
   kind: Kind15;
   label: Label14;
-  map_objectives: MapObjectives2;
+  map_objectives: MapObjectives3;
   rationale: Rationale4;
-  series_intent: SeriesIntent2;
-  win_condition: WinCondition5;
+  series_intent: SeriesIntent3;
+  win_condition: WinCondition6;
 }
 export interface CopilotRoleTasksAction {
   kind: Kind16;

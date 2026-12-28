@@ -543,7 +543,7 @@ def create_app(
 
     # Explicitly omit the optional environment rephraser from the offline path.
     offline = StrategicAgentService(scouting=scouting, draft_range=draft_range, plan_monitor=plan_monitor)
-    copilot = CopilotService(store, offline, public_kb, current_reset_patch)
+    copilot = CopilotService(store, offline, public_kb, current_reset_patch, scouting=scouting)
     app.state.copilot = copilot
 
     def copilot_actor(request: Request):

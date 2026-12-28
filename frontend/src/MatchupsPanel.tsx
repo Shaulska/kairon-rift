@@ -13,7 +13,7 @@ import { ChampionPortrait } from "./Champion";
 import { gameCount, stageCount } from "./sampleSize";
 import { WinRate, WinRateNote } from "./WinRate";
 import { RoleMark, lanes, roleOrder } from "./RoleMark";
-import { type ForgeHandoffSlot, type ForgeRole, useWorkspaceShell } from "./WorkspaceShellContext";
+import { type ForgeHandoffSlot, type ForgeRole, useCopilotDirective, useWorkspaceShell } from "./WorkspaceShellContext";
 import { Button, words } from "./WorkspaceUi";
 import "./matchups.css";
 
@@ -138,6 +138,20 @@ export function MatchupsPanel({
     catalog.find(c => [c.id, c.name].some(n => keyFor(n) === keyFor(value)));
   const unrecognized = catalog.length ? selections.filter(value => !findChampion(value)) : [];
   const inspected = new Set(selections.map(findChampion));
+
+  useCopilotDirective("matchups", directive => {
+    const champion = directive.championSearch ?? "";
+    const patch = directive.patch ?? "";
+    setMode("1v1");
+    setLeague("ALL_TIER1");
+    setLane(directive.role ?? (mode === "1v1" ? lane : "TOP"));
+    setChampionInput(champion);
+    setOpponentInput("");
+    setFromInput(patch);
+    setToInput(patch);
+    setApplied({ champion, opponent: "", fromPatch: patch, toPatch: patch });
+    setExpandedKey(null);
+  });
 
   function submitFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -948,6 +948,9 @@ def activate_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR
     origin = plan["originating_context_ref"]["context_hash"]
     if body["originating_context_hash"] != origin or origin != context_reference(current_context(state))["context_hash"]:
         raise DomainError("STALE_CONTEXT", "The plan was proposed under another context.", 409)
+    edits = body.get("edits")
+    if edits and (not is_plan_activation or body.get("record_only")):
+        raise DomainError("ILLEGAL_ACTION", "Plan edits require coach activation of a locked draft.")
     if is_plan_activation:
         fit = readiness(state)
         if body.get("record_only"):
@@ -960,6 +963,20 @@ def activate_plan(state: dict, target: str, body: dict, *, actor_id: str = ACTOR
             raise DomainError("ILLEGAL_ACTION", fit["reason"], recovery_hint=fit["fallback"])
     elif body.get("record_only"):
         raise DomainError("ILLEGAL_ACTION", "Only a locked draft can be recorded without approval.")
+    if edits:
+        # Keep the originally displayed proposal and its evidence immutable.
+        _append_plan_history(state, {**plan, "lifecycle": "ARCHIVED"})
+        state["last_plan_version"] += 1
+        plan = state["plan"] = {
+            **plan, "author_kind": "HUMAN", "parent_version": plan["plan_version"],
+            "plan_version": state["last_plan_version"], "series_intent": edits["series_intent"],
+            "map_objectives": [edits["win_condition"], *edits["map_objectives"]],
+            "scenario_options": [edits["fallback_plan"]],
+            "change_reason": "Coach edited the map plan at activation.",
+            # Free text cannot inherit a validated timing predicate from a different intent.
+            "timing_window_ids": [],
+            "constraints": [*plan["constraints"], "Verify the revised objectives manually."],
+        }
     previous = state.pop("prior_active_plan", None)
     if previous is not None:
         _append_plan_history(state, {**previous, "lifecycle": "SUPERSEDED"})

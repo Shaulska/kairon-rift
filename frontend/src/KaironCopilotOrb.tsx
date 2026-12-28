@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { AuthStatusResponse, CatalogView, CopilotDraftStepAction, CopilotProposedRoleTask, CopilotStatusResponse } from "../../contracts/generated/http";
+import type { AuthStatusResponse, CatalogView, CoachPlanEdits, CopilotChampionRef, CopilotNavigateAction, CopilotDraftStepAction, CopilotProposedRoleTask, CopilotStatusResponse } from "../../contracts/generated/http";
 import { ApiError, copilotApi } from "./api";
 import { BRAND_PATH } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
@@ -12,11 +12,11 @@ export interface CopilotHostActions {
   canMutatePlan: boolean;
   blockedReason: string;
   catalog: CatalogView | null;
-  navigateView: (view: View, filters?: { patch?: string; opponent?: string }) => void;
-  handoffToDraftForge: (ally: ForgeHandoffSlot[], enemy: ForgeHandoffSlot[], label: string) => void;
+  navigateView: (view: View, filters?: CopilotNavigateAction) => void;
+  handoffToDraftForge: (ally: ForgeHandoffSlot[], enemy: ForgeHandoffSlot[], label: string, priorityBans?: CopilotChampionRef[]) => void;
   applyDraftAction: (action: CopilotDraftStepAction) => Promise<boolean>;
   loadPlanDraft: (draft: {
-    seriesIntent: string; winCondition: string; mapObjectives: string[]; fallbackPlan: string;
+    seriesIntent: string; winCondition: string; mapObjectives: CoachPlanEdits["map_objectives"]; fallbackPlan: string;
   }) => void;
   saveRoleTask: (task: Required<CopilotProposedRoleTask>) => Promise<boolean>;
   openDualBrief?: () => void;

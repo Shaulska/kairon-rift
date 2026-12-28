@@ -107,7 +107,7 @@ def test_exclusions_use_real_rules(local):
             expected_draft_version=i, action=dict(kind=turn.kind, acting_team_id=turn.team_id, champion_id=f"C{i+3:02}")))
     facts, _, catalog = service._evidence(state, "next pick")
     step = facts["next_draft_action"]
-    assert len(step["open_sample"]) == 12
+    assert len(step["open_sample"]) == 20
     assert facts["workspace"]["excluded_count"] == 2
     for cid in ("C01", "C02", "C03", "C09", "C10", "C28"):
         proposal = dict(kind="propose_draft_step", champion_id=cid, rationale="Check the pool.",
@@ -171,7 +171,7 @@ def test_offline_parity_and_workspace_integrity(local, tmp_path):
                  "playbook", "draft", "strategy", "replay", "review", "research"):
         assert ask(client, state, "Open " + view)["proposed_actions"][0]["view"] == view
     step, lineup = ask(client, state, "Next ban · jungle Wukong vs mid Glass")["proposed_actions"]
-    assert step["kind"] == "propose_draft_step" and step["champion_id"] == state["draft"]["pool"][0]["champion_id"]
+    assert step["kind"] == "propose_draft_step" and step["champion_id"] == "Ahri"
     assert lineup["ally_slots"][0]["role"] == "JUNGLE" and lineup["enemy_slots"][0]["role"] == "MIDDLE"
     rehearsal, = ask(client, state, "Load jungle Wukong into Forge")["proposed_actions"]
     assert rehearsal["kind"] == "propose_forge_lineup"
@@ -201,7 +201,9 @@ def test_public_sample_counts_only(local, tmp_path):
     prompt = json.loads(wire.calls[-1][2])["messages"][0]["content"]
     facts = json.loads(prompt[prompt.rindex('\n{'):])
     assert facts["meta"]["synthetic"] and facts["matchup_context"]
-    assert set(facts["matchup_context"][0]) == {"champion", "other", "role", "games"}
+    assert set(facts["matchup_context"][0]) == {
+        "champion", "other", "role", "games", "wins", "smoothed_stage_wr_pct", "lane_delta_15m_avg",
+    }
     assert "win_rate" not in str(facts) and "player_id" not in str(facts)
     assert _verified("Check the wave.", facts)
 

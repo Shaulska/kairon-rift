@@ -1,5 +1,7 @@
+import { useCopilotDirective } from "./WorkspaceShellContext";
+import { byWinRate } from "./RoleChampionPicker";
 import { RoleMark } from "./RoleMark";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CatalogChampion, KbChampion, KbChampionsResponse, KbRelation, KbStructural, PatchRegimesResponse } from "../../contracts/generated/http";
 import { ChampionPortrait } from "./Champion";
 import { gameCount, stageCount } from "./sampleSize";
@@ -126,6 +128,18 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState("");
+  const [byRate, setByRate] = useState(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
+  useCopilotDirective("meta", directive => {
+    filtersRef.current?.scrollIntoView({ block: "start" });
+    setRole(directive.role ?? "ALL");
+    setLeague("ALL_TIER1");
+    setSearch(directive.championSearch ?? "");
+    setFrom(directive.patch === data?.active_reset_patch ? "" : directive.patch ?? "");
+    setTo(directive.patch ?? "");
+    setByRate(directive.sortBy === "WIN_RATE");
+    setExpanded("");
+  }, !!data);
   const filters = new URLSearchParams({ league, role });
   if (from) filters.set("from_patch", from);
   if (to) filters.set("to_patch", to);
@@ -146,7 +160,10 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
         <strong>{data.admitted_leagues.join(" · ")}</strong>
         <span className="kb-code">{data.excluded_scope}</span>
       </div>
-      <div className="kb-filters" onChange={() => setExpanded("")}>
+      <div ref={filtersRef} className="kb-filters" onChange={() => setExpanded("")}>
+        <label className="evidence-select">Role<select value={role} onChange={e => setRole(e.target.value)}>
+          {["ALL", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"].map(r => <option key={r}>{r}</option>)}
+        </select></label>
         <label className="evidence-select">League cohort<select value={league} onChange={e => setLeague(e.target.value)}>
           {["ALL_TIER1", ...data.admitted_leagues].map(l => <option key={l}>{l}</option>)}
         </select></label>
@@ -158,9 +175,6 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
           <option value="">Latest</option>
           {patches.map(p => <option key={p}>{p}</option>)}
         </select></label>
-        <label className="evidence-select">Role<select value={role} onChange={e => setRole(e.target.value)}>
-          {["ALL", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"].map(r => <option key={r}>{r}</option>)}
-        </select></label>
         <label className="kb-search">Find champion
           <input type="search" value={search} onChange={e => setSearch(e.target.value)} />
         </label>
@@ -168,7 +182,7 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
       {invalid ? <p role="alert">Choose an end patch on or after the start patch.</p> :
         <KbResults generation={data.sqlite_sha256} reset={data.active_reset_patch} catalog={catalog?.champions}
           key={filters.toString()} filters={filters.toString()} onAuthError={onAuthError}
-          search={search} expanded={expanded} setExpanded={setExpanded} />}
+          byRate={byRate} setByRate={setByRate} search={search} expanded={expanded} setExpanded={setExpanded} />}
     </>}
   </section>;
 }
@@ -248,7 +262,8 @@ function Pairings({ id, filters, onAuthError, source, art }: ResultsProps & {
   </div>;
 }
 
-function KbResults({ filters, onAuthError, generation, reset, catalog, search, expanded, setExpanded }: ResultsProps & {
+function KbResults({ filters, onAuthError, generation, reset, catalog, search, byRate, setByRate, expanded, setExpanded }: ResultsProps & {
+  byRate: boolean; setByRate: (value: boolean) => void;
   generation: string | null; reset: string | null; catalog?: CatalogChampion[];
   search: string; expanded: string; setExpanded: (id: string) => void;
 }) {
@@ -261,7 +276,15 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, e
   const quarantine = Object.entries(data.quarantine_summary);
   const visible = data.champions.filter(({ champion_id: id }) =>
     (id + " " + (art.get(id)?.name ?? "")).toLowerCase().includes(search.trim().toLowerCase()));
+  if (byRate) visible.sort(byWinRate);
+  else visible.sort((a, b) => (b.presence_rate ?? -1) - (a.presence_rate ?? -1));
   return <>
+    <label className="evidence-select">Sort by
+      <select value={byRate ? "WIN_RATE" : "PRESENCE"} onChange={e => setByRate(e.target.value === "WIN_RATE")}>
+        <option value="PRESENCE">Presence</option>
+        <option value="WIN_RATE">Smoothed win rate</option>
+      </select>
+    </label>
     <p role="status"><strong>{stageCount(data.total_matches)}</strong>
       {Object.entries(data.league_counts).map(([league, n]) => <span key={league}> · {league} {n}</span>)}
       {h.pre_reset_excluded_matches > 0 && <> · {h.pre_reset_excluded_matches} archival excluded</>}

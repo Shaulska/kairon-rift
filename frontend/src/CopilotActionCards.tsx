@@ -24,9 +24,8 @@ function blocked({ state, host, answer }: Props, draft = false) {
 
 function planReason(props: Props) {
   const { state } = props;
-  return blocked(props) || (state?.stage !== "DRAFT" || state.draft.actions.length
-    ? "Compare plans before the first draft action"
-    : !state.draft.next_action ? "Draft order required" : "");
+  return blocked(props) || (state?.stage === "PLAN" ? "" : state?.stage !== "DRAFT"
+    ? "Map plan closed" : !state.draft.actions.length && !state.draft.next_action ? "Draft order required" : "");
 }
 
 function BriefCard({ brief, ...props }: Props & { brief: TacticalBriefDraft }) {
@@ -35,7 +34,7 @@ function BriefCard({ brief, ...props }: Props & { brief: TacticalBriefDraft }) {
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const reason = planReason(props);
-  const objectives = [brief.early_game[0], brief.mid_game[0], brief.late_game[0]];
+  const objectives: [string, string, string] = [brief.early_game[0], brief.mid_game[0], brief.late_game[0]];
   async function save(format: DownloadFormat | "md") {
     setSaving(true);
     setNotice("");
@@ -78,7 +77,7 @@ function BriefCard({ brief, ...props }: Props & { brief: TacticalBriefDraft }) {
           {host.openDualBrief && <button type="button" onClick={() => { close(); host.openDualBrief?.(); }}>Dual Brief</button>}
         </div>
         {!loaded && reason && props.state && <small>{reason}</small>}
-        {!reason && objectives.join(" · ").length > 400 && <small>Review the shortened map priority in Plan.</small>}
+        {!reason && !props.state?.draft.actions.length && objectives.join(" · ").length > 400 && <small>Review the shortened map priority in Plan.</small>}
         <div className="kc-actions" role="group" aria-label="Export staff draft">
           <small>Export</small>
           {(["PNG", "JPEG", "DOC"] as const).map(format => <button key={format} type="button" disabled={saving}
@@ -105,16 +104,16 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
     </div>
   );
   async function apply() {
-    if (pending || done) return;
+    if (pending || (done && action.kind !== "navigate_ui")) return;
     setError("");
     setPending(true);
     try {
       switch (action.kind) {
         case "navigate_ui":
-          host.navigateView(action.view, { patch: action.patch_filter ?? undefined, opponent: action.opponent_filter ?? undefined });
-          return setDone("Opened ✓");
+          host.navigateView(action.view, action);
+          return setDone("Shown in workspace ✓");
         case "propose_forge_lineup":
-          host.handoffToDraftForge(action.ally_slots, action.enemy_slots, action.label);
+          host.handoffToDraftForge(action.ally_slots, action.enemy_slots, action.label, action.priority_bans);
           return setDone("Loaded ✓");
         case "propose_draft_step":
           if (await host.applyDraftAction(action)) setDone("Applied ✓");
@@ -145,16 +144,28 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
   let label: string;
   let preview: ReactNode;
   switch (action.kind) {
-    case "navigate_ui":
-      label = "Open " + viewTitle(action.view, state);
-      preview = <div className="kc-inline"><KaironIcon name={CONTOUR_META[contourForView(action.view)].icon} size={18} />
-        <strong>{action.label}</strong>{[action.patch_filter, action.opponent_filter].filter(Boolean).join(" · ")}</div>;
+    case "navigate_ui": {
+      const shown = done || action === props.answer.proposed_actions?.find(a => a.kind === "navigate_ui" && a.auto_apply);
+      const title = viewTitle(action.view, state);
+      const filters = [action.role_filter, action.sort_by].map(value =>
+        value?.toLowerCase().replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase()));
+      label = shown ? "Show again" : "Open " + title;
+      preview = <>
+        <div className="kc-inline"><KaironIcon name={CONTOUR_META[contourForView(action.view)].icon} size={18} />
+          <strong>{[title, ...filters, action.champion_search, action.patch_filter, action.opponent_filter].filter(Boolean).join(" · ")}</strong>
+        </div>
+        {shown ? <small role="status">Shown in workspace ✓</small> : <small>{action.label}</small>}
+      </>;
       break;
+    }
     case "propose_forge_lineup":
       label = "Load into Draft Forge";
-      preview = <><strong>{action.label}</strong>{lineup("Ally", action.ally_slots)}{lineup("Enemy", action.enemy_slots)}</>;
+      preview = <><strong>{action.label}</strong>{lineup("Ally", action.ally_slots)}{lineup("Enemy", action.enemy_slots)}
+        {!!action.priority_bans?.length && <div className="kc-lineup"><strong>Priority bans</strong>
+          {action.priority_bans.map(ban => <span key={ban.champion_id}>{chip(ban)}</span>)}</div>}
+      </>;
       if (state && state.context_ref.immutable_context_id !== props.answer.context_id) reason = "Series changed · Ask again";
-      else if (state && [...action.ally_slots, ...action.enemy_slots].some(slot =>
+      else if (state && [...action.ally_slots, ...action.enemy_slots, ...(action.priority_bans ?? [])].some(slot =>
         !state.draft.pool.some(c => c.champion_id === slot.champion_id && c.available))) {
         reason = "Lineup unavailable in the current series pool";
       }
@@ -175,7 +186,7 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
         <p>Win condition · {action.win_condition}</p>
         <ul>{action.map_objectives.map((line, i) => <li key={i}>{line}</li>)}</ul>
         <p>Fallback · {action.fallback_plan}</p>
-        {action.map_objectives.join(" · ").length > 400 && <small>Review the shortened map priority in Plan.</small>}</>;
+        {!state?.draft.actions.length && action.map_objectives.join(" · ").length > 400 && <small>Review the shortened map priority in Plan.</small>}</>;
       break;
     case "propose_role_tasks":
       label = `Add ${action.tasks.length} Role Task${action.tasks.length === 1 ? "" : "s"}`;
@@ -195,9 +206,12 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
     <section className="kc-proposal-card" data-kind={action.kind}>
       {preview}
       <small>{action.rationale}</small>
-      <button className="kc-primary" type="button" disabled={pending || !!reason || !!done} onClick={() => void apply()}>
-        {pending ? "Applying…" : done || label}
+      <button className="kc-primary" type="button" disabled={pending || !!reason || (!!done && action.kind !== "navigate_ui")} onClick={() => void apply()}>
+        {pending ? "Applying…" : (action.kind === "navigate_ui" ? label : done || label)}
       </button>
+      {action.kind === "propose_role_tasks" && state && state.plan?.lifecycle !== "ACTIVE" &&
+        ["DRAFT", "PLAN"].includes(state.stage) &&
+        <button type="button" onClick={() => host.navigateView("strategy")}>Open Plan to activate</button>}
       {!pending && !done && (error || reason) && <small role="status">{error || reason}</small>}
     </section>
   );

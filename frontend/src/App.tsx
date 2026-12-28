@@ -18,6 +18,7 @@ import {
   type DemoUnlockPayload,
 } from "./api";
 import { useCatalogLookup } from "./Champion";
+import type { CoachPlanEdits } from "../../contracts/generated/http";
 import type { CopilotHostActions } from "./KaironCopilotOrb";
 import { emitBriefEvent } from "./briefSync";
 import { Icon } from "./Icons";
@@ -132,10 +133,7 @@ function AppShell() {
     rosterPopoverOpen,
     navigateView,
     navigateContour,
-    setPatchFilter,
-    setOpponentFilter,
-    patchFilter,
-    opponentFilter,
+    applyCopilotDirective,
     handoffToDraftForge,
     setDensity,
     toggleRail,
@@ -158,8 +156,13 @@ function AppShell() {
   const [demoGateError, setDemoGateError] = useState<string | null>(null);
   const [state, setState] = useState<WorkspaceSnapshot | null>(null);
   // Staff drafts live in memory for one map only. Do not write them to browser storage.
+  const [mapEdits, setMapEdits] = useState<CoachPlanEdits | null>(null);
   const [intentLoad, setIntentLoad] = useState(0);
   const [intentDraft, setIntentDraft] = useState<Record<string,string>>({});
+  useEffect(() => { setMapEdits(null); }, [authEpoch, state?.draft.draft_id]);
+  useEffect(() => {
+    if (state?.stage !== "PLAN" && (state?.stage !== "DRAFT" || !state.draft.actions.length)) setMapEdits(null);
+  }, [state?.stage, state?.draft.actions.length]);
   useEffect(() => { setIntentDraft({}); }, [authEpoch, state?.draft.draft_id, state?.assessment?.game_no]);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -840,8 +843,9 @@ function AppShell() {
       { expected_draft_version: current.draft.draft_version },
       "strategy",
     );
-    if (updated) setLockModalOpen(true);
-  }, [command]);
+    // The lock dialog previews the original revision. Pending edits need their own review.
+    if (updated && !mapEdits) setLockModalOpen(true);
+  }, [command, mapEdits]);
 
   const handleConfirmActivateFromModal = useCallback(
     async (recordOnly: boolean) => {
@@ -948,15 +952,6 @@ function AppShell() {
   const staffCopilot = !gateBlocked && auth && (auth.auth_mode === "LOCAL_LOOPBACK" ||
     (auth.authenticated && allowed.has("workspace.read")));
   const { catalog } = useCatalogLookup(Boolean(staffCopilot));
-  // The shell writes both filter values to the URL from the current render.
-  const filteredTarget = useRef<View | null>(null);
-  useEffect(() => {
-    if (filteredTarget.current) {
-      navigateView(filteredTarget.current, { syncSeriesUrl: true });
-      filteredTarget.current = null;
-    }
-  }, [navigateView]);
-
   useEffect(() => {
     // In an existing comparison the editable intent is inside a closed disclosure.
     if (!intentLoad) return;
@@ -975,14 +970,14 @@ function AppShell() {
     canMutateDraft: !stale && !archived && allowed.has("draft.lock") && allowed.has("draft.action"),
     canMutatePlan: !stale && !archived && allowed.has("plan.activate"),
     navigateView(target, filters) {
-      if (filters?.patch) setPatchFilter(filters.patch);
-      if (filters?.opponent) setOpponentFilter(filters.opponent);
-      if ((filters?.patch && filters.patch !== patchFilter) ||
-          (filters?.opponent && filters.opponent !== opponentFilter)) filteredTarget.current = target;
-      else navigateView(target, { syncSeriesUrl: true });
+      applyCopilotDirective({
+        view: target, patch: filters?.patch_filter ?? undefined, opponent: filters?.opponent_filter ?? undefined,
+        role: filters?.role_filter ?? undefined, sortBy: filters?.sort_by ?? undefined,
+        championSearch: filters?.champion_search ?? undefined,
+      });
     },
-    handoffToDraftForge(allySlots, enemySlots, label) {
-      handoffToDraftForge({ allySlots, enemySlots, sourceLabel: "Copilot · " + label });
+    handoffToDraftForge(allySlots, enemySlots, label, priorityBans) {
+      handoffToDraftForge({ allySlots, enemySlots, priorityBans, source: "copilot", sourceLabel: "Copilot · " + label });
     },
     async applyDraftAction(action) {
       const current = stateRef.current;
@@ -997,7 +992,16 @@ function AppShell() {
         }, "draft"));
     },
     loadPlanDraft(draft) {
-      if (!copilotHost.canMutatePlan || !state || state.stage !== "DRAFT" || state.draft.actions.length) return;
+      if (!copilotHost.canMutatePlan || !state || !["DRAFT", "PLAN"].includes(state.stage)) return;
+      if (state.stage === "PLAN" || state.draft.actions.length) {
+        setMapEdits({
+          series_intent: draft.seriesIntent, win_condition: draft.winCondition,
+          map_objectives: draft.mapObjectives, fallback_plan: draft.fallbackPlan,
+        });
+        setIntentLoad(n => n + 1);
+        navigateView("strategy", { syncSeriesUrl: true });
+        return;
+      }
       const priority = draft.mapObjectives.join(" · ");
       setIntentDraft(previous => ({
         ...previous, objective: draft.seriesIntent, win_condition: draft.winCondition,
@@ -1763,6 +1767,7 @@ function AppShell() {
                 <div className="workspace-primary">
                   <ErrorBoundary key={`ws:${sessionKey}:${state.workspace_id}`} resetKey={view} label={pageHeadingText}>
                     <WorkspaceViews
+                      mapEdits={mapEdits} setMapEdits={setMapEdits}
                       intentLoad={intentLoad} intentDraft={intentDraft} setIntentDraft={setIntentDraft}
                       onProposal={handleProposal}
                       state={state}
