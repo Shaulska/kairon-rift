@@ -341,13 +341,13 @@ export default function PlanMonitorPanel({
     state.stage === "REPLAY" && state.timing_window?.status === "OPEN" && win?.status === "OPEN" &&
     state.timing_window.plan_id === win.plan_id && state.timing_window.plan_version === win.plan_version;
   const adaptation = state.review_adaptation ?? null;
+  const selectedAlternative = activeMark?.adaptation_alternatives?.find(alt => alt.alternative_id === selectedAltId);
   const canSubmitAdapt = Boolean(
     mode === "review" &&
       state.stage === "REVIEW" &&
       canAdaptReview &&
       !disabled &&
-      activeMark &&
-      activeMark.adaptation_alternatives?.some(alt => alt.alternative_id === selectedAltId) &&
+      selectedAlternative &&
       onAdaptReview,
   );
   const canActivateAdaptation = Boolean(
@@ -521,9 +521,10 @@ export default function PlanMonitorPanel({
                   </select>
                 </label>
 
-                <label className="pm-adapt-field">
-                  Adaptation alternative
+                <div className="pm-adapt-field">
+                  <label htmlFor="adapt-alternative">Adaptation alternative</label>
                   <select
+                    id="adapt-alternative"
                     value={selectedAltId}
                     onChange={(e) => setSelectedAltId(e.target.value)}
                     disabled={disabled || !canAdaptReview}
@@ -535,7 +536,8 @@ export default function PlanMonitorPanel({
                       </option>
                     ))}
                   </select>
-                </label>
+                  {selectedAlternative && <p className="pm-adapt-selected-summary">{selectedAlternative.label}</p>}
+                </div>
 
                 <label className="pm-adapt-field pm-adapt-field-wide">
                   Coach / Analyst note (optional)

@@ -20,6 +20,9 @@ body { margin: 0; }
     min-height: var(--ro-target) !important;
   }
   .kr-role-preference { min-height: var(--ro-target); }
+  .app-shell :is(.pm-provenance-drawer, .clash-prep, .forge) summary {
+    min-height: var(--ro-target);
+  }
 }
 h1, h2, h3, p, dl, dd { margin: 0; }
 h1, h2 {
@@ -35,6 +38,10 @@ h3 { font: 600 var(--ro-type-panel-size)/1.35 var(--ro-font-analysis); }
 small { font-size: var(--ro-type-caption-size); }
 a { color: var(--ro-interactive); }
 button, input, select { font: inherit; color: inherit; }
+/* Native WebKit menus can ignore min-height. Keep list boxes content-sized. */
+select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+  block-size: var(--kr-control-height);
+}
 button, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .58; }
 :focus-visible { outline: var(--ro-focus-width) solid var(--ro-focus); outline-offset: var(--ro-focus-offset); }

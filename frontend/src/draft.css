@@ -78,7 +78,7 @@
 .dw-rail[data-color="Red"] {
   border-top-color: var(--ro-color-team-red);
 }
-[data-theme="light"] .dw-rail:is([data-color="Blue"], [data-color="Red"]) .dw-rail-head {
+.dw-rail:is([data-color="Blue"], [data-color="Red"]) .dw-rail-head {
   padding: 4px 8px;
   border-radius: var(--ro-radius-badge);
 }
@@ -270,15 +270,41 @@
   background: var(--ro-selected);
   border-color: var(--ro-interactive);
 }
-.dw-roles {
+.dw-pool-controls {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  margin-bottom: 8px;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+.dw-pool-controls:empty { display: none; }
+.dw-ranking-source {
+  flex: 1 1 280px;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.dw-ranking-source span { white-space: nowrap; }
+.dw-ranking button { font-size: 12px; padding-inline: 6px; }
+.dw-control.dw-jump { display: none; }
+@media (max-width: 1023.98px) {
+  .dw-control.dw-jump { display: inline-flex; }
+  .dw-pool .dw-jump { margin-bottom: 8px; }
+}
+.dw-roles {
+  flex: auto;
+  align-items: center;
 }
 .dw-roles small { margin-inline-start: auto; color: var(--ink-secondary); }
 .app-shell .dw-roles button .kr-role-mark { color: var(--ink-primary); }
-.dw-roles button { flex: none; min-width: 38px; }
+.dw-roles button { flex: none; min-width: 38px; padding-inline: 4px; }
+@media (min-width: 1000px) {
+  .app-shell[data-role-names="on"] .dw-roles .kr-role-mark { flex-direction: column; gap: 1px; }
+}
 @media (max-width: 600px) {
   .dw-filters.dw-roles button { flex: 1 0 auto; }
+  .dw-filters.dw-ranking button { flex: 1 0 auto; }
 }
 @media (any-pointer: coarse) {
   .app-shell .dw .dw-roles button { min-height: 44px; min-width: 44px; }

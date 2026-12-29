@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Icon } from "./Icons";
 import type { CatalogView, ChampionView, WorkspaceSnapshot } from "../../contracts/generated/http";
 import "./champion.css";
@@ -205,6 +205,7 @@ export function DraftSlot({
 interface ChampionCardProps extends PortraitProps {
   detail: string;
   meta?: string;
+  description?: string;
   selected?: boolean;
   restricted?: boolean;
   onPreview?: () => void;
@@ -213,16 +214,19 @@ interface ChampionCardProps extends PortraitProps {
 export function ChampionCard({
   detail,
   meta,
+  description,
   selected,
   restricted,
   onPreview,
   ...portrait
 }: ChampionCardProps) {
+  const descriptionId = useId();
   const contents = (
     <>
       <ChampionPortrait {...portrait} />
       <span className="champ-card-name">{portrait.name}</span>
       {meta && <span className="champ-card-meta">{meta}</span>}
+      {description && <span id={descriptionId} className="sr-only">{description}</span>}
       {restricted && <span className="champ-card-lock"><Icon name="lock" size={15} /></span>}
       {restricted === undefined && <span className="champ-card-detail">{detail}</span>}
     </>
@@ -233,8 +237,9 @@ export function ChampionCard({
       type="button"
       className="champ-card"
       aria-label={`Preview ${portrait.name}, ${detail}`}
+      aria-describedby={description ? descriptionId : undefined}
       aria-pressed={Boolean(selected)}
-      title={portrait.name + " · " + detail}
+      title={[portrait.name, detail, description].filter(Boolean).join(" · ")}
       data-restricted={Boolean(restricted)}
       onClick={onPreview}
     >

@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Icon } from "./Icons";
 import { Brand } from "./Design";
 import { KaironIcon } from "./components/icons";
@@ -76,6 +76,7 @@ export function WorkspaceSidebar({
   choose: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuToggle = useRef<HTMLButtonElement>(null);
 
   function go(action: () => void) {
     const wasOpen = menuOpen;
@@ -106,6 +107,13 @@ export function WorkspaceSidebar({
       className={`sidebar kr-rail ${collapsed ? "is-collapsed" : ""}`}
       onMouseMove={updateRailMagnification}
       onMouseLeave={resetRailMagnification}
+      onKeyDown={event => {
+        if (event.key !== "Escape" || !menuOpen) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setMenuOpen(false);
+        menuToggle.current?.focus();
+      }}
     >
       <div className="kr-rail-head">
         <a
@@ -134,6 +142,7 @@ export function WorkspaceSidebar({
       <button
         type="button"
         className="menu-toggle"
+        ref={menuToggle}
         aria-expanded={menuOpen}
         aria-controls="workspace-sections"
         onClick={() => setMenuOpen((open) => !open)}

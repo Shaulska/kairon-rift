@@ -118,6 +118,13 @@
 .clash-bans .role-picker { width: min(240px, 100%); }
 .clash-remove:hover { background: var(--ro-selected); }
 .clash-primary .champ-portrait { flex: none; width: 32px; }
+.clash-collision .champ-portrait {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  vertical-align: middle;
+  flex: none;
+}
 .clash-primary { font-weight: 650; }
 .clash-lane .clash-survivors { margin-top: auto; font-size: 12px; }
 .clash-bans .clash-row, .clash-bans p { margin-top: 12px; }

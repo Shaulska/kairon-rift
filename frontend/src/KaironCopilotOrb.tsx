@@ -34,14 +34,18 @@ export type CopilotProps = {
 function Mark() {
   return (
     <svg aria-hidden="true" viewBox="-500 -500 1000 1000" fill="currentColor" width="28" height="28">
-      <path d={BRAND_PATH} />
-      <path d={BRAND_PATH} transform="rotate(180)" />
-      <rect className="kc-core" x="-80.249" y="-80.249" width="160.499" height="160.499" rx="15.250" transform="rotate(45)" />
+      <g className="kc-mark-outer">
+        <path d={BRAND_PATH} />
+        <path d={BRAND_PATH} transform="rotate(180)" />
+      </g>
+      <g className="kc-mark-inner">
+        <rect className="kc-core" x="-80.249" y="-80.249" width="160.499" height="160.499" rx="15.250" transform="rotate(45)" />
+      </g>
     </svg>
   );
 }
 
-// Small screens use the document scrollport. Move above a control passing under the fixed button.
+// Tablets share the scrollport with controls. Narrow screens reserve a separate dock.
 function useControlClearance(open: boolean) {
   const ref = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -51,7 +55,7 @@ function useControlClearance(open: boolean) {
       frame = 0;
       let bottom = 20;
       let right = 20;
-      if (innerWidth < 1024) {
+      if (innerWidth > 768 && innerWidth < 1024) {
         const size = orb.offsetWidth;
         // Forge's empty slot button covers the entire card, and its pool scrolls independently.
         const controls = document.querySelectorAll<HTMLElement>(
@@ -93,14 +97,17 @@ function useControlClearance(open: boolean) {
     function schedule() {
       if (!frame) frame = requestAnimationFrame(place);
     }
+    function onScroll() {
+      if (innerWidth > 768 && innerWidth < 1024) schedule();
+    }
     const observer = new ResizeObserver(schedule);
     observer.observe(document.querySelector(".main-content")!);
-    window.addEventListener("scroll", schedule, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", schedule);
     place();
     return () => {
       observer.disconnect();
-      window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", schedule);
       cancelAnimationFrame(frame);
     };
@@ -112,7 +119,6 @@ export default function KaironCopilotOrb(props: CopilotProps) {
   const { auth, state, onError } = props;
   const [open, setOpen] = useState(false);
   const [activity, setActivity] = useState("idle");
-  const [connected, setConnected] = useState(false);
   const [status, setStatus] = useState<CopilotStatusResponse | null>(null);
   const orb = useControlClearance(open);
   useEffect(() => {
@@ -130,16 +136,15 @@ export default function KaironCopilotOrb(props: CopilotProps) {
 
   return (
     <>
-      <button type="button" ref={orb} className="kc-orb" data-activity={activity} data-ready={connected}
+      <button type="button" ref={orb} className="kc-orb" data-activity={activity}
         aria-label="Ask Kairon · Voice & Plan Copilot" aria-expanded={open} aria-controls="kc-drawer"
         onClick={() => open ? close() : setOpen(true)}>
         <Mark />
-        <span className="kc-mode-dot" aria-hidden="true" />
         <span className="kc-tip" role="tooltip">Ask Kairon · Voice &amp; Plan Copilot</span>
       </button>
       <KaironCopilotDrawer {...props} key={state?.workspace_id ?? "reference"}
         open={open} close={close} status={status} setStatus={setStatus}
-        setActivity={setActivity} setConnected={setConnected} />
+        setActivity={setActivity} />
     </>
   );
 }

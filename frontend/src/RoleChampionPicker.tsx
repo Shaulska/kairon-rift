@@ -1,7 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, useState } from "react";
-import type { KbChampion, LeagueCohort } from "../../contracts/generated/http";
+import type { KbChampion, KbChampionsResponse, LeagueCohort } from "../../contracts/generated/http";
 import { kbApi } from "./api";
 import { ChampionPortrait } from "./Champion";
 import { roleOrder } from "./RoleMark";
@@ -21,8 +21,13 @@ export function byWinRate(a: KbChampion, b: KbChampion) {
   return (b.shrunk_win_rate ?? -1) - (a.shrunk_win_rate ?? -1) || b.games - a.games;
 }
 
-export function useLaneMeta(league: LeagueCohort, limit = 12) {
-  const [reference, setReference] = useState<{ league: LeagueCohort; lanes: LaneMeta; synthetic: boolean }>();
+export function useLaneMeta(league: LeagueCohort, limit = 12, includeOverall = false) {
+  const [reference, setReference] = useState<{
+    league: LeagueCohort;
+    lanes: LaneMeta;
+    synthetic: boolean;
+    overall?: KbChampionsResponse;
+  }>();
   useEffect(() => {
     setReference(undefined);
     if (!limit) return;
@@ -32,24 +37,32 @@ export function useLaneMeta(league: LeagueCohort, limit = 12) {
       // An unconfigured KB still supports catalog-only preparation.
       const status = await kbApi.status(signal);
       if (!status.configured || signal.aborted) return;
-      const results = await Promise.allSettled(roleOrder.map(role =>
+      const roles: (ForgeRole | "ALL")[] = includeOverall ? [...roleOrder, "ALL"] : roleOrder;
+      const results = await Promise.allSettled(roles.map(role =>
         kbApi.champions(signal, new URLSearchParams({ league, role, limit: String(limit) }).toString())));
       if (signal.aborted) return;
       const lanes: LaneMeta = {};
+      let overall: KbChampionsResponse | undefined;
       results.forEach((result, index) => {
         if (result.status !== "fulfilled") return;
         const data = result.value;
-        const role = roleOrder[index];
-        if (data.selected_cohort !== league || data.role !== role || data.sqlite_sha256 !== status.sqlite_sha256) return;
+        const role = roles[index];
+        if (data.selected_cohort !== league || data.role !== role || data.synthetic !== status.synthetic ||
+            !status.sqlite_sha256 || data.sqlite_sha256 !== status.sqlite_sha256) return;
+        if (role === "ALL") {
+          // Only the server can aggregate picks across roles without counting shared bans repeatedly.
+          if (data.synthetic === false && data.total_matches > 0) overall = data;
+          return;
+        }
         // The endpoint ranks by games and includes structural-only rows on Day 1.
         lanes[role] = data.champions.filter(c => c.games > 0).sort(byPresence);
       });
-      setReference({ league, lanes, synthetic: status.synthetic });
+      setReference({ league, lanes, synthetic: status.synthetic, overall });
     }
     void load().catch(() => { /* Reference data is optional. Keep catalog and manual entry available. */ });
     return () => controller.abort();
-  }, [league, limit]);
-  return reference?.league === league ? reference : undefined;
+  }, [league, limit, includeOverall]);
+  return limit && reference?.league === league ? reference : undefined;
 }
 
 export function resolveChampion(options: ChampionOption[], value: string) {

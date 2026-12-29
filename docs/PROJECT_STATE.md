@@ -2,9 +2,11 @@
 
 **Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
 
-**Updated:** 2026-12-28 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-29 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Current stage
+
+**WF-183 (2026-12-29)** — Local candidate on `feat/wf183-series-draft-orb-motion-and-webkit-polish` from main `b57f12f8bdb6`. [Draft](../frontend/src/DraftWorkspace.tsx) ranks the legal pool against historical evidence and keeps rare picks searchable. Coaches can reach mobile navigation, read the complete Review alternative and open Forge evidence on demand. The [WF-183 record](../AI_WORKFLOW_LOG.md#wf-183--series-draft-and-cross-engine-workspace-checks--2026-12-29) covers Chromium and WebKit, the fictional test cohort and the private gallery. Next, owner and architect review and a repeat with the original 2,133-match edition when available. DRIVE_SYNC_PENDING. No publication, deployment or measured coaching benefit.
 
 **WF-182 (2026-12-28)** — Uncommitted on `feat/wf182-copilot-fact-binding-memory-and-capabilities` from main `e834fa65b98d`. [Ask Kairon](FIRST_SLICE_API.md#follow-up-questions-and-local-reads) carries the selected champion and role, checks the scope of historical rates and distinguishes confirmed map clocks from objective timers. A coach can compare future reserves, check replay feasibility and review separate draft, plan and task proposals. The [WF-182 record](../AI_WORKFLOW_LOG.md#wf-182--ask-kairon-fact-binding-and-follow-up-decisions--2026-12-28) covers verification, voice limits and the private checkpoint. Owner and architect review precede publication or WF-183. No release or model admission. H06 human coach validation remains NOT_RUN.
 

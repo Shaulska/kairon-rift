@@ -431,11 +431,23 @@
 
 .pm-adapt-field {
   display: grid;
+  align-content: start;
   gap: 4px;
   font-size: var(--ro-type-label-size);
   font-weight: 600;
   color: var(--ro-text);
   min-width: 0;
+}
+
+.pm-adapt-field select {
+  max-inline-size: 100%;
+  overflow: clip;
+  text-overflow: ellipsis;
+}
+
+.pm-adapt-selected-summary {
+  overflow-wrap: anywhere;
+  font-weight: 400;
 }
 
 .pm-adapt-field select,

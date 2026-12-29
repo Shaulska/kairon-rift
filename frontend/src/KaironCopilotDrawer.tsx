@@ -26,7 +26,6 @@ type Props = CopilotProps & {
   status: CopilotStatusResponse | null;
   setStatus: (status: CopilotStatusResponse) => void;
   setActivity: (state: string) => void;
-  setConnected: (ready: boolean) => void;
 };
 const workflows = [
   ["Build 5-min Tactical Brief", "tactical_brief", "plan-edit"],
@@ -217,7 +216,7 @@ function SettingsIcon() {
   </svg>;
 }
 
-export function KaironCopilotDrawer({ auth, open, close, state, host, view, onError, status, setStatus, setActivity, setConnected }: Props) {
+export function KaironCopilotDrawer({ auth, open, close, state, host, view, onError, status, setStatus, setActivity }: Props) {
   const owner = JSON.stringify([auth.auth_mode, auth.principal?.actor_id, auth.principal?.team_id]);
   const [options, setOptions] = useState(() => loadSettings(owner));
   const [settings, showSettings] = useState(false);
@@ -339,7 +338,6 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     "Prepare early, mid and late game talking points",
   ];
 
-  useEffect(() => { setConnected(ready); }, [ready, setConnected]);
   useEffect(() => {
     setActivity(!open ? "idle" : recording ? "listening" : pending ? "thinking" : "idle");
   }, [open, pending, recording, setActivity]);

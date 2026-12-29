@@ -1,6 +1,6 @@
-import { gameCount } from "./sampleSize";
+import { gameCount, stageCount } from "./sampleSize";
 import { lanes, RoleMark, roleOrder } from "./RoleMark";
-import { byWinRate, useLaneMeta } from "./RoleChampionPicker";
+import { byPresence, byWinRate, useLaneMeta } from "./RoleChampionPicker";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { CatalogView, ChampionView, KbChampion, PracticePreview } from "../../contracts/generated/http";
@@ -209,7 +209,8 @@ function DraftPhases({ completed, hasTurn }: { completed: number; hasTurn: boole
   </ol>;
 }
 
-function roleCaption(row: KbChampion) {
+function roleCaption(row?: KbChampion) {
+  if (!row) return { meta: "No data", detail: "No observations in this sample. Win rate and presence unknown." };
   const winRate = row.shrunk_win_rate == null ? "—" : (row.shrunk_win_rate * 100).toFixed(1) + "%";
   const presence = row.presence_rate == null ? "—" :
     row.presence_rate > 0 && row.presence_rate < 0.01 ? "<1%" : Math.round(row.presence_rate * 100) + "%";
@@ -401,7 +402,7 @@ export function DraftWorkspace({
   const [mode, setMode] = useState<"pool" | "catalog" | "roles">("pool");
   const catalogImages = useCatalogPortraits(!state.synthetic);
   // The picker suggests twelve names. Here every observed role in the pool must be searchable.
-  const reference = useLaneMeta("ALL_TIER1", state.synthetic ? 0 : 250);
+  const reference = useLaneMeta("ALL_TIER1", state.synthetic ? 0 : 250, !state.synthetic);
   const [includeRare, setIncludeRare] = useState(false);
   const [byRate, setByRate] = useState(false);
   const [poolFilter, setPoolFilter] = useState<PoolFilter>("All roles");
@@ -417,6 +418,7 @@ export function DraftWorkspace({
     snapshot: WorkspaceSnapshot;
     error: string | null;
   } | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const inspector = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const { density } = useWorkspaceShell();
@@ -428,6 +430,8 @@ export function DraftWorkspace({
   }, [draft.draft_version]);
   useCopilotDirective("draft", directive => {
     setMode("pool");
+    setPreview(null);
+    setIncludeRare(false);
     setPoolFilter(directive.role ?? "All roles");
     setByRate(directive.sortBy === "WIN_RATE");
     setQuery(directive.championSearch ?? "");
@@ -459,9 +463,7 @@ export function DraftWorkspace({
   const byId = new Map(draft.pool.map(c => [c.champion_id, c]));
   const pools = new Map<PoolFilter, ChampionView[]>([["All roles", draft.pool]]);
   for (const role of roleOrder) {
-    const observed = reference?.lanes[role];
-    const ranked = (byRate && role === poolFilter ? observed?.slice().sort(byWinRate) : observed)
-      ?.flatMap(c => byId.get(c.champion_id) ?? []);
+    const ranked = reference?.lanes[role]?.flatMap(c => byId.get(c.champion_id) ?? []);
     if (ranked?.length) pools.set(role, ranked);
   }
   const hasLanes = pools.size > 1;
@@ -472,21 +474,37 @@ export function DraftWorkspace({
     if (declared.length) pools.set("Starters", declared);
   }
   const activeFilter = pools.has(poolFilter) ? poolFilter : "All roles";
-  const lane = activeFilter === "All roles" || activeFilter === "Starters" ? undefined : reference?.lanes[activeFilter];
+  const overall = reference?.overall?.champions.some(c => c.games > 0 && byId.has(c.champion_id))
+    ? reference.overall : undefined;
+  const lane = activeFilter === "All roles" ? overall?.champions :
+    activeFilter === "Starters" ? undefined : reference?.lanes[activeFilter];
   const rows = new Map(lane?.map(row => [row.champion_id, row]));
   const totalGames = lane?.reduce((sum, row) => sum + row.games, 0) ?? 0;
   const showMeta = !!lane && !state.synthetic && !reference?.synthetic;
-  const rare = new Set(showMeta && totalGames >= 30 ? lane.filter(row =>
-    byId.has(row.champion_id) && row.games < 3 && row.games / totalGames < 0.005
-  ).map(row => row.champion_id) : []);
-  const matches = (pools.get(activeFilter) ?? draft.pool).filter(
-    (champion) =>
-      (includeRare || !rare.has(champion.champion_id)) &&
-      (availability === "All" ||
-        champion.available === (availability === "Available")) &&
-      `${champion.name} ${champion.champion_id}`.toLowerCase().includes(needle),
-  );
-  const paged = activeFilter === "All roles";
+  // A lane is historical evidence, never a restriction on who can be searched or inspected.
+  const inspectAll = !!needle || availability === "Unavailable";
+  const pool = inspectAll && lane ? draft.pool : pools.get(activeFilter) ?? draft.pool;
+  const filtered = pool.filter(champion =>
+    (availability === "All" || champion.available === (availability === "Available")) &&
+    `${champion.name} ${champion.champion_id}`.toLowerCase().includes(needle));
+  const rare = new Set<string>();
+  if (showMeta && !inspectAll) {
+    for (const { champion_id } of filtered) {
+      const games = rows.get(champion_id)?.games;
+      if (!games || (totalGames >= 30 && games < 3 && games / totalGames < 0.005)) rare.add(champion_id);
+    }
+  }
+  const matches = includeRare ? filtered : filtered.filter(c => !rare.has(c.champion_id));
+  if (lane) {
+    const compare = byRate ? byWinRate : byPresence;
+    matches.sort((a, b) => {
+      const left = rows.get(a.champion_id);
+      const right = rows.get(b.champion_id);
+      const rank = left && right ? compare(left, right) : Number(!!right) - Number(!!left);
+      return rank || a.champion_id.localeCompare(b.champion_id, "en");
+    });
+  }
+  const paged = activeFilter === "All roles" && !overall;
   const page = Math.min(
     pageIndex,
     Math.max(0, Math.ceil(matches.length / PAGE_SIZE) - 1),
@@ -697,6 +715,7 @@ export function DraftWorkspace({
                       aria-pressed={filter === availability}
                       onClick={() => {
                         setAvailability(filter);
+                        setIncludeRare(false);
                         setPageIndex(0);
                         setPreview(null);
                       }}
@@ -708,40 +727,54 @@ export function DraftWorkspace({
                 )}
               </div>
             </div>
-            {pools.size > 1 && (
-              <div className="dw-filters dw-roles" role="group" aria-label="Pool role filter"
-                aria-description="Use arrow keys to move and Enter to filter." onKeyDown={onGridKey}>
-                {Array.from(pools.keys(), filter => (
-                  <button key={filter} type="button" aria-pressed={activeFilter === filter}
-                    tabIndex={activeFilter === filter ? 0 : -1}
-                    onClick={() => {
-                      setPoolFilter(filter);
-                      setIncludeRare(false);
-                      setByRate(false);
-                      setPageIndex(0);
-                      setPreview(null);
-                    }}>
-                    {filter === "All roles" || filter === "Starters" ? filter :
-                      <RoleMark lane={lanes[filter].name} size={17} />}
-                  </button>
-                ))}
-                {activeFilter === "Starters" ? <small>Confirmed five · declared pools</small> :
-                  hasLanes && <small>
-                    {reference?.synthetic ? "Synthetic" : "Tier 1"} · {activeFilter === "All roles" ? "Role presence" :
-                      lanes[activeFilter].name + (showMeta ? " · Smoothed WR · Presence" : " presence")}
+            <div className="dw-pool-controls">
+              {pools.size > 1 && (
+                <div className="dw-filters dw-roles" role="group" aria-label="Pool role filter"
+                  aria-description="Use arrow keys to move and Enter to filter." onKeyDown={onGridKey}>
+                  {Array.from(pools.keys(), filter => (
+                    <button key={filter} type="button" aria-pressed={activeFilter === filter}
+                      tabIndex={activeFilter === filter ? 0 : -1}
+                      onClick={() => {
+                        setPoolFilter(filter);
+                        setIncludeRare(false);
+                        setByRate(false);
+                        setPageIndex(0);
+                        setPreview(null);
+                      }}>
+                      {filter === "All roles" || filter === "Starters" ? filter :
+                        <RoleMark lane={lanes[filter].name} size={17} />}
+                    </button>
+                  ))}
+                  {activeFilter === "Starters" && <small>Confirmed five · declared pools</small>}
+                  {hasLanes && !lane && activeFilter === "All roles" && <small>
+                    {reference?.synthetic ? "Synthetic" : "Tier 1"} · Role presence
                   </small>}
-              </div>
-            )}
-            {lane && <div className="dw-filters dw-roles" role="group" aria-label="Role ranking">
-              <button type="button" aria-pressed={!byRate} onClick={() => setByRate(false)}>By presence</button>
-              <button type="button" aria-pressed={byRate} onClick={() => setByRate(true)}>By win rate</button>
-              {rare.size > 0 && <button type="button" aria-pressed={includeRare}
-                onClick={() => { setIncludeRare(!includeRare); setPreview(null); }}>
-                Show rare flex (+{rare.size})
-              </button>}
-              <small aria-live="polite">{matches.length} champions</small>
-            </div>}
+                </div>
+              )}
+              {lane && <div className="dw-filters dw-ranking" role="group" aria-label="Role ranking">
+                <button type="button" aria-pressed={!byRate} onClick={() => setByRate(false)}>By presence</button>
+                <button type="button" aria-pressed={byRate} onClick={() => setByRate(true)}>By win rate</button>
+                {rare.size > 0 && <button type="button" aria-pressed={includeRare}
+                  onClick={() => { setIncludeRare(!includeRare); setPreview(null); }}>
+                  {includeRare ? "Hide" : "Show"} rare {activeFilter === "All roles" ? "/ unplayed" : "flex"} (+{rare.size})
+                </button>}
+              </div>}
+              {lane && <small className="dw-ranking-source">
+                {reference?.synthetic ? "Synthetic" : "Tier 1 history"}
+                {overall && <> · {stageCount(overall.total_matches)} · {
+                  overall.horizon.effective_from_patch || overall.horizon.to_patch
+                    ? `Patches ${overall.horizon.effective_from_patch ?? "earliest"} – ${overall.horizon.to_patch ?? "latest in sample"}`
+                    : "No patch cutoff"
+                }</>}
+                {activeFilter !== "All roles" && activeFilter !== "Starters" && <> · {lanes[activeFilter].name}</>}
+                {showMeta && " · Smoothed WR · Presence"}
+                {" · "}<span aria-live="polite">{matches.length} champions</span>
+              </small>}
+            </div>
+            {selection && <button type="button" className="dw-control dw-jump"
+              onClick={() => inspector.current?.focus()}>Jump to preview</button>}
             <div
+              ref={grid}
               className="dw-grid"
               role="group"
               aria-label="Draft champions"
@@ -750,14 +783,15 @@ export function DraftWorkspace({
               {(paged ? matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) : matches)
                 .map((champion) => {
                   const row = rows.get(champion.champion_id);
-                  const caption = showMeta && row ? roleCaption(row) : null;
+                  const caption = showMeta ? roleCaption(row) : null;
                   const status = champion.available ? "Available" : "Unavailable";
                   return <ChampionCard
                     key={champion.champion_id}
                     name={champion.name}
                     imagePath={imageFor(champion.champion_id)}
                     fallbackLabel={state.synthetic ? "Fictional" : "Portrait unavailable"}
-                    detail={caption ? status + " · " + caption.detail : status}
+                    detail={status}
+                    description={caption?.detail}
                     meta={caption?.meta}
                     restricted={!champion.available}
                     selected={champion.champion_id === selection?.champion_id}
@@ -788,6 +822,10 @@ export function DraftWorkspace({
                 {selection?.name ?? (next ? "Choose a champion" : turn)}
               </h2>
             </div>
+            {selection && <button type="button" className="dw-control dw-jump"
+              onClick={() => (grid.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ?? search.current)?.focus()}>
+              Back to pool
+            </button>}
             {selection && (
               <div className="dw-candidate">
                 <ChampionPortrait

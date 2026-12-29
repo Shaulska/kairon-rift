@@ -111,6 +111,32 @@ function PairList({ rows, vs = false }: { rows: ForgePair[]; vs?: boolean }) {
   );
 }
 
+function CandidateDetails({ candidate: c }: { candidate: ForgeCandidate }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="forge-card-details" onToggle={event => setOpen(event.currentTarget.open)} onKeyDown={event => {
+      if (event.key !== "Escape" || !event.currentTarget.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.open = false;
+      event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
+    }}>
+      <summary>
+        Fit &amp; pairs · {c.structural_fit < 0 ? "Unknown" : c.structural_fit + " gaps closed"}
+        {c.sparse_support && <span className="forge-warning">Low sample</span>}
+      </summary>
+      {open && <>
+        <p>{c.structural_profile?.tags.join(" · ") || "No profile"} · Blind {pct(c.blind_rate)}</p>
+        <p>{gameCount(c.games)} in role · {c.bans} {c.bans === 1 ? "ban" : "bans"} across all roles</p>
+        <EvidenceDetails row={c} />
+        <p>{c.objective_score_basis}</p>
+        <PairList rows={c.synergies} />
+        <PairList rows={c.matchups} vs />
+      </>}
+    </details>
+  );
+}
+
 function Attribution({ note }: { note?: Comfort | null }) {
   return (
     note && (
@@ -995,24 +1021,7 @@ export function DraftForgePanel(props: Props) {
           <span title="Role picks plus bans across the cohort">Pres {pct(c.presence_rate)}</span>
         </div>
         <Attribution note={c.coach_override} />
-        <details className="forge-card-details" onKeyDown={event => {
-          if (event.key !== "Escape" || !event.currentTarget.open) return;
-          event.preventDefault();
-          event.stopPropagation();
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
-        }}>
-          <summary>
-            Fit &amp; pairs · {c.structural_fit < 0 ? "Unknown" : c.structural_fit + " gaps closed"}
-            {c.sparse_support && <span className="forge-warning">Low sample</span>}
-          </summary>
-          <p>{c.structural_profile?.tags.join(" · ") || "No profile"} · Blind {pct(c.blind_rate)}</p>
-          <p>{gameCount(c.games)} in role · {c.bans} {c.bans === 1 ? "ban" : "bans"} across all roles</p>
-          <EvidenceDetails row={c} />
-          <p>{c.objective_score_basis}</p>
-          <PairList rows={c.synergies} />
-          <PairList rows={c.matchups} vs />
-        </details>
+        <CandidateDetails candidate={c} />
       </article>
     );
   }

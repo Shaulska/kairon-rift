@@ -140,8 +140,8 @@ button.champ-card:hover {
   border-color: var(--ro-interactive);
 }
 button.champ-card[aria-pressed="true"] {
-  border: 2px solid var(--ro-interactive);
-  padding: 4px;
+  border-color: var(--ro-interactive);
+  box-shadow: inset 0 0 0 1px var(--ro-interactive);
   background: var(--ro-selected);
 }
 button.champ-card {

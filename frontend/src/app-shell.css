@@ -767,7 +767,6 @@
   grid-template-rows: auto auto minmax(0, 1fr);
   background: var(--z3-overlay-bg);
   backdrop-filter: blur(var(--z3-overlay-blur));
-  -webkit-backdrop-filter: blur(var(--z3-overlay-blur));
   border-left: 1px solid var(--border-strong);
   box-shadow: var(--shadow-z3);
   color: var(--ink-primary);
@@ -932,7 +931,6 @@
   border-radius: var(--radius-card);
   background: var(--z3-overlay-bg);
   backdrop-filter: blur(var(--z3-overlay-blur));
-  -webkit-backdrop-filter: blur(var(--z3-overlay-blur));
   color: var(--ink-primary);
   box-shadow: var(--shadow-z3);
   overflow: hidden;
@@ -1178,7 +1176,6 @@
   border-radius: var(--radius-panel);
   background: var(--z3-overlay-bg);
   backdrop-filter: blur(var(--z3-overlay-blur));
-  -webkit-backdrop-filter: blur(var(--z3-overlay-blur));
   box-shadow: var(--shadow-z3);
   color: var(--ink-primary);
   display: grid;
@@ -1449,7 +1446,6 @@
   border-radius: var(--radius-card);
   background: var(--z3-overlay-bg);
   backdrop-filter: blur(var(--z3-overlay-blur));
-  -webkit-backdrop-filter: blur(var(--z3-overlay-blur));
   box-shadow: var(--shadow-z3);
   color: var(--ink-primary);
   overflow-y: auto;
@@ -1620,6 +1616,7 @@
     height: calc(100dvh - var(--kr-dock));
     overflow-y: auto;
   }
+  .app-shell:has(.main-shell > .kc-orb) > .sidebar.kr-rail { flex: none; }
   .main-shell:has(> .kc-orb) .main-content { padding-bottom: var(--kr-dock); }
 
   .kr-stepper {
