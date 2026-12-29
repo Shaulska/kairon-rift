@@ -465,7 +465,8 @@
   .kr-bar-left:has(+ .kr-bar-right .kr-density-toggle) .breadcrumb { display: none; }
 }
 @container toolbar (max-width: 735px) {
-  .app-shell .kr-global-bar .kr-bar-right:has(.kr-density-toggle) { flex-wrap: wrap; flex: 1 1 auto; gap: 4px; }
+  .app-shell .kr-global-bar .kr-bar-left .badge { flex-shrink: 1; white-space: normal; overflow-wrap: anywhere; }
+  .app-shell .kr-global-bar .kr-bar-right { flex-wrap: wrap; flex: 1 1 auto; gap: 4px; }
   .kr-bar-left .breadcrumb { display: none; }
 }
 @container toolbar (max-width: 594px) {

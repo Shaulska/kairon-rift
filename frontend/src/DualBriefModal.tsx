@@ -39,6 +39,19 @@ export function DualBriefModal({
   onAuthError: (error: unknown) => void;
   onSwitchLegacy?: () => void;
 }) {
+  // Resolve the async opener before useModalDialog captures focus for Escape and Close.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (active?.matches("#role-tasks .kr-brief-actions")) {
+      const issue = active.querySelector<HTMLButtonElement>(".kr-issue-brief:enabled");
+      (issue ?? active.querySelector<HTMLButtonElement>("button:enabled"))?.focus({ preventScroll: true });
+    } else if (active?.matches("body, #main-content, #role-tasks")) {
+      // Map Log replaces Issue with Open Brief Export after a successful write.
+      document.querySelector<HTMLButtonElement>(
+        ".kr-manual-log-grid section > .kr-brief-actions > button:enabled, #role-tasks .kr-brief-controls button:enabled",
+      )?.focus({ preventScroll: true });
+    }
+  }, []);
   const dialog = useModalDialog(close);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const isViewer =

@@ -524,6 +524,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
               <small>{status?.demo_model} · Demo chat and transcription share the daily team allowance. Resets at midnight UTC.</small>
             </>
           ) : <p>Uses the saved series, cached references and tactical rules. Chat stays on this server.</p>}
+          <small><a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy · Chat, keys and voice dictation</a></small>
           {busy && <p role="status">{busy}</p>}
           {note && <p role="status">{note}</p>}
           <button type="button" className="kc-primary" disabled={pending}

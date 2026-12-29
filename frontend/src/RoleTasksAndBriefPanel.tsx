@@ -59,6 +59,7 @@ export function RoleTasksAndBriefPanel({
   const [action, setAction] = useState("");
   const instruction = action.trim() ? trigger.trim() + " → " + action.trim() : trigger.trim();
   const roleSelect = useRef<HTMLSelectElement>(null);
+  const briefActions = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!initialNoteId) return;
     roleSelect.current?.focus();
@@ -157,7 +158,7 @@ export function RoleTasksAndBriefPanel({
           )}
         </div>
 
-        <div className="kr-brief-actions">
+        <div className="kr-brief-actions" ref={briefActions} tabIndex={-1}>
           {activeBrief && (
             <Button disabled={disabled || !onOpenBriefModal} onClick={onOpenBriefModal}
               title="Preview & Export Dual Brief">
@@ -165,6 +166,7 @@ export function RoleTasksAndBriefPanel({
             </Button>
           )}
           <Button
+            className="kr-issue-brief"
             variant={activeBrief ? "secondary" : "primary"}
             disabled={disabled || !onOpenBriefModal || !isCoach || !planActive}
             title={
@@ -174,7 +176,11 @@ export function RoleTasksAndBriefPanel({
                   ? "Activate the current map plan before issuing a brief"
                   : "Issue Brief"
             }
-            onClick={() => void onIssueBrief()}
+            onClick={() => {
+              // The issue button is disabled during the write. Keep its group as the opener.
+              briefActions.current?.focus({ preventScroll: true });
+              void onIssueBrief();
+            }}
           >
             Issue &amp; Export Brief
           </Button>

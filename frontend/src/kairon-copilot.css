@@ -174,6 +174,7 @@
 .kc-settings, .kc-stream { padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .kc-settings, .kc-settings label, .kc-starters { display: grid; gap: 12px; }
 .kc-settings { gap: 8px; padding-block: 12px; }
+.kc-settings a { color: var(--ro-selection-text); }
 .kc-settings label { min-width: 0; gap: 4px; font-size: 13px; font-weight: 700; }
 .kc-settings :is(select,input), .kc-compose textarea {
   min-width: 0;
@@ -186,6 +187,10 @@
   font: 500 14px/1.45 var(--font-ui);
 }
 .kc-panel ::placeholder { color: var(--ink-secondary); opacity: 1; }
+/* WebKit includes the native select border in its scrollable width on narrow screens. */
+@media (max-width: 600px) and (forced-colors: none) {
+  .kc-settings select { border: 0; box-shadow: inset 0 0 0 1px var(--border-strong); white-space: normal; }
+}
 .kc-actions button { border-color: var(--border-strong); flex: auto; font-size: 13px; }
 .kc-compose .kc-actions button { flex: 1; min-height: var(--kr-control-height); font-weight: 600; line-height: 1.3; }
 .kc-stream { min-height: 90px; }
@@ -220,6 +225,7 @@
 .kc-turn summary { display: list-item; color: var(--ro-selection-text); }
 .kc-compose { flex: none; display: grid; gap: 16px; padding: 16px; border-top: 1px solid var(--border-glass); }
 .kc-compose textarea { resize: none; }
+.kc-compose textarea::placeholder { max-width: 100%; }
 .kc-setup { display: grid; gap: 8px; color: var(--ro-selection-text); font-size: 13px; font-weight: 600; }
 .kc-setup .kc-actions button { flex: auto; padding: 4px; }
 .kc-setup .kc-actions button:first-child { color: var(--ro-selection-text); background: var(--accent-cyan-soft); }

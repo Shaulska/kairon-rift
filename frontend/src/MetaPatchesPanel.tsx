@@ -21,6 +21,7 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
   championFor: (id: string) => string;
 }) {
   const [data, setData] = useState<PatchRegimesResponse | null>(null);
+  const { data: catalog } = useKb(kbApi.catalog, onAuthError);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -84,8 +85,9 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
         </>}
       </details>}
     </section>
-    <KnowledgeBase onAuthError={onAuthError} />
+    <KnowledgeBase onAuthError={onAuthError} catalog={catalog?.champions} />
     {state && <SeriesPlanning state={state} nameFor={nameFor} championFor={championFor} />}
+    <CachedBuildChanges onAuthError={onAuthError} catalog={catalog?.champions} />
     <section className="panel evidence-stack" aria-label="Patch reference">
       <p className="body-muted">Separate reference · Applicability unknown</p>
       <h2>Check a second-cast timing</h2>
@@ -120,9 +122,37 @@ function useKb<T>(load: (signal: AbortSignal, filters: string, id: string) => Pr
   return { data, pending };
 }
 
-function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
+type EvidenceProps = { onAuthError: AuthError; catalog?: CatalogChampion[] };
+
+const loadBuildChanges = (signal: AbortSignal) => api.catalogPatchDiff({}, signal);
+
+function CachedBuildChanges({ onAuthError, catalog }: EvidenceProps) {
+  const { data, pending } = useKb(loadBuildChanges, onAuthError);
+  return <section className="panel evidence-stack kb-build-diff" aria-labelledby="kb-build-title">
+    <h2 id="kb-build-title">Cached Data Dragon build changes</h2>
+    {!data ? pending : data.status === "ready" ?
+      <details>
+        <summary>{data.from_version} → {data.to_version} · {data.champions.length} {data.champions.length === 1 ? "champion" : "champions"} changed</summary>
+        <p className="body-muted">Data Dragon static build diff · {data.locale} · Verify tournament realm applicability separately.</p>
+        {data.champions.map(champion => (
+          <div className="kb-line" key={champion.champion_id}>
+            <ChampionPortrait compact name={champion.name} fallbackLabel="No local portrait"
+              imagePath={catalog?.find(item => item.id === champion.champion_id)?.image_url} />
+            <strong>{champion.name}</strong>
+            <div>{champion.changes.map(change => (
+              <div key={change.field}>{change.field} · {change.before} → <strong>{change.after}</strong>
+                {change.category === "SPELL_COOLDOWN" && " s"}</div>
+            ))}</div>
+          </div>
+        ))}
+      </details> : data.cached_versions.length === 1
+      ? <p>Only one cached build ({data.cached_versions[0]}) is stored locally. Comparison requires two cached editions.</p>
+      : <p>Build comparison unavailable. Two cached editions are required.</p>}
+  </section>;
+}
+
+function KnowledgeBase({ onAuthError, catalog }: EvidenceProps) {
   const { data, pending } = useKb(kbApi.status, onAuthError);
-  const { data: catalog } = useKb(kbApi.catalog, onAuthError);
   const [league, setLeague] = useState("ALL_TIER1");
   const [role, setRole] = useState("ALL");
   const [from, setFrom] = useState("");
@@ -197,7 +227,7 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
         </label>
       </div>
       {invalid ? <p role="alert">Choose an end patch on or after the start patch.</p> :
-        <KbResults generation={data.sqlite_sha256} reset={data.active_reset_patch} catalog={catalog?.champions}
+        <KbResults generation={data.sqlite_sha256} reset={data.active_reset_patch} catalog={catalog}
           key={filters.toString()} filters={filters.toString()} onAuthError={onAuthError}
           page={page} setPage={setPage} size={size} setSize={setSize}
           byRate={byRate} search={search} expanded={expanded} setExpanded={setExpanded} />}

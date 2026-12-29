@@ -46,6 +46,10 @@
 .kb-line { display: flex; flex-wrap: wrap; gap: var(--ro-space-8) var(--ro-space-16); align-items: center; }
 .kb-line .champ-portrait { width: var(--ro-target); }
 .kb-line button { margin-inline-start: auto; }
+.kb-build-diff { overflow-wrap: anywhere; }
+.kb-build-diff summary { padding-block: 8px; color: var(--ro-selection-text); font-weight: 600; cursor: pointer; }
+.kb-build-diff .kb-line { padding-block: 8px; border-top: 1px solid var(--border-subtle); }
+.kb-build-diff .kb-line > div { flex: 1 1 16rem; font: 500 13px/1.6 var(--font-mono); }
 .kb-tag, .kb-sparse, .kb-warning {
   border-radius: var(--ro-radius-badge);
   padding: var(--ro-space-4) var(--ro-space-8);

@@ -36,6 +36,8 @@
   min-width: 0;
 }
 
+.scouting-control select { white-space: normal; }
+
 .scouting-control select,
 .scouting-control input {
   min-width: 0;

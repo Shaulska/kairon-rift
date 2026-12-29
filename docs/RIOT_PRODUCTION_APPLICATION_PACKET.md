@@ -1,6 +1,6 @@
 # Kairon Rift · League of Legends Production API application
 
-Owner review draft for WF-160, 27 December 2026. Use the application answers after verifying the merged public release. The production application, ownership challenge, RSO client, live integration and independent legal review are pending.
+Owner review draft updated for WF-190, 29 December 2026. Use the application answers after verifying the merged public release. The production application, ownership challenge, RSO client, live integration and independent legal review are pending.
 
 ## Application fields
 
@@ -24,7 +24,14 @@ We request production access to reduce manual entry for consenting players on th
 
 ### How can a reviewer test it?
 
-Open the website without signing in, choose **Load sample Clash 5-stack**, and inspect the fallback collision. Change a target ban in **Ban rehearsal**. Compare the remaining options, copy the brief or open the primary composition in Draft Forge. Switch to Meta & Intel to inspect the evidence. The tour includes a fictional practice example. The team sign-in page shows invitation and recovery flows. The accompanying local recording shows the proposed opt-in flow separately. Manual preparation remains available while production access is pending.
+Open the website without signing in. Manual preparation remains available while production access is pending.
+
+1. In **Clash**, choose **Load sample Clash 5-stack**. Check which roles share a fallback. Change a target ban in **Ban rehearsal**, then copy the brief or open the primary lineup in **Draft Forge**.
+2. In **Intel → Meta**, filter the Tier-1 Pro stage sample by league, patch and role. Use **25 / 50 / All** to page through returned rows. Open **Cached Data Dragon build changes** to inspect the two cached editions when available. Check the tournament realm separately.
+3. In **Intel → Matchups → 2v2 Duo**, choose Bot + Sup. Fill allied bottom and support, then opposing bottom and support. Open a row and check the denominator. For example, a row with 44 games can show five example match links in the details drawer. The record covers all 44 games. Switch to **1v1** and select both champions for a side-by-side Data Dragon kit comparison under **Abilities & Cooldowns Comparison**. Check the match patch and ability haste before using base cooldowns.
+4. In **Forge → Draft Forge**, try a different pick in the manual sandbox. Choose **Kit** to open **Kit Inspector** and check base abilities and cooldowns by rank.
+
+The tour includes a fictional practice example. The team sign-in page shows invitation and recovery flows. The accompanying local recording shows the proposed opt-in flow separately. The [privacy policy](../frontend/privacy/index.html) at `/privacy/` covers staff-only Ask Kairon, provider access, key handling and optional voice dictation.
 
 ### Which services are requested?
 

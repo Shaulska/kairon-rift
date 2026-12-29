@@ -63,6 +63,10 @@ export function currentClashPool(): CopilotClashContext | undefined {
   return { format, roles, planned_bans, enemy_target_bans };
 }
 
+function isLoopbackHost() {
+  return ["localhost", "127.0.0.1", "[::1]", "::1"].includes(window.location.hostname);
+}
+
 export async function requestData(
   path: string,
   body?: Record<string, unknown>,
@@ -105,7 +109,9 @@ export async function requestData(
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new ApiError(
-      "The local backend is unavailable. Start the API, then refresh this workspace.",
+      isLoopbackHost()
+        ? "The local backend is unavailable. Start the API, then refresh this workspace."
+        : "Unable to reach Kairon Rift right now. Check your connection and try again.",
       "CONNECTION_FAILED",
       0,
     );

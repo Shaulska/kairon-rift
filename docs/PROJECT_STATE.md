@@ -4,6 +4,12 @@
 
 **Updated:** 2026-12-29 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
+## Merged & deployed baseline
+
+**29 December 2026** — The WF-190 brief identifies `main @ a4a980d` as the deployed baseline. It includes WF-185, WF-185B, WF-185C, WF-186, WF-187 and WF-189. The local checkout matches that revision. This checkpoint did not query production.
+
+**WF-190** remains an uncommitted candidate on `feat/wf190-release-readiness-privacy-and-zoom-polish` pending architect and owner review. It updates the [Riot review steps](RIOT_PRODUCTION_APPLICATION_PACKET.md), staff privacy disclosures, cached build evidence, zoom and mobile layouts, focus and connection recovery. The owner controls the separate public history export before 12 January 2027. The dated records below describe the state at each checkpoint.
+
 ## Current stage
 
 **WF-189 (2026-12-29)** — Local, uncommitted candidate on `feat/wf189-coaching-accuracy-and-live-copilot` from main `ce960d03808e`. [Issued Dual Briefs](FIRST_SLICE_API.md#issued-dual-brief) preserve the approved map condition. Ask Kairon declines unavailable evidence before navigation, names stage leaders, preserves requested spells and distinguishes changed, unchanged and unavailable Forge comparisons. [Regression checks](../tests/backend/test_wf189_coaching_accuracy_and_copilot.py) use local evidence and simulated provider replies. Owner and architect review of the diff and local `.test-artifacts/wf189/HANDOFF.md` comes next. Live Gemini verification remains pending. No model admission or deployment change.

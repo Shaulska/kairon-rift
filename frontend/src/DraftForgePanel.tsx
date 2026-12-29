@@ -1067,9 +1067,11 @@ export function DraftForgePanel(props: Props) {
         <header><strong>Kit Inspector</strong>
           <Button variant="secondary" onClick={() => setInspect(undefined)}>Close</Button>
         </header>
-        {edition && championMeta(inspect).art
-          ? <KitComparison champions={[championMeta(inspect).art!]} {...edition} />
-          : <p role="status">No local kit for {championMeta(inspect).name}.</p>}
+        <div className="forge-kit-body" role="region" aria-label="Kit details" tabIndex={0}>
+          {edition && championMeta(inspect).art
+            ? <KitComparison champions={[championMeta(inspect).art!]} {...edition} />
+            : <p role="status">No local kit for {championMeta(inspect).name}.</p>}
+        </div>
       </dialog>}
       <div className="forge-strip" role="status">
         {guest && <span>Sandbox mode · Sign in for Team Playbooks &amp; Coach Overrides</span>}
