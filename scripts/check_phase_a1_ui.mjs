@@ -100,8 +100,14 @@ try {
   }
   await page.route('**/v1/research/runs', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
   await navigate('Research');
+  const archive = page.locator('#offline-runs');
+  await expect(archive).toHaveJSProperty('open', false);
+  await expect(page.getByRole('alert')).toContainText('Research records unavailable');
   await button('Retry').click();
+  await page.locator('.lab-strip summary').click();
   await expect(page.getByText(/UNCONFIGURED/)).toBeVisible();
+  await button('Offline runs').click();
+  await expect(archive.locator(':scope > summary')).toBeFocused();
   await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('M08');
   await expect(page.locator('.research-grid article')).toHaveCount(1);
   await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('');
@@ -136,6 +142,8 @@ try {
       }
       await navigate('Research');
       await expect(page.locator('.research-boundary')).toContainText('MODEL_NOT_ADMITTED · M08_MODEL_NOT_ADMITTED');
+      await expect(archive).toHaveJSProperty('open', false);
+      await archive.locator(':scope > summary').press('Enter');
       const shadow = page.locator('article').filter({ hasText: 'WF-092 F3' });
       await shadow.locator('summary').press('Enter');
       await expect(shadow.locator('tbody tr')).toHaveCount(9);
@@ -190,6 +198,7 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await navigate('Research');
+  await archive.locator(':scope > summary').press('Enter');
   await page.evaluate(() => { document.body.style.zoom = '200%'; });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '200% reflow');
   await page.evaluate(() => { document.body.style.zoom = ''; });

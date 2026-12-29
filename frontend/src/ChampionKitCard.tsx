@@ -1,95 +1,168 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState } from "react";
-import { ChampionPortrait } from "./Champion";
-import type { CatalogChampion, CatalogPatchDiffResponse, ChampionKitResponse } from "../../contracts/generated/http";
+import { ChampionPortrait, useCatalogLookup } from "./Champion";
+import type {
+  CatalogChampion, CatalogPatchDiffResponse, ChampionKitResponse, ChampionKitView, ChampionSpellView,
+} from "../../contracts/generated/http";
 import { api } from "./api";
 import "./champion-kit.css";
 
 const statNames: Record<string, string> = {
-  hp: "HP", mp: "Resource pool", movespeed: "Move speed", armor: "Armor", spellblock: "MR",
+  hp: "HP", mp: "Mana", movespeed: "Move speed", armor: "Armor", spellblock: "MR",
   attackrange: "Attack range", attackdamage: "Attack damage", attackspeed: "Attack speed",
 };
 
-function fieldLabel(field: string) {
+export function fieldLabel(field: string) {
   const [stat, spell] = field.split(".");
   if (spell) return stat + " " + spell.replace("_burn", "");
   const base = stat.replace("_per_level", "");
-  return (statNames[base] ?? base) + (base === stat ? "" : " per level");
+  return (statNames[base] ?? base.replaceAll("_", " ")) + (base === stat ? "" : " per level");
+}
+
+function formatSpellReach(rangeBurn = "") {
+  const valid = rangeBurn.split("/").every(value =>
+    /^\d+(?:\.\d+)?$/.test(value.trim()) && Number(value) > 25 && Number(value) < 25000);
+  return valid ? "Range " + rangeBurn : "Reach unverified";
+}
+
+type KitEdition = { build: string | null; locale: string };
+
+// Callers key the inspection by champion and catalog edition, including a change of pair.
+function useKit(id?: string, edition?: KitEdition) {
+  const [result, setResult] = useState<ChampionKitResponse | null>();
+  const [diff, setDiff] = useState<CatalogPatchDiffResponse | null>();
+  const [attempt, setAttempt] = useState(0);
+  const [diffAttempt, setDiffAttempt] = useState(0);
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    api.championKit(id, signal).then(value => {
+      if (!signal.aborted) setResult(value);
+    }).catch(() => { if (!signal.aborted) setResult(null); });
+    return () => controller.abort();
+  }, [id, attempt]);
+
+  const mismatch = result && ((edition && (result.version !== edition.build || result.locale !== edition.locale))
+    || (result.kit && result.kit.champion_id !== id));
+  const kit = !mismatch && result?.version ? result.kit : null;
+  useEffect(() => {
+    if (!kit || !result?.version) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    api.catalogPatchDiff({
+      champion_id: kit.champion_id, to_version: result.version, locale: result.locale,
+    }, signal).then(value => {
+      if (!signal.aborted) setDiff(value);
+    }).catch(() => { if (!signal.aborted) setDiff(null); });
+    return () => controller.abort();
+  }, [kit, result, diffAttempt]);
+
+  // The champion-scoped endpoint omits unchanged champions and rejects missing predecessors.
+  const comparable = diff?.status === "ready" && diff.to_version === result?.version &&
+    diff.locale === result?.locale && diff.from_version && diff.from_version !== diff.to_version &&
+    diff.champions.every(c => c.champion_id === id);
+  const changes = comparable ? diff.champions[0]?.changes ?? [] : undefined;
+  const retryKit = () => { setResult(undefined); setAttempt(n => n + 1); };
+  const retryDiff = () => { setDiff(undefined); setDiffAttempt(n => n + 1); };
+  return { kit, result, mismatch, diff, changes, retryKit, retryDiff };
+}
+
+type Inspection = ReturnType<typeof useKit>;
+
+function PatchChanges({ diff, changes, retryDiff }: Inspection) {
+  return <div className="kit-diff" data-changed={Boolean(changes?.length)} role="status">
+    {diff === undefined ? "Checking previous build…" : !diff || !changes ? <>
+      Comparison unavailable
+      {diff === null && <button type="button" className="button button-secondary" onClick={retryDiff}>Retry</button>}
+    </> : <>
+      <strong>{changes.length ? "Patch changes" : "No tracked changes"}</strong> · {diff.from_version} → {diff.to_version}
+      {changes.map(c => <div key={c.field}>
+        {fieldLabel(c.field)} · {c.before} → <strong>{c.after}{c.category === "SPELL_COOLDOWN" && " s"}</strong>
+      </div>)}
+    </>}
+  </div>;
+}
+
+function Spell({ spell, changed }: { spell: ChampionSpellView; changed: boolean }) {
+  return <div className="kit-spell">
+    <strong>{spell.name}</strong>
+    {changed && <span className="kit-changed">Changed</span>}
+    <span className="kit-vector"><span className="sr-only">Cooldown </span>{spell.cooldown_burn} s · {formatSpellReach(spell.range_burn)}</span>
+  </div>;
+}
+
+function FullText({ kits, activeId }: { kits: ChampionKitView[]; activeId?: string }) {
+  if (!kits.length) return null;
+  return <details className="kit-full-text">
+    <summary>Show full ability text</summary>
+    {kits.map(kit => <section key={kit.champion_id} data-current={!activeId || activeId === kit.champion_id}>
+      <h4>{kit.name} · Data Dragon · {kit.profile.resource}</h4>
+      <p><strong>P · {kit.passive.name}</strong> — {kit.passive.description}</p>
+      {kit.spells.map(spell => <p key={spell.slot}>
+        <strong>{spell.slot} · {spell.name}</strong> — {spell.description}
+        <span>Cost {spell.cost_burn} · Range (raw): {spell.range_burn}</span>
+      </p>)}
+    </section>)}
+  </details>;
+}
+
+const caveat = "Data Dragon · Base seconds by rank. Check the match patch and ability haste.";
+const kitRows = ["Champion", "Patch changes", "Base profile", "Passive", "Q", "W", "E", "R · Ultimate"];
+
+function KitColumn({ inspection, champion, imagePath, current }: {
+  inspection: Inspection; champion?: CatalogChampion; imagePath?: string; current?: boolean;
+}) {
+  const { kit, result, mismatch, changes, retryKit } = inspection;
+  const name = champion?.name ?? kit?.name;
+  const stats = kit?.stats;
+  const spellInfo = (spell: ChampionSpellView) =>
+    <Spell spell={spell} changed={!!changes?.some(c => c.field.startsWith(spell.slot + "."))} />;
+  return <div className={champion ? "kit-column" : "champion-kit"} role="group" aria-label={name} data-current={current}>
+    {name && <div className="kit-heading">
+      <ChampionPortrait compact fallbackLabel="No local portrait" name={name} imagePath={champion?.image_url ?? imagePath} />
+      <div><strong>{name}</strong>
+        {kit && <div>{result?.version} · {result?.locale} · {result?.catalog_status}</div>}
+      </div>
+    </div>}
+    {result === undefined ? <div role="status" className="kit-skeleton">Loading abilities…</div>
+      : !kit || !stats ? <div role="status">
+        {mismatch ? "Catalog build or locale changed. Refresh to compare." :
+          result ? "Kit unavailable in this local edition." : "Could not load this kit."}
+        <button className="button button-secondary" type="button" onClick={retryKit}>Retry</button>
+      </div> : <>
+        <PatchChanges {...inspection} />
+        <div className="kit-profile">
+          <strong>{{ MELEE: "Melee", MID_RANGE: "Mid range", LONG_RANGE: "Long range" }[kit.profile.range_band]}</strong>
+          {" · "}Attack range {stats.attackrange} · MS {stats.movespeed} · HP {stats.hp} · Armor {stats.armor} · MR {stats.spellblock}
+        </div>
+        <div className="kit-ability"><span className="kit-slot">P</span><strong>{kit.passive.name}</strong></div>
+        {champion ? kit.spells.map(spell => (
+          <div className="kit-ability" key={spell.slot} data-spell={spell.slot}>
+            <span className="kit-slot">{spell.slot}</span>
+            {spellInfo(spell)}
+          </div>
+        )) : <table aria-label={name + " abilities"}>
+          <tbody>{kit.spells.map(spell => (
+            <tr key={spell.slot} data-spell={spell.slot}>
+              <th scope="row"><span className="kit-slot">{spell.slot}</span></th>
+              <td>{spellInfo(spell)}</td>
+            </tr>
+          ))}</tbody>
+        </table>}
+        {!champion && <FullText kits={[kit]} />}
+      </>}
+  </div>;
 }
 
 function KitContents({ championId }: { championId: string }) {
-  const [result, setResult] = useState<ChampionKitResponse | null>(null);
-  const [diff, setDiff] = useState<CatalogPatchDiffResponse | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    async function load() {
-      const response = await api.championKit(championId, signal);
-      if (signal.aborted) return;
-      setResult(response);
-      if (!response.kit || !response.version) return;
-      // Pin the comparison to this exact build even if another edition arrives during the request.
-      const changes = await api.catalogPatchDiff({
-        champion_id: response.kit.champion_id, to_version: response.version, locale: response.locale,
-      }, signal);
-      if (!signal.aborted) setDiff(changes);
-    }
-    load().catch(() => { if (!signal.aborted) setFailed(true); });
-    return () => controller.abort();
-  }, [championId]);
-
-  if (!result) return <div role="status">{failed ? "Could not read the kit. Reopen to retry." : "Loading abilities…"}</div>;
-  if (!result.kit) return <div role="status">Ability kit unavailable in current local cache.</div>;
-
-  const { name, profile, stats, passive, spells } = result.kit;
-  const changes = diff?.champions[0]?.changes;
-  return (
-    <div className="champion-kit">
-      <div className="kit-source">
-        <strong>{name}</strong> · Data Dragon {result.version} · {result.locale}
-        {result.catalog_status === "stale" && " · Stale cache"}
-        <div>Base values by rank. Verify the match patch.</div>
-      </div>
-      <div className="kit-stats">
-        <strong>{{ MELEE: "Melee", MID_RANGE: "Mid range", LONG_RANGE: "Long range" }[profile.range_band]}</strong>
-        <span>Range {stats.attackrange}</span><span>MS {stats.movespeed}</span><span>HP {stats.hp}</span>
-        <span>Armor {stats.armor}</span><span>MR {stats.spellblock}</span><span>Resource · {profile.resource}</span>
-      </div>
-      {changes && changes.length > 0 && diff?.status === "ready" ? (
-        <div className="kit-diff">
-          <strong>Patch diff</strong> · {diff.from_version} to {diff.to_version}
-          {changes.map(c => {
-            const unit = c.category === "SPELL_COOLDOWN" ? "s" : "";
-            return <div key={c.field}>{fieldLabel(c.field)} · {c.before}{unit} → <strong>{c.after}{unit}</strong></div>;
-          })}
-        </div>
-      ) : diff?.status === "ready" ? (
-        <div>No tracked changes since {diff.from_version}.</div>
-      ) : <div role="status">{diff || failed ? "Patch comparison unavailable." : "Checking previous build…"}</div>}
-      <div><strong>Passive · {passive.name}</strong> — {passive.description}</div>
-      <table aria-label={name + " abilities"}>
-        <tbody>
-          {spells.map(spell => (
-            <tr key={spell.slot}>
-              <th scope="row">{spell.slot}</th>
-              <td>
-                <div className="kit-spell">
-                  <strong>{spell.name}</strong>
-                  <span>Cooldown {spell.cooldown_burn}s</span>
-                  <span>Cost {spell.cost_burn}</span>
-                  <span>Range {spell.range_burn}</span>
-                </div>
-                {spell.description}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  const inspection = useKit(championId);
+  const { images } = useCatalogLookup(true);
+  return <>
+    <p>{caveat}</p>
+    <KitColumn inspection={inspection} imagePath={images[championId]} />
+  </>;
 }
 
 export function ChampionKitCard({ championId, name, draft }: {
@@ -107,93 +180,30 @@ export function ChampionKitCard({ championId, name, draft }: {
   );
 }
 
-type KitEdition = { build: string | null; locale: string };
+type ComparisonProps = KitEdition & { champions: CatalogChampion[] };
 
-function PatchChanges({ id, build, locale }: KitEdition & { id: string }) {
-  const [open, setOpen] = useState(false);
-  const [diff, setDiff] = useState<CatalogPatchDiffResponse | null>();
-  useEffect(() => {
-    if (!open || !build || diff) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    api.catalogPatchDiff({ champion_id: id, to_version: build, locale }, signal).then(value => {
-      if (!signal.aborted) setDiff(value.to_version === build && value.locale === locale ? value : null);
-    }).catch(() => { if (!signal.aborted) setDiff(null); });
-    return () => controller.abort();
-  }, [open, id, build, locale, diff]);
-  const changes = diff?.champions.find(c => c.champion_id === id)?.changes;
-  return <details className="kit-disclosure" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>Patch diff</summary>
-    {open && (diff === undefined ? "Checking previous build…" : diff?.status !== "ready"
-      ? "Patch comparison unavailable." : <>
-        <strong>{diff.from_version} → {diff.to_version}</strong>
-        {changes?.length ? changes.map(c => <div key={c.field}>
-          {fieldLabel(c.field)} · {c.before} → {c.after}
-        </div>) : <div>No tracked changes.</div>}
-      </>)}
-  </details>;
-}
-
-const kitRows = ["Champion", "Base profile", "Passive", "Q", "W", "E", "R · Ultimate", "Patch history"];
-
-function KitColumn({ champion, build, locale }: KitEdition & { champion: CatalogChampion }) {
-  const [result, setResult] = useState<ChampionKitResponse | null>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    api.championKit(champion.id, signal).then(value => {
-      if (!signal.aborted) setResult(value);
-    }).catch(() => { if (!signal.aborted) setResult(null); });
-    return () => controller.abort();
-  }, [champion.id, attempt]);
-  const mismatch = result && (result.version !== build || result.locale !== locale ||
-    (result.kit && result.kit.champion_id !== champion.id));
-  const kit = !mismatch && build ? result?.kit : null;
-  const stats = kit?.stats;
-  return <div className="kit-column" role="group" aria-label={champion.name}>
-    <div className="kit-heading">
-      <ChampionPortrait compact fallbackLabel="No local portrait" name={champion.name} imagePath={champion.image_url} />
-      <div><strong>{champion.name}</strong>
-        {kit && <div>{build} · {locale} · {result?.catalog_status}</div>}
-      </div>
-    </div>
-    {result === undefined ? <div role="status" className="kit-skeleton">Loading abilities…</div>
-      : !kit || !stats ? <div role="status">
-        {mismatch ? "Catalog build or locale changed. Refresh to compare." :
-          result ? "Kit unavailable in this local edition." : "Could not load this kit."}
-        <button className="button button-secondary" type="button" onClick={() => {
-          setResult(undefined); setAttempt(n => n + 1);
-        }}>Retry</button>
-      </div> : <>
-        <div className="kit-profile">
-          <strong>Attack range {stats.attackrange} · {stats.attackrange <= 300 ? "Melee"
-            : stats.attackrange >= 525 ? "Long" : "Mid"}</strong>
-          <span>Move speed {stats.movespeed}</span>
-          <span>HP {stats.hp} · Armor {stats.armor} · MR {stats.spellblock}</span>
-        </div>
-        <div><strong>{kit.passive.name}</strong>{kit.passive.description}</div>
-        {kit.spells.map(spell => (
-          <div key={spell.slot} data-spell={spell.slot}>
-            <strong>{spell.name}</strong>
-            <div className="kit-vector">Cooldown {spell.cooldown_burn}s · Range {spell.range_burn}</div>
-            {spell.description}
-          </div>
-        ))}
-        <PatchChanges id={champion.id} build={build} locale={locale} />
-      </>}
-  </div>;
-}
-
-export function KitComparison({ champions, build, locale }: KitEdition & { champions: CatalogChampion[] }) {
+export function KitComparison({ champions, build, locale }: ComparisonProps) {
   const sides = [...new Map(champions.map(c => [c.id, c])).values()].slice(0, 2);
+  return <KitPair key={[build, locale, ...sides.map(c => c.id)].join("/")}
+    champions={sides} build={build} locale={locale} />;
+}
+
+function KitPair({ champions, ...edition }: ComparisonProps) {
+  const first = useKit(champions[0]?.id, edition);
+  const second = useKit(champions[1]?.id, edition);
+  const [active, setActive] = useState(0);
+  const sides = [first, second];
   return <section className="kit-compare kr-surface-z0" aria-label="Champion kit comparison">
-    <h3>{sides.length > 1 ? "Abilities & Cooldowns Comparison" : "Abilities & Cooldowns"}</h3>
-    <p>Data Dragon · Base seconds by rank. Check the match patch and ability haste.</p>
-    <div className="kit-matrix" data-sides={sides.length}>
+    <h3>{champions.length > 1 ? "Abilities & Cooldowns Comparison" : "Abilities & Cooldowns"}</h3>
+    <p>{caveat}</p>
+    {champions.length > 1 && <div className="kit-switch" role="group" aria-label="Show champion">
+      {champions.map((c, i) => <button key={c.id} type="button" aria-pressed={i === active}
+        onClick={() => setActive(i)}>{c.name}</button>)}
+    </div>}
+    <div className="kit-matrix" data-sides={champions.length}>
       <div className="kit-labels">{kitRows.map(row => <strong key={row}>{row}</strong>)}</div>
-      {sides.map(champion => <KitColumn key={[champion.id, build, locale].join("/")}
-        champion={champion} build={build} locale={locale} />)}
+      {champions.map((champion, i) => <KitColumn key={champion.id} champion={champion} inspection={sides[i]} current={active === i} />)}
     </div>
+    <FullText activeId={champions[active]?.id} kits={sides.flatMap(side => side.kit ?? [])} />
   </section>;
 }

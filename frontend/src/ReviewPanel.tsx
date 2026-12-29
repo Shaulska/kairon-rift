@@ -574,7 +574,7 @@ export function ReviewPanel({
           <p className="body-muted">
             {seriesClosed
               ? "Series closed · no subsequent map."
-              : `${nextPoolCount} open champions remaining for Map ${mapNo + 1}.`}
+              : `${nextPoolCount} open champions remaining for Map ${mapNo + 1} (${cumulativeExcluded} prior picks excluded, bans return).`}
           </p>
         </article>
 

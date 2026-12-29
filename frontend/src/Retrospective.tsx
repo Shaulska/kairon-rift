@@ -152,7 +152,7 @@ function StaticReview() {
             <button disabled={blocked} onClick={() => change(0, true)}>Reset replay</button>
           </div>
           <p className="observer-cutoff" data-generation={view.generation}>
-            Virtual file order · File line {frame.file_line} · Generation {view.generation} · {phaseLabels[frame.phase]}
+            Replay file order · File line {frame.file_line} · Generation {view.generation} · {phaseLabels[frame.phase]}
           </p>
           <p className="observer-disclosure">Historical receipt and team visibility are unverified.</p>
         </section>

@@ -81,7 +81,10 @@ export default function TimedReplay({local}: {local:boolean}) {
           <SourceClock label="Source game clock" seconds={frame?.clock_seconds ?? null} />
         </div>
         {view.error && <p role="alert">Stopped after file line {view.cursor} ({view.error}). Start a new replay to retry.</p>}
-        <p className="observer-cutoff">{view.perspective} · {view.availability}</p>
+        <details className="observer-cutoff">
+          <summary>{view.perspective === "FICTIONAL_OBSERVER" ? "Fictional observer" : "Retrospective observer"} · Replay file order</summary>
+          {view.perspective} · {view.availability}
+        </details>
         {view.objective_review && <div className="observer-cursor" aria-label="Objective review cutoffs">
           <button disabled={busy} onClick={() => change("earlier_cutoff")}>Earlier cutoff</button>
           <button disabled={busy} onClick={() => change("later_cutoff")}>Later cutoff</button>

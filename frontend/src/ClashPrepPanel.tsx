@@ -192,6 +192,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
       <Button variant={populated ? "secondary" : "primary"} onClick={() => startOver(true)}>Load sample Clash 5-stack</Button>
       <Button variant="ghost" onClick={() => startOver()}>Reset</Button>
     </div>
+    <p>Manual preparation works without Riot Sign On (RSO).</p>
     <RiotClashSync auth={auth} sample={team.sample} links={links} setLinks={setLinks} onAuthError={onAuthError} />
     <div className="clash-row">
       <h2>Role pools</h2>
@@ -209,7 +210,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
       setAnswer(undefined); setRetry(n => n + 1);
     }}>Retry evaluation</Button></div>}
     <div className="clash-row">
-      <strong className="clash-tag">Pro Stage Reference · Non-predictive (M04 not admitted)</strong>
+      <strong className="clash-tag">Pro Stage Reference · No validated composition forecast (M04 not admitted)</strong>
       {scope && <span>{scope.synthetic ? "Fictional stage fixture · " : ""}
         {result?.pool_basis === "KB_EDITION" ? gameCount(scope.total_matches) + " in scope" : "No stage source configured"}</span>}
     </div>

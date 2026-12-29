@@ -262,6 +262,10 @@ try {
   assert.ok(parseFloat(firstVisit.rowGap) >= 8);
   await checkFooter();
   await button("Lab").click();
+  const offlineRuns = page.locator("#offline-runs");
+  await offlineRuns.waitFor();
+  assert.equal(await offlineRuns.evaluate(el => el.open), false);
+  await button("Offline runs").click();
   await page.getByRole("combobox", {name: "Model", exact: true}).waitFor();
   await button("Intel").click();
   assert.deepEqual(await evidenceLayout(), firstVisit, "Research CSS changed the Meta layout");

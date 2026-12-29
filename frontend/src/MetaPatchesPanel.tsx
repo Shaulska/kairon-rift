@@ -3,6 +3,7 @@ import { byWinRate } from "./RoleChampionPicker";
 import { RoleMark } from "./RoleMark";
 import { useEffect, useRef, useState } from "react";
 import type { CatalogChampion, KbChampion, KbChampionsResponse, KbRelation, KbStructural, PatchRegimesResponse } from "../../contracts/generated/http";
+import { fieldLabel } from "./ChampionKitCard";
 import { ChampionPortrait } from "./Champion";
 import { gameCount, stageCount } from "./sampleSize";
 import { WinRate, WinRateNote } from "./WinRate";
@@ -140,7 +141,7 @@ function CachedBuildChanges({ onAuthError, catalog }: EvidenceProps) {
               imagePath={catalog?.find(item => item.id === champion.champion_id)?.image_url} />
             <strong>{champion.name}</strong>
             <div>{champion.changes.map(change => (
-              <div key={change.field}>{change.field} · {change.before} → <strong>{change.after}</strong>
+              <div key={change.field}>{fieldLabel(change.field)} · {change.before} → <strong>{change.after}</strong>
                 {change.category === "SPELL_COOLDOWN" && " s"}</div>
             ))}</div>
           </div>
@@ -190,9 +191,8 @@ function KnowledgeBase({ onAuthError, catalog }: EvidenceProps) {
       {data.synthetic && <strong className="kb-tag">Synthetic fixture · Fictional matches and profiles</strong>}
       <p>Compare picks and pairings for preparation or review. Descriptive records only. No live stage use.</p>
       <div className="kb-line">
-        <strong className="kb-tag">{data.cohort_exclusion_policy}</strong>
+        <strong className="kb-tag">Major leagues (academy excluded)</strong>
         <strong>{data.admitted_leagues.join(" · ")}</strong>
-        <span className="kb-code">{data.excluded_scope}</span>
       </div>
       <div ref={filtersRef} className="kb-filters" onChange={e => {
         setPage(0);
@@ -201,7 +201,7 @@ function KnowledgeBase({ onAuthError, catalog }: EvidenceProps) {
         setExpanded("");
       }}>
         <label className="evidence-select">League cohort<select value={league} onChange={e => setLeague(e.target.value)}>
-          {["ALL_TIER1", ...data.admitted_leagues].map(l => <option key={l}>{l}</option>)}
+          {["ALL_TIER1", ...data.admitted_leagues].map(l => <option key={l} value={l}>{l === "ALL_TIER1" ? "All Tier 1" : l}</option>)}
         </select></label>
         <label className="evidence-select">From patch<select value={from} onChange={e => setFrom(e.target.value)}>
           <option value="">{data.active_reset_patch ? data.active_reset_patch + " · reset" : "Earliest"}</option>
@@ -364,6 +364,7 @@ function KbResults({ page, setPage, size, setSize, filters, onAuthError, generat
       <details>
         <summary>Source and calculation · Store quarantine · {quarantine.reduce((n, [, value]) => n + value, 0)} records</summary>
         {quarantine.map(([reason, n]) => <p key={reason}>{reason} · {n}</p>)}
+        <p>{data.selected_cohort} · {data.cohort_exclusion_policy} · {data.excluded_scope}</p>
         <p>{data.evidence_basis} · <WinRateNote weight={data.champions[0]?.prior_weight_m} /></p>
         <p>We flag samples of fewer than five games.
           Blind counts use known draft prefixes only. Bans cover all roles. Presence counts observed picks and bans and can understate pressure when bans are missing. Missing lane gold is unknown.</p>

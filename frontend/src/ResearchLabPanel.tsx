@@ -45,7 +45,7 @@ const gateMarks = {
   PASS_OFFLINE: <Icon name="check" size={14} />,
   FAIL_OFFLINE: <Icon name="close" size={14} />,
   OPEN: <Icon name="clock" size={14} />,
-  NOT_REPORTED: <Icon name="eye-off" size={14} />,
+  NOT_REPORTED: "—",
 };
 
 function inFamily(run: ResearchRun, family: string) {
@@ -57,14 +57,35 @@ function runKey(run: ResearchRun) {
   return JSON.stringify([run.protocol_id, run.model_id, run.run_id]);
 }
 
+const gateGlosses = [
+  ["G0", "Explain offline use", "Check evidence permissions"],
+  ["G1", "Count only eligible choices", "Define the target and data"],
+  ["G2", "Separate samples by 24 hours", "Exclude future knowledge"],
+  ["G3", "Test rankings on later drafts", "Compare against a baseline"],
+  ["G4", "Compare predicted and observed frequencies", "Check probability reliability"],
+  ["G5", "Match scores across implementations", "Check sample size and coverage"],
+  ["G6", "Check performance across groups", "Test sensitivity to assumptions"],
+  ["G7", "Keep decisions with the coach", "Check readiness to run"],
+  ["G8", "Require coach trials and owner approval", "Review which conclusions the evidence supports"],
+];
+
 function GateMatrix({ runs }: { runs: ResearchRun[] }) {
   return <section className="lab-matrix kr-surface-z0" aria-label="G0–G8 gate matrix">
     <div className="research-row">
       <h3>G0–G8 gate matrix</h3>
-      <span className="research-note">{gateMarks.PASS_OFFLINE} Pass · {gateMarks.FAIL_OFFLINE} Fail · {gateMarks.OPEN} Open · {gateMarks.NOT_REPORTED} Unreported</span>
+      <span className="research-note">{gateMarks.PASS_OFFLINE} Pass · {gateMarks.FAIL_OFFLINE} Fail · {gateMarks.OPEN} Open · <span aria-hidden="true">{gateMarks.NOT_REPORTED}</span> Unreported</span>
     </div>
     <p className="research-note">WF-092 and WF-102 use the shadow checklist. Other rows use the general research protocol.
       Project policy locks G1–G6 remain separate. Each row stands alone.</p>
+    <details>
+      <summary>What each gate checks</summary>
+      <table aria-label="Gate meanings">
+        <thead><tr><th>Gate</th><th>Shadow checklist</th><th>General protocol</th></tr></thead>
+        <tbody>{gateGlosses.map(([id, shadow, general]) => (
+          <tr key={id}><th scope="row">{id}</th><td>{shadow}</td><td>{general}</td></tr>
+        ))}</tbody>
+      </table>
+    </details>
     {runs.map(run => <div className="lab-gate-row" key={runKey(run)}>
       <div><strong>{run.model_id}</strong> · {run.run_id}
         <small>{run.protocol_id} · {run.checklist === "SHADOW" ? "Shadow checklist" : "General protocol"}</small>
@@ -72,7 +93,7 @@ function GateMatrix({ runs }: { runs: ResearchRun[] }) {
       <ul className="research-gates" aria-label={run.run_id}>
         {run.gate_results.map(g => <li key={g.gate_id} data-result={g.status} title={g.name}>
           {g.gate_id}<span aria-hidden="true">{gateMarks[g.status]}</span>
-          <span className="sr-only"> {g.name} · {g.status.replaceAll("_", " ")}</span>
+          <span className="sr-only"> {g.name} · {g.status === "NOT_REPORTED" ? "Unreported" : g.status.replaceAll("_", " ")}</span>
         </li>)}
       </ul>
     </div>)}
@@ -208,7 +229,7 @@ function Digest({ value }: { value: string }) {
     }
   }
   return <div className="research-row">
-    <code title={value}>{value.replace(/^sha256:/, "").slice(0, 12)}…</code>
+    <code>SHA-256 · {value.replace(/^sha256:/, "")}</code>
     <Button variant="ghost" icon="copy" onClick={copy}>Copy digest</Button>
     <small role="status">{feedback}</small>
   </div>;
@@ -220,40 +241,61 @@ function ReferenceStatus({ report, registry }: { report: Report; registry?: stri
   const ops = useRead(api.opsHealth, report);
   const cohort = kb.data;
   const bothOff = registry === "UNCONFIGURED" && ops.data?.mode === "UNCONFIGURED";
+  const editions = cohort?.available_patches ?? [];
+  const coverage = editions.length > 1
+    ? `${editions.length} recorded patches (${editions[0]}–${editions.at(-1)})`
+    : editions.length ? "1 recorded patch (" + editions[0] + ")" : "Patch coverage unknown";
+  const stale = ops.data?.feeds?.some(feed => feed.status === "STALE");
+  const sample = cohort?.synthetic ? "synthetic" : "historical";
+  const matches = cohort?.total_matches === 1 ? "match" : "matches";
   return <section className="lab-strip kr-surface-z0" aria-label="Data and operational status">
-    <section>
-      <h3>Knowledge base</h3>
-      {!cohort ? <Pending name="Knowledge base" source={kb} /> : !cohort.configured ?
-        <p>No edition connected. Coverage unknown.</p> : <>
-        <div className="research-row">
-          <strong>{cohort.total_matches.toLocaleString("en-US")} matches</strong>
-          <span className="research-status">{cohort.synthetic ? "Synthetic" : "Historical"}</span>
-        </div>
-        <p>{Object.entries(cohort.league_counts).map(([league, n]) => league + " " + n).join(" · ") || "League counts unknown"}</p>
-        <p>Freshness unknown · Offline snapshot</p>
-        {cohort.sqlite_sha256 ? <Digest key={cohort.sqlite_sha256} value={cohort.sqlite_sha256} /> : <small>Digest unavailable</small>}
-      </>}
-    </section>
-    <section>
-      <h3>Patch regime</h3>
-      <p>KB patches · {cohort?.configured && cohort.available_patches.join(", ") || "Unknown"}</p>
-      <p>KB reset · {cohort?.active_reset_patch ?? (cohort?.configured ? "None registered" : "Unknown")}</p>
-      {!patches.data ? <Pending name="Patch regime" source={patches} /> : <>
-        <p>Default floor · {patches.data.default_from_patch ?? (patches.data.configured ? "None registered" : "Unconfigured")}</p>
-        <small>{patches.data.default_floor_policy?.replaceAll("_", " ") ?? "Policy unknown"}</small>
-      </>}
-    </section>
-    <section>
-      <h3>Operations &amp; feeds</h3>
-      {!ops.data ? <Pending name="Operations" source={ops} /> : <>
-        <p>{bothOff ? "Health & registry" : "Health"} · <code>{ops.data.mode}</code>
-          {ops.data.status !== ops.data.mode && " · " + ops.data.status}</p>
-        {ops.data.feeds?.map(feed => <p key={feed.source_name + feed.feed_kind}>{feed.source_name} · {feed.status} · {
-          feed.freshness_age_seconds == null ? "Age unknown" : feed.freshness_age_seconds + "s old"}</p>)}
-      </>}
-      {!bothOff && <p>Registry · <code>{registry ?? "Unknown"}</code></p>}
-      <code>SCRIM_FEED_NOT_PROVISIONED</code>
-    </section>
+    <div className="research-row">
+      <h2>Data &amp; feeds</h2>
+      <p>{!cohort ? kb.failed ? "Match data unavailable" : "Checking match data…"
+        : !cohort.configured ? "No match data connected"
+        : `${cohort.total_matches.toLocaleString("en-US")} ${sample} ${matches} · ${coverage} · freshness unknown`}
+        {stale && " · Stale feed"}
+        {ops.failed && " · Feed health unavailable"}
+        {" · "}No live scrim feed</p>
+    </div>
+    <details>
+      <summary>Source &amp; operational details</summary>
+      <div className="lab-sources">
+        <section>
+          <h3>Knowledge base</h3>
+          {!cohort ? <Pending name="Knowledge base" source={kb} /> : !cohort.configured ?
+            <p>No edition connected. Coverage unknown.</p> : <>
+            <div className="research-row">
+              <strong>{cohort.total_matches.toLocaleString("en-US")} matches</strong>
+              <span className="research-status">{cohort.synthetic ? "Synthetic" : "Historical"}</span>
+            </div>
+            <p>{Object.entries(cohort.league_counts).map(([league, n]) => league + " " + n).join(" · ") || "League counts unknown"}</p>
+            <p>Freshness unknown · Offline snapshot</p>
+            {cohort.sqlite_sha256 ? <Digest key={cohort.sqlite_sha256} value={cohort.sqlite_sha256} /> : <small>Digest unavailable</small>}
+          </>}
+        </section>
+        <section>
+          <h3>Patch regime</h3>
+          <p>KB patches · {cohort?.configured && cohort.available_patches.join(", ") || "Unknown"}</p>
+          <p>KB reset · {cohort?.active_reset_patch ?? (cohort?.configured ? "None registered" : "Unknown")}</p>
+          {!patches.data ? <Pending name="Patch regime" source={patches} /> : <>
+            <p>Default floor · {patches.data.default_from_patch ?? (patches.data.configured ? "None registered" : "Unconfigured")}</p>
+            <small>{patches.data.default_floor_policy?.replaceAll("_", " ") ?? "Policy unknown"}</small>
+          </>}
+        </section>
+        <section>
+          <h3>Operations &amp; feeds</h3>
+          {!ops.data ? <Pending name="Operations" source={ops} /> : <>
+            <p>{bothOff ? "Health & registry" : "Health"} · <code>{ops.data.mode}</code>
+              {ops.data.status !== ops.data.mode && " · " + ops.data.status}</p>
+            {ops.data.feeds?.map(feed => <p key={feed.source_name + feed.feed_kind}>{feed.source_name} · {feed.status} · {
+              feed.freshness_age_seconds == null ? "Age unknown" : feed.freshness_age_seconds + "s old"}</p>)}
+          </>}
+          {!bothOff && <p>Registry · <code>{registry ?? "Unknown"}</code></p>}
+          <code>{ops.data?.scrim_admission_status ?? "SCRIM_FEED_NOT_PROVISIONED"}</code>
+        </section>
+      </div>
+    </details>
   </section>;
 }
 
@@ -279,7 +321,7 @@ function Observers({ local }: { local: boolean }) {
 }
 
 function Workbench({ id, title, boundary, children }: {
-  id: string; title: string; boundary: string; children: ReactNode;
+  id: string; title: string; boundary: ReactNode; children: ReactNode;
 }) {
   const [started, setStarted] = useState(false);
   return <details id={id} className="lab-workbench kr-surface-z0"
@@ -343,6 +385,10 @@ export function ResearchLabPanel({ onAuthError, workspaceId, localArchives, auth
 
 function Research({ report, workspaceId, local }: { report: Report; workspaceId?: string; local: boolean }) {
   const archive = useRead(api.researchRuns, report);
+  const [initiallyFiltered] = useState(() => {
+    const query = new URLSearchParams(location.search);
+    return query.has("researchFamily") || query.has("researchModel");
+  });
   return <div className="research-lab">
     <section id="research-overview" className="research-boundary" tabIndex={-1}>
       <div className="research-row">
@@ -353,20 +399,27 @@ function Research({ report, workspaceId, local }: { report: Report; workspaceId?
           <span className="research-pill" data-result="M08_MODEL_NOT_ADMITTED">M08_MODEL_NOT_ADMITTED</span>
         </strong>
       </div>
-      <p>No model has passed all nine offline checks (G0–G8). Use draft evidence and your confirmed plan. Live win odds are unavailable.</p>
+      <p>We don’t have a validated live win forecast. In a separate draft test, ban probabilities missed the reliability target.
+        Human coach trials haven’t run. Use Draft Evidence and your confirmed plan.</p>
     </section>
     <ReferenceStatus report={report} registry={archive.data?.registry_status} />
     <Observers local={local} />
-    <Workbench id="shadow-draft" title="Shadow Draft Ranker Sandbox (M02_L2_cond vs M02_B0_pop)"
-      boundary="SHADOW · OFFLINE CANDIDATE · G4 failed on bans · G8 open · MODEL_NOT_ADMITTED">
+    <Workbench id="shadow-draft" title="Shadow Draft Sandbox"
+      boundary="Compare the next pick or ban in similar drafts with overall champion popularity. Frequencies do not measure coaching quality.">
+      <p className="research-note">Offline draft test · M02_L2_cond vs M02_B0_pop · G4 failed on bans · G8 open · MODEL_NOT_ADMITTED</p>
       <ResearchShadowSandbox key={workspaceId} workspaceId={workspaceId} data={archive.data} report={report} />
     </Workbench>
-    <Workbench id="h06" title="H06 Paired Evaluation Bench (Rehearsal)"
-      boundary="Rehearsal only (AI_SIMULATED_H06_DRY_RUN) · human_coach_validation = NOT_RUN · Does NOT close G8 or admit models.">
+    <Workbench id="h06" title="Blind Plan Comparison Bench · H06 Rehearsal"
+      boundary={<>Compare Option A and Option B at the same cutoff without knowing who proposed each plan.
+        <small>AI_SIMULATED_H06_DRY_RUN · human_coach_validation = NOT_RUN</small></>}>
+      <p className="research-note">This rehearsal cannot close G8 or approve a model for matches.</p>
       <ResearchH06Bench report={report} />
     </Workbench>
-    <section className="lab-archive" id="offline-runs" tabIndex={-1}>
-      {archive.data ? <Archive data={archive.data} /> : <Pending source={archive} name="Research records" />}
-    </section>
+    {!archive.data && <Pending source={archive} name="Research records" />}
+    <details id="offline-runs" open={initiallyFiltered}>
+      <summary>Technical ML validation &amp; G0–G8 gate audit
+        {archive.data && ` (${archive.data.runs.length} offline runs · for engineers & judges)`}</summary>
+      {archive.data && <div className="lab-archive"><Archive data={archive.data} /></div>}
+    </details>
   </div>;
 }

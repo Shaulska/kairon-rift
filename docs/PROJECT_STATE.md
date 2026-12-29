@@ -6,11 +6,13 @@
 
 ## Merged & deployed baseline
 
-**29 December 2026** — The WF-190 brief identifies `main @ a4a980d` as the deployed baseline. It includes WF-185, WF-185B, WF-185C, WF-186, WF-187 and WF-189. The local checkout matches that revision. This checkpoint did not query production.
+**29 December 2026** — The WF-190 brief identifies `main @ a4a980d` as the deployed baseline. It includes WF-185, WF-185B, WF-185C, WF-186, WF-187 and WF-189. The WF-192 checkout starts at main `226e94ac4e29`, which includes WF-190. This checkpoint did not query production.
 
-**WF-190** remains an uncommitted candidate on `feat/wf190-release-readiness-privacy-and-zoom-polish` pending architect and owner review. It updates the [Riot review steps](RIOT_PRODUCTION_APPLICATION_PACKET.md), staff privacy disclosures, cached build evidence, zoom and mobile layouts, focus and connection recovery. The owner controls the separate public history export before 12 January 2027. The dated records below describe the state at each checkpoint.
+**WF-190** is in the local baseline. It updates the [Riot review steps](RIOT_PRODUCTION_APPLICATION_PACKET.md), staff privacy disclosures, cached build evidence, zoom and mobile layouts, focus and connection recovery. The owner controls the separate public history export before 12 January 2027. The dated records below describe the state at each checkpoint.
 
 ## Current stage
+
+**WF-192 (2026-12-29)** — Uncommitted on `feat/wf192-coach-first-kits-research-and-ui-clarity`. Coaches can [compare kit changes](../frontend/src/ChampionKitCard.tsx), inspect any Duo pair, separate the finished map’s unused champions from the next draft and open the [Research audit](../frontend/src/ResearchLabPanel.tsx) on demand. Unverified reach stays out of combat estimates. [WF-192](../AI_WORKFLOW_LOG.md#wf-192--patch-first-kits-research-and-review--2026-12-29) records nine local browser passes and the comparison limits. Next, the architect and owner review the diff and local `.test-artifacts/wf192/index.html`. No model admission or deployment change. WF-193 remains separate.
 
 **WF-189 (2026-12-29)** — Local, uncommitted candidate on `feat/wf189-coaching-accuracy-and-live-copilot` from main `ce960d03808e`. [Issued Dual Briefs](FIRST_SLICE_API.md#issued-dual-brief) preserve the approved map condition. Ask Kairon declines unavailable evidence before navigation, names stage leaders, preserves requested spells and distinguishes changed, unchanged and unavailable Forge comparisons. [Regression checks](../tests/backend/test_wf189_coaching_accuracy_and_copilot.py) use local evidence and simulated provider replies. Owner and architect review of the diff and local `.test-artifacts/wf189/HANDOFF.md` comes next. Live Gemini verification remains pending. No model admission or deployment change.
 

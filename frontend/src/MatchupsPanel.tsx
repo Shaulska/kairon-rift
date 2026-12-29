@@ -3,6 +3,8 @@
 import { Icon } from "./Icons";
 import { Fragment, useEffect, useState } from "react";
 import type {
+  CatalogChampion,
+  CatalogView,
   KbChampion,
   KbMatchupEntry,
   KbMatchupsResponse,
@@ -125,6 +127,40 @@ function useRolePool(filters: Filters, role: ForgeRole, edition: KbMatchupsRespo
   return !hash ? null : result?.key === key ? result.rows : undefined;
 }
 
+type KitSlot = { key: Slot; label: string; role: string; champion: CatalogChampion };
+
+function DuoKits({ slots, edition }: { slots: KitSlot[]; edition: CatalogView }) {
+  const pair = (a: Slot, b: Slot) => slots.filter(s => s.key === a || s.key === b);
+  const primary = pair("champion", "opponent");
+  const [selected, setSelected] = useState(() =>
+    (primary.length === 2 ? primary : slots.slice(0, 2)).map(s => s.key));
+  const presets = [primary, pair("allyPartner", "opponentPartner"), pair("champion", "allyPartner")];
+  function toggle(key: Slot) {
+    if (selected.includes(key)) {
+      if (selected.length > 1) setSelected(selected.filter(k => k !== key));
+    } else setSelected([...selected.slice(-1), key]);
+  }
+  return <>
+    <div className="mu-toolbar mu-kit-selector" role="group" aria-label="Inspect Duo kits">
+      <strong>Inspect up to two</strong>
+      {presets.map(([a, b], i) => a && b && (
+        <button key={i} type="button" className="matchups-lane-chip"
+          aria-pressed={selected.includes(a.key) && selected.includes(b.key)}
+          onClick={() => setSelected([a.key, b.key])}>
+          {i === 2 ? "Our Duo" : a.role + " vs " + b.role}
+        </button>
+      ))}
+      {slots.map(({ key, label, champion }) => (
+        <button key={key} type="button" className="matchups-lane-chip"
+          aria-pressed={selected.includes(key)} aria-disabled={selected.length === 1 && selected[0] === key}
+          onClick={() => toggle(key)}>{label} · {champion.name}</button>
+      ))}
+    </div>
+    <KitComparison champions={slots.filter(s => selected.includes(s.key)).map(s => s.champion)}
+      build={edition.version} locale={edition.locale} />
+  </>;
+}
+
 export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) => void }) {
   const { handoffToDraftForge } = useWorkspaceShell();
   const { catalog: edition } = useCatalogLookup(true);
@@ -234,7 +270,10 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
     if (mode === "1v1") return key === "champion" ? "Champion" : "Opponent";
     return (keys.indexOf(key) < 2 ? "Ally " : "Enemy ") + roleLabels[roleFor(key)];
   }
-  const comparison = solo.flatMap(slot => findChampion(applied[slot]) ?? []);
+  const kitSlots = keys.flatMap(key => {
+    const champion = findChampion(applied[key]);
+    return champion ? [{ key, label: slotLabel(key), champion, role: roleLabels[roleFor(key)] }] : [];
+  });
 
   function champArt(id: string) {
     const found = catalog.find((c) => c.id === id);
@@ -419,8 +458,9 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
         )}
       </section>
 
-      {mode === "1v1" && edition && comparison.length > 0 &&
-        <KitComparison champions={comparison} build={edition.version} locale={edition.locale} />}
+      {edition && kitSlots.length > 0 && (mode === "1v1"
+        ? <KitComparison champions={kitSlots.map(s => s.champion)} build={edition.version} locale={edition.locale} />
+        : <DuoKits key={kitSlots.map(s => s.key + ":" + s.champion.id).join("/")} slots={kitSlots} edition={edition} />)}
       {error && (
         <div className="notice" role="alert">
           <div>

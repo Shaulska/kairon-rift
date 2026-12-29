@@ -1197,7 +1197,7 @@ export function DraftForgePanel(props: Props) {
                   League cohort
                   <select value={league} onChange={(e) => setLeague(e.target.value as LeagueCohort)}>
                     {leagues.map((l) => (
-                      <option key={l}>{l}</option>
+                      <option key={l} value={l}>{l === "ALL_TIER1" ? "All Tier 1" : l}</option>
                     ))}
                   </select>
                 </label>
@@ -1466,11 +1466,12 @@ export function DraftForgePanel(props: Props) {
               <div className="forge-source">
                 {result.synthetic && <b>Synthetic fixture · </b>}
                 {!result.kb_configured && <b>KB not configured · </b>}
-                {result.selected_cohort} · {result.horizon.effective_from_patch ?? "All"} –{" "}
+                {result.selected_cohort === "ALL_TIER1" ? "All Tier 1" : result.selected_cohort} · {result.horizon.effective_from_patch ?? "All"} –{" "}
                 {result.horizon.to_patch ?? "latest"}
-                <div>
+                <details>
+                  <summary>{result.synthetic ? "Synthetic pro sample" : "Historical pro matches"} · Major leagues (academy excluded)</summary>
                   {result.cohort_exclusion_policy} · {result.excluded_scope} · {result.evidence_basis}
-                </div>
+                </details>
                 <div>
                   {result.horizon.pre_reset_matches} pre-reset · {result.horizon.active_era_matches} active-era
                 </div>

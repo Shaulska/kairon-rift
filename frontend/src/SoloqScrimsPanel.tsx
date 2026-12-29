@@ -448,13 +448,17 @@ function Scrims(props: Props) {
       {data && (
         <div className="signal-source">
           <strong>
-            {data.source_cohort} · {data.visibility} ·{" "}
+            Private practice · Team only ·{" "}
             {data.team_required ? "Select a team" : "Isolated to " + data.owner_team_id}
           </strong>
           <div>
-            Never pooled into Tier-1 KB · Live scrim feed: {data.live_scrim_telemetry_status} · Pick-order eligible:{" "}
+            No live scrim feed · Separate from Tier 1 matches · Eligible for pick order{" "}
             {data.pick_order_eligible_count} / {data.scrims.length}
           </div>
+          <details>
+            <summary>Scrim source details</summary>
+            {data.source_cohort} · {data.visibility} · {data.live_scrim_telemetry_status}
+          </details>
           <Window horizon={data.horizon} />
         </div>
       )}
@@ -806,8 +810,12 @@ export function ForgeSignals(props: Props & { result: DraftForgeEvaluateResponse
         {club.status}
         {team && (
           <div>
-            PRIVATE_CLUB_SCRIM · TEAM_PRIVATE ·{" "}
+            Private practice · Team only ·{" "}
             {team.team_required ? "Select a team" : team.owner_team_id + " · " + team.scrims.length + " scrims"}
+            <details>
+              <summary>Scrim source details</summary>
+              {team.source_cohort} · {team.visibility} · {team.live_scrim_telemetry_status}
+            </details>
             {!team.team_required && <Window horizon={team.horizon} />}
             {!team.team_required &&
               result.locked.map((p) => (

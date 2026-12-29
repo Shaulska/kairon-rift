@@ -29,7 +29,7 @@ import type { WorkspaceSnapshot } from "./types";
 import { Button, EmptyPanel, words } from "./WorkspaceUi";
 import { SeriesBackupDialog, SavedSeries, type SeriesAction } from "./SeriesBackupDialog";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
-import { WorkspaceTopbar } from "./WorkspaceTopbar";
+import { poolLabel, WorkspaceTopbar } from "./WorkspaceTopbar";
 import { SeriesTools } from "./MatchSeriesHeader";
 import { SubNav } from "./SubNav";
 import { PeekDrawer } from "./PeekDrawer";
@@ -1612,7 +1612,7 @@ function AppShell() {
             {compact && state && !gateBlocked && <div className="kr-mobile-status">
               {auth?.principal?.role && <span>{auth.principal.role} · </span>}
               {state.synthetic && contour !== "series" && <strong>Synthetic fixture · </strong>}
-              {state.draft.pool.filter(c => c.available).length}/{state.draft.pool.length} open
+              {poolLabel(state, true)}
               {contour === "series" && stageView(state.stage) !== view && ` · Map ${state.series.game_no} · ${words(state.stage)}`}
             </div>}
             <div className={compact && seriesTools ? "sr-only" : "kr-view-heading"}>

@@ -16,6 +16,15 @@ import {
   type View,
 } from "./WorkspaceShellContext";
 
+export function poolLabel(state: WorkspaceSnapshot, compact = false) {
+  const total = state.draft.pool.length;
+  const open = state.draft.pool.filter(c => c.available).length;
+  if (state.stage === "REVIEW" || state.stage === "COMPLETE") {
+    return `Map ${state.series.game_no} · ${open}/${total} unused`;
+  }
+  return !compact && open < total ? `${total - open} excluded` : `${open}/${total} open`;
+}
+
 export function WorkspaceTopbar({
   compact,
   auth,
@@ -161,9 +170,6 @@ export function WorkspaceTopbar({
     : firstName.length <= 10 ? firstName : "Account";
   const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
   const isManual = state?.series.origin === "MANUAL";
-  const poolTotal = state?.draft.pool.length ?? 0;
-  const poolOpen = state?.draft.pool.filter((c) => c.available).length ?? 0;
-  const poolExcluded = poolTotal - poolOpen;
   const showAgentEntry = Boolean(
     state &&
       !needsSignIn &&
@@ -224,9 +230,7 @@ export function WorkspaceTopbar({
               title="Open Fearless pool and carried notes drawer"
             >
               <KaironIcon name="fearless-lock" size={14} />
-              <span>
-                {poolExcluded > 0 ? `${poolExcluded} excluded` : `${poolOpen}/${poolTotal} open`}
-              </span>
+              <span>{poolLabel(state)}</span>
             </button>
 
             <div className="kr-density-toggle" role="group" aria-label="Density mode">
