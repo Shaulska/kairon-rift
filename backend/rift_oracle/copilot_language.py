@@ -83,7 +83,21 @@ _STRUCTURE = re.compile(
 WIN_RATE = re.compile(
     r"win[ -]?rates?|\bwr\b|[\u0432\u0412][\u0438\u0456]\u043d\u0440\u0435\u0439\u0442|승률|胜率|勝率|(?:porcentaje de |tasa de )?victorias?|(?:taux de )?victoires?|siegquote|"
     r"\u0432\u0456\u0434\u0441\u043e\u0442\u043e\u043a \u043f\u0435\u0440\u0435\u043c\u043e\u0433|\u043f\u0440\u043e\u0446\u0435\u043d\u0442 \u043f\u043e\u0431\u0435\u0434|zwycięstwa|taxa de vitória|kazanma oran", re.I)
-_PRESENCE = re.compile(r"presence|\u043f\u0440\u0438\u0441\u0443\u0442\u0441\u0442\u0432|\u043f\u0440\u0438\u0441\u0443\u0442\u043d|픽밴|ban rate|pick.?ban|出场率|出場率|presencia|présence|präsenz|obecność", re.I)
+_PRESENCE = re.compile(r"presence|\u043f\u0440\u0438\u0441\u0443\u0442\u0441\u0442\u0432|\u043f\u0440\u0438\u0441\u0443\u0442\u043d|픽밴|pick.?ban|出场率|出場率|presencia|présence|präsenz|obecność", re.I)
+_BAN_RATE = re.compile(
+    r"(?<!pick/)(?<!pick-)(?<!pick )ban[ -]?rates?|banned rate|\u0431\u0430\u043d\u0440\u0435\u0439\u0442|\u043f\u0440\u043e\u0446\u0435\u043d\u0442 \u0431\u0430\u043d\u043e\u0432|\u0432\u0456\u0434\u0441\u043e\u0442\u043e\u043a \u0431\u0430\u043d\u0456\u0432|\ubc34[\ub960\uc728]|\u30d0\u30f3\u7387|\u7981\u7528\u7387|"
+    r"tasa de baneo|taux de ban|bannrate|wska\u017anik ban\xf3w|taxa de banimento|banlanma oran\u0131", re.I)
+_LEAGUE = re.compile(r"(?<![a-z0-9])(?:lck|lec|lpl|lcs|lcp|lta|pcs|vcs|cblol|lla|msi|worlds)(?![a-z0-9])")
+_LOCAL_LEAGUES = {
+    "lck": r"\u043b\u043a\u043a|\u043a\u043e\u0440\u0435\u0439\u0441\u043a\w* \u043b\u0438\u0433|\ub864\ucc54\uc2a4|\u97e9\u56fd\u8054\u8d5b|\u97d3\u570b\u806f\u8cfd",
+    "lpl": r"\u043b\u043f\u043b|\u043a\u0438\u0442\u0430\u0439\u0441\u043a\w* \u043b\u0438\u0433|\u4e2d\u56fd\u8054\u8d5b|\u4e2d\u570b\u806f\u8cfd",
+    "lec": r"\u043b\u0435\u043a\b|\u0435\u0432\u0440\u043e\u043f\u0435\u0439\u0441\u043a\w* \u043b\u0438\u0433", "lcs": r"\u043b\u043a\u0441\b|\u0430\u043c\u0435\u0440\u0438\u043a\u0430\u043d\u0441\u043a\w* \u043b\u0438\u0433",
+    "worlds": r"\u0447\u0435\u043c\u043f\u0438\u043e\u043d\u0430\u0442\w* \u043c\u0438\u0440\u0430|\u0447\u0435\u043c\u043f\u0456\u043e\u043d\u0430\u0442\w* \u0441\u0432\u0456\u0442\u0443|\uc6d4\uc988|\u4e16\u754c\u8d5b|\u4e16\u754c\u8cfd|mondiaux",
+    "msi": r"\u043c\u0441\u0438\b|\u5b63\u4e2d\u8d5b|\u5b63\u4e2d\u8cfd",
+}
+_PATCH = re.compile(
+    r"(?:patch|parche|version|\u043f\u0430\u0442\u0447\w*|\u0432\u0435\u0440\u0441\u0456[\u0457\u044f]|\u0432\u0435\u0440\u0441\u0438\u0438|\ud328\uce58|\u30d1\u30c3\u30c1|\u7248\u672c)\s*v?(\d{1,2}\.\d{1,2})(?!\d)|"
+    r"(\d{1,2}\.\d{1,2})\s*(?:\ud328\uce58|\u30d1\u30c3\u30c1|\u7248\u672c|patch|\u043f\u0430\u0442\u0447)")
 _EVENTS = {
     "FIRST_DRAGON": r"drag[oó]n|drake|\u0434\u0440\u0430\u043a\u043e\u043d|드래곤|ドラゴン|小[龙龍]|drache|smok",
     "RIFT_HERALD": r"herald|\u0433\u0435\u0440[\u043e\u0430]\u043b\u044c\u0434|\u0432\u0456\u0441\u043d\u0438\u043a|전령|ヘラルド|先锋|先鋒|héraut|herold",
@@ -93,6 +107,11 @@ _EVENTS = {
 }
 _CLOCK = re.compile(r"(?<!\d)\d{1,2}:\d{2}(?!\d)")
 _CLAUSE = re.compile(r"[!?;。\n]|(?<!\w)[.]|[.](?!\w)|,(?!\d)|\s+(?:and|or|\u0438|\u0438\u043b\u0438|\u0456|\u0442\u0430|et|und|y)\s+", re.I)
+
+
+_SENTENCE = re.compile(r"[!?;\u3002]|(?<!\w)[.]|[.](?!\w)|\s+(?:and|or|\u0438|\u0438\u043b\u0438|\u0456|\u0442\u0430|et|und|y)\s+")
+_METRIC_BREAK = re.compile(r"(?<!\d),|,(?!\d)|(?<!pick)/|[|\u2014\u2013\xb7]")
+_OPPONENT = re.compile(r"\b(?:against|vs|versus|\u043f\u0440\u043e\u0442\u0438\u0432|\u043f\u0440\u043e\u0442\u0438|contra|gegen|contre)\b|\u5bf9\u9635|\u5c0d\u9663|\uc0c1\ub300\ub85c")
 
 
 def objective_events(text):
@@ -124,6 +143,20 @@ class FactRegistry:
     def __init__(self, facts):
         self.rates: list[RateFact] = []
         self.clocks = set()
+        self.workspace_clocks = set()
+        workspace = facts.get("workspace", {})
+        replay = workspace.get("replay") or {}
+        for ms in [replay.get("cursor_game_ms"), *(n.get("game_ms") for n in workspace.get("current_map_notes", []))]:
+            if isinstance(ms, int) and ms >= 0:
+                self.workspace_clocks.add(f"{ms // 60000:02d}:{ms // 1000 % 60:02d}")
+        meta = facts.get("meta", {})
+        league = meta.get("league")
+        self.meta_league = league.upper() if league and league != "ALL_TIER1" else None
+        horizon = meta.get("horizon", {})
+        self.meta_horizon = (horizon.get("effective_from_patch"), horizon.get("to_patch"))
+        self.meta_selected_patch = meta.get("selected_patch") if meta.get("patch_matches", 1) else None
+        self.workspace_patch = workspace.get("patch") if isinstance(workspace.get("patch"), str) else None
+        self.scouting_teams = set()
         catalog = facts.get("catalog", {})
 
         def aliases(cid, name=None):
@@ -136,6 +169,7 @@ class FactRegistry:
         for role, rows in facts.get("meta_by_role", {}).items():
             for row in rows:
                 subject = (aliases(row.get("champion_id"), row.get("name")),)
+                add(subject, role, "ban_rate", row.get("ban_rate_pct"))
                 add(subject, role, "presence", row.get("presence_pct"))
                 add(subject, role, "win_rate", row.get("smoothed_stage_wr_pct"))
         for row in facts.get("matchup_context", []):
@@ -148,59 +182,195 @@ class FactRegistry:
                     scout(item, team)
             elif isinstance(data, dict):
                 team = data.get("team_name", team)
+                if team:
+                    self.scouting_teams.add(team.casefold())
                 for key, item in data.items():
                     if key.endswith("_pct") and team:
                         metric = "win_rate" if key.endswith(("wr_pct", "win_rate_pct")) else key[:-4]
-                        if metric in ("ban_rate", "pick_ban"):
+                        if metric == "pick_ban":
                             metric = "presence"
                         add((aliases(team),), None, metric, item)
                     elif isinstance(item, (dict, list)):
                         scout(item, team)
 
         scout(facts.get("scouting"))
-        self.names = {s for rate in self.rates for group in rate.entities for s in group}
+        self.names = self.scouting_teams | {s for rate in self.rates for group in rate.entities for s in group}
         self.names.update(s.casefold() for s in (*catalog, *catalog.values(), *facts.get("workspace", {}).get("teams", {}).values()))
-        self.other_metrics = {row.metric for row in self.rates} - {"presence", "win_rate"}
+        pattern = "|".join(map(re.escape, sorted(self.names, key=len, reverse=True)))
+        self.name_pattern = re.compile(r"(?<![a-z0-9])(?:" + pattern + r")(?![a-z0-9])") if pattern else None
+        self.other_metrics = {row.metric for row in self.rates} - {"presence", "win_rate", "ban_rate"}
         for window in facts.get("tactical_reference", {}).get("windows", []):
             for token in _CLOCK.findall(window["timing"]):
                 self.clocks.add((window["event"], token))
+            for token in re.findall(r"set spawn to (\d\d:\d\d)", window.get("note", "")):
+                self.clocks.add((window["event"], token))
+
+    def _strip_horizon(self, text):
+        first, last = self.meta_horizon
+        if first and last and first != last:
+            span = (
+                r"(?:patch(?:es)?|parches?|versions?|\u043f\u0430\u0442\u0447\w*|\u0432\u0435\u0440\u0441\u0456\w*|"
+                r"\u0432\u0435\u0440\u0441\u0438\w*|\ud328\uce58|\u30d1\u30c3\u30c1|\u7248\u672c)\s*v?"
+                + re.escape(first.casefold())
+                + r"\s*(?:to|through|until|[-–—~]|\u0434\u043e|\u043f\u043e)\s*v?"
+                + re.escape(last.casefold())
+                + r"(?!\d)"
+            )
+            return re.sub(span, "horizon", text)
+        return text
+
+    def _patches_match(self, text, *, allow_workspace=False):
+        for left, right in _PATCH.findall(self._strip_horizon(text)):
+            patch = left or right
+            if allow_workspace and self.workspace_patch and patch == self.workspace_patch.casefold():
+                continue
+            if patch != self.meta_selected_patch or any(
+                    p and p != self.meta_selected_patch for p in self.meta_horizon):
+                return False
+        return True
+
+    def _scope_matches(self, text):
+        leagues = set(_LEAGUE.findall(text))
+        leagues.update(code for code, cue in _LOCAL_LEAGUES.items() if re.search(cue, text))
+        if any(code.upper() != self.meta_league for code in leagues) or _FORBIDDEN.search(text):
+            return False
+        return self._patches_match(text, allow_workspace=True)
 
     def bound(self, text):
         """Fail closed on mixed metrics, ambiguous sides or conflicting local labels."""
         # Keep comma-separated times and a leading event label together.
-        text = re.sub(r",\s*(?=(?:at\s+)?\d{1,2}:\d{2})", " ", text, flags=re.I)
-        for clause in _CLAUSE.split(text.casefold()):
+        text = re.sub(r",\s*(?=(?:(?:at|previously)\s+)?\d{1,2}:\d{2})", " ", text, flags=re.I)
+        text = text.casefold()
+        if "%" in text and not self._scope_matches(text):
+            return False
+        pending = set()
+        for clause in _CLAUSE.split(text):
+            if not clause.strip():
+                continue
+            events = set(objective_events(clause))
             clocks = _CLOCK.findall(clause)
             if clocks:
-                events = set(objective_events(clause))
+                if not events and not re.search(r"\b(?:map note|staff note|replay cursor)\b", clause):
+                    events = pending
+                if not events and not set(clocks).issubset(self.workspace_clocks):
+                    return False
                 if any((event, token) not in self.clocks for token in clocks for event in events):
                     return False
-            tokens = _PERCENT.findall(clause)
-            if not tokens:
-                continue
-            metrics = {kind for kind, cue in (("win_rate", WIN_RATE), ("presence", _PRESENCE)) if cue.search(clause)}
-            metrics.update(metric for metric in self.other_metrics if metric.replace("_", " ") in clause)
-            roles = {role for role, hint in _ROLE_HINTS.items() if re.search(hint, clause)}
-            names = sorted((match.start(), name) for name in self.names
-                           if (match := re.search(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", clause)))
-            if len(metrics) != 1 or len(roles) > 1:
+            pending = events if not clocks else set()
+        return "%" not in text or self._rates_bound(text)
+
+    def _metrics(self, text):
+        cues = (("win_rate", WIN_RATE), ("presence", _PRESENCE), ("ban_rate", _BAN_RATE))
+        metrics = {kind for kind, cue in cues if cue.search(text)}
+        metrics.update(m for m in self.other_metrics if m.replace("_", " ") in text)
+        return metrics
+
+    def _names(self, text):
+        return [m[0] for m in self.name_pattern.finditer(text)] if self.name_pattern else []
+
+    def _claim(self, clause, names, roles):
+        tokens = _PERCENT.findall(clause)
+        metrics = self._metrics(clause)
+        if len(tokens) != 1 or len(metrics) != 1 or len(roles) > 1:
+            return False
+        value = _decimal(tokens[0])
+        matches = [row for row in self.rates if row.metric in metrics and row.value == value
+                   and (not roles or row.role in roles)]
+        if names:
+            return any(len(names) == len(row.entities) and all(
+                name in group for name, group in zip(names, row.entities)) for row in matches)
+        # Preserve standalone historical labels only for a single possible subject.
+        label = WIN_RATE.sub("", _PRESENCE.sub("", _PERCENT.sub("", clause)))
+        if re.sub(r"\b(?:historical|stage|smoothed|\u0438\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\w*|\u0456\u0441\u0442\u043e\u0440\u0438\u0447\u043d\w*|\u043f\u0440\u043e-\u0441\u0446\u0435\u043d\u044b|\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|históric\w*|"
+                  r"historique|historische|historyczne|과거)\b|過去の|历史|[\W_]", "", label):
+            return False
+        subjects = {r.entities for r in self.rates if r.metric in metrics}
+        return len(subjects) == len(matches) == 1 and len(matches[0].entities) == 1
+
+    def _table_row(self, headers, cells):
+        if len(headers) != len(cells):
+            return False
+        subjects = [i for i, h in enumerate(headers) if re.search(
+            r"champion|team|subject|name|\u0447\u0435\u043c\u043f|\u043a\u043e\u043c\u0430\u043d\u0434|\u0456\u043c\u2019\u044f|\u0433\u0435\u0440\u043e\u0439|\ucc54\ud53c\uc5b8|\ud300|\u30c1\u30e3\u30f3\u30d4\u30aa\u30f3|\u82f1\u96c4|\u961f\u4f0d|campe\xf3n|equipo|\xe9quipe|held", h)]
+        if len(subjects) != 1:
+            return False
+        names = self._names(cells[subjects[0]])
+        roles = set(requested_roles(" ".join(headers + cells)))
+        if len(names) != 1 or self._names(" ".join(cells)) != names or self._names(" ".join(headers)):
+            return False
+        for header, cell in zip(headers, cells):
+            if re.search(r"\b(?:role|lane|posici\xf3n|r\xf4le|rolle|\u0440\u043e\u043b\u044c)\b|\ud3ec\uc9c0\uc158|\u30ed\u30fc\u30eb|\u4f4d\u7f6e", header) and len(requested_roles(cell)) != 1:
                 return False
-            for token in tokens:
-                value = _decimal(token)
-                matches = [row for row in self.rates if row.metric in metrics and row.value == value
-                           and (not roles or row.role in roles)]
-                if names:
-                    if not any(len(names) == len(row.entities) and all(
-                            name in group for (_, name), group in zip(names, row.entities)) for row in matches):
-                        return False
-                else:
-                    # Only a standalone historical label with one possible subject may omit it.
-                    label = WIN_RATE.sub("", _PRESENCE.sub("", _PERCENT.sub("", clause)))
-                    if re.sub(r"\b(?:historical|stage|smoothed|\u0438\u0441\u0442\u043e\u0440\u0438\u0447\u0435\u0441\u043a\w*|\u0456\u0441\u0442\u043e\u0440\u0438\u0447\u043d\w*|\u043f\u0440\u043e-\u0441\u0446\u0435\u043d\u044b|\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|históric\w*|"
-                              r"historique|historische|historyczne|과거)\b|過去の|历史|[\W_]", "", label):
-                        return False
-                    subjects = {r.entities for r in self.rates if r.metric in metrics}
-                    if len(subjects) != 1 or len(matches) != 1 or len(matches[0].entities) != 1:
+            if "%" in cell and (len(self._metrics(header)) != 1 or not self._claim(header + " " + cell, names, roles)):
+                return False
+        return True
+
+    def _bare_qualifier(self, text):
+        stripped = _OPPONENT.sub("", _PATCH.sub("", self._strip_horizon(text)))
+        if self.name_pattern:
+            stripped = self.name_pattern.sub("", stripped)
+        return not re.sub(r"\b(?:on|in|for|only|\u043d\u0430|\u0432|\u0442\u043e\u043b\u044c\u043a\u043e)\b|[\W_]", "", stripped)
+
+    def _rates_bound(self, text):
+        lines = text.splitlines()
+        heading = ""
+        scope_heading = ""
+        headers = None
+        for index, line in enumerate(lines):
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if headers and len(cells) > 1:
+                if "%" in line and (scope_heading and (_OPPONENT.search(scope_heading)
+                                                       or not self._patches_match(scope_heading))
+                                    or not self._table_row(headers, cells)):
+                    return False
+                continue
+            headers = None
+            if len(cells) > 1 and index + 1 < len(lines) and re.fullmatch(r"[\s|:-]*---[\s|:-]*", lines[index + 1]):
+                if "%" in line:
+                    return False
+                headers, heading = cells, ""
+                continue
+            bullet = re.match(r"^\s*(?:[-*+] |#+ |\d+\. )", line)
+            if not line.strip():
+                heading, scope_heading = "", ""
+                continue
+            if bullet or self._names(line):
+                heading = ""
+            if "%" not in line:
+                if bullet and len(self._names(line)) == 1:
+                    heading = line
+                elif line.rstrip().endswith(":") and (_OPPONENT.search(line) or not self._patches_match(line)):
+                    scope_heading = line
+                elif not line.startswith(" "):
+                    scope_heading = ""
+                continue
+            # A conjunction may introduce another metric for the same subject.
+            parts = _SENTENCE.split(line)
+            separators = _SENTENCE.findall(line)
+            for i, segment in enumerate(parts):
+                if "%" not in segment:
+                    if i and "%" in parts[i - 1] and (_OPPONENT.search(segment) or not self._patches_match(segment)):
+                        if self._bare_qualifier(segment):
+                            return False
+                    continue
+                context = " ".join(p for p in (scope_heading, heading if i == 0 else "", segment) if p)
+                if not self._patches_match(context):
+                    return False
+                names = self._names(context)
+                roles = set(requested_roles(context))
+                if not names and i and "%" in parts[i - 1]:
+                    separator = separators[i - 1]
+                    if separator.strip().isalpha():
+                        # Only a metric label may borrow a subject. Unknown names must fail closed.
+                        label = WIN_RATE.sub("", _BAN_RATE.sub("", _PRESENCE.sub("", _PERCENT.sub("", segment))))
+                        if re.sub(r"\b(?:smoothed|historical|stage)\b|[\W_]", "", label):
+                            return False
+                        names = self._names(parts[i - 1])
+                        roles.update(requested_roles(parts[i - 1]))
+                if len(names) < 2 and _OPPONENT.search(context):
+                    return False
+                for part in _METRIC_BREAK.split(segment):
+                    if "%" in part and not self._claim(part, names, roles):
                         return False
         return True
 
@@ -241,7 +411,8 @@ def checked_prose(text, facts, opponent):
         return None
     if ("%" in text or _CLOCK.search(text)) and not FactRegistry(facts).bound(text):
         return None
-    text = " ".join(text.split())
+    # Only clocks already bound to structured records may bypass the generic number check.
+    text = " ".join(_CLOCK.sub("clock", text).split())
     # Narrow disclaimer exceptions do not suppress a separate affirmative claim.
     text = re.sub(r"\b(?:\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|not a (?:live )?(?:match )?(?:win )?forecast)\b", "disclaimer", text, flags=re.I)
     if _FORECAST.search(text) or _EXECUTED.search(text):

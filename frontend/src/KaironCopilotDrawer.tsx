@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type {
   CopilotChatRequest, CopilotChatResponse, CopilotProvider, CopilotStatusResponse, MimeType,
 } from "../../contracts/generated/http";
-import { ApiError, copilotApi, copilotStorage, requireCurrentContext } from "./api";
+import { ApiError, copilotApi, copilotStorage, currentClashPool, requireCurrentContext } from "./api";
 import { CopilotActionCards } from "./CopilotActionCards";
 import { Brand } from "./Design";
 import { Icon } from "./Icons";
@@ -78,7 +78,7 @@ const format = typeof MediaRecorder !== "undefined" && typeof navigator.mediaDev
   ? formats.find(mime => MediaRecorder.isTypeSupported(mime)) : undefined;
 // Keep the encoded recording plus JSON under the existing 2 MiB edge limit.
 const recordingLimit = 1536 * 1024 - 3072;
-const noAudio = "No audio captured. Check Safari microphone permission and try again.";
+const noAudio = "No audio captured. Check browser microphone permission and try again.";
 
 function audioData(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
@@ -187,7 +187,7 @@ function useVoice(open: boolean, accept: (text: string) => void, fail: (error: s
       recorder.onstop = async () => {
         release();
         if (cancelled) return;
-        if (!bytes) return finish(noAudio);
+        if (bytes < 128) return finish(noAudio);
         if (bytes > recordingLimit) return finish("Record a shorter, audible instruction.");
         setElapsed(null);
         setPending(true);
@@ -394,11 +394,16 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
         if (!controller.signal.aborted) setNote(result.detail + " · " + result.latency_ms + " ms");
         return;
       }
-      const messages = thread.slice(-5).flatMap(t => [
+      const current = thread.filter(t => t.answer.context_id === (context_id ?? null));
+      const messages = current.slice(-5).flatMap(t => [
         { role: "user", content: t.question }, { role: "assistant", content: t.answer.reply },
       ]);
       messages.push({ role: "user", content: question });
       const answer = await api.chat({ ...config, mode, requested_intent, workspace_id, context_id, active_view: view,
+        thread_context: current.at(-1)?.answer.resolved_context,
+        clash_context: view === "clash" && /(?:evaluate|assess|check|review|\u043e\u0446\u0435\u043d\u0438|\u043f\u0435\u0440\u0435\u0432\u0456\u0440|\ud3c9\uac00|\u8a55\u4fa1|\u8bc4\u4f30)/i.test(question)
+          && /(?:clash|5[- ]?stack|squad|\u0441\u043e\u0441\u0442\u0430\u0432|\u043a\u043e\u043c\u0430\u043d\u0434|\u0441\u043a\u043b\u0430\u0434|\ud074\ub798\uc2dc|\u30af\u30e9\u30c3\u30b7\u30e5|\u9635\u5bb9)/i.test(question)
+          ? currentClashPool() : undefined,
         messages: messages as CopilotChatRequest["messages"] }, credential, controller.signal);
       if (controller.signal.aborted) return;
       requireCurrentContext(context_id ?? "", answer.context_id ?? "");
@@ -549,6 +554,12 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                       }}><Icon name={copied === index ? "check" : "copy"} size={16} /></button>
                   </div>
                   {answer.fallback_reason && <small>{answer.fallback_reason} Showing offline guidance.</small>}
+                  {answer.resolved_context && (!!answer.resolved_context.champion_ids?.length ||
+                    answer.resolved_context.role || answer.resolved_context.opponent_team) &&
+                    <small>{["Context", ...answer.resolved_context.champion_ids?.map(cid =>
+                      host.catalog?.champions.find(c => c.id === cid)?.name ?? cid) ?? [],
+                      answer.resolved_context.role?.replace(/(.)(.*)/, (_, a, b) => a + b.toLowerCase()),
+                      answer.resolved_context.opponent_team].filter(Boolean).join(" · ")}</small>}
                   <p>{answer.reply}</p>
                   {answer.context_id && answer.context_id !== context_id && <small>Earlier series revision</small>}
                   <CopilotActionCards host={host} state={state} answer={answer} close={close} />

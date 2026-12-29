@@ -130,7 +130,7 @@ def test_lookup_navigation_and_reference(local):
         result = ask(client, state, q)
         assert name in result["reply"] and "Ember" not in result["reply"]
         assert result["proposed_actions"][0]["opponent_filter"] == name
-    for q, view in (("Add a timestamp to Map Log", "replay"), ("Start Timed Replay", "replay"),
+    for q, view in (("Add a timestamp to Map Log", "replay"), ("Start Timed Replay", "research"),
                     ("Save blueprint to Playbook", "playbook"), ("Run Clash sync", "clash"),
                     ("Log a scrim", "signals")):
         result = ask(client, state, q)

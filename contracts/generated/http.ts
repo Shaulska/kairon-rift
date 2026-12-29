@@ -2801,6 +2801,136 @@ export type Note6 = string;
 export type Timing1 = string;
 export type Windows = TacticalWindowItem[];
 export type ActiveView = string | null;
+/**
+ * @maxItems 5
+ */
+export type EnemyTargetBans1 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string];
+export type Format5 = 'CLASH_3_STANDARD' | 'AMATEUR_BO3_STANDARD' | 'AMATEUR_BO3_FEARLESS';
+/**
+ * @maxItems 10
+ */
+export type PlannedBans1 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 5
+ */
+export type Roles3 =
+  | [CopilotClashRole]
+  | [CopilotClashRole, CopilotClashRole]
+  | [CopilotClashRole, CopilotClashRole, CopilotClashRole]
+  | [CopilotClashRole, CopilotClashRole, CopilotClashRole, CopilotClashRole]
+  | [CopilotClashRole, CopilotClashRole, CopilotClashRole, CopilotClashRole, CopilotClashRole];
+/**
+ * @maxItems 12
+ */
+export type Champions7 =
+  | []
+  | [ClashChampionEntry]
+  | [ClashChampionEntry, ClashChampionEntry]
+  | [ClashChampionEntry, ClashChampionEntry, ClashChampionEntry]
+  | [ClashChampionEntry, ClashChampionEntry, ClashChampionEntry, ClashChampionEntry]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ]
+  | [
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry,
+      ClashChampionEntry
+    ];
+export type Role26 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type ContextId = string | null;
 /**
  * @minItems 1
@@ -2883,14 +3013,45 @@ export type Messages =
       CopilotMessage
     ];
 export type Content2 = string;
-export type Role26 = 'user' | 'assistant';
+export type Role27 = 'user' | 'assistant';
 export type Mode8 = 'auto' | 'byok' | 'demo' | 'deterministic';
 export type Model = string | null;
 export type Provider = ('openai' | 'anthropic' | 'gemini') | null;
 export type RequestedIntent = 'auto' | 'tactical_brief' | 'draft_plan' | 'role_tasks' | 'navigate';
-export type WorkspaceId29 = string | null;
-export type Citations1 = string[];
+export type ActiveSubjectView =
+  | (
+      | 'meta'
+      | 'matchups'
+      | 'scouting'
+      | 'signals'
+      | 'clash'
+      | 'forge'
+      | 'playbook'
+      | 'draft'
+      | 'strategy'
+      | 'replay'
+      | 'review'
+      | 'research'
+    )
+  | null;
+export type ActorScope = string | null;
+/**
+ * @maxItems 5
+ */
+export type ChampionIds1 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string];
 export type ContextId1 = string | null;
+export type OpponentTeam = string | null;
+export type Role28 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+export type WorkspaceId29 = string | null;
+export type WorkspaceId30 = string | null;
+export type Citations1 = string[];
+export type ContextId2 = string | null;
 export type DemoRemainingToday = number;
 export type FallbackReason = string | null;
 export type GroundingStatus = 'VERIFIED' | 'FALLBACK_DETERMINISTIC';
@@ -2983,6 +3144,7 @@ export type Label12 = string;
 export type MatchupLane =
   ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT' | 'BOT_2V2' | 'MID_JGL_2V2') | null;
 export type MatchupMode = ('1v1' | '2v2') | null;
+export type ObserverTarget = ('timed-replay' | 'delayed-analysis' | 'retrospective') | null;
 export type OpponentChampion = string | null;
 export type OpponentFilter = string | null;
 export type PatchFilter1 = string | null;
@@ -3015,7 +3177,7 @@ export type AllySlots5 =
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
 export type ChampionId33 = string;
 export type ChampionName4 = string;
-export type Role27 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role29 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 /**
  * @maxItems 5
  */
@@ -3097,7 +3259,7 @@ export type Tasks1 =
 export type Audience4 = 'PLAYER_VISIBLE' | 'STAFF_ONLY';
 export type Fallback8 = string;
 export type Phase6 = string;
-export type Role28 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role30 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type Trigger3 = string;
 export type Provider1 = ('openai' | 'anthropic' | 'gemini') | null;
 export type Reply = string;
@@ -3163,7 +3325,7 @@ export type MimeType = 'audio/webm' | 'audio/mp4' | 'audio/ogg' | 'audio/wav' | 
 export type Mode9 = 'byok' | 'demo';
 export type Model3 = string | null;
 export type Provider5 = ('openai' | 'anthropic' | 'gemini') | null;
-export type WorkspaceId30 = string | null;
+export type WorkspaceId31 = string | null;
 export type DurationMs = number;
 export type Provider6 = 'openai' | 'anthropic' | 'gemini';
 export type SttMode = 'byok' | 'demo';
@@ -6006,21 +6168,42 @@ export interface TacticalWindowItem {
 }
 export interface CopilotChatRequest {
   active_view?: ActiveView;
+  clash_context?: CopilotClashContext | null;
   context_id?: ContextId;
   messages: Messages;
   mode?: Mode8;
   model?: Model;
   provider?: Provider;
   requested_intent?: RequestedIntent;
-  workspace_id?: WorkspaceId29;
+  thread_context?: CopilotThreadContext | null;
+  workspace_id?: WorkspaceId30;
+}
+export interface CopilotClashContext {
+  enemy_target_bans?: EnemyTargetBans1;
+  format: Format5;
+  planned_bans?: PlannedBans1;
+  roles: Roles3;
+}
+export interface CopilotClashRole {
+  champions: Champions7;
+  role: Role26;
 }
 export interface CopilotMessage {
   content: Content2;
-  role: Role26;
+  role: Role27;
+}
+export interface CopilotThreadContext {
+  active_subject_view?: ActiveSubjectView;
+  actor_scope?: ActorScope;
+  champion_ids?: ChampionIds1;
+  context_id?: ContextId1;
+  opponent_team?: OpponentTeam;
+  role?: Role28;
+  workspace_id?: WorkspaceId29;
 }
 export interface CopilotChatResponse {
   citations: Citations1;
-  context_id: ContextId1;
+  context_id: ContextId2;
   demo_remaining_today: DemoRemainingToday;
   fallback_reason: FallbackReason;
   grounding_status: GroundingStatus;
@@ -6028,6 +6211,7 @@ export interface CopilotChatResponse {
   proposed_actions?: ProposedActions;
   provider: Provider1;
   reply: Reply;
+  resolved_context?: CopilotThreadContext | null;
   tactical_brief?: TacticalBriefDraft | null;
 }
 export interface CopilotNavigateAction {
@@ -6037,6 +6221,7 @@ export interface CopilotNavigateAction {
   label: Label12;
   matchup_lane?: MatchupLane;
   matchup_mode?: MatchupMode;
+  observer_target?: ObserverTarget;
   opponent_champion?: OpponentChampion;
   opponent_filter?: OpponentFilter;
   patch_filter?: PatchFilter1;
@@ -6056,7 +6241,7 @@ export interface CopilotForgeLineupAction {
 export interface CopilotForgeSlot {
   champion_id: ChampionId33;
   champion_name: ChampionName4;
-  role: Role27;
+  role: Role29;
 }
 export interface CopilotChampionRef {
   champion_id: ChampionId34;
@@ -6090,7 +6275,7 @@ export interface CopilotProposedRoleTask {
   audience?: Audience4;
   fallback: Fallback8;
   phase: Phase6;
-  role: Role28;
+  role: Role30;
   trigger: Trigger3;
 }
 export interface TacticalBriefDraft {
@@ -6137,7 +6322,7 @@ export interface CopilotTranscribeRequest {
   mode: Mode9;
   model?: Model3;
   provider?: Provider5;
-  workspace_id?: WorkspaceId30;
+  workspace_id?: WorkspaceId31;
 }
 export interface CopilotTranscribeResponse {
   duration_ms: DurationMs;

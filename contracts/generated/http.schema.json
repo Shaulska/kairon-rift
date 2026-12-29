@@ -3290,6 +3290,17 @@
           "default": null,
           "title": "Active View"
         },
+        "clash_context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopilotClashContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "context_id": {
           "anyOf": [
             {
@@ -3368,6 +3379,17 @@
           ],
           "title": "Requested Intent",
           "type": "string"
+        },
+        "thread_context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopilotThreadContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "workspace_id": {
           "anyOf": [
@@ -3502,6 +3524,17 @@
           "title": "Reply",
           "type": "string"
         },
+        "resolved_context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopilotThreadContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "tactical_brief": {
           "anyOf": [
             {
@@ -3525,6 +3558,87 @@
         "fallback_reason"
       ],
       "title": "CopilotChatResponse",
+      "type": "object"
+    },
+    "CopilotClashContext": {
+      "additionalProperties": false,
+      "properties": {
+        "enemy_target_bans": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Enemy Target Bans",
+          "type": "array"
+        },
+        "format": {
+          "enum": [
+            "CLASH_3_STANDARD",
+            "AMATEUR_BO3_STANDARD",
+            "AMATEUR_BO3_FEARLESS"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "planned_bans": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Planned Bans",
+          "type": "array"
+        },
+        "roles": {
+          "items": {
+            "$ref": "#/$defs/CopilotClashRole"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Roles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "format",
+        "roles"
+      ],
+      "title": "CopilotClashContext",
+      "type": "object"
+    },
+    "CopilotClashRole": {
+      "additionalProperties": false,
+      "properties": {
+        "champions": {
+          "items": {
+            "$ref": "#/$defs/ClashChampionEntry"
+          },
+          "maxItems": 12,
+          "title": "Champions",
+          "type": "array"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "champions"
+      ],
+      "title": "CopilotClashRole",
       "type": "object"
     },
     "CopilotDraftStepAction": {
@@ -3773,6 +3887,23 @@
           ],
           "default": null,
           "title": "Matchup Mode"
+        },
+        "observer_target": {
+          "anyOf": [
+            {
+              "enum": [
+                "timed-replay",
+                "delayed-analysis",
+                "retrospective"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observer Target"
         },
         "opponent_champion": {
           "anyOf": [
@@ -4239,12 +4370,133 @@
       "title": "CopilotTestResponse",
       "type": "object"
     },
+    "CopilotThreadContext": {
+      "additionalProperties": false,
+      "properties": {
+        "active_subject_view": {
+          "anyOf": [
+            {
+              "enum": [
+                "meta",
+                "matchups",
+                "scouting",
+                "signals",
+                "clash",
+                "forge",
+                "playbook",
+                "draft",
+                "strategy",
+                "replay",
+                "review",
+                "research"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Subject View"
+        },
+        "actor_scope": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actor Scope"
+        },
+        "champion_ids": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Champion Ids",
+          "type": "array"
+        },
+        "context_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Id"
+        },
+        "opponent_team": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opponent Team"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workspace Id"
+        }
+      },
+      "title": "CopilotThreadContext",
+      "type": "object"
+    },
     "CopilotTranscribeRequest": {
       "additionalProperties": false,
       "properties": {
         "audio_base64": {
           "maxLength": 2097152,
-          "minLength": 4,
           "title": "Audio Base64",
           "type": "string"
         },

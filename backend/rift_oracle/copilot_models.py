@@ -5,6 +5,8 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from rift_contracts.models import Contract, Identifier, NonNegativeInt
 
+from .clash_models import ClashChampionEntry, ClashFormat, ClashPoolEvaluateRequest
+
 CopilotProviderId = Literal["openai", "anthropic", "gemini"]
 
 
@@ -53,7 +55,7 @@ class CopilotTestResponse(Contract):
 
 
 class CopilotTranscribeRequest(Contract):
-    audio_base64: str = Field(min_length=4, max_length=MAX_AUDIO * 4 // 3)
+    audio_base64: str = Field(max_length=MAX_AUDIO * 4 // 3)
     mime_type: Literal["audio/webm", "audio/mp4", "audio/ogg", "audio/wav", "audio/mpeg"]
     workspace_id: Identifier | None = None
     provider: CopilotProviderId | None = None
@@ -118,6 +120,7 @@ class TacticalBriefDraft(Contract):
 class CopilotNavigateAction(Contract):
     kind: Literal["navigate_ui"]
     view: CopilotViewTarget
+    observer_target: Literal["timed-replay", "delayed-analysis", "retrospective"] | None = None
     label: Label
     rationale: Rationale
     patch_filter: Name | None = None
@@ -174,7 +177,40 @@ CopilotActionProposal = Annotated[
 ]
 
 
+class CopilotThreadContext(Contract):
+    champion_ids: list[Identifier] = Field(default_factory=list, max_length=5)
+    role: CopilotRole | None = None
+    opponent_team: Label | None = None
+    active_subject_view: CopilotViewTarget | None = None
+    workspace_id: Identifier | None = None
+    context_id: Identifier | None = None
+    actor_scope: Identifier | None = None
+
+
+class CopilotClashRole(Contract):
+    role: CopilotRole
+    champions: list[ClashChampionEntry] = Field(max_length=12)
+
+
+class CopilotClashContext(Contract):
+    format: ClashFormat
+    roles: list[CopilotClashRole] = Field(min_length=1, max_length=5)
+    planned_bans: list[Identifier] = Field(default_factory=list, max_length=10)
+    enemy_target_bans: list[Identifier] = Field(default_factory=list, max_length=5)
+
+    def evaluation(self):
+        return ClashPoolEvaluateRequest(format=self.format, roster=[r.model_dump() for r in self.roles],
+                                        planned_bans=self.planned_bans, enemy_target_bans=self.enemy_target_bans)
+
+    @model_validator(mode="after")
+    def validate_pool(self):
+        self.evaluation()
+        return self
+
+
 class CopilotChatRequest(Contract):
+    thread_context: CopilotThreadContext | None = None
+    clash_context: CopilotClashContext | None = None
     requested_intent: Literal["auto", "tactical_brief", "draft_plan", "role_tasks", "navigate"] = "auto"
     messages: list[CopilotMessage] = Field(min_length=1, max_length=12)
     workspace_id: Identifier | None = None
@@ -192,6 +228,7 @@ class CopilotChatRequest(Contract):
 
 
 class CopilotChatResponse(Contract):
+    resolved_context: CopilotThreadContext | None = None
     reply: str
     mode_used: Literal["byok", "demo", "deterministic"]
     provider: CopilotProviderId | None

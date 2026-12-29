@@ -991,6 +991,10 @@ function AppShell() {
     canMutateDraft: !stale && !archived && allowed.has("draft.lock") && allowed.has("draft.action"),
     canMutatePlan: !stale && !archived && allowed.has("plan.activate"),
     navigateView(target, filters) {
+      if (target === "research" && filters?.observer_target) {
+        window.location.assign("/?workspace=" + encodeURIComponent(filters.observer_target));
+        return;
+      }
       applyCopilotDirective({
         view: target, patch: filters?.patch_filter ?? undefined, opponent: filters?.opponent_filter ?? undefined,
         role: filters?.role_filter ?? undefined, sortBy: filters?.sort_by ?? undefined,

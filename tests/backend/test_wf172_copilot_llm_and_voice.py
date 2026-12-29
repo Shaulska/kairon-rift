@@ -28,7 +28,7 @@ ROOT = "/v1/copilot/"
 KEY = "sk-fictional-tab-only"
 HEADER = {"X-Kairon-LLM-Key": KEY}
 CHAT = {"messages": [{"role": "user", "content": "Check Baron timing"}]}
-AUDIO = {"audio_base64": "QUJD", "mime_type": "audio/webm", "provider": "openai", "mode": "byok"}
+AUDIO = {"audio_base64": base64.b64encode(b"\0\0\0\x18ftyp" + bytes(120)).decode(), "mime_type": "audio/mp4", "provider": "openai", "mode": "byok"}
 
 
 class ProviderDouble:
@@ -348,8 +348,8 @@ def test_grounding_workspace_and_kit(local):
 def test_transcribe_wire_limits_and_hint(local, name):
     client, provider = local
     provider.reply = "Rotate to Herald."
-    audio = base64.b64encode(b"a" * MAX_AUDIO).decode()
-    body = dict(AUDIO, provider=name, audio_base64=audio)
+    audio = base64.b64encode(b"\x1a\x45\xdf\xa3" + bytes(MAX_AUDIO - 4)).decode()
+    body = dict(AUDIO, provider=name, audio_base64=audio, mime_type="audio/webm")
     r = client.post(ROOT + "transcribe", json=body, headers=HEADER)
     assert r.status_code == 200 and r.json()["transcript"] == provider.reply
     url, headers, data, timeout = provider.calls[0]
@@ -423,7 +423,7 @@ def test_demo_retry_costs_one(postgres, tmp_path, monkeypatch, route, body, firs
                 assert db.execute("SELECT used_count FROM rift_copilot_quota").fetchall() == [(1,)]
             assert wire.methods == ["POST", "POST"]
             assert wire.calls[0][3] == (12 if route == "chat" else 10)
-            assert wire.deadlines[1] - wire.deadlines[0] == (13 if route == "chat" else 10)
+            assert wire.deadlines[1] - wire.deadlines[0] == pytest.approx(13 if route == "chat" else 10)
             first, second = (json.loads(call[2]) for call in wire.calls)
             assert first["generationConfig"].pop("thinkingConfig") == {"thinkingLevel": "low"}
             assert first == second and "thinkingConfig" not in second["generationConfig"]

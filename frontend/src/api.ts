@@ -5,7 +5,7 @@ import type {
   DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
   RosterComfortOverrides, RosterComfortOverrideView,
   ChampionKitResponse, CatalogPatchDiffResponse, TacticalRulesetResponse,
-  CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse, CopilotTestRequest,
+  ClashPoolEvaluateRequest, CopilotClashContext, CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse, CopilotTestRequest,
   CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
   CatalogView, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse, KbMatchupsResponse,
   BlueprintListResponse, PlaybookBlueprintView, SendToWorkspaceResponse, EmailRegisterRequest,
@@ -47,6 +47,20 @@ export function isWorkspaceError(error: unknown): error is ApiError {
   );
 }
 
+// Keep a reference only while the current Clash evaluation is mounted.
+// The panel aborts its signal when the roster changes or the view unmounts.
+let clashEvaluation: { body: ClashPoolEvaluateRequest; signal: AbortSignal } | undefined;
+
+export function currentClashPool(): CopilotClashContext | undefined {
+  if (!clashEvaluation || clashEvaluation.signal.aborted) return;
+  const { format, roster, planned_bans, enemy_target_bans } = clashEvaluation.body;
+  if (!format || !roster.some(row => row.champions.length)) return;
+  const roles = roster.map(({ role, champions }) => ({
+    role, champions: champions.map(({ champion_id, tier }) => ({ champion_id, tier })),
+  })) as CopilotClashContext["roles"];
+  return { format, roles, planned_bans, enemy_target_bans };
+}
+
 export async function requestData(
   path: string,
   body?: Record<string, unknown>,
@@ -78,6 +92,12 @@ export async function requestData(
         response.status,
         data?.error?.recovery_hint ?? null,
       );
+    }
+    if (path === "/v1/clash/pool-evaluate" && body && signal && !signal.aborted) {
+      clashEvaluation = { body: body as unknown as ClashPoolEvaluateRequest, signal };
+      signal.addEventListener("abort", () => {
+        if (clashEvaluation?.signal === signal) clashEvaluation = undefined;
+      }, { once: true });
     }
     return data;
   } catch (error) {
