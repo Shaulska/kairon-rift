@@ -1,7 +1,8 @@
 """Read-only professional evidence. Structural estimates are separate from observations."""
 from typing import Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from .champion_names import champion_key
 from rift_contracts.models import Contract, NonNegativeInt
 
 Cohort = Literal["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"]
@@ -115,10 +116,22 @@ class KbMatchupsQuery(BaseModel):
     lane: MatchupLane | None = None
     champion_id: str | None = Field(default=None, min_length=1, max_length=64)
     opponent_id: str | None = Field(default=None, min_length=1, max_length=64)
+    ally_partner_id: str | None = Field(default=None, min_length=1, max_length=64)
+    opponent_partner_id: str | None = Field(default=None, min_length=1, max_length=64)
     league: Cohort = "ALL_TIER1"
     from_patch: str | None = None
     to_patch: str | None = None
     limit: int = Field(default=30, ge=1, le=100)
+
+    @model_validator(mode="after")
+    def ordered_slots(self):
+        if self.mode != "2v2" and (self.ally_partner_id or self.opponent_partner_id):
+            raise ValueError("Partner slots require 2v2.")
+        slots = (self.champion_id, self.ally_partner_id, self.opponent_id, self.opponent_partner_id)
+        keys = [champion_key(value) for value in slots if value is not None]
+        if not all(keys) or len(keys) != len(set(keys)):
+            raise ValueError("Use a distinct champion for each matchup slot.")
+        return self
 
 
 class KbMatchupSampleMatch(Contract):

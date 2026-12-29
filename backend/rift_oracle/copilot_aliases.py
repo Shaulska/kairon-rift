@@ -61,7 +61,7 @@ ALIASES = {
     "Irelia": ["\u0418\u0440\u0435\u043b\u0438\u044f", "\u0406\u0440\u0435\u043b\u0456\u044f", "\uc774\ub810\ub9ac\uc544", "\u30a4\u30ec\u30ea\u30a2", "\u827e\u745e\u8389\u5a05", "\u4f0a\u745e\u8389\u96c5"],
     "Ivern": ["\u0418\u0432\u0435\u0440\u043d", "\u0406\u0432\u0435\u0440\u043d", "\uc544\uc774\ubc88", "\u30a2\u30a4\u30d0\u30fc\u30f3", "\u827e\u7fc1", "\u57c3\u723e\u6587"],
     "Janna": ["\u0416\u0430\u043d\u043d\u0430", "\u0416\u0430\u043d\u043d\u0430", "\uc794\ub098", "\u30b8\u30e3\u30f3\u30ca", "\u8fe6\u5a1c", "\u73cd\u5a1c"],
-    "JarvanIV": ["\u0414\u0436\u0430\u0440\u0432\u0430\u043d IV", "\u0414\u0436\u0430\u0440\u0432\u0430\u043d IV", "\uc790\ub974\ubc18 4\uc138", "\u30b8\u30e3\u30fc\u30f4\u30a1\u30f3\u2163", "\u5609\u6587\u56db\u4e16", "\u5609\u6587\u56db\u4e16", "\u0414\u0436\u0430\u0440\u0432\u0430\u043d", "\u0414\u0436\u0430\u0440\u0432\u0430\u043d 4", "J4", "Jarvan IV", "\uc790\ub974\ubc18", "\u30b8\u30e3\u30fc\u30f4\u30a1\u30f3", "\u7687\u5b50", "\u5fb7\u739b\u897f\u4e9a\u7687\u5b50"],
+    "JarvanIV": ["\u0414\u0436\u0430\u0440\u0432\u0430\u043d IV", "\u0414\u0436\u0430\u0440\u0432\u0430\u043d IV", "\uc790\ub974\ubc18 4\uc138", "\u30b8\u30e3\u30fc\u30f4\u30a1\u30f3\u2163", "\u5609\u6587\u56db\u4e16", "\u5609\u6587\u56db\u4e16", "\u0414\u0436\u0430\u0440\u0432\u0430\u043d", "\u0414\u0436\u0430\u0440\u0432\u0430\u043d 4", "J4", "Jarvan IV", "\u30b8\u30e3\u30fc\u30f4\u30a1\u30f3IV", "\u30b8\u30e3\u30fc\u30f4\u30a1\u30f34\u4e16", "\uc790\ub974\ubc18", "\u30b8\u30e3\u30fc\u30f4\u30a1\u30f3", "\u7687\u5b50", "\u5fb7\u739b\u897f\u4e9a\u7687\u5b50"],
     "Jax": ["\u0414\u0436\u0430\u043a\u0441", "\u0414\u0436\u0430\u043a\u0441", "\uc7ad\uc2a4", "\u30b8\u30e3\u30c3\u30af\u30b9", "\u8d3e\u514b\u65af", "\u8cc8\u514b\u65af"],
     "Jayce": ["\u0414\u0436\u0435\u0439\u0441", "\u0414\u0436\u0435\u0439\u0441", "\uc81c\uc774\uc2a4", "\u30b8\u30a7\u30a4\u30b9", "\u6770\u65af", "\u6770\u897f"],
     "Jhin": ["\u0414\u0436\u0438\u043d", "\u0414\u0436\u0438\u043d", "\uc9c4", "\u30b8\u30f3", "\u70ec", "\u71fc"],
@@ -202,7 +202,17 @@ _SEPARATORS = re.compile("['\u2019\u02bc-]")
 
 
 def normalize(text):
-    return unicodedata.normalize("NFKC", text).casefold()
+    return unicodedata.normalize("NFKC", text).casefold().replace("\u0307", "")
+
+
+def _inflections(word):
+    if not re.fullmatch("[\u0430-\u044f\u0456\u0457\u0454\u0491\u0451]+", word):
+        return ()
+    if word.endswith(("\u0430", "\u044f")):
+        return tuple(word[:-1] + ending for ending in ("\u044b", "\u0438", "\u0435", "\u0443", "\u043e\u0439", "\u0456", "\u044e"))
+    if word[-1] not in "\u0438\u0456\u043e\u0443\u0435":
+        return tuple(word + ending for ending in ("\u0430", "\u0443", "\u043e\u043c", "\u0435", "\u0456"))
+    return ()
 
 
 def _variants(name):
@@ -212,25 +222,73 @@ def _variants(name):
     if plain != base:
         yield plain
         yield base.replace("'", "\u2019")
-    if len(plain) >= 4 and re.fullmatch("[\u0430-\u044f\u0456\u0457\u0454\u0491\u0451]+", plain):
-        if plain.endswith(("\u0430", "\u044f")):
-            for suffix in ("\u044b", "\u0438", "\u0435", "\u0443", "\u043e\u0439", "\u0456", "\u044e"):
-                yield plain[:-1] + suffix
-        elif plain[-1] not in "\u0438\u0456\u043e\u0443\u0435":
-            for suffix in ("\u0430", "\u0443", "\u043e\u043c", "\u0435", "\u0456"):
-                yield plain + suffix
+    if len(plain) < 4:
+        return
+    # Decline intact words, including a surname, title, or the tail after an apostrophe.
+    parts = re.split(r"([ '\u2019\u02bc-])", base)
+    inflected = [(i, forms) for i, word in enumerate(parts) if (forms := _inflections(word))]
+    for i, forms in inflected:
+        for form in forms:
+            variant = "".join(parts[:i] + [form] + parts[i + 1:])
+            yield variant
+            if "'" in variant:
+                yield variant.replace("'", "\u2019")
+                yield variant.replace("'", "")
+    if len(inflected) == 2 and " " in parts:
+        (i, first), (j, last) = inflected
+        for a, b in zip(first, last):
+            yield "".join(parts[:i] + [a] + parts[i + 1:j] + [b] + parts[j + 1:])
+
+
+@lru_cache(maxsize=512)
+def alias_forms(cid, label=None, teams=False):
+    mapping = TEAMS if teams else ALIASES
+    key = cid or label
+    if teams and key not in mapping:
+        key = next((team for team, variants in mapping.items() if key in variants), key)
+    elif not cid and label:
+        compact = _SEPARATORS.sub("", label).replace(" ", "")
+        if compact in mapping:
+            key = compact
+    return frozenset(form for name in (cid, label, key, *mapping.get(key, ())) if name
+                     for form in _variants(name) if form)
+
+
+_CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]")
+
+
+@lru_cache(maxsize=32)
+def alias_pattern(forms):
+    # Long localized names can be embedded in continuous text. A single glyph
+    # still requires both boundaries, even when followed by a common particle.
+    groups = [[], [], []]
+    for form in sorted(forms, key=lambda s: (-len(s), s)):
+        group = (0 if len(form) > 1 else 1) if _CJK.search(form) else 2
+        groups[group].append(re.escape(form))
+    patterns = []
+    for group, (left, right) in zip(groups, [
+        ("", ""), (r"(?<!\w)", r"(?!\w)"), (r"(?<!\w)", r"(?=$|\W|" + _PARTICLES + ")"),
+    ]):
+        if group:
+            patterns.append(left + "(?:" + "|".join(group) + ")" + right)
+    return re.compile("|".join(patterns)) if patterns else None
+
+
+# These mixed letter/digit identifiers are invisible to the shared number
+# tokenizer. Unresolved occurrences cannot pass as conventional game labels.
+DIGIT_ALIAS = alias_pattern(frozenset(
+    normalize(name) for mapping in (ALIASES, TEAMS) for cid, variants in mapping.items()
+    for name in (cid, *variants) if any(c.isdigit() for c in name)
+))
 
 
 @lru_cache(maxsize=16)
 def _index(rows, teams):
     index = {}
     for cid, label in rows:
-        for alias in (label, cid, *(TEAMS if teams else ALIASES).get(cid, ())):
-            for variant in _variants(alias):
-                if variant:
-                    index.setdefault(variant, set()).add(cid)
-    pattern = "|".join(map(re.escape, sorted(index, key=len, reverse=True)))
-    return re.compile(r"(?<!\w)(?:" + pattern + r")(?=$|\W|" + _PARTICLES + ")"), index
+        for variant in alias_forms(cid, label, teams):
+            index.setdefault(variant, set()).add(cid)
+    return alias_pattern(frozenset(index)), index
 
 
 def _spans(text, rows, teams=False):
@@ -270,7 +328,13 @@ def canonical_question(text, names, extra=()):
     parts = []
     offset = 0
     for start, end, cid in champion_spans(text, names, extra):
-        parts.extend((text[offset:start], names[cid]))
+        parts.append(text[offset:start])
+        # The next routing pass sees a Latin catalog name, even in unspaced text.
+        if start and text[start - 1].isalnum():
+            parts.append(" ")
+        parts.append(names[cid])
+        if end < len(text) and text[end].isalnum():
+            parts.append(" ")
         offset = end
     return "".join([*parts, text[offset:]])
 

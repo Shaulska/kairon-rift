@@ -801,3 +801,38 @@
     grid-column: auto;
   }
 }
+
+.forge-kit-btn {
+  font: 650 12px/1.2 var(--font-ui);
+  color: var(--ro-interactive);
+  background: transparent;
+  padding: 4px;
+  min-height: var(--kr-compact-height);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+}
+.forge-kit-btn:hover, .forge-kit-btn:focus-visible { border-color: currentColor; }
+.forge-enemy-kit { display: flex; gap: 4px; align-items: end; }
+.forge-enemy-kit label { flex: 1; min-width: 0; }
+.forge-kit-dialog {
+  width: min(650px, 95vw);
+  max-width: 95vw;
+  max-height: 88dvh;
+  padding: 0;
+  border-radius: var(--radius-slot);
+  border: 1px solid var(--border-strong);
+  background: var(--ro-surface);
+  color: var(--ink-primary);
+  overflow: auto;
+}
+.forge-kit-dialog::backdrop { background: var(--z0-inset); }
+.forge-kit-dialog > header {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ro-surface);
+  padding: 12px;
+  align-items: center;
+  justify-content: space-between;
+}

@@ -216,7 +216,8 @@ function SettingsIcon() {
   </svg>;
 }
 
-export function KaironCopilotDrawer({ auth, open, close, state, host, view, onError, status, setStatus, setActivity }: Props) {
+export function KaironCopilotDrawer({ auth, open, close, state, host, view, onError, status, setStatus, setActivity,
+  forgeAsk, consumeForgeAsk }: Props) {
   const owner = JSON.stringify([auth.auth_mode, auth.principal?.actor_id, auth.principal?.team_id]);
   const [options, setOptions] = useState(() => loadSettings(owner));
   const [settings, showSettings] = useState(false);
@@ -366,7 +367,16 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     }
   }, [thread, busy, settings]);
 
-  async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto") {
+  useEffect(() => {
+    if (!open || !forgeAsk) return;
+    if (settings) { showSettings(false); return; }
+    if (blocked) return;
+    consumeForgeAsk();
+    void run("Explain this hypothetical Forge lineup’s synergies, counterplay and conditional cooldown windows. Check opposing lane samples.", "auto", forgeAsk);
+  }, [open, forgeAsk, settings, blocked]);
+
+  async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto",
+                     forge_context?: CopilotChatRequest["forge_context"]) {
     if (task.current || blocked) return;
     if (needsSetup) {
       setNote(status?.demo_enabled
@@ -392,13 +402,13 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
         if (!controller.signal.aborted) setNote(result.detail + " · " + result.latency_ms + " ms");
         return;
       }
-      const current = thread.filter(t => t.answer.context_id === (context_id ?? null));
+      const current = forge_context ? [] : thread.filter(t => t.answer.context_id === (context_id ?? null));
       const messages = current.slice(-5).flatMap(t => [
         { role: "user", content: t.question }, { role: "assistant", content: t.answer.reply },
       ]);
       messages.push({ role: "user", content: question });
       const answer = await api.chat({ ...config, mode, requested_intent, workspace_id, context_id, active_view: view,
-        thread_context: current.at(-1)?.answer.resolved_context,
+        forge_context, thread_context: current.at(-1)?.answer.resolved_context,
         clash_context: view === "clash" && /(?:evaluate|assess|check|review|\u043e\u0446\u0435\u043d\u0438|\u043f\u0435\u0440\u0435\u0432\u0456\u0440|\ud3c9\uac00|\u8a55\u4fa1|\u8bc4\u4f30)/i.test(question)
           && /(?:clash|5[- ]?stack|squad|\u0441\u043e\u0441\u0442\u0430\u0432|\u043a\u043e\u043c\u0430\u043d\u0434|\u0441\u043a\u043b\u0430\u0434|\ud074\ub798\uc2dc|\u30af\u30e9\u30c3\u30b7\u30e5|\u9635\u5bb9)/i.test(question)
           ? currentClashPool() : undefined,

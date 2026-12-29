@@ -7,6 +7,7 @@ import type {
   AuthStatusResponse,
   BlueprintSlot,
   CatalogChampion,
+  CopilotForgeContext,
   DraftForgeEvaluateRequest as Query,
   DraftForgeEvaluateResponse as Result,
   ForgeCandidate,
@@ -28,7 +29,8 @@ import { HandoffFields, handoffFields, handoffHint } from "./PlaybookHandoff";
 import { ForgeSignals } from "./SoloqScrimsPanel";
 import { readStorage, writeStorage } from "./storage";
 import { useCopilotDirective, useWorkspaceShell } from "./WorkspaceShellContext";
-import { Button, words } from "./WorkspaceUi";
+import { KitComparison } from "./ChampionKitCard";
+import { Button, useModalDialog, words } from "./WorkspaceUi";
 import "./draft-forge.css";
 
 const StrategicAgentPanel = lazy(() => import("./StrategicAgentPanel"));
@@ -337,6 +339,7 @@ function ComfortEditor({
 }
 
 type Props = {
+  onAsk?: (context: CopilotForgeContext) => void;
   auth: AuthStatusResponse;
   state: WorkspaceSnapshot | null;
   disabled?: boolean;
@@ -516,6 +519,10 @@ export function DraftForgePanel(props: Props) {
   const [patch, setPatch] = useState({ from: "", to: "" });
   const [search, setSearch] = useState("");
   const [catalog, setCatalog] = useState<CatalogChampion[]>([]);
+  const [edition, setEdition] = useState<{ build: string | null; locale: string }>();
+  const [inspect, setInspect] = useState<string>();
+  const kitDialog = useModalDialog(() => setInspect(undefined), Boolean(inspect && !hidden));
+  useEffect(() => { if (hidden) setInspect(undefined); }, [hidden]);
   const [records, setRecords] = useState<Comfort[]>([]);
   const [snapshot, setSnapshot] = useState<{ key: string; data: Result }>();
   const [comparison, setComparison] = useState<{ key: string; data?: Result; pending?: Query }>();
@@ -690,7 +697,10 @@ export function DraftForgePanel(props: Props) {
     kbApi
       .catalog(signal)
       .then((data) => {
-        if (!signal.aborted) setCatalog(data.champions);
+        if (!signal.aborted) {
+          setCatalog(data.champions);
+          setEdition({ build: data.version, locale: data.locale });
+        }
       })
       .catch((reason) => {
         if (
@@ -868,6 +878,20 @@ export function DraftForgePanel(props: Props) {
     return { art, name };
   }
 
+  function kitButton(id: string) {
+    return <button type="button" className="forge-kit-btn" aria-label={"Kit · " + championMeta(id).name}
+      aria-haspopup="dialog" onClick={e => {
+        e.currentTarget.focus({ preventScroll: true });
+        setInspect(id);
+      }}>Kit</button>;
+  }
+  const simulatedEnemy = mode === "MANUAL_DRAFT" ? enemy : [];
+  function forgeSlots(picks: BlueprintSlot[]) {
+    return picks.map(({ role, champion_id }) => ({
+      role, champion_id, champion_name: championMeta(champion_id).name,
+    })) as CopilotForgeContext["ally_slots"];
+  }
+
   function portrait(id: string) {
     const { art, name } = championMeta(id);
     return (
@@ -980,6 +1004,7 @@ export function DraftForgePanel(props: Props) {
           </div>
         </div>
         <div className="forge-rail-actions">
+          {kitButton(id)}
           <button
             type="button"
             className={`forge-pin-btn ${isPinned ? "is-pinned" : ""}`}
@@ -1035,6 +1060,14 @@ export function DraftForgePanel(props: Props) {
 
   return (
     <section className="forge" aria-label="Draft Forge workbench">
+      {inspect && !hidden && <dialog {...kitDialog} aria-label="Kit Inspector" className="forge-kit-dialog">
+        <header><strong>Kit Inspector</strong>
+          <Button variant="secondary" onClick={() => setInspect(undefined)}>Close</Button>
+        </header>
+        {edition && championMeta(inspect).art
+          ? <KitComparison champions={[championMeta(inspect).art!]} {...edition} />
+          : <p role="status">No local kit for {championMeta(inspect).name}.</p>}
+      </dialog>}
       <div className="forge-strip" role="status">
         {guest && <span>Sandbox mode · Sign in for Team Playbooks &amp; Coach Overrides</span>}
         <strong>
@@ -1303,6 +1336,13 @@ export function DraftForgePanel(props: Props) {
               </Button>
             </div>
 
+            {props.onAsk && !guest && <Button variant="secondary"
+              disabled={!slots.length && !simulatedEnemy.length || !result ||
+                [...slots, ...simulatedEnemy].some(slot => !championMeta(slot.champion_id).art)}
+              onClick={() => props.onAsk?.({
+                ally_slots: forgeSlots(slots), enemy_slots: forgeSlots(simulatedEnemy), role: next,
+                league, from_patch: context.from_patch, to_patch: context.to_patch,
+              })}>Ask Kairon: synergies &amp; cooldowns</Button>}
             <ol className="forge-slot-tree">
               {roles.map((role, slotIdx) => {
                 const index = slots.findIndex((s) => s.role === role);
@@ -1322,6 +1362,7 @@ export function DraftForgePanel(props: Props) {
                           <div className="forge-row">
                             <span className="forge-pick-order">#{index + 1}</span>
                             {portrait(id)}
+                            {kitButton(id)}
                           </div>
                         ) : (
                           <div className="forge-slot-empty-row">
@@ -1623,7 +1664,8 @@ export function DraftForgePanel(props: Props) {
 
               {mode === "MANUAL_DRAFT" &&
                 roles.map((role) => (
-                  <label key={role}>
+                  <div className="forge-enemy-kit" key={role}>
+                    <label>
                     <span>Enemy <RoleMark lane={role} /></span>
                     <select aria-label={"Enemy " + lanes[role].name}
                       value={enemy.find((s) => s.role === role)?.champion_id ?? ""}
@@ -1639,7 +1681,9 @@ export function DraftForgePanel(props: Props) {
                         ),
                       )}
                     </select>
-                  </label>
+                    </label>
+                    {enemy.filter(s => s.role === role).map(s => <span key={s.role}>{kitButton(s.champion_id)}</span>)}
+                  </div>
                 ))}
 
               {range && (

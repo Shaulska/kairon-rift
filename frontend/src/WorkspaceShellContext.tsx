@@ -45,6 +45,11 @@ export interface CopilotViewDirective {
   matchupMode?: CopilotNavigateAction["matchup_mode"];
   matchupLane?: CopilotNavigateAction["matchup_lane"];
   opponentChampion?: string;
+  league?: CopilotNavigateAction["league_filter"];
+  fromPatch?: string;
+  toPatch?: string;
+  allyPartnerChampion?: string;
+  opponentPartnerChampion?: string;
   opponent?: string;
   patch?: string;
 }
@@ -175,6 +180,13 @@ export function readWorkspaceIdFromUrl(): string | null {
   }
 }
 
+function clearMatchupParams(params: URLSearchParams) {
+  for (const key of ["lane", "league", "champion", "allyPartner", "opponentPartner", "fromPatch", "toPatch"]) {
+    params.delete(key);
+  }
+  if (["1v1", "2v2"].includes(params.get("mode") ?? "")) params.delete("mode");
+}
+
 function readInitialUrlState(): {
   view: View;
   hasExplicitView: boolean;
@@ -216,7 +228,7 @@ function readInitialUrlState(): {
     hasExplicitView,
     density,
     patch: params?.get("patch")?.trim() ?? "",
-    opponent: params?.get("opponent")?.trim() ?? "",
+    opponent: view === "matchups" ? "" : params?.get("opponent")?.trim() ?? "",
     mapParam: params?.get("map")?.trim() ?? "",
   };
 }
@@ -257,6 +269,7 @@ export function clearShellUrlParams(clearWorkspace = false): void {
     url.searchParams.delete("patch");
     url.searchParams.delete("opponent");
     url.searchParams.delete("map");
+    clearMatchupParams(url.searchParams);
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   } catch {
     // Ignore history restrictions in sandboxed browsing contexts.
@@ -341,6 +354,8 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
     ) => {
       const nextContour = contourForView(nextView);
       replaceUrl((params) => {
+        const previous = params.get("view");
+        if (previous === "matchups" && nextView !== "matchups") clearMatchupParams(params);
         if (nextContour !== "series") {
           params.set("contour", nextContour);
           params.set("view", nextView);
@@ -350,6 +365,10 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
         } else {
           params.delete("contour");
           params.delete("view");
+        }
+        if (nextView === "matchups") {
+          if (previous !== "matchups") params.delete("opponent");
+          return;
         }
         if (nextDensity === "analyst") {
           params.set("mode", "analyst");
@@ -370,6 +389,18 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
     },
     [replaceUrl],
   );
+
+  useEffect(() => {
+    function restoreMatchups() {
+      const next = readInitialUrlState();
+      if (next.view === "matchups" || view === "matchups") {
+        setDirective(null);
+        setViewState(next.view);
+      }
+    }
+    window.addEventListener("popstate", restoreMatchups);
+    return () => window.removeEventListener("popstate", restoreMatchups);
+  }, [view]);
 
   const navigateView = useCallback(
     (next: View, options?: { syncSeriesUrl?: boolean }) => {

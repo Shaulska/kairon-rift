@@ -2933,6 +2933,34 @@ export type Champions7 =
 export type Role26 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type ContextId = string | null;
 /**
+ * @maxItems 5
+ */
+export type AllySlots5 =
+  | []
+  | [CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
+export type ChampionId33 = string;
+export type ChampionName4 = string;
+export type Role27 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type CandidateId = string | null;
+/**
+ * @maxItems 5
+ */
+export type EnemySlots =
+  | []
+  | [CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
+  | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
+export type FromPatch7 = string | null;
+export type League4 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
+export type Role28 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+export type ToPatch4 = string | null;
+/**
  * @minItems 1
  * @maxItems 12
  */
@@ -3013,7 +3041,7 @@ export type Messages =
       CopilotMessage
     ];
 export type Content2 = string;
-export type Role27 = 'user' | 'assistant';
+export type Role29 = 'user' | 'assistant';
 export type Mode8 = 'auto' | 'byok' | 'demo' | 'deterministic';
 export type Model = string | null;
 export type Provider = ('openai' | 'anthropic' | 'gemini') | null;
@@ -3047,7 +3075,7 @@ export type ChampionIds1 =
   | [string, string, string, string, string];
 export type ContextId1 = string | null;
 export type OpponentTeam = string | null;
-export type Role28 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+export type Role30 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
 export type WorkspaceId29 = string | null;
 export type WorkspaceId30 = string | null;
 export type Citations1 = string[];
@@ -3137,21 +3165,26 @@ export type ProposedActions =
         | CopilotRoleTasksAction
       )
     ];
+export type AllyPartnerChampion = string | null;
 export type AutoApply = boolean;
 export type ChampionSearch = string | null;
+export type FromPatch8 = string | null;
 export type Kind12 = 'navigate_ui';
 export type Label12 = string;
+export type LeagueFilter = ('LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1') | null;
 export type MatchupLane =
   ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT' | 'BOT_2V2' | 'MID_JGL_2V2') | null;
 export type MatchupMode = ('1v1' | '2v2') | null;
 export type ObserverTarget = ('timed-replay' | 'delayed-analysis' | 'retrospective') | null;
 export type OpponentChampion = string | null;
 export type OpponentFilter = string | null;
+export type OpponentPartnerChampion = string | null;
 export type PatchFilter1 = string | null;
 export type Rationale1 = string;
 export type RoleFilter = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
 export type SortBy1 =
   ('PRESENCE' | 'WIN_RATE' | 'BLIND_PICK' | 'SYNERGY' | 'STRUCTURAL_FIT' | 'COACH_COMFORT') | null;
+export type ToPatch5 = string | null;
 export type View =
   | 'meta'
   | 'matchups'
@@ -3168,20 +3201,17 @@ export type View =
 /**
  * @maxItems 5
  */
-export type AllySlots5 =
+export type AllySlots6 =
   | []
   | [CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
-export type ChampionId33 = string;
-export type ChampionName4 = string;
-export type Role29 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 /**
  * @maxItems 5
  */
-export type EnemySlots =
+export type EnemySlots1 =
   | []
   | [CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot]
@@ -3259,7 +3289,7 @@ export type Tasks1 =
 export type Audience4 = 'PLAYER_VISIBLE' | 'STAFF_ONLY';
 export type Fallback8 = string;
 export type Phase6 = string;
-export type Role30 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role31 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type Trigger3 = string;
 export type Provider1 = ('openai' | 'anthropic' | 'gemini') | null;
 export type Reply = string;
@@ -6170,6 +6200,7 @@ export interface CopilotChatRequest {
   active_view?: ActiveView;
   clash_context?: CopilotClashContext | null;
   context_id?: ContextId;
+  forge_context?: CopilotForgeContext | null;
   messages: Messages;
   mode?: Mode8;
   model?: Model;
@@ -6188,9 +6219,23 @@ export interface CopilotClashRole {
   champions: Champions7;
   role: Role26;
 }
+export interface CopilotForgeContext {
+  ally_slots?: AllySlots5;
+  candidate_id?: CandidateId;
+  enemy_slots?: EnemySlots;
+  from_patch?: FromPatch7;
+  league?: League4;
+  role?: Role28;
+  to_patch?: ToPatch4;
+}
+export interface CopilotForgeSlot {
+  champion_id: ChampionId33;
+  champion_name: ChampionName4;
+  role: Role27;
+}
 export interface CopilotMessage {
   content: Content2;
-  role: Role27;
+  role: Role29;
 }
 export interface CopilotThreadContext {
   active_subject_view?: ActiveSubjectView;
@@ -6198,7 +6243,7 @@ export interface CopilotThreadContext {
   champion_ids?: ChampionIds1;
   context_id?: ContextId1;
   opponent_team?: OpponentTeam;
-  role?: Role28;
+  role?: Role30;
   workspace_id?: WorkspaceId29;
 }
 export interface CopilotChatResponse {
@@ -6215,33 +6260,33 @@ export interface CopilotChatResponse {
   tactical_brief?: TacticalBriefDraft | null;
 }
 export interface CopilotNavigateAction {
+  ally_partner_champion?: AllyPartnerChampion;
   auto_apply?: AutoApply;
   champion_search?: ChampionSearch;
+  from_patch?: FromPatch8;
   kind: Kind12;
   label: Label12;
+  league_filter?: LeagueFilter;
   matchup_lane?: MatchupLane;
   matchup_mode?: MatchupMode;
   observer_target?: ObserverTarget;
   opponent_champion?: OpponentChampion;
   opponent_filter?: OpponentFilter;
+  opponent_partner_champion?: OpponentPartnerChampion;
   patch_filter?: PatchFilter1;
   rationale: Rationale1;
   role_filter?: RoleFilter;
   sort_by?: SortBy1;
+  to_patch?: ToPatch5;
   view: View;
 }
 export interface CopilotForgeLineupAction {
-  ally_slots: AllySlots5;
-  enemy_slots: EnemySlots;
+  ally_slots: AllySlots6;
+  enemy_slots: EnemySlots1;
   kind: Kind13;
   label: Label13;
   priority_bans?: PriorityBans;
   rationale: Rationale2;
-}
-export interface CopilotForgeSlot {
-  champion_id: ChampionId33;
-  champion_name: ChampionName4;
-  role: Role29;
 }
 export interface CopilotChampionRef {
   champion_id: ChampionId34;
@@ -6275,7 +6320,7 @@ export interface CopilotProposedRoleTask {
   audience?: Audience4;
   fallback: Fallback8;
   phase: Phase6;
-  role: Role30;
+  role: Role31;
   trigger: Trigger3;
 }
 export interface TacticalBriefDraft {

@@ -1,15 +1,16 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Fragment, useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type {
-  CatalogChampion,
+  KbChampion,
   KbMatchupEntry,
   KbMatchupsResponse,
   LeagueCohort,
 } from "../../contracts/generated/http";
 import { ApiError, kbApi } from "./api";
-import { ChampionKitCard } from "./ChampionKitCard";
-import { ChampionPortrait } from "./Champion";
+import { KitComparison } from "./ChampionKitCard";
+import { byPresence, byWinRate } from "./RoleChampionPicker";
+import { ChampionPortrait, useCatalogLookup } from "./Champion";
 import { gameCount, stageCount } from "./sampleSize";
 import { WinRate, WinRateNote } from "./WinRate";
 import { RoleMark, lanes, roleOrder } from "./RoleMark";
@@ -47,134 +48,192 @@ function rolesForLane(lane: MatchupLane): ForgeRole[] {
   return [lane];
 }
 
-export function MatchupsPanel({
-  onAuthError,
-}: {
-  onAuthError: (error: unknown) => void;
-}) {
-  const { handoffToDraftForge } = useWorkspaceShell();
+type Slot = "champion" | "allyPartner" | "opponent" | "opponentPartner";
+type Filters = Record<Slot, string> & {
+  mode: MatchupMode;
+  lane: MatchupLane;
+  league: LeagueCohort;
+  fromPatch: string;
+  toPatch: string;
+};
+const emptySlots = { champion: "", opponent: "", allyPartner: "", opponentPartner: "" };
+const solo: Slot[] = ["champion", "opponent"];
+const duo: Slot[] = ["champion", "allyPartner", "opponent", "opponentPartner"];
+const slotParams = {
+  champion: "champion_id", opponent: "opponent_id",
+  allyPartner: "ally_partner_id", opponentPartner: "opponent_partner_id",
+};
+const keyFor = (name: string) => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-  const [mode, setMode] = useState<MatchupMode>("1v1");
-  const [lane, setLane] = useState<MatchupLane>("TOP");
-  const [league, setLeague] = useState<LeagueCohort>("ALL_TIER1");
-  const [championInput, setChampionInput] = useState("");
-  const [opponentInput, setOpponentInput] = useState("");
-  const [fromInput, setFromInput] = useState("");
-  const [toInput, setToInput] = useState("");
-  const [applied, setApplied] = useState({
-    champion: "",
-    opponent: "",
-    fromPatch: "",
-    toPatch: "",
-  });
+function validPatches(from: string, to: string) {
+  const valid = (patch: string) => !patch || /^[1-9]\d?\.(?:0?[1-9]|[1-9]\d)$/.test(patch);
+  const order = (patch: string) => Number(patch.split(".")[0]) * 100 + Number(patch.split(".")[1]);
+  return valid(from) && valid(to) && (!from || !to || order(from) <= order(to));
+}
+
+function filtersFromUrl(): Filters {
+  const url = new URLSearchParams(location.search);
+  const mode = url.get("mode") === "2v2" ? "2v2" : "1v1";
+  const lanes = mode === "2v2" ? LANES_2V2 : LANES_1V1;
+  const lane = lanes.find(l => l.id === url.get("lane"))?.id ?? lanes[0].id;
+  const league = LEAGUES.find(l => l === url.get("league")) ?? "ALL_TIER1";
+  const fromPatch = url.get("fromPatch") ?? "";
+  const toPatch = url.get("toPatch") ?? "";
+  const slots = { ...emptySlots };
+  for (const key of mode === "2v2" ? duo : solo) {
+    const value = url.get(key)?.trim();
+    if (value && /^[\p{L}\d .'’&_-]{1,64}$/u.test(value)) slots[key] = value;
+  }
+  return { mode, lane, league, ...slots, ...(validPatches(fromPatch, toPatch)
+    ? { fromPatch, toPatch } : { fromPatch: "", toPatch: "" }) };
+}
+
+function syncFilters(next: Filters, push: boolean) {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries(next)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href !== location.href) {
+    if (push) history.pushState(null, "", url);
+    else history.replaceState(null, "", url);
+  }
+}
+
+function useRolePool(filters: Filters, role: ForgeRole, edition: KbMatchupsResponse | null, retry: number) {
+  const { league, fromPatch, toPatch } = filters;
+  const hash = edition?.sqlite_sha256;
+  const synthetic = edition?.synthetic;
+  const key = JSON.stringify([league, role, fromPatch, toPatch, hash, synthetic, retry]);
+  const [result, setResult] = useState<{ key: string; rows: KbChampion[] | null }>();
+  useEffect(() => {
+    if (!hash) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const params = new URLSearchParams({ league, role, limit: "250" });
+    if (fromPatch) params.set("from_patch", fromPatch);
+    if (toPatch) params.set("to_patch", toPatch);
+    kbApi.champions(signal, params.toString()).then(data => {
+      if (signal.aborted) return;
+      const current = data.sqlite_sha256 === hash && data.synthetic === synthetic
+        && data.role === role && data.selected_cohort === league;
+      setResult({ key, rows: current ? data.champions : null });
+    }).catch(() => { if (!signal.aborted) setResult({ key, rows: null }); });
+    return () => controller.abort();
+  }, [key, league, role, hash, synthetic, fromPatch, toPatch]);
+  return !hash ? null : result?.key === key ? result.rows : undefined;
+}
+
+export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) => void }) {
+  const { handoffToDraftForge } = useWorkspaceShell();
+  const { catalog: edition } = useCatalogLookup(true);
+  const catalog = edition?.champions ?? [];
+  const [applied, setApplied] = useState(filtersFromUrl);
+  const { lane, mode, league, fromPatch, toPatch } = applied;
+  const keys = mode === "2v2" ? duo : solo;
+  const [target, setTarget] = useState<Slot>(() => keys.find(k => !applied[k]) ?? "champion");
+  const [bounds, setBounds] = useState({ fromPatch, toPatch });
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [search, setSearch] = useState("");
+  const [byRate, setByRate] = useState(false);
+  const [showRare, setShowRare] = useState(false);
+  const [response, setResponse] = useState<{ filters: Filters; data?: KbMatchupsResponse; error?: string }>();
+  const current = response?.filters === applied ? response : undefined;
+  const data = current?.data;
+  const loading = !current;
+  const error = current?.error;
+  const roleFor = (slot: Slot) => rolesForLane(lane)[slot.endsWith("Partner") ? 1 : 0];
+  const activeRole = roleFor(target);
+  const rows = useRolePool(applied, activeRole, response?.data ?? null, reloadNonce);
+  const selected = keys.map(k => applied[k]).filter(Boolean);
+  const findChampion = (value: string) => catalog.find(c => [c.id, c.name].some(n => keyFor(n) === keyFor(value)));
+  const unrecognized = catalog.length ? selected.filter(value => !findChampion(value)) : [];
+  const ranked = (rows ?? []).filter(c => c.games > 0).sort(byRate ? byWinRate : byPresence);
+  const total = ranked.reduce((n, c) => n + c.games, 0);
+  const stats = new Map(ranked.map(row => [row.champion_id, row]));
+  const names = new Map(catalog.map(c => [c.id, c]));
+  const pool = [...new Set([...stats.keys(), ...names.keys()])];
+  const rare = new Set(pool.filter(id => {
+    const games = stats.get(id)?.games ?? 0;
+    return !games || (total >= 30 && games < 3 && games / total < 0.005);
+  }));
+  const q = keyFor(search);
+  const pendingPool = rows === undefined || (loading && rows === null);
+  const visible = pendingPool && !q ? [] : pool.filter(id => q ? [id, names.get(id)?.name ?? ""].some(n => keyFor(n).includes(q))
+    : !total || showRare || !rare.has(id));
 
-  const [catalog, setCatalog] = useState<CatalogChampion[]>([]);
-  const [data, setData] = useState<KbMatchupsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  function apply(next: Filters, focus?: Slot, push = true) {
+    setApplied(next);
+    setBounds({ fromPatch: next.fromPatch, toPatch: next.toPatch });
+    setTarget(focus ?? (next.mode === "1v1" ? solo : duo).find(k => !next[k]) ?? "champion");
+    setExpandedKey(null);
+    setSearch("");
+    syncFilters(next, push);
+  }
 
   useEffect(() => {
-    const controller = new AbortController();
-    kbApi
-      .catalog(controller.signal)
-      .then((res) => {
-        if (!controller.signal.aborted) setCatalog(res.champions);
-      })
-      .catch(() => {
-        // Cosmetic portrait catalog failure does not block matchup stats.
-      });
-    return () => controller.abort();
+    syncFilters(applied, false);
+    function restore() {
+      if (new URLSearchParams(location.search).get("view") === "matchups") apply(filtersFromUrl(), undefined, false);
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
   }, []);
 
+  useCopilotDirective("matchups", d => {
+    const nextMode = d.matchupMode ?? "1v1";
+    const lane = d.matchupLane ?? d.role;
+    const pair = lane === "BOT_2V2" || lane === "MID_JGL_2V2";
+    const id = (name?: string) => name && findChampion(name)?.id || "";
+    apply({
+      mode: nextMode, league: d.league ?? league,
+      lane: nextMode === "2v2" ? (pair ? lane : "BOT_2V2") : (!pair && lane || "TOP"),
+      champion: id(d.championSearch), opponent: id(d.opponentChampion),
+      allyPartner: id(d.allyPartnerChampion), opponentPartner: id(d.opponentPartnerChampion),
+      fromPatch: d.fromPatch ?? d.patch ?? "", toPatch: d.toPatch ?? d.patch ?? "",
+    });
+  }, Boolean(edition));
+
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({
-      mode,
-      lane,
-      league,
-      limit: "40",
+    const { signal } = controller;
+    const params = new URLSearchParams({ mode, lane, league, limit: "40" });
+    for (const slot of keys) if (applied[slot]) params.set(slotParams[slot], applied[slot]);
+    if (fromPatch) params.set("from_patch", fromPatch);
+    if (toPatch) params.set("to_patch", toPatch);
+    kbApi.matchups(signal, params.toString()).then(data => {
+      if (!signal.aborted) setResponse({ filters: applied, data });
+    }).catch(err => {
+      if (signal.aborted) return;
+      if (err instanceof ApiError && (err.status === 401 || err.code === "FORBIDDEN_TEAM")) onAuthError(err);
+      setResponse({ filters: applied, error: err instanceof Error ? err.message : "Could not load KB matchups." });
     });
-    if (applied.champion) params.set("champion_id", applied.champion);
-    if (applied.opponent) params.set("opponent_id", applied.opponent);
-    if (applied.fromPatch) params.set("from_patch", applied.fromPatch);
-    if (applied.toPatch) params.set("to_patch", applied.toPatch);
-
-    setLoading(true);
-    setError(null);
-    kbApi
-      .matchups(controller.signal, params.toString())
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setData(res);
-          setExpandedKey(null);
-        }
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        if (err instanceof ApiError && (err.status === 401 || err.code === "FORBIDDEN_TEAM")) {
-          onAuthError(err);
-        }
-        setData(null);
-        setError(err instanceof Error ? err.message : "Could not load KB matchups.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
     return () => controller.abort();
-  }, [applied, lane, league, mode, onAuthError, reloadNonce]);
+  }, [applied, onAuthError, reloadNonce]);
 
-  function switchMode(nextMode: MatchupMode) {
-    if (nextMode === mode) return;
-    setMode(nextMode);
-    setLane(nextMode === "2v2" ? "BOT_2V2" : "TOP");
-    setExpandedKey(null);
+  function switchMode(next: MatchupMode) {
+    if (mode !== next) apply({ ...applied, ...emptySlots, mode: next, lane: next === "2v2" ? "BOT_2V2" : "TOP" });
   }
 
-  const keyFor = (name: string) => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const selections = [applied.champion, applied.opponent].filter(Boolean);
-  const findChampion = (value: string) =>
-    catalog.find(c => [c.id, c.name].some(n => keyFor(n) === keyFor(value)));
-  const unrecognized = catalog.length ? selections.filter(value => !findChampion(value)) : [];
-  const inspected = new Set(selections.map(findChampion));
-
-  useCopilotDirective("matchups", directive => {
-    const champion = directive.championSearch ?? "";
-    const patch = directive.patch ?? "";
-    const opponent = directive.opponentChampion ?? "";
-    const nextMode = directive.matchupMode ?? "1v1";
-    const nextLane = directive.matchupLane;
-    const duo = nextLane === "BOT_2V2" || nextLane === "MID_JGL_2V2";
-    setMode(nextMode);
-    setLeague("ALL_TIER1");
-    setLane(nextMode === "2v2" ? (duo ? nextLane : "BOT_2V2")
-      : (!duo && nextLane) || directive.role || "TOP");
-    setChampionInput(champion);
-    setOpponentInput(opponent);
-    setFromInput(patch);
-    setToInput(patch);
-    setApplied({ champion, opponent, fromPatch: patch, toPatch: patch });
-    setExpandedKey(null);
-  });
-
-  function submitFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setApplied({
-      champion: championInput.trim(),
-      opponent: opponentInput.trim(),
-      fromPatch: fromInput.trim(),
-      toPatch: toInput.trim(),
-    });
+  function setPatches() {
+    if (validPatches(bounds.fromPatch, bounds.toPatch) && (bounds.fromPatch !== fromPatch || bounds.toPatch !== toPatch))
+      apply({ ...applied, ...bounds }, target);
   }
 
-  function clearFilters() {
-    setChampionInput("");
-    setOpponentInput("");
-    setFromInput("");
-    setToInput("");
-    setApplied({ champion: "", opponent: "", fromPatch: "", toPatch: "" });
+  function choose(id: string) {
+    const next = { ...applied, [target]: id };
+    const i = keys.indexOf(target);
+    const ordered = [...keys.slice(i + 1), ...keys.slice(0, i)];
+    apply(next, ordered.find(k => !next[k]) ?? target);
   }
+
+  const roleLabels = { TOP: "Top", JUNGLE: "Jgl", MIDDLE: "Mid", BOTTOM: "Bot", SUPPORT: "Sup" };
+  function slotLabel(key: Slot) {
+    if (mode === "1v1") return key === "champion" ? "Champion" : "Opponent";
+    return (keys.indexOf(key) < 2 ? "Ally " : "Enemy ") + roleLabels[roleFor(key)];
+  }
+  const comparison = solo.flatMap(slot => findChampion(applied[slot]) ?? []);
 
   function champArt(id: string) {
     const found = catalog.find((c) => c.id === id);
@@ -237,7 +296,7 @@ export function MatchupsPanel({
                 title={opt.label}
                 aria-label={opt.label}
                 aria-pressed={active}
-                onClick={() => setLane(opt.id)}
+                onClick={() => !active && apply({ ...applied, ...(mode === "2v2" ? emptySlots : {}), lane: opt.id })}
               >
                 {rolesForLane(opt.id).map(role => <RoleMark key={role} lane={role} />)}
               </button>
@@ -246,65 +305,94 @@ export function MatchupsPanel({
           </div>
         </div>
 
-        <datalist id="matchup-catalog">
-          {catalog.map(c => <option key={c.id} value={c.name}>{c.id}</option>)}
-        </datalist>
-        <form className="matchups-filter-form" onSubmit={submitFilters}>
-          <label>
-            Champion
-            <input
-              type="search"
-              list="matchup-catalog"
-              placeholder="e.g. Ahri, C1"
-              value={championInput}
-              onChange={(e) => setChampionInput(e.target.value)}
-            />
-          </label>
-          <label>
-            Opponent
-            <input
-              type="search"
-              list="matchup-catalog"
-              placeholder="e.g. Orianna, C6"
-              value={opponentInput}
-              onChange={(e) => setOpponentInput(e.target.value)}
-            />
-          </label>
-          <label>
-            League cohort
-            <select value={league} onChange={(e) => setLeague(e.target.value as LeagueCohort)}>
-              {LEAGUES.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
+        <form className="matchups-filter-form" onSubmit={e => { e.preventDefault(); setPatches(); }}>
+          <label>League cohort
+            <select value={league} onChange={e => apply({ ...applied, league: e.target.value as LeagueCohort }, target)}>
+              {LEAGUES.map(l => <option key={l} value={l}>{l === "ALL_TIER1" ? "All Tier 1" : l}</option>)}
             </select>
           </label>
-          <label>
-            From patch
-            <input
-              placeholder={data?.horizon.active_reset_patch ?? "All"}
-              value={fromInput}
-              onChange={(e) => setFromInput(e.target.value)}
-            />
+          <label>From patch
+            <input placeholder={data?.horizon.active_reset_patch ?? "All"} value={bounds.fromPatch} onBlur={setPatches}
+              onChange={e => setBounds({ ...bounds, fromPatch: e.target.value.trim() })} />
           </label>
-          <label>
-            To patch
-            <input placeholder="Latest" value={toInput} onChange={(e) => setToInput(e.target.value)} />
+          <label>To patch
+            <input placeholder="Latest" value={bounds.toPatch} onBlur={setPatches}
+              onChange={e => setBounds({ ...bounds, toPatch: e.target.value.trim() })} />
           </label>
-          <div className="matchups-filter-actions">
-            <Button type="submit" variant="primary">
-              Apply filters
-            </Button>
-            <Button type="button" variant="ghost" onClick={clearFilters}>
-              Reset
+          <Button type="submit" variant="secondary">Set range</Button>
+          <Button type="button" variant="ghost" onClick={() => apply({ ...applied, ...emptySlots, fromPatch: "", toPatch: "" })}>
+            Reset
+          </Button>
+        </form>
+        {!validPatches(bounds.fromPatch, bounds.toPatch) &&
+          <span role="alert">Use patch numbers like 26.01 with the earlier patch first.</span>}
+
+        <div className="mu-targets" data-mode={mode}>
+          {keys.map(key => {
+            const id = applied[key];
+            const champion = findChampion(id);
+            const label = slotLabel(key);
+            return <div className="mu-target" key={key} data-active={target === key}>
+              <button type="button" aria-pressed={target === key} aria-label={label}
+                onClick={() => { setTarget(key); setSearch(""); }}>
+                {id ? <ChampionPortrait compact fallbackLabel="No local portrait" name={champion?.name ?? id} imagePath={champion?.image_url} />
+                  : <span className="champ-slot-vacancy" aria-hidden="true" />}
+                <span>{label}<strong>{champion?.name ?? (id || (target === key ? "Choose below" : "Open"))}</strong></span>
+              </button>
+              {id && <button className="mu-clear" type="button" aria-label={"Clear " + label}
+                onClick={() => apply({ ...applied, [key]: "" }, key)}>×</button>}
+            </div>;
+          })}
+          <div className="mu-actions">
+            <Button variant="secondary" disabled={!selected.length} onClick={() => apply({
+              ...applied, champion: applied.opponent, allyPartner: applied.opponentPartner,
+              opponent: applied.champion, opponentPartner: applied.allyPartner,
+            })}>⇄ Swap</Button>
+            <Button variant="ghost" disabled={!selected.length} onClick={() => apply({ ...applied, ...emptySlots })}>
+              Clear all
             </Button>
           </div>
-        </form>
-
-        {[...inspected].map(champion => champion && (
-          <ChampionKitCard key={champion.id} championId={champion.id} name={champion.name} />
-        ))}
+        </div>
+        <div className="mu-toolbar">
+          {mode === "2v2" && rolesForLane(lane).map(role => (
+            <button type="button" className="matchups-lane-chip" key={role} aria-pressed={activeRole === role}
+              onClick={() => {
+                const offset = keys.indexOf(target) < 2 ? 0 : 2;
+                setTarget(keys[offset + rolesForLane(lane).indexOf(role)]);
+                setSearch("");
+              }}>{lanes[role].name}</button>
+          ))}
+          <input type="search" aria-label="Search all champions" value={search}
+            placeholder={"Search " + (catalog.length || "all") + " champions"} onChange={e => setSearch(e.target.value)} />
+          {["By presence", "By win rate"].map((label, index) => (
+            <button key={label} type="button" className="matchups-lane-chip" disabled={!total}
+              aria-pressed={byRate === Boolean(index)} onClick={() => setByRate(Boolean(index))}>{label}</button>
+          ))}
+          {!!total && !!rare.size && <button type="button" className="matchups-lane-chip"
+            aria-pressed={showRare} onClick={() => setShowRare(!showRare)}>
+            {showRare ? "Hide" : "Show"} rare flex (+{rare.size})
+          </button>}
+        </div>
+        <div role="status" className="matchups-muted">
+          {slotLabel(target)} · {lanes[activeRole].name} · {rows === undefined || loading ? "Checking role sample…"
+            : !total ? "Catalog only · no role sample available" : (byRate ? "Smoothed stage win rate" : "Stage presence")}
+          {rows === null && !!data?.configured && <Button variant="ghost" onClick={() => setReloadNonce(n => n + 1)}>Retry pool</Button>}
+        </div>
+        <div className="mu-pool" role="group" aria-label="Champion pool" key={activeRole + byRate + search}>
+          {visible.map(id => {
+            const champion = names.get(id);
+            const row = stats.get(id);
+            const name = champion?.name ?? id;
+            return <button type="button" key={id} aria-label={"Choose " + name}
+              disabled={selected.some(value => (findChampion(value)?.id ?? value) === id)}
+              onClick={() => choose(id)} title={row ? name + " · " + gameCount(row.games) : name}>
+              <ChampionPortrait compact fallbackLabel="No local portrait" name={name} imagePath={champion?.image_url} />
+              <strong>{name}</strong>
+              <span>{pendingPool ? "…" : !row ? "No data" : byRate ? <WinRate value={row.shrunk_win_rate} /> : pct(row.presence_rate)}</span>
+            </button>;
+          })}
+          {!visible.length && !pendingPool && !loading && <span>{q ? "No matching champion." : "No champions available."}</span>}
+        </div>
 
         {data && (
           <div className="matchups-provenance" role="status">
@@ -330,6 +418,8 @@ export function MatchupsPanel({
         )}
       </section>
 
+      {mode === "1v1" && edition && comparison.length > 0 &&
+        <KitComparison champions={comparison} build={edition.version} locale={edition.locale} />}
       {error && (
         <div className="notice" role="alert">
           <div>

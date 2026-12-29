@@ -9,7 +9,7 @@
   overflow-wrap: anywhere;
 }
 
-.matchups-controls-card { display: grid; }
+.matchups-controls-card { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 
 .matchups-header {
   display: flex;
@@ -68,7 +68,7 @@
   font: 600 13px/1.2 var(--ro-font-body);
 }
 
-.matchups-lane-chip.is-active {
+.matchups-lane-chip[aria-pressed="true"] {
   background: var(--ro-interactive);
   border-color: var(--ro-interactive);
   color: var(--ro-on-interactive);
@@ -76,7 +76,7 @@
 
 .matchups-filter-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  grid-template-columns: minmax(132px, 1.5fr) repeat(2, minmax(90px, 1fr)) auto auto;
   gap: var(--ro-space-12);
   align-items: end;
 }
@@ -88,7 +88,9 @@
   font-weight: var(--ro-type-label-weight);
 }
 
+.mu-toolbar input,
 .matchups-filter-form :is(input, select) {
+  min-width: 0;
   width: 100%;
   min-height: var(--kr-control-height);
   padding: 4px 8px;
@@ -98,10 +100,91 @@
   color: var(--ro-text);
 }
 
-.matchups-filter-actions {
+/* Selection stays visible as the role pool scrolls. */
+.mu-targets, .mu-toolbar, .mu-actions, .mu-target {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--ro-space-8);
+  align-items: center;
+  min-width: 0;
+}
+.mu-toolbar { flex-wrap: wrap; }
+.mu-toolbar input { flex: 1 1 170px; }
+.mu-target {
+  flex: 1;
+  align-self: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-slot);
+  background: var(--z0-inset);
+  gap: 0;
+}
+.mu-target[data-active="true"] {
+  border-color: var(--ro-interactive);
+  background: var(--ro-selected);
+}
+.mu-target button, .mu-pool button {
+  background: transparent;
+  color: var(--ro-text-secondary);
+  border: 0;
+  font: 550 var(--ro-type-caption-size)/1.35 var(--font-ui);
+  border-radius: var(--radius-slot);
+}
+.mu-target button:first-child {
+  flex: 1;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+}
+.mu-target strong { display: block; color: var(--ro-text); font-size: 13px; }
+.mu-target :is(.champ-portrait, .champ-slot-vacancy) { flex: 0 0 42px; width: 42px; }
+.mu-target .mu-clear { width: 32px; min-height: 40px; padding: 0; font-size: 20px; }
+.mu-pool {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  gap: 4px;
+  max-height: 228px;
+  padding: 4px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  align-items: stretch;
+}
+.mu-pool button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  padding: 4px 2px;
+  font-variant-numeric: tabular-nums;
+}
+.mu-pool .champ-portrait { width: 52px; height: 52px; }
+.mu-pool strong { color: var(--ink-primary); }
+.mu-pool button:disabled { border: 1px dashed var(--border-strong); cursor: default; }
+.mu-pool button:disabled .champ-portrait { filter: grayscale(1); }
+.mu-pool button:enabled:hover, .mu-target button:hover { background: var(--ro-selected); }
+.matchups-controls-card :is(button, input, select):focus-visible {
+  outline: 2px solid var(--ro-focus);
+  outline-offset: 1px;
+}
+.matchups-controls-card { container-type: inline-size; }
+@container (max-width: 820px) {
+  .mu-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mu-actions { grid-column: 1 / -1; }
+  .mu-toolbar { gap: 6px; }
+}
+@container (max-width: 580px) {
+  .matchups-filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .matchups-filter-form label:first-child { grid-column: 1 / -1; }
+  .matchups-lane-chips { gap: 4px; }
+  .matchups-lane-chip { padding-inline: 8px; }
+  .mu-target button:first-child { flex-direction: column; align-items: start; gap: 4px; }
+  .mu-target { align-items: start; }
+  .mu-target .mu-clear { flex: 0 0 28px; }
+  .mu-pool { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+}
+@media (forced-colors: active) {
+  .mu-target[data-active="true"], .matchups-controls-card button[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
 
 .matchups-provenance {

@@ -288,7 +288,10 @@ class KbService:
             if query.mode == "1v1":
                 entries = _matchups_1v1(db, where, params, lane, champ_filter, opp_filter, query.limit)
             else:
-                entries = _matchups_2v2(db, where, params, _DUO_ROLES[lane], champ_filter, opp_filter, query.limit)
+                entries = _matchups_2v2(
+                    db, where, params, _DUO_ROLES[lane],
+                    (champ_filter, _resolve_champion_filter(db, query.ally_partner_id)),
+                    (opp_filter, _resolve_champion_filter(db, query.opponent_partner_id)), query.limit)
             referenced = {cid for entry in entries for cid in (*entry["ally_champions"], *entry["enemy_champions"])}
             soloq_refs = _soloq_reference_map(db, limits, query.league, referenced) if include_soloq else {}
             for entry in entries:
@@ -575,6 +578,13 @@ def _matchups_1v1(db, where, params, lane, champ_filter, opp_filter, limit):
     return entries
 
 
+def _duo_matches(pair, filters):
+    first, partner = filters
+    if partner is None:
+        return first is None or first in pair
+    return (first is None or first == pair[0]) and partner == pair[1]
+
+
 def _matchups_2v2(db, where, params, duo_roles, champ_filter, opp_filter, limit):
     role1, role2 = duo_roles
     matches = db.execute(
@@ -621,9 +631,7 @@ def _matchups_2v2(db, where, params, duo_roles, champ_filter, opp_filter, limit)
             e2, _ = e_roles[role2]
             ally_pair = (a1, a2)
             enemy_pair = (e1, e2)
-            if champ_filter and champ_filter not in ally_pair:
-                continue
-            if opp_filter and opp_filter not in enemy_pair:
+            if not _duo_matches(ally_pair, champ_filter) or not _duo_matches(enemy_pair, opp_filter):
                 continue
             key = (ally_pair, enemy_pair)
             bucket = agg.get(key)

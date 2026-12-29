@@ -3,6 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   AuthStatusResponse,
+  CopilotForgeContext,
   ManualSeriesSetup,
   RoleTask,
   RosterPlayer,
@@ -967,6 +968,8 @@ function AppShell() {
     [command],
   );
 
+  const [forgeAsk, setForgeAsk] = useState<CopilotForgeContext | null>(null);
+  useEffect(() => setForgeAsk(null), [sessionKey, authEpoch, state?.workspace_id]);
   const staffCopilot = !gateBlocked && auth && (auth.auth_mode === "LOCAL_LOOPBACK" ||
     (auth.authenticated && allowed.has("workspace.read")));
   const { catalog } = useCatalogLookup(Boolean(staffCopilot));
@@ -1001,6 +1004,9 @@ function AppShell() {
         championSearch: filters?.champion_search ?? undefined,
         matchupMode: filters?.matchup_mode, matchupLane: filters?.matchup_lane,
         opponentChampion: filters?.opponent_champion ?? undefined,
+        allyPartnerChampion: filters?.ally_partner_champion ?? undefined,
+        opponentPartnerChampion: filters?.opponent_partner_champion ?? undefined,
+        league: filters?.league_filter, fromPatch: filters?.from_patch ?? undefined, toPatch: filters?.to_patch ?? undefined,
       });
     },
     handoffToDraftForge(allySlots, enemySlots, label, priorityBans) {
@@ -1661,6 +1667,7 @@ function AppShell() {
                       state={state}
                       disabled={Boolean(actionBusy || stale)}
                       hidden={!forgeVisible}
+                      onAsk={staffCopilot ? setForgeAsk : undefined}
                       onAuthError={report}
                       onProposal={handleProposal}
                     />
@@ -1864,6 +1871,7 @@ function AppShell() {
         {staffCopilot && auth && (
           <Suspense fallback={null}>
             <KaironCopilotOrb key={`${sessionKey}:${authEpoch}`} host={copilotHost} auth={auth} view={view}
+              forgeAsk={forgeAsk} consumeForgeAsk={() => setForgeAsk(null)}
               state={choosingScenario ? null : state} onError={report} />
           </Suspense>
         )}

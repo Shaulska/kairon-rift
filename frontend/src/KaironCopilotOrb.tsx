@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { AuthStatusResponse, CatalogView, CoachPlanEdits, CopilotChampionRef, CopilotNavigateAction, CopilotDraftStepAction, CopilotProposedRoleTask, CopilotStatusResponse } from "../../contracts/generated/http";
+import type { AuthStatusResponse, CopilotForgeContext, CatalogView, CoachPlanEdits, CopilotChampionRef, CopilotNavigateAction, CopilotDraftStepAction, CopilotProposedRoleTask, CopilotStatusResponse } from "../../contracts/generated/http";
 import { ApiError, copilotApi } from "./api";
 import { BRAND_PATH } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
@@ -25,6 +25,8 @@ export interface CopilotHostActions {
 
 export type CopilotProps = {
   host: CopilotHostActions;
+  forgeAsk: CopilotForgeContext | null;
+  consumeForgeAsk: () => void;
   auth: AuthStatusResponse;
   state: WorkspaceSnapshot | null;
   view: View;
@@ -121,6 +123,7 @@ export default function KaironCopilotOrb(props: CopilotProps) {
   const [activity, setActivity] = useState("idle");
   const [status, setStatus] = useState<CopilotStatusResponse | null>(null);
   const orb = useControlClearance(open);
+  useEffect(() => { if (props.forgeAsk) setOpen(true); }, [props.forgeAsk]);
   useEffect(() => {
     const controller = new AbortController();
     copilotApi(auth).status(controller.signal).then(setStatus).catch(error => {

@@ -5,6 +5,7 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from rift_contracts.models import Contract, Identifier, NonNegativeInt
 
+from .kb_models import Cohort
 from .clash_models import ClashChampionEntry, ClashFormat, ClashPoolEvaluateRequest
 
 CopilotProviderId = Literal["openai", "anthropic", "gemini"]
@@ -131,6 +132,11 @@ class CopilotNavigateAction(Contract):
     matchup_mode: Literal["1v1", "2v2"] | None = None
     matchup_lane: Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT", "BOT_2V2", "MID_JGL_2V2"] | None = None
     opponent_champion: Name | None = None
+    ally_partner_champion: Name | None = None
+    opponent_partner_champion: Name | None = None
+    league_filter: Cohort | None = None
+    from_patch: Name | None = None
+    to_patch: Name | None = None
     auto_apply: bool = False
 
 
@@ -208,7 +214,30 @@ class CopilotClashContext(Contract):
         return self
 
 
+class CopilotForgeContext(Contract):
+    ally_slots: list[CopilotForgeSlot] = Field(default_factory=list, max_length=5)
+    enemy_slots: list[CopilotForgeSlot] = Field(default_factory=list, max_length=5)
+    candidate_id: Identifier | None = None
+    role: CopilotRole | None = None
+    league: Cohort = "ALL_TIER1"
+    from_patch: Name | None = None
+    to_patch: Name | None = None
+
+    @model_validator(mode="after")
+    def unique_slots(self):
+        ids = [s.champion_id for s in self.ally_slots + self.enemy_slots]
+        if self.candidate_id:
+            ids.append(self.candidate_id)
+        if not ids or len(ids) != len(set(ids)):
+            raise ValueError("Choose distinct champions for a simulation.")
+        for slots in (self.ally_slots, self.enemy_slots):
+            if len({s.role for s in slots}) != len(slots):
+                raise ValueError("Choose one champion per role.")
+        return self
+
+
 class CopilotChatRequest(Contract):
+    forge_context: CopilotForgeContext | None = None
     thread_context: CopilotThreadContext | None = None
     clash_context: CopilotClashContext | None = None
     requested_intent: Literal["auto", "tactical_brief", "draft_plan", "role_tasks", "navigate"] = "auto"
@@ -222,6 +251,8 @@ class CopilotChatRequest(Contract):
 
     @model_validator(mode="after")
     def last_question(self):
+        if self.forge_context and self.clash_context:
+            raise ValueError("Choose a single simulation context.")
         if self.messages[-1].role != "user":
             raise ValueError("A coach question is required.")
         return self

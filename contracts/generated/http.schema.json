@@ -3316,6 +3316,17 @@
           "default": null,
           "title": "Context Id"
         },
+        "forge_context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopilotForgeContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "messages": {
           "items": {
             "$ref": "#/$defs/CopilotMessage"
@@ -3702,6 +3713,104 @@
       "title": "CopilotDraftStepAction",
       "type": "object"
     },
+    "CopilotForgeContext": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_slots": {
+          "items": {
+            "$ref": "#/$defs/CopilotForgeSlot"
+          },
+          "maxItems": 5,
+          "title": "Ally Slots",
+          "type": "array"
+        },
+        "candidate_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidate Id"
+        },
+        "enemy_slots": {
+          "items": {
+            "$ref": "#/$defs/CopilotForgeSlot"
+          },
+          "maxItems": 5,
+          "title": "Enemy Slots",
+          "type": "array"
+        },
+        "from_patch": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
+        "league": {
+          "default": "ALL_TIER1",
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "League",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "to_patch": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Patch"
+        }
+      },
+      "title": "CopilotForgeContext",
+      "type": "object"
+    },
     "CopilotForgeLineupAction": {
       "additionalProperties": false,
       "properties": {
@@ -3821,6 +3930,20 @@
     "CopilotNavigateAction": {
       "additionalProperties": false,
       "properties": {
+        "ally_partner_champion": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ally Partner Champion"
+        },
         "auto_apply": {
           "default": false,
           "title": "Auto Apply",
@@ -3840,6 +3963,20 @@
           "default": null,
           "title": "Champion Search"
         },
+        "from_patch": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
         "kind": {
           "const": "navigate_ui",
           "title": "Kind",
@@ -3850,6 +3987,26 @@
           "minLength": 1,
           "title": "Label",
           "type": "string"
+        },
+        "league_filter": {
+          "anyOf": [
+            {
+              "enum": [
+                "LCK",
+                "LPL",
+                "LEC",
+                "LCP",
+                "LCS",
+                "ALL_TIER1"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "League Filter"
         },
         "matchup_lane": {
           "anyOf": [
@@ -3933,6 +4090,20 @@
           "default": null,
           "title": "Opponent Filter"
         },
+        "opponent_partner_champion": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opponent Partner Champion"
+        },
         "patch_filter": {
           "anyOf": [
             {
@@ -3991,6 +4162,20 @@
           ],
           "default": null,
           "title": "Sort By"
+        },
+        "to_patch": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Patch"
         },
         "view": {
           "enum": [
