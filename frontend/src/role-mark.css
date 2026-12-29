@@ -12,7 +12,7 @@
   color: inherit;
 }
 .kr-role-name {
-  font: 650 12px/1.35 var(--font-ui);
+  font: 500 12px/1.35 var(--font-ui);
   overflow-wrap: anywhere;
 }
 .app-shell[data-role-names="off"] .kr-role-mark .kr-role-name {

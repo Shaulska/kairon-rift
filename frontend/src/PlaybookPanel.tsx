@@ -98,6 +98,7 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
   const pending = useRef<AbortController | null>(null);
+  const reload = useRef<HTMLButtonElement>(null);
   const busy = loading || Boolean(disabled);
   const coach = auth.principal?.role === "COACH";
   const team = auth.auth_mode === "LOCAL_LOOPBACK" ? "local-team" : auth.principal?.team_id;
@@ -158,19 +159,24 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
   return (
     <section className="playbook planning-panel" aria-label="Playbook spaces">
       <div className="book-row">
-        {(["PERSONAL", "TEAM"] as const).map(space =>
-          <button key={space} type="button" className="button button-secondary" aria-pressed={scope === space}
-            disabled={loading || Boolean(editing)} onClick={() => setScope(space)}>
-            {space === "PERSONAL" ? "Personal Sandbox" : "Team Playbook"}
-          </button>)}
-        {!editing && <Button variant="ghost" disabled={loading} onClick={() => setRefresh(refresh + 1)}>Reload</Button>}
+        <div className="book-row" role="group" aria-label="Playbook space">
+          {(["PERSONAL", "TEAM"] as const).map(space =>
+            <button key={space} type="button" className="button button-secondary" aria-pressed={scope === space}
+              disabled={loading || Boolean(editing)} onClick={() => setScope(space)}>
+              {space === "PERSONAL" ? "Personal Sandbox" : "Team Playbook"}
+            </button>)}
+        </div>
+        {!editing && <button className="button button-ghost" type="button" ref={reload}
+          aria-disabled={busy} aria-busy={loading} aria-label="Reload Playbook"
+          onClick={() => { if (!busy) setRefresh(n => n + 1); }}>Reload</button>}
       </div>
       <p>{personal ? "Personal Sandbox blueprints are private to your account until published."
         : team ? "Shared with " + team + ". Only coaches can approve a blueprint or activate a plan."
         : "Select a team to open its Playbook."}</p>
       {!write && <p className="role-authority-hint">Publishing requires an active Coach or Analyst membership.</p>}
       {error && <div role="alert">{error} <Button variant="secondary" onClick={() => {
-        setEditing(null); setRefresh(refresh + 1);
+        setEditing(null); setRefresh(n => n + 1);
+        requestAnimationFrame(() => reload.current?.focus());
       }}>Discard edits and reload</Button></div>}
       {loading && <p role="status">Checking Playbook…</p>}
       {editing ? <Editor record={record} state={state} options={options} busy={busy} cancel={() => setEditing(null)}
@@ -181,7 +187,7 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
             <Button variant="secondary" disabled={busy} onClick={() => navigateView("forge")}>Build visually in Draft Forge</Button>
             {(personal || write) && <Button disabled={busy} onClick={() => setEditing("new")}>New blueprint</Button>}
           </div>
-          {!visible.length && !loading && !error && <p>No blueprints in this space yet.</p>}
+          {!visible.length && !loading && !error && <p>{personal || write ? "Save a draft plan for reuse." : "No team blueprints yet."}</p>}
           {visible.map(item => {
             const slots = item.ally_slots ?? [];
             const archived = item.status === "ARCHIVED";

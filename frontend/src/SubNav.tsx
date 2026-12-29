@@ -33,9 +33,7 @@ export function SubNav({
   guest,
   onNavigate,
   onSelectStep,
-  onToggleRoster,
-  rosterOpen,
-  rosterPopover,
+  seriesTools,
 }: {
   localArchives: boolean;
   contour: Contour;
@@ -46,9 +44,7 @@ export function SubNav({
   guest: boolean;
   onNavigate: (next: View) => void;
   onSelectStep: (next: "draft" | "strategy" | "replay" | "review") => void;
-  onToggleRoster?: () => void;
-  rosterOpen?: boolean;
-  rosterPopover?: ReactNode;
+  seriesTools: ReactNode;
 }) {
   if (needsSignIn) return null;
 
@@ -68,9 +64,7 @@ export function SubNav({
         state={state}
         view={view}
         onSelectStep={onSelectStep}
-        onToggleRoster={onToggleRoster}
-        rosterOpen={rosterOpen}
-        rosterPopover={rosterPopover}
+        tools={seriesTools}
       />
     );
   }
@@ -78,12 +72,9 @@ export function SubNav({
   return (
     <nav className="kr-subnav" aria-label="Contour sections">
       {CONTOUR_META[contour].views.map(id => {
-        const disabled = !guest && !state && id === "scouting";
         return <button key={id} type="button"
           className={view === id ? "kr-subnav-tab is-active" : "kr-subnav-tab"}
           aria-current={view === id ? "page" : undefined}
-          disabled={disabled}
-          title={disabled ? "Open or create a series to attach opponent scouting" : undefined}
           onClick={() => view === "research" && id === view && !guest ? focusResearch("research-overview") : onNavigate(id)}>
           {viewTitle(id)}
           {guest && !FREE_VIEWS.has(id) && <small className="kr-pro">Pro</small>}

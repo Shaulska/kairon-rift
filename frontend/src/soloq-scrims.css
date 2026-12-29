@@ -28,8 +28,8 @@
 }
 .signal-row strong { font-size: var(--ro-type-panel-size); }
 .signals [aria-pressed=true] {
-  background: var(--ro-interactive);
-  color: var(--ro-on-interactive);
+  background: var(--ro-selected);
+  color: var(--ro-selection-text);
   border-color: var(--ro-interactive);
 }
 .signal-fields, .signal-columns {
@@ -44,7 +44,6 @@
   align-items: start;
 }
 .signal-source {
-  border-left: var(--ro-space-4) solid var(--ro-interactive);
   background: var(--ro-selected);
   border-radius: var(--ro-radius-control);
   padding: var(--ro-space-12);
@@ -80,13 +79,13 @@
   display: grid;
   gap: 8px;
   padding: var(--ro-space-12);
-  border: 1.5px dashed var(--border-strong);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--z0-inset);
 }
 
 .signal-dropzone.is-drag {
-  border-color: var(--ro-interactive);
+  outline: 1px dashed var(--ro-interactive);
   background: var(--ro-selected);
 }
 

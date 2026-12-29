@@ -167,11 +167,18 @@ try {
   await button("Dark theme").click();
   await expectTheme(page, "light");
   await expect(heading("Clash")).toBeVisible();
-  await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
+  await expect(page.locator(".clash-risk")).toHaveText(Array(5).fill("Not started"));
   await expect(section("Own-team Riot sync")).toContainText("Production API Key");
   await expect(page.getByLabel("Riot ID", { exact: true })).toHaveCount(0);
   assert.ok(guestRequests.includes("/v1/clash/riot-sync/status"));
   await shot("empty");
+  const thinPool = page.getByRole("searchbox", { name: "Add Bottom champion", exact: true });
+  await thinPool.fill("Caitlyn");
+  await thinPool.press("Enter");
+  await expect(section("Bottom pool").locator(".clash-risk")).toHaveText("Critical gap");
+  await expect(page.locator('.clash-risk[data-risk="EMPTY"]')).toHaveCount(4);
+  await button("Reset").click();
+  await expect(page.locator(".clash-risk")).toHaveText(Array(5).fill("Not started"));
   await expect(page.locator(".kr-product-footer .kr-product-links a")).toHaveCount(3);
   await expect(page.locator(".kr-product-footer .legal-notice")).toHaveText("Kairon Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.");
   await Promise.all([checked("/v1/clash/pool-evaluate"), button("Load sample Clash 5-stack").click()]);
@@ -279,7 +286,7 @@ try {
   await expect(ready).toContainText("Flex collision");
   assert.equal(new URL(page.url()).searchParams.has("workspace"), false);
   await button("Reset").click();
-  await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
+  await expect(page.locator(".clash-risk")).toHaveText(Array(5).fill("Not started"));
   // Exercise the signed-in overlay with a fictional API projection, never a live provider.
   await button("Team sign-in").click();
   await page.locator("input[name=email]").fill("coach@example.test");

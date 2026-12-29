@@ -1,7 +1,6 @@
 .kr-lineup-decision {
   margin-block: 16px;
   padding-inline-start: 16px;
-  border-inline-start: 3px solid var(--ro-interactive);
   overflow-wrap: anywhere;
   line-height: 1.5;
 }

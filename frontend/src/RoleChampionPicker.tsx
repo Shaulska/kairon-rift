@@ -113,10 +113,13 @@ export function RoleChampionPicker({
     const field = container.current;
     if (!field) return;
     const box = field.getBoundingClientRect();
-    const viewport = field.closest(".main-content")?.getBoundingClientRect();
+    // The phone shell ends above the Copilot dock. The main column can extend past it.
+    const main = field.closest(".main-content")?.getBoundingClientRect();
+    const shell = field.closest(".app-shell")?.getBoundingClientRect();
     const scale = box.height / field.offsetHeight;
-    const above = (box.top - Math.max(0, viewport?.top ?? 0)) / scale;
-    const below = (Math.min(innerHeight, viewport?.bottom ?? innerHeight) - box.bottom) / scale;
+    const above = (box.top - Math.max(0, main?.top ?? 0, shell?.top ?? 0)) / scale;
+    const bottom = Math.min(innerHeight, main?.bottom ?? innerHeight, shell?.bottom ?? innerHeight);
+    const below = (bottom - box.bottom) / scale;
     const flip = below < 348 && above > below;
     setPlacement({ above: flip, maxHeight: Math.min(340, Math.max(96, (flip ? above : below) - 8)) });
   }

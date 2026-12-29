@@ -661,7 +661,10 @@ export function DraftWorkspace({
         <button type="button" aria-pressed={mode === "roles"} onClick={() => setMode("roles")}>Role reserves</button>
         <button type="button" onClick={onScout}>Scout opponent ↗</button>
         <button type="button" onClick={onPlaybook}>Plan multi-map in Playbook ↗</button>
-        <span className="dw-revision">Draft revision {draft.draft_version}</span>
+        <details className="dw-revision">
+          <summary>Version details</summary>
+          Draft revision {draft.draft_version} · State {state.context.state_version}
+        </details>
       </div>
 
       {draft.complete && <div style={{gridColumn:"1 / -1"}}><NextReserves state={state}/></div>}
@@ -867,7 +870,7 @@ export function DraftWorkspace({
             )}
             {draft.locked ? (
               <button className="dw-primary" type="button" onClick={onContinue}>
-                Continue <Icon name="arrow" size={16} />
+                Continue
               </button>
             ) : needsBranch ? (
               <button type="button" className="dw-primary" onClick={onAssess}>Choose a draft branch</button>

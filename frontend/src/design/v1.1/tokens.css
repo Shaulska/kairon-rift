@@ -22,8 +22,8 @@
 
   /* Spatial Motion */
   --ease-spatial: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 150ms;
-  --dur-med: 220ms;
+  --dur-fast: 140ms;
+  --dur-med: 140ms;
 
   /* Shared Layout, Type Scale & Component Semantic Aliases */
   --ro-font-body: var(--font-ui);

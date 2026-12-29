@@ -95,7 +95,7 @@
 .kr-skip-change input { flex: none; width: 18px; height: 18px; accent-color: var(--ro-interactive); }
 #review-adjustments, #draft-handoff, #review-adaptation, #monitor-recorded-marks, .pm-mark-card { scroll-margin-block-start: 116px; }
 .pm-adapt-panel .pm-header h4 { font-size: 16px; margin: 8px 0; }
-.pm-evidence-preview { padding: 12px; border-inline-start: 3px solid var(--accent-cyan); }
+.pm-evidence-preview { padding: 12px; }
 .pm-evidence-preview h4 { margin: 0 0 8px; }
 .pm-evidence-preview p + p { margin-block-start: 8px; }
 .pm-inspection-note { font-size: 13px; color: var(--ink-secondary); }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Icon } from "./Icons";
 import { useState, type ReactNode } from "react";
 import type { CopilotChatResponse, CopilotForgeSlot, ProposedActions, TacticalBriefDraft } from "../../contracts/generated/http";
 import { ChampionChip } from "./Champion";
@@ -72,7 +73,7 @@ function BriefCard({ brief, ...props }: Props & { brief: TacticalBriefDraft }) {
               mapObjectives: objectives, fallbackPlan: brief.macro_and_micro[0],
             });
             setLoaded(true);
-          }}>{loaded ? "Loaded in Plan ✓" : "Load into Plan"}</button>}
+          }}>{loaded ? <><Icon name="check" size={14} /> Loaded in Plan</> : "Load into Plan"}</button>}
           <button type="button" disabled={saving} onClick={() => void save("md")}>Copy .md</button>
           {host.openDualBrief && <button type="button" onClick={() => { close(); host.openDualBrief?.(); }}>Dual Brief</button>}
         </div>
@@ -112,21 +113,21 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
       switch (action.kind) {
         case "navigate_ui":
           host.navigateView(action.view, action);
-          return setDone("Shown in workspace ✓");
+          return setDone("Shown in workspace");
         case "propose_forge_lineup":
           host.handoffToDraftForge(action.ally_slots, action.enemy_slots, action.label, action.priority_bans);
-          return setDone("Loaded ✓");
+          return setDone("Loaded");
         case "propose_draft_step":
-          if (await host.applyDraftAction(action)) setDone("Applied ✓");
+          if (await host.applyDraftAction(action)) setDone("Applied");
           else setError("Step unconfirmed. Check the board and refresh.");
           return;
         case "propose_plan_draft":
           host.loadPlanDraft({ seriesIntent: action.series_intent, winCondition: action.win_condition,
             mapObjectives: action.map_objectives, fallbackPlan: action.fallback_plan });
-          return setDone("Loaded in Plan ✓");
+          return setDone("Loaded in Plan");
         case "propose_role_tasks": {
           const tasks = action.tasks.map(task => ({ ...task, audience: task.audience ?? "PLAYER_VISIBLE" as const }));
-          if (await host.saveRoleTasksBatch(tasks, batchKey)) setDone(`Added ${tasks.length}/${tasks.length} ✓`);
+          if (await host.saveRoleTasksBatch(tasks, batchKey)) setDone(`Added ${tasks.length}/${tasks.length}`);
           else setError("Save unconfirmed. Retry this batch or refresh to check the plan.");
         }
       }
@@ -149,7 +150,7 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
         <div className="kc-inline"><KaironIcon name={CONTOUR_META[contourForView(action.view)].icon} size={18} />
           <strong>{[title, ...filters, action.champion_search, action.opponent_champion && "vs " + action.opponent_champion, action.patch_filter, action.opponent_filter].filter(Boolean).join(" · ")}</strong>
         </div>
-        {shown ? <small role="status">Shown in workspace ✓</small> : <small>{action.label}</small>}
+        {shown ? <small role="status"><Icon name="check" size={14} /> Shown in workspace</small> : <small>{action.label}</small>}
       </>;
       break;
     }
@@ -204,7 +205,7 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
       {preview}
       <small>{action.rationale}</small>
       <button className="kc-primary" type="button" disabled={pending || !!reason || (!!done && action.kind !== "navigate_ui")} onClick={() => void apply()}>
-        {pending ? "Applying…" : (action.kind === "navigate_ui" ? label : done || label)}
+        {pending ? "Applying…" : (action.kind === "navigate_ui" ? label : done ? <><Icon name="check" size={14} /> {done}</> : label)}
       </button>
       {action.kind === "propose_role_tasks" && state && state.plan?.lifecycle !== "ACTIVE" &&
         ["DRAFT", "PLAN"].includes(state.stage) &&

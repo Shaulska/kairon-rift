@@ -2,6 +2,13 @@ import { useLayoutEffect, useRef, type MouseEvent, type ReactNode, type Syntheti
 import { Icon } from "./Icons";
 import type { IconName } from "./Icons";
 
+/** Only the native toggle owns disclosure state and keyboard activation. */
+export function toggleRowDetails(event: MouseEvent<HTMLElement>) {
+  if (!(event.target instanceof Element) || window.getSelection()?.toString() ||
+    event.target.closest("a, button, summary, input, select, textarea, label, details, [contenteditable], [data-row-details]")) return;
+  event.currentTarget.querySelector<HTMLButtonElement>("button[data-row-toggle]")?.click();
+}
+
 /** Keep focus across native dialog teardown, including a switch between brief formats. */
 export function useModalDialog(close: () => void, open = true) {
   const ref = useRef<HTMLDialogElement>(null);

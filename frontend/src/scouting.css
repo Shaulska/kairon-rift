@@ -32,7 +32,7 @@
   display: grid;
   gap: var(--ro-space-4);
   font-size: var(--ro-type-label-size);
-  font-weight: 600;
+  font-weight: 500;
   min-width: 0;
 }
 
@@ -54,7 +54,6 @@
   flex-wrap: wrap;
   gap: var(--ro-space-8) var(--ro-space-16);
   padding: var(--ro-space-12) var(--ro-space-16);
-  border-inline-start: 4px solid var(--ro-interactive);
   background: var(--ro-selected);
   border-radius: var(--ro-radius-control);
   font: 500 var(--ro-type-caption-size)/1.5 var(--ro-font-mono);
@@ -72,7 +71,6 @@
   align-content: start;
   gap: var(--ro-space-12);
   padding: var(--ro-space-16);
-  border: 1px solid var(--ro-border);
   border-radius: var(--ro-radius-panel);
   background: var(--ro-surface);
   min-width: 0;
@@ -268,7 +266,6 @@
   display: grid;
   gap: var(--ro-space-4);
   padding: var(--ro-space-12);
-  border: 1px solid var(--ro-border);
   border-radius: var(--ro-radius-control);
   background: var(--ro-background);
   min-width: 0;
@@ -277,7 +274,7 @@
 .scouting-metric-label {
   font-size: var(--ro-type-caption-size);
   color: var(--ro-text-muted);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .scouting-metric-value {
@@ -329,8 +326,6 @@
   display: grid;
   gap: var(--ro-space-8);
   padding: var(--ro-space-16);
-  border: 1px solid var(--ro-border);
-  border-inline-start: 4px solid var(--ro-interactive);
   border-radius: var(--ro-radius-control);
   background: var(--ro-background);
   min-width: 0;
@@ -357,7 +352,6 @@
   gap: var(--ro-space-4);
   padding: var(--ro-space-12);
   border: 1px solid var(--ro-border);
-  border-inline-start: 4px solid var(--ro-color-success);
   border-radius: var(--ro-radius-control);
   background: var(--ro-surface);
 }
@@ -386,7 +380,7 @@
 .scouting-episodes-table th {
   background: var(--ro-background);
   color: var(--ro-text-secondary);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .scouting-episodes-table td {
@@ -404,7 +398,6 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px;
-  border: 1px solid var(--border-glass);
   border-radius: var(--radius-panel);
   background: var(--z0-surface-opaque);
 }
@@ -416,13 +409,13 @@
   border-radius: var(--radius-control);
   background: var(--z0-inset);
   color: var(--ro-text);
-  font: 600 13px/1.2 var(--ro-font-body);
+  font: 500 13px/1.2 var(--ro-font-body);
 }
 
 .scouting-subtab.is-active {
-  background: var(--ro-interactive);
+  background: var(--ro-selected);
   border-color: var(--ro-interactive);
-  color: var(--ro-on-interactive);
+  color: var(--ro-selection-text);
 }
 
 .scouting-tabpanel {
@@ -592,7 +585,6 @@
   display: grid;
   gap: 4px;
   padding: var(--ro-space-8) var(--ro-space-12);
-  border-left: 3px solid var(--ro-interactive);
   background: var(--ro-selected);
   border-radius: var(--radius-control);
 }
@@ -621,3 +613,5 @@
     gap: 4px;
   }
 }
+
+.scouting-panel .kr-evidence { border: 0; padding-inline: 0; }

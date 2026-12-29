@@ -228,8 +228,7 @@ export function WorkspaceViews({
   const carriedNotes = state.carried_notes ?? [];
   const showManualLog =
     state.replay === null &&
-    state.series.origin === "MANUAL" &&
-    (state.stage === "REPLAY" || state.stage === "PLAN");
+    state.series.origin === "MANUAL";
 
   const editingDraft = state.stage === "DRAFT" && !state.draft.actions.length;
   const showStrategy = (!editingDraft && mapEdits !== null) ||
@@ -575,6 +574,7 @@ export function WorkspaceViews({
               onRecordResult={onRecordResult}
               onIssueBrief={onIssueBrief}
               onOpenBrief={onOpenBriefModal}
+              onOpenDraft={() => setView("draft")}
               onOpenPlan={() => setView("strategy")}
             />
           ) : (

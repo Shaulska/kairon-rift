@@ -263,7 +263,6 @@
   font-weight: 600;
   padding: 12px;
   background: var(--ro-surface);
-  border-inline-start: 3px solid var(--ro-interactive)
 }
 
 .kr-spent .kr-branch-roles { display:block; margin-top:12px }
@@ -572,7 +571,6 @@
   gap: 12px;
   border-radius: 14px;
   border: 1px solid var(--ro-border);
-  border-left: 4px solid var(--ro-interactive);
   background: var(--ro-surface)
 }
 

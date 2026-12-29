@@ -1,4 +1,5 @@
 .dw {
+  overflow-wrap: anywhere;
   display: grid;
   min-width: 0;
   gap: var(--ro-space-12);
@@ -68,9 +69,7 @@
 }
 .dw-rail {
   padding: 8px 12px;
-  border: 1px solid var(--ro-border);
-  border-top: 3px solid var(--ro-border);
-  border-radius: var(--ro-radius-control);
+  border-top: 2px solid var(--ro-border);
 }
 .dw-rail[data-color="Blue"] {
   border-top-color: var(--ro-color-team-blue);
@@ -372,7 +371,6 @@
   font: 400 13px/1.5 var(--ro-font-body);
 }
 .dw-message[data-blocked="true"] {
-  border-inline-start: 3px solid var(--ro-control);
   font-weight: 600;
 }
 .dw-primary {

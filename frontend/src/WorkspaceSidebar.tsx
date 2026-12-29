@@ -1,8 +1,8 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, type ReactNode, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Icon } from "./Icons";
-import { Brand } from "./Design";
+import { Brand, ThemeToggle } from "./Design";
 import { KaironIcon } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
 import { words } from "./WorkspaceUi";
@@ -37,6 +37,7 @@ function resetRailMagnification(event: ReactMouseEvent<HTMLElement>) {
 }
 
 export function WorkspaceSidebar({
+  more, rosterOpen, closeRoster,
   state,
   contour,
   view,
@@ -56,6 +57,9 @@ export function WorkspaceSidebar({
   navigateView,
   choose,
 }: {
+  more: ReactNode;
+  rosterOpen: boolean;
+  closeRoster: () => void;
   state: WorkspaceSnapshot | null;
   contour: Contour;
   view: View;
@@ -77,6 +81,29 @@ export function WorkspaceSidebar({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuToggle = useRef<HTMLButtonElement>(null);
+
+  const compact = Boolean(more);
+  const tools = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const menu = tools.current;
+    if (!menu) return;
+    if (rosterOpen) menu.open = true;
+    function dismiss(event: Event) {
+      if (!menu?.open || !(event.target instanceof Node) || menu.contains(event.target)) return;
+      menu.open = false;
+      if (event.type === "pointerdown" && event.target instanceof Element &&
+          !event.target.closest("button, a, input, textarea, select, label, summary, [tabindex], [contenteditable]")) {
+        event.preventDefault();
+        menu.querySelector("summary")?.focus({ preventScroll: true });
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [compact, rosterOpen]);
 
   function go(action: () => void) {
     const wasOpen = menuOpen;
@@ -139,6 +166,30 @@ export function WorkspaceSidebar({
         </button>
       </div>
 
+      <ThemeToggle />
+      {more && (
+        <details ref={tools} className="kr-secondary-tools"
+          onToggle={event => {
+            if (event.currentTarget.open) setMenuOpen(false);
+            else if (rosterOpen) closeRoster();
+          }}
+          onKeyDown={event => {
+            if (event.key !== "Escape" || !event.currentTarget.open) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (rosterOpen) {
+              closeRoster();
+              event.currentTarget.querySelector<HTMLButtonElement>(".kr-roster-anchor button")?.focus();
+            } else {
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector("summary")?.focus();
+            }
+          }}>
+          <summary className="kr-bar-pill">More</summary>
+          <div className="kr-mobile-tools">{more}</div>
+        </details>
+      )}
+
       <button
         type="button"
         className="menu-toggle"
@@ -183,7 +234,6 @@ export function WorkspaceSidebar({
         {menuOpen && !needsSignIn && (
           <div className="kr-mobile-sublinks" aria-label="Quick section jump">
             {CONTOUR_META[contour].views
-              .filter((id) => guest || state || id !== "scouting")
               .map((id) => (
                 <button
                   key={id}
@@ -243,6 +293,8 @@ export function WorkspaceSidebar({
             <span>
               {seriesHeading}
               <small>{seriesSubline}</small>
+              {state && !needsSignIn && contour === "series" && stageView(state.stage) !== view &&
+                <small>Viewing {viewTitle(view, state)}</small>}
             </span>
           </div>
         </div>

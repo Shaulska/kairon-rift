@@ -44,7 +44,7 @@ try {
   await page.goto(base + "/");
   await expectTheme(page, "dark");
   await expect(page.getByRole("heading", { name: "Clash", exact: true })).toBeVisible();
-  await expect(page.locator(".clash-risk").first()).toHaveText("Critical gap");
+  await expect(page.locator(".clash-risk")).toHaveText(Array(5).fill("Not started"));
   await expect(button("Team sign-in")).toBeVisible();
   await expect(button("Intel")).toBeVisible();
   await button("Intel").click();

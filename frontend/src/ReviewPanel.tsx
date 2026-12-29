@@ -128,7 +128,7 @@ function Handoff({
               : "Inspect episode marks"}
         </a>
         <a className="button button-ghost" href="#draft-handoff">
-          Draft options <Icon name="arrow" size={16} />
+          Draft options
         </a>
       </div>
     </section>
@@ -412,13 +412,12 @@ export function ReviewPanel({
       />
     ) : (
       <section className="panel">
-        <EmptyPanel icon="review" title="The review follows the evidence">
-          {isManual
-            ? "Record the Map outcome in Step 3 (Map Log) to unlock between-map review and carryover."
-            : "Complete the replay and confirm the disclosed map result. The series score and next-map pool change only after that confirmation."}
-        </EmptyPanel>
+        {isManual ? <h2>Record the map result to unlock review.</h2> :
+          <EmptyPanel icon="review" title="The review follows the evidence">
+            Complete the replay and confirm the disclosed map result. The series score and next-map pool change only after that confirmation.
+          </EmptyPanel>}
         <div className="empty-action">
-          <Button onClick={onReplay} variant="secondary" icon="arrow">
+          <Button onClick={onReplay}>
             {isManual ? "Open Map Log" : "Open Replay"}
           </Button>
         </div>
@@ -753,7 +752,6 @@ export function ReviewPanel({
           <ul className="lessons-list">
             {review.lessons.map((lesson, index) => (
               <li key={index}>
-                <Icon name="arrow" size={16} />
                 <span>{lesson}</span>
               </li>
             ))}
@@ -832,7 +830,6 @@ export function ReviewPanel({
                 disabled={disabled || !canCreate}
                 title={!canCreate ? "Coach or Analyst role required" : undefined}
                 variant="secondary"
-                icon="arrow"
               >
                 {isManual ? "New / Switch series" : "New synthetic series"}
               </Button>
@@ -886,7 +883,7 @@ export function ReviewPanel({
                 disabled={disabled || !canNextMap}
                 title={!canNextMap ? "Coach authority required" : undefined}
               >
-                Start Map {state.series.game_no + 1} →
+                Start Map {state.series.game_no + 1}<span className="sr-only"> &rarr;</span>
               </Button>
               {!canNextMap && (
                 <span className="role-authority-hint">
@@ -941,7 +938,6 @@ export function ReviewPanel({
                   disabled || !canNextMap || Boolean(pending && !skipPending)
                 }
                 title={!canNextMap ? "Coach authority required" : undefined}
-                icon="arrow"
               >
                 Prepare map {state.series.game_no + 1}
               </Button>

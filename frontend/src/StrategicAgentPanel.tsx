@@ -1,3 +1,4 @@
+import { Icon } from "./Icons";
 import { words } from "./WorkspaceUi";
 import { mapCount, scoutingSamples } from "./sampleSize";
 import { useEffect, useRef, useState } from "react";
@@ -388,7 +389,7 @@ export default function StrategicAgentPanel({
               />
               <button
                 type="submit"
-                className="button button-primary"
+                className="button button-secondary"
                 disabled={loading || !question.trim()}
                 data-testid="agent-submit"
               >
@@ -440,7 +441,7 @@ export default function StrategicAgentPanel({
               data-testid="agent-stale-banner"
             >
               <div>
-                <strong>Context updated — ask again for the current state</strong>
+                <strong><Icon name="info" size={16} /> Context updated — ask again for the current state</strong>
                 <p>
                   This answer was verified against revision {answer.state_version}. The workspace is
                   now at revision {state.context.state_version}.
@@ -471,7 +472,7 @@ export default function StrategicAgentPanel({
               <div className="sa-answer-head">
                 <div className="sa-badges">
                   <span className={`sa-pill ${badge.tone}`} data-testid="agent-status-badge">
-                    {badge.label}
+                    <Icon name="info" size={14} /> {badge.label}
                   </span>
                   <span className="sa-pill sa-pill-info" data-testid="agent-verification-badge">
                     {verificationBadge(answer.verification.language_mode)}

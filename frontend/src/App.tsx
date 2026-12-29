@@ -26,10 +26,11 @@ import { Icon } from "./Icons";
 import { LegalNotice, toggleTheme } from "./Design";
 import { ErrorBoundary } from "./ErrorBoundary";
 import type { WorkspaceSnapshot } from "./types";
-import { Button, EmptyPanel } from "./WorkspaceUi";
+import { Button, EmptyPanel, words } from "./WorkspaceUi";
 import { SeriesBackupDialog, SavedSeries, type SeriesAction } from "./SeriesBackupDialog";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { WorkspaceTopbar } from "./WorkspaceTopbar";
+import { SeriesTools } from "./MatchSeriesHeader";
 import { SubNav } from "./SubNav";
 import { PeekDrawer } from "./PeekDrawer";
 import { CommandPalette } from "./CommandPalette";
@@ -180,11 +181,12 @@ function AppShell() {
   useEffect(() => { setIntentDraft({}); }, [authEpoch, state?.draft.draft_id, state?.assessment?.game_no]);
   useEffect(() => {
     window.scrollTo(0, 0);
+    document.querySelector(".app-shell")?.scrollTo(0, 0);
     document.querySelector(".main-content")?.scrollTo(0, 0);
   }, [view, state?.draft.draft_id]);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, renderNotice] = useState<Notice | null>(null);
-  const [lastVerified, setLastVerified] = useState<string | null>(null);
+  const [lastVerified, setLastVerified] = useState<Date | null>(null);
   const [showRoleNames, setShowRoleNames] = useState(() => readStorage("localStorage", ROLE_NAMES_KEY) === "on");
   const [agentOpen, setAgentOpen] = useState(true);
   const [exportMode, setExportMode] = useState<ExportMode>(null);
@@ -193,6 +195,13 @@ function AppShell() {
     mode: SeriesAction; source: WorkspaceSnapshot | null; owner: string;
   } | null>(null);
   const [seriesResult, setSeriesResult] = useState<{ id: string; restored: boolean } | null>(null);
+  const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 768px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 768px)");
+    const resize = () => setCompact(media.matches);
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
   const [choosingScenario, setChoosingScenario] = useState(false);
   const [pendingCreate, setPendingCreate] = useState(restoreCreation);
   const [forgeMountedFor, setForgeMountedFor] = useState<string | null>(null);
@@ -202,6 +211,7 @@ function AppShell() {
   const commandInFlight = useRef(false);
   const stateRef = useRef<WorkspaceSnapshot | null>(null);
   const noticeRef = useRef<Notice | null>(null);
+  const recoveryNotice = useRef<HTMLDivElement>(null);
   const busyRef = useRef<string | null>(null);
   const agentInputRef = useRef<HTMLInputElement | null>(null);
   const waitingForAgent = useRef(false);
@@ -223,8 +233,12 @@ function AppShell() {
     if (stale) {
       setExportMode(null);
       setLockModalOpen(false);
+      if (compact) {
+        recoveryNotice.current?.scrollIntoView({ block: "nearest" });
+        recoveryNotice.current?.querySelector("button")?.focus({ preventScroll: true });
+      }
     }
-  }, [stale]);
+  }, [stale, compact]);
 
   // A conflict must invalidate in-flight reads immediately, before React runs effects.
   const setNotice = useCallback((next: Notice | null) => {
@@ -237,13 +251,7 @@ function AppShell() {
   }, [busy]);
 
   const markVerifiedNow = useCallback(() => {
-    setLastVerified(
-      new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      }),
-    );
+    setLastVerified(new Date());
   }, []);
 
   const accept = useCallback(
@@ -734,7 +742,7 @@ function AppShell() {
         setNotice(null);
         writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
         setPendingCreate(null);
-        navigateView("draft", { syncSeriesUrl: false });
+        navigateView(view === "scouting" ? "scouting" : "draft", { syncSeriesUrl: false });
         setChoosingScenario(false);
       }
     } catch (error) {
@@ -767,7 +775,7 @@ function AppShell() {
         setNotice(null);
         writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
         setPendingCreate(null);
-        navigateView("draft", { syncSeriesUrl: false });
+        navigateView(view === "scouting" ? "scouting" : "draft", { syncSeriesUrl: false });
         setChoosingScenario(false);
       }
     } catch (error) {
@@ -795,7 +803,7 @@ function AppShell() {
         setNotice(null);
         writeStorage("sessionStorage", PENDING_CREATE_KEY, "");
         setPendingCreate(null);
-        navigateView("draft", { syncSeriesUrl: false });
+        navigateView(view === "scouting" ? "scouting" : "draft", { syncSeriesUrl: false });
         setChoosingScenario(false);
       }
     } catch (error) {
@@ -1309,6 +1317,7 @@ function AppShell() {
     (choosingScenario ||
       (!state &&
         view !== "signals" &&
+        view !== "scouting" &&
         view !== "clash" &&
         view !== "forge" &&
         view !== "playbook" &&
@@ -1397,12 +1406,69 @@ function AppShell() {
   const championFor = (id: string) =>
     state?.draft.pool.find((c) => c.champion_id === id)?.name ?? id;
 
+  const topbar = (
+    <WorkspaceTopbar
+      compact={compact}
+      onTeamSignIn={guest ? () => requestSignIn(true) : undefined}
+      auth={auth}
+      authBusy={authBusy}
+      busy={busy}
+      state={state}
+      contour={contour}
+      view={view}
+      density={density}
+      peekTab={peekTab}
+      agentOpen={agentOpen}
+      stale={stale}
+      needsSignIn={gateBlocked}
+      refresh={() => void refresh()}
+      handleSignOut={() => void changeSession()}
+      onSwitchTeam={(team) => void changeSession(team)}
+      onSessionRevoked={() => void handleHostedSessionRevoked()}
+      canRefresh={Boolean(
+        state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY),
+      )}
+      onExport={stale || busy === "Refreshing workspace" ? undefined : openTopbarExport}
+      onOpenPalette={() => setPaletteOpen(true)}
+      onTogglePeek={togglePeek}
+      onOpenAgent={choosingScenario || pendingCreate ? undefined : () => {
+        // The topbar is an entry point. Only explicit Hide or Toggle actions close Q&A.
+        if (agentInputRef.current) {
+          focusAgentQuestion(agentInputRef.current);
+        } else {
+          waitingForAgent.current = true;
+          setAgentOpen(true);
+        }
+      }}
+      onChangeDensity={setDensity}
+      syncUrl={writeWorkspaceIdToUrl}
+    />
+  );
+  const seriesTools = state && !gateBlocked && !guest && contour === "series" && !choosingScenario && (
+    <SeriesTools
+      state={state}
+      onToggleRoster={() => setRosterPopoverOpen(!rosterPopoverOpen)}
+      rosterOpen={rosterPopoverOpen}
+      rosterPopover={
+        rosterPopoverOpen && state && !gateBlocked ? (
+          <RosterSubPopover
+            state={state}
+            disabled={Boolean(actionBusy || stale)}
+            canManageLineup={canManageLineup}
+            onClose={() => setRosterPopoverOpen(false)}
+            onPatchLineup={handlePatchMapLineup}
+          />
+        ) : null
+      }
+    />
+  );
+
   return (
     <div
       className="app-shell"
       data-density={density}
       data-role-names={showRoleNames ? "on" : "off"}
-      data-rail={railCollapsed ? "collapsed" : "expanded"}
+      data-rail={!compact && railCollapsed ? "collapsed" : "expanded"}
     >
       <a className="skip-link" href="#main-content">
         Skip to workspace
@@ -1410,6 +1476,9 @@ function AppShell() {
 
       {seriesModal}
       <WorkspaceSidebar
+        more={compact && <>{topbar}{seriesTools}</>}
+        rosterOpen={rosterPopoverOpen}
+        closeRoster={() => setRosterPopoverOpen(false)}
         guest={guest}
         showRoleNames={showRoleNames}
         onRoleNamesChange={(visible) => {
@@ -1419,7 +1488,7 @@ function AppShell() {
         state={state}
         contour={contour}
         view={view}
-        collapsed={railCollapsed}
+        collapsed={!compact && railCollapsed}
         busy={Boolean(busy)}
         offline={Boolean(notice?.offline)}
         needsSignIn={gateBlocked}
@@ -1443,42 +1512,7 @@ function AppShell() {
       />
 
       <div className="main-shell">
-        <WorkspaceTopbar
-          onTeamSignIn={guest ? () => requestSignIn(true) : undefined}
-          auth={auth}
-          authBusy={authBusy}
-          busy={busy}
-          state={state}
-          contour={contour}
-          view={view}
-          density={density}
-          peekTab={peekTab}
-          agentOpen={agentOpen}
-          stale={stale}
-          needsSignIn={gateBlocked}
-          refresh={() => void refresh()}
-          handleSignOut={() => void changeSession()}
-          onSwitchTeam={(team) => void changeSession(team)}
-          onSessionRevoked={() => void handleHostedSessionRevoked()}
-          canRefresh={Boolean(
-            state || readWorkspaceIdFromUrl() || readStorage("localStorage", STORAGE_KEY),
-          )}
-          onExport={stale || busy === "Refreshing workspace" ? undefined : openTopbarExport}
-          onOpenPalette={() => setPaletteOpen(true)}
-          onTogglePeek={togglePeek}
-          onOpenAgent={choosingScenario || pendingCreate ? undefined : () => {
-            // The topbar is an entry point. Only explicit Hide or Toggle actions close Q&A.
-            if (agentInputRef.current) {
-              focusAgentQuestion(agentInputRef.current);
-            } else {
-              waitingForAgent.current = true;
-              setAgentOpen(true);
-            }
-          }}
-          onChangeDensity={setDensity}
-          syncUrl={writeWorkspaceIdToUrl}
-        />
-
+        {!compact && topbar}
         <SubNav
           guest={guest}
           localArchives={auth?.auth_mode === "LOCAL_LOOPBACK"}
@@ -1495,19 +1529,7 @@ function AppShell() {
             navigateView(stepView, { syncSeriesUrl: true });
             setChoosingScenario(false);
           }}
-          onToggleRoster={() => setRosterPopoverOpen(!rosterPopoverOpen)}
-          rosterOpen={rosterPopoverOpen}
-          rosterPopover={
-            rosterPopoverOpen && state && !gateBlocked ? (
-              <RosterSubPopover
-                state={state}
-                disabled={Boolean(actionBusy || stale)}
-                canManageLineup={canManageLineup}
-                onClose={() => setRosterPopoverOpen(false)}
-                onPatchLineup={handlePatchMapLineup}
-              />
-            ) : null
-          }
+          seriesTools={!compact && seriesTools}
         />
 
         {state && !gateBlocked && !stale && exportMode === "legacy" && (
@@ -1587,7 +1609,13 @@ function AppShell() {
 
         <main id="main-content" tabIndex={-1} className="main-content">
           <div className="kr-workspace-head">
-            <div className="kr-view-heading">
+            {compact && state && !gateBlocked && <div className="kr-mobile-status">
+              {auth?.principal?.role && <span>{auth.principal.role} · </span>}
+              {state.synthetic && contour !== "series" && <strong>Synthetic fixture · </strong>}
+              {state.draft.pool.filter(c => c.available).length}/{state.draft.pool.length} open
+              {contour === "series" && stageView(state.stage) !== view && ` · Map ${state.series.game_no} · ${words(state.stage)}`}
+            </div>}
+            <div className={compact && seriesTools ? "sr-only" : "kr-view-heading"}>
               <h1>{pageHeadingText}</h1>
             </div>
 
@@ -1604,6 +1632,7 @@ function AppShell() {
             )}
             {notice && !gateBlocked && (
               <div
+                ref={recoveryNotice}
                 className={`notice ${notice.offline ? "notice-offline" : ""}`}
                 role="alert"
               >
@@ -1614,7 +1643,7 @@ function AppShell() {
                   {notice.hint && <p>{notice.hint}</p>}
                   {state && !pendingCreate && notice.stale && (
                     <p>
-                      Saved view from {lastVerified ?? "the previous session"}.
+                      Saved view from {lastVerified?.toLocaleString() ?? "the previous session"}.
                       Coaching actions are paused until the current server state
                       is refreshed.
                     </p>
@@ -1779,6 +1808,13 @@ function AppShell() {
                   localArchives={auth.auth_mode === "LOCAL_LOOPBACK"} />
               </Suspense>
             </ErrorBoundary>
+          ) : !state && view === "scouting" && !choosingScenario && auth?.authenticated ? (
+            <section className="panel evidence-stack" aria-label="Scouting series">
+              <h2>Choose a series to scout its opponent.</h2>
+              {busy ? <p role="status">{busy}…</p> : canCreate ?
+                <Button onClick={() => setChoosingScenario(true)}>Choose a series</Button> :
+                <p>Open an authorized workspace link from your team.</p>}
+            </section>
           ) : !state && view === "playbook" && !choosingScenario && auth?.authenticated ? (
             <ErrorBoundary key={`playbook:${sessionKey}`} label={viewTitle(view)}>
               <Suspense fallback={LAZY_FALLBACK}>
@@ -1798,7 +1834,7 @@ function AppShell() {
               hosted={auth?.auth_mode === "HOSTED_TEAM"}
               canPractice={!auth || allowed.has("draft.lock")}
               onCreateManual={createManual}
-              onReturn={state ? () => setChoosingScenario(false) : undefined}
+              onReturn={state || view === "scouting" ? () => setChoosingScenario(false) : undefined}
             />
           ) : (
             <>
@@ -1857,14 +1893,13 @@ function AppShell() {
                 </div>
               </div>
               <footer className="workspace-footer">
-                <span>
-                  <span
-                    className={`status-dot ${notice?.offline ? "dot-warning" : ""}`}
-                  />
-                  {notice?.stale
-                    ? "Saved view · refresh required"
-                    : `Server state verified${lastVerified ? ` at ${lastVerified}` : ""}`}
-                </span>
+                {compact && <Button icon="refresh" variant="secondary" disabled={Boolean(busy)}
+                  onClick={() => void refresh()}>Refresh workspace</Button>}
+                {notice?.stale || notice?.offline ? <strong>Saved view · refresh required</strong>
+                  : lastVerified && <details>
+                    <summary>Synced {lastVerified.toLocaleTimeString()}</summary>
+                    <time dateTime={lastVerified.toISOString()}>{lastVerified.toISOString()}</time>
+                  </details>}
               </footer>
             </>
           )}

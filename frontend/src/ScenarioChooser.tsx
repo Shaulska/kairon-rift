@@ -769,14 +769,14 @@ export function Welcome({
             <h2>Cloud9 <span>vs</span> FlyQuest</h2>
             <p>Cloud9 lost the opener. If Rumble goes, can you spend Jayce now and still cover top in Game 3?</p>
             <div className="kr-actions">
-              {onReturn && <Button onClick={onReturn} disabled={busy}>Continue current series</Button>}
+              {onReturn && <Button onClick={onReturn} disabled={busy}>Return to workspace</Button>}
               <Button variant={onReturn ? "secondary" : "primary"} disabled={busy || !canCreate}
                 onClick={() => onCreateManual({
                   home_team_id: "team-cloud9", home_team_name: "Cloud9",
                   away_team_id: "team-flyquest", away_team_name: "FlyQuest",
                   staff_team_id: "team-cloud9", series_format: "BO5", patch_id: "26.17",
                   ruleset_id: "fearless-bo5-v1",
-                }, true)}>Start Game 2 practice <Icon name="arrow" size={16} /></Button>
+                }, true)}>Start Game 2 practice</Button>
             </div>
             <small>Simulated opener and note · No plan activated · Register starters before the first Game 2 turn</small>
           </div>
@@ -794,12 +794,9 @@ export function Welcome({
       )}
       <div className="kr-chooser-grid">
         <section className="panel" aria-label="Manual series setup">
-          <div className="section-kicker">
-            <KaironIcon name="contour-series" size={14} /> MANUAL SERIES (BO3 / BO5)
-          </div>
-          <h2>Coach match setup</h2>
+          <h2><KaironIcon name="contour-series" size={18} /> Manual series · BO3 or BO5</h2>
           <p className="body-muted">
-            Start a real Fearless BO3 or BO5 with your own teams, optional 5–15 player roster,
+            Set up Fearless with your teams, an optional 5–15 player roster,
             role tasks, carried map notes, and dual staff/player briefs. Zero synthetic fixtures.
           </p>
 
@@ -1041,7 +1038,6 @@ export function Welcome({
                 type="submit"
                 disabled={busy || !canCreate || !onCreateManual}
                 title={!canCreate ? "Coach or Analyst role required" : undefined}
-                icon="arrow"
               >
                 Create manual series
               </Button>
@@ -1109,7 +1105,6 @@ export function Welcome({
                 disabled={busy || !canCreate}
                 title={!canCreate ? "Coach or Analyst role required" : undefined}
                 variant="secondary"
-                icon="arrow"
               >
                 Create synthetic series
               </Button>
@@ -1137,7 +1132,7 @@ export function Welcome({
           <p>{hosted ? "Step through a fictional archive at your own pace." : "A verified local sample requires a source-enabled server."}</p>
         </div>
         <a className="button button-secondary" href={hosted ? "?workspace=timed-replay" : "?workspace=retrospective"}>
-          {hosted ? "Open practice replay" : "Open observer"} <Icon name="arrow" size={16} />
+          {hosted ? "Open practice replay" : "Open observer"}
         </a>
       </section>
     </>

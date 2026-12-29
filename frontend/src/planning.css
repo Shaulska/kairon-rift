@@ -13,12 +13,12 @@
   background: var(--ro-surface); color: var(--ro-text); font-weight: 400;
 }
 .assessment-objective { font: 600 20px/1.4 var(--ro-font-analysis); }
-.assessment-evidence > div { border-inline-start: 4px solid var(--ro-interactive); padding-inline-start: 12px; }
+.assessment-evidence > div { padding-inline-start: 12px; }
 .assessment-evidence strong { display: block; margin-top: 4px; }
 .plan-branch { display: grid; align-content: start; justify-items: start; min-width: 0; gap: 8px; padding: 16px; border: 1px solid var(--ro-border); border-radius: var(--ro-radius-panel); }
 .planning-details { min-width: 0; width: 100%; border-top: 1px solid var(--ro-border); }
 .planning-panel summary { padding-block: 12px; color: var(--ro-interactive); font-weight: 600; }
-.change-row { border-inline-start: 4px solid var(--ro-interactive); background: var(--ro-background); padding: 12px; }
+.change-row { background: var(--ro-background); padding: 12px; }
 .change-row dt, .change-row small { color: var(--ro-text-muted); }
 .planning-panel .series-path { display: grid; gap: 12px; list-style: none; padding: 0; }
 .series-path > li { border-top: 1px solid var(--ro-border); padding-top: 12px; }

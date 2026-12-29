@@ -38,7 +38,7 @@
   text-align: left;
   font: inherit;
   padding: 4px;
-  min-height: 32px;
+  min-height: 34px;
 }
 .role-picker .role-picker-clear { font-size: 20px; justify-content: center; min-width: 28px; }
 .role-picker-sort { display: grid; grid-template-columns: 1fr 1fr; margin-block: 4px; }

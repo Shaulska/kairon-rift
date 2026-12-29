@@ -139,7 +139,8 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
   const key = JSON.stringify(request);
   const current = answer?.key === key ? answer : undefined;
   const result = current?.data;
-  const populated = roster.some(row => row.champions.length);
+  const started = roster.filter(row => row.champions.length).length;
+  const populated = started > 0;
   const name = (id: string) => catalog?.champions.find(c => c.id === id)?.name ?? id;
   const brief = result ? briefText(result, team, name, roster.some(r => r.champions.length > r.manual.length)) : "";
   useEffect(() => {
@@ -198,8 +199,10 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
       <span>{saved ? "Manual picks saved in this browser" : "Storage unavailable · Keep this tab open"} · Manual labels stay local</span>
       {result && populated && <a href="#clash-readout">Review comp &amp; brief</a>}
     </div>
-    <p>Start with signature and comfort picks. Aim for {team.format === "AMATEUR_BO3_FEARLESS" ? "five per role for three Fearless maps" : "three per role for Standard"}.
-      Practicing picks stay out of the draft.</p>
+    <p role="status">{!populated
+      ? team.format === "AMATEUR_BO3_FEARLESS" ? "Add 5 ready picks per role for BO3 Fearless." : "Add 3 ready picks per role to evaluate."
+      : <>{started < roster.length && `Squad incomplete · ${started}/${roster.length} roles started. `}
+        Signature and comfort picks count as ready. Practicing picks stay out of the draft.</>}</p>
     {catalog === undefined ? <p role="status">Loading champion catalog…</p> : !catalog?.champions.length ?
       <p role="status">Local portraits and champion search are unavailable. You can still test the sample.</p> : null}
     {current?.error && <div role="alert">{current.error} <Button variant="secondary" onClick={() => {
@@ -218,9 +221,11 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
         const add = (id: string) => change(role, { champions: [...manual, { champion_id: id, tier: "COMFORT" }] });
         return <section className="clash-lane kr-surface-z0" key={role} aria-label={lane + " pool"}>
           <h3><RoleMark lane={role} size={22} /> <span>{lane}</span>
-            {row && <span className="clash-count">{row.ready_count}/{row.required_depth} ready</span>}
+            {row && champions.length > 0 && <span className="clash-count">{row.ready_count}/{row.required_depth} ready</span>}
           </h3>
-          <span className="clash-risk" data-risk={row?.status}>{row ? words(row.status) : current?.error ? "Unchecked" : "Checking…"}</span>
+          <span className="clash-risk" data-risk={champions.length ? row?.status : "EMPTY"}>
+            {!champions.length ? "Not started" : row ? words(row.status) : current?.error ? "Unchecked" : "Checking…"}
+          </span>
           {link && <strong>{link.riot_id_display}</strong>}
           <input aria-label={lane + " player"} placeholder={link ? "Manual label for brief" : "Player name"} value={player_label} maxLength={64}
             onChange={e => change(role, { player_label: e.target.value })} />

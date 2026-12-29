@@ -1,3 +1,4 @@
+import { Icon } from "./Icons";
 import { useEffect, useState, type ReactNode } from "react";
 import type { AuthStatusResponse, ResearchRun, ResearchRunsResponse } from "../../contracts/generated/http";
 import { api, ApiError, kbApi } from "./api";
@@ -40,7 +41,12 @@ const reasons = new Map([
   ["Paired interval includes zero.", "The test did not establish an improvement over a simpler forecast."],
 ]);
 
-const gateMarks = { PASS_OFFLINE: "✓", FAIL_OFFLINE: "×", OPEN: "○", NOT_REPORTED: "–" };
+const gateMarks = {
+  PASS_OFFLINE: <Icon name="check" size={14} />,
+  FAIL_OFFLINE: <Icon name="close" size={14} />,
+  OPEN: <Icon name="clock" size={14} />,
+  NOT_REPORTED: <Icon name="eye-off" size={14} />,
+};
 
 function inFamily(run: ResearchRun, family: string) {
   return !family || run.model_id === family ||
@@ -55,7 +61,7 @@ function GateMatrix({ runs }: { runs: ResearchRun[] }) {
   return <section className="lab-matrix kr-surface-z0" aria-label="G0–G8 gate matrix">
     <div className="research-row">
       <h3>G0–G8 gate matrix</h3>
-      <span className="research-note">✓ Pass · × Fail · ○ Open · – Unreported</span>
+      <span className="research-note">{gateMarks.PASS_OFFLINE} Pass · {gateMarks.FAIL_OFFLINE} Fail · {gateMarks.OPEN} Open · {gateMarks.NOT_REPORTED} Unreported</span>
     </div>
     <p className="research-note">WF-092 and WF-102 use the shadow checklist. Other rows use the general research protocol.
       Project policy locks G1–G6 remain separate. Each row stands alone.</p>

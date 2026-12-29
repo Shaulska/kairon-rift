@@ -57,7 +57,7 @@ export function ReplayPanel({
           will become available at their recorded disclosure times.
         </EmptyPanel>
         <div className="empty-action">
-          <Button onClick={onPlan} variant="secondary" icon="arrow">
+          <Button onClick={onPlan} variant="secondary">
             Review Plan
           </Button>
         </div>
@@ -476,7 +476,6 @@ export function ReplayPanel({
               onClick={onReview}
               disabled={disabled || !canConfirmReview}
               title={!canConfirmReview ? "Coach authority required" : undefined}
-              icon="arrow"
             >
               Confirm result & review
             </Button>

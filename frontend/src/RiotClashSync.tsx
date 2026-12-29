@@ -110,8 +110,9 @@ export function RiotClashSync({ auth, sample, links, setLinks, onAuthError }: {
   }
   const active = status?.status === "ACTIVE";
   return <section className="clash-sync" aria-label="Own-team Riot sync">
-    {status && !active && <p><strong>Opt-in Own-Team Riot Sync</strong> (Account-V1 · Mastery-V4 · Match-V5 · Clash-V1)
-      activates upon Riot Production API Key &amp; RSO approval. Manual pool setup and ban-vulnerability analysis are live now.</p>}
+    {status && !active && <p><strong>Opt-in Own-Team Riot Sync</strong> requires Riot Production API Key &amp; RSO approval.
+      You can enter picks and rehearse bans manually.</p>}
+    <p>Only sync consenting teammates for pre-game Clash or amateur preparation.</p>
     {active && !member && <p>Sign in with your team to view consenting players’ Riot pools.</p>}
     {active && member && !canEdit && <p>Own-team Riot pools · Read only</p>}
     {active && canEdit && !sample && <details>
@@ -133,6 +134,11 @@ export function RiotClashSync({ auth, sample, links, setLinks, onAuthError }: {
         <Button type="submit" disabled={busy || !confirmed}>Sync Own-Team Pool</Button>
       </form>
     </details>}
+    <details>
+      <summary>Data and permissions</summary>
+      <p>Riot sources · Account-V1 · Mastery-V4 · Match-V5 · Clash-V1</p>
+      <p>Availability · <code>/v1/clash/riot-sync/status</code> · Team links · <code>{path}</code></p>
+    </details>
     {sample && (canEdit && active || links.length > 0) && <p>Reset the sample to use your team’s Riot pools.</p>}
     {links.map(link => {
       const { active_clash_team: clash, tournaments, matches_sampled, unresolved_champions } = link.summary;

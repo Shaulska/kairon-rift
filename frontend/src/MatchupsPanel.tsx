@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Icon } from "./Icons";
 import { Fragment, useEffect, useState } from "react";
 import type {
   KbChampion,
@@ -15,7 +16,7 @@ import { gameCount, stageCount } from "./sampleSize";
 import { WinRate, WinRateNote } from "./WinRate";
 import { RoleMark, lanes, roleOrder } from "./RoleMark";
 import { type ForgeHandoffSlot, type ForgeRole, useCopilotDirective, useWorkspaceShell } from "./WorkspaceShellContext";
-import { Button, words } from "./WorkspaceUi";
+import { Button, toggleRowDetails, words } from "./WorkspaceUi";
 import "./matchups.css";
 
 type MatchupMode = KbMatchupsResponse["mode"];
@@ -340,7 +341,7 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
                 <span>{label}<strong>{champion?.name ?? (id || (target === key ? "Choose below" : "Open"))}</strong></span>
               </button>
               {id && <button className="mu-clear" type="button" aria-label={"Clear " + label}
-                onClick={() => apply({ ...applied, [key]: "" }, key)}>×</button>}
+                onClick={() => apply({ ...applied, [key]: "" }, key)}><Icon name="close" size={14} /></button>}
             </div>;
           })}
           <div className="mu-actions">
@@ -480,7 +481,7 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
                     const expanded = expandedKey === rowKey;
                     return (
                       <Fragment key={rowKey}>
-                        <tr role="row" className={expanded ? "is-expanded" : ""}>
+                        <tr role="row" className={expanded ? "is-expanded" : ""} onClick={toggleRowDetails}>
                           <td role="cell">
                             <div className="matchups-pair-cell">
                               {[entry.ally_champions, entry.enemy_champions].map((side, index) => (
@@ -527,6 +528,7 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
                               <button
                                 type="button"
                                 className="button button-secondary matchups-detail-btn"
+                                data-row-toggle aria-controls={`matches-${rowKey}`}
                                 aria-expanded={expanded}
                                 onClick={() => setExpandedKey(expanded ? null : rowKey)}
                               >
@@ -534,16 +536,16 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
                               </button>
                               <button
                                 type="button"
-                                className="button button-primary matchups-forge-btn"
+                                className="button button-secondary matchups-forge-btn"
                                 onClick={() => handleTestInForge(entry)}
                               >
-                                Test in Draft Forge →
+                                Test in Draft Forge
                               </button>
                             </div>
                           </td>
                         </tr>
                         {expanded && (
-                          <tr role="row" className="matchups-detail-row">
+                          <tr role="row" className="matchups-detail-row" id={`matches-${rowKey}`}>
                             <td role="cell" colSpan={6}>
                               <div className="matchups-detail-grid">
                                 <div className="matchups-samples-box">

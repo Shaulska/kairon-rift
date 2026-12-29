@@ -1,3 +1,4 @@
+import { Icon } from "./Icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   MonitorWindowDetailResponse,
@@ -127,7 +128,7 @@ export function CarriedAdaptationBanner({
       <div className="pm-header">
         <div>
           <p className="section-kicker">
-            CARRIED FROM MAP {adaptation.source_game_no} REVIEW · APPROVED CHANGE V{adaptation.proposed_plan_version}
+            <Icon name="check" size={16} /> CARRIED FROM MAP {adaptation.source_game_no} REVIEW · APPROVED CHANGE V{adaptation.proposed_plan_version}
           </p>
           <h3>{adaptation.alternative_label}</h3>
         </div>
@@ -400,7 +401,7 @@ export default function PlanMonitorPanel({
               className={`pm-pill ${windowTone(win.status)}`}
               data-testid="monitor-window-status"
             >
-              {inspecting ? "Inspected" : mode === "review" ? "Final observation" : "Window"} · {win.status}
+              <Icon name="clock" size={16} /> {inspecting ? "Inspected" : mode === "review" ? "Final observation" : "Window"} · {win.status}
             </span>
           )}
           {win && (
@@ -578,7 +579,7 @@ export default function PlanMonitorPanel({
                   <div className="pm-header">
                     <div>
                       <p className="section-kicker">
-                        NEXT-MAP PLAN DIFF · V{adaptation.prior_plan_version} → V{adaptation.proposed_plan_version}
+                        <Icon name="branch" size={16} /> NEXT-MAP PLAN DIFF · V{adaptation.prior_plan_version} → V{adaptation.proposed_plan_version}
                       </p>
                       <h4>{adaptation.alternative_label}</h4>
                       <p className="body-muted">

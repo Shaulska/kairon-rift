@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Icon } from "./Icons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { MapNote, RoleTask } from "../../contracts/generated/http";
 import { RoleMark, roleOrder as ROLES } from "./RoleMark";
@@ -231,6 +232,7 @@ export function RoleTasksAndBriefPanel({
                               : "muted"
                         }
                       >
+                        <Icon name={revoked ? "close" : playerVisible ? "eye" : "lock"} size={14} />
                         {revoked
                           ? "Revoked"
                           : playerVisible

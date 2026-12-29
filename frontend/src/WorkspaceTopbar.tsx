@@ -17,6 +17,7 @@ import {
 } from "./WorkspaceShellContext";
 
 export function WorkspaceTopbar({
+  compact,
   auth,
   authBusy,
   onTeamSignIn,
@@ -41,6 +42,7 @@ export function WorkspaceTopbar({
   onChangeDensity,
   syncUrl,
 }: {
+  compact: boolean;
   auth: AuthStatusResponse | null;
   authBusy: boolean;
   onTeamSignIn?: () => void;
@@ -158,13 +160,6 @@ export function WorkspaceTopbar({
   const compactName = secondName && firstName.length <= 7 ? firstName + " " + Array.from(secondName)[0] + "."
     : firstName.length <= 10 ? firstName : "Account";
   const isSharedMode = Boolean(auth && auth.auth_mode !== "LOCAL_LOOPBACK");
-  const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 600px)").matches);
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 600px)");
-    const change = () => setPhone(query.matches);
-    query.addEventListener("change", change);
-    return () => query.removeEventListener("change", change);
-  }, []);
   const isManual = state?.series.origin === "MANUAL";
   const poolTotal = state?.draft.pool.length ?? 0;
   const poolOpen = state?.draft.pool.filter((c) => c.available).length ?? 0;
@@ -277,16 +272,6 @@ export function WorkspaceTopbar({
               <Icon name="info" size={18} />
             </button>
 
-            <details open={!phone} className="kr-secondary-tools" onKeyDown={e => {
-              if (e.key === "Escape") {
-                if (phone) e.currentTarget.open = false;
-                e.currentTarget.querySelector("summary")?.focus();
-              }
-            }} onBlur={e => {
-              if (phone && !e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.open = false;
-            }}>
-              <summary className="kr-bar-pill">Share</summary>
-              <div onClick={e => { const details = e.currentTarget.closest("details"); if (phone && details) details.open = false; }}>
             <button
               className="kr-bar-pill export-trigger"
               type="button"
@@ -309,8 +294,6 @@ export function WorkspaceTopbar({
               <Icon name="copy" size={17} />
               <span className="kr-hide-compact">Copy link</span>
             </button>
-              </div>
-            </details>
             {copyFeedback && (
               <span className="copy-feedback" role="status" aria-live="polite">
                 {copyFeedback}
@@ -453,11 +436,11 @@ export function WorkspaceTopbar({
           </>
         )}
 
-        <ThemeToggle />
+        {!compact && <ThemeToggle />}
 
         {onTeamSignIn ? <button type="button" className="button button-primary kr-team-signin" onClick={onTeamSignIn}>
           Team sign-in
-        </button> : <button
+        </button> : !(compact && state) && <button
           type="button"
           className="icon-button kr-bar-icon"
           onClick={refresh}

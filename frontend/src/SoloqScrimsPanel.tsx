@@ -460,7 +460,12 @@ function Scrims(props: Props) {
       )}
       <div className="signal-columns">
         <section className="panel">
-          <h2>Import Scrim Metadata</h2>
+          <h2>{data && !data.scrims.length ? "Review private practice metadata." : "Import Scrim Metadata"}</h2>
+          {data && !blocked && <details>
+            <summary>How to import metadata</summary>
+            <p>Choose the source format and confirm your side. Import a local header or paste metadata.
+              For CSV, preview valid games before importing.</p>
+          </details>}
           {blocked && <strong>{blocked}</strong>}
           <form onSubmit={submitStandard}>
             <fieldset disabled={busy || !data || !!blocked}>
@@ -502,7 +507,7 @@ function Scrims(props: Props) {
                 onDrop={handleDrop}
               >
                 <label>
-                  Unified BYOD file picker (.rofl header 64 KiB · Oracle&apos;s Elixir .csv · local .json)
+                  Import file · .rofl header (64 KiB), Oracle&apos;s Elixir .csv or local .json
                   <input
                     ref={fileInputRef}
                     type="file"

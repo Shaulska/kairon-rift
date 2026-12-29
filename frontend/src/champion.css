@@ -91,11 +91,9 @@
   flex: 0 0 28px;
   width: 28px;
 }
-.champ-slot-open .champ-slot-vacancy {
-  border-radius: var(--radius-slot);
-  border: 1px dashed var(--border-strong);
-  background-color: var(--slot-bg);
-  box-shadow: var(--shadow-inset);
+.champ-slot-vacancy, .champ-slot > .champ-portrait, .champ-card > .champ-portrait {
+  border: 0;
+  box-shadow: none;
 }
 .champ-slot-open strong {
   font-weight: 400;
@@ -128,7 +126,7 @@
 }
 .champ-card-meta {
   color: var(--ink-secondary);
-  font: 600 11px/1.4 var(--font-ui);
+  font: 500 11px/1.4 var(--font-ui);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -179,7 +177,7 @@ button.champ-card[data-restricted="true"] .champ-portrait img {
     border-color: Highlight;
   }
   .champ-slot-open .champ-slot-vacancy {
-    border-color: GrayText;
+    --slot-crosshair: GrayText;
   }
 }
 

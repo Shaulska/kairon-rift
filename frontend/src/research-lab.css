@@ -21,9 +21,9 @@
 .research-status {
   color: var(--ro-interactive);
   background: var(--ro-selected);
-  border-radius: var(--radius-pill);
+  border-radius: var(--ro-radius-badge);
   padding: 4px 8px;
-  font: 650 12px/1.4 var(--font-ui);
+  font: 500 12px/1.4 var(--font-ui);
 }
 .research-registry h2 { font-size: 15px; }
 .research-registry details { padding-block: 0; }
@@ -60,7 +60,7 @@
   color: var(--ink-secondary);
   background: var(--result-fill, var(--ro-color-neutral-bg));
   border: 1px solid var(--border-glass);
-  border-radius: var(--radius-pill);
+  border-radius: var(--ro-radius-badge);
   font: 500 12px/1.4 var(--font-mono);
   padding: 4px 8px;
 }
@@ -91,8 +91,8 @@
   border-block: 1px solid var(--ro-border);
 }
 .research-facts dd { text-wrap: pretty; }
-.research-facts dt { color: var(--ink-secondary); font-weight: 600; }
-.research-lab summary { color: var(--ro-interactive); padding: 12px 0; font-weight: 650; cursor: pointer; }
+.research-facts dt { color: var(--ink-secondary); font-weight: 500; }
+.research-lab summary { color: var(--ro-interactive); padding: 12px 0; font-weight: 500; cursor: pointer; }
 .research-lab table { border-collapse: collapse; width: 100%; text-align: left; font-size: 13px; }
 .research-lab td, .research-lab th { padding: 8px 4px; border-top: 1px solid var(--ro-border); }
 .research-lab td .research-pill { display: inline-block; }

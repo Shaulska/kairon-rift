@@ -323,7 +323,6 @@
   gap: 4px;
   padding: var(--ro-space-12);
   border: 1px solid var(--ro-border);
-  border-inline-start: 4px solid var(--ro-control);
   border-radius: var(--ro-radius-control);
   background: var(--ro-surface);
 }

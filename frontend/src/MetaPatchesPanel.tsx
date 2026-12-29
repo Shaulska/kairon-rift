@@ -8,7 +8,8 @@ import { gameCount, stageCount } from "./sampleSize";
 import { WinRate, WinRateNote } from "./WinRate";
 import "./kb.css";
 import { api, ApiError, kbApi } from "./api";
-import { Button } from "./WorkspaceUi";
+import { Button, toggleRowDetails } from "./WorkspaceUi";
+import { Icon } from "./Icons";
 import { PatchReference } from "./PatchReference";
 import { SeriesPlanning } from "./SeriesPlanning";
 import type { WorkspaceSnapshot } from "./types";
@@ -86,7 +87,7 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
     <KnowledgeBase onAuthError={onAuthError} />
     {state && <SeriesPlanning state={state} nameFor={nameFor} championFor={championFor} />}
     <section className="panel evidence-stack" aria-label="Patch reference">
-      <p className="section-kicker">Separate reference · Applicability unknown</p>
+      <p className="body-muted">Separate reference · Applicability unknown</p>
       <h2>Check a second-cast timing</h2>
       <p>Compare the reviewed cooldown change with the setup window before relying on another cast.</p>
       <PatchReference />
@@ -129,9 +130,12 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState("");
   const [byRate, setByRate] = useState(false);
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(25);
   const filtersRef = useRef<HTMLDivElement>(null);
   useCopilotDirective("meta", directive => {
     filtersRef.current?.scrollIntoView({ block: "start" });
+    setPage(0);
     setRole(directive.role ?? "ALL");
     setLeague("ALL_TIER1");
     setSearch(directive.championSearch ?? "");
@@ -161,13 +165,11 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
         <span className="kb-code">{data.excluded_scope}</span>
       </div>
       <div ref={filtersRef} className="kb-filters" onChange={e => {
+        setPage(0);
         // Reordering the same rows keeps the coach's open pair comparison.
         if (e.target instanceof HTMLSelectElement && e.target.name === "sort") return;
         setExpanded("");
       }}>
-        <label className="evidence-select">Role<select value={role} onChange={e => setRole(e.target.value)}>
-          {["ALL", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"].map(r => <option key={r}>{r}</option>)}
-        </select></label>
         <label className="evidence-select">League cohort<select value={league} onChange={e => setLeague(e.target.value)}>
           {["ALL_TIER1", ...data.admitted_leagues].map(l => <option key={l}>{l}</option>)}
         </select></label>
@@ -179,9 +181,6 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
           <option value="">Latest</option>
           {patches.map(p => <option key={p}>{p}</option>)}
         </select></label>
-        <label className="kb-search">Find champion
-          <input type="search" value={search} onChange={e => setSearch(e.target.value)} />
-        </label>
         <label className="evidence-select">Sort by
           <select name="sort" value={byRate ? "WIN_RATE" : "PRESENCE"} onChange={e => setByRate(e.target.value === "WIN_RATE")}>
             <option value="PRESENCE">Presence</option>
@@ -189,9 +188,18 @@ function KnowledgeBase({ onAuthError }: { onAuthError: AuthError }) {
           </select>
         </label>
       </div>
+      <div className="kb-lookup" onChange={() => { setPage(0); setExpanded(""); }}>
+        <label className="evidence-select">Role<select value={role} onChange={e => setRole(e.target.value)}>
+          {["ALL", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"].map(r => <option key={r}>{r}</option>)}
+        </select></label>
+        <label className="kb-search">Find champion
+          <input type="search" value={search} onChange={e => setSearch(e.target.value)} />
+        </label>
+      </div>
       {invalid ? <p role="alert">Choose an end patch on or after the start patch.</p> :
         <KbResults generation={data.sqlite_sha256} reset={data.active_reset_patch} catalog={catalog?.champions}
           key={filters.toString()} filters={filters.toString()} onAuthError={onAuthError}
+          page={page} setPage={setPage} size={size} setSize={setSize}
           byRate={byRate} search={search} expanded={expanded} setExpanded={setExpanded} />}
     </>}
   </section>;
@@ -272,29 +280,49 @@ function Pairings({ id, filters, onAuthError, source, art }: ResultsProps & {
   </div>;
 }
 
-function KbResults({ filters, onAuthError, generation, reset, catalog, search, byRate, expanded, setExpanded }: ResultsProps & {
+const resultLimit = 250;
+
+function KbResults({ page, setPage, size, setSize, filters, onAuthError, generation, reset, catalog, search, byRate, expanded, setExpanded }: ResultsProps & {
+  page: number; setPage: (page: number) => void;
+  size: number; setSize: (size: number) => void;
   byRate: boolean;
   generation: string | null; reset: string | null; catalog?: CatalogChampion[];
   search: string; expanded: string; setExpanded: (id: string) => void;
 }) {
-  const { data, pending } = useKb(kbApi.champions, onAuthError, filters + "&limit=250");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { data, pending } = useKb(kbApi.champions, onAuthError, filters + "&limit=" + resultLimit);
   if (!data) return pending;
   const h = data.horizon;
   if (data.sqlite_sha256 !== generation || h.active_reset_patch !== reset)
     return <p role="alert">Evidence changed. Reopen Meta to refresh the patch list.</p>;
   const art = new Map<string, CatalogChampion>(catalog?.map(c => [c.id, c]));
   const quarantine = Object.entries(data.quarantine_summary);
-  const visible = data.champions.filter(({ champion_id: id }) =>
-    (id + " " + (art.get(id)?.name ?? "")).toLowerCase().includes(search.trim().toLowerCase()));
+  const query = search.trim().toLowerCase();
+  const matches = (id: string) => (id + " " + (art.get(id)?.name ?? "")).toLowerCase().includes(query);
+  const visible = data.champions.filter(row => matches(row.champion_id));
+  const returned = new Set(data.champions.map(row => row.champion_id));
+  const catalogOnly = query && catalog?.filter(c => !returned.has(c.id) && matches(c.id));
   if (byRate) visible.sort(byWinRate);
   else visible.sort((a, b) => (b.presence_rate ?? -1) - (a.presence_rate ?? -1));
+  const count = visible.length;
+  const step = size || count || 1;
+  const start = Math.max(0, Math.min(page, Math.ceil(count / step) - 1)) * step;
+  const end = Math.min(count, start + step);
+
+  function changePage(next: number) {
+    setPage(next);
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start" });
+  }
+
   return <>
-    <p role="status"><strong>{stageCount(data.total_matches)}</strong>
+    <p role="status"><strong>Stage data · {stageCount(data.total_matches)}</strong>
       <span> · {h.effective_from_patch ?? "Earliest"} – {h.to_patch ?? "Latest"}</span>
       {Object.entries(data.league_counts).map(([league, n]) => <span key={league}> · {league} {n}</span>)}
       {h.pre_reset_excluded_matches > 0 && <> · {h.pre_reset_excluded_matches} archival excluded</>}
     </p>
     {h.warnings.length > 0 && <div className="kb-warning">
+      <strong><Icon name="info" size={16} /> Patch coverage</strong>
       {h.crosses_regime_reset_boundary && <p>Across reset {h.active_reset_patch} · {h.pre_reset_matches} pre-reset · {h.active_era_matches} active-era. Compare eras separately before relying on pooled rates.</p>}
       {h.warnings.includes("NEW_REGIME_INSUFFICIENT_PRO_SAMPLE") &&
         <p>No stage games match these filters since the reset.</p>}
@@ -304,7 +332,7 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, b
     </div>}
     <div className="kb-sources">
       <details>
-        <summary>Store quarantine · {quarantine.reduce((n, [, value]) => n + value, 0)} records · Evidence &amp; coverage</summary>
+        <summary>Source and calculation · Store quarantine · {quarantine.reduce((n, [, value]) => n + value, 0)} records</summary>
         {quarantine.map(([reason, n]) => <p key={reason}>{reason} · {n}</p>)}
         <p>{data.evidence_basis} · <WinRateNote weight={data.champions[0]?.prior_weight_m} /></p>
         <p>We flag samples of fewer than five games.
@@ -317,25 +345,39 @@ function KbResults({ filters, onAuthError, generation, reset, catalog, search, b
         {data.license_tags.includes("CC_BY_SA_3_0") && " · Leaguepedia contributors (adapted)"}</p>
     </div>
     {!data.total_matches && <p><strong>Structural profiles only</strong> · Data Dragon proxies across roles. No role or win-rate inference.</p>}
-    {!visible.length && <p>No champions match these filters.</p>}
-    {visible.map(row => {
+    <div className="kb-pages">
+      <h3 ref={heading} tabIndex={-1}>Champion records</h3>
+      <span role="status">Showing {count ? start + 1 : 0}–{end} of {count} returned
+        {data.champions.length >= resultLimit && ` · Limited to ${resultLimit} records before search`}</span>
+      <div role="group" aria-label="Records per page">
+        {[25, 50, 0].map(value => <button type="button" key={value} aria-pressed={size === value}
+          onClick={() => { setSize(value); changePage(0); }}>{value || "All"}</button>)}
+      </div>
+      <button type="button" disabled={!start} onClick={() => changePage(start / step - 1)}>Previous</button>
+      <button type="button" disabled={end >= count} onClick={() => changePage(start / step + 1)}>Next</button>
+    </div>
+    {catalogOnly && catalogOnly.length > 0 && <p>In the catalog without a returned stage record · {catalogOnly.map(c => c.name).join(", ")}</p>}
+    {!count && <p>No records match these filters.</p>}
+    {visible.slice(start, end).map(row => {
       const id = row.champion_id;
       const champion = art.get(id);
       const label = champion?.name ?? id;
       const knownOrder = row.blind_picks + row.response_picks;
       const open = expanded === id;
-      return <article className="kb-entry" key={id}>
+      return <article className="kb-entry" key={id} onClick={toggleRowDetails}>
         <div className="kb-line">
           <ChampionPortrait name={label} imagePath={champion?.image_url} compact fallbackLabel="No local portrait" />
           <h3>{label}</h3>
           {row.presence_rate !== null && <span>Picks {row.games} · Bans {row.bans} · {percent(row.presence_rate)} presence
             {knownOrder > 0 && ` · ${row.blind_picks} blind / ${knownOrder} known`}</span>}
-          {row.games > 0 && <button className="button button-secondary" aria-expanded={open}
+          {row.games > 0 && <button className="button button-secondary" data-row-toggle aria-expanded={open} aria-controls={`pairs-${id}`}
             onClick={() => setExpanded(open ? "" : id)}>{open ? "Hide" : "Show"} pairs · {label}</button>}
         </div>
         <RecordLine row={row} />
-        {(!data.total_matches || open) && row.structural_profile && <Structure profile={row.structural_profile} />}
-        {open && <Pairings id={id} art={art} source={data} filters={filters} onAuthError={onAuthError} />}
+        {(!data.total_matches || open) && <div data-row-details id={`pairs-${id}`}>
+          {row.structural_profile && <Structure profile={row.structural_profile} />}
+          {open && <Pairings id={id} art={art} source={data} filters={filters} onAuthError={onAuthError} />}
+        </div>}
       </article>;
     })}
   </>;

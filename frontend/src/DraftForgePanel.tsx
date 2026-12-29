@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { IconBase } from "./components/icons";
 import { WinRate, WinRateNote } from "./WinRate";
 import { gameCount, stageCount, winRecord } from "./sampleSize";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -1013,7 +1014,9 @@ export function DraftForgePanel(props: Props) {
             title={isPinned ? "Remove from pinned" : "Pin champion to top"}
             onClick={() => togglePin(id)}
           >
-            {isPinned ? "★" : "☆"}
+            <IconBase size={16} variant={isPinned ? "solid" : "linear"}>
+              <path d="m12 2 3 6.4 7 1-5 5 .99 7L12 18l-6 3.4 1-7-5-5 7-1Z" />
+            </IconBase>
           </button>
           <button
             type="button"

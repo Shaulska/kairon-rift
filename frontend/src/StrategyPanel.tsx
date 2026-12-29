@@ -75,7 +75,7 @@ export function StrategyPanel({
           {state.series.origin === "MANUAL" ? " Activate it to open the manual log." : " Review and activate it before starting replay."}
         </EmptyPanel>
         <div className="empty-action">
-          <Button onClick={onDraft} variant="secondary" icon="arrow">
+          <Button onClick={onDraft} variant="secondary">
             Open Draft
           </Button>
         </div>
@@ -104,7 +104,7 @@ export function StrategyPanel({
           state.replay ? <Button onClick={onReplay}>Open recorded map</Button> :
             <Button onClick={onActivate} disabled={disabled || activationBlocked}>Record only</Button>
         ) : active ? (
-          <Button onClick={onReplay} icon="arrow">
+          <Button onClick={onReplay}>
             {manual ? "Open Map Log" : "Open Replay"}
           </Button>
         ) : (
@@ -112,7 +112,7 @@ export function StrategyPanel({
             onClick={state.draft.locked ? onActivate : onDraft}
             disabled={disabled || activationBlocked || Boolean(editing && invalid)}
             title={activationBlocked ? "Coach authority required" : undefined}
-            icon={state.draft.locked ? "check" : "arrow"}
+            icon={state.draft.locked ? "check" : undefined}
           >
             {state.draft.locked ? "Activate plan" : "Complete the draft"}
           </Button>

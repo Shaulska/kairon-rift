@@ -33,6 +33,7 @@ export function ManualMapLogPanel({
   onRecordResult,
   onIssueBrief,
   onOpenBrief,
+  onOpenDraft,
   onOpenPlan,
 }: {
   state: WorkspaceSnapshot;
@@ -50,6 +51,7 @@ export function ManualMapLogPanel({
   onRecordResult: (winnerTeamId: string) => Promise<void>;
   onIssueBrief: () => Promise<void>;
   onOpenBrief?: () => void;
+  onOpenDraft: () => void;
   onOpenPlan: () => void;
 }) {
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -110,14 +112,27 @@ export function ManualMapLogPanel({
     resetForm();
   }
 
+  if (!state.draft.locked) {
+    return <section className="panel evidence-stack">
+      <h2>Finish draft to prepare this map.</h2>
+      <Button onClick={onOpenDraft}>Open Draft</Button>
+    </section>;
+  }
+
+  const pendingPlan = state.stage === "PLAN" && !planActive;
+  const recordOnly = state.readiness?.status === "POOL_CONFLICT" || state.readiness?.stale;
   return (
     <div className="kr-plan-col" data-testid="manual-map-log-panel">
+      {pendingPlan && <section className="panel evidence-stack">
+        <h2>{recordOnly ? "Pool check required · Record the result only." : "Activate the plan to start the log."}</h2>
+        <Button onClick={onOpenPlan}>Open Plan</Button>
+      </section>}
       <div className="kr-inline-banner kr-inline-banner--accent" role="status">
         <div>
           <strong>Manual series · No automated replay telemetry</strong>{" "}
-          <span className="kr-mono-meta kr-log-hint">Add notes, then record the winner.</span>
+          <span className="kr-mono-meta kr-log-hint">Notes and the map result are recorded separately.</span>
         </div>
-        <Badge tone="accent">Map {state.series.game_no} live log</Badge>
+        <Badge tone="accent">Map {state.series.game_no} · {state.stage === "REPLAY" ? "Live log" : "Manual notes"}</Badge>
       </div>
 
       <div className="kr-manual-log-grid">
@@ -209,7 +224,7 @@ export function ManualMapLogPanel({
 
           <div className="kr-peek-list" style={{ marginTop: "12px" }}>
             {notes.length === 0 ? (
-              <p className="body-muted">No notes logged for Map {state.series.game_no} yet.</p>
+              <p className="body-muted">{canNote && state.stage === "REPLAY" ? "Add the first timestamped note." : "No notes yet."}</p>
             ) : (
               notes.map((note) => (
                 <article key={note.note_id} className="kr-note-item">

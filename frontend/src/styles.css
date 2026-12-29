@@ -69,7 +69,7 @@ button { scroll-margin-block: 84px; }
 .nav-item, .menu-toggle, .theme-toggle, .icon-button, .context-button, .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
   padding: 8px 12px; border: 1px solid var(--ro-control); border-radius: var(--ro-radius-control);
-  background: var(--ro-surface); color: var(--ro-text); text-decoration: none; font-weight: 600;
+  background: var(--ro-surface); color: var(--ro-text); text-decoration: none; font-weight: 500;
 }
 .nav-item { min-height: 44px; justify-content: start; border-color: transparent; text-align: left; }
 .nav-item:hover, .nav-item.is-active { color: var(--ro-selection-text); background: var(--ro-selected); }
@@ -79,7 +79,7 @@ button { scroll-margin-block: 84px; }
 .series-sidebar-icon { display: flex; gap: 8px; margin-top: 8px; align-items: center; font-weight: 600; }
 .series-sidebar-icon small { display: block; font-weight: 400; color: var(--ro-text-muted); }
 .sidebar-bottom { margin-top: auto; padding: 12px; color: var(--ro-text-secondary); }
-.local-status, .workspace-footer > span { display: inline-flex; gap: 8px; align-items: center; font-size: 12px; }
+.local-status, .workspace-footer > details { display: inline-flex; gap: 8px; align-items: center; font-size: 12px; }
 .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .menu-toggle { display: none; }
 .main-shell { min-width: 0; }
@@ -91,7 +91,7 @@ button { scroll-margin-block: 84px; }
 /* Role glyphs keep primary ink even when an adjacent caption is muted. */
 .app-shell .kr-role-mark { color: var(--ink-primary); }
 .app-shell :is([aria-pressed="true"], [aria-selected="true"], .is-active) .kr-role-mark { color: inherit; }
-.badge { display: inline-flex; padding: 4px 8px; font-weight: 600; border-radius: var(--ro-radius-badge); font-size: var(--ro-type-caption-size); color: var(--ro-text-secondary); background: var(--ro-background); }
+.badge { display: inline-flex; padding: 4px 8px; font-weight: 500; border-radius: var(--ro-radius-badge); font-size: var(--ro-type-caption-size); color: var(--ro-text-secondary); background: var(--ro-background); }
 .badge-warning { color: var(--ro-color-warning); background: var(--ro-color-warning-bg); }
 /* Keep warning text readable over both the canvas grid and the glass toolbar. */
 [data-theme="light"] .badge-warning {
@@ -110,9 +110,10 @@ button { scroll-margin-block: 84px; }
   .kr-opening .button, .kr-series-roster .button, .kr-backup-actions .button) {
   min-height: var(--kr-control-height);
 }
-.button-primary { color: var(--ro-on-interactive); background: var(--ro-interactive); border-color: var(--ro-interactive); }
+.button-primary { font-weight: 600; color: var(--ro-on-interactive); background: var(--ro-interactive); border-color: var(--ro-interactive); }
 .button-primary:not(:disabled):hover { background: var(--ro-interactive-hover); }
 .button-secondary, .context-button { color: var(--ro-interactive); }
+.app-shell .button:is(.button-secondary, .button-ghost) { font-weight: 500; }
 .button-ghost { color: var(--ro-interactive); border-color: transparent; background: transparent; }
 .main-content { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px 12px; }
 .main-content > * { flex-shrink: 0; }
@@ -194,14 +195,13 @@ button { scroll-margin-block: 84px; }
 .welcome-copy h2 { font-size: clamp(28px,4vw,48px); }
 .welcome-copy .button { margin-top: 12px; }
 .prepare-maps > div, .fact-card, .decision-ledger > div, .review-metrics > div { display: grid; padding: 12px; gap: 4px; border: 1px solid var(--ro-border); border-radius: var(--ro-radius-control); }
-.prepare-maps > div { border-left: 4px solid var(--ro-interactive); }
 .prepare-maps span, .prepare-maps small, .microcopy, .empty-panel p, .body-muted, .review-metrics small, .decision-ledger span { color: var(--ro-text-secondary); }
 .prepare-maps strong { font: 600 18px/1.3 var(--ro-font-analysis); }
 .prepare-observer div { flex: 1; }
 .prepare-observer p, .prepare-maps small { margin-top: 4px; }
 .prepare-observer h2 { font-size: 20px; }
 .empty-action { margin-top: 16px; }
-.timing-details { margin-top: 16px; padding: 16px; border-left: 4px solid var(--ro-interactive); background: var(--ro-selected); }
+.timing-details { margin-top: 16px; padding: 16px; background: var(--ro-selected); }
 .strategy-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

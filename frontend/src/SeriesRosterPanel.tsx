@@ -99,11 +99,11 @@ export function SeriesRosterPanel({ state, disabled, canConfirm, save }: {
   const changed = !confirmed || !selection.every(id => confirmed.includes(id));
   const priorPicks = new Set(series.completed_maps.filter(m => m.game_no < game)
     .flatMap(m => Object.values(m.picks).flat())).size;
-  const status = !roster ? "Practice only · confirm before drafting" : !current ? "No five confirmed" :
+  const status = !roster ? "Practice only · confirm first" : !current ? "No five confirmed" :
     roster.status === "POOL_FITS" ? "Five have available picks" : "Pool conflict";
   return <details className="kr-series-roster panel" open={Boolean(roster && !current && editable)}>
     <summary>
-      <span>Team lineup · Map {game}</span>{" "}
+      <span>Team lineup<span className="kr-lineup-map"> · Map {game}</span></span>{" "}
       <Badge tone={!roster ? "neutral" : roster.status === "POOL_FITS" ? "positive" : "warning"}>{status}</Badge>
     </summary>
     {!roster ? <Register state={state} disabled={disabled} save={save} /> : <>
