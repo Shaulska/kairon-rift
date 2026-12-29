@@ -35,6 +35,7 @@ REFERENCE_READS = {
 }
 FREE_TIER_PUBLIC = REFERENCE_READS | {
     ("GET", "/v1/catalog/champions"), ("GET", "/v1/catalog/patch-evidence"),
+    ("GET", "/v1/catalog/images/spells/{version}/{filename}"),
     ("GET", "/v1/catalog/images/{version}/{locale}/{filename}"),
     ("GET", "/v1/clash/riot-sync/status"), ("GET", "/v1/patch-regimes"),
     ("GET", "/v1/kb/status"), ("GET", "/v1/kb/champions"), ("GET", "/v1/kb/matchups"),
@@ -76,7 +77,7 @@ def _inventory(app):
         assert isinstance(route.original_route, APIRoute), route.path
         assert route.methods and route.path
         routes.extend((method, route.path) for method in route.methods)
-    assert len(routes) == 119
+    assert len(routes) == 120
     assert len(routes) == len(set(routes)), "Duplicate method and path can hide a handler"
     assert ALWAYS_PUBLIC | FREE_TIER_PUBLIC | COPILOT_STAFF | RESEARCH_STAFF <= set(routes)
     assert (COPILOT_STAFF | RESEARCH_STAFF).isdisjoint(ALWAYS_PUBLIC | FREE_TIER_PUBLIC)

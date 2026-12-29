@@ -2013,6 +2013,18 @@
           "title": "Description",
           "type": "string"
         },
+        "image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Url"
+        },
         "name": {
           "title": "Name",
           "type": "string"
@@ -2070,6 +2082,18 @@
         "id": {
           "title": "Id",
           "type": "string"
+        },
+        "image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Url"
         },
         "maxrank": {
           "minimum": 1,

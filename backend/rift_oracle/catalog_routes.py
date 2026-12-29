@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Response
 
 from .adapters.riot_catalog import (
-    CatalogError, Scope, read_catalog, read_catalog_patch_diff, read_champion_kit, read_portrait,
+    CatalogError, Scope, read_ability_icon, read_catalog, read_catalog_patch_diff, read_champion_kit, read_portrait,
 )
 from .http_models import CatalogPatchDiffResponse, CatalogView, ChampionKitResponse, TacticalRulesetResponse
 from .patch_crosswalk import PatchLookup, PatchQuery, lookup_patch
@@ -47,6 +47,15 @@ def catalog_routes(cache: Path) -> APIRouter:
     @routes.get("/tactical-ruleset", response_model=TacticalRulesetResponse)
     def ruleset(patch: Annotated[str | None, Query(pattern=r"^[1-9][0-9]{0,2}\.[0-9]{1,2}$")] = None):
         return tactical_ruleset(patch)
+
+    @routes.get("/images/spells/{version}/{filename}", response_class=Response)
+    def ability_image(version: str, filename: str):
+        data = read_ability_icon(cache, version, filename)
+        if data is None:
+            return Response(status_code=404)
+        return Response(data, media_type="image/png", headers={
+            "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
+        })
 
     @routes.get("/images/{version}/{locale}/{filename}", response_class=Response)
     def image(version: str, locale: str, filename: str):

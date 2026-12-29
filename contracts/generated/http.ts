@@ -3073,6 +3073,7 @@ export type Key1 = string;
 export type Name10 = string;
 export type Partype = string;
 export type Description3 = string;
+export type ImageUrl1 = string | null;
 export type Name11 = string;
 export type RangeBand1 = 'MELEE' | 'MID_RANGE' | 'LONG_RANGE';
 export type Resource = string;
@@ -3086,6 +3087,7 @@ export type CooldownBurn = string;
 export type CostBurn = string;
 export type Description4 = string;
 export type Id1 = string;
+export type ImageUrl2 = string | null;
 export type Maxrank = number;
 export type Name12 = string;
 export type RangeBurn = string;
@@ -6626,6 +6628,7 @@ export interface ChampionKitView {
 }
 export interface ChampionPassiveView {
   description: Description3;
+  image_url?: ImageUrl1;
   name: Name11;
 }
 export interface ChampionMechanicalProfile {
@@ -6642,6 +6645,7 @@ export interface ChampionSpellView {
   cost_burn: CostBurn;
   description: Description4;
   id: Id1;
+  image_url?: ImageUrl2;
   maxrank: Maxrank;
   name: Name12;
   range_burn: RangeBurn;

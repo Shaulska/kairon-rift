@@ -9,6 +9,7 @@ import { Icon } from "./Icons";
 import { KaironIcon } from "./components/icons";
 import type { CopilotProps } from "./KaironCopilotOrb";
 import { readStorage, writeStorage } from "./storage";
+import { normalizeLolTranscript } from "./lolPhoneticNormalizer";
 import { viewTitle } from "./WorkspaceShellContext";
 
 type Provider = CopilotProvider["provider"];
@@ -37,7 +38,13 @@ type Turn = { id: number; question: string; answer: CopilotChatResponse };
 const labels: Record<Provider, string> = {
   gemini: "Google Gemini", anthropic: "Anthropic (Claude)", openai: "OpenAI (GPT)",
 };
-const demoNotice = "Free Demo AI is for public and practice evaluation only. Do not share confidential team scrims or private rosters. Switch to your own paid BYOK key or Deterministic Offline for private preparation.";
+const consoleLinks: Record<Provider, string> = {
+  gemini: "https://aistudio.google.com/api-keys",
+  anthropic: "https://platform.claude.com/keys/api-keys",
+  openai: "https://platform.openai.com/api-keys",
+};
+const demoNotice = "Server Demo AI is for public or fictional examples. Keep private rosters and scrims out of chat and voice.";
+const noSpeech = "No speech detected. Try speaking closer to the microphone.";
 
 function loadSettings(owner: string): Settings {
   const defaults: Settings = { owner, mode: "auto", provider: "gemini", model: "", custom: false, key: "" };
@@ -88,6 +95,38 @@ function audioData(blob: Blob) {
   });
 }
 
+// Use the loudest sampled frame so that a pause does not erase a short instruction.
+function monitorSilence(stream: MediaStream) {
+  let context: AudioContext | undefined;
+  let timer: number | undefined;
+  let sampled = false;
+  let audible = false;
+  function close() {
+    window.clearInterval(timer);
+    void context?.close().catch(() => {});
+    context = undefined;
+  }
+  try {
+    context = new AudioContext();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 2048;
+    context.createMediaStreamSource(stream).connect(analyser);
+    const frame = new Float32Array(analyser.fftSize);
+    timer = window.setInterval(() => {
+      if (context?.state !== "running") return;
+      try { analyser.getFloatTimeDomainData(frame); }
+      catch { sampled = false; close(); return; }
+      sampled = true;
+      const power = frame.reduce((sum, sample) => sum + sample * sample, 0) / frame.length;
+      if (Math.sqrt(power) >= 0.003) {
+        audible = true;
+        close();
+      }
+    }, 40);
+  } catch { close(); } // Duration still applies without Web Audio.
+  return { close, silent: () => sampled && !audible };
+}
+
 function useVoice(open: boolean, accept: (text: string) => void, fail: (error: string) => void,
                   upload?: (data: string, mime: MimeType) => Promise<string>) {
   const [elapsed, setElapsed] = useState<number | null>(null);
@@ -106,12 +145,14 @@ function useVoice(open: boolean, accept: (text: string) => void, fail: (error: s
   async function toggle() {
     if (capture.current) return capture.current.stop();
     let stream: MediaStream | undefined;
+    let meter: ReturnType<typeof monitorSilence> | undefined;
     let timer: number;
     let timeout: number;
     let cancelled = false;
     let stop = () => {};
     let abort = () => {};
     function release() {
+      meter?.close();
       window.clearInterval(timer);
       window.clearTimeout(timeout);
       stream?.getTracks().forEach(track => track.stop());
@@ -155,7 +196,7 @@ function useVoice(open: boolean, accept: (text: string) => void, fail: (error: s
           if (error === "not-allowed" || error === "service-not-allowed") {
             finish("Microphone or browser dictation permission blocked. Allow mic access in browser settings or type.");
           } else if (error === "no-speech") {
-            finish("No speech detected. Check microphone input and try again.");
+            finish(noSpeech);
           } else {
             finish("Browser dictation unavailable. Use Gemini/OpenAI voice or type.");
           }
@@ -170,10 +211,14 @@ function useVoice(open: boolean, accept: (text: string) => void, fail: (error: s
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (cancelled) return release();
       const recorder = new MediaRecorder(stream, { mimeType: format, audioBitsPerSecond: 64000 });
+      meter = monitorSilence(stream);
       const chunks: Blob[] = [];
+      const started = performance.now();
+      let stopped: number | undefined;
       let bytes = 0;
       stop = abort = () => {
         if (recorder.state !== "recording") return;
+        stopped = performance.now();
         try { recorder.requestData(); } catch { /* stop still emits the final chunk. */ }
         recorder.stop();
       };
@@ -186,6 +231,7 @@ function useVoice(open: boolean, accept: (text: string) => void, fail: (error: s
       recorder.onstop = async () => {
         release();
         if (cancelled) return;
+        if ((stopped ?? performance.now()) - started < 400 || meter?.silent()) return finish(noSpeech);
         if (bytes < 128) return finish(noAudio);
         if (bytes > recordingLimit) return finish("Record a shorter, audible instruction.");
         setElapsed(null);
@@ -236,6 +282,8 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const stream = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const task = useRef<AbortController | null>(null);
+  const pendingQuestion = useRef("");
+  const forgeIds = useRef<string[]>([]);
   const api = copilotApi(auth);
   const { provider, model, key } = options;
   useEffect(() => {
@@ -264,7 +312,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const workspace_id = state?.workspace_id;
   const context_id = state?.context_ref.immutable_context_id;
   const label = byok ? "BYOK · " + (safeModel ? modelId : labels[provider]) : mode === "demo"
-    ? `Demo Pro · ${status?.demo_model} · ${status?.demo_remaining_today}/${status?.demo_daily_limit}`
+    ? `Server Demo AI · ${status?.demo_model} · ${status?.demo_remaining_today}/${status?.demo_daily_limit}`
     : "Deterministic · Offline";
 
   function update(change: Partial<Settings>) {
@@ -282,6 +330,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   }
 
   async function refreshSeries() {
+    pendingQuestion.current = "";
     setBusy("Refreshing series…");
     try {
       await host.refreshWorkspace();
@@ -324,7 +373,8 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   }
 
   const voice = useVoice(open, text => {
-    const value = [draft, text.trim()].filter(Boolean).join(" ");
+    const ids = view === "forge" ? forgeIds.current : state?.draft.actions.map(action => action.champion_id);
+    const value = [draft, normalizeLolTranscript(text.trim(), ids)].filter(Boolean).join(" ");
     setDraft(value);
     if (value.length > 2000) setNote("Shorten the instruction to 2,000 characters.");
     requestAnimationFrame(() => editor.current?.focus());
@@ -368,12 +418,14 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   }, [thread, busy, settings]);
 
   useEffect(() => {
+    if (!open || view !== "forge") forgeIds.current = [];
     if (!open || !forgeAsk) return;
     if (settings) { showSettings(false); return; }
     if (blocked) return;
+    forgeIds.current = [...(forgeAsk.ally_slots ?? []), ...(forgeAsk.enemy_slots ?? [])].map(slot => slot.champion_id);
     consumeForgeAsk();
     void run("Explain this hypothetical Forge lineup’s synergies, counterplay and conditional cooldown windows. Check opposing lane samples.", "auto", forgeAsk);
-  }, [open, forgeAsk, settings, blocked]);
+  }, [open, view, forgeAsk, settings, blocked]);
 
   async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto",
                      forge_context?: CopilotChatRequest["forge_context"]) {
@@ -388,13 +440,14 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     setStaleContext(false);
     if (mode === "demo" && !ready) {
       setLimited(true);
-      setNote("Daily demo quota reached. Resets at midnight UTC.");
+      setNote("Server Demo AI quota reached. Resets at midnight UTC.");
       return;
     }
     const controller = new AbortController();
     task.current = controller;
     setNote("");
     setLimited(false);
+    pendingQuestion.current = question ? (draft.trim() === question ? draft : question) : "";
     setBusy(question ? "Checking evidence…" : "Testing connection…");
     try {
       if (!question) {
@@ -440,6 +493,15 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     }
   }
 
+  function cancelChat() {
+    task.current?.abort();
+    task.current = null;
+    setBusy("");
+    setDraft(pendingQuestion.current);
+    setNote("Cancelled. A request already sent may count toward your limit.");
+    requestAnimationFrame(() => editor.current?.focus({ preventScroll: true }));
+  }
+
   const starters = (
     <div className="kc-workflows">
       {workflows.map(([text, intent, icon]) => (
@@ -453,7 +515,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const time = voice.elapsed ?? 0;
   const voiceHint = useProviderVoice && voiceProvider
     ? byok && !directVoice
-      ? "Voice via Demo STT (" + labels[voiceProvider.provider] + ") · Chat via " + labels[provider]
+      ? "Voice via Server Demo AI (" + labels[voiceProvider.provider] + ") · Chat via " + labels[provider]
       : "Voice via " + labels[voiceProvider.provider]
     : canDictate ? "Browser dictation may send audio to your browser provider." : "Dictation unavailable. Type instead.";
   return (
@@ -467,7 +529,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
         <button type="button" title="Copilot settings" aria-label="Copilot settings" aria-pressed={settings}
           disabled={blocked} onClick={() => { showSettings(!settings); setNote(""); setLimited(false); }}><SettingsIcon /></button>
         <button type="button" title="Clear thread" aria-label="Clear thread" disabled={blocked || (!thread.length && !draft)}
-          onClick={() => { setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
+          onClick={() => { forgeIds.current = []; setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
           <Icon name="refresh" size={17} />
         </button>
         <button type="button" title="Close (Esc)" aria-label="Close Copilot" onClick={close}><Icon name="close" size={19} /></button>
@@ -478,7 +540,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
           <label>Mode
             <select value={mode} disabled={pending} onChange={e => update({ mode: e.target.value as Settings["mode"] })}>
               {status?.demo_enabled && <option value="demo">Server Demo AI</option>}
-              <option value="byok">My API Key (BYOK)</option>
+              <option value="byok">My API key (BYOK)</option>
               <option value="deterministic">Deterministic Offline</option>
             </select>
           </label>
@@ -508,10 +570,18 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                   onChange={e => update({ model: e.target.value })} />
               </label>}
               <label>API key
-                <input type="password" autoComplete="off" spellCheck={false} value={key} disabled={pending}
+                <input aria-describedby="kc-key-notice" type="password" autoComplete="off" spellCheck={false} value={key} disabled={pending}
                   maxLength={1024} onChange={e => update({ key: e.target.value.trim() })} />
               </label>
-              <small>Kept in this browser tab only. Never saved to the database.</small>
+              <small id="kc-key-notice">Your key is stored in this browser tab. For each request, our server forwards it
+                over HTTPS to your selected provider and never saves it. Clear the key on shared devices.</small>
+              <a href={consoleLinks[provider]} target="_blank" rel="noopener noreferrer">
+                Create API key · {labels[provider]}
+              </a>
+              {provider === "gemini" && <small>Sign in to Google AI Studio, select a project, and create a key.
+                A limited free tier is available for eligible use. Eligible Google AI Pro members can also claim
+                USD 10/month in developer credits through the Google Developer Program. Check model limits and billing.
+                Consumer chat logins are not API keys.</small>}
               {!secure && <small>Keys require HTTPS. Use offline mode here.</small>}
               <div className="kc-actions">
                 <button type="button" disabled={!ready || pending} onClick={() => void run()}>Test connection</button>
@@ -520,10 +590,11 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
             </>
           ) : mode === "demo" ? (
             <>
-              <p>{demoNotice}</p>
-              <small>{status?.demo_model} · Demo chat and transcription share the daily team allowance. Resets at midnight UTC.</small>
+              <p>No key needed. Use public or fictional examples. Chat and transcription share your team’s daily limit.
+                Resets at midnight UTC.</p>
             </>
           ) : <p>Uses the saved series, cached references and tactical rules. Chat stays on this server.</p>}
+          <small>Clear thread before switching providers. Up to 5 recent turns may follow the active context.</small>
           <small><a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy · Chat, keys and voice dictation</a></small>
           {busy && <p role="status">{busy}</p>}
           {note && <p role="status">{note}</p>}
@@ -555,14 +626,16 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                 <article>
                   <div className="kc-byline">
                     <strong>Kairon</strong>
-                    <span>{answer.mode_used === "deterministic" ? "Deterministic" : answer.mode_used === "demo" ? "Demo Pro" : "BYOK"}</span>
+                    <span>{answer.mode_used === "deterministic" ? "Deterministic" : answer.mode_used === "demo" ? "Server Demo AI" : "BYOK"}</span>
                     <button type="button" aria-label={copied === index ? "Copied" : "Copy answer"}
                       onClick={async () => {
                         try { await navigator.clipboard.writeText(answer.reply); setCopied(index); }
                         catch { setNote("Clipboard blocked. Select the answer to copy it."); }
                       }}><Icon name={copied === index ? "check" : "copy"} size={16} /></button>
                   </div>
-                  {answer.fallback_reason && <small>{answer.fallback_reason} Showing offline guidance.</small>}
+                  {answer.fallback_code === "UNAVAILABLE_SCOPE"
+                    ? <strong className="kc-scope">Outside available scope</strong>
+                    : answer.fallback_reason && <small>{answer.fallback_reason} Showing offline guidance.</small>}
                   {answer.resolved_context && (!!answer.resolved_context.champion_ids?.length ||
                     answer.resolved_context.role || answer.resolved_context.opponent_team) &&
                     <small>{["Context", ...answer.resolved_context.champion_ids?.map(cid =>
@@ -572,10 +645,10 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                   <p>{answer.reply}</p>
                   {answer.context_id && answer.context_id !== context_id && <small>Earlier series revision</small>}
                   <CopilotActionCards host={host} state={state} answer={answer} close={close} />
-                  <details>
+                  {answer.fallback_code !== "UNAVAILABLE_SCOPE" && <details>
                     <summary>{answer.grounding_status === "VERIFIED" ? "Evidence checks passed" : "Offline fallback"} · Sources</summary>
                     {answer.citations.map(c => <small key={c}>{c}</small>)}
-                  </details>
+                  </details>}
                 </article>
               </div>
             ))}
@@ -606,7 +679,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
             </div>}
             {mode === "demo" && <small>{demoNotice}</small>}
             {byok && ready && <small>Sending shares this thread and series context with {labels[provider]}. Use approved data only.
-              {useProviderVoice && !directVoice && " Demo voice is for public practice only and spends one demo request."}</small>}
+              {useProviderVoice && !directVoice && " Voice uses one Server Demo AI request. Use public examples only."}</small>}
             <textarea aria-label="Copilot question" ref={editor} value={draft} rows={2} maxLength={2000}
               aria-describedby={needsSetup ? "kc-setup-reason" : undefined}
               placeholder="Ask about a pick, timing or trade…" readOnly={blocked} onChange={e => setDraft(e.target.value)}
@@ -627,9 +700,11 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
               <small className={recording ? "kc-clock" : ""}>{recording
                 ? Math.floor(time / 60) + ":" + String(time % 60).padStart(2, "0") + " / 1:00"
                 : voice.pending ? "Processing voice…" : voiceHint}</small>
-              <button type="submit" aria-label="Send question" className="kc-primary"
-                title={needsSetup ? "Add an API key in Settings or switch mode" : undefined}
-                disabled={blocked || !draft.trim() || draft.length > 2000}><Icon name="arrow" size={19} /></button>
+              {busy && pendingQuestion.current
+                ? <button key="cancel" type="button" onClick={cancelChat}>Cancel</button>
+                : <button type="submit" aria-label="Send question" className="kc-primary"
+                    title={needsSetup ? "Add an API key in Settings or switch mode" : undefined}
+                    disabled={blocked || !draft.trim() || draft.length > 2000}><Icon name="arrow" size={19} /></button>}
             </div>
           </form>
         </>

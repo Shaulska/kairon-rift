@@ -70,6 +70,18 @@
 }
 .kit-diff .button { margin-left: 8px; }
 .kit-profile { align-content: center; }
+.kit-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ro-space-4);
+  width: 58px;
+  height: 32px;
+  flex: none;
+  vertical-align: middle;
+}
+.kit-icon { border-radius: var(--radius-control); }
+.kit-symbol:has(.kit-icon) .kit-slot { width: 22px; height: 26px; border-radius: 7px; }
 .kit-slot {
   display: inline-grid;
   place-items: center;
@@ -103,7 +115,7 @@
   border-top: 1px solid var(--border-subtle);
   padding: 8px 0;
 }
-.champion-kit th { width: 42px; }
+.champion-kit th { width: 68px; }
 .champion-kit .kit-vector { flex-basis: 100%; }
 .kit-switch { display: none; }
 @container (max-width: 1000px) {

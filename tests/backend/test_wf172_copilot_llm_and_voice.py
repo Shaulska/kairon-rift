@@ -355,7 +355,7 @@ def test_transcribe_wire_limits_and_hint(local, name):
     url, headers, data, timeout = provider.calls[0]
     assert timeout == 20 and KEY.encode() not in data and b"Voidgrubs" in data and b"river priority" in data
     if name == "gemini":
-        assert json.loads(data)["generationConfig"] == {"maxOutputTokens": 1024}
+        assert json.loads(data)["generationConfig"] == {"maxOutputTokens": 1024, "temperature": 0}
         assert json.loads(data)["contents"][0]["parts"][1]["inlineData"]["data"] == audio
     else:
         assert b"gpt-4o-mini-transcribe" in data and "multipart" in headers["Content-Type"]

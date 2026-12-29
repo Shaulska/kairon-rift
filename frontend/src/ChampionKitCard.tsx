@@ -85,6 +85,17 @@ function PatchChanges({ diff, changes, retryDiff }: Inspection) {
   </div>;
 }
 
+function AbilitySlot({ slot, imageUrl }: { slot: string; imageUrl?: string | null }) {
+  const [failed, setFailed] = useState<string>();
+  const local = imageUrl && imageUrl !== failed &&
+    /^\/v1\/catalog\/images\/spells\/\d+\.\d+\.\d+\/[A-Za-z0-9][A-Za-z0-9_-]{0,95}\.png$/.test(imageUrl);
+  return <span className="kit-symbol">
+    <span className="kit-slot">{slot}</span>
+    {local && <img className="kit-icon" src={imageUrl} alt="" width={32} height={32}
+      loading="lazy" onError={() => setFailed(imageUrl)} />}
+  </span>;
+}
+
 function Spell({ spell, changed }: { spell: ChampionSpellView; changed: boolean }) {
   return <div className="kit-spell">
     <strong>{spell.name}</strong>
@@ -137,16 +148,16 @@ function KitColumn({ inspection, champion, imagePath, current }: {
           <strong>{{ MELEE: "Melee", MID_RANGE: "Mid range", LONG_RANGE: "Long range" }[kit.profile.range_band]}</strong>
           {" · "}Attack range {stats.attackrange} · MS {stats.movespeed} · HP {stats.hp} · Armor {stats.armor} · MR {stats.spellblock}
         </div>
-        <div className="kit-ability"><span className="kit-slot">P</span><strong>{kit.passive.name}</strong></div>
+        <div className="kit-ability"><AbilitySlot slot="P" imageUrl={kit.passive.image_url} /><strong>{kit.passive.name}</strong></div>
         {champion ? kit.spells.map(spell => (
           <div className="kit-ability" key={spell.slot} data-spell={spell.slot}>
-            <span className="kit-slot">{spell.slot}</span>
+            <AbilitySlot slot={spell.slot} imageUrl={spell.image_url} />
             {spellInfo(spell)}
           </div>
         )) : <table aria-label={name + " abilities"}>
           <tbody>{kit.spells.map(spell => (
             <tr key={spell.slot} data-spell={spell.slot}>
-              <th scope="row"><span className="kit-slot">{spell.slot}</span></th>
+              <th scope="row"><AbilitySlot slot={spell.slot} imageUrl={spell.image_url} /></th>
               <td>{spellInfo(spell)}</td>
             </tr>
           ))}</tbody>

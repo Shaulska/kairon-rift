@@ -595,6 +595,7 @@ class CatalogView(Contract):
 
 
 class ChampionSpellView(Contract):
+    image_url: str | None = None
     slot: Literal["Q", "W", "E", "R"]
     id: str
     name: str
@@ -606,6 +607,7 @@ class ChampionSpellView(Contract):
 
 
 class ChampionPassiveView(Contract):
+    image_url: str | None = None
     name: str
     description: str
 

@@ -18,6 +18,7 @@ from ..http_models import (
     ChampionPatchDiffItem, MechanicalChangeItem,
 )
 from .riot_static import (
+    ABILITY_FILENAME, AbilityRefs, ability_digest,
     BUILD, FILENAME, FULL_JSON_LIMIT, JSON_LIMIT, LOCALE, PATCH, PNG_LIMIT, CatalogError, SummaryRow,
     champion_kits_from_full, champion_rows, newest_build, official_get, portrait_digest,
 )
@@ -39,6 +40,17 @@ CREATE TABLE IF NOT EXISTS champion_kits (
     version TEXT NOT NULL, locale TEXT NOT NULL, champion_id TEXT NOT NULL, payload TEXT NOT NULL,
     PRIMARY KEY (version, locale, champion_id)
 );
+CREATE TABLE IF NOT EXISTS ability_icons (
+    version TEXT NOT NULL, kind TEXT NOT NULL, filename TEXT NOT NULL,
+    digest TEXT NOT NULL, png BLOB NOT NULL,
+    PRIMARY KEY (version, kind, filename)
+);
+CREATE TABLE IF NOT EXISTS ability_refs (
+    version TEXT NOT NULL, locale TEXT NOT NULL, champion_id TEXT NOT NULL,
+    slot TEXT NOT NULL, kind TEXT NOT NULL, filename TEXT NOT NULL,
+    PRIMARY KEY (version, locale, champion_id, slot)
+);
+CREATE INDEX IF NOT EXISTS ability_lookup ON ability_refs(version, filename, kind);
 CREATE TABLE IF NOT EXISTS selections (
     selector TEXT, locale TEXT, version TEXT, checked_at TEXT NOT NULL, failed INTEGER NOT NULL,
     PRIMARY KEY (selector, locale)
@@ -62,7 +74,8 @@ def _select(db, selector, locale, version, checked_at, failed):
     """, (selector, locale, version, checked_at, failed))
 
 
-def _fetch_kits(fetch, build: str, locale: str, rows: list[SummaryRow], required: bool) -> dict[str, str]:
+def _fetch_kits(fetch, build: str, locale: str, rows: list[SummaryRow], required: bool,
+                icons: AbilityRefs | None) -> dict[str, str]:
     try:
         data = fetch(f"/cdn/{build}/data/{locale}/championFull.json", FULL_JSON_LIMIT)
     except (CatalogError, KeyError) as exc:
@@ -71,14 +84,32 @@ def _fetch_kits(fetch, build: str, locale: str, rows: list[SummaryRow], required
         if required:
             raise CatalogError("OFFICIAL_FILE_UNAVAILABLE") from exc
         return {}
-    kits = champion_kits_from_full(data, build)
+    kits = champion_kits_from_full(data, build, icons=icons)
     if {cid: (kit["key"], kit["name"]) for cid, kit in kits.items()} != {r.id: (r.key, r.name) for r in rows}:
         raise CatalogError("KIT_ROSTER_MISMATCH")
     return {cid: json.dumps(kit, sort_keys=True, separators=(",", ":")) for cid, kit in kits.items()}
 
 
+def _publish_icons(db, build, locale, refs, images):
+    pinned = {(cid, slot): (kind, name) for cid, slot, kind, name in db.execute(
+        "SELECT champion_id, slot, kind, filename FROM ability_refs WHERE version=? AND locale=?", (build, locale))}
+    if pinned and pinned != refs:
+        raise CatalogError("PUBLISHED_EDITION_CHANGED")
+    # The public URL has no kind or locale. One build and basename must always resolve to one digest.
+    digests = {}
+    for name, digest in db.execute("SELECT filename, digest FROM ability_icons WHERE version=?", (build,)):
+        if digests.setdefault(name, digest) != digest:
+            raise CatalogError("ABILITY_FILENAME_COLLISION")
+    for _, _, name, digest, _ in images:
+        if digests.setdefault(name, digest) != digest:
+            raise CatalogError("ABILITY_FILENAME_COLLISION")
+    db.executemany("INSERT OR IGNORE INTO ability_icons VALUES (?, ?, ?, ?, ?)", images)
+    db.executemany("INSERT OR IGNORE INTO ability_refs VALUES (?, ?, ?, ?, ?, ?)",
+                   ((build, locale, cid, slot, kind, name) for (cid, slot), (kind, name) in refs.items()))
+
+
 def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch: str | None = None,
-                    include_kits: bool = True, require_kits: bool = False,
+                    include_kits: bool = True, require_kits: bool = False, include_icons: bool | None = None,
                     fetch: Callable[[str, int], bytes] = official_get, now: datetime | None = None) -> CatalogView:
     """Explicit refresh only. Fetch the complete public edition and publish in one transaction."""
     validate_selection(locale, patch)
@@ -88,7 +119,7 @@ def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch
     selector = patch or "current"
     cache.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(cache, timeout=3)) as db:
-        db.executescript(SCHEMA)
+        db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
         # Hold a reserved writer lock across selection so an older concurrent run cannot finish last.
         db.execute("BEGIN IMMEDIATE")
         db.execute("SAVEPOINT publication")
@@ -96,7 +127,12 @@ def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch
         try:
             build = newest_build(fetch("/api/versions.json", JSON_LIMIT), patch)
             rows = champion_rows(fetch(f"/cdn/{build}/data/{locale}/champion.json", JSON_LIMIT), build)
-            kits = _fetch_kits(fetch, build, locale, rows, require_kits) if include_kits else {}
+            refs: AbilityRefs = {}
+            kits = _fetch_kits(fetch, build, locale, rows, require_kits,
+                               None if include_icons is False else refs) if include_kits else {}
+            # Auto mode also accepts legacy documents with no image metadata at all.
+            if include_icons and kits and not refs:
+                raise CatalogError("INCOMPLETE_ABILITY_MANIFEST")
             deadline = monotonic() + 180
 
             def download(row: SummaryRow):
@@ -105,9 +141,17 @@ def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch
                 data = fetch(f"/cdn/{build}/img/champion/{row.filename}", PNG_LIMIT)
                 return (build, locale, row.filename, portrait_digest(data), data)
 
-            pool = ThreadPoolExecutor(max_workers=4)
+            def download_icon(asset):
+                kind, filename = asset
+                if monotonic() >= deadline:
+                    raise CatalogError("REFRESH_TIMEOUT")
+                data = fetch(f"/cdn/{build}/img/{kind}/{filename}", PNG_LIMIT)
+                return (build, kind, filename, ability_digest(data), data)
+
+            pool = ThreadPoolExecutor(max_workers=8)
             try:
                 portraits = list(pool.map(download, rows))
+                icons = list(pool.map(download_icon, sorted(set(refs.values()))))
             finally:
                 pool.shutdown(wait=True, cancel_futures=True)
             manifest = json.dumps([{**asdict(row), "digest": image[3]} for row, image in zip(rows, portraits)],
@@ -125,6 +169,8 @@ def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch
                     raise CatalogError("PUBLISHED_EDITION_CHANGED")
                 db.executemany("INSERT OR IGNORE INTO champion_kits VALUES (?, ?, ?, ?)",
                                ((build, locale, cid, payload) for cid, payload in kits.items()))
+            if refs:
+                _publish_icons(db, build, locale, refs, icons)
             _select(db, build.rsplit(".", 1)[0], locale, build, checked, False)
             if scope == "current":
                 _select(db, "current", locale, build, checked, False)
@@ -203,6 +249,35 @@ def read_portrait(cache: Path, version: str, locale: str, filename: str) -> byte
     return None
 
 
+def read_ability_icon(cache: Path, version: str, filename: str) -> bytes | None:
+    if not BUILD.fullmatch(version) or not ABILITY_FILENAME.fullmatch(filename):
+        return None
+    try:
+        with closing(_readonly(cache)) as db:
+            rows = db.execute("""
+                SELECT digest, png FROM ability_icons i
+                WHERE version=? AND filename=? AND kind IN ('passive', 'spell') AND length(png)<=?
+                  AND EXISTS (SELECT 1 FROM ability_refs r WHERE r.version=i.version
+                              AND r.filename=i.filename AND r.kind=i.kind)
+            """, (version, filename, PNG_LIMIT)).fetchall()
+        if rows and all(png == rows[0][1] and ability_digest(png) == digest for digest, png in rows):
+            return rows[0][1]
+    except (sqlite3.Error, OSError, TypeError, CatalogError):
+        pass
+    return None
+
+
+def _ability_urls(db, version, locale, champion_id):
+    try:
+        return {slot: f"/v1/catalog/images/spells/{version}/{filename}"
+                for slot, filename in db.execute("""
+                    SELECT slot, filename FROM ability_refs JOIN ability_icons USING(version, kind, filename)
+                    WHERE version=? AND locale=? AND champion_id=?
+                """, (version, locale, champion_id)) if ABILITY_FILENAME.fullmatch(filename)}
+    except sqlite3.OperationalError:
+        return {}  # A pre-icon cache is still a valid mechanical reference.
+
+
 @dataclass(frozen=True)
 class ChampionMatch:
     status: Literal["resolved", "unresolved", "ambiguous"]
@@ -272,7 +347,12 @@ def read_champion_kit(cache: Path, champion_id: str, *, scope: Scope = "current"
             with closing(_readonly(cache)) as db:
                 candidate = _kits(db, catalog.version, locale, champion.id).get(champion.id)
                 if candidate and (candidate.key, candidate.name) == (champion.key, champion.name):
-                    kit = candidate
+                    urls = _ability_urls(db, catalog.version, locale, champion.id)
+                    kit = candidate.model_copy(update={
+                        "passive": candidate.passive.model_copy(update={"image_url": urls.get("P")}),
+                        "spells": [spell.model_copy(update={"image_url": urls.get(spell.slot)})
+                                   for spell in candidate.spells],
+                    })
         except (sqlite3.Error, OSError, TypeError, ValueError):
             # Older caches only contain the summary and portraits. Never migrate on a read.
             pass

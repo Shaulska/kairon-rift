@@ -21,6 +21,7 @@ BUILD = re.compile(rf"{PATCH.pattern}\.(?:0|[1-9][0-9]{{0,9}})")
 LOCALE = re.compile(r"[a-z]{2}_[A-Z]{2}")
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9]{0,63}")
 FILENAME = re.compile(rf"{IDENTIFIER.pattern}\.png")
+ABILITY_FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}\.png")
 KEY = re.compile(r"[1-9][0-9]{0,9}")
 JSON_LIMIT = 2 * 1024 * 1024
 FULL_JSON_LIMIT = 8 * 1024 * 1024
@@ -36,7 +37,8 @@ def official_get(path: str, limit: int) -> bytes:
     # Only the manifest, base-game champion documents and versioned square images can leave this process.
     summary = rf"/cdn/{BUILD.pattern}/data/{LOCALE.pattern}/champion(?:Full)?\.json"
     square = rf"/cdn/{BUILD.pattern}/img/champion/{FILENAME.pattern}"
-    if path != "/api/versions.json" and not re.fullmatch(rf"(?:{summary}|{square})", path):
+    ability = rf"/cdn/{BUILD.pattern}/img/(?:passive|spell)/{ABILITY_FILENAME.pattern}"
+    if path != "/api/versions.json" and not re.fullmatch(rf"(?:{summary}|{square}|{ability})", path):
         raise CatalogError("INVALID_OFFICIAL_PATH")
     connection = HTTPSConnection(HOST, timeout=FETCH_TIMEOUT)
     deadline = monotonic() + FETCH_TIMEOUT
@@ -185,7 +187,11 @@ def _spell(slot: str, row: dict) -> dict[str, Any]:
     }
 
 
-def champion_kits_from_full(data: bytes, build: str) -> dict[str, dict[str, Any]]:
+AbilityRefs = dict[tuple[str, str], tuple[str, str]]
+
+
+def champion_kits_from_full(data: bytes, build: str, *, icons: AbilityRefs | None = None) -> dict[str, dict[str, Any]]:
+    """Keep image references separate from the immutable mechanical payload."""
     full = parse_json(data, FULL_JSON_LIMIT)
     if (not isinstance(full, dict) or full.get("type") not in ("champion", "championFull")
             or full.get("version") != build or not BUILD.fullmatch(build)):
@@ -211,6 +217,15 @@ def champion_kits_from_full(data: bytes, build: str) -> dict[str, dict[str, Any]
                 or not isinstance(stats, dict) or not isinstance(tags, list) or not isinstance(resource, str)):
             raise CatalogError("INVALID_KIT")
         abilities = [_spell(slot, spell) for slot, spell in zip("QWER", spells, strict=True)]
+        if icons is not None:
+            for slot, source in zip("PQWER", [passive, *spells], strict=True):
+                image = source.get("image")
+                if image is None:
+                    continue
+                filename = image.get("full") if isinstance(image, dict) else None
+                if not isinstance(filename, str) or not ABILITY_FILENAME.fullmatch(filename):
+                    raise CatalogError("INVALID_ABILITY_FILENAME")
+                icons[identifier, slot] = ("passive" if slot == "P" else "spell", filename)
         values = {field: stats.get(field.replace("_", "")) for field in (
             "hp", "hp_per_level", "mp", "mp_per_level", "movespeed", "armor", "armor_per_level",
             "spellblock", "spellblock_per_level", "attackrange", "attackdamage", "attackdamage_per_level",
@@ -235,7 +250,16 @@ def champion_kits_from_full(data: bytes, build: str) -> dict[str, dict[str, Any]
         }
     if len({kit["key"] for kit in result.values()}) != len(result):
         raise CatalogError("DUPLICATE_CHAMPION_IDENTITY")
+    if icons and len(icons) != 5 * len(result):
+        raise CatalogError("INCOMPLETE_ABILITY_MANIFEST")
     return result
+
+
+def ability_digest(data: bytes) -> str:
+    digest = portrait_digest(data)
+    if struct.unpack_from(">II", data, 16) != (64, 64):
+        raise CatalogError("INVALID_ABILITY_DIMENSIONS")
+    return digest
 
 
 def portrait_digest(data: bytes) -> str:

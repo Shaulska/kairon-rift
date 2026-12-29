@@ -208,6 +208,7 @@
   text-align: left;
 }
 .kc-starters button svg:first-child { color: var(--ro-interactive); }
+.kc-turn .kc-scope { color: var(--ro-selection-text); }
 .kc-turn p { white-space: pre-wrap; }
 .kc-turn .kc-question {
   background: var(--accent-cyan-soft);

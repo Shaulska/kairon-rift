@@ -159,7 +159,9 @@ class Provider:
 
     def _gemini(self, contents, instruction, deadline, *, transcription=False):
         config = {"maxOutputTokens": 1024 if transcription else 4096}
-        if not transcription:
+        if transcription:
+            config["temperature"] = 0
+        else:
             config["responseMimeType"] = "application/json"
         if self.model == "gemini-3.8-flash":
             config["thinkingConfig"] = {"thinkingLevel": "low"}

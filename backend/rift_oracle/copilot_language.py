@@ -421,10 +421,72 @@ _PATCH_CLAIM = re.compile(
     r"(?:armor|mr|magic resist) growth|(?:benefit|gain|profit|improve|stronger|weaker)\w*.{0,36}patch|"
     r"patch.{0,36}(?:benefit|improve|strengthen|weaken)\w*)\b|"
     r"\u0431\u0430\u0444\w*|\u043d\u0435\u0440\u0444\w*|\u0443\u0441\u0438\u043b\w*|\u043e\u0441\u043b\u0430\u0431\w*|\u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\w*|\u0437\u043c\u0456\u043d\w*|버프|너프|상향|하향|변경")
-_NO_CHANGE = re.compile(
-    r"\b(?:unchanged|no (?:cached )?(?:\d+\.\d+\.\d+ to \d+\.\d+\.\d+ )?(?:stat |patch )?changes?|"
-    r"(?:was |is |has )?not (?:been )?(?:buffed|nerfed|changed))\b|\u0431\u0435\u0437 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0439|\u043d\u0435\u0442 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0439|변경 없음")
-_PLURAL_CHANGE = re.compile(r"\b(?:both|they|the pair|the duo|\u043e\u0431\u0430|\u043e\u0431\u0435|\u043e\u0431\u0438\u0434\u0432\u0430|ambos|beide)\b|둘 다")
+_PATCH_SEPARATOR = re.compile(r"[,](?!\d)|\b(?:and|but|while|whereas|\u0430|\u043d\u043e|\u043f\u0440\u0438 \u044d\u0442\u043e\u043c)\b")
+_UP = r"gained|increased|raised|higher|grew|rose|gains?|increases?|went up|\u0432\u044b\u0440\w*|\u0443\u0432\u0435\u043b\u0438\u0447\w*"
+_DOWN = r"lost|decreased|reduced|lowered|lower|fell|dropped|loses|decreases?|went down|\u0441\u043d\u0438\u0437\w*|\u0443\u043c\u0435\u043d\u044c\u0448\w*"
+_PATCH_DIRECTION = re.compile(rf"\b(?:(?P<increase>{_UP})|(?P<decrease>{_DOWN}))\b")
+_UNCHANGED = re.compile(
+    r"(?:unchanged|no (?:cached )?(?:stat |patch )?changes?|not (?:been )?changed|"
+    r"\u0431\u0435\u0437 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0439|\u043d\u0435\u0442 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0439|변경 없음)")
+_STAT_NAMES = {
+    "armor": ("armor", "armour"), "spellblock": ("mr", "magic resist", "magic resistance"),
+    "mp": ("mana", "mp"), "hp": ("health", "hp"), "movespeed": ("movement speed", "move speed"),
+    "attackrange": ("attack range",), "attackdamage": ("attack damage", "ad"), "attackspeed": ("attack speed",),
+}
+
+
+def _patch_fields(champion):
+    """Index only measured changes. Equal ranks do not imply mixed direction."""
+    fields = {}
+    for item in champion["changes"]:
+        field = item["field"].casefold()
+        before, after = (str(item[key]) for key in ("before", "after"))
+        if not all(re.fullmatch(r"\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)*", v) for v in (before, after)):
+            continue
+        left, right = before.split("/"), after.split("/")
+        if len(left) != len(right):
+            continue
+        signs = {"increase" if Decimal(a) < Decimal(b) else "decrease"
+                 for a, b in zip(left, right) if Decimal(a) != Decimal(b)}
+        if not signs:
+            continue
+        direction = next(iter(signs)) if len(signs) == 1 else "mixed"
+        names = {field, field.replace("_burn", "").replace("_", " ").replace(".", " ")}
+        growth = field.endswith("_per_level")
+        for name in _STAT_NAMES.get(field.removesuffix("_per_level"), ()):
+            for suffix in ((" growth", " per level") if growth else ("",)):
+                names.add(name + suffix)
+            if not growth:
+                names.add("base " + name)
+        if field == "armor_per_level":
+            names.add("\u043f\u0440\u0438\u0440\u043e\u0441\u0442 \u0431\u0440\u043e\u043d\u0438")
+        for name in names:
+            fields[name] = (direction, before, after)
+    return fields
+
+
+def _patch_delta(body, fields, inherited):
+    """Accept a single exact field and an ordered pair or supported direction."""
+    direction = _PATCH_DIRECTION.search(body)
+    if direction:
+        body = body[:direction.start()] + body[direction.end():]
+    body = re.sub(r"\b(?:was|has|been|is|changed|from)\b", " ", body)
+    body = " ".join(body.split()).strip(" ·:")
+    for field, (actual, before, after) in fields.items():
+        if not body.startswith(field):
+            continue
+        pair = body[len(field):].strip(" :")
+        if pair:
+            values = re.split(r"\s+(?:to|→|->)\s+", pair)
+            if len(values) != 2 or not all(re.fullmatch(r"\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)*", v) for v in values):
+                continue
+            if any(list(map(Decimal, source.split("/"))) != list(map(Decimal, claimed.split("/")))
+                   for source, claimed in zip((before, after), values)):
+                continue
+        stated = direction.lastgroup if direction else (None if pair else inherited)
+        if stated == actual or not stated and pair:
+            return actual
+    return None
 
 
 def objective_events(text):
@@ -840,30 +902,56 @@ class FactRegistry:
         return clause
 
     def check_patch_changes(self, text):
-        """Bind Forge claims to one comparison before masking its exact build labels."""
+        """Validate complete change clauses before masking any of their numbers."""
         diff = self.facts.get("cached_diff", {})
-        if not (self.facts.get("forge_simulation") or "unchanged_champions" in diff):
+        if not diff and not self.facts.get("forge_simulation"):
             return text
-        changed = {row["champion_id"] for row in diff.get("changes", [])}
+        changed = {row["champion_id"]: _patch_fields(row) for row in diff.get("changes", [])}
         unchanged = set(diff.get("unchanged_champions", []))
         aliases = {word: cid for cid, name in self.facts.get("catalog", {}).items()
                    for word in alias_forms(cid, name)}
         versions = (diff.get("from"), diff.get("to"))
-        for clause in _KIT_SENTENCE.split(text):
-            if not _PATCH_CLAIM.search(clause):
+        # Preserve table rows, punctuation and scope boundaries for the other verifiers.
+        parts = re.split(f"({_KIT_SENTENCE.pattern})", normalize(text))
+        for index in range(0, len(parts), 2):
+            sentence = parts[index]
+            # A replay can lose vision and a lane can lose priority without any balance change.
+            claim = _PATCH_CLAIM.search(sentence)
+            direction_cue = _PATCH_DIRECTION.search(sentence)
+            if not (claim or direction_cue or re.search(
+                    r"\b(?:patch.{0,40}(?:more|less|extra|stronger|weaker)|"
+                    r"(?:got|received|improved|weakened|strengthened|more|less|extra).{0,40}patch)\b", sentence)):
                 continue
-            ids = {aliases.get(name) for name in self._names(clause)}
-            negative = _NO_CHANGE.search(clause)
-            supported = unchanged if negative else changed
-            if not ids or not ids.issubset(supported) or _PLURAL_CHANGE.search(clause) and len(supported) < 2:
+            if (not claim or claim[0] in ("change", "changes", "changed")) and not (
+                    self._names(sentence) or "patch" in sentence or self.facts.get("forge_simulation")):
+                continue
+            if diff.get("status", "ready") != "ready" or not all(versions):
                 return None
-            if negative and _PATCH_CLAIM.search(_NO_CHANGE.sub("", clause)):
-                return None
-            if all(versions):
-                masked = clause.replace(" to ".join(versions), "cached builds")
-                masked = re.sub(r"(?<=in )" + re.escape(versions[1]) + r"(?!\d|\.\d)", "cached build", masked)
-                text = text.replace(clause, masked)
-        return text
+            owner = direction = None
+            for clause in _PATCH_SEPARATOR.split(sentence):
+                body = clause.strip()
+                if not body:
+                    continue
+                if self.name_pattern and (match := self.name_pattern.match(body)):
+                    owner = aliases.get(match[0])
+                    direction = None
+                    body = body[match.end():].removeprefix("'s").removeprefix("’s").strip(" ·:")
+                elif not direction:
+                    return None
+                body = body.replace("no cached " + " to ".join(versions) + " ", "no cached ")
+                body = body.removesuffix(" in " + versions[1]).removesuffix(" this patch").strip()
+                body = re.sub(r"^(?:was|is|has|had|remains) ", "", body)
+                if owner in unchanged and _UNCHANGED.fullmatch(body):
+                    continue
+                if owner not in changed:
+                    return None
+                if body == "changed":
+                    continue
+                direction = _patch_delta(body, changed[owner], direction)
+                if not direction:
+                    return None
+            parts[index] = "cached comparison"
+        return "".join(parts)
 
     def checked_numbers(self, text, question):
         """Only exact typed observations and conventional labels bypass the shared numeric gate."""
@@ -925,13 +1013,6 @@ class FactRegistry:
                     field = change["field"]
                     readable = field.replace("_burn", "").replace("_", " ").replace(".", " ")
                     values = f"{change['before']} to {change['after']}"
-                    for metric in {"armor_per_level": ("armor growth",),
-                                   "spellblock_per_level": ("mr growth", "magic resist growth")}.get(field, ()):
-                        verb = "gained " if float(change["after"]) > float(change["before"]) else "lost "
-                        for action in ("", verb):
-                            for prefix in ("", "from "):
-                                labels.append(f"{champion['name']} {action}{metric} {prefix}{values}")
-                    labels.append(f"{champion['name']} · {field} changed from {values}")
                     labels.append(f"Cached {diff['from']} to {diff['to']} · {champion['name']} {readable} {values}")
         for label in labels:
             if not any(c.isdigit() for c in label):
