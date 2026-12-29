@@ -3453,6 +3453,27 @@
           "title": "Demo Remaining Today",
           "type": "integer"
         },
+        "fallback_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "REPLY_TOO_LONG",
+                "REPLY_UNVERIFIED",
+                "BRIEF_UNVERIFIED",
+                "TURN_CONFLICT",
+                "PROVIDER_UNAVAILABLE",
+                "DEMO_UNAVAILABLE",
+                "UNAVAILABLE_SCOPE"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback Code"
+        },
         "fallback_reason": {
           "anyOf": [
             {
@@ -3556,6 +3577,27 @@
             }
           ],
           "default": null
+        },
+        "verifier_rule_family": {
+          "anyOf": [
+            {
+              "enum": [
+                "numeric_binding",
+                "mechanic_support",
+                "scope_or_horizon",
+                "vision_or_perspective",
+                "forecast_or_execution",
+                "forbidden_or_format",
+                "brief_validation"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Verifier Rule Family"
         }
       },
       "required": [

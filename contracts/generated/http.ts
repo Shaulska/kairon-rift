@@ -3415,6 +3415,17 @@ export type WorkspaceId31 = string | null;
 export type Citations1 = string[];
 export type ContextId2 = string | null;
 export type DemoRemainingToday = number;
+export type FallbackCode =
+  | (
+      | 'REPLY_TOO_LONG'
+      | 'REPLY_UNVERIFIED'
+      | 'BRIEF_UNVERIFIED'
+      | 'TURN_CONFLICT'
+      | 'PROVIDER_UNAVAILABLE'
+      | 'DEMO_UNAVAILABLE'
+      | 'UNAVAILABLE_SCOPE'
+    )
+  | null;
 export type FallbackReason = string | null;
 export type GroundingStatus = 'VERIFIED' | 'FALLBACK_DETERMINISTIC';
 export type ModeUsed = 'byok' | 'demo' | 'deterministic';
@@ -3665,6 +3676,17 @@ export type Title8 = string;
  * @maxItems 3
  */
 export type VisionAndRiver = [string] | [string, string] | [string, string, string];
+export type VerifierRuleFamily =
+  | (
+      | 'numeric_binding'
+      | 'mechanic_support'
+      | 'scope_or_horizon'
+      | 'vision_or_perspective'
+      | 'forecast_or_execution'
+      | 'forbidden_or_format'
+      | 'brief_validation'
+    )
+  | null;
 export type DemoDailyLimit = number;
 export type DemoEnabled = boolean;
 export type DemoModel = string | null;
@@ -6732,6 +6754,7 @@ export interface CopilotChatResponse {
   citations: Citations1;
   context_id: ContextId2;
   demo_remaining_today: DemoRemainingToday;
+  fallback_code?: FallbackCode;
   fallback_reason: FallbackReason;
   grounding_status: GroundingStatus;
   mode_used: ModeUsed;
@@ -6740,6 +6763,7 @@ export interface CopilotChatResponse {
   reply: Reply;
   resolved_context?: CopilotThreadContext | null;
   tactical_brief?: TacticalBriefDraft | null;
+  verifier_rule_family?: VerifierRuleFamily;
 }
 export interface CopilotNavigateAction {
   ally_partner_champion?: AllyPartnerChampion;

@@ -4,6 +4,27 @@ from decimal import Decimal
 import re
 from .copilot_aliases import DIGIT_ALIAS, alias_forms, alias_pattern, normalize
 
+_LANGUAGE_HINTS = {
+    "uk": r"[\u0456\u0457\u0454\u0491]|\b(?:\u044f\u043a\u0430|\u044f\u043a\u0438\u0439|\u044f\u043a\u043e\u0433\u043e|\u043d\u044c\u043e\u0433\u043e|\u0439\u043e\u0433\u043e|\u043f\u0435\u0440\u0435\u043c\u043e\u0433\w*|\u0437\u0434\u0430\u0442\u043d\u043e\u0441\u0442\w*)\b",
+    "ru": r"[\u0430-\u044f\u0451]",
+    "ko": r"[가-힣]",
+    "ja": r"[ぁ-ヿ]|勝率|確率",
+    "zh": r"[一-鿿]",
+    "es": r"[¿¡]|\b(?:qué|cuál\w*|cómo|mu[eé]stra\w*|campe[oó]n\w*|victorias?|probabilidad|parche|partidas?|"
+          r"enfriamiento\w*|habilidad\w*|clasificatoria\w*|retador|diamante|esmeralda|maestro|ella|él|su|sus|compara|compáralos)\b",
+    "fr": r"victoire|probabilité|classé|quel|taux|joueur|diamant\b|défi|maître|émeraude",
+    "de": r"sieg|wahrscheinlichkeit|rangliste|herausforderer|smaragd|meister|welche|diamant\b",
+    "pl": r"zwycię|wygran|szans|rankingow|diament|mistrz|szmaragd|pretendent|gracz",
+    "pt": r"vitória|probabilidade|ranquead|desafiante|mestre|jogador|qual\b|taxa",
+    "tr": r"kazanma|galibiyet|olasılı|dereceli|şampiyon|elmas|zümrüt|ustalık|meydan okuyan",
+}
+
+
+def question_language(question):
+    text = normalize(question)
+    return next((lang for lang, cue in _LANGUAGE_HINTS.items() if re.search(cue, text)), "en")
+
+
 # Keep lexical hints separate from model routing. A missing hint loads all five roles.
 _ROLE_HINTS = {
     "TOP": r"\b(?:top(?:lane|laner)?s?|topo|superior|haut|oben|g\u00f3ra|\u00fcst|tr\u00ean|\u0442\u043e\u043f\w*|\u0432\u0435\u0440\u0445\u043d\w*)\b|\ud0d1|\u30c8\u30c3\u30d7|\u4e0a[\u5355\u55ae\u8def]",
@@ -21,7 +42,7 @@ def requested_roles(question):
     text = normalize(question)
     # Keep explicit role lists and lane names. Remove ranking prefixes only.
     if not all(re.search(pattern, text) for pattern in _ROLE_HINTS.values()):
-        text = re.sub(r"\b(?:top|\u0442\u043e\u043f)(?:[- ]+\d+\b|[- ]+(?=pro\b|meta\b|jung|mid|adc|bot|supp|jg\b|jgl\b|selva|wald|tirador|soporte|"
+        text = re.sub(r"\b(?:top|\u0442\u043e\u043f)(?:[- ]+\d+\b|[- ]+(?=win[- ]?rate|pro\b|meta\b|jung|mid|adc|bot|supp|jg\b|jgl\b|selva|wald|tirador|soporte|"
                       r"champion|\u043b\u0435\u0441|\u043b\u0456\u0441|\u043c[\u0438\u0456]\u0434|\u0431\u043e\u0442|\u0430\u0434\u043a|\u0441\u0430\u043f|\u0441\u0442\u0440[\u0435\u0456]\u043b|\u0447\u0435\u043c\u043f|\u043f\u0456\u0434\u0442\u0440|\u043f\u043e\u0434\u0434\u0435\u0440\u0436))", "", text)
     return [role for role, pattern in _ROLE_HINTS.items() if re.search(pattern, text)]
 
@@ -132,6 +153,97 @@ _OPPONENT = re.compile(
     r"(?<![a-z0-9])vs(?![a-z0-9])|\u5bf9\u9635|\u5c0d\u9663|\u514b\u5236|(?P<post>\uc0c1\ub300\ub85c|\uc0c1\ub300|\ub300\ube44|\u306b\u5bfe\u3057\u3066|\u306b\u5bfe\u3057|\u76f8\u624b\u306b|\u76f8\u624b\u306e|\bkar\u015f\u0131(?:s\u0131nda)?\b)|\u5bfe(?![\u9762\u8c61\u5fdc\u7b56])", re.I)
 
 
+_MODEL = re.compile(r"(?<![a-z0-9])m0[148](?![a-z0-9])")
+_LADDER = re.compile(
+    r"\b(?:solo[\s/-]?(?:q(?:ueue)?|duo)|(?<!top )(?<!top-)ranked(?: ladder)?|challenger|grand\s?master|master(?!\s+yi\b)|diamond|emerald|"
+    r"\u0441\u043e\u043b[\u043e\u0430][ -]?(?:\u043a\u0443|\u043a\u044c\u044e|\u0434\u0443\u043e|\u0440\u0430\u043d\u0433)\w*|\u0447\u0435\u043b+\u0435\u043d\u0434\u0436\w*|(?:\u0433\u0440\u0430\u043d\u0434)?\u043c\u0430\u0441\u0442\u0435\u0440(?:\u0430|\u043e\u043c|\u0443|\u0435|\u043e\u0432)?(?!\s+(?:\u0439\u0438|\u0438|yi)\b)|\u0430\u043b\u043c\u0430\u0437\w*|\u0434\u0456\u0430\u043c\u0430\u043d\u0442\w*|\u0438\u0437\u0443\u043c\u0440\u0443\u0434\w*|\u0441\u043c\u0430\u0440\u0430\u0433\u0434\w*|"
+    r"\u0440\u0435\u0439\u0442\u0438\u043d\u0433\u043e\u0432\w*|\u0440\u0430\u043d\u0433\u043e\u0432\w*|clasificatoria\w*|retador|(?:gran )?maestro|diamante?|esmeralda|classée?s?|"
+    r"défi[ae]\w*|(?:grand )?maître|émeraude|rangliste\w*|herausforderer|(?:groß)?meister|diamant|smaragd|"
+    r"rankingow\w*|pretendent|(?:arcy)?mistrz|diament|szmaragd|ranquead\w*|desafiante|(?:grão[ -])?mestre|"
+    r"dereceli|meydan okuyan|(?:büyük )?ustalık|elmas|zümrüt)\b|"
+    r"솔로\s?(?:랭크|랭|큐)|솔랭|챌린저|그랜드마스터|마스터(?!\s?이)|다이아|에메랄드|"
+    r"单排|單排|单双排|排位|王者|宗师|大师|钻石|翡翠|ソロ(?:ランク|キュー)|チャレンジャー|マスター(?!・?イ)|ダイヤ|エメラルド")
+_EVENT_SCOPE = re.compile(
+    r"\b(?:worlds|msi|(?:semi[- ]?)?finals?|playoffs?|tournament|\u0444\u0438\u043d\u0430\u043b\w*|\u0444\u0456\u043d\u0430\u043b\w*|\u0442\u0443\u0440\u043d\u0438\u0440\w*|\u0442\u0443\u0440\u043d\u0456\u0440\w*|"
+    r"mondial\w*|mundial\w*|finale\w*|turnier\w*|turniej\w*|finał\w*|torneo|tournoi|torneio|turnuva\w*)\b|"
+    r"\u0447\u0435\u043c\u043f\u0438\u043e\u043d\u0430\u0442\w* \u043c\u0438\u0440\u0430|\u0447\u0435\u043c\u043f\u0456\u043e\u043d\u0430\u0442\w* \u0441\u0432\u0456\u0442\u0443|월즈|롤드컵|결승|世界赛|总决赛|決勝|决赛|ワールド")
+_PLAYER_SCOPE = re.compile(
+    r"faker|\u0444\u0435\u0439\u043a\u0435\u0440|\u0444\u0430\u043a\u0435\u0440|페이커|フェイカー|李相赫|\b(?:career|individual|player['’]?s?|\u0438\u0433\u0440\u043e\u043a\w*|\u0433\u0440\u0430\u0432\u0446\w*|"
+    r"\u043a\u0430\u0440\u044c\u0435\u0440\w*|jugador\w*|joueur\w*|spieler\w*|gracz\w*|jogador\w*|oyuncu\w*)\b|선수|選手|选手|生涯|"
+    r"\b(?!(?:what|who|how|where|when|which|let|it|lck|lpl|lec|lcp|lcs)['’])\w+['’]s\s+"
+    r"(?!(?:win|presence|rate|stats|the|smoothed|historical|stage|pro|lck|lpl|lec|lcp|lcs|jungle|mid|top|bot|support)\b)\w+")
+_SYNC_POLICY = re.compile(r"\b(?:riot|clash|team)\b.*(?:sync|\u0441\u0438\u043d\u0445\u0440\u043e\u043d|동기화)|(?:sync|\u0441\u0438\u043d\u0445\u0440\u043e\u043d|동기화).*\b(?:riot|clash|team)\b")
+_SCOPE_TEXT = {
+    # Unavailable forecast, ladder, patch, event and player. Keep user text out of refusals.
+    "en": ("No live win probability", "Ranked ladder data unavailable", "Patch unavailable",
+           "No event results", "No individual player records"),
+    "ru": ("\u0412\u0435\u0440\u043e\u044f\u0442\u043d\u043e\u0441\u0442\u044c \u043f\u043e\u0431\u0435\u0434\u044b \u0432 \u0442\u0435\u043a\u0443\u0449\u0435\u043c \u043c\u0430\u0442\u0447\u0435 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430", "\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445 \u0440\u0435\u0439\u0442\u0438\u043d\u0433\u043e\u0432\u043e\u0439 \u043e\u0447\u0435\u0440\u0435\u0434\u0438",
+           "\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445 \u043f\u043e \u043f\u0430\u0442\u0447\u0443", "\u041d\u0435\u0442 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0438 \u0442\u0443\u0440\u043d\u0438\u0440\u0430", "\u041d\u0435\u0442 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0438 \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e\u0433\u043e \u0438\u0433\u0440\u043e\u043a\u0430"),
+    "uk": ("\u0419\u043c\u043e\u0432\u0456\u0440\u043d\u0456\u0441\u0442\u044c \u043f\u0435\u0440\u0435\u043c\u043e\u0433\u0438 \u0432 \u043f\u043e\u0442\u043e\u0447\u043d\u043e\u043c\u0443 \u043c\u0430\u0442\u0447\u0456 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430", "\u041d\u0435\u043c\u0430\u0454 \u0434\u0430\u043d\u0438\u0445 \u0440\u0435\u0439\u0442\u0438\u043d\u0433\u043e\u0432\u043e\u0457 \u0447\u0435\u0440\u0433\u0438",
+           "\u041d\u0435\u043c\u0430\u0454 \u0434\u0430\u043d\u0438\u0445 \u0434\u043b\u044f \u043f\u0430\u0442\u0447\u0430", "\u041d\u0435\u043c\u0430\u0454 \u0434\u0430\u043d\u0438\u0445 \u0442\u0443\u0440\u043d\u0456\u0440\u0443", "\u041d\u0435\u043c\u0430\u0454 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a\u0438 \u0433\u0440\u0430\u0432\u0446\u044f"),
+    "ko": ("실시간 승리 확률을 예측할 수 없습니다", "랭크 통계 없음", "패치 데이터 없음", "대회 기록 없음", "선수별 기록 없음"),
+    "es": ("Sin probabilidad de victoria en directo", "Sin datos de clasificatorias", "Parche sin datos",
+           "Sin datos del torneo", "Sin estadísticas individuales"),
+    "zh": ("暂无实时胜率预测", "暂无排位数据", "暂无版本数据", "暂无赛事数据", "暂无选手数据"),
+    "ja": ("試合中の勝率予測はありません", "ランク戦のデータなし", "パッチのデータなし", "大会記録なし", "選手別データなし"),
+    "de": ("Keine Live-Siegwahrscheinlichkeit", "Keine Ranglistendaten", "Keine Patchdaten",
+           "Keine Turnierdaten", "Keine Spielerstatistik"),
+    "fr": ("Aucune probabilité de victoire en direct", "Aucune donnée classée", "Patch sans données",
+           "Aucun résultat du tournoi", "Aucune statistique individuelle"),
+    "pl": ("Brak prognozy zwycięstwa na żywo", "Brak danych rankingowych", "Brak danych dla patcha",
+           "Brak wyników turnieju", "Brak danych gracza"),
+    "pt": ("Sem previsão de vitória ao vivo", "Sem dados das ranqueadas", "Patch sem dados",
+           "Sem dados do torneio", "Sem dados individuais"),
+    "tr": ("Canlı kazanma olasılığı yok", "Dereceli verileri yok", "Yama verileri yok",
+           "Turnuva verileri yok", "Oyuncu verileri yok"),
+}
+
+
+def requested_versions(text):
+    # Do not reinterpret a decimal cooldown vector or percentage as a patch.
+    candidates = re.findall(r"(?<![\d./])[1-9]\d?\.\d{1,2}(?:\.\d{1,2})?(?!\d|\.\d|/|\s*(?:%|s\b))",
+                            _PERCENT.sub("", normalize(text)))
+    return list(dict.fromkeys(candidates))
+
+
+@dataclass(frozen=True)
+class ScopeRefusal:
+    reply: str
+    offer_meta: bool = False
+
+
+def unavailable_scope(question, patch_status):
+    """Resolve unsupported populations before consulting conversation or navigation hints."""
+    text = normalize(question)
+    forecast, ranked, patch, event, player = _SCOPE_TEXT[question_language(question)]
+    reasons = []
+    models = list(dict.fromkeys(m.upper() for m in _MODEL.findall(text)))
+    if models or _FORECAST.search(text) or re.search(
+            r"victory (?:odds|probability)|승률\s*예측|胜率预测|勝率予測|prawdopodobieństwo (?:wygranej|zwycięstwa)", text):
+        reasons.append(" · ".join([*models, "MODEL_NOT_ADMITTED", forecast]))
+    stats = WIN_RATE.search(text) or _PRESENCE.search(text) or _BAN_RATE.search(text) or re.search(
+        r"\bstats?\b|statisti|\u0441\u0442\u0430\u0442\u0438\u0441\u0442|통계|统计|統計|estadíst|estatíst|statyst|istatistik", text)
+    if _LADDER.search(text) and (stats or not _SYNC_POLICY.search(text)):
+        tiers = [tier for tier in ("Challenger", "Grandmaster", "Master", "Diamond", "Emerald")
+                 if re.search(r"\b" + tier.casefold() + r"\b", text)]
+        reasons.append(" · ".join([ranked, *tiers, "SoloQ / Solo-Duo"]))
+    named_event = re.search(r"worlds|\bmsi\b|\u0442\u0443\u0440\u043d\u0438\u0440|\u0442\u0443\u0440\u043d\u0456\u0440|월즈|롤드컵", text)
+    if named_event or stats and (_EVENT_SCOPE.search(text) or re.search(r"\b(?:lta|pcs|vcs|cblol|lla)\b", text)):
+        reasons.append(event + (" · Worlds" if "worlds" in text else ""))
+    if stats and (_PLAYER_SCOPE.search(text) or re.search(
+            r"\b[A-Z][\w-]+ (?:playing|piloting) [A-Z]\w+|\b[A-Z]\w+ on (?!LCK|LPL|LEC|LCP|LCS|Patch)[A-Z]\w+", question)):
+        reasons.append(player + (" · Faker" if "faker" in text else ""))
+    versions = requested_versions(text)
+    if versions and (stats or re.search(_PATCH_NOUN + r"|\b(?:meta|matchups?|build)\b", text)
+                     or any(re.fullmatch(r"\d\d\.\d\d(?:\.\d+)?", v) for v in versions)):
+        status = patch_status(versions, bool(stats)) if len(versions) <= 2 else None
+        if status != "available":
+            if status == "empty" and not reasons and question_language(text) == "en" and re.search(r"\bmeta\b", text):
+                return ScopeRefusal(f"Patch {versions[0]} · 0 matches. Full horizon is a different sample.", offer_meta=True)
+            reasons.append(f"{patch} · " + ", ".join(versions[:2]))
+    return ScopeRefusal(". ".join(reasons) + ".") if reasons else None
+
+
 def matchup_patches(text):
     """Extract request bounds without treating a percentage or catalog build as a patch."""
     versions = re.findall(r"(?<![\d.])[1-9]\d?\.(?:0?[1-9]|[1-9]\d)(?!\d|\.\d)", _PERCENT.sub("", text))
@@ -213,7 +325,7 @@ _QUALIFIER = re.compile(
     r"w|z|em|nas|na|trong|\u0111i\u1ec1u ch\u1ec9nh|\u0641\u064a|\u0627\u0644\u0645\u0639\u062f\u0644)\b|"
     r"\ubcf4\uc815(?:\ub41c)?|\ud3c9\ud65c(?:\ud654)?|\uc5d0\uc11c|\uae30\uc900|\uc785\ub2c8\ub2e4|\uc774\ub2e4|\uc740|\ub294|\uc758|\ub85c|\u88dc\u6b63(?:\u5f8c)?|\u5e73\u6ed1(?:\u5316)?|\u4fee\u6b63|\u4e3a|\u70ba|"
     r"\u5728|\u4e2d|\u3067|\u306e|\u306f|\u304c|\u3067\u3059|[\W_]")
-_SLOT = re.compile(r"(?<![a-z0-9_])(?:[qwer]|passive)(?![a-z0-9_])")
+_SLOT = re.compile(r"(?<![a-z0-9_À-ž])(?:[qwer]|passive)(?![a-z0-9_À-ž])")
 _FIELDS = {
     "attackrange": (r"attack ?range|\u0434\u0430\u043b\u044c\u043d\u043e\u0441\u0442\u044c \u0430\u0442\u0430\u043a[\u0438\u0456]|\u0440\u0430\u0434\u0438\u0443\u0441 \u0430\u0442\u0430\u043a\u0438|\u0434\u0430\u043b\u044c\u043d\u0456\u0441\u0442\u044c \u0430\u0442\u0430\u043a\u0438|\uacf5\uaca9 \uc0ac\uac70\ub9ac|\u901a\u5e38\u653b\u6483\u5c04\u7a0b|\u653b\u6483\u7bc4\u56f2|"
                     r"\u653b\u51fb\u8ddd\u79bb|\u653b\u51fb\u8303\u56f4|alcance de ataque|port\u00e9e d['\u2019]attaque|angriffsreichweite|zasi\u0119g ataku|"
@@ -259,7 +371,9 @@ _MECHANICS = tuple((re.compile(source), re.compile(source + "|" + translations))
      r"\u0449\u0438\u0442 \u043e\u0442 (?:\u0437\u0430\u043a\u043b\u0438\u043d\u0430\u043d\u0438\u0439|\u0443\u043c\u0435\u043d\u0438\u0439)|\u0449\u0438\u0442 \u0432\u0456\u0434 \u0437\u0430\u043a\u043b\u0438\u043d\u0430\u043d\u044c|\uc8fc\ubb38 \ubcf4\ud638\ub9c9|\u30b9\u30da\u30eb\u30b7\u30fc\u30eb\u30c9|\u6cd5\u672f\u62a4\u76fe|escudo de hechizos|"
      r"bouclier antisorts|zauberschild|tarcza zakl\u0119\u0107|escudo de feiti\u00e7os|b\u00fcy\u00fc kalkan\u0131"),
     (r"anti[ -]?dash|(?:stop|block|prevent|interrupt)s? (?:all )?(?:enemy )?dash(?:es)?\b",
-     r"(?:\u043e\u0441\u0442\u0430\u043d\u0430\u0432\u043b|\u043e\u0441\u0442\u0430\u043d\u043e\u0432|\u0431\u043b\u043e\u043a\u0438\u0440|\u043f\u0440\u0435\u0440\u044b\u0432|\u0437\u0443\u043f\u0438\u043d|\u043f\u0435\u0440\u0435\u0440\u0438\u0432\u0430|\u0431\u043b\u043e\u043a\u0443)\w*.{0,20}(?:\u0440\u044b\u0432|\u0440\u0438\u0432)\u043a|"
+     r"\b(?:stop|block|prevent|interrupt)s? [\w ]{1,32}['’]s (?:eq|qe|dash|combo)\b|"
+     r"(?:eq|qe|콤보)(?:를|을).{0,10}(?:막|차단|저지|멈)|"
+     r"(?:\u043e\u0441\u0442\u0430\u043d\u0430\u0432\u043b|\u043e\u0441\u0442\u0430\u043d\u043e\u0432|\u0431\u043b\u043e\u043a\u0438\u0440|\u043f\u0440\u0435\u0440\u044b\u0432|\u043f\u0440\u0435\u0440\u0432\u0430|\u0437\u0443\u043f\u0438\u043d|\u043f\u0435\u0440\u0435\u0440\u0438\u0432\u0430|\u0431\u043b\u043e\u043a\u0443)\w*.{0,20}(?:(?:\u0440\u044b\u0432|\u0440\u0438\u0432)\u043e?\u043a|\u043a\u043e\u043c\u0431\u043e)|"
      r"\ub3cc\uc9c4.{0,10}(?:\ub9c9|\ucc28\ub2e8|\uc800\uc9c0|\uba48)|\u30c0\u30c3\u30b7\u30e5.{0,8}(?:\u6b62|\u9632|\u963b)|(?:\u963b\u6b62|\u6253\u65ad|\u963b\u6321).{0,6}(?:\u7a81\u8fdb|\u4f4d\u79fb)|"
      r"(?:detiene|bloque[ae]|arr\u00eate|interrompt|stoppt|blockiert|zatrzymuje|bloqueia|impede).{0,20}"
      r"(?:dash|desplazamiento|ru\u00e9e|sprint|szar\u017c|avan\u00e7o)|(?:at\u0131lma|hamle|dash).{0,12}(?:durdur|engelle)"),
@@ -300,6 +414,17 @@ _ABILITY_ANAPHORA = re.compile(
     r"\u0441\u043f\u043e\u0441\u043e\u0431\u043d\u043e\u0441\u0442\u044c|\u044d\u0442\u0430 \u0441\u043f\u043e\u0441\u043e\u0431\u043d\u043e\u0441\u0442\u044c|\u044d\u0442\u043e \u0443\u043c\u0435\u043d\u0438\u0435|\u0443\u043c\u0435\u043d\u0438\u0435|"
     r"\u0446\u044f \u0437\u0434\u0456\u0431\u043d\u0456\u0441\u0442\u044c|\u0437\u0434\u0456\u0431\u043d\u0456\u0441\u0442\u044c|\uc774 \uc2a4\ud0ac|\ud574\ub2f9 \uc2a4\ud0ac|\u3053\u306e\u30b9\u30ad\u30eb|\u8be5\u6280\u80fd)")
 _COUNTER_TARGET = re.compile(r"\b(?:counter(?:pick)? (?:to|for|against)|against|vs|\u043f\u0440\u043e\u0442\u0438\u0432\u043e\u0434\u0435\u0439\u0441\u0442\u0432\w*|\u043a\u043e\u043d\u0442\u0440\u0438\u0442|\u043f\u0440\u043e\u0442\u0438\u0432|\u043f\u0440\u043e\u0442\u0438)\b")
+
+
+_PATCH_CLAIM = re.compile(
+    r"\b(?:buff(?:ed|s)?|nerf(?:ed|s)?|(?:stat |patch )?changes?|changed|unchanged|tuning|adjustments?|"
+    r"(?:armor|mr|magic resist) growth|(?:benefit|gain|profit|improve|stronger|weaker)\w*.{0,36}patch|"
+    r"patch.{0,36}(?:benefit|improve|strengthen|weaken)\w*)\b|"
+    r"\u0431\u0430\u0444\w*|\u043d\u0435\u0440\u0444\w*|\u0443\u0441\u0438\u043b\w*|\u043e\u0441\u043b\u0430\u0431\w*|\u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\w*|\u0437\u043c\u0456\u043d\w*|버프|너프|상향|하향|변경")
+_NO_CHANGE = re.compile(
+    r"\b(?:unchanged|no (?:cached )?(?:\d+\.\d+\.\d+ to \d+\.\d+\.\d+ )?(?:stat |patch )?changes?|"
+    r"(?:was |is |has )?not (?:been )?(?:buffed|nerfed|changed))\b|\u0431\u0435\u0437 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0439|\u043d\u0435\u0442 \u0438\u0437\u043c\u0435\u043d\u0435\u043d\u0438\u0439|변경 없음")
+_PLURAL_CHANGE = re.compile(r"\b(?:both|they|the pair|the duo|\u043e\u0431\u0430|\u043e\u0431\u0435|\u043e\u0431\u0438\u0434\u0432\u0430|ambos|beide)\b|둘 다")
 
 
 def objective_events(text):
@@ -439,13 +564,17 @@ class FactRegistry:
         # Consume both endpoints together. The start of an open interval alone
         # can never justify a single-patch statistic.
         span = (
-            rf"(?<![\d.])(?:(?:from|\u0441|\u0437|\u0432\u0456\u0434|desde|del|de|du|von|od|do|t\u1eeb|\u0645\u0646)\s+|\u4ece|\u5f9e)?"
+            rf"(?<![\d.])(?:(?:from|\u0441|\u043e\u0442|\u0437|\u0432\u0456\u0434|desde|del|de|du|von|od|do|t\u1eeb|\u0645\u0646)\s+|\u4ece|\u5f9e)?"
             rf"{noun}v?{start}(?!\d|\.\d)\s*{noun}"
             rf"(?:to|through|until|[-\u2013\u2014~]|\u0434\u043e|\u043f\u043e|al|a|au|\u00e0|bis|do|ao|at\u00e9|\u0111\u1ebfn|\u0625\u0644\u0649|\u062d\u062a\u0649|"
             rf"\ubd80\ud130|\u304b\u3089|\u81f3|\u5230|(?:yama)?s\u0131ndan|['\u2019]?(?:dan|den))\s*"
             rf"{noun}v?{end}(?!\d|\.\d)\s*{noun}"
         )
-        return re.sub(span, "horizon ", text)
+        text = re.sub(span, "horizon ", text)
+        if not last:
+            # An explicit start can denote an open interval. Bare patch labels cannot.
+            text = re.sub(rf"\b(?:\u043e\u0442|\u0441|\u0437|\u0432\u0456\u0434) \u043f\u0430\u0442\u0447\w*\s+{start}(?!\d|\.\d|\s*(?:[-–—]|\u0434\u043e|\u043f\u043e)\s*\d)", "horizon ", text)
+        return text
 
     def _patches_match(self, text, *, allow_workspace=False):
         # Verified decimal cooldowns and percentages are not patch labels.
@@ -488,7 +617,8 @@ class FactRegistry:
         before = sentence[:slots[0].start()]
         owners = self._names(before)
         if not owners:
-            return None
+            owner = self._slot_owner(sentence, slots[0])
+            return (owner, slot) if owner else None
         unique = list(dict.fromkeys(owners))
         if len(unique) == 1:
             return unique[0], slot
@@ -502,6 +632,14 @@ class FactRegistry:
                 return first, slot
             if re.search(r"\b(?:her|his|\u0435[\u0435\u0451]|\u0435\u0433\u043e|\u0457\u0457|\u0439\u043e\u0433\u043e)\b", before):
                 return first, slot
+        return None
+
+    def _slot_owner(self, clause, marker):
+        """A prefix slot must immediately introduce its owner, never a later subject."""
+        tail = clause[marker.end():]
+        link = re.match(r"\s+(?:(?:of|de|von|\u0443)\s+)?", tail)
+        if link and self.name_pattern and (name := self.name_pattern.match(tail, link.end())):
+            return name[0]
         return None
 
     def supported_mechanics(self, text):
@@ -528,15 +666,21 @@ class FactRegistry:
                         return False
                     slot = slots[0][0]
                     owners = self._names(clause[:slots[0].start()])
-                    if not owners and carried_owner:
-                        owners = [carried_owner]
+                    if not owners:
+                        candidate = self._slot_owner(clause, slots[0]) or carried_owner
+                        if candidate:
+                            owners = [candidate]
                     if not owners or len(set(owners)) != 1:
                         return False
                     owner = owners[0]
                     tail = clause[slots[0].end():]
                 for target in self.name_pattern.finditer(tail):
-                    if target[0] != owner and not re.search(
-                            r"(?:against|interrupt|vs|on|\u043f\u0440\u043e\u0442\u0438\u0432|\u043f\u0440\u043e\u0442\u0438|\u6253\u65ad|\u963b\u6b62)\s*$", tail[:target.start()]):
+                    if target[0] == owner:
+                        continue
+                    prefix, suffix = tail[:target.start()], tail[target.end():]
+                    if not (re.search(r"(?:\b(?:against|interrupt|vs|on|from|contra|de|del|contre|du|gegen|von|"
+                                      r"przeciwko|\u043f\u0440\u043e\u0442\u0438\u0432|\u043f\u0440\u043e\u0442\u0438|\u0440\u044b\u0432\u043e\u043a|\u0440\u0438\u0432\u043e\u043a|\u0440\u044b\u0432\u043a\u0430|\u0440\u0438\u0432\u043a\u0430|\u043a\u043e\u043c\u0431\u043e)|打断|阻止)\s*$", prefix)
+                            or re.match(r"(?:['’]s\s+|의\s*)?(?:eq|qe|dash|combo|돌진|콤보)(?![a-z])", suffix.lstrip())):
                         return False
                 kit = self.kit_names.get(owner, {})
                 entry = kit.get("passive", {}) if slot == "passive" else kit.get("spells", kit).get(slot.upper(), {})
@@ -603,6 +747,10 @@ class FactRegistry:
             if names:
                 owner = names[-1][0]
                 slot = None
+                before = gap[:names[-1].start()]
+                if marker := re.search(r"(?<![a-z0-9_])([qwer])\s+(?:(?:of|de|von|\u0443)\s+)?$", before):
+                    if len(names) == 1:
+                        slot = marker[1].upper()
                 gap = gap[names[-1].end():]
             kit = self.kit_names.get(owner)
             if not kit:
@@ -691,6 +839,32 @@ class FactRegistry:
                 clause = re.sub(r"(?:\bon +|\()" + re.escape(patch.casefold()) + r"(?!\w|\.\d)", "patch", clause)
         return clause
 
+    def check_patch_changes(self, text):
+        """Bind Forge claims to one comparison before masking its exact build labels."""
+        diff = self.facts.get("cached_diff", {})
+        if not (self.facts.get("forge_simulation") or "unchanged_champions" in diff):
+            return text
+        changed = {row["champion_id"] for row in diff.get("changes", [])}
+        unchanged = set(diff.get("unchanged_champions", []))
+        aliases = {word: cid for cid, name in self.facts.get("catalog", {}).items()
+                   for word in alias_forms(cid, name)}
+        versions = (diff.get("from"), diff.get("to"))
+        for clause in _KIT_SENTENCE.split(text):
+            if not _PATCH_CLAIM.search(clause):
+                continue
+            ids = {aliases.get(name) for name in self._names(clause)}
+            negative = _NO_CHANGE.search(clause)
+            supported = unchanged if negative else changed
+            if not ids or not ids.issubset(supported) or _PLURAL_CHANGE.search(clause) and len(supported) < 2:
+                return None
+            if negative and _PATCH_CLAIM.search(_NO_CHANGE.sub("", clause)):
+                return None
+            if all(versions):
+                masked = clause.replace(" to ".join(versions), "cached builds")
+                masked = re.sub(r"(?<=in )" + re.escape(versions[1]) + r"(?!\d|\.\d)", "cached build", masked)
+                text = text.replace(clause, masked)
+        return text
+
     def checked_numbers(self, text, question):
         """Only exact typed observations and conventional labels bypass the shared numeric gate."""
         text = normalize(text)
@@ -751,6 +925,12 @@ class FactRegistry:
                     field = change["field"]
                     readable = field.replace("_burn", "").replace("_", " ").replace(".", " ")
                     values = f"{change['before']} to {change['after']}"
+                    for metric in {"armor_per_level": ("armor growth",),
+                                   "spellblock_per_level": ("mr growth", "magic resist growth")}.get(field, ()):
+                        verb = "gained " if float(change["after"]) > float(change["before"]) else "lost "
+                        for action in ("", verb):
+                            for prefix in ("", "from "):
+                                labels.append(f"{champion['name']} {action}{metric} {prefix}{values}")
                     labels.append(f"{champion['name']} · {field} changed from {values}")
                     labels.append(f"Cached {diff['from']} to {diff['to']} · {champion['name']} {readable} {values}")
         for label in labels:
@@ -772,8 +952,6 @@ class FactRegistry:
         # Keep comma-separated times and a leading event label together.
         text = re.sub(r",\s*(?=(?:(?:at|previously)\s+)?\d{1,2}:\d{2})", " ", text, flags=re.I)
         text = normalize(text).replace("\u066a", "%")
-        if "%" in text and not self._scope_matches(text):
-            return False
         pending = set()
         for clause in _CLAUSE.split(text):
             if not clause.strip():
@@ -958,27 +1136,32 @@ def grounded_fact_percentages(facts):
 
 
 def checked_prose(text, facts, opponent, question=""):
-    """Return prose for the shared verifier after checking descriptive tokens locally."""
+    """Return checked prose or a bounded family. Never return rejected text."""
     text = normalize(text).replace("\u066a", "%")
     text = re.sub(r"\bvs\.(?=\s)", "vs", text)
     if _FORBIDDEN.search(text) or re.search(r"\d(?:games?|maps?|matches|wins?|bans?|seconds?)\b", text, re.I):
-        return None
+        return None, "forbidden_or_format"
     registry = FactRegistry(facts)
     if registry.punctuated_names:
         text = registry.name_pattern.sub(
             lambda m: " " + registry.punctuated_names[m[0]] + " " if m[0] in registry.punctuated_names else m[0], text)
-    if not registry.bound(text) or not registry.supported_mechanics(text):
-        return None
-    # Only clocks already bound to structured records may bypass the generic number check.
-    text = _CLOCK.sub("clock", text)
     # Narrow disclaimer exceptions do not suppress a separate affirmative claim.
-    text = re.sub(r"\b(?:\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|not a (?:live )?(?:match )?(?:win )?forecast)\b", "disclaimer", text, flags=re.I)
-    if _FORECAST.search(text) or _EXECUTED.search(text):
-        return None
+    disclaimer = r"\b(?:\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|not a (?:live )?(?:match )?(?:win )?forecast)\b"
+    if _FORECAST.search(re.sub(disclaimer, "disclaimer", text)) or _EXECUTED.search(text):
+        return None, "forecast_or_execution"
+    text = registry.check_patch_changes(text)
+    if text is None or "%" in text and not registry._scope_matches(text):
+        return None, "scope_or_horizon"
+    if not registry.bound(text):
+        return None, "numeric_binding"
+    if not registry.supported_mechanics(text):
+        return None, "mechanic_support"
+    # Only clocks already bound to structured records may bypass the generic number check.
+    text = _CLOCK.sub("clock", re.sub(disclaimer, "disclaimer", text))
     enemy = re.compile(_ENEMY + (rf"|\b{re.escape(opponent)}\b" if opponent else ""), re.I)
     for clause in re.split(r"[.!?;\u3002\uff01\uff1f]", text):
         if _WARD.search(clause):
-            return None
+            return None, "vision_or_perspective"
         if not (re.search(_LOCATION, clause, re.I) or any(objective_events(clause))):
             continue
         for subject in enemy.finditer(clause):
@@ -988,7 +1171,7 @@ def checked_prose(text, facts, opponent, question=""):
                 if not re.search(r"\b(?:is|are|was|were|has|have|spotted|hiding|warded)\b", predicate, re.I):
                     continue
             if _OBSERVATION.search(predicate) or re.search(r"\b(?:spotted|saw|found)\b", prefix, re.I):
-                return None
+                return None, "vision_or_perspective"
     # The shared checker treats a named team's river count as redacted.
     # Normalize only the neutral vision directive, retaining all team names and numbers.
     text = re.sub(r"\briver vision\b", "vision setup", text, flags=re.I)
@@ -1000,8 +1183,9 @@ def checked_prose(text, facts, opponent, question=""):
             # prose for its causal, perspective, activation and numeric checks.
             text = _PERCENT.sub(" rate ", text)
             if "%" in text or re.search(r"\d\s*(?:percent|pct|por ciento|prozent|\u043f\u0440\u043e\u0446\u0435\u043d\u0442|\u0432\u0456\u0434\u0441\u043e\u0442|\ud37c\uc13c\ud2b8)", text, re.I):
-                return None
+                return None, "numeric_binding"
         elif "%" in text or not rates or _PERCENT_WORD.search(text):
-            return None
+            return None, "numeric_binding"
     text = _STRUCTURE.sub("label", text)
-    return registry.checked_numbers(text, question) if re.search(r"\d", text) else text
+    checked = registry.checked_numbers(text, question) if re.search(r"\d", text) else text
+    return (checked, None) if checked else (None, "numeric_binding")

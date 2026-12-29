@@ -155,6 +155,9 @@ def issue_brief(state: dict[str, Any], target: str, body: dict[str, Any], *, act
     opp_id = opponent_team(state)
     rules = rules_for(state)
 
+    # Activation puts the approved condition first only for a human revision.
+    objectives = list(plan.get("map_objectives") or [])
+    condition = objectives.pop(0) if plan.get("author_kind") == "HUMAN" and objectives else plan["series_intent"]
     bundle = {
         "brief_id": brief_id,
         "brief_version": brief_version,
@@ -172,8 +175,9 @@ def issue_brief(state: dict[str, Any], target: str, body: dict[str, Any], *, act
         "picks_by_team": picks_by_team,
         "bans": bans,
         "role_assignments": role_assignments,
-        "win_condition": plan["series_intent"],
-        "map_objectives": list(plan.get("map_objectives") or []),
+        "series_intent": plan["series_intent"],
+        "win_condition": condition,
+        "map_objectives": objectives,
         "constraints": list(plan.get("constraints") or []),
         "assumptions": list(plan.get("assumptions") or []),
         "scenario_options": list(plan.get("scenario_options") or []),
@@ -309,7 +313,7 @@ def _render_player_chat(payload: dict[str, Any]) -> str:
     teams_title = " vs ".join(payload["team_names"])
     lines = [
         f"**{teams_title} · Map {payload['map_no']}** ({payload['score']} · Patch {payload['patch_id']})",
-        f"**Plan:** {payload['win_condition']}",
+        f"**Win Condition:** {payload['win_condition']}",
     ]
     pick_summary = " | ".join(
         f"{team}: {', '.join(picks) if picks else '—'}" for team, picks in payload["picks_by_team"].items()
@@ -353,6 +357,15 @@ def _format_note_clock(game_ms: int | None) -> str:
     return f"{total_sec // 60:02d}:{total_sec % 60:02d}"
 
 
+def _staff_plan(bundle: dict[str, Any]) -> list[tuple[str, str]]:
+    # Pre-split snapshots only recorded intent under win_condition.
+    return [
+        ("Series Intent", _single_line(bundle.get("series_intent") or bundle["win_condition"])),
+        ("Win Condition", _single_line(bundle["win_condition"])),
+        *(("Objective", _single_line(obj)) for obj in bundle.get("map_objectives") or []),
+    ]
+
+
 def _render_staff_md(bundle: dict[str, Any]) -> str:
     teams_title = " vs ".join(bundle["team_names"])
     lines = [
@@ -367,10 +380,8 @@ def _render_staff_md(bundle: dict[str, Any]) -> str:
         f"- **Context Hash:** `{bundle['context_hash']}`",
         "",
         "## Win Condition & Plan",
-        f"- **Intent:** {_single_line(bundle['win_condition'])}",
+        *(f"- **{label}:** {value}" for label, value in _staff_plan(bundle)),
     ]
-    for obj in bundle.get("map_objectives") or []:
-        lines.append(f"- **Objective:** {_single_line(obj)}")
     for opt in bundle.get("scenario_options") or []:
         lines.append(f"- **Fallback Option:** {_single_line(opt)}")
     lines.extend(["", "## Locked Draft"])
@@ -449,10 +460,8 @@ def _render_staff_html(bundle: dict[str, Any]) -> str:
         f"Plan v{bundle['plan_version']} · Brief v{bundle['brief_version']} · "
         f"Context: {escape(bundle['context_hash'], quote=True)}</p>",
         "<h2>Win Condition &amp; Plan</h2><ul>",
-        f"<li><strong>Intent:</strong> {escape(_single_line(bundle['win_condition']), quote=True)}</li>",
+        *(f"<li><strong>{label}:</strong> {escape(value, quote=True)}</li>" for label, value in _staff_plan(bundle)),
     ]
-    for obj in bundle.get("map_objectives") or []:
-        parts.append(f"<li><strong>Objective:</strong> {escape(_single_line(obj), quote=True)}</li>")
     for opt in bundle.get("scenario_options") or []:
         parts.append(f"<li><strong>Fallback Option:</strong> {escape(_single_line(opt), quote=True)}</li>")
     parts.append("</ul><h2>Locked Draft</h2><ul>")
@@ -535,7 +544,8 @@ def _render_staff_chat(bundle: dict[str, Any]) -> str:
     teams_title = " vs ".join(bundle["team_names"])
     lines = [
         f"**[STAFF] {teams_title} · Map {bundle['map_no']}** ({bundle['score']} · Patch {bundle['patch_id']})",
-        f"**Plan v{bundle['plan_version']}:** {_single_line(bundle['win_condition'])}",
+        f"**Plan v{bundle['plan_version']}**",
+        *(f"**{label}:** {value}" for label, value in _staff_plan(bundle)),
     ]
     pick_summary = " | ".join(
         f"{team}: {', '.join(picks) if picks else '—'}" for team, picks in bundle["picks_by_team"].items()

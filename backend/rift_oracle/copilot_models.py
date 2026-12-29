@@ -258,6 +258,10 @@ class CopilotChatRequest(Contract):
         return self
 
 
+VerifierRuleFamily = Literal["numeric_binding", "mechanic_support", "scope_or_horizon", "vision_or_perspective",
+                             "forecast_or_execution", "forbidden_or_format", "brief_validation"]
+
+
 class CopilotChatResponse(Contract):
     resolved_context: CopilotThreadContext | None = None
     reply: str
@@ -268,5 +272,8 @@ class CopilotChatResponse(Contract):
     context_id: Identifier | None
     demo_remaining_today: NonNegativeInt
     fallback_reason: str | None
+    fallback_code: Literal["REPLY_TOO_LONG", "REPLY_UNVERIFIED", "BRIEF_UNVERIFIED", "TURN_CONFLICT",
+                           "PROVIDER_UNAVAILABLE", "DEMO_UNAVAILABLE", "UNAVAILABLE_SCOPE"] | None = None
+    verifier_rule_family: VerifierRuleFamily | None = None
     proposed_actions: list[CopilotActionProposal] = Field(default_factory=list, max_length=4)
     tactical_brief: TacticalBriefDraft | None = None
