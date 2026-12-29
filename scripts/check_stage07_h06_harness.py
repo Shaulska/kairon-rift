@@ -75,7 +75,7 @@ def _synthetic_self_check_scores(blind_key: dict) -> dict:
             "effort_metrics": {
                 "search_steps": 1,
                 "episode_location_verified": True,
-                "latency_ms": 18.5,
+                "latency_ms": 19,
             },
         }
         cases.append(entry)

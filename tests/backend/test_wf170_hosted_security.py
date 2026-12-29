@@ -12,6 +12,7 @@ import pytest
 from rift_oracle.app import create_app, is_free_route
 from rift_oracle.hosted import create_hosted_app, create_hosted_app_from_env
 from rift_oracle.hosted_store import HOSTED_COOKIE, migrate
+from tests.backend.test_wf186_interactive_research_lab import COMPARE, PACKETS, VALIDATE, prefix, review
 from tests.backend.test_connected_workflow import command, post, start_replay
 from tests.backend.test_phase_b1_playbook_spaces import BLUEPRINT, BOOKS
 from tests.backend.test_phase_b4_soloq_and_scrims import GRID
@@ -45,6 +46,7 @@ COPILOT_STAFF = {
     ("GET", "/v1/copilot/status"), ("POST", "/v1/copilot/test"),
     ("POST", "/v1/copilot/chat"), ("POST", "/v1/copilot/transcribe"),
 }
+RESEARCH_STAFF = {("POST", COMPARE), ("GET", PACKETS), ("POST", VALIDATE)}
 PUBLIC_ROUTE_ALLOWLIST = {False: ALWAYS_PUBLIC, True: ALWAYS_PUBLIC | FREE_TIER_PUBLIC}
 DOCS = ("/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json")
 
@@ -74,10 +76,10 @@ def _inventory(app):
         assert isinstance(route.original_route, APIRoute), route.path
         assert route.methods and route.path
         routes.extend((method, route.path) for method in route.methods)
-    assert len(routes) == 116
+    assert len(routes) == 119
     assert len(routes) == len(set(routes)), "Duplicate method and path can hide a handler"
-    assert ALWAYS_PUBLIC | FREE_TIER_PUBLIC | COPILOT_STAFF <= set(routes)
-    assert COPILOT_STAFF.isdisjoint(ALWAYS_PUBLIC | FREE_TIER_PUBLIC)
+    assert ALWAYS_PUBLIC | FREE_TIER_PUBLIC | COPILOT_STAFF | RESEARCH_STAFF <= set(routes)
+    assert (COPILOT_STAFF | RESEARCH_STAFF).isdisjoint(ALWAYS_PUBLIC | FREE_TIER_PUBLIC)
     return sorted(routes)
 
 
@@ -106,7 +108,7 @@ def test_anonymous_route_inventory(hosted, free):
             kwargs = {"json": {}} if method in {"POST", "PATCH", "PUT"} else {}
             response = client.request(method, path, follow_redirects=False, **kwargs)
             print("staff", method, template, response.status_code)
-            if (method, template) in COPILOT_STAFF:
+            if (method, template) in COPILOT_STAFF | RESEARCH_STAFF:
                 assert response.status_code == 401
             assert response.status_code in (401, 403), (method, template, response.status_code)
             assert "set-cookie" not in response.headers
@@ -158,6 +160,8 @@ def test_reads_never_write_or_change_cookies(hosted, teams):
                 END LOOP;
             END $$;
         """)
+        with app.state.scouting._connection() as sqlite:
+            changes = sqlite.total_changes
         for method, template in _inventory(app):
             if method not in ("GET", "HEAD"):
                 continue
@@ -168,11 +172,26 @@ def test_reads_never_write_or_change_cookies(hosted, teams):
             for reader in (anonymous, client):
                 response = reader.request(method, path, params=params.get(template), follow_redirects=False)
                 print("read", method, template, "guest" if reader is anonymous else "staff", response.status_code)
-                if (method, template) in COPILOT_STAFF:
+                if (method, template) in COPILOT_STAFF | RESEARCH_STAFF:
                     assert response.status_code == (401 if reader is anonymous else 200)
                 assert response.status_code not in (422, 500), template
                 assert "set-cookie" not in response.headers, template
                 assert db.execute("SELECT is_called FROM write_probe").fetchone() == (False,), template
+        packet_data = coach.get(PACKETS).json()
+        for path, payload in [(COMPARE, prefix(3)), (COMPARE, dict(mode="WORKSPACE", workspace_id=workspace, top_k=5)),
+                              (VALIDATE, review(packet_data["packets"]))]:
+            for reader, expected in ((anonymous, 401), (coach, 200)):
+                response = reader.post(path, json=payload)
+                assert response.status_code == expected, response.text
+                assert "set-cookie" not in response.headers
+                assert db.execute("SELECT is_called FROM write_probe").fetchone() == (False,)
+        assert coach.post(VALIDATE, json={}).status_code == 422
+        assert clients["coach_b"].post(COMPARE, json={
+            "mode": "WORKSPACE", "workspace_id": workspace, "top_k": 5,
+        }).status_code in (403, 404)
+        with app.state.scouting._connection() as sqlite:
+            assert sqlite.total_changes == changes
+        assert db.execute("SELECT is_called FROM write_probe").fetchone() == (False,)
         # Positive control for the probe and mutation auditing.
         assert coach.post("/v1/auth/logout", json={}).status_code == 200
         assert db.execute("SELECT is_called FROM write_probe").fetchone() == (True,)

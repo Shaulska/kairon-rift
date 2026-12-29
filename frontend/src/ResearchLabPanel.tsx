@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
-import type { ResearchGate, ResearchRun, ResearchRunsResponse } from "../../contracts/generated/http";
-import { api, ApiError } from "./api";
+import { useEffect, useState, type ReactNode } from "react";
+import type { AuthStatusResponse, ResearchRun, ResearchRunsResponse } from "../../contracts/generated/http";
+import { api, ApiError, kbApi } from "./api";
 import { Button } from "./WorkspaceUi";
+import { KaironIcon } from "./components/icons";
+import { ResearchShadowSandbox } from "./ResearchShadowSandbox";
+import { ResearchH06Bench } from "./ResearchH06Bench";
 import "./research-lab.css";
 
 const families = [
@@ -39,41 +42,40 @@ const reasons = new Map([
 
 const gateMarks = { PASS_OFFLINE: "✓", FAIL_OFFLINE: "×", OPEN: "○", NOT_REPORTED: "–" };
 
-function countGates(gates: ResearchGate[]) {
-  const counts = { PASS_OFFLINE: 0, FAIL_OFFLINE: 0, OPEN: 0, NOT_REPORTED: 0 };
-  for (const gate of gates) counts[gate.status]++;
-  return counts;
+function inFamily(run: ResearchRun, family: string) {
+  return !family || run.model_id === family ||
+    run.model_id.split("/").some(part => part.trim().split(/[-_]/)[0] === family);
 }
 
-function ModelSummary({ runs }: { runs: ResearchRun[] }) {
-  return <section aria-label="Model admission" className="research-models-strip">
-    {families.map(([id, label, question]) => {
-      // The archive includes versions, variants and joint runs such as M01-v2 / M04.
-      const records = runs.filter(run =>
-        run.model_id.split("/").some(part => part.trim().split(/[-_]/)[0] === id),
-      );
-      const counts = countGates(records.flatMap(run => run.gate_results));
-      return <section key={id} className="kr-surface-z0">
-        <h3><code>{id}</code> {label}</h3>
-        <p>{question}</p>
-        <div className="research-row">
-          <span className="research-status">Offline testing · Not live</span>
-          <small>{records.length ? `${records.length} ${records.length === 1 ? "run" : "runs"}` : "Unverified"}</small>
-        </div>
-        {!!records.length && <div className="research-counts">
-          <span data-result="PASS_OFFLINE">{counts.PASS_OFFLINE} pass</span>
-          <span data-result="FAIL_OFFLINE">{counts.FAIL_OFFLINE} fail</span>
-          <span data-result="OPEN">{counts.OPEN} open</span>
-          <span>{counts.NOT_REPORTED} unreported</span>
-        </div>}
-      </section>;
-    })}
+function runKey(run: ResearchRun) {
+  return JSON.stringify([run.protocol_id, run.model_id, run.run_id]);
+}
+
+function GateMatrix({ runs }: { runs: ResearchRun[] }) {
+  return <section className="lab-matrix kr-surface-z0" aria-label="G0–G8 gate matrix">
+    <div className="research-row">
+      <h3>G0–G8 gate matrix</h3>
+      <span className="research-note">✓ Pass · × Fail · ○ Open · – Unreported</span>
+    </div>
+    <p className="research-note">WF-092 and WF-102 use the shadow checklist. Other rows use the general research protocol.
+      Project policy locks G1–G6 remain separate. Each row stands alone.</p>
+    {runs.map(run => <div className="lab-gate-row" key={runKey(run)}>
+      <div><strong>{run.model_id}</strong> · {run.run_id}
+        <small>{run.protocol_id} · {run.checklist === "SHADOW" ? "Shadow checklist" : "General protocol"}</small>
+      </div>
+      <ul className="research-gates" aria-label={run.run_id}>
+        {run.gate_results.map(g => <li key={g.gate_id} data-result={g.status} title={g.name}>
+          {g.gate_id}<span aria-hidden="true">{gateMarks[g.status]}</span>
+          <span className="sr-only"> {g.name} · {g.status.replaceAll("_", " ")}</span>
+        </li>)}
+      </ul>
+    </div>)}
   </section>;
 }
 
 function RunCard({ run }: { run: ResearchRun }) {
   const gates = run.gate_results;
-  const passed = countGates(gates).PASS_OFFLINE;
+  const passed = gates.filter(g => g.status === "PASS_OFFLINE").length;
   return <article className="kr-surface-z0 evidence-stack">
     <header className="research-row">
       <h3>{coachRunTitle(run.model_id)}</h3>
@@ -109,7 +111,7 @@ function RunCard({ run }: { run: ResearchRun }) {
         {run.rejection_reason && <><dt>Finding</dt><dd>{run.rejection_reason}</dd></>}
         <dt>Dataset</dt><dd>{run.dataset_scope}</dd>
         <dt>Features</dt><dd>{run.feature_summary}</dd>
-        <dt>Baseline</dt><dd>{run.baseline_comparison}</dd>
+        <dt>Comparison</dt><dd>{run.baseline_comparison}</dd>
         <dt>Calibration</dt><dd>{run.calibration_summary}</dd>
         <dt>Coverage</dt><dd>{run.coverage_summary}</dd>
       </dl>
@@ -126,7 +128,6 @@ function Registry({ data }: { data: ResearchRunsResponse }) {
   if (data.registry_status === "UNCONFIGURED") {
     return <section className="research-row research-registry kr-surface-z0" aria-label="Local registry">
       <h2>Local registry</h2>
-      <span className="research-pill">{data.registry_status}</span>
       <p>No promotion history connected.</p>
     </section>;
   }
@@ -158,42 +159,186 @@ function Registry({ data }: { data: ResearchRunsResponse }) {
   </section>;
 }
 
-export function ResearchLabPanel({ onAuthError }: { onAuthError: (error: unknown) => void }) {
+type Report = (error: unknown) => void;
+
+function useRead<T>(read: (signal: AbortSignal) => Promise<T>, report: Report) {
   const [attempt, setAttempt] = useState(0);
-  const [data, setData] = useState<ResearchRunsResponse | null>(null);
+  const [data, setData] = useState<T>();
   const [failed, setFailed] = useState(false);
-  const [filter, setFilter] = useState(() => new URLSearchParams(location.search).get("researchModel") ?? "");
-
-  function selectModel(value: string) {
-    setFilter(value);
-    const url = new URL(location.href);
-    if (value) url.searchParams.set("researchModel", value);
-    else url.searchParams.delete("researchModel");
-    try {
-      history.replaceState(history.state, "", url);
-    } catch {
-      // Keep the local filter usable when the browser restricts history.
-    }
-  }
-
   useEffect(() => {
     const controller = new AbortController();
     setFailed(false);
-    api.researchRuns(controller.signal)
-      .then(value => { if (!controller.signal.aborted) setData(value); })
+    read(controller.signal)
+      .then(value => {
+        if (!controller.signal.aborted) {
+          if (value) setData(value);
+          else setFailed(true);
+        }
+      })
       .catch(error => {
         if (controller.signal.aborted) return;
-        if (error instanceof ApiError && error.status === 401) onAuthError(error);
+        if (error instanceof ApiError && error.status === 401) report(error);
         else setFailed(true);
       });
     return () => controller.abort();
-  }, [attempt, onAuthError]);
+  }, [read, report, attempt]);
+  return { data, failed, retry: () => setAttempt(value => value + 1) };
+}
 
-  const models = [...new Set(data?.runs.map(run => run.model_id))];
-  const model = models.includes(filter) ? filter : "";
-  const runs = data?.runs.filter(run => !model || run.model_id === model) ?? [];
+function Pending({ name, source }: { name: string; source: { failed: boolean; retry: () => void } }) {
+  return source.failed ? <div className="research-row" role="alert">{name} unavailable.
+    <Button variant="secondary" onClick={source.retry}>Retry</Button>
+  </div> : <p role="status">Loading {name.toLowerCase()}…</p>;
+}
+
+function Digest({ value }: { value: string }) {
+  const [feedback, setFeedback] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setFeedback("Copied");
+    } catch {
+      setFeedback("Copy manually · " + value);
+    }
+  }
+  return <div className="research-row">
+    <code title={value}>{value.replace(/^sha256:/, "").slice(0, 12)}…</code>
+    <Button variant="ghost" icon="copy" onClick={copy}>Copy digest</Button>
+    <small role="status">{feedback}</small>
+  </div>;
+}
+
+function ReferenceStatus({ report, registry }: { report: Report; registry?: string }) {
+  const kb = useRead(kbApi.status, report);
+  const patches = useRead(api.patchRegimes, report);
+  const ops = useRead(api.opsHealth, report);
+  const cohort = kb.data;
+  const bothOff = registry === "UNCONFIGURED" && ops.data?.mode === "UNCONFIGURED";
+  return <section className="lab-strip kr-surface-z0" aria-label="Data and operational status">
+    <section>
+      <h3>Knowledge base</h3>
+      {!cohort ? <Pending name="Knowledge base" source={kb} /> : !cohort.configured ?
+        <p>No edition connected. Coverage unknown.</p> : <>
+        <div className="research-row">
+          <strong>{cohort.total_matches.toLocaleString("en-US")} matches</strong>
+          <span className="research-status">{cohort.synthetic ? "Synthetic" : "Historical"}</span>
+        </div>
+        <p>{Object.entries(cohort.league_counts).map(([league, n]) => league + " " + n).join(" · ") || "League counts unknown"}</p>
+        <p>Freshness unknown · Offline snapshot</p>
+        {cohort.sqlite_sha256 ? <Digest key={cohort.sqlite_sha256} value={cohort.sqlite_sha256} /> : <small>Digest unavailable</small>}
+      </>}
+    </section>
+    <section>
+      <h3>Patch regime</h3>
+      <p>KB patches · {cohort?.configured && cohort.available_patches.join(", ") || "Unknown"}</p>
+      <p>KB reset · {cohort?.active_reset_patch ?? (cohort?.configured ? "None registered" : "Unknown")}</p>
+      {!patches.data ? <Pending name="Patch regime" source={patches} /> : <>
+        <p>Default floor · {patches.data.default_from_patch ?? (patches.data.configured ? "None registered" : "Unconfigured")}</p>
+        <small>{patches.data.default_floor_policy?.replaceAll("_", " ") ?? "Policy unknown"}</small>
+      </>}
+    </section>
+    <section>
+      <h3>Operations &amp; feeds</h3>
+      {!ops.data ? <Pending name="Operations" source={ops} /> : <>
+        <p>{bothOff ? "Health & registry" : "Health"} · <code>{ops.data.mode}</code>
+          {ops.data.status !== ops.data.mode && " · " + ops.data.status}</p>
+        {ops.data.feeds?.map(feed => <p key={feed.source_name + feed.feed_kind}>{feed.source_name} · {feed.status} · {
+          feed.freshness_age_seconds == null ? "Age unknown" : feed.freshness_age_seconds + "s old"}</p>)}
+      </>}
+      {!bothOff && <p>Registry · <code>{registry ?? "Unknown"}</code></p>}
+      <code>SCRIM_FEED_NOT_PROVISIONED</code>
+    </section>
+  </section>;
+}
+
+const tools = [
+  ["Timed replay", "timed-replay", "Inspect decisions at the replay cursor.", "replay-clip"],
+  ["Source-backed review", "retrospective", "Review a past map against its source.", "replay-rofl"],
+  ["Delayed series", "delayed-analysis", "Check state age and perspective.", "as-known-then"],
+] as const;
+
+function Observers({ local }: { local: boolean }) {
+  return <section className="lab-observers">
+    <h2>Observer &amp; Replay Tools</h2>
+    <div className="lab-links">
+      {tools.map(([name, route, description, icon]) => {
+        const content = <><KaironIcon name={icon} size={24} /><div><strong>{name}</strong><p>{description}</p></div></>;
+        return local || route === "timed-replay"
+          ? <a key={route} className="kr-surface-z0" href={"?workspace=" + route} aria-label={name}>{content}</a>
+          : <div key={route} className="kr-surface-z0">{content}</div>;
+      })}
+    </div>
+    {!local && <p className="research-note">Source-backed review and Delayed series · Local archives only · Try Timed replay.</p>}
+  </section>;
+}
+
+function Workbench({ id, title, boundary, children }: {
+  id: string; title: string; boundary: string; children: ReactNode;
+}) {
+  const [started, setStarted] = useState(false);
+  return <details id={id} className="lab-workbench kr-surface-z0"
+    onToggle={e => { if (e.currentTarget.open) setStarted(true); }}
+    onKeyDown={e => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.currentTarget.open = false;
+      e.currentTarget.querySelector("summary")?.focus();
+    }}>
+    <summary>{title}<span>{boundary}</span></summary>
+    {started && children}
+  </details>;
+}
+
+const familyLabels = ["M01", "M02", "M04", "M06 / M07", "M08"];
+
+function Archive({ data }: { data: ResearchRunsResponse }) {
+  const [params, setParams] = useState(() => new URLSearchParams(location.search));
+  const family = familyLabels.find(id => id === params.get("researchFamily")) ?? "";
+  const models = [...new Set(data.runs.map(run => run.model_id))];
+  const model = models.find(id => id === params.get("researchModel")) ?? "";
+  const runs = data.runs.filter(run => inFamily(run, family) && (!model || model === run.model_id));
+  function select(key: string, value: string) {
+    const url = new URL(location.href);
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+    setParams(url.searchParams);
+    try { history.replaceState(history.state, "", url); } catch { /* Filters remain usable without history. */ }
+  }
+  return <>
+    <div className="research-row research-filter">
+      <h2>Offline test runs</h2>
+      <span className="research-note" role="status">Showing {runs.length} of {data.runs.length} runs</span>
+      <label className="research-select-wrap">Family
+        <select className="brief-control" value={family} onChange={e => select("researchFamily", e.target.value)}>
+          <option value="">All families</option>
+          {familyLabels.map(id => <option key={id}>{id}</option>)}
+        </select>
+      </label>
+      <label className="research-select-wrap">Model
+        <select className="brief-control" value={model} onChange={e => select("researchModel", e.target.value)}>
+          <option value="">All models</option>
+          {models.map(id => <option key={id}>{id}</option>)}
+        </select>
+      </label>
+    </div>
+    <p className="research-note">Families include joint studies. Model matches the exact identifier.</p>
+    {family && <p>{families.find(([id]) => id === family)?.[2] ?? "When is the objective window still feasible?"}</p>}
+    {runs.length ? <GateMatrix runs={runs} /> : <p>No matching runs. Clear a filter to see more.</p>}
+    <div className="research-grid">{runs.map(run => <RunCard run={run} key={runKey(run)} />)}</div>
+    <Registry data={data} />
+  </>;
+}
+
+export function ResearchLabPanel({ onAuthError, workspaceId, localArchives, auth }: {
+  onAuthError: Report; workspaceId?: string; localArchives?: boolean; auth?: AuthStatusResponse;
+}) {
+  if (!auth?.authenticated || !auth.allowed_operations.includes("workspace.read")) return <p>Staff read access required.</p>;
+  return <Research report={onAuthError} workspaceId={workspaceId} local={Boolean(localArchives)} />;
+}
+
+function Research({ report, workspaceId, local }: { report: Report; workspaceId?: string; local: boolean }) {
+  const archive = useRead(api.researchRuns, report);
   return <div className="research-lab">
-    <section className="research-boundary">
+    <section id="research-overview" className="research-boundary" tabIndex={-1}>
       <div className="research-row">
         <h2>No predictions in live matches</h2>
         <strong className="research-row">
@@ -204,24 +349,18 @@ export function ResearchLabPanel({ onAuthError }: { onAuthError: (error: unknown
       </div>
       <p>No model has passed all nine offline checks (G0–G8). Use draft evidence and your confirmed plan. Live win odds are unavailable.</p>
     </section>
-    {failed ? <div className="panel" role="alert">
-      Research records unavailable. <Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>
-    </div> : !data ? <p role="status">Loading research records…</p> : <>
-      <ModelSummary runs={data.runs} />
-      <p className="research-note">Counts include joint studies in each family. Match use requires all nine checks, coach testing and owner approval.</p>
-      <div className="research-row research-filter">
-        <h2>Offline test runs</h2>
-        <span className="research-note" role="status">Showing {runs.length} of {data.runs.length} runs</span>
-        <label className="evidence-select research-select-wrap">Model
-          <select className="brief-control" value={model} onChange={e => selectModel(e.target.value)}>
-            <option value="">All models</option>
-            {models.map(id => <option key={id} value={id}>{coachRunTitle(id)} ({id})</option>)}
-          </select>
-        </label>
-      </div>
-      {!runs.length && <p>No runs available.</p>}
-      <div className="research-grid">{runs.map(run => <RunCard run={run} key={run.run_id} />)}</div>
-      <Registry data={data} />
-    </>}
+    <ReferenceStatus report={report} registry={archive.data?.registry_status} />
+    <Observers local={local} />
+    <Workbench id="shadow-draft" title="Shadow Draft Ranker Sandbox (M02_L2_cond vs M02_B0_pop)"
+      boundary="SHADOW · OFFLINE CANDIDATE · G4 failed on bans · G8 open · MODEL_NOT_ADMITTED">
+      <ResearchShadowSandbox key={workspaceId} workspaceId={workspaceId} data={archive.data} report={report} />
+    </Workbench>
+    <Workbench id="h06" title="H06 Paired Evaluation Bench (Rehearsal)"
+      boundary="Rehearsal only (AI_SIMULATED_H06_DRY_RUN) · human_coach_validation = NOT_RUN · Does NOT close G8 or admit models.">
+      <ResearchH06Bench report={report} />
+    </Workbench>
+    <section className="lab-archive" id="offline-runs" tabIndex={-1}>
+      {archive.data ? <Archive data={archive.data} /> : <Pending source={archive} name="Research records" />}
+    </section>
   </div>;
 }

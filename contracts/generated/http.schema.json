@@ -7347,6 +7347,376 @@
       "title": "ForkBlueprintRequest",
       "type": "object"
     },
+    "H06Card": {
+      "additionalProperties": false,
+      "properties": {
+        "choice": {
+          "title": "Choice",
+          "type": "string"
+        },
+        "evidence": {
+          "title": "Evidence",
+          "type": "string"
+        },
+        "limitation": {
+          "title": "Limitation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "choice",
+        "evidence",
+        "limitation"
+      ],
+      "title": "H06Card",
+      "type": "object"
+    },
+    "H06CaseReview": {
+      "additionalProperties": false,
+      "properties": {
+        "Option A": {
+          "$ref": "#/$defs/H06OptionScore"
+        },
+        "Option B": {
+          "$ref": "#/$defs/H06OptionScore"
+        },
+        "case_cutoff": {
+          "title": "Case Cutoff",
+          "type": "string"
+        },
+        "case_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "effort_metrics": {
+          "$ref": "#/$defs/H06Effort"
+        },
+        "packet_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Packet Sha256",
+          "type": "string"
+        },
+        "paired_outcome": {
+          "enum": [
+            "MATERIAL_IMPROVEMENT",
+            "EQUIVALENT"
+          ],
+          "title": "Paired Outcome",
+          "type": "string"
+        },
+        "preferred_option": {
+          "anyOf": [
+            {
+              "enum": [
+                "Option A",
+                "Option B",
+                "NONE",
+                "TIE"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Preferred Option"
+        },
+        "rationale": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "case_id",
+        "case_cutoff",
+        "packet_sha256",
+        "Option A",
+        "Option B",
+        "preferred_option",
+        "paired_outcome",
+        "rationale",
+        "effort_metrics"
+      ],
+      "title": "H06CaseReview",
+      "type": "object"
+    },
+    "H06Effort": {
+      "additionalProperties": false,
+      "properties": {
+        "episode_location_verified": {
+          "title": "Episode Location Verified",
+          "type": "boolean"
+        },
+        "latency_ms": {
+          "minimum": 0,
+          "title": "Latency Ms",
+          "type": "integer"
+        },
+        "search_steps": {
+          "minimum": 0,
+          "title": "Search Steps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "search_steps",
+        "latency_ms",
+        "episode_location_verified"
+      ],
+      "title": "H06Effort",
+      "type": "object"
+    },
+    "H06OptionScore": {
+      "additionalProperties": false,
+      "properties": {
+        "dimensions": {
+          "additionalProperties": {
+            "maximum": 2,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Dimensions",
+          "type": "object"
+        },
+        "guardrails": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Guardrails",
+          "type": "object"
+        }
+      },
+      "required": [
+        "dimensions",
+        "guardrails"
+      ],
+      "title": "H06OptionScore",
+      "type": "object"
+    },
+    "H06Packet": {
+      "additionalProperties": false,
+      "properties": {
+        "admissible_cutoff": {
+          "title": "Admissible Cutoff",
+          "type": "string"
+        },
+        "case_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "decision_question": {
+          "title": "Decision Question",
+          "type": "string"
+        },
+        "human_coach_validation": {
+          "const": "NOT_RUN",
+          "title": "Human Coach Validation",
+          "type": "string"
+        },
+        "option_a": {
+          "$ref": "#/$defs/H06Card"
+        },
+        "option_b": {
+          "$ref": "#/$defs/H06Card"
+        },
+        "packet_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Packet Sha256",
+          "type": "string"
+        },
+        "protocol_version": {
+          "const": "h06-kit-v1.0",
+          "title": "Protocol Version",
+          "type": "string"
+        },
+        "rubric": {
+          "$ref": "#/$defs/H06Rubric"
+        },
+        "scenario_context": {
+          "title": "Scenario Context",
+          "type": "string"
+        },
+        "study_mode": {
+          "const": "AI_SIMULATED_H06_DRY_RUN",
+          "title": "Study Mode",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "study_mode",
+        "human_coach_validation",
+        "case_id",
+        "title",
+        "scenario_context",
+        "decision_question",
+        "admissible_cutoff",
+        "packet_sha256",
+        "option_a",
+        "option_b",
+        "rubric"
+      ],
+      "title": "H06Packet",
+      "type": "object"
+    },
+    "H06PacketsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "epistemic_boundary": {
+          "title": "Epistemic Boundary",
+          "type": "string"
+        },
+        "packets": {
+          "items": {
+            "$ref": "#/$defs/H06Packet"
+          },
+          "title": "Packets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "packets",
+        "epistemic_boundary"
+      ],
+      "title": "H06PacketsResponse",
+      "type": "object"
+    },
+    "H06Rubric": {
+      "additionalProperties": false,
+      "properties": {
+        "dimensions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Dimensions",
+          "type": "object"
+        },
+        "effort_metrics": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Effort Metrics",
+          "type": "object"
+        },
+        "guardrail_counters": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Guardrail Counters",
+          "type": "array"
+        },
+        "scale": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Scale",
+          "type": "object"
+        }
+      },
+      "required": [
+        "dimensions",
+        "scale",
+        "guardrail_counters",
+        "effort_metrics"
+      ],
+      "title": "H06Rubric",
+      "type": "object"
+    },
+    "H06Submission": {
+      "additionalProperties": false,
+      "properties": {
+        "cases": {
+          "items": {
+            "$ref": "#/$defs/H06CaseReview"
+          },
+          "title": "Cases",
+          "type": "array"
+        },
+        "human_coach_validation": {
+          "const": "NOT_RUN",
+          "default": "NOT_RUN",
+          "title": "Human Coach Validation",
+          "type": "string"
+        },
+        "protocol_version": {
+          "const": "h06-kit-v1.0",
+          "title": "Protocol Version",
+          "type": "string"
+        },
+        "reviewer_role": {
+          "enum": [
+            "COACH",
+            "ANALYST",
+            "DOMAIN_REVIEWER"
+          ],
+          "title": "Reviewer Role",
+          "type": "string"
+        },
+        "study_mode": {
+          "const": "AI_SIMULATED_H06_DRY_RUN",
+          "default": "AI_SIMULATED_H06_DRY_RUN",
+          "title": "Study Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "reviewer_role",
+        "cases"
+      ],
+      "title": "H06Submission",
+      "type": "object"
+    },
+    "H06ValidationResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "epistemic_boundary": {
+          "title": "Epistemic Boundary",
+          "type": "string"
+        },
+        "evaluated_cases": {
+          "const": 4,
+          "title": "Evaluated Cases",
+          "type": "integer"
+        },
+        "normalized_submission": {
+          "$ref": "#/$defs/H06Submission"
+        },
+        "submission_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Submission Sha256",
+          "type": "string"
+        },
+        "valid": {
+          "const": true,
+          "title": "Valid",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "valid",
+        "evaluated_cases",
+        "submission_sha256",
+        "normalized_submission",
+        "epistemic_boundary"
+      ],
+      "title": "H06ValidationResponse",
+      "type": "object"
+    },
     "HostedEndSessionRequest": {
       "additionalProperties": false,
       "properties": {
@@ -14824,6 +15194,33 @@
       "title": "PracticeSummary",
       "type": "object"
     },
+    "PriorityDraftStep": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "PICK",
+            "BAN"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "priority": {
+          "enum": [
+            "FIRST",
+            "SECOND"
+          ],
+          "title": "Priority",
+          "type": "string"
+        }
+      },
+      "required": [
+        "priority",
+        "kind"
+      ],
+      "title": "PriorityDraftStep",
+      "type": "object"
+    },
     "ProbabilityEstimate": {
       "additionalProperties": false,
       "properties": {
@@ -15963,6 +16360,394 @@
       "title": "ReplayWindow",
       "type": "object"
     },
+    "ResearchCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "b0_probability": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "B0 Probability"
+        },
+        "b0_rank": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "B0 Rank"
+        },
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "champion_name": {
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "delta_vs_b0": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Delta Vs B0"
+        },
+        "m02_probability": {
+          "ge": 0,
+          "le": 1,
+          "title": "M02 Probability",
+          "type": "number"
+        },
+        "rank": {
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "rank_shift": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rank Shift"
+        },
+        "riot_catalog_image_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Riot Catalog Image Url"
+        }
+      },
+      "required": [
+        "rank",
+        "champion_id",
+        "champion_name",
+        "riot_catalog_image_url",
+        "m02_probability",
+        "b0_probability",
+        "delta_vs_b0",
+        "b0_rank",
+        "rank_shift"
+      ],
+      "title": "ResearchCandidate",
+      "type": "object"
+    },
+    "ResearchComparison": {
+      "additionalProperties": false,
+      "properties": {
+        "acting_side": {
+          "anyOf": [
+            {
+              "enum": [
+                "BLUE",
+                "RED"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Acting Side"
+        },
+        "acting_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Acting Team Id"
+        },
+        "action_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "PICK",
+                "BAN"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Action Kind"
+        },
+        "b0_other_mass": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "B0 Other Mass"
+        },
+        "b0_probability_sum": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "B0 Probability Sum"
+        },
+        "baseline_alpha": {
+          "const": 50.0,
+          "title": "Baseline Alpha",
+          "type": "number"
+        },
+        "baseline_status": {
+          "enum": [
+            "AVAILABLE",
+            "UNAVAILABLE"
+          ],
+          "title": "Baseline Status",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "WORKSPACE_SNAPSHOT",
+            "HYPOTHETICAL_PREFIX"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/ResearchCandidate"
+          },
+          "title": "Candidates",
+          "type": "array"
+        },
+        "context_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Sha256",
+          "type": "string"
+        },
+        "gate_summary": {
+          "const": "G4 failed on bans · G8 open",
+          "title": "Gate Summary",
+          "type": "string"
+        },
+        "legal_pool_size": {
+          "minimum": 0,
+          "title": "Legal Pool Size",
+          "type": "integer"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "m02_other_mass": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "M02 Other Mass"
+        },
+        "m02_probability_sum": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "M02 Probability Sum"
+        },
+        "other_count": {
+          "minimum": 0,
+          "title": "Other Count",
+          "type": "integer"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Phase"
+        },
+        "pool_basis": {
+          "const": "PATCH_POOL_MINUS_FEARLESS",
+          "title": "Pool Basis",
+          "type": "string"
+        },
+        "pool_basis_caveats": {
+          "items": {
+            "const": "DISABLEMENTS_UNVERIFIED",
+            "type": "string"
+          },
+          "title": "Pool Basis Caveats",
+          "type": "array"
+        },
+        "serving_admission": {
+          "const": "MODEL_NOT_ADMITTED",
+          "title": "Serving Admission",
+          "type": "string"
+        },
+        "shadow_status": {
+          "const": "OFFLINE_PROSPECTIVE_CANDIDATE_PENDING_G0_G8",
+          "title": "Shadow Status",
+          "type": "string"
+        },
+        "source_mode": {
+          "enum": [
+            "LOCAL_GRID_ARCHIVE",
+            "LEAGUEPEDIA_ARCHIVE",
+            "SYNTHETIC_FIXTURE"
+          ],
+          "title": "Source Mode",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ACTIVE_TURN",
+            "DRAFT_COMPLETE",
+            "PRIORITY_UNRESOLVED",
+            "EMPTY_LEGAL_POOL",
+            "REGIME_WITHHELD"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Turn"
+        }
+      },
+      "required": [
+        "status",
+        "context_sha256",
+        "basis",
+        "synthetic",
+        "source_mode",
+        "serving_admission",
+        "shadow_status",
+        "gate_summary",
+        "pool_basis",
+        "pool_basis_caveats",
+        "turn",
+        "phase",
+        "action_kind",
+        "acting_side",
+        "acting_team_id",
+        "legal_pool_size",
+        "baseline_status",
+        "baseline_alpha",
+        "candidates",
+        "m02_other_mass",
+        "b0_other_mass",
+        "other_count",
+        "m02_probability_sum",
+        "b0_probability_sum",
+        "limitations"
+      ],
+      "title": "ResearchComparison",
+      "type": "object"
+    },
+    "ResearchDraftAction": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "BAN",
+            "PICK"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "side": {
+          "enum": [
+            "BLUE",
+            "RED"
+          ],
+          "title": "Side",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "side",
+        "champion_id"
+      ],
+      "title": "ResearchDraftAction",
+      "type": "object"
+    },
     "ResearchGate": {
       "additionalProperties": false,
       "properties": {
@@ -16004,6 +16789,90 @@
       "title": "ResearchGate",
       "type": "object"
     },
+    "ResearchPrefixRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/ResearchDraftAction"
+          },
+          "maxItems": 20,
+          "title": "Actions",
+          "type": "array"
+        },
+        "blue_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Blue Team Id",
+          "type": "string"
+        },
+        "first_pick_side": {
+          "enum": [
+            "BLUE",
+            "RED"
+          ],
+          "title": "First Pick Side",
+          "type": "string"
+        },
+        "mode": {
+          "const": "PREFIX",
+          "title": "Mode",
+          "type": "string"
+        },
+        "patch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "prior_map_champions": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Prior Map Champions",
+          "type": "array"
+        },
+        "red_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Red Team Id",
+          "type": "string"
+        },
+        "ruleset": {
+          "enum": [
+            "STANDARD",
+            "FEARLESS"
+          ],
+          "title": "Ruleset",
+          "type": "string"
+        },
+        "top_k": {
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Top K",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mode",
+        "patch_id",
+        "ruleset",
+        "blue_team_id",
+        "red_team_id",
+        "first_pick_side",
+        "prior_map_champions",
+        "actions",
+        "top_k"
+      ],
+      "title": "ResearchPrefixRequest",
+      "type": "object"
+    },
     "ResearchRun": {
       "additionalProperties": false,
       "properties": {
@@ -16013,6 +16882,15 @@
         },
         "calibration_summary": {
           "title": "Calibration Summary",
+          "type": "string"
+        },
+        "checklist": {
+          "default": "PROTOCOL",
+          "enum": [
+            "SHADOW",
+            "PROTOCOL"
+          ],
+          "title": "Checklist",
           "type": "string"
         },
         "coverage_summary": {
@@ -16115,6 +16993,20 @@
     "ResearchRunsResponse": {
       "additionalProperties": false,
       "properties": {
+        "draft_order": {
+          "items": {
+            "$ref": "#/$defs/PriorityDraftStep"
+          },
+          "title": "Draft Order",
+          "type": "array"
+        },
+        "fixture_roster": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Fixture Roster",
+          "type": "object"
+        },
         "promotion_decisions": {
           "items": {
             "$ref": "#/$defs/ModelPromotionDecision"
@@ -16155,9 +17047,54 @@
         "runs",
         "registry_status",
         "registry_models",
-        "promotion_decisions"
+        "promotion_decisions",
+        "draft_order",
+        "fixture_roster"
       ],
       "title": "ResearchRunsResponse",
+      "type": "object"
+    },
+    "ResearchWorkspaceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_context_hash": {
+          "anyOf": [
+            {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Context Hash"
+        },
+        "mode": {
+          "const": "WORKSPACE",
+          "title": "Mode",
+          "type": "string"
+        },
+        "top_k": {
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Top K",
+          "type": "integer"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "workspace_id",
+        "top_k"
+      ],
+      "title": "ResearchWorkspaceRequest",
       "type": "object"
     },
     "ResultCorrection": {
@@ -22387,6 +23324,24 @@
     },
     {
       "$ref": "#/$defs/ScrimDeleteResponse"
+    },
+    {
+      "$ref": "#/$defs/H06PacketsResponse"
+    },
+    {
+      "$ref": "#/$defs/H06Submission"
+    },
+    {
+      "$ref": "#/$defs/H06ValidationResponse"
+    },
+    {
+      "$ref": "#/$defs/ResearchComparison"
+    },
+    {
+      "$ref": "#/$defs/ResearchPrefixRequest"
+    },
+    {
+      "$ref": "#/$defs/ResearchWorkspaceRequest"
     },
     {
       "$ref": "#/$defs/DiscardedGamesSummary"

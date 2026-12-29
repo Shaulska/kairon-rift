@@ -606,7 +606,7 @@ def test_h06_four_case_packet_builder_blind_export_and_unblind_scorer(postgres, 
                 "effort_metrics": {
                     "search_steps": 1,
                     "episode_location_verified": True,
-                    "latency_ms": 14.2,
+                    "latency_ms": 14,
                 },
             }
         )
@@ -971,7 +971,7 @@ def test_wf099_f17_h06_blind_export_unambiguous_scoring_and_daemon_lock(postgres
                 "effort_metrics": {
                     "search_steps": 1,
                     "episode_location_verified": True,
-                    "latency_ms": 12.0,
+                    "latency_ms": 12,
                 },
             }
             if cid == "H06-C2":

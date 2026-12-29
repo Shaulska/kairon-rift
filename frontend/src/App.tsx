@@ -1771,10 +1771,12 @@ function AppShell() {
                 <MatchupsPanel onAuthError={report} />
               </Suspense>
             </ErrorBoundary>
-          ) : !state && view === "research" && !choosingScenario && auth?.authenticated ? (
+          ) : view === "research" && !choosingScenario && auth?.authenticated ? (
             <ErrorBoundary key={`research:${sessionKey}`} label={viewTitle(view)}>
               <Suspense fallback={LAZY_FALLBACK}>
-                <ResearchLabPanel onAuthError={report} />
+                <ResearchLabPanel onAuthError={report} auth={auth}
+                  workspaceId={stale || archived ? undefined : state?.workspace_id}
+                  localArchives={auth.auth_mode === "LOCAL_LOOPBACK"} />
               </Suspense>
             </ErrorBoundary>
           ) : !state && view === "playbook" && !choosingScenario && auth?.authenticated ? (

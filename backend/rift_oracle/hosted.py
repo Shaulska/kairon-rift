@@ -486,6 +486,11 @@ def create_hosted_app(
         # GET and HEAD must never write to PostgreSQL, even for signed-in readers.
         # Keep sign-in attempts and team commands in the audit, excluding guest
         # preparation, rate limits and anonymous probes.
+        # These two staff reads carry structured inputs too large for the URL.
+        if request.method == "POST" and path in {
+            "/v1/research/draft-range/compare", "/v1/research/h06/validate-export",
+        }:
+            return response
         if request.method in ("GET", "HEAD", "OPTIONS"):
             return response
 

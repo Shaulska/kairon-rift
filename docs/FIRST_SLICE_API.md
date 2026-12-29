@@ -367,13 +367,43 @@ Stage 7 adds persistent SQLite-backed operational intake, versioned patch analys
 
 ## Phase A1 research and staff briefs
 
-Both operations require an authenticated principal with `workspace.read`. They use the existing loopback identity or shared staff session and return `Cache-Control: no-store`, including errors. Neither operation mutates coaching state, trains a model or contacts a provider.
+Research reads and staff brief exports require an authenticated principal with `workspace.read`. They use the existing loopback identity or staff session and return `Cache-Control: no-store`, including errors. They leave coaching state unchanged and perform no training or provider calls.
 
 ### GET /v1/research/runs
 
 `ResearchRunsResponse` separates curated `runs` from the local `registry_models` and `promotion_decisions`. Each archive row identifies its source, split, dataset, features, baseline, calibration, coverage, limits and reason for withholding serving. The WF-092 and WF-102 rows use the WF-092 shadow G0–G8 checklist. Other rows use the research protocol. `PASS_OFFLINE` and `FAIL_OFFLINE` describe the named experiment only. `NOT_REPORTED` leaves an unreported gate undecided. The M08 row documents runtime abstention. It has no experiment results.
 
 The historical WF-092 row preserves its original open findings. The [WF-102 audit](audits/GRID_M02_G4_G6_AUDIT.md) records G4 FAIL_OFFLINE on bans and G6 PASS_OFFLINE on the opened WF-088 data. G8 stays OPEN pending H06 and owner sign-off. Workspace serving stays locked at `MODEL_NOT_ADMITTED` and `M08_MODEL_NOT_ADMITTED` regardless of registry history. The archive requires a code update when new evidence is accepted. Without an ops runner, `registry_status` is `UNCONFIGURED` with empty lists. A configured runner with no database returns `CONFIGURED` with empty lists. Registry reads use SQLite read-only connections and omit diagnostic payloads. A read failure returns `503 SOURCE_UNAVAILABLE`.
+
+### Interactive research workbench
+
+Lab → Research reads the archive, `GET /v1/kb/status`, `GET /v1/patch-regimes` and `GET /v1/ops/health` independently. Retry applies to the failed source. The KB digest identifies an offline edition. Its age stays unknown without a freshness measurement. The reset and default floor come from registration, never from a patch in the sample. Timed replay remains available to staff. Source-backed review and Delayed series require local archives. Opening Research starts no observer session.
+
+Each run reports its `checklist` as `SHADOW` (WF-092 and WF-102) or `PROTOCOL`. The matrix preserves each `(protocol_id, model_id, run_id)` and its own G0–G8 results. Project policy locks G1–G6 remain separate. The URL filters intersect. `researchFamily=M02` includes the joint study while `researchModel=M02_L2_cond` selects three exact matches. The runs response also supplies the ordered `draft_order` and fictional `fixture_roster` for the prefix editor.
+
+The three operations below return `401` to anonymous hosted callers with either free-tier setting. Both POSTs carry structured read inputs. Hosted authentication, tenant checks and mutation auditing remain in force. The two exact POST paths skip the hosted write audit, so reads and validation leave PostgreSQL and SQLite unchanged. Invalid input returns `422 INVALID_SCHEMA` with a field error. See the [typed contracts](../backend/rift_oracle/research_lab_models.py), [workbench tests](../tests/backend/test_wf186_interactive_research_lab.py) and [hosted probes](../tests/backend/test_wf170_hosted_security.py).
+
+#### POST /v1/research/draft-range/compare
+
+Both modes require integer `top_k` from 1 to 10. The UI starts at 5.
+
+- `WORKSPACE` reads the authorized `workspace_id` at its current draft and history cutoff. Missing or inaccessible series return 404 or 403. An unrestored backup or a mismatched optional `expected_context_hash` returns `409 STALE_CONTEXT`. The response uses the workspace context hash. An unresolved acting side withholds scores as `PRIORITY_UNRESOLVED`.
+- `PREFIX` requires distinct `blue_team_id` and `red_team_id`, explicit `first_pick_side`, `patch_id`, `ruleset`, `prior_map_champions` and chronological `actions` with kind, side and champion ID. `STANDARD` requires an empty prior list. `FEARLESS` excludes prior picks. IDs must be unique across both lists. The server checks all 20 steps in first and second selection order, including alternating opening bans and mirrored Red first pick. The prefix hash binds inputs, roster, edition, regime, cutoff and scoring evidence independently of the display limit.
+- `fixture-1` and `fixture-2` use the 64 fictional champions. A numeric patch uses the local Riot catalog and returns 503 if unavailable. Catalog membership and portraits cannot verify historical eligibility or event disablements. `REGIME_WITHHELD`, `DRAFT_COMPLETE` and `EMPTY_LEGAL_POOL` return no candidates and null masses.
+
+On an active turn, `M02_L2_cond` and `M02_B0_pop` share one legal pool and action cutoff. Eligible releases precede the cutoff by strictly more than 24 hours. Recorded receipt times must be at or before that cutoff. The prefix uses the archive's default cutoff. B0 uses `(global_count[c] + 50 / pool_size) / (sum_of_legal_counts + 50)` for the current action kind. Without matching frozen global counts, `baseline_status=UNAVAILABLE` leaves B0 values, ranks and differences null. Team priors and KB counts cannot fill this gap.
+
+Each distribution covers only legal IDs and sums to one within 1e-9. Equal scores sort by champion ID. The table follows M02 rank. Both remainders exclude the same displayed champions. Delta is M02 mass minus B0 mass, shown in percentage points. A positive shift means M02 ranked the champion higher. These estimates concern the next action. They establish neither win odds nor an optimal choice. G4 failed on bans and G8 remains open.
+
+#### GET /v1/research/h06/packets
+
+Returns four fixed, de-identified rehearsal pairs for `H06-C1` through `H06-C4` under `h06-kit-v1.0`. Each contains the scenario, question, matched cutoff, digest, two opaque cards and rubric. The authored cards use synthetic scenarios from the [H06 protocol](H06_EVALUATION_PROTOCOL.md). The handler reads no workspace, generates no fixture and exposes no arm identity, assignment or telemetry.
+
+#### POST /v1/research/h06/validate-export
+
+Send the protocol version, a reviewer role (`COACH`, `ANALYST` or `DOMAIN_REVIEWER`) and exactly one review per case. Bind each `case_cutoff` and `packet_sha256` to the returned packet. Score all five dimensions with integers 0–2 and all four guardrail counters with nonnegative integers under each of `Option A` and `Option B`. Provide a rationale, nonnegative integer `search_steps` and `latency_ms`, and a boolean `episode_location_verified` in the effort record. `MATERIAL_IMPROVEMENT` requires one preferred option. `EQUIVALENT` accepts null, `NONE` or `TIE`. A blind submission cannot assert material regression.
+
+Success returns `valid`, `evaluated_cases`, `submission_sha256`, `normalized_submission` and `epistemic_boundary`. The browser keeps drafts in memory and downloads the validated submission locally. The file carries `AI_SIMULATED_H06_DRY_RUN` and `human_coach_validation=NOT_RUN`. Validation cannot identify arms, close G8, promote a model or activate a plan.
 
 ### POST /v1/workspaces/{workspace_id}/export
 

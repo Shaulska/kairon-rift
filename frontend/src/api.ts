@@ -9,6 +9,8 @@ import type {
   CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
   CatalogView, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse, KbMatchupsResponse,
   BlueprintListResponse, PlaybookBlueprintView, SendToWorkspaceResponse, EmailRegisterRequest,
+  H06PacketsResponse, H06Submission, H06ValidationResponse, OpsHealthResponse,
+  ResearchComparison, ResearchPrefixRequest, ResearchWorkspaceRequest,
   AuthStatusResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
   HostedEndSessionRequest, HostedOkResponse, HostedRecoverRequest, HostedRedeemTicketRequest, HostedSessionsResponse,
   StartTimedReplay, ControlTimedReplay, TimedReplayView, PatchLookup,
@@ -299,6 +301,14 @@ export const api = {
     requestData("/v1/patch-regimes", undefined, signal),
   researchRuns: (signal: AbortSignal): Promise<ResearchRunsResponse> =>
     requestData("/v1/research/runs", undefined, signal),
+  opsHealth: (signal: AbortSignal): Promise<OpsHealthResponse> =>
+    requestData("/v1/ops/health", undefined, signal),
+  compareDraft: (body: ResearchPrefixRequest | ResearchWorkspaceRequest, signal: AbortSignal): Promise<ResearchComparison> =>
+    requestData("/v1/research/draft-range/compare", { ...body }, signal),
+  h06Packets: (signal: AbortSignal): Promise<H06PacketsResponse> =>
+    requestData("/v1/research/h06/packets", undefined, signal),
+  validateBlindReview: (body: H06Submission, signal: AbortSignal): Promise<H06ValidationResponse> =>
+    requestData("/v1/research/h06/validate-export", { ...body }, signal),
   exportBrief: (id: string, body: WorkspaceExportRequest, signal: AbortSignal): Promise<WorkspaceExportResponse> =>
     requestData(`/v1/workspaces/${encodeURIComponent(id)}/export`, { ...body }, signal),
   askAgent: (

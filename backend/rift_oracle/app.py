@@ -14,7 +14,7 @@ import sqlite3
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, Query, Request, Response
+from fastapi import Body, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 import psycopg
@@ -113,7 +113,11 @@ from .http_models import (
 from .export_models import WorkspaceExportRequest, WorkspaceExportResponse
 from .export_service import export_brief
 from .research_lab import research_runs
-from .research_lab_models import ResearchRunsResponse
+from .h06_cases import GUARDRAIL_COUNTERS, RUBRIC_DIMENSIONS, rehearsal_packets, score_blind_review
+from .research_lab_models import (
+    H06PacketsResponse, H06Submission, H06ValidationResponse, ResearchComparison, ResearchPrefixRequest,
+    ResearchRunsResponse, ResearchWorkspaceRequest,
+)
 from .kb_models import (
     Cohort, KbChampionRelationsResponse, KbChampionsResponse, KbMatchupsQuery,
     KbMatchupsResponse, KbQuery, KbStatusResponse,
@@ -801,6 +805,29 @@ def create_app(
         require_operation(principal, "workspace.read")
         return research_runs(app.state.ops_runner)
 
+    @app.post("/v1/research/draft-range/compare", response_model=ResearchComparison)
+    def compare_draft_range(
+        request: Request, body: ResearchPrefixRequest | ResearchWorkspaceRequest = Body(discriminator="mode"),
+    ):
+        principal = authenticator.require_principal(request)
+        require_operation(principal, "workspace.read")
+        if isinstance(body, ResearchWorkspaceRequest):
+            return draft_range.compare_workspace(store.read_state(body.workspace_id, principal=principal), body)
+        return draft_range.compare_prefix(body)
+
+    @app.get("/v1/research/h06/packets", response_model=H06PacketsResponse)
+    def read_h06_packets(request: Request):
+        require_operation(authenticator.require_principal(request), "workspace.read")
+        return rehearsal_packets()
+
+    @app.post("/v1/research/h06/validate-export", response_model=H06ValidationResponse)
+    def validate_h06_export(request: Request, body: H06Submission):
+        require_operation(authenticator.require_principal(request), "workspace.read")
+        try:
+            return score_blind_review(body)
+        except ValueError as exc:
+            raise DomainError("INVALID_SCHEMA", str(exc), 422, "Correct the indicated blind review field.") from exc
+
     @app.post("/v1/workspaces/{workspace_id}/export", response_model=WorkspaceExportResponse)
     def export_workspace(workspace_id: str, body: WorkspaceExportRequest, request: Request):
         principal = authenticator.require_principal(request)
@@ -1054,6 +1081,20 @@ def create_app(
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation(request: Request, exc: RequestValidationError):
+        if request.url.path in ("/v1/research/h06/validate-export", "/v1/research/draft-range/compare"):
+            # Never reflect submitted values or unknown keys into a blind review.
+            issue = exc.errors()[0]
+            loc = list(issue["loc"])[1:]
+            if issue["type"] == "extra_forbidden":
+                loc.pop()
+            for index, part in enumerate(loc):
+                if part in ("dimensions", "guardrails") and index + 1 < len(loc):
+                    if loc[index + 1] not in (*RUBRIC_DIMENSIONS, *GUARDRAIL_COUNTERS):
+                        loc = loc[:index + 1]
+                    break
+            field = ".".join(map(str, loc)) or "request"
+            detail = "Unexpected field" if issue["type"] == "extra_forbidden" else issue["msg"]
+            return error_response("INVALID_SCHEMA", f"{field} — {detail}", 422, "Correct the indicated field.")
         return error_response(
             "INVALID_SCHEMA",
             "The request does not match the versioned command schema.",

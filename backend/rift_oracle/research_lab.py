@@ -1,6 +1,7 @@
 """Curated offline evidence. Never discover files, run experiments or infer promotion."""
 import sqlite3
 
+from . import fixture
 from .domain import DomainError
 from .draft_range import MODEL_ID, SERVING_ADMISSION
 from .ops_models import ModelPromotionDecision
@@ -44,7 +45,7 @@ _RUNS = [
         dataset_scope=_SAMPLE, split_description="Shadow audit using WF-088 evidence. No new holdout.",
         feature_summary="Conditional draft ranking over the legal pool with embargoed priors.",
         baseline_comparison=_M02, calibration_summary="Multiclass reliability unverified.",
-        coverage_summary="2,760 actions checked, none quarantined.", gate_results=_gates(shadow=True),
+        coverage_summary="2,760 actions checked, none quarantined.", checklist="SHADOW", gate_results=_gates(shadow=True),
         limitations=[_POOL, "Gate labels follow AI_WORKFLOW_LOG.md WF-092. H06 NOT_MEASURED."],
         source_audit_doc=_HOLDOUT, rejection_reason="WF-092 F3 · G4 calibration and G6 subgroup stability open.",
     ),
@@ -56,7 +57,7 @@ _RUNS = [
         baseline_comparison=_M02 + " All 29 subgroup differences negative.",
         calibration_summary="Top-1 ECE 0.011828 picks, 0.015633 bans. Ban top-5/10 gaps 0.052458/0.063958.",
         coverage_summary="1,380 picks and 1,380 bans per regime. 2,000 series bootstrap draws.",
-        gate_results=_gates(shadow=True, audited=True),
+        checklist="SHADOW", gate_results=_gates(shadow=True, audited=True),
         limitations=[_POOL, "Opened data. H06 NOT_MEASURED."],
         source_audit_doc="docs/audits/GRID_M02_G4_G6_AUDIT.md",
         rejection_reason="G4 failed on bans. G8 awaits H06 and owner sign-off.",
@@ -147,6 +148,8 @@ def research_runs(runner: OpsRunner | None) -> ResearchRunsResponse:
         models = registry.list_models() if registry else []
         decisions = registry.list_promotion_decisions() if registry else []
         return ResearchRunsResponse(
+            draft_order=fixture.FIRST_SELECTION_RULES.draft_order,
+            fixture_roster={c["champion_id"]: c["name"] for c in fixture.SERIES_CHAMPIONS},
             runs=_RUNS, registry_status="CONFIGURED" if registry else "UNCONFIGURED",
             registry_models=models,
             promotion_decisions=[ModelPromotionDecision.model_validate(

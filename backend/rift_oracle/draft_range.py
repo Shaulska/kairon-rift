@@ -22,6 +22,7 @@ from .adapters.grid.roles import EMBARGO, ROLES, resolve_flex
 from .adapters.riot_catalog import DEFAULT_CACHE, read_catalog
 from .patch_regimes import evaluate_model_regime_status, normalize_source_patch, parse_patch_version, strip_patch_build
 from .draft_range_models import DraftRangeResponse, M01MapWinAbstention
+from .research_lab_models import ResearchComparison, ResearchPrefixRequest, ResearchWorkspaceRequest
 from .scouting import ScoutingService, format_utc_sortable, format_utc_wire, parse_utc
 
 MODEL_ID = "M02_L2_cond"
@@ -283,7 +284,7 @@ def _flex_assignment_view(
     return {
         "team_id": team_id,
         "team_name": team_name,
-        "side": side,
+        "side": side if side in ("BLUE", "RED") else "UNKNOWN",
         "status": flex.status,
         "entropy_bits": float(flex.entropy_bits),
         "unassigned_mass": float(flex.unassigned_mass),
@@ -319,6 +320,13 @@ def _is_synthetic_workspace(state: Mapping[str, Any], pool_entries: list[dict[st
     return any(entry.get("champion_id") in _SYNTHETIC_CHAMPION_IDS for entry in pool_entries)
 
 
+def _receipt_filter(scouting: ScoutingService, as_of: datetime) -> tuple[str, tuple[str, ...]]:
+    # A published result may have reached this archive after the requested cutoff.
+    if not scouting._source_received_available:
+        return "", ()
+    return " AND (source_received_at IS NULL OR source_received_at <= ?)", (format_utc_sortable(as_of),)
+
+
 class DraftRangeService:
     """Shadow M02_L2_cond draft-range & 5! flex service (SYNTHETIC_FIXTURE or LOCAL_GRID_ARCHIVE)."""
 
@@ -331,7 +339,8 @@ class DraftRangeService:
     ):
         self._scouting = scouting
         self.active_reset_patch: Callable[[], str | None] = lambda: scouting.active_reset_patch()
-        self._synthetic_scouting: ScoutingService | None = None
+        # Initialize the isolated fixture before any request. Construction populates SQLite.
+        self._synthetic_scouting = None if scouting.synthetic else ScoutingService()
         self._catalog_path = catalog_path
         if frozen_dir is not None:
             self._weights, self._weights_sha256 = load_frozen_m02_weights(frozen_dir)
@@ -356,8 +365,7 @@ class DraftRangeService:
     def _get_synthetic_scouting(self) -> ScoutingService:
         if self._scouting.synthetic:
             return self._scouting
-        if self._synthetic_scouting is None:
-            self._synthetic_scouting = ScoutingService()
+        assert self._synthetic_scouting is not None
         return self._synthetic_scouting
 
     def _catalog_images_by_name(self) -> dict[str, str]:
@@ -403,6 +411,7 @@ class DraftRangeService:
         kind_lc = kind.lower()
         side_lc = side.lower()
         phase_cond = _PHASE_SQL[phase]
+        receipt, received_by = _receipt_filter(active_scouting, as_of_dt)
         # SQLite retains the original archive spelling, including unpadded minors.
         patch_keys = (patch, patch)
         if not patch.startswith("fixture-"):
@@ -430,10 +439,10 @@ class DraftRangeService:
                     SUM(CASE WHEN side = ? THEN 1 ELSE 0 END) AS s_cnt,
                     SUM(CASE WHEN {phase_cond} THEN 1 ELSE 0 END) AS ph_cnt
                 FROM draft_actions
-                WHERE action_type = ? AND released_at < ?
+                WHERE action_type = ? AND released_at < ?{receipt}
                 GROUP BY champion_name
                 """,
-                (*patch_keys, recent_lo_iso, acting_team, side_lc, kind_lc, cutoff_iso),
+                (*patch_keys, recent_lo_iso, acting_team, side_lc, kind_lc, cutoff_iso, *received_by),
             ).fetchall()
             for r in rows:
                 name = str(r["champion_name"])
@@ -450,26 +459,26 @@ class DraftRangeService:
                     phase_counts[name] = int(r["ph_cnt"])
 
             opp_rows = conn.execute(
-                """
+                f"""
                 SELECT champion_name, COUNT(*) AS cnt
                 FROM draft_actions
-                WHERE action_type = 'pick' AND team_id = ? AND released_at < ?
+                WHERE action_type = 'pick' AND team_id = ? AND released_at < ?{receipt}
                 GROUP BY champion_name
                 """,
-                (opponent_team, cutoff_iso),
+                (opponent_team, cutoff_iso, *received_by),
             ).fetchall()
             for r in opp_rows:
                 opp_pick_counts[str(r["champion_name"])] = int(r["cnt"])
 
             role_rows = conn.execute(
-                """
+                f"""
                 SELECT champion_name, p1_role, COUNT(*) AS cnt
                 FROM role_picks
-                WHERE released_at < ? AND quarantined = 0
+                WHERE released_at < ?{receipt} AND quarantined = 0
                   AND p1_role IN ('TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'SUPPORT')
                 GROUP BY champion_name, p1_role
                 """,
-                (cutoff_iso,),
+                (cutoff_iso, *received_by),
             ).fetchall()
             for r in role_rows:
                 champ_priors.setdefault(str(r["champion_name"]), {})[str(r["p1_role"])] = int(r["cnt"])
@@ -496,17 +505,18 @@ class DraftRangeService:
         """Query strictly +24 h embargoed P1 role priors for 5! flex resolution."""
         active_scouting = scouting if scouting is not None else self._scouting
         cutoff_iso = format_utc_sortable(as_of_dt - EMBARGO)
+        receipt, received_by = _receipt_filter(active_scouting, as_of_dt)
         champ_priors: dict[str, dict[str, int]] = {}
         with active_scouting._connection() as conn:
             role_rows = conn.execute(
-                """
+                f"""
                 SELECT champion_name, p1_role, COUNT(*) AS cnt
                 FROM role_picks
-                WHERE released_at < ? AND quarantined = 0
+                WHERE released_at < ?{receipt} AND quarantined = 0
                   AND p1_role IN ('TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'SUPPORT')
                 GROUP BY champion_name, p1_role
                 """,
-                (cutoff_iso,),
+                (cutoff_iso, *received_by),
             ).fetchall()
             for r in role_rows:
                 champ_priors.setdefault(str(r["champion_name"]), {})[str(r["p1_role"])] = int(r["cnt"])
@@ -552,9 +562,17 @@ class DraftRangeService:
             as_of_dt=as_of_dt,
             scouting=active_scouting,
         )
+        # Both distributions must use the very same SQL snapshot and embargo.
+        global_counts = counts.get("global_counts") or {}
+        matching_source = active_scouting.source_mode == effective_source_mode and (
+            (active_scouting.synthetic and active_weights == SYNTHETIC_M02_WEIGHTS
+             and _SYNTHETIC_CHAMPION_IDS.issuperset(ordered_pool))
+            or (effective_source_mode == "LOCAL_GRID_ARCHIVE" and self._has_frozen_weights)
+        )
+        baseline = masked_popularity_probs(ordered_pool, global_counts) if matching_source and global_counts else None
         champ_priors = counts["priors"].get("champion") or {}
         matched_archive_support = sum(
-            counts["global_counts"].get(c, 0)
+            global_counts.get(c, 0)
             + counts["patch_counts"].get(c, 0)
             + counts["recent_counts"].get(c, 0)
             + counts["team_counts"].get(c, 0)
@@ -565,6 +583,10 @@ class DraftRangeService:
             for c in ordered_pool
         )
         limitations: list[str] = []
+        if active_scouting.source_mode != effective_source_mode:
+            limitations.append(f"Action features use {active_scouting.source_mode} with rehearsal weights. No matched bundle.")
+        if ordered_pool and matched_archive_support == 0 and effective_source_mode == "SYNTHETIC_FIXTURE":
+            limitations.append("No matching fixture observations for this roster. Uniform scores carry no ranking evidence.")
         if ordered_pool and matched_archive_support == 0 and effective_source_mode == "LOCAL_GRID_ARCHIVE":
             limitations.append(
                 "ZERO_ARCHIVE_SUPPORT_UNIFORM_FALLBACK: Matched LOCAL_GRID_ARCHIVE feature counts "
@@ -575,8 +597,8 @@ class DraftRangeService:
         features = build_m02_features(
             ordered_pool,
             kind=kind_lc,
-            global_counts=counts["global_counts"],
-            global_total=counts["global_total"],
+            global_counts=global_counts,
+            global_total=sum(global_counts.values()),
             patch_counts=counts["patch_counts"],
             patch_total=counts["patch_total"],
             recent_counts=counts["recent_counts"],
@@ -609,6 +631,7 @@ class DraftRangeService:
         return {
             "phase": phase,
             "legal_pool_size": len(ordered_pool),
+            "baseline_probs": baseline,
             "all_probs": dict(zip(ordered_pool, clamped_probs)),
             "top_candidates": top_slice,
             "other_mass": other_mass,
@@ -620,6 +643,9 @@ class DraftRangeService:
         }
 
     def evaluate_workspace(self, state: dict[str, Any], *, top_k: int = 5) -> dict[str, Any]:
+        return self._workspace_projection(state, top_k)[0]
+
+    def _workspace_projection(self, state: dict[str, Any], top_k: int) -> tuple[dict, dict | None]:
         """Compute Stage 3 shadow draft-range and 5! flex summary for a persisted workspace state."""
         as_of_dt = parse_utc(state["history_cutoff"])
         cutoff_dt = as_of_dt - EMBARGO
@@ -678,8 +704,13 @@ class DraftRangeService:
         images_by_name = self._catalog_images_by_name()
         scoring_limitations: list[str] = []
 
-        if regime_status == "MODEL_NOT_ADMITTED_NEW_REGIME":
-            status = "REGIME_WITHHELD"
+        scored = None
+        raw_side = selection.side_for(next_step.team_id) if next_step else None
+        unresolved = next_step is not None and raw_side not in ("BLUE", "RED")
+        if unresolved or regime_status == "MODEL_NOT_ADMITTED_NEW_REGIME":
+            status = "PRIORITY_UNRESOLVED" if unresolved else "REGIME_WITHHELD"
+            if unresolved:
+                scoring_limitations.append("Acting side unresolved. Scores withheld until Blue and Red are confirmed.")
             turn = len(actions) + 1 if next_step else None
             acting_team_id = next_step.team_id if next_step else None
             acting_team_name = team_name_by_id.get(acting_team_id) if acting_team_id else None
@@ -696,8 +727,6 @@ class DraftRangeService:
             acting_team_name: str | None = team_name_by_id.get(acting_team_id, acting_team_id)
             opponent_team_id = next(t for t in team_ids if t != acting_team_id)
             action_kind: str | None = next_step.kind
-            raw_side = selection.side_for(acting_team_id)
-            side_arg = "red" if raw_side == "RED" else "blue"
 
             scored = self.score_legal_pool(
                 legal_pool,
@@ -706,7 +735,7 @@ class DraftRangeService:
                 patch=workspace_patch or patch_id,
                 acting_team_id=acting_team_id,
                 opponent_team_id=opponent_team_id,
-                side=side_arg,
+                side=raw_side.lower(),
                 as_of=as_of_dt,
                 acting_picks_so_far=list(picks_by_team.get(acting_team_id, ())),
                 opponent_picks_so_far=list(picks_by_team.get(opponent_team_id, ())),
@@ -779,7 +808,7 @@ class DraftRangeService:
         elif effective_synthetic:
             limitations.insert(
                 0,
-                "SYNTHETIC_FIXTURE: Deterministic synthetic M02 weights and fictional pool/scouting counts for offline rehearsal.",
+                "SYNTHETIC_FIXTURE: Deterministic synthetic M02 weights for offline rehearsal.",
             )
         if synthetic_override_limitation is not None and regime_status == "SAME_REGIME":
             limitations.insert(1, synthetic_override_limitation)
@@ -821,4 +850,161 @@ class DraftRangeService:
             "flex_by_team": flex_by_team,
             "m01_map_win": M01MapWinAbstention().model_dump(mode="json"),
             "limitations": limitations,
-        }).model_dump(mode="json")
+        }).model_dump(mode="json"), scored
+
+    def compare_workspace(self, state: dict[str, Any], request: ResearchWorkspaceRequest) -> ResearchComparison:
+        backup = state.get("series_backup")
+        if backup and not backup.get("restored_at"):
+            raise domain.DomainError("STALE_CONTEXT", "Restore the saved series before comparing.", 409)
+        if request.expected_context_hash and request.expected_context_hash != domain.digest(domain.current_context(state)):
+            raise domain.DomainError("STALE_CONTEXT", "The draft changed. Refresh the series.", 409)
+        view, scored = self._workspace_projection(state, request.top_k)
+        side = fixture.map_selection(state).side_for(view["acting_team_id"]) if view["acting_team_id"] else None
+        return _comparison(
+            basis="WORKSPACE_SNAPSHOT", context=view["context_hash"], view=view, scored=scored,
+            side=side if side in ("BLUE", "RED") else None,
+        )
+
+    def compare_prefix(self, request: ResearchPrefixRequest) -> ResearchComparison:
+        fictional = request.patch_id in ("fixture-1", "fixture-2")
+        if fictional:
+            roster = {c["champion_id"]: c["name"] for c in fixture.SERIES_CHAMPIONS}
+            images = {}
+            patch = None
+            edition = request.patch_id
+        else:
+            parse_patch_version(request.patch_id)
+            patch = request.patch_id
+            catalog = read_catalog(self._catalog_path)
+            if not catalog.champions:
+                raise domain.DomainError("SOURCE_UNAVAILABLE", "Local catalog unavailable. Try the fixture roster.", 503)
+            roster = {c.id: c.name for c in catalog.champions}
+            images = {c.id: c.image_url for c in catalog.champions}
+            edition = catalog.version
+
+        teams = {"BLUE": request.blue_team_id, "RED": request.red_team_id}
+        if teams["BLUE"] == teams["RED"]:
+            raise domain.DomainError("INVALID_SCHEMA", "Use distinct blue and red teams.")
+        if request.ruleset == "STANDARD" and request.prior_map_champions:
+            raise domain.DomainError("INVALID_SCHEMA", "Prior-map exclusions require Fearless.")
+        excluded = request.prior_map_champions + [a.champion_id for a in request.actions]
+        if len(excluded) != len(set(excluded)) or not set(excluded) <= roster.keys():
+            raise domain.DomainError("INVALID_SCHEMA", "Select distinct champions from the active roster.")
+
+        first = request.first_pick_side
+        order = fixture.FIRST_SELECTION_RULES.draft_order
+        sides = {"FIRST": first, "SECOND": "RED" if first == "BLUE" else "BLUE"}
+        picks: dict[str, list[str]] = {"BLUE": [], "RED": []}
+        for i, action in enumerate(request.actions):
+            step = order[i]
+            if (action.side, action.kind) != (sides[step.priority], step.kind):
+                raise domain.DomainError("INVALID_SCHEMA", f"actions.{i} has the wrong side or kind.")
+            if action.kind == "PICK":
+                picks[action.side].append(action.champion_id)
+
+        legal = sorted(roster.keys() - set(excluded))
+        index = len(request.actions)
+        step = order[index] if index < len(order) else None
+        side = sides[step.priority] if step else None
+        team = teams[side] if side else None
+        kind = step.kind if step else None
+        reset = self.active_reset_patch()
+        regime = evaluate_model_regime_status(MODEL_PATCH_DOMAIN, reset, patch)
+        scouting = self._get_synthetic_scouting() if fictional else self._scouting
+        weights = SYNTHETIC_M02_WEIGHTS if fictional else self._weights
+        source = "SYNTHETIC_FIXTURE" if fictional else self.source_mode
+        notes = ["DISABLEMENTS_UNVERIFIED. This hypothetical pool does not establish tournament legality."]
+        if fictional:
+            notes.append("Fictional champion roster and synthetic counts.")
+        else:
+            notes.append(f"Local catalog {edition} ({catalog.status}). Historical champion availability is unverified.")
+        if source == "SYNTHETIC_FIXTURE":
+            notes.append("Synthetic weights for rehearsal only.")
+        scored = None
+        as_of = None
+        if not step:
+            status = "DRAFT_COMPLETE"
+        elif not legal:
+            status = "EMPTY_LEGAL_POOL"
+        elif regime == "MODEL_NOT_ADMITTED_NEW_REGIME":
+            status = "REGIME_WITHHELD"
+            notes.append("Model predates the active reset. Scores withheld.")
+        else:
+            status = "ACTIVE_TURN"
+            opponent = "BLUE" if side == "RED" else "RED"
+            as_of = scouting.list_teams()["default_as_of"]
+            notes.append(f"Archive cutoff {as_of}. Only releases more than 24 hours earlier count.")
+            scored = self.score_legal_pool(
+                legal, kind=kind, turn=index + 1, patch=request.patch_id, acting_team_id=team,
+                opponent_team_id=teams[opponent], side=side.lower(), as_of=as_of,
+                acting_picks_so_far=picks[side], opponent_picks_so_far=picks[opponent],
+                top_k=request.top_k, _scouting=scouting, _weights=weights, _source_mode=source,
+            )
+            notes.extend(scored["limitations"])
+        view = {
+            "status": status, "turn": index + 1 if step else None, "action_kind": kind, "acting_team_id": team,
+            "phase": draft_phase(index + 1, kind) if kind else None, "legal_pool_size": len(legal),
+            "source_mode": source, "synthetic": source == "SYNTHETIC_FIXTURE", "limitations": notes,
+            "candidates": [
+                {"rank": rank, "champion_id": cid, "champion_name": roster[cid],
+                 "riot_catalog_image_url": images.get(cid), "probability": prob}
+                for rank, (cid, prob) in enumerate(scored["top_candidates"], 1)
+            ] if scored else [],
+        }
+        context = domain.digest({
+            "prefix": request.model_dump(exclude={"top_k"}), "pool": legal, "edition": edition, "reset": reset,
+            "as_of": as_of, "source": source, "weights": _weights_digest(weights),
+            "scores": scored["all_probs"] if scored else None, "baseline": scored["baseline_probs"] if scored else None,
+        })
+        return _comparison(basis="HYPOTHETICAL_PREFIX", context=context, view=view, scored=scored, side=side)
+
+
+BASELINE_ALPHA = 50.0
+
+
+def masked_popularity_probs(legal: list[str], counts: Mapping[str, int]) -> dict[str, float]:
+    """KR-GRID-02 B0_pop. Smooth only across the currently eligible choices."""
+    if not legal:
+        return {}
+    denominator = sum(counts.get(cid, 0) for cid in legal) + BASELINE_ALPHA
+    prior = BASELINE_ALPHA / len(legal)
+    return {cid: (counts.get(cid, 0) + prior) / denominator for cid in legal}
+
+
+def _comparison(*, basis, context, view, scored, side) -> ResearchComparison:
+    baseline = scored["baseline_probs"] if scored else None
+    notes = list(view["limitations"])
+    if scored and not baseline:
+        notes.append("B0 unavailable. No matching frozen global action counts at this cutoff.")
+    ranks = {}
+    if baseline:
+        if baseline.keys() != scored["all_probs"].keys() or abs(math.fsum(baseline.values()) - 1) > 1e-9:
+            raise ValueError("M02 and B0 must normalize over the same legal pool.")
+        ranks = {cid: i for i, cid in enumerate(sorted(baseline, key=lambda c: (-baseline[c], c)), 1)}
+    candidates = []
+    for item in view["candidates"]:
+        cid = item["champion_id"]
+        prob = item["probability"]
+        candidates.append({
+            "rank": item["rank"], "champion_id": cid, "champion_name": item["champion_name"],
+            "riot_catalog_image_url": item["riot_catalog_image_url"], "m02_probability": prob,
+            "b0_probability": baseline[cid] if baseline else None, "b0_rank": ranks.get(cid),
+            "delta_vs_b0": prob - baseline[cid] if baseline else None,
+            "rank_shift": ranks[cid] - item["rank"] if baseline else None,
+        })
+    # B0's remainder excludes the displayed M02 rows, not B0's own top k.
+    shown = {item["champion_id"] for item in candidates}
+    return ResearchComparison(
+        status=view["status"], context_sha256=context, basis=basis, synthetic=view["synthetic"],
+        source_mode=view["source_mode"], serving_admission=SERVING_ADMISSION, shadow_status=SHADOW_STATUS,
+        gate_summary="G4 failed on bans · G8 open", pool_basis="PATCH_POOL_MINUS_FEARLESS",
+        pool_basis_caveats=["DISABLEMENTS_UNVERIFIED"], turn=view["turn"], phase=view["phase"],
+        action_kind=view["action_kind"], acting_side=side, acting_team_id=view["acting_team_id"],
+        legal_pool_size=view["legal_pool_size"], baseline_status="AVAILABLE" if baseline else "UNAVAILABLE",
+        baseline_alpha=BASELINE_ALPHA, candidates=candidates, other_count=view["legal_pool_size"] - len(shown),
+        m02_other_mass=scored["other_mass"] if scored else None,
+        b0_other_mass=math.fsum(p for c, p in baseline.items() if c not in shown) if baseline else None,
+        m02_probability_sum=scored["probability_sum"] if scored else None,
+        b0_probability_sum=_clamp_unit(math.fsum(baseline.values())) if baseline else None,
+        limitations=notes,
+    )

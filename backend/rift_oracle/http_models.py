@@ -40,7 +40,10 @@ from .hosted_models import (
     HostedSessionView,
     HostedTeamInviteRequest,
 )
-from .research_lab_models import ResearchRunsResponse
+from .research_lab_models import (
+    H06PacketsResponse, H06Submission, H06ValidationResponse, ResearchComparison, ResearchPrefixRequest,
+    ResearchRunsResponse, ResearchWorkspaceRequest,
+)
 from .roster_rules import ROLES, PlayerId, Readiness, RosterPlayer, RosterView
 from .scrim_models import (
     ScrimCsvImportRequest, ScrimCsvImportResponse, ScrimDeleteResponse,
@@ -881,6 +884,8 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse, KbMatchupsResponse,
     SoloqSignalsResponse, ScrimImportRequest, ScrimCsvImportRequest, ScrimCsvImportResponse,
     ScrimListResponse, ScrimMetadata, ScrimDeleteResponse,
+    H06PacketsResponse, H06Submission, H06ValidationResponse,
+    ResearchComparison, ResearchPrefixRequest, ResearchWorkspaceRequest,
     DiscardedGamesSummary, OpsHealthResponse, PatchRegimesResponse, ResearchRunsResponse, WorkspaceExportRequest, WorkspaceExportResponse,
     ClashPoolEvaluateRequest, ClashPoolEvaluateResponse,
     RiotClashSyncStatusResponse, RiotClashLinksResponse, RiotClashLinkSyncRequest,

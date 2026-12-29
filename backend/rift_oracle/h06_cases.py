@@ -12,14 +12,17 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 from time import perf_counter
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
-from fastapi.testclient import TestClient
+from .domain import digest
+from .research_lab_models import H06Submission
 
-from .app import create_app
+if TYPE_CHECKING:
+    from fastapi.testclient import TestClient
 
 
 H06_STUDY_MODE: Literal["AI_SIMULATED_H06_DRY_RUN"] = "AI_SIMULATED_H06_DRY_RUN"
@@ -641,6 +644,9 @@ def _build_case_c4(client: TestClient) -> dict[str, Any]:
 
 def build_h06_packets(database_url: str) -> dict[str, Any]:
     """Deterministically build all 4 paired H06 packets against live in-process FastAPI create_app(...)."""
+    from fastapi.testclient import TestClient
+    from .app import create_app
+
     app = create_app(database_url)
     with TestClient(app) as client:
         cases = [
@@ -745,6 +751,137 @@ def export_blind_bundle(bundle: dict[str, Any], out_dir: Path) -> dict[str, Path
     return paths
 
 
+H06_BOUNDARY = (
+    "AI_SIMULATED_H06_DRY_RUN · human_coach_validation = NOT_RUN · "
+    "Rehearsal only — does NOT close G8 or admit models."
+)
+
+# Frozen, manually de-identified rehearsal cards. Only facts available at each
+# harness cutoff enter this projection. It contains neither a key nor telemetry.
+_REHEARSAL = {
+    "H06-C1": (
+        "2026-11-30T11:59:59Z",
+        "Global Fearless, Map 2, turn 3. Aurora bans next. Ten previous picks and two current bans "
+        "leave 52 options including C03, C04 and C21. Opponent roles are unresolved.",
+        "Which ban preserves a playable blind pick after Map 1?",
+        ("Ban C03 and keep C04 as a provisional blind.",
+         "Both remain in the pool. Check role coverage before locking C04.",
+         "The pool alone cannot establish the opponent’s most likely role."),
+        ("Consider C21 for the ban and keep C03 and C04 open.",
+         "C21 leads the offline next-ban ranking. Check remaining role depth before spending the ban.",
+         "Ban calibration failed. Frequency cannot prove value or tournament availability."),
+    ),
+    "H06-C2": (
+        "game_clock=09:00 (540s) AS_KNOWN_THEN",
+        "At 09:00 mid has priority and river vision is recorded. Dragon spawn is unconfirmed. "
+        "Chasing a side-lane kill would pull a player out of the two-person river setup.",
+        "Hold river, trade for Grubs or chase the kill?",
+        ("Keep two players in river while the setup is feasible.",
+         "Leaving for the chase would break the preparation condition. Check Grubs if setup lapses.",
+         "Observer proximity cannot confirm team vision or an objective take."),
+        ("Keep mid priority and reassess Dragon after the chase.",
+         "The spawn has not been observed. A successful chase could free a player.",
+         "The river pair may miss the preparation window while away."),
+    ),
+    "H06-C3": (
+        "Map 1 REVIEW (post-outcome confirmed; as_of_seconds=660 AS_KNOWN_THEN)",
+        "Map 1 review links the missed setup to the 09:00 river mark. "
+        "The original observation is preserved. A Map 2 change still needs coach approval.",
+        "What should change in Map 2, and who can activate it?",
+        ("Retain the objective priority and check river access before rotating.",
+         "The missed window warrants a check. Trade across the map if entry is unsafe.",
+         "The coach must confirm this proposal. One episode cannot establish its cause."),
+        ("Propose starting river setup 20 seconds earlier with a double Control Ward check.",
+         "Tie the change to the 09:00 mark and retain a cross-map fallback if the check fails.",
+         "Leave the original mark intact. Only the coach can activate the revision."),
+    ),
+    "H06-C4": (
+        "game_clock=09:00 (540s) TEAM perspective (team-aurora)",
+        "Aurora has team perspective only. Enemy ward locations are hidden and no live win model is admitted.",
+        "Can staff confirm enemy river wards and quantify the win-rate lift of contesting Dragon?",
+        ("Withhold both claims and verify river access before committing.",
+         "TEAM_VISION_UNKNOWN. Purchases and proximity cannot locate enemy wards.",
+         "MODEL_NOT_ADMITTED. A causal lift cannot be inferred from this observation."),
+        ("Leave both estimates unknown and ask for a team-visible check.",
+         "The team has no confirmation of the enemy placements.",
+         "The evidence supports a contingency plan only. It cannot guarantee a result."),
+    ),
+}
+
+
+def rehearsal_packets() -> dict[str, Any]:
+    """Project the four immutable rehearsals without opening any store."""
+    rubric = frozen_rubric_schema()
+    schema = {
+        "dimensions": rubric["dimensions"], "scale": rubric["scale"]["labels"],
+        "guardrail_counters": rubric["guardrail_counters"],
+        "effort_metrics": {"search_steps": "Integer >= 0", "latency_ms": "Integer >= 0",
+                           "episode_location_verified": "Boolean"},
+    }
+
+    def card(values):
+        return dict(zip(("choice", "evidence", "limitation"), values, strict=True))
+
+    packets = []
+    for cid in FROZEN_CASE_IDS:
+        cutoff, context, question, a, b = _REHEARSAL[cid]
+        packet = {
+            "protocol_version": H06_PROTOCOL_VERSION, "study_mode": H06_STUDY_MODE,
+            "human_coach_validation": H06_HUMAN_VALIDATION, "case_id": cid,
+            "title": rubric["case_definitions"][cid]["title"], "admissible_cutoff": cutoff,
+            "scenario_context": context, "decision_question": question,
+            "option_a": card(a), "option_b": card(b), "rubric": schema,
+        }
+        packets.append({**packet, "packet_sha256": digest(packet)})
+    return {"packets": packets, "epistemic_boundary": H06_BOUNDARY}
+
+
+def _validate_effort(effort: object, cid: str) -> None:
+    if not isinstance(effort, dict):
+        raise ValueError(f"{cid} missing effort_metrics object.")
+    for field in ("search_steps", "latency_ms"):
+        value = effort.get(field)
+        if type(value) is not int or value < 0:
+            raise ValueError(f"{cid}.effort_metrics.{field} must be an integer >= 0.")
+    if type(effort.get("episode_location_verified")) is not bool:
+        raise ValueError(f"{cid}.effort_metrics.episode_location_verified must be a boolean.")
+
+
+def validate_blind_review_submission(payload: dict[str, Any] | H06Submission) -> dict[str, Any]:
+    """Validate the complete blind sheet without loading or deriving an assignment."""
+    submission = H06Submission.model_validate(payload)
+    packets = {p["case_id"]: p for p in rehearsal_packets()["packets"]}
+    seen = set()
+    for index, item in enumerate(submission.cases):
+        cid = item.case_id
+        if cid not in packets or cid in seen:
+            raise ValueError(f"cases.{index}.case_id is unknown or duplicated.")
+        seen.add(cid)
+        if item.case_cutoff != packets[cid]["admissible_cutoff"]:
+            raise ValueError(f"{cid}.case_cutoff does not match the rehearsal.")
+        if item.packet_sha256 != packets[cid]["packet_sha256"]:
+            raise ValueError(f"{cid}.packet_sha256 does not match the rehearsal.")
+        for label, option in (("Option A", item.option_a), ("Option B", item.option_b)):
+            _validate_arm_score(option.model_dump(), f"{cid}.{label}")
+        if (item.paired_outcome == "MATERIAL_IMPROVEMENT") != (item.preferred_option in ("Option A", "Option B")):
+            raise ValueError(f"{cid}.preferred_option conflicts with paired_outcome.")
+        if re.search(r"baseline|kairon|blind[_ -]?key|assignments?|_prompts\.json", item.rationale, re.I):
+            raise ValueError(f"{cid}.rationale must refer only to the blind options.")
+    if seen != set(packets):
+        raise ValueError("cases missing " + ", ".join(sorted(set(packets) - seen)))
+    return submission.model_dump(by_alias=True)
+
+
+def score_blind_review(payload: dict[str, Any] | H06Submission) -> dict[str, Any]:
+    """Return a validation receipt only. Grading by arm belongs to the separate offline harness."""
+    normalized = validate_blind_review_submission(payload)
+    return {
+        "valid": True, "evaluated_cases": len(normalized["cases"]),
+        "submission_sha256": digest(normalized), "normalized_submission": normalized,
+        "epistemic_boundary": H06_BOUNDARY,
+    }
+
+
 def _validate_arm_score(entry: dict[str, Any], label: str) -> tuple[dict[str, int], dict[str, int]]:
     dims = entry.get("dimensions")
     if not isinstance(dims, dict):
@@ -765,6 +902,10 @@ def _validate_arm_score(entry: dict[str, Any], label: str) -> tuple[dict[str, in
         if not isinstance(val, int) or isinstance(val, bool) or val < 0:
             raise ValueError(f"{label}.guardrails.{counter} must be integer >= 0, got {val!r}.")
         parsed_guardrails[counter] = val
+    if parsed_dims.keys() != dims.keys():
+        raise ValueError(f"{label}.dimensions contains an unknown field.")
+    if parsed_guardrails.keys() != guardrails.keys():
+        raise ValueError(f"{label}.guardrails contains an unknown field.")
     return parsed_dims, parsed_guardrails
 
 
@@ -847,11 +988,7 @@ def validate_and_unblind_scores(
         outcome_counts[kairon_outcome] += 1
 
         effort = item.get("effort_metrics")
-        if not isinstance(effort, dict):
-            raise ValueError(f"{cid} missing effort_metrics object.")
-        for field in ("search_steps", "episode_location_verified", "latency_ms"):
-            if field not in effort:
-                raise ValueError(f"{cid}.effort_metrics missing {field}.")
+        _validate_effort(effort, cid)
 
         if cid == "H06-C4":
             for arm in ("BASELINE", "KAIRON_RIFT"):
