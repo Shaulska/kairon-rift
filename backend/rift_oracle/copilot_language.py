@@ -79,7 +79,7 @@ _PERCENT = re.compile(
 _STRUCTURE = re.compile(
     r"(?<!\S)[1-5]\.(?=\s)|\b(?:1v1|2v2|5v5|bo[35]|g[1345]|(?:map|game) [1-5](?:[-\u2013]5)?)\b(?!:\d|\.\d)|"
     r"\b(?:[1-5](?:-[\u0439\u044f]|-\u0456\u0439) (?:\u043a\u0430\u0440\u0442|\u0433\u0440)\w*|(?:\u043a\u0430\u0440\u0442[\u0430\u0435\u0443\u0456]|\u0438\u0433\u0440\u0430|\u0433\u0440\u0430) [1-5])\b", re.I)
-_TIER = re.compile(r"(?<![a-z0-9_])tier[ \u2010\u2011-]?1(?![a-z0-9_]|[.:]\d)|(?<!\d)1\s*(?:\ud2f0\uc5b4|\u7ea7\u8054\u8d5b|\u7d1a\u806f\u8cfd)|\u30c6\u30a3\u30a2\s*1(?!\d)")
+_TIER = re.compile(r"(?<![a-z0-9_])(?:all_)?tier[ \u2010\u2011-]?1(?![a-z0-9_]|[.:]\d)|(?<!\d)1\s*(?:\ud2f0\uc5b4|\u7ea7\u8054\u8d5b|\u7d1a\u806f\u8cfd)|\u30c6\u30a3\u30a2\s*1(?!\d)")
 _LEVEL = re.compile(
     r"(?:\b(?:level|\u0443\u0440\u043e\u0432[\u0435\u043d\u044f]\w*|\u0440\u0456\u0432\w*|nivel|niveau|stufe|poziom|seviye|c\u1ea5p|\u0645\u0633\u062a\u0648\u0649)|\ub808\ubca8|\u30ec\u30d9\u30eb|\u7b49\u7ea7)\s*(\d+)"
     r"(?!\d|[.:]\d)|(?<![\w.])(\d+)\s*(?:\ub808\ubca8|\u7ea7|\u7d1a)")
@@ -112,7 +112,8 @@ _PATCH_NOUN = (r"(?:patch(?:es|a|u)?|parches?|versions?|\u043f\u0430\u0442\u0447
 _PATCH = re.compile(
     rf"{_PATCH_NOUN}\s*v?(\d{{1,2}}\.\d{{1,2}})(?!\d|\.\d)|"
     rf"(?<![\d.])(\d{{1,2}}\.\d{{1,2}})\s*{_PATCH_NOUN}")
-_LATEST = (r"(?:latest(?: in this edition)?|\u043f\u043e\u0441\u043b\u0435\u0434\u043d\w*|\u043e\u0441\u0442\u0430\u043d\u043d\w*|\ucd5c\uc2e0|\u6700\u65b0|\u00faltim[oa]|dernier\w*|"
+_LATEST = (r"(?:latest(?: in this edition)?|\u043f\u043e\u0441\u043b\u0435\u0434\u043d\w*(?: \u0432 \u044d\u0442\u043e\u0439 \u0440\u0435\u0434\u0430\u043a\u0446\u0438\u0438)?|"
+           r"\u043e\u0441\u0442\u0430\u043d\u043d\w*(?: \u0443 \u0446\u0456\u0439 \u0440\u0435\u0434\u0430\u043a\u0446\u0456\u0457)?|\ucd5c\uc2e0(?: \ubc84\uc804)?|\u6700\u65b0|\u00faltim[oa]|dernier\w*|"
            r"aktuell\w*|najnowsz\w*|mais recente|son s\u00fcr\u00fcme|m\u1edbi nh\u1ea5t|\u0627\u0644\u0623\u062d\u062f\u062b|\u0623\u062d\u062f\u062b \u0625\u0635\u062f\u0627\u0631)")
 _EVENTS = {
     "FIRST_DRAGON": r"drag[oó]n|drake|\u0434\u0440\u0430\u043a\u043e\u043d|드래곤|ドラゴン|小[龙龍]|drache|smok",
@@ -292,8 +293,13 @@ _ABSOLUTE = re.compile(
     r"immer|zawsze|sempre|her zaman|kesinlikle)\b|\ud56d\uc0c1|\ubb34\uc870\uac74|\ubc18\ub4dc\uc2dc|\u5fc5\u305a|\u5e38\u306b|\u4e00\u5b9a|\u603b\u662f|\u5fc5\u5b9a")
 _KIT_SENTENCE = re.compile(r"[!?;\u3002\n]|[.](?!\w)")
 _KIT_SUBCLAUSE = re.compile(
-    r",\s*(?:while|whereas|which|that can|\u0430|\u0447\u0442\u043e|\u0449\u043e|mentre|pendant que|w\u00e4hrend|"
+    r",\s*(?:while|whereas|which|that can|allowing|enabling|letting|helping|negating|interrupting|\u0430|\u0447\u0442\u043e|\u0449\u043e|mentre|pendant que|w\u00e4hrend|"
     r"mientras que|podczas gdy|enquanto|ise)\b|\ubc18\uba74|\u4e00\u65b9|\u800c|\u3057\u3066(?=[^\u3001]{0,8}[qwer])|\u304c(?=[^\u3001]{0,8}[qwer])")
+_ABILITY_ANAPHORA = re.compile(
+    r"^\s*(?:this ability|that ability|the ability|this spell|it\b|"
+    r"\u0441\u043f\u043e\u0441\u043e\u0431\u043d\u043e\u0441\u0442\u044c|\u044d\u0442\u0430 \u0441\u043f\u043e\u0441\u043e\u0431\u043d\u043e\u0441\u0442\u044c|\u044d\u0442\u043e \u0443\u043c\u0435\u043d\u0438\u0435|\u0443\u043c\u0435\u043d\u0438\u0435|"
+    r"\u0446\u044f \u0437\u0434\u0456\u0431\u043d\u0456\u0441\u0442\u044c|\u0437\u0434\u0456\u0431\u043d\u0456\u0441\u0442\u044c|\uc774 \uc2a4\ud0ac|\ud574\ub2f9 \uc2a4\ud0ac|\u3053\u306e\u30b9\u30ad\u30eb|\u8be5\u6280\u80fd)")
+_COUNTER_TARGET = re.compile(r"\b(?:counter(?:pick)? (?:to|for|against)|against|vs|\u043f\u0440\u043e\u0442\u0438\u0432\u043e\u0434\u0435\u0439\u0441\u0442\u0432\w*|\u043a\u043e\u043d\u0442\u0440\u0438\u0442|\u043f\u0440\u043e\u0442\u0438\u0432|\u043f\u0440\u043e\u0442\u0438)\b")
 
 
 def objective_events(text):
@@ -473,10 +479,36 @@ class FactRegistry:
         return (len(names) == len(entities) and all(r in lanes for r in roles)
                 and all(name in group for name, group in zip(names, entities)))
 
+    def _sentence_kit_anchor(self, sentence):
+        """Return (owner, slot) only when a sentence introduces one unambiguous champion ability."""
+        slots = list(_SLOT.finditer(sentence))
+        if len({m[0] for m in slots}) != 1:
+            return None
+        slot = slots[0][0]
+        before = sentence[:slots[0].start()]
+        owners = self._names(before)
+        if not owners:
+            return None
+        unique = list(dict.fromkeys(owners))
+        if len(unique) == 1:
+            return unique[0], slot
+        # Counter sentence: "Poppy counters Jarvan IV through Steadfast Presence (W)".
+        if len(unique) == 2 and _COUNTER_TARGET.search(before):
+            first = unique[0]
+            kit = self.kit_names.get(first, {})
+            entry = kit.get("passive", {}) if slot == "passive" else kit.get("spells", kit).get(slot.upper(), {})
+            spell_name = normalize(entry.get("name", ""))
+            if spell_name and spell_name in before:
+                return first, slot
+            if re.search(r"\b(?:her|his|\u0435[\u0435\u0451]|\u0435\u0433\u043e|\u0457\u0457|\u0439\u043e\u0433\u043e)\b", before):
+                return first, slot
+        return None
+
     def supported_mechanics(self, text):
+        prev_anchor = None
         for sentence in _KIT_SENTENCE.split(normalize(text)):
             carried_owner = None
-            for clause in _KIT_SUBCLAUSE.split(sentence):
+            for idx, clause in enumerate(_KIT_SUBCLAUSE.split(sentence)):
                 if _WINDOW.search(clause) and (_ABSOLUTE.search(clause) or not _CONDITION.search(clause)):
                     return False
                 clause_names = self._names(clause)
@@ -488,21 +520,25 @@ class FactRegistry:
                         carried_owner = None
                     continue
                 slots = list(_SLOT.finditer(clause))
-                if len({m[0] for m in slots}) != 1:
-                    return False
-                owners = self._names(clause[:slots[0].start()])
-                if not owners and carried_owner:
-                    owners = [carried_owner]
-                if not owners or len(set(owners)) != 1:
-                    return False
-                owner = owners[0]
-                tail = clause[slots[0].end():]
+                if not slots and idx == 0 and prev_anchor and not clause_names and _ABILITY_ANAPHORA.search(clause):
+                    owner, slot = prev_anchor
+                    tail = ""
+                else:
+                    if len({m[0] for m in slots}) != 1:
+                        return False
+                    slot = slots[0][0]
+                    owners = self._names(clause[:slots[0].start()])
+                    if not owners and carried_owner:
+                        owners = [carried_owner]
+                    if not owners or len(set(owners)) != 1:
+                        return False
+                    owner = owners[0]
+                    tail = clause[slots[0].end():]
                 for target in self.name_pattern.finditer(tail):
                     if target[0] != owner and not re.search(
                             r"(?:against|interrupt|vs|on|\u043f\u0440\u043e\u0442\u0438\u0432|\u043f\u0440\u043e\u0442\u0438|\u6253\u65ad|\u963b\u6b62)\s*$", tail[:target.start()]):
                         return False
                 kit = self.kit_names.get(owner, {})
-                slot = slots[0][0]
                 entry = kit.get("passive", {}) if slot == "passive" else kit.get("spells", kit).get(slot.upper(), {})
                 source = normalize(entry.get("summary", ""))
                 if not all(pattern.search(source) for pattern in claims):
@@ -519,6 +555,7 @@ class FactRegistry:
                             and not re.search(r"wall|terrain|\u0441\u0442\u0435\u043d|\u0441\u0442\u0456\u043d|\ubcbd|\u58c1|\u5899|muro|pared|mur|wand|mauer|\u015bcian|duvar", clause)):
                         return False
                 carried_owner = owner if len(set(clause_names)) <= 1 else None
+            prev_anchor = self._sentence_kit_anchor(sentence)
         return True
 
     def _samples(self, text):
@@ -541,6 +578,12 @@ class FactRegistry:
         if match.lastgroup != "matches" and not _SHARED_GAMES.fullmatch(match[match.lastgroup]):
             return False
         prefix = self._strip_horizon(clause[:match.start()])
+        # Allow a parenthetical cohort total after a role intro.
+        open_paren = prefix.rfind("(")
+        if open_paren != -1 and ")" not in prefix[open_paren:]:
+            inner = prefix[open_paren + 1:]
+            if not self._names(inner) and not requested_roles(inner) and not _HEADER.sub("", _LEAGUE.sub("", _TIER.sub(" ", inner))):
+                return True
         if self._names(prefix) or requested_roles(prefix):
             return False
         return not _HEADER.sub("", _LEAGUE.sub("", _TIER.sub(" ", prefix)))
@@ -698,7 +741,8 @@ class FactRegistry:
             text = _FIVE_MIN.sub("brief length", text)
         levels = {m[1] or m[2] for m in _LEVEL.finditer(question)}
         text = _LEVEL.sub(lambda m: "level" if (m[1] or m[2]) in levels else m[0], text)
-        if meta or self.facts.get("meta_by_role") or self.facts.get("matchup_context") or _TIER.search(question):
+        if (meta or self.facts.get("meta_by_role") or self.facts.get("matchup_context")
+                or self.facts.get("matchup_query") or _TIER.search(question)):
             text = _TIER.sub(" label ", text)
         if diff.get("from") and diff.get("to"):
             labels.append(f"Cached builds {diff['from']} to {diff['to']}")
