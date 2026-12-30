@@ -125,7 +125,10 @@ def test_compositions_and_order(catalog_client, intent):
     for provider in (None, "openai", "anthropic", "gemini"):
         for prompt, roles, kind, length in [(C1, ["JUNGLE", "SUPPORT"], "checklist", 4), (C3, ["BOTTOM"], "paragraph", 3)]:
             answer = ask(client, None, prompt, intent, provider)
-            assert answer["mode_used"] == ("byok" if provider else "deterministic")
+            if provider and prompt == C1:
+                assert answer["mode_used"] == "deterministic" and answer["fallback_code"] == "BRIEF_UNVERIFIED"
+            else:
+                assert answer["mode_used"] == ("byok" if provider else "deterministic")
             assert not answer["proposed_actions"] and not answer["tactical_brief"]
             draft = answer["brief_draft"]
             assert draft["role_ids"] == roles

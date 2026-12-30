@@ -39,7 +39,7 @@ _ROLE_HINTS = {
 
 
 # Parse the layout before any champion, opponent or navigation heuristics.
-# Only vocabulary entries below can become model input, never the matched strings.
+# Player inference uses only vocabulary entries, never the matched strings.
 @dataclass(frozen=True)
 class BriefLayout:
     audience: str
@@ -54,6 +54,18 @@ class BriefLayout:
     grouped: bool
     ordered: bool
     language: str
+    # Explicit constraints are distinct from defaults for the offline composer.
+    required_blocks: tuple[str, ...] = ()
+    exact_item_count: int | None = None
+    exact_line_count: int | None = None
+    section_count: int | None = None
+    column_count: int | None = None
+    row_count: int | None = None
+    phase_columns: tuple[str, ...] = ()
+    row_topics: tuple[str, ...] = ()
+    headings: tuple[str, ...] = ()
+    column_labels: tuple[str, ...] = ()
+    row_labels: tuple[str, ...] = ()
 
 
 _BLOCKS = {
@@ -85,11 +97,33 @@ def _ordered_matches(text, vocabulary):
     return tuple(key for _, key in sorted(positions))
 
 
-def parse_brief_layout(question, request):
-    text = normalize(" ".join([question, request.format_hint or "", *request.constraints]) if request else question)
+_SECTIONS = r"sections?|secciones|\u0441\u0435\u043a\u0446\u0438\w*|\u0440\u0430\u0437\u0434\u0435\u043b\w*"
+_COLUMNS = r"columns?|columnas?|\u0441\u0442\u043e\u043b\u0431\u0446\w*|\u043a\u043e\u043b\u043e\u043d\u043a\w*"
+_TABLE_ROWS = r"rows?|filas?|\u0440\u044f\u0434\w*"
+
+
+def _named_labels(text, cue):
+    """Recognize an explicit label list. Other prose remains a coach direction."""
+    match = re.search(rf"\b(?:{cue})\s*:\s*([^.;!?\n]+)", text)
+    if not match:
+        return ()
+    labels = re.split(r"\s+(?:for|with|covering|\u0434\u043b\u044f|para)\s+", match[1])[0]
+    return tuple(s.strip(" \"'") for s in re.split(r"\s*[,|]\s*(?:(?:and|y|\u0438) )?|\s+(?:and|y|\u0438)\s+", labels))
+
+
+def parse_brief_layout(question, request, *, live_staff=False):
+    directions = [question, request.format_hint or "", *request.constraints] if request else [question]
+    text = normalize(" ".join(directions))
     blocks = _ordered_matches(text, _BLOCKS)
     player = bool(re.search(_PLAYER + r"|\ball players\b", text)) or bool(request and request.audience == "PLAYER_SAFE")
-    custom = (blocks or player or re.search(
+    if live_staff and re.search(r"커스텀 브리핑|체크리스트|비교표|표로", text):
+        player = player or bool(re.search(r"선수용|선수에게", text))
+        blocks = blocks or _ordered_matches(text, dict(checklist="체크리스트", table="비교표|표로"))
+    custom = (blocks or player or live_staff and re.search(
+        rf"\b(?:(?:\d+|{'|'.join(_COUNT_WORDS)})[- ]+(?:{_SECTIONS})|(?:{_SECTIONS})\s*:|"
+        r"custom[- ](?:formatted|staff brief)|\u0431\u0440\u0438\u0444\w*.{0,40}"
+        r"(?:\u043f\u0440\u043e\u0438\u0437\u0432\u043e\u043b\w*|\u0441\u0432\u043e\u0431\u043e\u0434\w*)|"
+        r"(?:chart|heatmap|csv|diagram) brief|brief (?:in |as )?(?:a )?(?:chart|heatmap|csv))|커스텀 브리핑", text) or re.search(
         r"\b(?:custom (?:format|brief)|(?:\d+|" + "|".join(_COUNT_WORDS) +
         r")[- ](?:lines?|rows?|columns?|items?)|heading|mixed layout|audience|recipients?)\b", text)
         or request and (request.template == "custom" or request.role_ids or request.format_hint
@@ -109,13 +143,17 @@ def parse_brief_layout(question, request):
             or player and (re.search(r"\b(?:staff[-_ ](?:only|draft)|for (?:the )?staff|relabel|promote)\b", text)
                            or request and "audience" in request.model_fields_set and request.audience != "PLAYER_SAFE")):
         raise ValueError("Choose one audience, staff or players. Create a fresh player preview.")
-    if re.search(r"\b(?:chart|diagram|timeline|heatmap|json|yaml|csv|animation)\b", text):
+    if re.search(r"\b(?:charts?|diagrams?|timelines?|heatmaps?|json|yaml|csv|animations?)\b", text):
         raise ValueError("Choose text, bullets, checklist, card or a comparison table.")
+    flexible = live_staff and not player
+    if flexible and "table" in blocks and "paragraph" not in blocks:
+        # In a Russian table request, "stroki" counts rows, not prose lines.
+        text = re.sub(r"\b\u0441\u0442\u0440\u043e\u043a\w*\b", "rows", text)
     counts = {}
     for name, cue, low, high in (("items", r"bullets?|items?|points?|steps?|viñetas?|\u043f\u0443\u043d\u043a\u0442\w*", 1, 12),
                                  ("lines", r"lines?|líneas?|\u0441\u0442\u0440\u043e\u043a\w*|\u0441\u0442\u0440\u043e\u0447\w*", 1, 12),
-                                 ("columns", r"columns?|columnas?|\u0441\u0442\u043e\u043b\u0431\u0446\w*", 2, 5),
-                                 ("rows", r"rows?|filas?|\u0440\u044f\u0434\w*", 1, 10)):
+                                 ("columns", _COLUMNS, 2, 5), ("rows", _TABLE_ROWS, 1, 10),
+                                 ("sections", _SECTIONS, 1, 12)):
         values = set()
         for token in re.findall(r"\b(\d+|" + "|".join(_COUNT_WORDS) + r")[- ]+(?:" + cue + r")\b", text):
             values.add(int(token) if token.isdecimal() else _COUNT_WORDS[token])
@@ -124,7 +162,8 @@ def parse_brief_layout(question, request):
         if len(values) > 1 or values and not low <= next(iter(values)) <= high:
             raise ValueError(f"Choose one count between {low} and {high} for {name}.")
         counts[name] = next(iter(values), None)
-    if re.search(r"(?:^|\s)-\d|\b(?:fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|hundred)[- ](?:lines?|bullets?|columns?|rows?)|\d[.,]\d+[- ](?:lines?|rows?|bullets?|columns?)|\b(?:malformed|ragged|uneven)\b", text):
+    if re.search(r"(?:^|\s)-\d|(?:\b(?:fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|hundred)|"
+                 r"\d[.,]\d+)[- ](?:lines?|items?|steps?|bullets?|columns?|rows?|sections?)|\b(?:malformed|ragged|uneven)\b", text):
         raise ValueError("Use whole positive counts and equal table widths.")
     table = "table" in blocks
     if counts["lines"] and "card" not in blocks and "paragraph" not in blocks:
@@ -133,8 +172,9 @@ def parse_brief_layout(question, request):
         blocks += ("bullets",)
     if "checklist" in blocks and "bullets" in blocks and not re.search(r"bullets?\s*(?:and|then|[+,])", text):
         blocks = tuple(b for b in blocks if b != "bullets")
+    required = blocks
     if not blocks:
-        if request and request.format_hint or re.search(r"\b(?:custom|chart|diagram)\b", text):
+        if not flexible and (request and request.format_hint or re.search(r"\b(?:custom|chart|diagram)\b", text)):
             raise ValueError("Specify paragraph, bullets, checklist, card or table.")
         blocks = ("card",)
     # Keep explicit exclusions out of recipient selection and out of topic hints.
@@ -164,19 +204,30 @@ def parse_brief_layout(question, request):
         excluded = _ordered_matches(exclusions[0], _ROLE_HINTS)
         if excluded and (not roles or set(roles).intersection(excluded)):
             raise ValueError("List the intended player roles explicitly.")
-    if not roles and re.search(r"\bonly\b|\bsolo para\b", scope) and not re.search(r"\bstaff[- ]only\b", scope):
+    if not flexible and not roles and re.search(r"\bonly\b|\bsolo para\b", scope) and not re.search(r"\bstaff[- ]only\b", scope):
         raise ValueError("Name the requested role or select all roles.")
     if player and not roles and not re.search(r"\b(?:all roles|whole team|all players)\b", scope):
         raise ValueError("Name a player role or explicitly request all roles.")
-    rows = _ordered_matches(scope, _ROWS) or ("conditions", "spikes", "fallback")
+    topics = _ordered_matches(scope, _ROWS)
+    rows = topics or ("conditions", "spikes", "fallback")
     role_columns = table and len(roles) >= 2 and bool(re.search(
         r"\b(?:roles? as columns?|columns? (?:by|for) role|role comparison|by role columns?)\b", scope)
         or not phases and re.search(r"\b(?:vs|versus|against)\b", scope))
-    if table and not phases and not role_columns:
+    named = normalize("\n".join(directions)) if flexible else ""
+    headings = _named_labels(named, _SECTIONS)
+    columns = _named_labels(named, _COLUMNS) if table else ()
+    labels = _named_labels(named, _TABLE_ROWS) if table else ()
+    phase_columns = phases if table and not role_columns and len(phases) >= 2 and not columns else ()
+    if table and (not phases or flexible and len(phases) < 2) and not role_columns:
         phases = ("early", "mid")
     width = len(roles) if role_columns else len(phases)
-    if (table and width < 2 or counts["columns"] and counts["columns"] != width
-            or counts["rows"] and counts["rows"] != len(rows) or not table and (counts["columns"] or counts["rows"])):
+    if flexible:
+        for name, axis, low, high in (("sections", headings, 1, 12), ("columns", columns, 2, 5), ("rows", labels, 1, 10)):
+            if axis and (not all(axis) or not low <= len(axis) <= high or counts[name] not in (None, len(axis))):
+                raise ValueError(f"Check the requested {name} and labels.")
+    if (table and width < 2 or not table and (counts["columns"] or counts["rows"])
+            or (not flexible or phase_columns or role_columns) and counts["columns"] not in (None, width)
+            or (not flexible or phase_columns and not labels) and counts["rows"] not in (None, len(rows))):
         raise ValueError("Name matching rows and at least two phase columns, early, mid or late.")
     grouped = bool(re.search(r"\b(?:group(?:ed)? by role|per role|each role|por rol|\u043f\u043e \u0440\u043e\u043b\u044f\u043c)\b", text))
     drakes = bool(re.search(r"\b(?:drakes?|dragons?|dragones|\u0434\u0440\u0430\u043a\u043e\u043d\w*)\b", text))
@@ -191,7 +242,48 @@ def parse_brief_layout(question, request):
         raise ValueError("Clarify the count for each block and include every requested role.")
     language = "es" if re.search(r"\b(?:tabla|lista|párrafo|título|tarjeta|líneas|español)\b", text) else question_language(text)
     return BriefLayout("PLAYER_SAFE" if player else "STAFF_DRAFT", roles, blocks, items, lines, phases, role_columns, rows,
-                       drakes, grouped, not re.search(r"unordered|checkbox", text), language)
+                       drakes, grouped, not re.search(r"unordered|checkbox", text), language,
+                       required, counts["items"], counts["lines"], counts["sections"], counts["columns"], counts["rows"],
+                       phase_columns, topics if (phase_columns or role_columns) and not labels else (),
+                       headings, columns, labels)
+
+
+def matches_brief_layout(draft, layout, blocks, leaves):
+    def named(values, expected):
+        return not expected or tuple(normalize(v or "").strip() for v in values) == expected
+
+    def axis(values, expected, vocabulary):
+        return not expected or (len(values) == len(expected) and all(
+            _ordered_matches(normalize(v), vocabulary) == (key,) for v, key in zip(values, expected)))
+
+    if (layout.section_count not in (None, len(draft.sections))
+            or not named([s.heading for s in draft.sections], layout.headings)):
+        return False
+    if layout.grouped and (any(b.kind != "group" for b in blocks)
+                           or not axis([b.label for b in blocks], layout.roles, _ROLE_HINTS)):
+        return False
+    required = tuple(dict.fromkeys("paragraph" if k == "card" else k for k in layout.required_blocks))
+    for group in ([b.blocks for b in blocks] if layout.grouped else [leaves]):
+        kinds = tuple(dict.fromkeys(b.kind for b in group))
+        if required and kinds != required:
+            return False
+        if layout.exact_item_count and sum(len(b.items) for b in group if b.kind in (
+                "checklist", "bullets")) != layout.exact_item_count:
+            return False
+        if layout.exact_line_count and sum(len(b.lines) for b in group if b.kind == "paragraph") != layout.exact_line_count:
+            return False
+    for leaf in leaves:
+        if leaf.kind == "checklist" and leaf.ordered != layout.ordered:
+            return False
+        if leaf.kind != "table":
+            continue
+        if (layout.column_count not in (None, len(leaf.columns)) or layout.row_count not in (None, len(leaf.rows))
+                or not named(leaf.columns, layout.column_labels) or not named(leaf.row_labels, layout.row_labels)
+                or not axis(leaf.columns, layout.phase_columns, _PHASES)
+                or layout.role_columns and not axis(leaf.columns, layout.roles, _ROLE_HINTS)
+                or not axis(leaf.row_labels, layout.row_topics, _ROWS)):
+            return False
+    return True
 
 
 def requested_roles(question):
@@ -1261,6 +1353,56 @@ class FactRegistry:
 
     def _names(self, text):
         return [m[0] for m in self.name_pattern.finditer(normalize(text))] if self.name_pattern else []
+
+    def safe_brief_join(self, text, delivered, roles):
+        text = normalize(text)
+        if (_FORECAST.search(text) or _EXECUTED.search(text) or unsupported_performance(text)
+                or unsupported_completion(text, has_custom_brief=delivered)
+                or re.search(r"[<>\[\]]|(?:javascript|https?|data):|"
+                             r"\b(?:(?:we|they) (?:won|lost) the next (?:map|game)|"
+                             r"(?:take|contest|force|use) (?:the |this )?expired window|"
+                             r"(?:r|ultimate|ult|cooldown) (?:is |has )?(?:ready now|back up|just reset)|"
+                             r"(?:is|are) (?:already |currently )?(?:in|inside|near|at) (?:the )?(?:brush|bush|pit|river)|"
+                             r"ataca m[aá]s r[aá]pido|\u0430\u0442\u0430\u043a\u0443\u0435\u0442 "
+                             r"\u0431\u044b\u0441\u0442\u0440\u0435\u0435)\b", text)):
+            return False
+        if roles:
+            scope = re.sub(r"\b(?:mid[- ]?game|supporting|supported|unsupported)\b", "", text)
+            if set(_ordered_matches(scope, _ROLE_HINTS)) - set(roles):
+                return False
+        simulation = self.facts.get("forge_simulation")
+        if simulation:
+            if any(branch.upper() != simulation["branch"] for branch in re.findall(r"\bbranch ([ab])\b", text)):
+                return False
+            for slot in simulation["ally_slots"]:
+                if roles and slot["role"] not in roles and set(self._names(text)) & alias_forms(
+                        slot["champion_id"], slot["champion_name"]):
+                    return False
+        return True
+
+    def brief_context_matches(self, headings, text):
+        """A true standalone observation can be false under another row or column."""
+        body = normalize(text)
+        subjects = set(self._names(body))
+        slots = set(_SLOT.findall(body))
+        phases = set(_ordered_matches(body, _PHASES))
+        metrics = self._metrics(body)
+        fields = {key for match in _KIT_FIELD.finditer(body) for key in _FIELDS if match[key]}
+        for label in headings:
+            label = normalize(label)
+            names = set(self._names(label))
+            if names and subjects and not subjects <= names:
+                return False
+            if slots and (expected := set(_SLOT.findall(label))) and not slots <= expected:
+                return False
+            if phases and (expected := set(_ordered_matches(label, _PHASES))) and not phases <= expected:
+                return False
+            expected_metrics = self._metrics(label)
+            expected_fields = {k for k, cue in _FIELDS.items() if re.search(rf"\b(?:{cue})\b", label)}
+            if ((fields or metrics) and (expected_fields or expected_metrics)
+                    and not (fields <= expected_fields and metrics <= expected_metrics)):
+                return False
+        return True
 
     def _claim(self, clause, names, roles, games=None):
         tokens = _PERCENT.findall(clause)

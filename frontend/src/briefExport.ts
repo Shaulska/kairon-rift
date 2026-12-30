@@ -157,7 +157,8 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>, compact: boolean)
   const ink = token("ink-primary"), muted = token("ink-secondary"), accent = token("ro-interactive");
   const tint = brief.audience.startsWith("PLAYER") ? token("semantic-emerald") : accent;
   const bg = token("bg-canvas-edge"), paper = token("z0-surface-opaque");
-  const ui = token("font-ui"), mono = token("font-mono");
+  const ui = token("font-ui").replace("sans-serif", "system-ui, sans-serif");
+  const mono = token("font-mono");
   const inner = 1104;
 
   function box(x: number, y: number, w: number, h: number, radius: number, fill: string) {
