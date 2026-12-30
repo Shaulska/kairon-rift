@@ -3848,11 +3848,24 @@
                 "REPLY_UNVERIFIED",
                 "BRIEF_UNVERIFIED",
                 "TURN_CONFLICT",
-                "PROVIDER_UNAVAILABLE",
                 "DEMO_UNAVAILABLE",
                 "UNAVAILABLE_SCOPE",
                 "UNSUPPORTED_FORMAT",
-                "INVALID_PROPOSAL"
+                "INVALID_PROPOSAL",
+                "CLARIFICATION"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "PROVIDER_UNAVAILABLE",
+                "PROVIDER_OVERLOADED",
+                "PROVIDER_TIMEOUT",
+                "PROVIDER_NETWORK_ERROR",
+                "PROVIDER_RESPONSE_TOO_LARGE",
+                "PROVIDER_EMPTY_RESPONSE",
+                "PROVIDER_SAFETY_BLOCKED",
+                "PROVIDER_REDACTED"
               ],
               "type": "string"
             },
@@ -5502,9 +5515,48 @@
     "CopilotTestResponse": {
       "additionalProperties": false,
       "properties": {
+        "credentials_ok": {
+          "title": "Credentials Ok",
+          "type": "boolean"
+        },
         "detail": {
           "title": "Detail",
           "type": "string"
+        },
+        "failure_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "PROVIDER_UNAVAILABLE",
+                "PROVIDER_OVERLOADED",
+                "PROVIDER_TIMEOUT",
+                "PROVIDER_NETWORK_ERROR",
+                "PROVIDER_RESPONSE_TOO_LARGE",
+                "PROVIDER_EMPTY_RESPONSE",
+                "PROVIDER_SAFETY_BLOCKED",
+                "PROVIDER_REDACTED"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "PROVIDER_AUTH_FAILED",
+                "INVALID_MODEL",
+                "PROVIDER_BAD_REQUEST",
+                "PROVIDER_RATE_LIMITED"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Code"
+        },
+        "generation_ok": {
+          "title": "Generation Ok",
+          "type": "boolean"
         },
         "latency_ms": {
           "minimum": 0,
@@ -5531,6 +5583,10 @@
           "title": "Provider",
           "type": "string"
         },
+        "stt_supported": {
+          "title": "Stt Supported",
+          "type": "boolean"
+        },
         "supports_stt": {
           "title": "Supports Stt",
           "type": "boolean"
@@ -5538,6 +5594,9 @@
       },
       "required": [
         "ok",
+        "credentials_ok",
+        "generation_ok",
+        "stt_supported",
         "provider",
         "model",
         "latency_ms",

@@ -4,6 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from http.client import HTTPSConnection
 import json
+import logging
+import ssl
 import re
 import secrets
 import socket
@@ -44,7 +46,12 @@ def _send(method: str, url: str, headers: dict[str, str], data: bytes | None, de
 
     # Keep the original host for Host, SNI and certificate checks. Never resolve it a second time.
     def connect(_address, *args, **kwargs):
-        return socket.create_connection((pinned, 443), *args, **kwargs)
+        try:
+            return socket.create_connection((pinned, 443), *args, **kwargs)
+        except TimeoutError:
+            raise
+        except OSError:
+            raise PreWriteFailure from None
 
     remaining = deadline - monotonic()
     if remaining <= 0:
@@ -62,13 +69,50 @@ def _send(method: str, url: str, headers: dict[str, str], data: bytes | None, de
                 if not chunk:
                     return response.status, bytes(raw)
                 raw.extend(chunk)
-            raise ValueError
+            if len(raw) > _LIMIT:
+                return response.status, bytes(raw)
+            raise TimeoutError
     finally:
         conn.close()
 
 
-def _unavailable():
-    return DomainError("PROVIDER_UNAVAILABLE", "Provider unavailable. Retry or continue in deterministic mode.", 502)
+logger = logging.getLogger(__name__)
+
+
+class PreWriteFailure(ConnectionError):
+    """Only raised before sending any part of a request."""
+
+
+_FAILURES = {
+    "PROVIDER_AUTH_FAILED": (400, "Provider rejected the API key. Check the key and account permissions."),
+    "INVALID_MODEL": (400, "Model unavailable for this key. Choose a listed model or check the model ID."),
+    "PROVIDER_BAD_REQUEST": (400, "Provider rejected this mode or configuration. Choose a listed model."),
+    "PROVIDER_RATE_LIMITED": (429, "Personal API key rate limit reached. Check your provider quota or retry later."),
+    "PROVIDER_OVERLOADED": (502, "Provider overloaded. Retry later or continue offline."),
+    "PROVIDER_TIMEOUT": (502, "Provider unavailable before the deadline. Try a faster model."),
+    "PROVIDER_NETWORK_ERROR": (502, "Provider unavailable. Check connectivity or retry later."),
+    "PROVIDER_RESPONSE_TOO_LARGE": (502, "Provider response unavailable above 512 KiB. Ask a shorter question."),
+    "PROVIDER_EMPTY_RESPONSE": (502, "Usable response unavailable. Try a shorter request or another model."),
+    "PROVIDER_SAFETY_BLOCKED": (502, "Provider blocked this response. Review the request."),
+    "PROVIDER_REDACTED": (502, "Response unavailable after credential checks. Check the request for credentials."),
+    "PROVIDER_UNAVAILABLE": (502, "Provider unavailable. Retry or continue offline."),
+}
+_HTTP = {400: "PROVIDER_BAD_REQUEST", 401: "PROVIDER_AUTH_FAILED", 403: "PROVIDER_AUTH_FAILED",
+         404: "INVALID_MODEL", 429: "PROVIDER_RATE_LIMITED",
+         **dict.fromkeys((500, 502, 503, 504), "PROVIDER_OVERLOADED")}
+_BLOCKS = {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "content_filter"}
+_FINISH = _BLOCKS | {"STOP", "MAX_TOKENS", "stop", "length", "end_turn", "max_tokens", "refusal"}
+
+
+def provider_status(code):
+    return _FAILURES[code][0]
+
+
+class ProviderFailure(DomainError):
+    def __init__(self, code, *, retryable=False):
+        status, message = _FAILURES[code]
+        super().__init__(code, message, status)
+        self.retryable = retryable
 
 
 @dataclass(frozen=True)
@@ -77,6 +121,16 @@ class Provider:
     model: str
     key: str = field(repr=False)
     transport: Transport = field(repr=False)
+
+    attempt: int = 1
+
+    @property
+    def reasoning(self):
+        return self.name == "gemini" and self.model in ("gemini-3.8-flash", "gemini-4-neon")
+
+    @property
+    def chat_budget(self):
+        return 28 if self.reasoning else 25
 
     @classmethod
     def configure(cls, name, model, key, transport=_send):
@@ -102,47 +156,100 @@ class Provider:
         else:
             headers["Authorization"] = "Bearer " + self.key
         data = json.dumps(payload).encode() if isinstance(payload, dict) else payload
-        # Queue time, DNS and an optional demo retry share the operation deadline.
-        if monotonic() >= deadline:
-            raise _unavailable()
+        operation = "metadata" if method == "GET" else "transcribe" if transcription else "chat"
+        start = monotonic()
+        status = count = 0
+        size = finish = "unknown"
+        visible = thought = False
+        has_text_part = False
+        reason = None
+
+        def failure(code, stage, *, retryable=False):
+            # Never include exceptions, URL, arbitrary model identifiers or provider text.
+            model_class = "gemini_reasoning" if self.reasoning else self.name
+            if self.model not in PROVIDERS[self.name].suggested_models:
+                model_class = "custom"
+            logger.warning("copilot_transport %s", json.dumps(dict(
+                operation=operation, model_class=model_class, attempt=self.attempt,
+                elapsed_ms=min(60000, int((monotonic() - start) * 1000)), http_status=status,
+                http_status_class=status // 100, size_bucket=size, candidate_count=min(count, 100),
+                has_visible_text=visible, thought_only=thought and not has_text_part,
+                finish_reason_bucket=finish, rejection_stage=stage)))
+            return ProviderFailure(code, retryable=retryable)
+
+        if start >= deadline:
+            raise failure("PROVIDER_TIMEOUT", "deadline")
         future = _WORKERS.submit(self.transport, method, _BASES[self.name] + path, headers, data, deadline)
         try:
-            status, raw = future.result(timeout=deadline - monotonic())
-        except Exception:
+            received, raw = future.result(timeout=deadline - monotonic())
+            if monotonic() >= deadline:
+                raise TimeoutError
+        except TimeoutError:
             future.cancel()
-            raise _unavailable() from None
-        if status in (401, 403):
-            raise DomainError("PROVIDER_AUTH_FAILED", "Provider rejected the API key. Check the key and account permissions.", 400)
-        if status == 404:
-            raise DomainError("INVALID_MODEL", "Model not found or unavailable for this API key. Choose a listed model or check the exact model ID.", 400)
-        if status == 429:
-            raise DomainError("PROVIDER_RATE_LIMITED", "Provider rate limit reached. Retry later.", 429)
-        if status != 200 or len(raw) > _LIMIT:
-            raise _unavailable()
+            raise failure("PROVIDER_TIMEOUT", "deadline") from None
+        except (PreWriteFailure, socket.gaierror, ConnectionRefusedError):
+            raise failure("PROVIDER_NETWORK_ERROR", "connect", retryable=True) from None
+        except ssl.SSLError:
+            raise failure("PROVIDER_NETWORK_ERROR", "tls") from None
+        except Exception:
+            raise failure("PROVIDER_NETWORK_ERROR", "network") from None
+        status = received if type(received) is int and 100 <= received <= 599 else 0
+        if status != 200:
+            raise failure(_HTTP.get(status, "PROVIDER_UNAVAILABLE"), "http", retryable=status in (500, 502, 503, 504))
+        size = "overflow" if len(raw) > _LIMIT else "small" if len(raw) <= 4096 else "bounded"
+        if size == "overflow":
+            raise failure("PROVIDER_RESPONSE_TOO_LARGE", "size_limit")
         try:
-            result = json.loads(raw)
-            if not isinstance(result, dict):
+            result = json.loads(raw, object_pairs_hook=unique_fields)
+            if not isinstance(result, dict) or not result:
                 raise ValueError
             if method == "GET":
-                # Check decoded strings too. Metadata is never relayed to the caller.
                 self._check_text(json.dumps(result, ensure_ascii=False, allow_nan=False))
                 return
             if self.name == "gemini":
-                parts = result["candidates"][0]["content"]["parts"]
+                candidates = result.get("candidates", [])
+                if not isinstance(candidates, list):
+                    raise ValueError
+                count = len(candidates)
+                candidate = candidates[0] if count else {}
+                reason = result.get("promptFeedback", {}).get("blockReason")
+                finish = reason or candidate.get("finishReason")
+                parts = candidate.get("content", {}).get("parts", [])
+                thought = any(p.get("thought") for p in parts)
+                has_text_part = any("text" in p and not p.get("thought") for p in parts)
                 text = "".join(p["text"] for p in parts if "text" in p and not p.get("thought"))
             elif self.name == "anthropic":
+                count = 1
+                finish = result.get("stop_reason")
                 text = self._blocks(result["content"])
             elif path == "/audio/transcriptions":
                 text = result["text"]
             else:
-                text = result["choices"][0]["message"]["content"]
+                count = len(result["choices"])
+                choice = result["choices"][0]
+                finish = choice.get("finish_reason")
+                text = choice["message"]["content"]
                 if isinstance(text, list):
                     text = self._blocks(text)
-            if transcription and isinstance(text, str) and not text.strip():
-                return ""  # Let the service distinguish silence from a transport failure.
+            visible = isinstance(text, str) and bool(text.strip())
+            finish = finish if isinstance(finish, str) and finish in _FINISH else "unknown"
+            if finish in _BLOCKS or finish == "refusal" or reason:
+                raise failure("PROVIDER_SAFETY_BLOCKED", "safety")
+            if finish in ("MAX_TOKENS", "length", "max_tokens"):
+                raise failure("PROVIDER_EMPTY_RESPONSE", "output_limit")
+            if not visible:
+                if transcription and isinstance(text, str) and (has_text_part or "text" in result):
+                    return ""  # Let the service distinguish silence from a transport failure.
+                stage = "no_candidates" if not count else "thought_only" if thought else "empty_text"
+                raise failure("PROVIDER_EMPTY_RESPONSE", stage)
             return self._check_text(text)
-        except (ValueError, IndexError, KeyError, TypeError, RecursionError):
-            raise _unavailable() from None
+        except ProviderFailure as exc:
+            if exc.code == "PROVIDER_REDACTED":
+                raise failure(exc.code, "redaction") from None
+            raise
+        except (ValueError, IndexError, KeyError, TypeError, AttributeError, RecursionError):
+            finish = "unknown"
+            raise failure("PROVIDER_EMPTY_RESPONSE", "malformed") from None
 
     @staticmethod
     def _blocks(parts):
@@ -150,39 +257,39 @@ class Provider:
 
     def _check_text(self, text):
         if not isinstance(text, str) or not text.strip() or self.key in text or re.search(r"(?i)\b(?:sk-|AIza|Bearer\s+)", text):
-            raise ValueError
+            raise ProviderFailure("PROVIDER_REDACTED")
         text.encode("utf-8")
         return text.strip()
 
     def verify(self):
         self._request(f"/models/{self.model}", None, monotonic() + 10)
 
-    def _gemini(self, contents, instruction, deadline, *, transcription=False):
-        config = {"maxOutputTokens": 1024 if transcription else 4096}
+    def _gemini(self, contents, instruction, deadline, *, transcription=False, limit=None):
+        config = {"maxOutputTokens": 1024 if transcription else limit or (8192 if self.reasoning else 4096)}
         if transcription:
             config["temperature"] = 0
         else:
             config["responseMimeType"] = "application/json"
-        if self.model == "gemini-3.8-flash":
+        if self.reasoning:
             config["thinkingConfig"] = {"thinkingLevel": "low"}
         return self._request(f"/models/{self.model}:generateContent", {
             "contents": contents, "systemInstruction": {"parts": [{"text": instruction}]},
             "generationConfig": config,
         }, deadline, transcription=transcription)
 
-    def chat(self, system, messages, deadline):
+    def chat(self, system, messages, deadline, *, limit=None):
         if self.name == "gemini":
             contents = [{"role": "model" if m["role"] == "assistant" else "user",
                          "parts": [{"text": m["content"]}]} for m in messages]
-            return self._gemini(contents, system, deadline)
+            return self._gemini(contents, system, deadline, limit=limit)
         if self.name == "anthropic":
-            args = {"model": self.model, "system": system, "messages": messages, "max_tokens": 4096}
+            args = {"model": self.model, "system": system, "messages": messages, "max_tokens": limit or 4096}
             if self.model == "claude-sonnet-5-6":
                 args["output_config"] = {"effort": "medium"}
             return self._request("/messages", args, deadline)
         turns = [{"role": "system", "content": system}, *messages]
         return self._request("/chat/completions", {
-            "model": self.model, "messages": turns, "max_completion_tokens": 4096,
+            "model": self.model, "messages": turns, "max_completion_tokens": limit or 4096,
         }, deadline)
 
     def transcribe(self, audio: bytes, mime: str, vocabulary: str, deadline: float) -> str:
@@ -208,18 +315,24 @@ class Provider:
                              "multipart/form-data; boundary=" + boundary, transcription=True)
 
 
+def unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate JSON field")
+    return result
+
+
+def json_content(text):
+    text = text.strip().lstrip("\ufeff").strip()
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.I | re.S)
+    return fenced[1].strip().lstrip("\ufeff").strip() if fenced else text
+
+
 def chat_envelope(text: str) -> tuple[str, list, object]:
     """Decode a single response. Never show broken structured output as prose."""
-    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.I | re.S)
-    content = fenced[1].strip() if fenced else text
-    if not content.startswith(("{", "[", "```")):
+    content = json_content(text)
+    if not text.strip().lstrip("\ufeff").strip().startswith(("{", "[", "```")):
         return content, [], None
-
-    def unique_fields(pairs):
-        result = dict(pairs)
-        if len(result) != len(pairs):
-            raise ValueError
-        return result
 
     try:
         envelope = json.loads(content, object_pairs_hook=unique_fields)

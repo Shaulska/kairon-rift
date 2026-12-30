@@ -46,8 +46,18 @@ class CopilotTestRequest(Contract):
     model: ModelName | None = None
 
 
+ProviderFallback = Literal["PROVIDER_UNAVAILABLE", "PROVIDER_OVERLOADED", "PROVIDER_TIMEOUT",
+                           "PROVIDER_NETWORK_ERROR", "PROVIDER_RESPONSE_TOO_LARGE", "PROVIDER_EMPTY_RESPONSE",
+                           "PROVIDER_SAFETY_BLOCKED", "PROVIDER_REDACTED"]
+
+
 class CopilotTestResponse(Contract):
     ok: bool
+    credentials_ok: bool
+    generation_ok: bool
+    stt_supported: bool
+    failure_code: ProviderFallback | Literal["PROVIDER_AUTH_FAILED", "INVALID_MODEL", "PROVIDER_BAD_REQUEST",
+                                             "PROVIDER_RATE_LIMITED"] | None = None
     provider: CopilotProviderId
     model: ModelName
     latency_ms: NonNegativeInt
@@ -477,7 +487,8 @@ class CopilotChatResponse(Contract):
     demo_remaining_today: NonNegativeInt
     fallback_reason: str | None
     fallback_code: Literal["REPLY_TOO_LONG", "REPLY_UNVERIFIED", "BRIEF_UNVERIFIED", "TURN_CONFLICT",
-                           "PROVIDER_UNAVAILABLE", "DEMO_UNAVAILABLE", "UNAVAILABLE_SCOPE", "UNSUPPORTED_FORMAT", "INVALID_PROPOSAL"] | None = None
+                           "DEMO_UNAVAILABLE", "UNAVAILABLE_SCOPE", "UNSUPPORTED_FORMAT",
+                           "INVALID_PROPOSAL", "CLARIFICATION"] | ProviderFallback | None = None
     verifier_rule_family: VerifierRuleFamily | None = None
     proposed_actions: list[CopilotActionProposal] = Field(default_factory=list, max_length=4)
     tactical_brief: TacticalBriefDraft | None = None

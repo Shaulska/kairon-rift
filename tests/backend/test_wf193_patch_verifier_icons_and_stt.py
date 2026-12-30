@@ -269,7 +269,8 @@ def test_voice_settings(local, model):
     if provider == "gemini":
         config = json.loads(body)["generationConfig"]
         assert config["temperature"] == 0
-        assert ("thinkingConfig" in config) == (model == "gemini-3.8-flash")
+        assert "thinkingConfig" not in config
+        assert wire.calls[-1][0].endswith("/gemini-3.5-flash-lite:generateContent")
     else:
         prompt = body.split(b'name="prompt"\r\n\r\n')[1].split(b"\r\n")[0]
         assert len(prompt) <= 180

@@ -207,7 +207,7 @@ def test_strict_navigation_and_priority_bans(local):
     # Lightweight providers may omit view/auto_apply on a filtered navigate_ui request.
     partial_nav = dict(kind="navigate_ui", label="Open Jungle meta", rationale="Inspect Jungle leaders.",
                        role_filter="JUNGLE", sort_by="PRESENCE")
-    wire.reply = json.dumps(dict(reply="Review the Jungle meta.", proposed_actions=[partial_nav]))
+    wire.reply = json.dumps(dict(reply="\u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435 \u043c\u0435\u0442\u0443 \u043b\u0435\u0441\u0430.", proposed_actions=[partial_nav]))
     inferred = ask(client, None, META, provider="gemini")
     assert inferred["grounding_status"] == "VERIFIED"
     assert inferred["proposed_actions"][0]["view"] == "meta"

@@ -195,9 +195,9 @@ def test_unsupported_claims_and_metadata(staff, subtests):
         ("text", "Nocturne lost armor growth 4.2 → 4.6."), ("text", "Nocturne armor growth 4.6 → 4.2."),
         ("text", "Nocturne jungle win rate 78%."), ("text", "Nocturne R is ready now."), ("text", "We will win."),
         ("prerequisites", "Nocturne Q range null"), ("fallback", "I activated the plan."),
-        ("caveats", ["Our win probability is high."]), ("caveats", ["A", "B", "C"]),
+        ("caveats", ["Our win probability is high."]), ("caveats", ["Check cover.", 42]),
         ("audience", "PLAYER_SAFE"), ("role_ids", ["JUNGLE"]), ("snapshot_ref", "foreign"),
-        ("citations", []), ("citations", ["foreign"]), ("refs", ["foreign"]), ("template", "default_tactical"),
+        ("citations", []), ("citations", ["foreign"]), ("template", "default_tactical"),
         ("heading", "a" * 81), ("sections", None), ("extra", "ignored"),
     ]:
         with subtests.test(field=field, bad=bad):
@@ -274,7 +274,7 @@ def test_malformed_output_and_exact_counts(local, subtests):
             wire.reply = json.dumps(sample)
             rejected(send(client, prompt, **LIVE).json())
     wire.status = 503
-    rejected(send(client, C1, **LIVE).json(), "PROVIDER_UNAVAILABLE")
+    rejected(send(client, C1, **LIVE).json(), "PROVIDER_OVERLOADED")
 
 
 def test_staff_custom_axes_and_routing(staff, subtests):
@@ -293,7 +293,11 @@ def test_staff_custom_axes_and_routing(staff, subtests):
     rejected(send(client, "Table with columns: Setup, Wave, Risk.", forge_context=BOARD, **LIVE).json())
     wire.reply = json.dumps(english())
     for prompt in ("\u0421\u0434\u0435\u043b\u0430\u0439 \u0431\u0440\u0438\u0444 \u0432 \u043f\u0440\u043e\u0438\u0437\u0432\u043e\u043b\u044c\u043d\u043e\u0439 \u0444\u043e\u0440\u043c\u0435 \u0441 3 \u0441\u0435\u043a\u0446\u0438\u044f\u043c\u0438.", "Create a custom brief with 3 sections."):
-        assert send(client, prompt, forge_context=BOARD, **LIVE).json()["mode_used"] == "byok"
+        result = send(client, prompt, forge_context=BOARD, **LIVE).json()
+        if service.question_language(prompt) == "ru":
+            rejected(result)  # The provider returned the English-only example.
+        else:
+            assert result["mode_used"] == "byok"
     rejected(send(client, "Create a custom brief with 3 sections: Engage, Side-lanes, Risks.",
                   forge_context=BOARD, **LIVE).json())
     rejected(send(client, "Create a custom brief with 2 sections.", forge_context=BOARD, **LIVE).json())

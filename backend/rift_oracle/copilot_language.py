@@ -50,7 +50,7 @@ class BriefLayout:
     phases: tuple[str, ...]
     role_columns: bool
     rows: tuple[str, ...]
-    drakes: bool
+    drakes: int
     grouped: bool
     ordered: bool
     language: str
@@ -230,13 +230,16 @@ def parse_brief_layout(question, request, *, live_staff=False):
             or (not flexible or phase_columns and not labels) and counts["rows"] not in (None, len(rows))):
         raise ValueError("Name matching rows and at least two phase columns, early, mid or late.")
     grouped = bool(re.search(r"\b(?:group(?:ed)? by role|per role|each role|por rol|\u043f\u043e \u0440\u043e\u043b\u044f\u043c)\b", text))
-    drakes = bool(re.search(r"\b(?:drakes?|dragons?|dragones|\u0434\u0440\u0430\u043a\u043e\u043d\w*)\b", text))
+    drakes = int(bool(re.search(r"\b(?:drakes?|dragons?|dragones|\u0434\u0440\u0430\u043a\u043e\u043d\w*)\b", text)))
+    if drakes and not player and re.search(
+            r"\b(?:first two|second|2nd|\u0432\u0442\u043e\u0440\w*|\u043f\u0435\u0440\u0432\u044b\u0445 \u0434\u0432\u0443\u0445)\s+(?:drakes?|dragons?|\u0434\u0440\u0430\u043a\u043e\u043d\w*)\b", text):
+        drakes = 2
     if grouped and role_columns:
         raise ValueError("Choose either role groups or role columns.")
     items = counts["items"] or (4 if drakes else max(2, len(roles)))
     lines = counts["lines"] or (3 if "card" in blocks else 1)
     if (counts["lines"] and len(blocks) > 1 or counts["items"] and {"bullets", "checklist"} <= set(blocks)
-            or drakes and items < 4 and re.search(r"first two|second drake", text)
+            or player and drakes and items < 4 and re.search(r"first two|second drake", text)
             or grouped and (not roles or len(blocks) > 4) or not grouped and
             (counts["items"] and items < len(roles) or counts["lines"] and lines < len(roles))):
         raise ValueError("Clarify the count for each block and include every requested role.")
@@ -388,7 +391,7 @@ _EVENTS = {
     "FIRST_DRAGON": r"drag[oó]n|drake|\u0434\u0440\u0430\u043a\u043e\u043d|드래곤|ドラゴン|小[龙龍]|drache|smok",
     "RIFT_HERALD": r"herald|\u0433\u0435\u0440[\u043e\u0430]\u043b\u044c\u0434|\u0432\u0456\u0441\u043d\u0438\u043a|전령|ヘラルド|先锋|先鋒|héraut|herold",
     "BARON_NASHOR": r"bar[oó]n|nashor|\u0431\u0430\u0440\u043e\u043d|바론|バロン|大[龙龍]",
-    "VOIDGRUBS": r"(?:void ?)?grubs?|\u043b\u0438\u0447\u0438\u043d\u043a|\u043b\u0438\u0447\u0438\u043d\u043e\u043a|유충|ヴォイドグラブ|巢[虫蟲]|larv|maden|larw",
+    "VOIDGRUBS": r"(?:void ?)?grubs?|\u0433\u0440\u0430\u0431\u0441|\u043b\u0438\u0447\u0438\u043d\u043a|\u043b\u0438\u0447\u0438\u043d\u043e\u043a|유충|ヴォイドグラブ|巢[虫蟲]|larv|maden|larw",
     "ATAKHAN": r"atakhan|\u0430\u0442\u0430\u0445\u0430\u043d|아타칸|アタカン|厄塔汗",
 }
 _CLOCK = re.compile(r"(?<!\d)\d{1,2}:\d{2}(?!\d)")
@@ -478,7 +481,7 @@ def unavailable_scope(question, patch_status):
     named_event = re.search(r"worlds|\bmsi\b|\u0442\u0443\u0440\u043d\u0438\u0440|\u0442\u0443\u0440\u043d\u0456\u0440|월즈|롤드컵", text)
     if named_event or stats and (_EVENT_SCOPE.search(text) or re.search(r"\b(?:lta|pcs|vcs|cblol|lla)\b", text)):
         reasons.append(event + (" · Worlds" if "worlds" in text else ""))
-    if stats and (_PLAYER_SCOPE.search(text) or re.search(
+    if re.search(r"\b(?:player(?:'s)? (?:match )?history|\u0438\u0441\u0442\u043e\u0440\u0438[\u044f\u044e\u0438] \u0438\u0433\u0440\u043e\u043a\u0430)\b", text) or stats and (_PLAYER_SCOPE.search(text) or re.search(
             r"\b[A-Z][\w-]+ (?:playing|piloting) [A-Z]\w+|\b[A-Z]\w+ on (?!LCK|LPL|LEC|LCP|LCS|Patch)[A-Z]\w+", question)):
         reasons.append(player + (" · Faker" if "faker" in text else ""))
     versions = requested_versions(text)
@@ -500,10 +503,24 @@ def matchup_patches(text):
     return versions[0], None if re.search(_LATEST, text) else versions[-1]
 
 
+MATCHUP = re.compile(r"\b(?:match[\s\-\u2010-\u2015\u2212]*ups?|\u043c\u0430\u0442\u0447[\s\-\u2010-\u2015\u2212]*[\u0430\u0443]\u043f\w*)\b", re.I)
+
+
+def coordinated_matchup(text, mentions):
+    """Only a comparison can make a conjunction mean opposing slots."""
+    return (len(mentions) == 2 and mentions[0][1] != mentions[1][1]
+            and (MATCHUP.search(text) or re.search(r"\b(?:compare|\u0441\u0440\u0430\u0432\u043d\u0438\w*|\u043f\u043e\u0440\u0456\u0432\u043d\u044f\u0439\w*)\b", text, re.I))
+            and not re.search(r"\+|\b(?:duo|2[vx\u0445]2|together|lineup|comp(?:osition)?|package|allies|shared side|"
+                              r"\u0432\u043c\u0435\u0441\u0442\u0435|\u0434\u0443\u043e|\u0441\u043e\u0441\u0442\u0430\u0432\w*|\u0441\u0432\u044f\u0437\u043a\w*|\u043f\u0430\u043a\u0435\u0442\w*|\u0440\u0430\u0437\u043e\u043c)\b", text, re.I)
+            and re.search(r"\b(?:and|\u0438|\u0442\u0430)\b", text[mentions[0][0]:mentions[1][0]], re.I))
+
+
 def matchup_sides(text, mentions):
     """Return ordered ally/enemy lists or reject an ambiguous directed relation."""
     relations = list(_OPPONENT.finditer(text))
     if not relations:
+        if coordinated_matchup(text, mentions):
+            return [mentions[0][1]], [mentions[1][1]]
         return [name for _, name in mentions], []
     if len(relations) != 1 or len(mentions) not in (2, 4):
         return None
@@ -612,6 +629,7 @@ _DUOS = {"BOT_2V2": ("BOTTOM", "SUPPORT"), "MID_JGL_2V2": ("MIDDLE", "JUNGLE")}
 # The right side recognizes a claim. Only the English source predicate on the
 # left can substantiate it, and only within the named ability.
 _MECHANICS = tuple((re.compile(source), re.compile(source + "|" + translations)) for source, translations in (
+    (r"\bteleport(?:s|ing|ed)?\b", r"\u0442\u0435\u043b\u0435\u043f\u043e\u0440\u0442\w*"),
     (r"\bglobal\b", r"\u0433\u043b\u043e\u0431\u0430\u043b\u044c\w*|\uae00\ub85c\ubc8c|\uc804\uc5ed|\u30b0\u30ed\u30fc\u30d0\u30eb|\u5168\u57df|\u5168\u56fe|\u5168\u7403|global[es]*|weltweit|globaln\w*|k\u00fcresel"),
     (r"\bunstoppable\b", r"\u043d\u0435\u043e\u0441\u0442\u0430\u043d\u043e\u0432\w*|\u043d\u0435\u0441\u0442\u0440\u0438\u043c\u043d\w*|\uc800\uc9c0 \ubd88\uac00|\u30a2\u30f3\u30b9\u30c8\u30c3\u30d1\u30d6\u30eb|\u4e0d\u53ef\u963b\u6321|imparable|inarr\u00eatable|"
                          r"unaufhaltsam|niepowstrzym\w*|impar\u00e1vel|durdurulamaz"),
@@ -1562,6 +1580,23 @@ def grounded_fact_percentages(facts):
     return values
 
 
+# Only whole, non-numeric abstentions are neutral. Every adjacent claim still passes
+# through the normal rate, forecast, redaction and mechanic checks.
+_ABSTENTION = re.compile(
+    r"(?:i (?:cannot|can't) (?:verify|confirm) (?:a |the )?(?:win rate|win probability)"
+    r"|no (?:verified )?(?:win rate|win probability)(?: is available| is recorded)?"
+    r"|(?:the )?(?:win rate|win probability) (?:is )?(?:unavailable|not recorded|not verified)"
+    r"|(?:\u043d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445 (?:\u043e|\u043f\u043e)|\u043d\u0435 \u043c\u043e\u0433\u0443 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044c) (?:\u0432\u0438\u043d\u0440\u0435\u0439\u0442\w*|\u0432\u0435\u0440\u043e\u044f\u0442\u043d\u043e\u0441\u0442\w* \u043f\u043e\u0431\u0435\u0434\u044b)"
+    r"|(?:\u0432\u0438\u043d\u0440\u0435\u0439\u0442|\u0432\u0435\u0440\u043e\u044f\u0442\u043d\u043e\u0441\u0442\u044c \u043f\u043e\u0431\u0435\u0434\u044b) (?:\u043d\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d[\u0430\u043e]?|\u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f(?:\u0435\u043d|\u043d\u0430)|\u043d\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043e\u0432\u0430\u043d[\u0430]?)"
+    r")(?: for this (?:pairing|matchup|sample)| in this sample| \u0434\u043b\u044f \u044d\u0442\u043e\u0439 \u043f\u0430\u0440\u044b)?")
+_DOMINANCE = re.compile(
+    r"\b(?:always (?:controls?|wins?|beats?|dominates?|has (?:the )?(?:advantage|edge|priority))"
+    r"|(?:dominates?|wins?|controls?) (?:the |this )?(?:lane|matchup) (?:into|against|vs)"
+    r"|(?:is|are) (?:the )?(?:strongest|best) (?:blind |counter)?pick"
+    r"|(?:has|have|holds?) (?:an? |the )?(?:clear |guaranteed )?(?:lane |side )?(?:advantage|edge)"
+    r"|(?:\u0432\u0441\u0435\u0433\u0434\u0430|\u0433\u0430\u0440\u0430\u043d\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u043e) (?:\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u0438\u0440\u0443\u0435\u0442|\u0432\u044b\u0438\u0433\u0440\u044b\u0432\u0430\u0435\u0442|\u043f\u043e\u0431\u0435\u0436\u0434\u0430\u0435\u0442|\u0434\u043e\u043c\u0438\u043d\u0438\u0440\u0443\u0435\u0442))\b")
+
+
 def checked_prose(text, facts, opponent, question="", *, registry=None):
     """Return checked prose or a bounded family. Never return rejected text."""
     text = normalize(text).replace("\u066a", "%")
@@ -1574,6 +1609,11 @@ def checked_prose(text, facts, opponent, question="", *, registry=None):
     if registry.punctuated_names:
         text = registry.name_pattern.sub(
             lambda m: " " + registry.punctuated_names[m[0]] + " " if m[0] in registry.punctuated_names else m[0], text)
+    text = "".join("abstention" if _ABSTENTION.fullmatch(clause.strip()) else clause
+                   for clause in re.split(r"([.!?;\n])", text))
+    # Historical rates cannot establish lane control or an unconditional side advantage.
+    if _DOMINANCE.search(text):
+        return None, "scope_or_horizon"
     # Narrow disclaimer exceptions do not suppress a separate affirmative claim.
     disclaimer = r"\b(?:\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|not a (?:live )?(?:match )?(?:win )?forecast)\b"
     if _FORECAST.search(re.sub(disclaimer, "disclaimer", text)) or _EXECUTED.search(text):

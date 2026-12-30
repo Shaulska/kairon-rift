@@ -1,6 +1,6 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
-  CopilotChatRequest, CopilotChatResponse, CopilotProvider, CopilotStatusResponse, MimeType,
+  CopilotChatRequest, CopilotChatResponse, CopilotNavigateAction, CopilotProvider, CopilotStatusResponse, MimeType,
 } from "../../contracts/generated/http";
 import { ApiError, copilotApi, copilotStorage, currentClashPool, requireCurrentContext } from "./api";
 import { CopilotActionCards } from "./CopilotActionCards";
@@ -48,6 +48,8 @@ const workflows = [
 type Turn = {
   id: number; question: string; answer: CopilotChatResponse; subject: string; scope: string;
   generation: number; receipt?: Receipt;
+  destination?: string;
+  back?: { view: CopilotProps["view"]; filters: Partial<CopilotNavigateAction> };
 };
 const labels: Record<Provider, string> = {
   gemini: "Google Gemini", anthropic: "Anthropic (Claude)", openai: "OpenAI (GPT)",
@@ -76,6 +78,28 @@ function loadSettings(owner: string): Settings {
   return defaults;
 }
 
+async function connectionId(provider: Provider, model: string, key: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return JSON.stringify([provider, model, ...new Uint8Array(digest)]);
+}
+
+function returnFilters(subject: Subject, catalog: CopilotProps["host"]["catalog"]): Partial<CopilotNavigateAction> {
+  const meta = subject.meta_context;
+  if (meta) return {
+    role_filter: meta.role === "ALL" ? null : meta.role, champion_search: meta.search || null,
+    league_filter: meta.league, from_patch: meta.from_patch, to_patch: meta.to_patch, sort_by: meta.sort_by,
+  };
+  const pair = subject.matchup_context;
+  const name = (id?: string | null) => catalog?.champions.find(c => c.id === id)?.name;
+  if (pair) return {
+    matchup_lane: pair.lane, matchup_mode: pair.mode, league_filter: pair.league,
+    from_patch: pair.from_patch, to_patch: pair.to_patch,
+    champion_search: name(pair.champion_id), opponent_champion: name(pair.opponent_id),
+    ally_partner_champion: name(pair.ally_partner_id), opponent_partner_champion: name(pair.opponent_partner_id),
+  };
+  return {};
+}
+
 function SettingsIcon() {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
     <path strokeLinejoin="round" d="M10 2h4l.6 2.6 2.1 1.2 2.6-.7 2 3.5-1.9 1.9v3l1.9 1.9-2 3.5-2.6-.7-2.1 1.2L14 22h-4l-.6-2.6-2.1-1.2-2.6.7-2-3.5 1.9-1.9v-3L2.7 8.6l2-3.5 2.6.7 2.1-1.2Z" />
@@ -89,7 +113,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   const [options, setOptions] = useState(() => loadSettings(owner));
   const [settings, showSettings] = useState(false);
   const sequence = useRef(0);
-  const { display, setPaletteOpen } = useWorkspaceShell();
+  const { display, setPaletteOpen, navigateView } = useWorkspaceShell();
   const [autoRun, setAutoRun] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const generation = useRef(0);
@@ -101,6 +125,13 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   const setupAction = useRef<HTMLButtonElement>(null);
   const [limited, setLimited] = useState(false);
   const [browserVoice, setBrowserVoice] = useState(false);
+  const [demoConsent, setDemoConsent] = useState(false);
+  const [connection, setConnection] = useState<{ id: string; detail: string } | null>(null);
+  useEffect(() => {
+    if (!connection) return;
+    const expires = window.setTimeout(() => setConnection(null), 120000);
+    return () => clearTimeout(expires);
+  }, [connection]);
   const [copied, setCopied] = useState(-1);
   const editor = useRef<HTMLTextAreaElement>(null);
   const stream = useRef<HTMLDivElement>(null);
@@ -130,9 +161,11 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   const demoVoice = status?.demo_enabled && (mode === "demo" || status.demo_remaining_today > 0)
     && status.supported_providers.find(item => item.provider === status.demo_provider && item.supports_stt);
   const directVoice = byok && providerInfo?.supports_stt;
-  const voiceProvider = mode === "deterministic" ? null : directVoice ? providerInfo : demoVoice;
+  const claude = byok && provider === "anthropic";
+  const voiceProvider = mode === "deterministic" ? null : directVoice ? providerInfo
+    : claude && !demoConsent ? null : demoVoice;
   const useProviderVoice = Boolean(!browserVoice && ready && voiceProvider && format);
-  const canDictate = Boolean(Speech && (browserVoice || !voiceProvider || !format));
+  const canDictate = Boolean(Speech && (browserVoice || (!claude && (!voiceProvider || !format))));
   const workspace_id = state?.workspace_id;
   const context_id = state?.context_ref.immutable_context_id;
   const providerName = selected && ({ gemini: "Gemini", anthropic: "Claude", openai: "OpenAI" })[selected];
@@ -144,16 +177,24 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   function update(change: Partial<Settings>) {
     setPhase("idle");
     setBrowserVoice(false);
+    setDemoConsent(false);
+    setConnection(null);
     setLimited(false);
     setOptions({ ...options, ...change });
     setNote("");
   }
 
-  function feedback(error: unknown) {
+  function feedback(error: unknown, voiceDemo = false) {
+    if (error instanceof ApiError && error.code.startsWith("PROVIDER_") && !voiceDemo) setConnection(null);
     if (error instanceof ApiError && error.status === 401) return onError(error);
     setStaleContext(error instanceof ApiError && error.status === 409 && error.code === "STALE_CONTEXT");
     setLimited(error instanceof ApiError && error.status === 429);
-    setNote(error instanceof ApiError ? error.message : "No response. Retry or choose offline mode.");
+    if (error instanceof ApiError && error.status === 429) {
+      const personal = byok && !voiceDemo;
+      setNote(error.code === "DEMO_QUOTA_EXCEEDED" ? "Server Demo AI quota reached. Resets at midnight UTC."
+        : personal ? "Your personal API key is rate limited. Check your provider quota or retry later."
+        : "Server Demo AI is rate limited. Retry later or continue offline.");
+    } else setNote(error instanceof ApiError ? error.message : "No response. Retry or choose offline mode.");
   }
 
   async function refreshSeries() {
@@ -188,8 +229,8 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
       return result.transcript;
     } catch (error) {
       if (!controller.signal.aborted) {
-        feedback(error);
-        if (error instanceof ApiError && error.status === 400 && error.code === "STT_UNAVAILABLE") {
+        feedback(error, !directVoice);
+        if (!claude && error instanceof ApiError && error.status === 400 && error.code === "STT_UNAVAILABLE") {
           setBrowserVoice(true);
         }
       }
@@ -212,8 +253,17 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     if (kit && target === "forge") speech.say("kit");
     else if (target === "matchups" || target === "meta" || target === "forge") speech.say(target);
   }
+  // A confirmed navigation remains current while Forge loads its evaluation. Evidence,
+  // history and all edits still use the full scope, including the evaluation identity.
+  const destination = JSON.stringify([workspace_id, context_id, view, mode, selected, modelId,
+    branch ? { ...branch, evaluation_id: undefined } : subject,
+    display?.filter, display?.sort, display?.search, display?.exclusions]);
+  const currentDestination = useRef(destination);
   const active = useRef(scope);
-  useLayoutEffect(() => { active.current = scope; }, [scope]);
+  useLayoutEffect(() => {
+    active.current = scope;
+    currentDestination.current = destination;
+  }, [scope, destination]);
   const ids = subjectIds(subject, state, view);
   const voiceGeneration = useRef(0);
   const voice = useVoice(open, (text, confident) => {
@@ -356,10 +406,21 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     setBusy(question ? "Checking evidence…" : "Testing connection…");
     try {
       if (!question) {
+        const id = await connectionId(provider, modelId ?? "", credential);
+        if (controller.signal.aborted) return;
+        if (connection?.id === id) {
+          setPhase("idle");
+          return;
+        }
         const result = await api.test({ ...config, provider }, credential, controller.signal);
         if (!controller.signal.aborted) {
-          setNote(result.detail + " · " + result.latency_ms + " ms");
-          setPhase("idle");
+          if (result.ok && result.credentials_ok && result.generation_ok) {
+            setConnection({ id, detail: "Connected · JSON generation verified · " + result.latency_ms + " ms" });
+            setPhase("idle");
+          } else {
+            setNote("Generation was not verified. Check your model and quota.");
+            setPhase("failed");
+          }
         }
         return;
       }
@@ -372,7 +433,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
         : subject.kit_context ? "Kit · " + subject.kit_context.champion_id
         : [viewTitle(view, state), subject.matchup_context && ids.join(" / "),
           subject.meta_context?.role, state && "Game " + state.series.game_no].filter(Boolean).join(" · ");
-      const current = thread.filter(t => !t.answer.brief_draft && t.scope === frozenScope && t.generation === frozen);
+      const current = thread.filter(t => t.receipt?.applied !== false && !t.answer.brief_draft && t.scope === frozenScope && t.generation === frozen);
       const messages = current.slice(-5).flatMap(t => [
         { role: "user", content: t.question }, { role: "assistant", content: t.answer.reply },
       ]);
@@ -389,16 +450,35 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
       const player = answer.brief_draft?.audience === "PLAYER_SAFE";
       const turn = { id, question: player ? "Player preview · " + (answer.brief_draft?.template === "custom"
         ? answer.brief_draft.role_ids.join(" + ") || "All roles" : "") : question, answer, scope: frozenScope, generation: frozen, subject: title + " · " + label };
-      setThread(old => [...old.filter(t => !answer.brief_draft || t.answer.brief_draft?.template !== "custom"), turn].slice(-6));
+      const append = (next: Turn) => setThread(old => [
+        ...old.filter(t => !answer.brief_draft || t.answer.brief_draft?.template !== "custom"), next,
+      ].slice(-6));
       if (show?.kind === "navigate_ui" && !changed) {
         setPhase("acting");
         setBusy("Checking destination…");
         const receipt = await host.navigateView(show.view, show, controller.signal);
         if (controller.signal.aborted) return;
-        setThread(old => old.map(t => t.id === id ? { ...t, receipt } : t));
-        setPhase(receipt.applied ? "applied" : "failed");
-        speakDestination(receipt, show.view, show.kit_champion_id);
+        if (receipt.applied && receipt.actualView === show.view) {
+          const filters = returnFilters(subject, host.catalog);
+          const navigationOnly = !answer.brief_draft && !answer.tactical_brief &&
+            answer.proposed_actions?.every(a => a.kind === "navigate_ui");
+          append({ ...turn, receipt,
+            ...(navigationOnly ? {
+              scope: active.current, generation: generation.current, destination: currentDestination.current,
+              subject: [viewTitle(show.view, state), show.matchup_lane ?? show.role_filter, label].filter(Boolean).join(" · "),
+            } : {}),
+            back: show.series_target ? undefined : { view, filters } });
+          setPhase("applied");
+          speakDestination(receipt, show.view, show.kit_champion_id);
+        } else {
+          const why = !state && show.view === "scouting" && receipt.reason === "Choose a series first."
+            ? "Open a series first to inspect Scouting" + (show.opponent_filter ? " for " + show.opponent_filter : "") + "."
+            : receipt.reason ?? "Destination not confirmed. Check the current view.";
+          append({ ...turn, receipt: { ...receipt, applied: false }, answer: { ...answer, reply: why } });
+          setPhase("failed");
+        }
       } else {
+        append(turn);
         setPhase(changed || answer.proposed_actions?.length ? "needs_review" : "idle");
         if (!changed && !player) {
           const preview = answer.proposed_actions?.find(a => a.kind === "propose_role_tasks" ||
@@ -452,8 +532,10 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   const voiceHint = useProviderVoice && voiceProvider
     ? byok && !directVoice
       ? "Voice via Server Demo AI (" + labels[voiceProvider.provider] + ") · Chat via " + labels[provider]
-      : "Voice via " + labels[voiceProvider.provider]
-    : canDictate ? "Browser dictation may send audio to your browser provider." : "Dictation unavailable. Type instead.";
+      : byok && provider === "gemini" && ["gemini-3.8-flash", "gemini-4-neon"].includes(modelId ?? "")
+        ? "Voice via Gemini 3.5 Flash-Lite" : "Voice via " + labels[voiceProvider.provider]
+    : canDictate ? "Browser dictation may send audio to your browser provider."
+    : claude ? "Type or choose voice in Settings." : "Dictation unavailable. Type instead.";
   return (
     <aside id="kc-drawer" aria-label="Kairon Agent" role={sheet ? "dialog" : "complementary"}
       aria-modal={sheet || undefined} data-activity={activity} className="kc-panel" hidden={!open} tabIndex={-1} ref={panel}>
@@ -515,24 +597,40 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                 <input value={model} maxLength={128} spellCheck={false} autoComplete="off" disabled={pending}
                   onChange={e => update({ model: e.target.value })} />
               </label>}
+              <a href={consoleLinks[provider]} target="_blank" rel="noopener noreferrer">
+                {provider === "gemini" ? "Get a Gemini API key" : "Create API key · " + labels[provider]}
+              </a>
+              {provider === "gemini" && <small>Sign in to Google AI Studio, choose a project, then create a key.
+                Free access depends on eligibility and model limits. Check billing before use.</small>}
               <label>API key
                 <input aria-describedby="kc-key-notice" type="password" autoComplete="off" spellCheck={false} value={key} disabled={pending}
                   maxLength={1024} onChange={e => update({ key: e.target.value.trim() })} />
               </label>
-              <small id="kc-key-notice">Your key is stored in this browser tab. For each request, our server forwards it
-                over HTTPS to your selected provider and never saves it. Clear the key on shared devices.</small>
-              <a href={consoleLinks[provider]} target="_blank" rel="noopener noreferrer">
-                Create API key · {labels[provider]}
-              </a>
-              {provider === "gemini" && <small>Sign in to Google AI Studio, select a project, and create a key.
-                A limited free tier is available for eligible use. Eligible Google AI Pro members can also claim
-                USD 10/month in developer credits through the Google Developer Program. Check model limits and billing.
-                Consumer chat logins are not API keys.</small>}
+              <small id="kc-key-notice">Stored locally in this browser tab. Forwarded over HTTPS and never saved to our servers.</small>
+              <small>Testing sends a tiny prompt to verify JSON generation. Provider charges may apply.</small>
               {!secure && <small>Keys require HTTPS. Use offline mode here.</small>}
               <div className="kc-actions">
                 <button type="button" disabled={!ready || pending} onClick={() => void run()}>Test connection</button>
                 <button type="button" disabled={pending || !key} onClick={() => update({ key: "" })}>Clear key</button>
               </div>
+              {connection && <small role="status">{connection.detail} · Cached for two minutes</small>}
+              {note && <p role="status">{note}</p>}
+              {claude && <>
+                <label>Voice for Claude
+                  <select value={browserVoice ? "browser" : demoConsent ? "demo" : "type"} disabled={pending}
+                    onChange={e => {
+                      setBrowserVoice(e.target.value === "browser");
+                      setDemoConsent(e.target.value === "demo");
+                    }}>
+                    <option value="type">Type only</option>
+                    <option value="browser" disabled={!Speech}>Browser dictation</option>
+                    <option value="demo" disabled={!demoVoice || !format}>Server Demo AI · {status?.demo_remaining_today ?? 0} left today</option>
+                  </select>
+                </label>
+                <small>Browser dictation may send audio to your browser provider. Demo sends audio to
+                  {status?.demo_provider ? " " + labels[status.demo_provider] : " the demo provider"} and uses one team request per clip.
+                  Use public examples only.</small>
+              </>}
             </>
           ) : mode === "demo" ? (
             <>
@@ -541,7 +639,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                 Resets at midnight UTC.</p>
             </>
           ) : <p>Uses the saved series, cached references and tactical rules. Chat stays on this server.</p>}
-          {Speech && voiceProvider && <label className="kc-opt-in">
+          {!claude && Speech && voiceProvider && <label className="kc-opt-in">
             <input type="checkbox" checked={browserVoice} onChange={e => setBrowserVoice(e.target.checked)} />
             Use browser dictation
           </label>}
@@ -560,7 +658,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
           <small><a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy · Chat, keys and voice dictation</a></small>
           {busy && <p role="status">{busy}</p>}
           {settings && busy && <button type="button" onClick={interrupt}>Cancel</button>}
-          {note && <p role="status">{note}</p>}
+          {!byok && note && <p role="status">{note}</p>}
           <button type="button" className="kc-primary" disabled={pending}
             onClick={() => { showSettings(false); setNote(""); setLimited(false); }}>Back to chat</button>
         </div>
@@ -579,7 +677,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                 ))}
               </div>
             )}
-            {thread.map(({ id, question, answer, generation: sent, scope: original, subject: title, receipt }, index) => (
+            {thread.map(({ id, question, answer, generation: sent, scope: original, subject: title, receipt, back, destination: target }, index) => (
               <div key={id} className="kc-turn">
                 <p className="kc-question">{question}</p>
                 <article>
@@ -602,16 +700,30 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                       answer.resolved_context.role?.replace(/(.)(.*)/, (_, a, b) => a + b.toLowerCase()),
                       answer.resolved_context.opponent_team].filter(Boolean).join(" · ")}</small>}
                   <small>{title}</small>
-                  {(sent !== generation.current || scope !== original) &&
+                  {(target ? target !== destination : sent !== generation.current || scope !== original) &&
                     <strong className="kc-scope">View changed since this answer</strong>}
                   <p>{answer.reply}</p>
+                  {receipt && !receipt.applied && !state && receipt.reason === "Choose a series first." &&
+                    <button type="button" className="kc-primary" onClick={() => {
+                      navigateView("draft", { syncSeriesUrl: true });
+                      if (sheet) close();
+                    }}>Choose series</button>}
+                  {back && target === destination &&
+                    <button type="button" disabled={blocked} onClick={async () => {
+                      setBusy("Returning…");
+                      try {
+                        const result = await host.navigateView(back.view, back.filters);
+                        if (!result.applied) setNote(result.reason ?? "Could not return to the prior view.");
+                      } finally { setBusy(""); }
+                    }}>Back</button>}
                   {answer.context_id && answer.context_id !== context_id && <small>Earlier series revision</small>}
                   <CopilotActionCards stopSpeaking={speech.stop} revision={branch?.branch_revision} projection={api.projection} discard={() => {
                     setThread(old => old.filter(t => t.id !== id));
                     editor.current?.focus();
                   }} stale={sent !== generation.current || scope !== original || !open && !!answer.brief_draft} receipt={receipt} host={host} state={state} answer={answer} close={close} />
                   {answer.citations.length > 0 && <details>
-                    <summary>{answer.grounding_status === "VERIFIED" ? "Evidence checks passed" : "Offline fallback"} · Sources</summary>
+                    <summary>{receipt && !receipt.applied ? "Navigation incomplete" :
+                      answer.grounding_status === "VERIFIED" ? "Evidence checks passed" : "Offline fallback"} · Sources</summary>
                     {answer.citations.map(c => <small key={c}>{c}</small>)}
                   </details>}
                 </article>

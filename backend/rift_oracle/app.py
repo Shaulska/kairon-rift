@@ -14,6 +14,7 @@ import sqlite3
 from typing import Literal
 from uuid import uuid4
 
+from anyio import from_thread
 from fastapi import Body, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -53,6 +54,7 @@ from .copilot_models import (
     MAX_AUDIO, BriefProjectionRequest, BriefProjectionResponse, CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse,
     CopilotTestRequest, CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
 )
+from .copilot_llm import provider_status
 from .copilot_service import CopilotService
 from .demo_guards import (
     DEMO_GATE_EXEMPT_PATHS,
@@ -571,13 +573,17 @@ def create_app(
         return copilot.status(copilot_actor(request))
 
     @app.post("/v1/copilot/test", response_model=CopilotTestResponse)
-    def copilot_test(request: Request, body: CopilotTestRequest):
+    def copilot_test(request: Request, body: CopilotTestRequest, response: Response):
         copilot_actor(request)
-        return copilot.test(body, copilot_key(request))
+        result = copilot.test(body, copilot_key(request))
+        if result.failure_code:
+            response.status_code = provider_status(result.failure_code)
+        return result
 
     @app.post("/v1/copilot/chat", response_model=CopilotChatResponse)
     def copilot_chat(request: Request, body: CopilotChatRequest):
-        return copilot.chat(copilot_actor(request), body, copilot_key(request))
+        return copilot.chat(copilot_actor(request), body, copilot_key(request),
+                            cancelled=lambda: from_thread.run(request.is_disconnected))
 
     @app.post("/v1/copilot/brief/projection", response_model=BriefProjectionResponse)
     def copilot_projection(request: Request, body: BriefProjectionRequest):
@@ -585,7 +591,8 @@ def create_app(
 
     @app.post("/v1/copilot/transcribe", response_model=CopilotTranscribeResponse)
     def copilot_transcribe(request: Request, body: CopilotTranscribeRequest):
-        return copilot.transcribe(copilot_actor(request), body, copilot_key(request))
+        return copilot.transcribe(copilot_actor(request), body, copilot_key(request),
+                                  cancelled=lambda: from_thread.run(request.is_disconnected))
 
     def reference(request: Request):
         return public_kb if getattr(request.state, "free_tier_guest", False) else kb

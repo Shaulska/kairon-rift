@@ -4476,11 +4476,21 @@ export type FallbackCode =
       | 'REPLY_UNVERIFIED'
       | 'BRIEF_UNVERIFIED'
       | 'TURN_CONFLICT'
-      | 'PROVIDER_UNAVAILABLE'
       | 'DEMO_UNAVAILABLE'
       | 'UNAVAILABLE_SCOPE'
       | 'UNSUPPORTED_FORMAT'
       | 'INVALID_PROPOSAL'
+      | 'CLARIFICATION'
+    )
+  | (
+      | 'PROVIDER_UNAVAILABLE'
+      | 'PROVIDER_OVERLOADED'
+      | 'PROVIDER_TIMEOUT'
+      | 'PROVIDER_NETWORK_ERROR'
+      | 'PROVIDER_RESPONSE_TOO_LARGE'
+      | 'PROVIDER_EMPTY_RESPONSE'
+      | 'PROVIDER_SAFETY_BLOCKED'
+      | 'PROVIDER_REDACTED'
     )
   | null;
 export type FallbackReason = string | null;
@@ -4745,11 +4755,27 @@ export type SupportsStt = boolean;
 export type SupportedProviders = CopilotProvider[];
 export type Model1 = string | null;
 export type Provider3 = 'openai' | 'anthropic' | 'gemini';
+export type CredentialsOk = boolean;
 export type Detail2 = string;
+export type FailureCode =
+  | (
+      | 'PROVIDER_UNAVAILABLE'
+      | 'PROVIDER_OVERLOADED'
+      | 'PROVIDER_TIMEOUT'
+      | 'PROVIDER_NETWORK_ERROR'
+      | 'PROVIDER_RESPONSE_TOO_LARGE'
+      | 'PROVIDER_EMPTY_RESPONSE'
+      | 'PROVIDER_SAFETY_BLOCKED'
+      | 'PROVIDER_REDACTED'
+    )
+  | ('PROVIDER_AUTH_FAILED' | 'INVALID_MODEL' | 'PROVIDER_BAD_REQUEST' | 'PROVIDER_RATE_LIMITED')
+  | null;
+export type GenerationOk = boolean;
 export type LatencyMs1 = number;
 export type Model2 = string;
 export type Ok1 = boolean;
 export type Provider4 = 'openai' | 'anthropic' | 'gemini';
+export type SttSupported = boolean;
 export type SupportsStt1 = boolean;
 export type AudioBase64 = string;
 export type MimeType = 'audio/webm' | 'audio/mp4' | 'audio/ogg' | 'audio/wav' | 'audio/mpeg';
@@ -8075,11 +8101,15 @@ export interface CopilotTestRequest {
   provider: Provider3;
 }
 export interface CopilotTestResponse {
+  credentials_ok: CredentialsOk;
   detail: Detail2;
+  failure_code?: FailureCode;
+  generation_ok: GenerationOk;
   latency_ms: LatencyMs1;
   model: Model2;
   ok: Ok1;
   provider: Provider4;
+  stt_supported: SttSupported;
   supports_stt: SupportsStt1;
 }
 export interface CopilotTranscribeRequest {

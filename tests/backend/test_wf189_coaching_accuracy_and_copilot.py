@@ -258,7 +258,7 @@ def test_safe_fallback_families(local):
     assert conflict["fallback_code"] == "TURN_CONFLICT"
     wire.status = 503
     result = ask(client, None, "Check river", provider="gemini")
-    assert result["fallback_code"] == "PROVIDER_UNAVAILABLE" and result["verifier_rule_family"] is None
+    assert result["fallback_code"] == "PROVIDER_OVERLOADED" and result["verifier_rule_family"] is None
     response = client.post("/v1/copilot/chat", json=dict(mode="demo", messages=[dict(role="user", content="Check")]))
     assert response.json()["fallback_code"] == "DEMO_UNAVAILABLE"
 

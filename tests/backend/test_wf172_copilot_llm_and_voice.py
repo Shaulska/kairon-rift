@@ -244,23 +244,26 @@ def test_bad_metadata(raw):
 def test_metadata_wire(local, name, base, auth):
     client, provider = local
     model = MODELS[name][-1]
+    provider.reply = '{"ok":true}'
     for status, expected, code in (
         (200, 200, None), (401, 400, "PROVIDER_AUTH_FAILED"), (403, 400, "PROVIDER_AUTH_FAILED"),
         (404, 400, "INVALID_MODEL"), (429, 429, "PROVIDER_RATE_LIMITED"), (302, 502, "PROVIDER_UNAVAILABLE"),
-        (500, 502, "PROVIDER_UNAVAILABLE"), (0, 502, "PROVIDER_UNAVAILABLE"),
+        (500, 502, "PROVIDER_OVERLOADED"), (0, 502, "PROVIDER_TIMEOUT"),
     ):
         provider.status = status
         r = client.post(ROOT + "test", headers=HEADER, json={"provider": name, "model": model})
         assert r.status_code == expected and KEY not in r.text
-        assert provider.methods[-1] == "GET"
-        assert provider.calls[-1] == (base + "/models/" + model, auth, None, 10)
-        if code:
-            assert r.json()["error"]["code"] == code
-        else:
-            result = r.json()
-            assert result["ok"] and result["model"] == model and result["provider"] == name
-            assert result["detail"] == "Connected · model verified" and result["latency_ms"] >= 0
-    assert len(provider.calls) == 8
+        index = -1 if code else -2
+        assert provider.methods[index] == "GET"
+        assert provider.calls[index] == (base + "/models/" + model, auth, None, 10)
+        result = r.json()
+        assert result["failure_code"] == code
+        assert result["ok"] == result["credentials_ok"] == result["generation_ok"] == (code is None)
+        if not code:
+            assert provider.methods[-1] == "POST"
+            assert result["model"] == model and result["provider"] == name
+            assert "generation verified" in result["detail"] and result["latency_ms"] >= 0
+    assert len(provider.calls) == 9
 
 
 @pytest.mark.parametrize(("name", "model"), [
@@ -407,33 +410,38 @@ def test_demo_retry_costs_one(postgres, tmp_path, monkeypatch, route, body, firs
         service.demo_fallback = replace(service.demo_fallback, transport=wire)
         with TestClient(app, base_url="https://testserver") as client:
             r = client.post(ROOT + route, json=dict(body, mode="demo"))
-            if retry_status == 503 and route == "chat":
-                assert r.status_code == 200 and r.json()["mode_used"] == "deterministic"
-                assert r.json()["fallback_reason"] == "Provider unavailable."
-            elif retry_status == 503:
-                assert r.status_code == 502 and r.json()["error"]["code"] == "PROVIDER_UNAVAILABLE"
-            elif retry_status == 429:
-                assert r.status_code == 429
-                assert r.json()["error"]["code"] == "PROVIDER_RATE_LIMITED"
+            retried = first_status == 503
+            expected = retry_status if retried else first_status
+            if expected in (0, 503):
+                code = "PROVIDER_OVERLOADED" if expected else "PROVIDER_TIMEOUT"
+                if route == "chat":
+                    assert r.status_code == 200 and r.json()["mode_used"] == "deterministic"
+                    assert r.json()["fallback_code"] == code
+                else:
+                    assert r.status_code == 502 and r.json()["error"]["code"] == code
+            elif expected == 429:
+                assert r.status_code == 429 and r.json()["error"]["code"] == "PROVIDER_RATE_LIMITED"
+                assert "Server Demo" in r.json()["error"]["message"]
             else:
                 assert r.status_code == 200
                 assert r.json()["reply" if route == "chat" else "transcript"] == wire.reply
             assert client.get(ROOT + "status").json()["demo_remaining_today"] == 24
             with service.store.connect() as db:
                 assert db.execute("SELECT used_count FROM rift_copilot_quota").fetchall() == [(1,)]
-            assert wire.methods == ["POST", "POST"]
-            assert wire.calls[0][3] == (12 if route == "chat" else 10)
-            assert wire.deadlines[1] - wire.deadlines[0] == pytest.approx(13 if route == "chat" else 10)
-            first, second = (json.loads(call[2]) for call in wire.calls)
-            assert first["generationConfig"].pop("thinkingConfig") == {"thinkingLevel": "low"}
-            assert first == second and "thinkingConfig" not in second["generationConfig"]
-            for call, model in zip(wire.calls, reversed(MODELS["gemini"][:2]), strict=True):
+            assert wire.methods == ["POST"] * (1 + retried)
+            assert wire.calls[0][3] == (28 if route == "chat" else 20)
+            assert wire.deadlines[-1] == wire.deadlines[0]
+            for call, model in zip(wire.calls, reversed(MODELS["gemini"][:2])):
                 assert call[0].endswith("/models/" + model + ":generateContent")
                 assert call[1]["x-goog-api-key"] == "demo-secret"
+            if retried:
+                first, second = (json.loads(call[2])["generationConfig"] for call in wire.calls)
+                assert first["thinkingConfig"] == {"thinkingLevel": "low"} and "thinkingConfig" not in second
+            wire.statuses.clear()
             wire.status = 429
             service.transport = wire
             r = client.post(ROOT + route, json=dict(body, mode="byok", provider="gemini"), headers=HEADER)
-            assert r.status_code == 429 and len(wire.calls) == 3
+            assert r.status_code == 429 and len(wire.calls) == 2 + retried
             assert client.get(ROOT + "status").json()["demo_remaining_today"] == 24
 
 

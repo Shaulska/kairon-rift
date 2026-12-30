@@ -5,7 +5,7 @@ import type { CustomBriefDraft, MapObjectives, CopilotChatResponse, CopilotForge
 import { ChampionChip } from "./Champion";
 import { RoleMark } from "./RoleMark";
 import { KaironIcon } from "./components/icons";
-import { CONTOUR_META, contourForView, viewTitle, type Receipt } from "./WorkspaceShellContext";
+import { CONTOUR_META, contourForView, useWorkspaceShell, viewTitle, type Receipt } from "./WorkspaceShellContext";
 import type { CopilotProps } from "./KaironCopilotOrb";
 import { ApiError, type copilotApi } from "./api";
 import { subscribeBriefEvents } from "./briefSync";
@@ -343,6 +343,23 @@ function TaskEditor({ row, original, disabled, change }: {
 function ActionCard({ action, ...props }: Props & { action: Proposal }) {
   const { host, state } = props;
   const [done, setDone] = useState("");
+  const { display } = useWorkspaceShell();
+  const board = display?.view === "forge" ? display.subject.forge_context : null;
+  const [staged, setStaged] = useState<{ branch: "A" | "B"; revision: number } | null>(null);
+  // Pin the first displayed result of this handoff. Never retarget Undo to a later edit.
+  useLayoutEffect(() => {
+    if (done !== "Rehearsal updated" || staged || !board?.branch || board.branch_revision == null ||
+        action.kind !== "propose_forge_lineup" || action.operation === "undo" ||
+        board.branch_revision === action.base_revision) return;
+    if (action.operation !== "remove") {
+      for (const side of ["ally_slots", "enemy_slots"] as const) {
+        if (action[side].some(pick => !board[side]?.some(slot =>
+          slot.role === pick.role && slot.champion_id === pick.champion_id))) return;
+      }
+      if (action.priority_bans?.some(ban => !board.priority_bans?.some(id => id === ban.champion_id))) return;
+    }
+    setStaged({ branch: board.branch, revision: board.branch_revision });
+  }, [done, action, board, staged]);
   const [batchKey, setBatchKey] = useState(() => crypto.randomUUID());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -357,6 +374,7 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
   const disabled = pending || !!done || props.stale;
   const auto = action === props.answer.proposed_actions?.find(a => a.kind === "navigate_ui" && a.auto_apply)
     ? props.receipt : undefined;
+  if (!state && auto?.reason === "Choose a series first.") return null;
   function acknowledge(receipt: Receipt, message: string) {
     if (receipt.applied && (action.kind !== "navigate_ui" || receipt.actualView === action.view)) setDone(message);
     else setError(receipt.reason ?? "Destination not confirmed. Check the current view.");
@@ -525,12 +543,27 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
       <button className="kc-primary" type="button" disabled={pending || !!reason || (!!done && action.kind !== "navigate_ui")} onClick={() => void apply()}>
         {pending ? "Applying…" : (action.kind === "navigate_ui" ? label : done ? <><Icon name="check" size={14} /> {done}</> : label)}
       </button>
+      {action.kind === "propose_forge_lineup" && done === "Rehearsal updated" && staged &&
+        <button type="button" disabled={pending || board?.branch !== staged.branch ||
+          board?.branch_revision !== staged.revision || !!host.blockedReason ||
+          (state?.context_ref.immutable_context_id ?? null) !== props.answer.context_id}
+          onClick={async () => {
+            setPending(true);
+            setError("");
+            try {
+              const receipt = await host.handoffToDraftForge({
+                ...action, operation: "undo", base_revision: staged.revision, target_branch: staged.branch,
+                copy_after_stage: false, ally_slots: [], enemy_slots: [], priority_bans: [],
+              });
+              acknowledge(receipt, "Previous branch restored");
+            } finally { setPending(false); }
+          }}>Undo</button>}
       {!done && !pending && action.kind !== "navigate_ui" &&
         <button type="button" onClick={() => setDismissed(true)}>Dismiss</button>}
       {action.kind === "propose_role_tasks" && state && state.plan?.lifecycle !== "ACTIVE" &&
         ["DRAFT", "PLAN"].includes(state.stage) &&
         <button type="button" onClick={() => host.navigateView("strategy")}>Open Plan to activate</button>}
-      {!pending && !done && (error || reason) && <small role="status">{error || reason}</small>}
+      {!pending && (error || (!done && reason)) && <small role="status">{error || reason}</small>}
     </section>
   );
 }
