@@ -75,3 +75,21 @@ export function normalizeLolTranscript(text: string, draftIds: readonly string[]
   }
   return active.has("vi") ? text.replace(/\b(pick|ban|vs\.?) why\b/gi, "$1 Vi") : text;
 }
+
+// Exact, local, read-only grammar. Never send a voice shortcut to a model or
+// infer a target from a substring, a phonetic correction or a partial name.
+export function safeVoiceNavigation(text: string, champions: readonly { id: string; name: string }[]) {
+  const target = /^(?:open|show|go to) (.+?)\.?$/i.exec(text.trim())?.[1].toLowerCase();
+  if (!target) return;
+  const views = {
+    "draft forge": "forge", forge: "forge", meta: "meta", matchups: "matchups",
+    research: "research", playbook: "playbook", scrims: "signals", clash: "clash",
+  } as const;
+  if (Object.hasOwn(views, target)) return { view: views[target as keyof typeof views] };
+  const roles = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"] as const;
+  const role = roles.find(r => target === r.toLowerCase() + " meta");
+  if (role) return { view: "meta" as const, role_filter: role };
+  const kit = /^(.+) kit$/.exec(target)?.[1] ?? /^kit for (.+)$/.exec(target)?.[1];
+  const matches = champions.filter(c => c.name.toLowerCase() === kit);
+  if (matches.length === 1) return { view: "forge" as const, kit_champion_id: matches[0].id };
+}

@@ -470,6 +470,8 @@ function Scrims(props: Props) {
             <p>Choose the source format and confirm your side. Import a local header or paste metadata.
               For CSV, preview valid games before importing.</p>
           </details>}
+          {data && !data.scrims.length && !blocked &&
+            <p>No scrims in this window. Add a practice record below or change the patch range.</p>}
           {blocked && <strong>{blocked}</strong>}
           <form onSubmit={submitStandard}>
             <fieldset disabled={busy || !data || !!blocked}>
@@ -717,7 +719,7 @@ function HostedPractice() {
   return (
     <section className="panel" aria-label="SoloQ availability">
       <h2>Pro SoloQ early signal</h2>
-      <p>Player history is off for this demo. No ranked accounts are connected.</p>
+      <p>Player history is off for this demo. SoloQ sync is disabled. Try the fictional practice example below.</p>
       <p className="body-muted">
         Explore how a coach could review a week of practice. The example uses fictional matches
         and stays separate from professional stage statistics.

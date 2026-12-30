@@ -1,7 +1,7 @@
 /**
  * Sample text against composited CSS backgrounds, including translucent fills.
  * Run inside page.evaluate. This is a regression proxy, not full WCAG evidence:
- * it samples gradient endpoints and grid intersections, not actual shadows or blur.
+ * it samples gradient endpoints, not actual shadows or blur.
  */
 export function minimumTextContrast(selector) {
   const cache = new Map();
@@ -26,9 +26,6 @@ export function minimumTextContrast(selector) {
   const canvas = ["--bg-canvas-edge", "--bg-canvas-center"].map((token) =>
     parse(root.getPropertyValue(token).trim() || getComputedStyle(document.body).backgroundColor).slice(0, 3),
   );
-  const grid = parse(root.getPropertyValue("--bg-grid-line").trim() || "transparent");
-  // One horizontal and one vertical stroke can overlap above the canvas.
-  for (const base of [...canvas]) canvas.push(over(grid, base), over(grid, over(grid, base)));
   const backgrounds = new WeakMap();
   function background(el) {
     if (!el || el === document.body) return canvas;

@@ -46,6 +46,28 @@
     overflow: clip;
   }
 
+  .app-shell[data-agent="open"]:has(> .kc-splitter) {
+    --kr-agent-width: 360px;
+    grid-template-columns: var(--kr-rail-width) minmax(0, 1fr) var(--kr-agent-width);
+  }
+
+  .app-shell[data-agent="open"] .main-shell {
+    container: board / inline-size;
+  }
+
+  @container board (max-width: 1060px) {
+    .app-shell .main-content { padding-inline: 16px; }
+    .app-shell .kr-global-bar, .app-shell .kr-global-bar :is(.kr-bar-left, .kr-bar-right) {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .app-shell .kr-workspace-head:has(> .kr-keepalive-host:not([hidden])),
+    .app-shell .kr-keepalive-host:not([hidden]), .app-shell .forge {
+      flex: none;
+      grid-template-rows: auto;
+    }
+  }
+
   .sidebar.kr-rail {
     position: relative;
     display: flex;
@@ -405,20 +427,6 @@
   font-size: 12px;
 }
 
-.kr-global-bar .theme-toggle {
-  width: 34px;
-  min-height: 34px;
-  padding: 4px;
-  flex-shrink: 0;
-}
-
-@media (max-width: 768px), (pointer: coarse) {
-  .kr-global-bar .theme-toggle {
-    width: 44px;
-    min-height: 44px;
-  }
-}
-
 .kr-bar-right { gap: 12px; }
 .kr-profile .kr-bar-pill { white-space: nowrap; gap: 4px; }
 .kr-account-short { display: none; }
@@ -558,19 +566,6 @@
   color: var(--ink-primary);
 }
 
-[data-theme="light"] .sidebar.kr-rail {
-  background: #faf9f4;
-  border-color: var(--border-subtle);
-}
-
-@media (forced-colors: none) {
-  [data-theme="light"] :is(.nav-item.is-active, .kr-subnav-tab.is-active, .kr-bar-pill.is-active, .button-secondary:not(:disabled):hover) {
-    background: var(--accent-cyan-soft);
-    border-color: rgba(12, 94, 120, 0.26);
-    color: var(--ro-selection-text);
-  }
-}
-
 /* Match Series Header: Map Strip + 4-Step Stepper */
 .kr-series-header {
   display: grid;
@@ -707,7 +702,6 @@
 .kr-step-btn.is-active .kr-step-dot { color: var(--ro-interactive); }
 .kr-mobile-context { display: none; }
 .kr-map-strip-matchup, .kr-map-pill, .kr-map-strip .team-name { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-
 
 .kr-workspace-head { display: contents; }
 
@@ -1283,7 +1277,7 @@
 }
 
 @container plan-desk (min-width: 780px) {
-  /* Let the sticky column span both the plan and its sibling Ask Kairon panel. */
+  /* Let the sticky column span both the plan and its sibling Evidence Inspector. */
   .workspace-primary:has(> .kr-plan-grid) {
     grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.95fr);
     align-items: start;
@@ -1612,15 +1606,14 @@
 
 @media (max-width: 768px) {
   /* Reserve a separate dock. Padding alone cannot keep intermediate rows out of it. */
-  .app-shell:has(.main-shell > .kc-orb) {
+  .app-shell:has(> .kc-orb) {
     --kr-dock: calc(76px + env(safe-area-inset-bottom, 0px));
     min-height: 0;
     height: calc(100dvh - var(--kr-dock));
     overflow-y: auto;
   }
-  .app-shell:has(.main-shell > .kc-orb) > .sidebar.kr-rail { flex: none; }
-  .main-shell:has(> .kc-orb) .main-content { padding-bottom: var(--kr-dock); }
-
+  .app-shell:has(> .kc-orb) > .sidebar.kr-rail { flex: none; }
+  .app-shell:has(> .kc-orb) .main-content { padding-bottom: var(--kr-dock); }
 
   .kr-form-row,
   .kr-form-row-3 {
@@ -1721,11 +1714,7 @@
 }
 
 /* Keep the phone toggle available while the toolbar moves at the breakpoint. */
-@media (width > 768px) {
-  .sidebar.kr-rail > .theme-toggle { display: none; }
-}
 @media (max-width: 768px) {
-  .main-shell > .topbar .theme-toggle { display: none; }
   .app-shell .sidebar.kr-rail {
     flex: none;
     padding: 3px 8px 4px;
@@ -1748,7 +1737,6 @@
     cursor: pointer;
   }
   .sidebar .menu-toggle svg, .kr-secondary-tools > summary::-webkit-details-marker { display: none; }
-  .sidebar.kr-rail .theme-toggle { margin: 0; width: 44px; min-height: 44px; }
   .kr-mobile-tools {
     position: absolute;
     inset: 100% 0 auto;

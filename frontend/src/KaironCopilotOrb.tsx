@@ -12,7 +12,7 @@ export interface CopilotHostActions {
   canMutatePlan: boolean;
   blockedReason: string;
   catalog: CatalogView | null;
-  navigateView: (view: View, filters?: CopilotNavigateAction) => Promise<Receipt>;
+  navigateView: (view: View, filters?: Partial<CopilotNavigateAction>, signal?: AbortSignal) => Promise<Receipt>;
   handoffToDraftForge: (action: CopilotForgeLineupAction) => Promise<Receipt>;
   undoDraft: (action: CopilotDraftUndoAction) => Promise<boolean>;
   applyDraftAction: (action: CopilotDraftStepAction) => Promise<boolean>;
@@ -52,6 +52,7 @@ function Mark() {
 function useControlClearance(open: boolean) {
   const ref = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
+    if (open) return;
     const orb = ref.current!;
     let frame = 0;
     function place() {
@@ -85,14 +86,13 @@ function useControlClearance(open: boolean) {
             }
           }
           const cost = innerHeight - y + offset;
-          if (y > size && (!open || innerHeight - y <= 96) && cost < best) {
+          if (y > size && cost < best) {
             best = cost;
             bottom = innerHeight - y;
             right = offset;
           }
         }
       }
-      orb.parentElement?.style.setProperty("--kc-raise", (bottom - 20) + "px");
       orb.style.bottom = bottom === 20 ? "" : bottom + "px";
       orb.style.right = right === 20 ? "" : right + "px";
       orb.style.setProperty("--kc-shift", (20 - right) + "px");
@@ -118,13 +118,71 @@ function useControlClearance(open: boolean) {
   return ref;
 }
 
-export default function KaironCopilotOrb(props: CopilotProps) {
-  const { auth, onError } = props;
-  const [open, setOpen] = useState(false);
+// CSS zoom can reduce the available board width without changing a media query.
+function useAgentFrame(orb: React.RefObject<HTMLButtonElement | null>, open: boolean) {
+  const [frame, measure] = useState({ width: innerWidth, rail: 64, scale: 1 });
+  useLayoutEffect(() => {
+    if (!open) return;
+    const shell = orb.current!.parentElement!;
+    const rail = shell.querySelector<HTMLElement>(".kr-rail")!;
+    const update = () => measure({
+      width: Math.min(innerWidth, shell.clientWidth), rail: rail.offsetWidth,
+      scale: shell.getBoundingClientRect().width / (shell.offsetWidth || 1) || 1,
+    });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(shell);
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [orb, open]);
+  return frame;
+}
+
+function AgentSplitter({ frame }: { frame: ReturnType<typeof useAgentFrame> }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const [preferred, resize] = useState<number>();
+  const max = Math.max(320, Math.min(520, frame.width - frame.rail - 448));
+  const clamp = (n: number) => Math.max(320, Math.min(max, Math.round(n)));
+  const width = clamp(preferred ?? (frame.width >= 1440 ? 392 : 360));
+  useLayoutEffect(() => {
+    const shell = bar.current!.parentElement!;
+    shell.style.setProperty("--kr-agent-width", width + "px");
+    return () => { shell.style.removeProperty("--kr-agent-width"); };
+  }, [width]);
+  return <div ref={bar} className="kc-splitter" role="separator" tabIndex={0} aria-label="Resize Kairon Agent"
+    aria-controls="kc-drawer" aria-orientation="vertical" aria-valuemin={320} aria-valuemax={max}
+    aria-valuenow={width} aria-valuetext={width + " pixels"}
+    onKeyDown={e => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      resize(clamp(width + (e.key === "ArrowLeft" ? 16 : -16)));
+    }}
+    onPointerDown={e => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId); }}
+    onPointerMove={e => {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(clamp(frame.width - e.clientX / frame.scale));
+    }} />;
+}
+
+export default function KaironCopilotOrb(props: CopilotProps & { open: boolean; setOpen: (open: boolean) => void }) {
+  const { auth, onError, open, setOpen } = props;
   const [activity, setActivity] = useState("idle");
   const [status, setStatus] = useState<CopilotStatusResponse | null>(null);
   const orb = useControlClearance(open);
-  useEffect(() => { if (props.forgeAsk) setOpen(true); }, [props.forgeAsk]);
+  const frame = useAgentFrame(orb, open);
+  const sheet = frame.width < 1024;
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open) {
+      const active = document.activeElement;
+      opener.current = active instanceof HTMLElement && active !== document.body && !active.closest("dialog")
+        ? active : orb.current;
+    } else if (opener.current) {
+      const target = opener.current.isConnected ? opener.current : orb.current;
+      opener.current = null;
+      target?.focus({ preventScroll: true });
+    }
+  }, [open, orb]);
+  useEffect(() => { if (props.forgeAsk) setOpen(true); }, [props.forgeAsk, setOpen]);
   useEffect(() => {
     const controller = new AbortController();
     copilotApi(auth).status(controller.signal).then(setStatus).catch(error => {
@@ -135,19 +193,19 @@ export default function KaironCopilotOrb(props: CopilotProps) {
 
   function close() {
     setOpen(false);
-    orb.current?.focus({ preventScroll: true });
   }
 
   return (
     <>
       <button type="button" ref={orb} className="kc-orb" data-activity={activity}
-        aria-label="Ask Kairon · Voice & Plan Copilot" aria-expanded={open} aria-controls="kc-drawer"
+        aria-label="Kairon Agent · Voice & Workspace Copilot" aria-expanded={open} aria-controls="kc-drawer"
         onClick={() => open ? close() : setOpen(true)}>
         <Mark />
-        <span className="kc-tip" role="tooltip">Ask Kairon · Voice &amp; Plan Copilot</span>
+        <span className="kc-tip" role="tooltip">Kairon Agent · Voice &amp; Workspace Copilot</span>
       </button>
+      {open && !sheet && <AgentSplitter frame={frame} />}
       <KaironCopilotDrawer {...props}
-        open={open} close={close} status={status} setStatus={setStatus}
+        open={open} sheet={sheet} scale={frame.scale} close={close} status={status} setStatus={setStatus}
         setActivity={setActivity} />
     </>
   );

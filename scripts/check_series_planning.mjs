@@ -1,4 +1,4 @@
-import { expectTheme, setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -104,9 +104,9 @@ async function checkReplayDecision(page, expect, artifacts, readWorkspace, base)
     [660000, '1100', 'River vision lost', 'Acknowledge check'],
   ]) {
     await seek(ms);
-    for (const [width, height, theme] of [[1440, 900, 'light'], [360, 844, 'dark']]) {
+    for (const [width, height, theme] of [[1440, 900, 'stale'], [360, 844, 'dark']]) {
       await page.setViewportSize({ width, height });
-      await setTheme(page, theme);
+      await checkStartup(page, theme);
       await expect(decision).toContainText(reason);
       if (action === 'Accept option') await expect(decision).toContainText('09:50');
       if (ms >= 650000) await expect(decision).toContainText('Trade across the map when entry closes');
@@ -137,7 +137,7 @@ async function checkReplayDecision(page, expect, artifacts, readWorkspace, base)
   await expect(decision).toContainText('Accepted');
   await expect(decision.getByRole('button', { name: 'Accept option' })).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await setTheme(page, 'light');
+  await checkStartup(page, 'stale');
 }
 
 async function checkFirstSelection({ browser, base, expect, artifacts, checks }) {
@@ -177,7 +177,7 @@ async function checkFirstSelection({ browser, base, expect, artifacts, checks })
       await expect(board.getByRole('region', { name: 'Blue rail' })).toContainText('Blue side · Second pick');
       await expect(board.getByRole('heading', { name: 'Ember to ban' })).toBeVisible();
       await board.scrollIntoViewIfNeeded();
-      await expectTheme(page, 'dark');
+      await checkStartup(page, 'dark');
       await board.screenshot({ path: path.join(artifacts, 'first-selection-desktop.png') });
       await page.getByRole('button', { name: 'Fill legal fixture draft' }).click();
       await page.getByRole('button', { name: 'Lock draft' }).click();
@@ -189,7 +189,7 @@ async function checkFirstSelection({ browser, base, expect, artifacts, checks })
       await expect(red).toContainText('Aurora');
       await expect(red).toContainText('Red side · First pick');
       await expect(board.getByRole('heading', { name: 'Aurora to ban' })).toBeVisible();
-      await setTheme(page, 'light');
+      await checkStartup(page, 'stale');
       await page.setViewportSize({ width: 360, height: 860 });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await board.screenshot({ path: path.join(artifacts, 'first-selection-map2-mobile.png') });
@@ -209,8 +209,8 @@ async function checkPlanningLayout(page, expect, artifacts) {
   assert.equal(await disclosure.evaluate(el => el.closest('details').open), true);
   assert.equal(await disclosure.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
   await page.keyboard.press('Enter');
-  for (const theme of ['light', 'dark']) {
-    await setTheme(page, theme);
+  for (const theme of ['stale', 'dark']) {
+    await checkStartup(page, theme);
     for (const width of [1440, 1280, 1024, 768, 360]) {
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, `Overflow at ${width} in ${theme}`);
@@ -220,7 +220,7 @@ async function checkPlanningLayout(page, expect, artifacts) {
       }
     }
   }
-  await setTheme(page, 'light');
+  await checkStartup(page, 'stale');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => document.documentElement.style.zoom = '2');
   const zoom = await page.evaluate(() => ({ viewport: innerWidth, content: document.documentElement.scrollWidth }));
@@ -303,7 +303,7 @@ export async function checkSeriesPlanning({ browser, base, expect, artifacts, ch
         await expect(page.getByRole('button', { name: 'Next checkpoint' })).toBeVisible();
         if (selectPrimary) {
           await checkReplayDecision(page, expect, artifacts, readWorkspace, base);
-          checks.push('C07 clock decision, deadline, subsequent vision loss and keyboard actions at four cutoffs on desktop/light and mobile/dark');
+          checks.push('C07 clock decision, deadline, subsequent vision loss and keyboard actions at four cutoffs on desktop/stale and mobile/dark');
         }
         if (game === 1 && fixture === 'connected-two-map-v1') {
           await page.getByRole('button', { name: 'Seek to 09:00' }).click();

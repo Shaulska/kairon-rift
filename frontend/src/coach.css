@@ -1,8 +1,4 @@
 /* Coach surfaces share the Visual System v1.1 palette. */
-:where([data-theme="dark"]) .kairon-canvas-bg, :where([data-theme="dark"]) body::before {
-  --bg-grid-line: color-mix(in srgb, var(--ro-text) 4%, transparent)
-}
-
 .kr-map-strip-matchup .kr-overline {
   white-space: normal;
   line-height: 1.2;
@@ -34,8 +30,6 @@
   border: 1px solid var(--ro-border);
   box-shadow: 0 10px 32px rgb(1 10 29 / .2)
 }
-
-[data-theme="light"] .kr-profile-menu { box-shadow: var(--shadow-z3) }
 
 .kr-profile-menu:has(.sessions-popover) {
   width: min(360px, 92vw)
@@ -205,24 +199,6 @@
   color: #f8fafc
 }
 
-[data-theme="light"] .kr-opening {
-  background:
-    radial-gradient(circle at 86% 78%, rgba(12, 138, 166, 0.26), rgba(12, 138, 166, 0.09) 42%, transparent 70%),
-    radial-gradient(circle at 72% 8%, rgba(15, 76, 117, 0.12), transparent 52%),
-    linear-gradient(125deg, var(--z0-surface-opaque), #f1f6f8 48%, #d4e8ee);
-  color: var(--ink-primary);
-  border-color: rgba(12, 94, 120, 0.26);
-  box-shadow: inset 0 1px 0 var(--border-specular-top), 0 12px 28px -14px rgba(15, 31, 53, 0.16);
-}
-
-[data-theme="light"] .kr-opening :is(h2, .kr-pair, .kr-scoreline) { color: var(--ink-primary) }
-[data-theme="light"] .kr-opening :is(p, small, h2 span) { color: var(--ink-secondary) }
-[data-theme="light"] .kr-opening .kr-scorecard { border-left-color: rgba(12, 94, 120, 0.20) }
-/* The overlapping glows require darker ink than the flat gradient endpoint. */
-[data-theme="light"] .kr-opening :is(.kr-overline, .kr-scorecard, .kr-score-dash) {
-  color: var(--ro-selection-text);
-}
-
 @media (forced-colors: active) {
   [data-theme] .kr-opening {
     background: Canvas;
@@ -230,12 +206,6 @@
     border-color: CanvasText;
     box-shadow: none;
   }
-}
-
-[data-theme="light"] .kr-pair .champ-portrait {
-  background: var(--slot-bg);
-  color: var(--ink-secondary);
-  border-color: var(--border-strong)
 }
 
 .kr-scoreline b {
@@ -310,7 +280,6 @@
 @media(max-width:520px) {
   .app-shell .kr-global-bar .kr-bar-right { gap:4px }
   .app-shell .kr-global-bar .kr-bar-pill { padding-inline:4px }
-  .app-shell .kr-global-bar .theme-toggle { padding-inline:4px }
 }
 .app-shell .dw-inspector .kr-current-actor { font-size:13px; font-weight:750; margin-bottom:4px }
 .matchups-table caption { padding-block:8px; text-align:left }
@@ -327,8 +296,6 @@
 .kr-simulation::backdrop {
   background: rgb(1 10 29 / .64)
 }
-
-[data-theme="light"] .kr-simulation::backdrop { background: var(--z3-backdrop) }
 
 .kr-simulation :is(section,h2) {
   margin: 16px 0
@@ -613,10 +580,6 @@
   .kr-opening {
     grid-template-columns:1fr;
     gap: 12px
-  }
-
-  [data-theme="light"] .kr-opening :is(p, small, h2 span) {
-    color: var(--ink-primary)
   }
 
   .kr-scorecard {

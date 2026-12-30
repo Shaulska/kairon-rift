@@ -84,7 +84,7 @@ export function WorkspaceHeading({
               }}
             >
               <Icon name="plan" size={16} />
-              Ask Kairon
+              Evidence Inspector
             </button>
           )}
           <button

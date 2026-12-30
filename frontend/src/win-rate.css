@@ -18,11 +18,6 @@
 .matchups-rate[data-band="above"] { color: color-mix(in srgb, var(--ro-color-success) 62%, var(--ro-color-warning)); }
 .matchups-rate[data-band="high"] { color: var(--ro-color-success); }
 
-/* On paper, low and high already use the solid danger and success inks. */
-[data-theme="light"] .matchups-rate[data-band="below"] { color: #a93310; }
-[data-theme="light"] .matchups-rate[data-band="even"] { color: var(--semantic-neutral); }
-[data-theme="light"] .matchups-rate[data-band="above"] { color: #0a6962; }
-
 /* Mix against the data surface so glass, row hover and selection preserve contrast. */
 .matchups-rate--pill {
   display: inline-flex;
@@ -32,27 +27,6 @@
   line-height: 1.35;
   border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
   background: color-mix(in srgb, currentColor 8%, var(--z0-surface-opaque));
-}
-
-[data-theme="light"] .matchups-rate--pill[data-band="low"] {
-  background: color-mix(in srgb, rgb(200, 30, 58) 8%, var(--z0-surface-opaque));
-  border-color: rgba(200, 30, 58, 0.24);
-}
-[data-theme="light"] .matchups-rate--pill[data-band="below"] {
-  background: color-mix(in srgb, rgb(194, 65, 12) 9%, var(--z0-surface-opaque));
-  border-color: rgba(194, 65, 12, 0.24);
-}
-[data-theme="light"] .matchups-rate--pill[data-band="even"] {
-  background: color-mix(in srgb, var(--ink-primary) 6%, var(--z0-surface-opaque));
-  border-color: rgba(15, 31, 53, 0.16);
-}
-[data-theme="light"] .matchups-rate--pill[data-band="above"] {
-  background: color-mix(in srgb, rgb(13, 148, 136) 9%, var(--z0-surface-opaque));
-  border-color: rgba(13, 148, 136, 0.24);
-}
-[data-theme="light"] .matchups-rate--pill[data-band="high"] {
-  background: color-mix(in srgb, rgb(5, 150, 105) 10%, var(--z0-surface-opaque));
-  border-color: rgba(5, 150, 105, 0.26);
 }
 
 @media (forced-colors: active) {

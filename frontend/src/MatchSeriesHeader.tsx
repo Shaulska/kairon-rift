@@ -114,7 +114,7 @@ export function MatchSeriesHeader({ state, view, onSelectStep, tools }: {
         </div>
 
         <span className="kr-mobile-context">
-          Map {state.series.game_no} · Patch {state.context.patch_id ?? "unknown"}
+          Map {state.series.game_no} · Match {state.context.patch_id ?? "unknown"}
           {state.synthetic && " · Synthetic"}
           {practice && " · Practice"}
         </span>

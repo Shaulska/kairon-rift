@@ -39,9 +39,19 @@ export type CopilotSortBy = NonNullable<CopilotNavigateAction["sort_by"]>;
 
 export type Receipt = { applied: boolean; actualView?: View; reason?: string };
 export type Subject = Pick<CopilotChatRequest, "forge_context" | "meta_context" | "matchup_context" | "kit_context">;
-type Display = { view: View; subject: Subject; filter?: string; sort?: string; search?: string; evaluation?: string };
+type Display = {
+  sample?: { from?: string | null; to?: string | null; matches: number; synthetic: boolean };
+  exclusions?: string[];
+  view: View;
+  subject: Subject;
+  filter?: string;
+  sort?: string;
+  search?: string;
+  evaluation?: string;
+};
 
 export interface CopilotViewDirective {
+  signal?: AbortSignal;
   kit?: string;
   compareFrom?: string;
   compareTo?: string;
@@ -307,7 +317,7 @@ export interface WorkspaceShellContextValue {
   display: Display | null;
   publishDisplay: (display: Display | null) => void;
   copilotDirective: CopilotViewDirective | null;
-  applyCopilotDirective: (directive: Omit<CopilotViewDirective, "nonce">) => Promise<Receipt>;
+  applyCopilotDirective: (directive: Omit<CopilotViewDirective, "nonce">, signal?: AbortSignal) => Promise<Receipt>;
   clearCopilotDirective: () => void;
   forgeHandoff: ForgeHandoffPayload | null;
   navigateView: (next: View, options?: { syncSeriesUrl?: boolean }) => void;
@@ -439,7 +449,7 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
     [density, opponentFilter, patchFilter, syncShellParams],
   );
 
-  const applyCopilotDirective = useCallback((directive: Omit<CopilotViewDirective, "nonce">) => {
+  const applyCopilotDirective = useCallback((directive: Omit<CopilotViewDirective, "nonce">, signal?: AbortSignal) => {
     const { view: next, patch = patchFilter, opponent = opponentFilter } = directive;
     const series = contourForView(next) === "series";
     setViewState(next);
@@ -449,13 +459,17 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
     syncShellParams(next, density, patch, opponent, series);
     const id = ++nonce.current;
     const consumer = ["forge", "meta", "matchups", "draft", "scouting"].includes(next);
-    setDirective(consumer ? { ...directive, nonce: id } : null);
+    setDirective(consumer ? { ...directive, nonce: id, signal } : null);
     return new Promise<Receipt>(resolve => {
       const started = performance.now();
       function inspect() {
         const current = committed.current;
         const deny = (reason: string) => resolve({ applied: false, actualView: current.view, reason });
         if (id !== nonce.current) return deny("Navigation superseded.");
+        if (signal?.aborted) {
+          setDirective(null);
+          return deny("Navigation cancelled. Check the current view.");
+        }
         if (performance.now() - started > 4500) {
           setDirective(null);
           return deny("Destination or filters unavailable. Check the view and try again.");
@@ -666,7 +680,7 @@ export function useCopilotDirective(view: View, apply: (directive: CopilotViewDi
   const { copilotDirective, clearCopilotDirective } = useWorkspaceShell();
   const last = useRef(0);
   useEffect(() => {
-    if (!ready || copilotDirective?.view !== view || last.current >= copilotDirective.nonce) return;
+    if (!ready || copilotDirective?.signal?.aborted || copilotDirective?.view !== view || last.current >= copilotDirective.nonce) return;
     last.current = copilotDirective.nonce;
     apply(copilotDirective);
     clearCopilotDirective();

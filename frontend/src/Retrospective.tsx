@@ -5,7 +5,7 @@ import type {
 import { readStorage, writeStorage } from "./storage";
 import ObservedFrame, { SourceClock } from "./ObservedFrame";
 import TimedReplay from "./TimedReplay";
-import { Brand, LegalNotice, ThemeToggle } from "./Design";
+import { Brand, LegalNotice } from "./Design";
 import "./observer.css";
 
 const sessions = "/v1/retrospective/sessions";
@@ -171,8 +171,7 @@ export default function Retrospective({ timed = false, local }: { timed?: boolea
         <a href="./" aria-label="Series">← Series</a>
         <a href="?view=research">Lab</a>
         {local && <a href="?workspace=delayed-analysis">Delayed series</a>}
-        {timed ? local && <a href="?workspace=retrospective">Checkpoint review</a> : <a href="?workspace=timed-replay">Timed replay</a>}
-        <ThemeToggle />
+        {timed ? local && <a href="?workspace=retrospective">Checkpoint review</a> : <a href="?workspace=timed-replay">Timed Replay</a>}
       </nav>
     </div></header>
     <main id="observer-main" className="review-content">

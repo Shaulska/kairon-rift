@@ -1,4 +1,4 @@
-.main-shell:has(> .kc-orb) .kr-product-footer {
+.app-shell:has(> .kc-orb) .kr-product-footer {
   padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 .kc-orb {
@@ -67,14 +67,6 @@
 @media (prefers-reduced-motion: reduce) {
   .kc-mark-outer, .kc-mark-inner { transition: none; transform: none; }
 }
-[data-theme=light] .kc-orb {
-  background: radial-gradient(circle at 36% 24%, #0c5e78, #073b4c 82%);
-  border-color: #0c5e78;
-  color: #fcfbf8;
-  box-shadow: inset 0 2px 4px #fcfbf844, 0 6px 14px #0f1f3536;
-}
-[data-theme=light] .kc-core { fill: currentColor; filter: none; }
-[data-theme=light] .kc-orb::before { box-shadow: 0 0 15px #0c5e7836; }
 .kc-orb:is(:hover, :focus-visible)::after { opacity: 1; }
 .kc-tip {
   position: absolute;
@@ -93,47 +85,52 @@
   pointer-events: none;
 }
 .kc-orb[aria-expanded=false]:is(:hover,:focus-visible) .kc-tip { visibility: visible; }
-.kc-orb[data-activity=listening]::before, .kc-orb[data-activity=listening]::after {
-  animation: kc-listen 1.6s ease-out infinite;
-  border: 2px solid #38cfff;
-}
-.kc-orb[data-activity=listening]::after { animation-delay: -.8s; }
-.kc-orb[data-activity=thinking]::after {
-  border-color: transparent #38cfff;
-  animation: kc-orbit 1.45s linear infinite;
-  opacity: 1;
-}
 @keyframes kc-breathe { 50% { opacity: .62; } }
-@keyframes kc-listen { from { opacity: 1; } to { opacity: 0; transform: scale(1.48); } }
-@keyframes kc-orbit { to { transform: rotate(360deg); } }
-@keyframes kc-open { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+.kc-orb[aria-expanded=true] { display: none; }
 
 .kc-panel {
-  position: fixed;
-  right: 20px;
-  bottom: calc(88px + var(--kc-raise, 0px));
-  z-index: 25;
-  width: min(460px, calc(min(100%, 100vw) - 32px));
-  max-height: min(760px, calc(100vh - 120px - var(--kc-raise, 0px)));
-  max-height: min(760px, calc(min(100%, 100dvh) - 120px - var(--kc-raise, 0px)));
+  grid-area: 1 / 3;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  height: 100dvh;
   overflow: auto;
   overscroll-behavior: contain;
   color: var(--ink-primary);
-  background: var(--z3-overlay-bg);
-  background: color-mix(in srgb, var(--z3-overlay-bg) 36%, var(--z0-dotgrid-bg));
-  backdrop-filter: blur(var(--z3-overlay-blur));
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-z3);
+  background: var(--z0-dotgrid-bg);
+  border-left: 1px solid var(--border-glass);
   font: 500 14px/1.55 var(--font-ui);
   overflow-wrap: anywhere;
   text-align: left;
-  transform-origin: bottom right;
-  animation: kc-open var(--dur-med) var(--ease-spatial);
+  container: agent / size;
 }
-[data-theme=light] .kc-panel { background: var(--z3-overlay-bg); }
+.kc-splitter {
+  grid-area: 1 / 3;
+  position: relative;
+  z-index: 2;
+  width: 12px;
+  margin-left: -6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.kc-splitter::after {
+  content: "";
+  position: absolute;
+  inset: 45% 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+.kc-splitter:is(:hover, :active, :focus-visible)::after { background: var(--ro-focus); }
+/* Keep the existing scrollport so opening the sheet preserves its offset. */
+body:has(.kc-panel[aria-modal]:not([hidden])),
+.app-shell:has(> .kc-panel[aria-modal]:not([hidden])) { overflow-y: hidden; }
+.kc-panel[aria-modal] {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  border: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
 .kc-panel[hidden] { display: none; }
 .kc-panel :is(p, h2) { margin: 0; }
 .kc-panel h2 { font: 700 17px/1.4 var(--font-ui); letter-spacing: -.02em; }
@@ -159,17 +156,43 @@
 .kc-panel button.kc-primary:disabled { background: var(--z0-inset); color: var(--ink-muted); }
 .kc-panel button.kc-primary:not(:disabled):hover { background: var(--ro-interactive-hover); color: var(--ro-on-interactive); }
 .kc-panel :focus-visible, .kc-orb:focus-visible { outline: 2px solid var(--ro-focus); outline-offset: 2px; }
-.kc-panel > header, .kc-context, .kc-controls, .kc-actions, .kc-byline {
+.kc-panel > header, .kc-controls, .kc-actions, .kc-byline {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.kc-panel > header { flex: none; padding: 16px 16px 12px; gap: 4px; border-bottom: 1px solid var(--border-glass); }
+.kc-panel > header { flex: none; padding: 12px; gap: 2px;
+  position: sticky; top: 0; z-index: 2; background: var(--z0-dotgrid-bg); }
 .kc-panel .oracle-brand { color: var(--ro-interactive); margin-right: 8px; padding: 0; }
 .kc-title { display: grid; gap: 4px; margin-right: auto; }
 .kc-title strong { font-size: 17px; line-height: 1.15; letter-spacing: -.02em; }
-.kc-mode { font: 500 12px/1.4 var(--font-mono); color: var(--ro-selection-text); }
-.kc-context { padding: 12px 16px; color: var(--ink-secondary); background: var(--z0-inset); font-size: 12px; }
+.kc-mode { font: 600 12px/1.4 var(--font-ui); color: var(--ro-selection-text); }
+.kc-panel .kc-status { flex: none; padding: 0 16px 8px; font: 500 12px/1.3 var(--font-mono); }
+.kc-panel[data-activity=idle] .kc-status { position: absolute; clip-path: inset(50%); }
+.kc-panel:not([data-activity=idle]) .kc-status { color: var(--ro-selection-text); }
+.kc-context {
+  flex: none;
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  background: var(--z0-inset);
+  border-block: 1px solid var(--border-glass);
+}
+.kc-context strong { color: var(--ink-primary); }
+.kc-context span { color: var(--ro-selection-text); padding-left: 6px; }
+.kc-context details[open] { max-height: 28dvh; overflow: auto; }
+.kc-context details summary { display: list-item; cursor: pointer; padding-block: 4px; }
+.kc-context pre { white-space: pre-wrap; font: 12px/1.45 var(--font-mono); }
+.kc-settings .kc-opt-in { display: flex; align-items: center; gap: 8px; }
+.kc-opt-in input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ro-interactive); }
+@container agent (max-width: 385px) {
+  .kc-panel > header .oracle-brand { display: none; }
+  .kc-panel > header { padding: 10px 6px 10px 12px; gap: 0; }
+  .kc-panel > header button { min-width: 34px; padding: 0; }
+  .kc-title strong { font-size: 15px; }
+  .kc-panel .kc-controls { flex-wrap: wrap; }
+  .kc-panel .kc-clock { flex-basis: 100%; order: -1; }
+}
 .kc-panel svg { flex-shrink: 0; }
 .kc-settings, .kc-stream { padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .kc-settings, .kc-settings label, .kc-starters { display: grid; gap: 12px; }
@@ -193,7 +216,7 @@
 }
 .kc-actions button { border-color: var(--border-strong); flex: auto; font-size: 13px; }
 .kc-compose .kc-actions button { flex: 1; min-height: var(--kr-control-height); font-weight: 600; line-height: 1.3; }
-.kc-stream { min-height: 90px; }
+.kc-stream { flex: 1; min-height: 104px; }
 .kc-starters h2 { margin-bottom: 4px; }
 .kc-starters button {
   display: grid;
@@ -224,7 +247,7 @@
 .kc-byline button { margin-left: auto; }
 .kc-turn details { margin-top: 12px; }
 .kc-turn summary { display: list-item; color: var(--ro-selection-text); }
-.kc-compose { flex: none; display: grid; gap: 16px; padding: 16px; border-top: 1px solid var(--border-glass); }
+.kc-compose { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; border-top: 1px solid var(--border-glass); }
 .kc-compose textarea { resize: none; }
 .kc-compose textarea::placeholder { max-width: 100%; }
 .kc-setup { display: grid; gap: 8px; color: var(--ro-selection-text); font-size: 13px; font-weight: 600; }
@@ -299,13 +322,21 @@
     bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
   }
   .kc-tip { right: 0; }
-  .kc-panel { --kc-raise: env(safe-area-inset-bottom, 0px); }
-  .main-shell:has(> .kc-orb) .kr-product-footer { padding-bottom: 0; }
+  .app-shell:has(> .kc-orb) .kr-product-footer { padding-bottom: 0; }
+}
+.kc-panel[aria-modal] :is(header, .kc-controls) button { min-height: 44px; min-width: 44px; }
+@container agent (max-height: 500px) {
+  .kc-panel > header { padding-block: 4px; }
+  .kc-panel .kc-context { padding-block: 4px; }
+  .kc-panel .kc-stream { min-height: 48px; padding-block: 6px; }
+  .kc-panel .kc-compose { gap: 4px; padding-block: 6px; }
+  .kc-compose textarea { height: 44px; }
 }
 @media (max-width: 600px) {
   .kc-orb { width: 48px; height: 48px; }
-  .kc-panel { right: 16px; bottom: calc(80px + var(--kc-raise, 0px)); max-height: min(760px, calc(min(100%, 100dvh) - 96px - var(--kc-raise, 0px))); }
-  .kc-panel > header, .kc-context, .kc-stream, .kc-settings, .kc-compose { padding: 16px; }
+  .kc-panel .kc-mode { font-size: 11px; }
+  .kc-panel .kc-title { gap: 2px; }
+  .kc-stream, .kc-settings { padding: 12px; }
   .kc-panel .oracle-brand { margin-right: 4px; }
   .kc-panel .brand-mark { width: 24px; }
   .kc-panel :is(select, input, textarea) { font-size: 16px; }
@@ -319,13 +350,13 @@
     transition: none;
     transform: none;
   }
-  .kc-orb[data-activity=listening]::after { opacity: 1; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .kc-panel { background: var(--z0-dotgrid-bg); backdrop-filter: none; }
+  .kc-panel > header { background: var(--z0-dotgrid-bg); }
 }
 @media (forced-colors: active) {
   .kc-orb, .kc-panel, .kc-panel button { border: 1px solid ButtonText; background: Canvas; color: CanvasText; }
+  .kc-splitter::after { background: ButtonText; }
   .kc-core { color: CanvasText; fill: currentColor; }
 }
 @media print { .kc-orb, .kc-panel { display: none; } }

@@ -33,7 +33,7 @@ export function CommandPalette({
   onOpenRoster,
   onOpenPeek,
   onToggleAgent,
-  onToggleTheme,
+  onToggleCopilot,
   onToggleDensity,
   onRefresh,
 }: {
@@ -51,7 +51,7 @@ export function CommandPalette({
   onOpenRoster: () => void;
   onOpenPeek: (tab: PeekTab) => void;
   onToggleAgent: () => void;
-  onToggleTheme: () => void;
+  onToggleCopilot?: () => void;
   onToggleDensity: () => void;
   onRefresh: () => void;
 }) {
@@ -185,7 +185,7 @@ export function CommandPalette({
       {
         id: "archive-timed-replay",
         group: "Archives",
-        label: "Timed replay",
+        label: "Timed Replay",
         keywords: "lab archive timed replay observer",
         hint: "Archive",
         icon: "replay-rofl",
@@ -251,19 +251,20 @@ export function CommandPalette({
       {
         id: "action-agent",
         group: "Quick Actions",
-        label: "Toggle Ask Kairon",
-        keywords: "strategic agent qa assistant",
+        label: "Evidence Inspector",
+        keywords: "strategic agent qa series evidence",
         icon: "structural-passport",
         disabled: !state || stale,
         run: onToggleAgent,
       },
       {
-        id: "action-theme",
+        id: "action-copilot",
         group: "Quick Actions",
-        label: "Switch Theme",
-        keywords: "dark light sapphire warm paper theme",
-        icon: "patch-regime",
-        run: onToggleTheme,
+        label: "Kairon Agent",
+        keywords: "voice workspace copilot",
+        icon: "coach-decision",
+        disabled: !onToggleCopilot,
+        run: () => onToggleCopilot?.(),
       },
       {
         id: "action-density",
@@ -283,10 +284,11 @@ export function CommandPalette({
         run: onRefresh,
       },
     ];
-    if (guest) return list.filter(item => item.group !== "Archives").map(item =>
+    const available = onToggleCopilot ? list : list.filter(item => item.id !== "action-copilot");
+    if (guest) return available.filter(item => item.group !== "Archives").map(item =>
       item.group === "Contours & Views" && !FREE_VIEWS.has(item.id.slice(5) as View)
         ? { ...item, hint: "Pro", disabled: false } : item);
-    return localArchives ? list : list.filter(item => !["archive-retrospective", "archive-delayed"].includes(item.id));
+    return localArchives ? available : available.filter(item => !["archive-retrospective", "archive-delayed"].includes(item.id));
   }, [
     localArchives,
     guest,
@@ -300,7 +302,7 @@ export function CommandPalette({
     onRefresh,
     onToggleAgent,
     onToggleDensity,
-    onToggleTheme,
+    onToggleCopilot,
     stale,
     state,
   ]);

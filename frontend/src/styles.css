@@ -66,7 +66,7 @@ button { scroll-margin-block: 84px; }
 }
 .sidebar > .sidebar-section-label { margin: 36px 12px 4px; }
 .sidebar nav { display: grid; gap: 4px; }
-.nav-item, .menu-toggle, .theme-toggle, .icon-button, .context-button, .button {
+.nav-item, .menu-toggle, .icon-button, .context-button, .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
   padding: 8px 12px; border: 1px solid var(--ro-control); border-radius: var(--ro-radius-control);
   background: var(--ro-surface); color: var(--ro-text); text-decoration: none; font-weight: 500;
@@ -94,9 +94,6 @@ button { scroll-margin-block: 84px; }
 .badge { display: inline-flex; padding: 4px 8px; font-weight: 500; border-radius: var(--ro-radius-badge); font-size: var(--ro-type-caption-size); color: var(--ro-text-secondary); background: var(--ro-background); }
 .badge-warning { color: var(--ro-color-warning); background: var(--ro-color-warning-bg); }
 /* Keep warning text readable over both the canvas grid and the glass toolbar. */
-[data-theme="light"] .badge-warning {
-  background: color-mix(in srgb, var(--semantic-amber) 10%, var(--z0-surface-opaque));
-}
 .badge-positive { color: var(--ro-color-success); background: var(--ro-color-success-bg); }
 .icon-button { width: 40px; }
 .button { min-height: var(--kr-control-height); padding-block: var(--ro-space-4); }
@@ -317,7 +314,7 @@ button { scroll-margin-block: 84px; }
   .menu-toggle { display: inline-flex; min-height: 44px; }
   .sidebar nav { display: none; width: 100%; }
   .sidebar nav.is-open { display: grid; }
-  .icon-button, .theme-toggle, .context-button { min-height: 44px; min-width: 44px; }
+  .icon-button, .context-button { min-height: 44px; min-width: 44px; }
 }
 @media (max-width: 768px) {
   .main-content { padding: 16px; gap: 12px; }
@@ -331,7 +328,6 @@ button { scroll-margin-block: 84px; }
   .sidebar, .topbar { padding: 4px 12px; }
   .main-content { padding: 12px; }
   .topbar-tools:has(.kr-density-toggle) { width: 100%; }
-  .theme-toggle { margin-left: auto; }
   .breadcrumb { display: none; }
   .page-heading h1 { font-size: 24px; }
   .series-strip, .panel { padding: 12px; }
@@ -504,5 +500,4 @@ button { scroll-margin-block: 84px; }
 }
 @media (max-width: 520px) {
   .export-trigger span { display: none; }
-  .theme-toggle { padding-inline: 8px; }
 }

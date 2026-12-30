@@ -253,7 +253,7 @@ function ReferenceStatus({ report, registry }: { report: Report; registry?: stri
       <h2>Data &amp; feeds</h2>
       <p>{!cohort ? kb.failed ? "Match data unavailable" : "Checking match data…"
         : !cohort.configured ? "No match data connected"
-        : `${cohort.total_matches.toLocaleString("en-US")} ${sample} ${matches} · ${coverage} · freshness unknown`}
+        : `${cohort.total_matches.toLocaleString("en-US")} ${sample} ${matches} · ${coverage} · freshness unknown. Check source details before relying on this edition.`}
         {stale && " · Stale feed"}
         {ops.failed && " · Feed health unavailable"}
         {" · "}No live scrim feed</p>
@@ -300,7 +300,7 @@ function ReferenceStatus({ report, registry }: { report: Report; registry?: stri
 }
 
 const tools = [
-  ["Timed replay", "timed-replay", "Inspect decisions at the replay cursor.", "replay-clip"],
+  ["Timed Replay", "timed-replay", "Open fictional playback and inspect decisions at the cursor.", "replay-clip"],
   ["Source-backed review", "retrospective", "Review a past map against its source.", "replay-rofl"],
   ["Delayed series", "delayed-analysis", "Check state age and perspective.", "as-known-then"],
 ] as const;
@@ -316,7 +316,7 @@ function Observers({ local }: { local: boolean }) {
           : <div key={route} className="kr-surface-z0">{content}</div>;
       })}
     </div>
-    {!local && <p className="research-note">Source-backed review and Delayed series · Local archives only · Try Timed replay.</p>}
+    {!local && <p className="research-note">Source-backed review and Delayed series · Local archives only · Try Timed Replay.</p>}
   </section>;
 }
 

@@ -1,5 +1,5 @@
 /** PR 4 E2E Suite: Draft Forge 3-Col 100dvh Workbench, Matchups 1v1/2v2 -> Forge Handoff, 3-Cohort Scouting + Early Game Tabs, BYOD CSV Quarantine & Responsive Contrast Audit. */
-import { setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -92,7 +92,7 @@ async function snap(page, filename) {
 
 async function auditViewportAndContrast(page, label, selector, { width, height = 900, theme, zoom = 100 }) {
   await page.setViewportSize({ width, height });
-  await setTheme(page, theme);
+  await checkStartup(page, theme);
   await page.evaluate((z) => {
     document.documentElement.style.zoom = z === 100 ? '' : `${z}%`;
     window.scrollTo(0, 0);
@@ -211,15 +211,15 @@ try {
   await expect(forge.locator('#forge-panel-playbooks')).toBeVisible();
   await expect(forge.getByRole('button', { name: 'Save comfort', exact: true })).toBeVisible();
 
-  await forge.getByRole('tab', { name: 'Ask Kairon', exact: true }).click();
+  await forge.getByRole('tab', { name: 'Evidence Inspector', exact: true }).click();
   await expect(forge.locator('#forge-panel-ask')).toBeVisible();
-  await expect(forge.locator('#forge-panel-ask')).toContainText('Ask Kairon');
+  await expect(forge.locator('#forge-panel-ask')).toContainText('Evidence Inspector');
 
   await forge.getByRole('tab', { name: 'Opponent & SoloQ', exact: true }).click();
-  await setTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   await snap(page, 'forge-3col-1440-dark.png');
-  await setTheme(page, 'light');
-  await snap(page, 'forge-3col-1440-light.png');
+  await checkStartup(page, 'stale');
+  await snap(page, 'forge-3col-1440-stale.png');
 
   // Switch contour and back: verify Keep-Alive preserved C01 in tree & C01 pin!
   await page.getByRole('button', { name: 'Intel', exact: true }).click();
@@ -276,7 +276,7 @@ try {
   await expect(matchups).toContainText('PRO_PLAYER_SOLOQ');
   await expect(matchups).toContainText('3078');
 
-  await setTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   await snap(page, 'matchups-1440-dark.png');
   async function checkMobileResults(width, count) {
     await page.setViewportSize({width, height:844});
@@ -355,8 +355,8 @@ try {
   await expect(signals).toContainText('Ahri');
   await expect(signals).toContainText('1 win / 1 game');
 
-  await setTheme(page, 'light');
-  await snap(page, 'byod-csv-1440-light.png');
+  await checkStartup(page, 'stale');
+  await snap(page, 'byod-csv-1440-stale.png');
   checks.push('Unified BYOD CSV import preview, bad-row quarantine, commit, draft_id=NULL badge & champion_summary update');
 
   // =========================================================================
@@ -397,7 +397,7 @@ try {
   await mirrorBtn.click();
   await expect(mirrorBtn).toHaveAttribute('aria-pressed', 'true');
 
-  await setTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   await snap(page, 'scouting-early-1440-dark.png');
 
   // Sub-tab: Early Game: Jungle Clear + slider movement (01:30 - 04:00).
@@ -429,7 +429,7 @@ try {
     await auditViewportAndContrast(page, `forge-${width}`, '.forge, .forge *', {
       width,
       height: width === 1280 ? 720 : 900,
-      theme: width % 80 === 0 ? 'dark' : 'light',
+      theme: width % 80 === 0 ? 'dark' : 'stale',
     });
   }
   await auditViewportAndContrast(page, 'forge-zoom200-dark', '.forge, .forge *', {
@@ -438,10 +438,10 @@ try {
     theme: 'dark',
     zoom: 200,
   });
-  await auditViewportAndContrast(page, 'forge-zoom200-light', '.forge, .forge *', {
+  await auditViewportAndContrast(page, 'forge-zoom200-stale', '.forge, .forge *', {
     width: 1440,
     height: 900,
-    theme: 'light',
+    theme: 'stale',
     zoom: 200,
   });
 
@@ -453,9 +453,9 @@ try {
     width: 1440,
     theme: 'dark',
   });
-  await auditViewportAndContrast(page, 'matchups-390-light', '.matchups-panel, .matchups-panel *', {
+  await auditViewportAndContrast(page, 'matchups-390-stale', '.matchups-panel, .matchups-panel *', {
     width: 390,
-    theme: 'light',
+    theme: 'stale',
   });
 
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -465,17 +465,17 @@ try {
     width: 1440,
     theme: 'dark',
   });
-  await auditViewportAndContrast(page, 'scouting-360-light', '.scouting-panel, .scouting-panel *', {
+  await auditViewportAndContrast(page, 'scouting-360-stale', '.scouting-panel, .scouting-panel *', {
     width: 360,
-    theme: 'light',
+    theme: 'stale',
   });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole('button', { name: 'Scrims', exact: true }).click();
   await page.getByRole('button', { name: 'Private Club Scrims', exact: true }).click();
-  await auditViewportAndContrast(page, 'byod-1440-light', '.signals, .signals *', {
+  await auditViewportAndContrast(page, 'byod-1440-stale', '.signals, .signals *', {
     width: 1440,
-    theme: 'light',
+    theme: 'stale',
   });
   await auditViewportAndContrast(page, 'byod-390-dark', '.signals, .signals *', {
     width: 390,

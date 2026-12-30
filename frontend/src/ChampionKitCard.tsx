@@ -77,7 +77,7 @@ function PatchChanges({ diff, changes, retryDiff }: Inspection) {
       Comparison unavailable
       {diff === null && <button type="button" className="button button-secondary" onClick={retryDiff}>Retry</button>}
     </> : <>
-      <strong>{changes.length ? "Patch changes" : "No tracked changes"}</strong> · {diff.from_version} → {diff.to_version}
+      <strong>{changes.length ? "Patch changes" : "No tracked changes"}</strong> · Kit build {diff.from_version} → {diff.to_version}
       {changes.map(c => <div key={c.field}>
         {fieldLabel(c.field)} · {c.before} → <strong>{c.after}{c.category === "SPELL_COOLDOWN" && " s"}</strong>
       </div>)}
@@ -134,7 +134,7 @@ function KitColumn({ inspection, champion, imagePath, current }: {
     {name && <div className="kit-heading">
       <ChampionPortrait compact fallbackLabel="No local portrait" name={name} imagePath={champion?.image_url ?? imagePath} />
       <div><strong>{name}</strong>
-        {kit && <div>{result?.version} · {result?.locale} · {result?.catalog_status}</div>}
+        {kit && <div>Kit build {result?.version} · {result?.locale} · {result?.catalog_status}</div>}
       </div>
     </div>}
     {result === undefined ? <div role="status" className="kit-skeleton">Loading abilities…</div>

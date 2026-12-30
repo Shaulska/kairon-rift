@@ -1,11 +1,10 @@
 /** Run against a fictional workspace. Capture before navigating to any source-backed view. */
-import { expectTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import { minimumTextContrast } from './browser_text_contrast.mjs';
 
 export async function checkVisualWorkspace({ page, expect, assert, snapshot, capture, checks, base, verifyCached }) {
   const grid = page.getByRole('group', { name: 'Draft champions', exact: true });
   const inspector = page.getByRole('region', { name: 'Candidate preview' });
-  const theme = page.getByRole('button', { name: 'Dark theme', exact: true });
   const available = page.getByRole('button', { name: 'Available', exact: true });
   const blocked = page.getByRole('button', { name: 'Unavailable', exact: true });
   const confirm = inspector.getByRole('button', { name: /^Confirm (ban|pick)$/ });
@@ -45,13 +44,11 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
   await client.detach();
   checks.push(`Chromium used local web fonts for visible glyphs: ${Object.values(renderedFonts).join(', ')}`);
 
-  const stoneInk = 'rgb(15, 31, 53)';
   const widths = [1440, 1280, 1024, 768, 390, 360];
   const minContrast = {};
-  for (const tone of ['dark', 'light']) {
-    if (tone === 'light') await theme.click();
-    await expectTheme(page, tone);
-    const ink = tone === 'dark' ? 'rgb(248, 250, 252)' : stoneInk;
+  for (const tone of ['dark', 'stale']) {
+    await checkStartup(page, tone);
+    const ink = 'rgb(248, 250, 252)';
     const search = page.getByRole('button', { name: 'Command palette', exact: true });
     await expect(search.locator('.kr-search-label')).toBeVisible();
     await search.click();
@@ -115,10 +112,10 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
     await expect(confirm).toBeEnabled();
   }
   const savedTheme = () => page.evaluate(() => localStorage.getItem('rift-oracle.theme.v1'));
-  assert.equal(await savedTheme(), 'light');
+  await page.evaluate(() => localStorage.setItem('rift-oracle.theme.v1', 'light'));
   await page.reload();
-  await expectTheme(page, 'light');
-  await expect(page.locator('.brand-name').first()).toHaveCSS('color', stoneInk);
+  await checkStartup(page, 'stale');
+  await expect(page.locator('.brand-name').first()).toHaveCSS('color', 'rgb(248, 250, 252)');
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce', contrast: 'more' });
   await page.getByRole('searchbox', { name: 'Search draft champions' }).focus();
   await page.keyboard.press('Tab');
@@ -131,12 +128,11 @@ export async function checkVisualWorkspace({ page, expect, assert, snapshot, cap
   assert.deepEqual(focus, { visible: true, forced: true, zeroMotion: true });
   await expect(page.locator('.brand-name').first()).toBeVisible();
   await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'no-preference', contrast: 'no-preference' });
-  await theme.click();
-  await expectTheme(page, 'dark');
-  assert.equal(await savedTheme(), 'dark');
+  await checkStartup(page, 'dark');
+  assert.equal(await savedTheme(), null);
   await page.reload();
-  await expectTheme(page, 'dark');
-  checks.push(`Six viewport widths in both themes (min contrast light=${minContrast.light}:1, dark=${minContrast.dark}:1), v1.1 Zero-Black Sapphire and Stone Paper, first-viewport turn/choice/reason, keyboard focus, forced colors, reduced motion and persisted theme`);
+  await checkStartup(page, 'dark');
+  checks.push(`Six viewport widths in both startup cases (min contrast stale=${minContrast.stale}:1, dark=${minContrast.dark}:1), v1.1 Zero-Black Sapphire, first-viewport turn/choice/reason, keyboard focus, forced colors, reduced motion and legacy preference cleanup`);
 
   if (verifyCached) {
     const unexpected = [];

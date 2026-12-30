@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import type { AuthStatusResponse, HostedSessionView } from "../../contracts/generated/http";
 import { ApiError, authApi } from "./api";
 import { Icon } from "./Icons";
-import { ThemeToggle } from "./Design";
 import { KaironIcon } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
 import { Badge } from "./WorkspaceUi";
@@ -207,7 +206,7 @@ export function WorkspaceTopbar({
           (state ? (
             isManual ? (
               <Badge tone="accent">
-                Manual BO{state.series.max_games ?? 3} · Patch {state.context.patch_id ?? "custom"}
+                Manual BO{state.series.max_games ?? 3} · Match {state.context.patch_id ?? "custom"}
               </Badge>
             ) : (
               <Badge tone="warning" dot>
@@ -260,7 +259,7 @@ export function WorkspaceTopbar({
                 onClick={onOpenAgent}
               >
                 <Icon name="plan" size={14} />
-                <span>Ask Kairon</span>
+                <span>Evidence Inspector</span>
               </button>
             )}
 
@@ -440,7 +439,6 @@ export function WorkspaceTopbar({
           </>
         )}
 
-        {!compact && <ThemeToggle />}
 
         {onTeamSignIn ? <button type="button" className="button button-primary kr-team-signin" onClick={onTeamSignIn}>
           Team sign-in

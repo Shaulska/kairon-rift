@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { normalizeLolTranscript as normalize } from "../../frontend/src/lolPhoneticNormalizer.ts";
+import { normalizeLolTranscript as normalize, safeVoiceNavigation as navigate } from "../../frontend/src/lolPhoneticNormalizer.ts";
 
 const spellings = [
   ["k sante", "K'Sante"], ["kai sa", "Kai'Sa"], ["kha zix", "Kha'Zix"], ["bel veth", "Bel'Veth"],
@@ -51,3 +51,15 @@ for (const sentence of ordinary) {
 }
 console.log(JSON.stringify({ spellings: spellings.length, anchored: anchored.length, draft: active.length,
   ordinary: ordinary.length, ordinaryContexts: 2, falsePositives: 0 }));
+
+const catalog = [{ id: "Vi", name: "Vi" }, { id: "Hwei", name: "Hwei" }];
+assert.deepEqual(navigate("Open Draft Forge.", catalog), { view: "forge" });
+assert.deepEqual(navigate("Show Jungle Meta", catalog), { view: "meta", role_filter: "JUNGLE" });
+assert.deepEqual(navigate("Go to Vi kit", catalog), { view: "forge", kit_champion_id: "Vi" });
+assert.deepEqual(navigate("Open kit for Hwei", catalog), { view: "forge", kit_champion_id: "Hwei" });
+assert.equal(navigate("Open Vi kit", [...catalog, { id: "Other", name: "VI" }]), undefined);
+for (const text of ["open why kit", "open way kit", "open Vi", "open V kit", "stage Vi",
+  "activate plan", "confirm ban", "undo", "show meta and lock Vi", "open constructor"]) {
+  assert.equal(navigate(text, catalog), undefined);
+}
+console.log("PASS exact voice navigation, filter, catalog match and ambiguous or unsafe commands");

@@ -30,7 +30,7 @@
 .research-registry details[open] { padding-bottom: 16px; }
 .research-filter { gap: 8px 12px; }
 @media (min-width: 768px) {
-  .main-shell:has(> .kc-orb) .research-filter { margin-inline-end: 64px; }
+  .app-shell:has(> .kc-orb) .research-filter { margin-inline-end: 64px; }
 }
 #offline-runs { border-top: 1px solid var(--ro-border); }
 #offline-runs > summary { font-weight: 650; }
@@ -85,9 +85,6 @@
 .research-lab :is([data-result="OPEN"], [data-result$="NOT_ADMITTED"]) {
   --result-ink: var(--semantic-amber);
   --result-fill: var(--semantic-amber-soft);
-}
-[data-theme="light"] .research-boundary .research-pill {
-  background: color-mix(in srgb, var(--semantic-amber) 10%, var(--z0-surface-opaque));
 }
 .research-facts {
   display: grid;

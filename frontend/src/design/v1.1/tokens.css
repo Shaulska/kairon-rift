@@ -1,6 +1,6 @@
 /* ==========================================================================
    KAIRON RIFT — VISUAL SYSTEM v1.1 TOKENS
-   Zero-Black Sapphire Spectrum · Dark & Stone Paper Light · Z0–Z3 Depth Model
+   Zero-Black Sapphire Spectrum · Dark · Z0–Z3 Depth Model
    ========================================================================== */
 
 :root {
@@ -10,8 +10,6 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Grid & Geometry */
-  --bg-grid-size: 28px;
-  --dotgrid-size: 20px;
   --bento-gap: 16px;
   --bento-gap-dense: 12px;
   --radius-card: 22px;
@@ -80,12 +78,10 @@
 
   --bg-canvas-center: #041b42;
   --bg-canvas-edge: #010a1d;
-  --bg-grid-line: rgba(112, 182, 255, 0.115);
 
-  /* Z0 · Data & Isolation (0% external grid bleed) */
+  /* Z0 · Data & Isolation */
   --z0-surface-opaque: rgba(8, 21, 43, 0.96);
   --z0-dotgrid-bg: #06142c;
-  --z0-dotgrid-color: rgba(127, 176, 238, 0.24);
   --z0-inset: rgba(4, 15, 36, 0.70);
 
   /* Z1 · Quiet Bento Glass */
@@ -211,124 +207,6 @@
   --ro-section-title-high-contrast: var(--ink-primary);
 }
 
-/* === LIGHT THEME: STONE PAPER & DAY PETROL === */
-[data-theme="light"] {
-  color-scheme: light;
-
-  --bg-canvas-center: #f4f3ee;
-  --bg-canvas-edge: #f0eee6;
-  --bg-grid-line: rgba(15, 31, 53, 0.045);
-
-  /* Z0 · Matte data surfaces and recessed controls */
-  --z0-surface-opaque: #fcfbf8;
-  --z0-dotgrid-bg: #f5f3ec;
-  --z0-dotgrid-color: rgba(15, 31, 53, 0.17);
-  --z0-inset: #f5f3ec;
-
-  /* Z1 · Translucent paper */
-  --z1-glass-bg: rgba(252, 251, 248, 0.82);
-  --z1-glass-blur: 2.5px;
-  --z1-glass-hover: rgba(239, 236, 227, 0.92);
-  --surface-elevated: #ffffff;
-
-  /* Z2 · Toolbar */
-  --z2-liquid-bg: linear-gradient(135deg, var(--surface-elevated) 0%, var(--z0-surface-opaque) 58%, #f3f1e9 100%);
-  --z2-liquid-blur: 11px;
-  --z2-liquid-rim: rgba(15, 31, 53, 0.16);
-
-  /* Z3 · Dialogs */
-  --z3-overlay-bg: var(--z0-surface-opaque);
-  --z3-overlay-blur: 14px;
-  --z3-backdrop: rgba(15, 31, 53, 0.36);
-
-  /* Scoreboard */
-  --scoreboard-bg: linear-gradient(90deg, rgba(12, 94, 120, 0.02) 0%, rgba(12, 94, 120, 0.10) 50%, rgba(12, 94, 120, 0.02) 100%);
-  --scoreboard-hairline: linear-gradient(90deg, transparent 0%, rgba(12, 94, 120, 0.30) 50%, transparent 100%);
-  --scoreboard-glow: radial-gradient(ellipse at center, rgba(12, 138, 166, 0.14), transparent 68%);
-
-  --border-subtle: rgba(15, 31, 53, 0.09);
-  --border-glass: rgba(15, 31, 53, 0.14);
-  --border-strong: rgba(15, 31, 53, 0.28);
-  --border-specular-top: rgba(255, 255, 255, 0.92);
-
-  --ink-primary: #0f1f35;
-  --ink-secondary: #465a73;
-  --ink-muted: #4f627a;
-
-  --accent-cyan: #0c5e78;
-  --accent-cyan-bright: #094a60;
-  --accent-cyan-soft: rgba(12, 94, 120, 0.10);
-
-  --semantic-emerald: #03694b;
-  --semantic-emerald-soft: rgba(5, 150, 105, 0.10);
-  --semantic-amber: #8a5205;
-  --semantic-amber-soft: rgba(180, 108, 10, 0.11);
-  --semantic-coral: #b01633;
-  --semantic-coral-soft: rgba(200, 30, 58, 0.08);
-  --semantic-neutral: var(--ink-secondary);
-  --semantic-neutral-soft: rgba(15, 31, 53, 0.06);
-
-  /* Data visualization */
-  --chart-grid: var(--border-subtle);
-  --chart-axis-text: var(--ink-muted);
-  --chart-comparison: #8c816c;
-  --edge-default: var(--border-strong);
-  --edge-dimmed: var(--border-subtle);
-
-  /* Empty slots and stone stopwatch */
-  --slot-bg: var(--z0-inset);
-  --slot-crosshair: var(--border-strong);
-  --dial-outer-bg: linear-gradient(145deg, var(--z0-surface-opaque), #dddad0);
-  --dial-outer-border: var(--border-glass);
-  --dial-outer-shadow: 10px 14px 28px rgba(15, 31, 53, 0.17), inset 0 1px 1px var(--border-specular-top);
-  --dial-groove-bg: #e4e1d8;
-  --dial-groove-shadow: inset 5px 7px 14px rgba(15, 31, 53, 0.19), inset -4px -4px 10px var(--z0-surface-opaque);
-  --dial-core-bg: linear-gradient(145deg, var(--z0-surface-opaque), #efece3);
-  --dial-core-shadow: 6px 8px 16px rgba(15, 31, 53, 0.14), -5px -5px 12px var(--z0-surface-opaque);
-  --dial-time-color: var(--accent-cyan);
-  --dial-arc-glow: none;
-
-  --shadow-z1: 0 1px 2px rgba(15, 31, 53, 0.05), 0 6px 18px -10px rgba(15, 31, 53, 0.10);
-  --shadow-z2: 0 10px 26px -8px rgba(15, 31, 53, 0.12), inset 0 1px 0 var(--border-specular-top);
-  --shadow-z3: 0 24px 56px -12px rgba(15, 31, 53, 0.22), inset 0 1px 0 var(--border-specular-top);
-  --shadow-inset: inset 0 2px 4px rgba(15, 31, 53, 0.08), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
-
-  /* Component roles */
-  --ro-background: var(--bg-canvas-edge);
-  --ro-surface: var(--z0-surface-opaque);
-  --ro-raised: var(--surface-elevated);
-  --ro-text: var(--ink-primary);
-  --ro-text-secondary: var(--ink-secondary);
-  --ro-text-muted: var(--ink-secondary);
-  --ro-border: var(--border-glass);
-  --ro-control: var(--ink-muted);
-  --ro-selected: var(--accent-cyan-soft);
-  --ro-color-sky: var(--accent-cyan);
-  --ro-color-ink: var(--ink-primary);
-  --ro-color-slate: var(--ink-secondary);
-  --ro-color-action: var(--accent-cyan);
-  --ro-color-neutral-bg: var(--semantic-neutral-soft);
-  --ro-color-success-bg: var(--semantic-emerald-soft);
-  --ro-color-warning-bg: var(--semantic-amber-soft);
-  --ro-color-danger-bg: var(--semantic-coral-soft);
-  --ro-color-success: var(--semantic-emerald);
-  --ro-color-warning: var(--semantic-amber);
-  --ro-color-danger: var(--semantic-coral);
-  --ro-color-team-blue: #1b4f91;
-  --ro-color-team-red: #a82438;
-  --ro-interactive: var(--accent-cyan);
-  --ro-interactive-hover: var(--accent-cyan-bright);
-  --ro-on-interactive: #f8fcfd;
-  --ro-focus: var(--ro-interactive);
-  --ro-selection-text: var(--accent-cyan-bright);
-  --ro-chart-primary: var(--accent-cyan);
-  --ro-chart-comparison: var(--chart-comparison);
-  --ro-brand-name: var(--ink-primary);
-  --functional-title: var(--ink-primary);
-  --ro-section-title: var(--ink-primary);
-  --ro-section-title-high-contrast: var(--ink-primary);
-}
-
 /* Performance / Low-Blur Mode */
 [data-perf="low-blur"] {
   --z1-glass-blur: 0px;
@@ -340,8 +218,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root,
-  [data-theme="dark"],
-  [data-theme="light"] {
+  [data-theme="dark"] {
     --dur-fast: 0ms;
     --dur-med: 0ms;
     --ro-motion-fast: 0ms;
@@ -352,8 +229,7 @@
 
 @media (prefers-reduced-transparency: reduce) {
   :root,
-  [data-theme="dark"],
-  [data-theme="light"] {
+  [data-theme="dark"] {
     --z1-glass-blur: 0px;
     --z2-liquid-blur: 0px;
     --z3-overlay-blur: 0px;
@@ -374,8 +250,7 @@
 
 @media (forced-colors: active) {
   :root,
-  [data-theme="dark"],
-  [data-theme="light"] {
+  [data-theme="dark"] {
     --functional-title: CanvasText;
     --ro-section-title: CanvasText;
     --ro-brand-name: CanvasText;

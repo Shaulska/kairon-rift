@@ -333,12 +333,12 @@ export default function StrategicAgentPanel({
     <section
       id="strategic-agent-panel"
       className="panel sa-panel"
-      aria-label="Ask Kairon grounded decision Q&A"
+      aria-label="Evidence Inspector grounded decision Q&A"
       data-testid="strategic-agent-panel"
     >
       <div className="sa-header">
         <div className="sa-header-title">
-          <h2>Ask Kairon</h2>
+          <h2>Evidence Inspector</h2>
         </div>
         <div className="sa-header-controls">
           <span className="sa-pill sa-pill-neutral">Read-only guidance</span>
@@ -384,7 +384,7 @@ export default function StrategicAgentPanel({
                 maxLength={500}
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
-                placeholder="Ask Kairon using the current verified state..."
+                placeholder="Ask about the current verified state…"
                 disabled={loading}
               />
               <button
@@ -393,7 +393,7 @@ export default function StrategicAgentPanel({
                 disabled={loading || !question.trim()}
                 data-testid="agent-submit"
               >
-                {loading ? "Verifying evidence…" : "Ask Kairon"}
+                {loading ? "Verifying evidence…" : "Evidence Inspector"}
               </button>
             </div>
             {activeView === "replay" && (

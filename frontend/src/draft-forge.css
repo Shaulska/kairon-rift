@@ -227,11 +227,11 @@
     grid-template-rows: repeat(2, minmax(0, 1fr));
   }
   .forge-inspector-toggle { position: sticky; top: 0; z-index: 1; }
-  .main-shell:has(> .kc-orb) .forge-inspector-toggle { margin-right: 32px; }
+  .app-shell:has(> .kc-orb) .forge-inspector-toggle { margin-right: 32px; }
 }
 
 @media (max-width: 768px) {
-  .main-shell:has(> .kc-orb) .forge-pool-section { padding-bottom: var(--kr-dock); }
+  .app-shell:has(> .kc-orb) .forge-pool-section { padding-bottom: var(--kr-dock); }
 }
 
 /* Column 1: Champion Rail (Z0/Z1 flat surface) */
@@ -708,8 +708,6 @@
   background: var(--ro-color-team-blue);
 }
 
-[data-theme="light"] .forge-split { background: var(--border-glass); }
-
 .forge-split > div {
   height: 100%;
   background: var(--ro-color-action);
@@ -792,6 +790,26 @@
   }
 }
 
+/* The evidence rail follows the tree when the Agent shares the frame. */
+@container board (max-width: 1060px) {
+  .app-shell .forge .forge-grid {
+    height: auto;
+    grid-template-columns: minmax(284px, 33%) minmax(0, 1fr);
+    align-items: start;
+  }
+  .app-shell .forge .forge-grid > .forge-right { grid-column: 1 / -1; }
+  .app-shell .forge .forge-grid > :is(.forge-rail, .forge-canvas, .forge-drawer) {
+    height: auto;
+    overflow: visible;
+  }
+  .app-shell .forge .forge-pool-section { max-height: 58dvh; overflow-y: auto; }
+  .app-shell .forge .forge-rail-head { position: relative; }
+}
+@container board (max-width: 674px) {
+  .app-shell .forge .forge-grid { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .forge .forge-pool-section { max-height: 36dvh; }
+}
+
 /* Container query safeguard for narrow embedded panels */
 @container (max-width: 600px) {
   .forge .forge-grid {
@@ -844,3 +862,9 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+
+.forge-strip { color: var(--ink-secondary); font-size: 12px; }
+.forge-strip strong, .forge-strip .forge-sample { font-size: 14px; font-weight: 700; }
+.forge-strip .forge-sample { color: var(--ink-primary); }
+.forge-tree-actions .button-secondary:enabled { border-color: var(--ro-interactive); color: var(--ro-selection-text); }
+.forge-slot-card.forge-target { border-color: var(--ro-interactive); }

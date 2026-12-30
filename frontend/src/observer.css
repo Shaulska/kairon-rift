@@ -48,7 +48,6 @@
   color: var(--ro-interactive);
   border-color: var(--ro-interactive);
 }
-.review-masthead .theme-toggle { width: var(--kr-control-height); min-height: var(--kr-control-height); padding: 0; }
 .review-content { width: 100%; flex: 1; display: flex; flex-direction: column; gap: 20px; padding-block: 24px; }
 
 .review-observer h1,
@@ -352,7 +351,7 @@
 }
 
 @media (pointer: coarse) {
-  .review-masthead a, .review-masthead .theme-toggle { min-height: 44px; min-width: 44px; }
+  .review-masthead a { min-height: 44px; min-width: 44px; }
 }
 @media (forced-colors: active) {
   .observer-progress { appearance: auto; }

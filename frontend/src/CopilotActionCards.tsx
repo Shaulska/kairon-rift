@@ -55,8 +55,7 @@ function BriefCard({ brief, ...props }: Props & { brief: TacticalBriefDraft }) {
         await navigator.clipboard.writeText(tacticalMarkdown(brief, answer.citations));
         setNotice("Markdown copied");
       } else {
-        const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
-        await exportCopilotTacticalBrief(brief, answer.citations, format, theme, host.catalog);
+        await exportCopilotTacticalBrief(brief, answer.citations, format, host.catalog);
       }
     } catch {
       setNotice(format === "md" ? "Clipboard blocked. Select the text to copy it." : "Export failed. Try another format.");
@@ -354,7 +353,8 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
   switch (action.kind) {
     case "navigate_ui": {
       const shown = done || (auto?.applied && auto.actualView === action.view);
-      const title = action.kit_champion_id ? "Kit Inspector" : viewTitle(action.view, state);
+      const title = action.observer_target === "timed-replay" ? "Timed Replay" :
+        action.kit_champion_id ? "Kit Inspector" : viewTitle(action.view, state);
       const lane = action.matchup_lane === "BOT_2V2" ? "Bot 2v2" :
         action.matchup_lane === "MID_JGL_2V2" ? "Mid + Jungle 2v2" : action.matchup_lane ?? action.role_filter;
       const filters = [lane, action.sort_by, action.league_filter === "ALL_TIER1" ? "All Tier-1" : action.league_filter]
@@ -365,7 +365,7 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
       label = shown ? "Show again" : "Open " + title;
       preview = <>
         <div className="kc-inline"><KaironIcon name={CONTOUR_META[contourForView(action.view)].icon} size={18} />
-          <strong>{[title, ...filters, matchup, action.kit_champion_id, action.patch_filter, action.opponent_filter].filter(Boolean).join(" · ")}</strong>
+          <strong>{[title, ...filters, matchup, action.kit_champion_id, action.patch_filter, !enemy && action.opponent_filter].filter(Boolean).join(" · ")}</strong>
         </div>
         {shown ? <small role="status"><Icon name="check" size={14} /> Shown in workspace</small> : <small>{auto?.reason ?? action.label}</small>}
       </>;
@@ -437,7 +437,8 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
   return (
     <section className="kc-proposal-card" data-kind={action.kind}>
       {preview}
-      <small>{action.rationale}</small>
+      <small>{action.kind === "navigate_ui" ? action.rationale.replaceAll("BOT_2V2", "Bot 2v2")
+        .replaceAll("MID_JGL_2V2", "Mid + Jungle 2v2").replaceAll("ALL_TIER1", "All Tier-1") : action.rationale}</small>
       <button className="kc-primary" type="button" disabled={pending || !!reason || (!!done && action.kind !== "navigate_ui")} onClick={() => void apply()}>
         {pending ? "Applying…" : (action.kind === "navigate_ui" ? label : done ? <><Icon name="check" size={14} /> {done}</> : label)}
       </button>

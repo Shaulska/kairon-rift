@@ -1,5 +1,5 @@
 /** Stage 4 shared browser workspace E2E check across 3 isolated BrowserContexts (PA36 / Visual QA). */
-import { setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -51,8 +51,8 @@ async function waitReady(baseUrl, timeoutMs = 25000) {
 
 async function checkOverflowAndThemes(page, label, screenshotPrefix) {
   const results = {};
-  for (const theme of ['light', 'dark']) {
-    await setTheme(page, theme);
+  for (const theme of ['stale', 'dark']) {
+    await checkStartup(page, theme);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(120);
     if (screenshotPrefix) {
@@ -75,7 +75,7 @@ async function checkOverflowAndThemes(page, label, screenshotPrefix) {
       results[`${theme}_${width}`] = metrics;
     }
   }
-  await setTheme(page, 'light');
+  await checkStartup(page, 'stale');
   await page.setViewportSize({ width: 1440, height: 900 });
   return results;
 }
@@ -190,7 +190,7 @@ try {
     await pageCoachA.evaluate(() => document.fonts.ready);
     const bar = await pageCoachA.locator('header.kr-global-bar').evaluate(el => ({
       height:el.getBoundingClientRect().height, overflow:el.scrollWidth - el.clientWidth,
-      labels:[...el.querySelectorAll('.kr-density-toggle button, .theme-toggle')].map(b => b.getBoundingClientRect().height)
+      labels:[...el.querySelectorAll('.kr-density-toggle button')].map(b => b.getBoundingClientRect().height)
     }));
     assert.ok(bar.height <= 52 && bar.overflow <= 1 && bar.labels.every(height => height <= 34), JSON.stringify({width,bar}));
   }
@@ -202,9 +202,9 @@ try {
   await pageCoachA.locator('.copy-feedback').waitFor();
   checks.push({ name: 'url_sync_and_copy_link', status: 'PASS', workspace_id: workspaceId });
 
-  // Visual QA overflow + light/dark screenshots for Coach view.
+  // Visual QA overflow + stale/dark screenshots for Coach view.
   const coachLayout = await checkOverflowAndThemes(pageCoachA, 'coach_draft', 'stage04-coach');
-  checks.push({ name: 'coach_visual_qa_light_dark_overflow', status: 'PASS', viewports: coachLayout });
+  checks.push({ name: 'coach_visual_qa_startup_overflow', status: 'PASS', viewports: coachLayout });
 
   // Coach commits first ban action via UI.
   const coachPoolButtons = pageCoachA
@@ -408,9 +408,9 @@ try {
     },
     page_errors: pageErrors.length,
     screenshots: [
-      '.test-artifacts/stage04-coach-light.png',
+      '.test-artifacts/stage04-coach-stale.png',
       '.test-artifacts/stage04-coach-dark.png',
-      '.test-artifacts/stage04-analyst-light.png',
+      '.test-artifacts/stage04-analyst-stale.png',
       '.test-artifacts/stage04-analyst-dark.png',
       '.test-artifacts/stage04-team-b-denied.png',
     ],

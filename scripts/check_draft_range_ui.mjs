@@ -1,5 +1,5 @@
 /** Playwright and Visual QA checks for the Stage 3 Shadow Draft-Range (M02_L2_cond) & 5! Flex panel. */
-import { expectTheme, setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -86,24 +86,24 @@ export async function checkDraftRangeUi({ browser, base, expect, artifacts, chec
 
     await expect(candidatesList.locator(`button[data-champion-id="${firstChampId}"]`)).toHaveCount(0);
 
-    await expectTheme(page, 'dark');
-    await setTheme(page, 'light');
-    // Capture Visual QA screenshots at desktop light (1440px), desktop dark (1440px), 200% zoom (720px), mobile (360px).
+    await checkStartup(page, 'dark');
+    await checkStartup(page, 'stale');
+    // Capture Visual QA screenshots at desktop stale (1440px), desktop dark (1440px), 200% zoom (720px), mobile (360px).
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       window.scrollTo(0, 0);
     });
-    await page.screenshot({ path: path.join(artifacts, 'draft-range-desktop-light.png'), fullPage: true });
+    await page.screenshot({ path: path.join(artifacts, 'draft-range-desktop-stale.png'), fullPage: true });
     let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 1440px light, got ${overflow}px`);
+    assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 1440px stale, got ${overflow}px`);
 
-    await setTheme(page, 'dark');
+    await checkStartup(page, 'dark');
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       window.scrollTo(0, 0);
     });
     await page.screenshot({ path: path.join(artifacts, 'draft-range-desktop-dark.png'), fullPage: true });
-    await setTheme(page, 'light');
+    await checkStartup(page, 'stale');
 
     await page.setViewportSize({ width: 720, height: 500 });
     await page.evaluate(() => {
@@ -121,7 +121,7 @@ export async function checkDraftRangeUi({ browser, base, expect, artifacts, chec
     });
     overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 360px mobile, got ${overflow}px`);
-    await page.screenshot({ path: path.join(artifacts, 'draft-range-mobile-light.png'), fullPage: true });
+    await page.screenshot({ path: path.join(artifacts, 'draft-range-mobile-stale.png'), fullPage: true });
 
     // Restore desktop viewport, complete Map 1 -> advance to Map 2, verify Fearless depletion updates |C_i| and candidates!
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -177,7 +177,7 @@ export async function checkDraftRangeUi({ browser, base, expect, artifacts, chec
     await expect(candidatesList.locator('button.dr-candidate')).toHaveCount(5);
 
     assert.deepEqual(scriptErrors, []);
-    checks.push('Stage 3 Shadow Draft Range & 5! Flex UI: click-to-preview only, Fearless Map 2 depletion, M01 abstention, F7 stale-turn guard, F11 plain headers, dark/light/mobile/zoom Visual QA');
+    checks.push('Stage 3 Shadow Draft Range & 5! Flex UI: click-to-preview only, Fearless Map 2 depletion, M01 abstention, F7 stale-turn guard, F11 plain headers, dark/stale/mobile/zoom Visual QA');
   } finally {
     await context.close();
   }

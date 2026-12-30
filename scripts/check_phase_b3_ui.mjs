@@ -1,5 +1,5 @@
 /** PA40 / PA44. Synthetic local store and PostgreSQL. No external browser requests. */
-import { setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { randomBytes } from 'node:crypto';
@@ -120,7 +120,13 @@ try {
   await expect(forge).toContainText('Sole anchor');
   await expect(forge.locator('.forge-evidence .matchups-rate')).toHaveCount(0);
   await button('Branch B').press('Enter');
+  // A new branch copies the slots, while the undo stack stays branch-local.
+  await expect(button('Undo last pick')).toBeDisabled();
+  await button('Remove C05').click();
+  await expect(forge).toContainText('4 / 4 profiles');
   await button('Undo last pick').click();
+  await expect(forge).toContainText('5 / 5 profiles');
+  await button('Remove C05').click();
   // The second lineup must survive switching away before its evidence arrives.
   await expect(forge).toContainText('4 / 4 profiles');
   let release;
@@ -177,8 +183,8 @@ try {
   async function screens(state) {
     for (const width of [1440, 1024, 720, 360]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const theme of ['light','dark']) {
-        await setTheme(page, theme);
+      for (const theme of ['stale','dark']) {
+        await checkStartup(page, theme);
         await capture(state, width, theme);
       }
     }
@@ -230,6 +236,7 @@ try {
   await expect(forge).toContainText('CROSSES_REGIME_RESET_BOUNDARY');
   await expect(forge).toContainText('1 win / 1 game');
   await expect(forge).toContainText('Smoothed win rate 54.5%');
+  await forge.locator(".forge-candidate-card").filter({ has: button("Add to Top · C01") }).locator(".forge-card-details summary").press("Enter");
   await expect(forge).toContainText('95% range · 20.7%–100.0%');
   await expect(forge).toContainText('Low sample');
   await expect(forge.locator('.forge-evidence .matchups-rate').first()).toHaveAttribute('data-band', 'above');
@@ -240,10 +247,10 @@ try {
   await expect(forge.locator('.forge-column').first()).toContainText('Smoothed win rate 54.5%');
   await screens('sparse');
   await page.evaluate(() => { document.documentElement.style.zoom = '200%'; });
-  await setTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   await capture('zoom200', 1440, 'dark', true);
-  await setTheme(page, 'light');
-  await capture('zoom200', 1440, 'light', true);
+  await checkStartup(page, 'stale');
+  await capture('zoom200', 1440, 'stale', true);
   await page.evaluate(() => { document.documentElement.style.zoom = ''; });
   await label('Title').fill('Prepare river control');
   await label('Win condition').fill('Secure vision before the objective.');

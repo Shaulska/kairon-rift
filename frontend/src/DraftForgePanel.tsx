@@ -1083,6 +1083,9 @@ export function DraftForgePanel(props: Props) {
   };
   useDisplayedSubject({ view: "forge", filter: railRole, sort, search,
     evaluation: JSON.stringify([result?.horizon, mode, bans]),
+    exclusions: [...bans, ...fearless.map(c => c.champion_id)],
+    sample: result && { from: result.horizon.effective_from_patch, to: result.horizon.to_patch,
+      synthetic: result.synthetic, matches: result.total_matches },
     subject: inspect ? { kit_context: { champion_id: inspect, from_version: compareFrom,
       to_version: edition?.build, locale: "en_US" } }
       : { forge_context: subject } });
@@ -1158,7 +1161,7 @@ export function DraftForgePanel(props: Props) {
 
   const range = result?.workspace_range;
   const isDay1 = Boolean(result && result.total_matches === 0);
-  const startPatch = patch.from || result?.horizon.effective_from_patch || regimes?.active_regime?.reset_patch || (result ? "All" : "Default");
+  const startPatch = patch.from || result?.horizon.effective_from_patch || regimes?.active_regime?.reset_patch || (result ? "Earliest" : "Default");
 
   function togglePool(button: HTMLButtonElement) {
     const rail = button.closest<HTMLElement>(".forge-rail")!;
@@ -1272,7 +1275,7 @@ export function DraftForgePanel(props: Props) {
         <strong>
           Preparation · Branch {branch} · {slots.length} / 5
         </strong>
-        {state && <span>G{state.series.game_no} · {state.series.teams.map(t => t.name).join(" vs ")}{state.context.patch_id && " · " + state.context.patch_id} ·
+        {state && <span>G{state.series.game_no} · {state.series.teams.map(t => t.name).join(" vs ")}{state.context.patch_id && " · Match " + state.context.patch_id} ·
           {" "}{!state.draft.selection?.blue_team_id ? "Side pending" : state.draft.selection.blue_team_id === state.context.perspective.team_id ? "Blue" : "Red"} · Fearless · {fearless.length} spent</span>}
         <span>{mode === "NONE" ? "General meta · No opponent" : mode === "MANUAL_DRAFT" ? "Manual enemy picks" :
           "Opponent · " + (scoutingTeams.find(t => t.team_id === effectiveScoutingTeamId)?.name ??
@@ -1280,12 +1283,12 @@ export function DraftForgePanel(props: Props) {
         {mode === "WORKSPACE_SCOUTING" && state && !state.synthetic && <span>
           {!effectiveScoutingTeamId ? "Series draft only" : effectiveScoutingTeamId === opponent?.team_id ?
             "Series opponent history" : "Comparison team history"}</span>}
-        <span>{next ? <>Next <RoleMark lane={next} /></> : "Composition complete"}</span>
-        <span>
+        <strong>{next ? <>Next pick · {lanes[next].name} <RoleMark lane={next} /></> : "Composition complete"}</strong>
+        <span className="forge-sample">
           {writing
             ? "Saving…"
             : result
-              ? words(result.pool_basis) + " · " + stageCount(result.total_matches)
+              ? stageCount(result.total_matches) + " · Stage sample " + startPatch + "–" + (result.horizon.to_patch ?? "latest") + (result.synthetic ? " · Fictional" : " · Historical")
               : error
                 ? "Evaluation unavailable"
                 : "Checking evidence…"}
@@ -1544,10 +1547,11 @@ export function DraftForgePanel(props: Props) {
               </Button>
             </div>
 
-            {props.onAsk && !guest && <Button variant="secondary"
+            {props.onAsk && !guest && <button type="button" className="button button-secondary"
               disabled={!slots.length && !simulatedEnemy.length || !result ||
                 [...slots, ...simulatedEnemy].some(slot => !championMeta(slot.champion_id).art)}
-              onClick={() => props.onAsk?.(subject)}>Ask Kairon: synergies &amp; cooldowns</Button>}
+              onClick={event => { event.currentTarget.focus({ preventScroll: true }); props.onAsk?.(subject); }}>Analyze Branch {branch} · {slots.length
+                ? slots.length + "/5 picks" : "synergies & cooldowns"}</button>}
             <ol className="forge-slot-tree">
               {roles.map((role, slotIdx) => {
                 const index = slots.findIndex((s) => s.role === role);
@@ -1593,11 +1597,12 @@ export function DraftForgePanel(props: Props) {
                           {pairs.length > 0 && (
                             <details>
                               <summary>
-                                Synergies ·{" "}
+                                Synergies · wins / games together ·{" "}
                                 {pairs
                                   .map((p) => (p.ally_id === id ? p.champion_id : p.ally_id) + " " + p.wins + "/" + p.games)
                                   .join(" · ")}
                               </summary>
+                              <p>{result?.synthetic ? "Synthetic" : "Historical"} stage sample · {startPatch}–{result?.horizon.to_patch ?? "latest"} · {words(league)}</p>
                               <PairList rows={pairs} />
                             </details>
                           )}
@@ -1726,7 +1731,7 @@ export function DraftForgePanel(props: Props) {
                 ["patch", "Patch Delta"],
                 ["opponent", guest ? "Opponent" : "Opponent & SoloQ"],
                 ["playbooks", "Playbooks"],
-                ["ask", "Ask Kairon"],
+                ["ask", "Evidence Inspector"],
               ] as const
             ).filter(([id]) => !guest || id === "patch" || id === "opponent").map(([tabId, labelText]) => (
               <button
@@ -1958,7 +1963,7 @@ export function DraftForgePanel(props: Props) {
               <Suspense
                 fallback={
                   <div className="operation-status" role="status">
-                    Loading Ask Kairon…
+                    Loading Evidence Inspector…
                   </div>
                 }
               >
@@ -1972,7 +1977,7 @@ export function DraftForgePanel(props: Props) {
               </Suspense>
             ) : (
               <section className="panel">
-                <h3>Ask Kairon</h3>
+                <h3>Evidence Inspector</h3>
                 <p>Open a Series workspace to run context-bound Q&amp;A.</p>
                 <p className="forge-muted">
                   Strategic Agent queries bind to a versioned workspace context hash so cited evidence stays verified

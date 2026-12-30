@@ -38,7 +38,7 @@ function Archive({route}: {route: string}) {
   if (route !== "timed-replay" && !local) return <main className="archive-required">
     <h1>Local archive required</h1>
     <p>Historical and delayed analysis use a configured local source. Try the offline fictional example here.</p>
-    <a className="button button-primary" href="?workspace=timed-replay">Timed replay</a>
+    <a className="button button-primary" href="?workspace=timed-replay">Timed Replay</a>
     <a className="button button-secondary" href="./">Series</a>
     <LegalNotice />
   </main>;

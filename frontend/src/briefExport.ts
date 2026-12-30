@@ -154,9 +154,10 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>, compact: boolean)
   const ctx = canvas.getContext("2d")!;
   const styles = getComputedStyle(document.documentElement);
   const token = (name: string) => styles.getPropertyValue("--" + name).trim();
-  const ink = token("ink-primary"), muted = token("ink-secondary"), accent = token("ro-interactive");
-  const tint = brief.audience.startsWith("PLAYER") ? token("semantic-emerald") : accent;
-  const bg = token("bg-canvas-edge"), paper = token("z0-surface-opaque");
+  // Fix the v1.1 raster palette independently of display and print preferences.
+  const ink = "#f8fafc", muted = "#b9d0ea", accent = "#38cfff";
+  const tint = brief.audience.startsWith("PLAYER") ? "#34d399" : accent;
+  const bg = "#010a1d", paper = "#08152b";
   const ui = token("font-ui").replace("sans-serif", "system-ui, sans-serif");
   const mono = token("font-mono");
   const inner = 1104;
@@ -360,10 +361,10 @@ export function tacticalMarkdown(brief: TacticalBriefDraft, citations: string[])
 }
 
 export async function exportCopilotTacticalBrief(brief: TacticalBriefDraft, citations: string[],
-  format: DownloadFormat, theme: "dark" | "light", catalog: CatalogView | null) {
+  format: DownloadFormat, catalog: CatalogView | null) {
   const blob = await renderFile(staffDraft(brief, citations), format, catalog, new AbortController().signal);
   const link = document.createElement("a");
-  link.download = `kairon-staff-draft-${theme}.${format.toLowerCase()}`;
+  link.download = `kairon-staff-draft.${format === "JPEG" ? "jpg" : format.toLowerCase()}`;
   link.href = URL.createObjectURL(blob);
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);

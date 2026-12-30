@@ -12,8 +12,7 @@
 }
 .kr-public #identity { text-decoration: none; color: var(--ro-text); margin-inline-end: auto; }
 .kr-public .oracle-brand { display: inline-flex; align-items: center; gap: 12px; }
-.kr-public .theme-toggle, .kr-public header .button { min-height: 44px; font-size: 14px; }
-.kr-public .theme-toggle { width: 44px; }
+.kr-public header .button { min-height: 44px; font-size: 14px; }
 .kr-public main { padding-block: var(--ro-space-32); }
 .kr-public main p { color: var(--ro-text-secondary); }
 .kr-public main a { color: var(--ro-text); text-underline-offset: 3px; }

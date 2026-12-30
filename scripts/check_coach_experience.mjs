@@ -1,5 +1,5 @@
 // Local visual and behavioral checks. Requires an isolated development database.
-import { expectTheme, setTheme } from "./browser_theme.mjs";
+import { checkStartup } from "./browser_theme.mjs";
 import {createRequire} from "node:module";
 import {mkdir} from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -115,12 +115,12 @@ try {
   const namesVisible = () => roleMarks.evaluateAll(nodes => nodes.every(n =>
     getComputedStyle(n.querySelector(".kr-role-name")).clipPath === "none"));
   assert.equal(await namesVisible(), false);
-  await expectTheme(coach, "dark");
-  await setTheme(coach, "light");
+  await checkStartup(coach, "dark");
+  await checkStartup(coach, "stale");
   await capture("coach-compare");
-  await setTheme(coach, "dark");
+  await checkStartup(coach, "dark");
   await capture("coach-compare-dark");
-  await setTheme(coach, "light");
+  await checkStartup(coach, "stale");
   await roleLabels.press("Space");
   assert.ok(await namesVisible());
   await capture("coach-compare-names");
@@ -165,7 +165,7 @@ try {
   await pools.getByText(/153 open/).waitFor();
   await pools.getByText(/Bram · Jayce locked/).waitFor();
   await capture("coach-locked");
-  const askEntry = coach.locator("header").getByRole("button",{name:"Ask Kairon",exact:true});
+  const askEntry = coach.locator("header").getByRole("button",{name:"Evidence Inspector",exact:true});
   await askEntry.click();
   await coach.locator("#strategic-agent-question:focus").waitFor();
   // Repeating the header action while part of the panel is visible must keep it open.
@@ -213,6 +213,14 @@ try {
   await coach.close();
   const page = await browser.newPage({viewport: {width: 1366, height: 768}});
   page.setDefaultTimeout(6000);
+  // Use a local recognition double so this check never opens a microphone.
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() { window.dictation = this; }
+      stop() {}
+      abort() { this.aborted = true; }
+    };
+  });
   page.on("pageerror", e => errors.push(e.message));
   const button = name => page.getByRole("button", {name, exact: true});
   const snap = async name => {
@@ -283,10 +291,10 @@ try {
   assert.equal(await page.getByRole("searchbox", {name: "Search draft champions"}).isVisible(), false, "hidden draft leaked into review");
   await button("1. Draft").click();
   await button("Assess a series plan").waitFor();
-  // Regression WF-123: clicking Ask Kairon in topbar when below the fold scrolls to the panel instead of collapsing it off-screen.
-  await page.locator("header").getByRole("button", {name: "Ask Kairon", exact: true}).click();
+  // Regression WF-123: clicking Evidence Inspector in topbar when below the fold scrolls to the panel instead of collapsing it off-screen.
+  await page.locator("header").getByRole("button", {name: "Evidence Inspector", exact: true}).click();
   await page.waitForTimeout(350);
-  assert.ok(await page.locator("#strategic-agent-panel").evaluate(el => el.getBoundingClientRect().top < innerHeight), "Ask Kairon did not scroll into view");
+  assert.ok(await page.locator("#strategic-agent-panel").evaluate(el => el.getBoundingClientRect().top < innerHeight), "Evidence Inspector did not scroll into view");
   await page.evaluate(() => { const m = document.querySelector(".main-content"); if (m) m.scrollTop = 0; });
   const search = page.getByRole("searchbox", {name: "Search draft champions"});
   await page.getByTestId("carried-notes-banner").getByText(/Bot could not move/).waitFor();
@@ -341,26 +349,39 @@ try {
   page.once("dialog", dialog => dialog.accept());
   await button("Undo last turn").click();
   await button("Assess a series plan").waitFor();
-  const theme = button("Dark theme");
-  const verifyTheme = async (value) => {
-    assert.equal(await theme.innerText(), "");
-    assert.equal(await theme.locator("svg").count(), 1);
-    assert.equal(await theme.getAttribute("aria-pressed"), String(value === "dark"));
-    assert.equal(await page.locator("html").getAttribute("data-theme"), value);
-  };
-  await verifyTheme("dark");
-  await theme.click();
-  await verifyTheme("light");
-  await theme.click();
-  await verifyTheme("dark");
-  await theme.press("Space");
-  await verifyTheme("light");
-  await theme.click();
-  await verifyTheme("dark");
+  await checkStartup(page, "stale");
+  await checkStartup(page);
+  await page.locator(".kc-orb").press("Space");
+  const agent = page.getByRole("complementary", {name: "Kairon Agent"});
+  const editor = agent.locator("textarea");
+  await editor.waitFor();
+  const split = page.getByRole("separator", {name: "Resize Kairon Agent"});
+  assert.equal(await split.getAttribute("aria-valuenow"), "360");
+  await split.press("ArrowLeft");
+  assert.equal(await split.getAttribute("aria-valuenow"), "376");
+  assert.ok(await agent.evaluate(el => document.querySelector(".main-shell").getBoundingClientRect().right
+    <= el.getBoundingClientRect().left));
+  await editor.fill("Unsent");
+  await button("Record voice instruction").click();
+  await button("Discard").press("Enter");
+  await page.evaluate(() => {
+    if (!window.dictation.aborted) throw Error("Browser capture still active");
+    window.dictation.onresult({results: [Object.assign([{transcript: "Open Meta", confidence: 1}], {isFinal: true})]});
+  });
+  assert.equal(await editor.inputValue(), "Unsent");
+  assert.equal(await agent.locator(".kc-status").textContent(), "Interrupted");
+  await page.keyboard.press("Escape");
   await snap("dark");
   await page.setViewportSize({width: 390, height: 844});
-  const themeSize = await theme.boundingBox();
-  assert.ok(themeSize.width >= 44 && themeSize.height >= 44);
+  const launcherSize = await page.locator(".kc-orb").boundingBox();
+  assert.ok(launcherSize.width >= 44 && launcherSize.height >= 44);
+  await page.locator(".kc-orb").press("Enter");
+  const sheet = page.getByRole("dialog", {name: "Kairon Agent"});
+  assert.equal(await sheet.locator("textarea").inputValue(), "Unsent");
+  assert.ok(await page.locator(".main-shell").evaluate(el => el.inert));
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({state: "hidden"});
+  assert.ok(await page.locator(".kc-orb").evaluate(el => document.activeElement === el));
   await snap("phone");
   await page.locator(".kr-secondary-tools summary").click();
   assert.ok(await button("Export brief").isVisible());
@@ -503,8 +524,8 @@ try {
     await login.goto(origin + "/?workspace=" + route);
     await login.getByRole("heading",{name:"Local archive required"}).waitFor();
   }
-  await login.getByRole("link",{name:"Timed replay"}).click();
-  await login.getByRole("heading",{name:"Timed replay"}).waitFor();
+  await login.getByRole("link",{name:"Timed Replay"}).click();
+  await login.getByRole("heading",{name:"Timed Replay"}).waitFor();
   assert.equal(await login.locator('option[value="HISTORICAL"]').count(),0);
   assert.equal(await login.locator('a[href="?workspace=delayed-analysis"]').count(),0);
   await login.close();
@@ -596,7 +617,7 @@ try {
     console.log("PASS · role reserves, sample, reveal, Q&A and shortlist handoff");
   }
   assert.deepEqual(errors, []);
-  console.log("PASS · coach practice, preview, discard, undo, themes, viewport and assessment");
+  console.log("PASS · coach practice, preview, discard, undo, startup profiles, viewport and assessment");
 } finally {
   await browser.close();
 }

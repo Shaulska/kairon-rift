@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { DelayedSeriesView } from "../../contracts/generated/http";
-import { Brand, LegalNotice, ThemeToggle } from "./Design";
+import { Brand, LegalNotice } from "./Design";
 import "./observer.css";
 
 const sourceStatus: Record<DelayedSeriesView["status"], string> = {
@@ -76,7 +76,6 @@ export default function DelayedSeries() {
         <a href="?view=research">Lab</a>
         <a href="?workspace=retrospective">Local historical review</a>
         <a href="?workspace=timed-replay">Try fictional timed replay</a>
-        <ThemeToggle />
       </nav>
     </div></header>
     <main id="series-main" className="review-content">

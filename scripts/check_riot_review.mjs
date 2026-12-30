@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Anonymous public routes only. No live credentials, player data or changes.
-import { expectTheme, setTheme } from "./browser_theme.mjs";
+import { checkStartup } from "./browser_theme.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -33,7 +33,7 @@ try {
   const pages = { overview: "Product tour", privacy: "Privacy Policy", terms: "Terms of Service" };
   async function checkLayout(name, size, theme) {
     await page.setViewportSize({ width: size, height: 900 });
-    await setTheme(page, theme);
+    await checkStartup(page, theme);
     await page.evaluate(() => document.fonts.ready);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, [name, size, theme, overflow].join(" "));
@@ -42,7 +42,7 @@ try {
     }
   }
   await page.goto(base + "/");
-  await expectTheme(page, "dark");
+  await checkStartup(page, "dark");
   await expect(page.getByRole("heading", { name: "Clash", exact: true })).toBeVisible();
   await expect(page.locator(".clash-risk")).toHaveText(Array(5).fill("Not started"));
   await expect(button("Team sign-in")).toBeVisible();
@@ -56,7 +56,7 @@ try {
   await expect(button("Sign in")).toBeEnabled();
   for (const [slug, title] of Object.entries(pages)) await expect(link(title)).toHaveAttribute("href", "/" + slug + "/");
   for (const width of [1440, 360, 320]) {
-    for (const theme of ["light", "dark"]) await checkLayout("login", width, theme);
+    for (const theme of ["stale", "dark"]) await checkLayout("login", width, theme);
   }
   for (const name of ["Accept invite", "Recover & Reset", "Sign in"]) {
     await page.getByRole("tab", { name, exact: true }).click();
@@ -78,7 +78,7 @@ try {
     await expect(page.locator("main a[href^='mailto:']")).toHaveAttribute("href", "mailto:support@kairon-rift.com");
     await expect(page.locator(".legal-notice")).toHaveText(notice);
     for (const width of [1440, 820, 390, 360, 320]) {
-      for (const theme of ["light", "dark"]) await checkLayout(slug, width, theme);
+      for (const theme of ["stale", "dark"]) await checkLayout(slug, width, theme);
     }
     await page.setViewportSize({ width: 1280, height: 850 });
     await page.evaluate(() => { document.documentElement.style.zoom = "200%"; });
@@ -97,7 +97,7 @@ try {
       await button("Orianna").click();
       await expect(page.locator(".kr-week strong")).toHaveText("6");
     }
-    console.log("PASS", slug, "direct load, keyboard navigation, both themes and reflow");
+    console.log("PASS", slug, "direct load, keyboard navigation, both startup cases and reflow");
   }
   await access.getByRole("link", { name: "Team sign-in", exact: true }).click();
   await expect(page).toHaveURL(base + "/?signin=1");

@@ -1,5 +1,5 @@
 /** PR 3 E2E Suite: Manual BO3 2-1, Roster/Sub, Dual Brief Canary, Two-Tab Revocation, 100dvh AppShell, Contrast & Viewports. */
-import { setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -190,13 +190,13 @@ try {
   assert.ok(bo3WorkspaceId);
 
   // Truthful Manual BO3 badge — zero "Synthetic fixture" anywhere on screen.
-  await expect(page.locator('.topbar')).toContainText('Manual BO3 · Patch 27.01');
+  await expect(page.locator('.topbar')).toContainText('Manual BO3 · Match 27.01');
   await expect(page.locator('body')).not.toContainText('Synthetic fixture');
   checks.push('Manual BO3 created with 6-player roster preset and truthful Manual BO3 badge (no Synthetic fixture text)');
 
   // Capture desktop 1440 & 1280 and mobile 360 comparison screenshots + contrast + 100dvh outer scroll checks.
-  for (const theme of ['dark', 'light']) {
-    await setTheme(page, theme);
+  for (const theme of ['dark', 'stale']) {
+    await checkStartup(page, theme);
     for (const [w, h] of [
       [1440, 900],
       [1280, 720],
@@ -261,9 +261,9 @@ try {
       document.documentElement.style.zoom = '';
     });
   }
-  await setTheme(page, 'light');
+  await checkStartup(page, 'stale');
   await page.setViewportSize({ width: 1440, height: 900 });
-  checks.push('Dark & Light contrast >= 4.5:1, desktop 100dvh outer scroll locked at 1440x900 & 1280x720, 0px overflow across 7 viewports + 200% zoom');
+  checks.push('Clean and stale startup contrast >= 4.5:1, desktop 100dvh outer scroll locked at 1440x900 & 1280x720, 0px overflow across 7 viewports + 200% zoom');
 
   // Map 1: complete draft -> Lock draft -> Z3 modal -> Confirm & Activate Plan -> Step 3 Quick Map Log
   await playManualDraft(page);
@@ -296,7 +296,7 @@ try {
   const dualModal = page.getByTestId('dual-brief-modal');
   await expect(dualModal).toBeVisible();
   await expect(dualModal.getByTestId('dual-brief-markdown')).toContainText('STAFF_CANARY_PR3');
-  await snap(page, 'dual-brief-modal-light.png');
+  await snap(page, 'dual-brief-modal-stale.png');
   await checkBriefDownloads(page, true);
 
   // Switch to Players tab and verify STAFF_CANARY_PR3 is ABSENT across md, html srcDoc, and chat!
@@ -499,12 +499,12 @@ try {
   await expect(page.getByTestId('dual-brief-modal')).toContainText('(v2)');
   // Capture dark theme Dual Brief modal screenshot too
   await page.getByTestId('dual-brief-modal').getByRole('button', { name: 'Close', exact: true }).click();
-  await setTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   await page.getByRole('button', { name: 'Open Brief Export', exact: true }).click();
   await expect(page.getByTestId('dual-brief-markdown')).toContainText('Hold flash for river skirmish');
   await snap(page, 'dual-brief-modal-dark.png');
   await page.getByTestId('dual-brief-modal').getByRole('button', { name: 'Close', exact: true }).click();
-  await setTheme(page, 'light');
+  await checkStartup(page, 'stale');
 
   await tabB.getByTestId('dual-brief-modal').getByRole('button', { name: 'Close', exact: true }).click();
   // Opening an older version during refresh must not race the version check in the modal.
@@ -584,10 +584,10 @@ try {
   const drawer = page.getByRole('complementary', { name: 'Contextual peek drawer' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByTestId('evidence-context-hash')).toBeVisible();
-  await snap(page, 'peek-drawer-light.png');
+  await snap(page, 'peek-drawer-stale.png');
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
-  await setTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   await page.getByRole('button', { name: 'Evidence', exact: true }).click();
   await expect(drawer).toBeVisible();
   await snap(page, 'peek-drawer-dark.png');

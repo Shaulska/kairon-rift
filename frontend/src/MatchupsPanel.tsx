@@ -218,7 +218,10 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
     return () => window.removeEventListener("popstate", restore);
   }, []);
 
-  useDisplayedSubject({ view: "matchups", subject: { matchup_context: {
+  useDisplayedSubject({ view: "matchups",
+    sample: data && { from: data.horizon.effective_from_patch, to: data.horizon.to_patch,
+      synthetic: data.synthetic, matches: data.total_matches },
+    subject: { matchup_context: {
     mode, lane, league, from_patch: fromPatch || null, to_patch: toPatch || null,
     champion_id: applied.champion || null, opponent_id: applied.opponent || null,
     ally_partner_id: applied.allyPartner || null, opponent_partner_id: applied.opponentPartner || null,
@@ -443,7 +446,7 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
           <div className="matchups-provenance" role="status">
             <div className="matchups-badge-row">
               <strong>Tier 1 · {stageCount(data.total_matches)}</strong>
-              <span>Patch {data.horizon.effective_from_patch ?? "All"} – {data.horizon.to_patch ?? "latest"}</span>
+              <span>Stage sample {data.horizon.effective_from_patch ?? "All"} – {data.horizon.to_patch ?? "latest"}</span>
               {data.synthetic && <span className="matchups-badge matchups-badge-warn">Synthetic fixture</span>}
               {!data.configured && <span className="matchups-badge matchups-badge-warn">KB not configured</span>}
               {data.horizon.warnings.map(w => <span key={w}>{words(w)}</span>)}

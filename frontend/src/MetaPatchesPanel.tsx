@@ -44,11 +44,11 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
       <div className="kb-context">
         {state && <strong>
           {state.series.origin === "MANUAL" ? "Manual series" : "Current rehearsal"} · Map {state.series.game_no} ·{" "}
-          {state.context.patch_id ? `Patch ${state.context.patch_id}` : "Workspace patch unknown"}{" "}
+          {state.context.patch_id ? `Match ${state.context.patch_id}` : "Workspace patch unknown"}{" "}
           <span className="kb-tag">{state.ruleset.label}</span>
         </strong>}
         <h2>{active
-          ? `Active era ${active.era_id} · From patch ${active.reset_patch} · Latest ${latestPatch?.reset_patch ?? "unknown"}`
+          ? `Active era ${active.era_id} · From patch ${active.reset_patch} · Latest registered ${latestPatch?.reset_patch ?? "unknown"}`
           : "Patch regimes"}</h2>
         {failed ? <div role="alert">
           Patch history unavailable. Check the scouting horizon before using earlier maps.{" "}
@@ -94,7 +94,7 @@ export function MetaPatchesPanel({ state, nameFor, championFor, onAuthError }: {
       <h2>Check a second-cast timing</h2>
       <p>Compare the reviewed cooldown change with the setup window before relying on another cast.</p>
       <PatchReference />
-      <p className="body-muted">Season launches such as 27.01 open a new era when registered, unless an operator overrides the classification.</p>
+      <p className="body-muted">27.01 is a future-regime example only. A registered season launch opens a new era unless an operator overrides it.</p>
     </section>
   </>;
 }
@@ -133,7 +133,7 @@ function CachedBuildChanges({ onAuthError, catalog }: EvidenceProps) {
     <h2 id="kb-build-title">Cached Data Dragon build changes</h2>
     {!data ? pending : data.status === "ready" ?
       <details>
-        <summary>{data.from_version} → {data.to_version} · {data.champions.length} {data.champions.length === 1 ? "champion" : "champions"} changed</summary>
+        <summary>Kit build {data.from_version} → {data.to_version} · {data.champions.length} {data.champions.length === 1 ? "champion" : "champions"} changed</summary>
         <p className="body-muted">Data Dragon static build diff · {data.locale} · Verify tournament realm applicability separately.</p>
         {data.champions.map(champion => (
           <div className="kb-line" key={champion.champion_id}>
@@ -164,7 +164,11 @@ function KnowledgeBase({ onAuthError, catalog }: EvidenceProps) {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(25);
   const filtersRef = useRef<HTMLDivElement>(null);
-  useDisplayedSubject({ view: "meta", filter: role, search, sort: byRate ? "WIN_RATE" : "PRESENCE",
+  const [sample, setSample] = useState<KbChampionsResponse>();
+  useDisplayedSubject({ sample: sample && {
+    from: sample.horizon.effective_from_patch, to: sample.horizon.to_patch,
+    matches: sample.total_matches, synthetic: sample.synthetic,
+  }, view: "meta", filter: role, search, sort: byRate ? "WIN_RATE" : "PRESENCE",
     subject: { meta_context: {
       role: role as CopilotMetaContext["role"],
       league: league as LeagueCohort, search,
@@ -234,7 +238,7 @@ function KnowledgeBase({ onAuthError, catalog }: EvidenceProps) {
         </label>
       </div>
       {invalid ? <p role="alert">Choose an end patch on or after the start patch.</p> :
-        <KbResults generation={data.sqlite_sha256} reset={data.active_reset_patch} catalog={catalog}
+        <KbResults onSample={setSample} generation={data.sqlite_sha256} reset={data.active_reset_patch} catalog={catalog}
           key={filters.toString()} filters={filters.toString()} onAuthError={onAuthError}
           page={page} setPage={setPage} size={size} setSize={setSize}
           byRate={byRate} search={search} expanded={expanded} setExpanded={setExpanded} />}
@@ -319,15 +323,21 @@ function Pairings({ id, filters, onAuthError, source, art }: ResultsProps & {
 
 const resultLimit = 250;
 
-function KbResults({ page, setPage, size, setSize, filters, onAuthError, generation, reset, catalog, search, byRate, expanded, setExpanded }: ResultsProps & {
+function KbResults({ onSample, page, setPage, size, setSize, filters, onAuthError, generation, reset, catalog, search, byRate, expanded, setExpanded }: ResultsProps & {
   page: number; setPage: (page: number) => void;
   size: number; setSize: (size: number) => void;
   byRate: boolean;
+  onSample: (result?: KbChampionsResponse) => void;
   generation: string | null; reset: string | null; catalog?: CatalogChampion[];
   search: string; expanded: string; setExpanded: (id: string) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { data, pending } = useKb(kbApi.champions, onAuthError, filters + "&limit=" + resultLimit);
+  useEffect(() => {
+    if (!data || data.sqlite_sha256 !== generation || data.horizon.active_reset_patch !== reset) return;
+    onSample(data);
+    return () => onSample();
+  }, [data, generation, reset, onSample]);
   if (!data) return pending;
   const h = data.horizon;
   if (data.sqlite_sha256 !== generation || h.active_reset_patch !== reset)
@@ -353,7 +363,7 @@ function KbResults({ page, setPage, size, setSize, filters, onAuthError, generat
   }
 
   return <>
-    <p role="status"><strong>Stage data · {stageCount(data.total_matches)}</strong>
+    <p role="status"><strong>Stage sample · {stageCount(data.total_matches)}</strong>
       <span> · {h.effective_from_patch ?? "Earliest"} – {h.to_patch ?? "Latest"}</span>
       {Object.entries(data.league_counts).map(([league, n]) => <span key={league}> · {league} {n}</span>)}
       {h.pre_reset_excluded_matches > 0 && <> · {h.pre_reset_excluded_matches} archival excluded</>}

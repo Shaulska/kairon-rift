@@ -1,5 +1,5 @@
 /** PA43. Synthetic local store and PostgreSQL. No external browser requests. */
-import { setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { randomBytes } from 'node:crypto';
@@ -106,8 +106,8 @@ try {
     for (const [width, zoom] of [[1440,100],[720,100],[360,100],[1440,200]]) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate(z => { document.documentElement.style.zoom = z + '%'; }, zoom);
-      for (const theme of ['light','dark']) {
-        await setTheme(page, theme);
+      for (const theme of ['stale','dark']) {
+        await checkStartup(page, theme);
         await page.evaluate(() => document.fonts.ready);
         await page.evaluate(() => window.scrollTo(0, 0));
         const { overflow, measured } = await root.evaluate(el => {
@@ -130,7 +130,7 @@ try {
       }
     }
     await page.evaluate(() => { document.documentElement.style.zoom = ''; });
-    await setTheme(page, 'light');
+    await checkStartup(page, 'stale');
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(base);

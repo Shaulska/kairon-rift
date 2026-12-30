@@ -34,6 +34,10 @@ The production assets are written to `dist/` for the backend to serve. Dependenc
 6. Confirm the disclosed map result and inspect the review.
 7. Prepare the next map with its updated Fearless pool, complete the draft, and explicitly activate the proposed next plan.
 
-Local storage keeps the synthetic workspace ID and theme preference. The observer keeps its opaque session ID in tab session storage. Reloading uses the saved ID to read the confirmed server state. When storage is denied, draft confirmation, refresh and observer controls use the current page’s in-memory state. A reload then requires opening a workspace or session again. A connection failure labels the saved view and pauses coaching actions until refresh succeeds. Conflicts require a refresh and review; the client does not silently overwrite a newer state.
+Visual System v1.1 uses Zero-Black Sapphire Dark only. The canvas uses a smooth gradient and Forge uses a solid surface. Startup clears the retired theme key even under a light OS preference. A4 print and DOC keep white paper.
+
+Evidence Inspector answers deterministic series questions. Staff can open Kairon Agent with the orb or the command palette. Press Ctrl+K or Command+K outside a text field, or use Search in the pane. At 1024 px and above, drag the separator or use its arrow keys. Narrower screens use a modal sheet. Escape closes the top dialog first. Inspect attached context before sending. Voice defaults to review. Only an explicit opt-in permits confident local read-only browser commands.
+
+Local storage keeps the synthetic workspace ID. The observer keeps its opaque session ID in tab session storage. Reloading uses the saved ID to read the confirmed server state. When storage is denied, draft confirmation, refresh and observer controls use the current page’s in-memory state. A reload then requires opening a workspace or session again. A connection failure labels the saved view and pauses coaching actions until refresh succeeds. Conflicts require a refresh and review; the client does not silently overwrite a newer state.
 
 The preparation catalog serves locally cached Data Dragon portraits. The read-only observer resolves historical evidence only at its admitted cutoff. See [visual implementation and catalog operation](../docs/VISUAL_FIRST_CANDIDATE.md).

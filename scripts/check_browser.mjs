@@ -1,5 +1,5 @@
 /** Exercise the connected coaching workflow against a real local API and database. */
-import { expectTheme, setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { runDraftChecks } from './check_draft_ui.mjs';
 import { checkVisualWorkspace } from './check_visual_workspace.mjs';
@@ -174,7 +174,7 @@ try {
   page.on('pageerror', error => scriptErrors.push(error.message));
   await page.goto(base, { waitUntil: 'networkidle' });
   await expect(page.getByRole('button', { name: 'Create synthetic series', exact: true })).toBeVisible();
-  await expectTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   await capture('welcome-desktop.png');
   await page.getByRole('button', { name: 'Create synthetic series', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Fill legal fixture draft', exact: true })).toBeVisible();
@@ -194,7 +194,7 @@ try {
     });
     const tab = await denied.newPage();
     await tab.goto(base);
-    await expectTheme(tab, 'dark');
+    await checkStartup(tab, 'dark');
     await tab.getByRole('button', { name: 'Create synthetic series' }).click();
     await tab.getByRole('group', { name: 'Draft champions' }).getByRole('button').first().click();
     await tab.getByRole('button', { name: 'Confirm ban', exact: true }).click();
@@ -348,7 +348,7 @@ try {
     replay.on('pageerror', err => scriptErrors.push(err.message));
     await replay.goto(base);
     await replay.getByRole('button', { name: 'Lab', exact: true }).click();
-    await replay.getByRole('link', { name: 'Timed replay', exact: true }).click();
+    await replay.getByRole('link', { name: 'Timed Replay', exact: true }).click();
     const open = replay.getByRole('button', { name: 'Open replay', exact: true });
     const source = replay.getByLabel('Replay source', { exact: true });
     if (!sourceCoaching && !stage01) {
@@ -375,15 +375,15 @@ try {
     await speed.focus();
     await speed.selectOption('2');
     await expect(speed).toHaveValue('2');
-    await expectTheme(replay, 'dark');
-    await setTheme(replay, 'light');
-    await replay.screenshot({ path: path.join(artifacts, 'timed-replay-light.png'), fullPage: true });
+    await checkStartup(replay, 'dark');
+    await checkStartup(replay, 'stale');
+    await replay.screenshot({ path: path.join(artifacts, 'timed-replay-stale.png'), fullPage: true });
     await replay.setViewportSize({ width: 720, height: 900 });
     await replay.evaluate(() => { document.body.style.zoom = '200%'; });
     assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await replay.evaluate(() => { document.body.style.zoom = ''; });
     await replay.setViewportSize({ width: 360, height: 800 });
-    await setTheme(replay, 'dark');
+    await checkStartup(replay, 'dark');
     await expect(cursor).toHaveText('File cursor 2');
     assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await replay.screenshot({ path: path.join(artifacts, 'timed-replay-dark-mobile.png'), fullPage: true });
@@ -420,10 +420,10 @@ try {
       await replay.evaluate(() => { document.body.style.zoom = '200%'; });
       assert.ok(await replay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await replay.evaluate(() => { document.body.style.zoom = ''; });
-      await setTheme(replay, 'light');
+      await checkStartup(replay, 'stale');
       await later.press('Enter');
       await expect(after).toBeVisible();
-      checks.push('Registered GRID objective review preserves earlier evidence and uses keyboard cutoffs across supported sizes and themes');
+      checks.push('Registered GRID objective review preserves earlier evidence and uses keyboard cutoffs across supported sizes and OS preferences');
     } else if (sourceCoaching) {
       await source.selectOption('HISTORICAL');
       await replay.getByRole('button', { name: 'New replay' }).click();
@@ -434,7 +434,7 @@ try {
     }
     assert.equal(attemptedExternal.length, 0);
     assert.deepEqual(scriptErrors, []);
-    checks.push('Timed replay uses only loopback, holds a whole draft prefix while paused, changes speed, reaches EOF and resets with keyboard controls');
+    checks.push('Timed Replay uses only loopback, holds a whole draft prefix while paused, changes speed, reaches EOF and resets with keyboard controls');
   } finally {
     await playback.close();
   }
@@ -608,10 +608,10 @@ try {
   await expect(page.getByText('GRID series ID', { exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByText('GRID series ID', { exact: true })).not.toBeVisible();
-  await expectTheme(page, 'dark');
-  await setTheme(page, 'light');
+  await checkStartup(page, 'dark');
+  await checkStartup(page, 'stale');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-  await setTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   await capture('fictional-delayed-series-360.png', false);
   nextDelayed = { ...delayed, status: 'stale', failure: 'TRANSPORT_UNAVAILABLE', last_successful_fetch_age_seconds: 15 };
   await expect(page.getByRole('status')).toContainText('Showing the last confirmed snapshot', { timeout: 10000 });
@@ -621,7 +621,7 @@ try {
   await expect(page.getByRole('heading', { name: 'Complete', exact: true })).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole('status')).toContainText('Receiving confirmed snapshots');
   assert.deepEqual(scriptErrors, []);
-  checks.push('Delayed observer separates provider delay and fetch age, keeps stale values and recovers at 360px with both themes and keyboard evidence');
+  checks.push('Delayed observer separates provider delay and fetch age, keeps stale values and recovers at 360px with both startup cases and keyboard evidence');
   if (!serverIsRunning()) throw new Error('The owned API server stopped during the browser workflow.');
   report = { status: 'PASS', browser: browser.version(), checks, workspace_id: workspaceId };
 } catch (error) {

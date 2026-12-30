@@ -1,5 +1,5 @@
 /** PA42. Synthetic local store and PostgreSQL. No external browser requests. */
-import { setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { randomBytes } from 'node:crypto';
@@ -197,8 +197,8 @@ try {
   }
   for (const width of [1440, 1280, 1024, 768, 720, 360]) {
     await page.setViewportSize({ width, height: width === 360 ? 844 : 900 });
-    for (const theme of ['light', 'dark']) {
-      await setTheme(page, theme);
+    for (const theme of ['stale', 'dark']) {
+      await checkStartup(page, theme);
       await from.selectOption('');
       await expect(kb).toContainText('No stage games match these filters since the reset.');
       await expect(kb).toContainText('Data Dragon 27.1.1');
@@ -244,7 +244,7 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => { document.documentElement.style.zoom = '200%'; });
-  await setTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   await capture('zoom200', 1440, 'dark');
   await page.evaluate(() => { document.documentElement.style.zoom = ''; });
   await page.route(results, async route => {

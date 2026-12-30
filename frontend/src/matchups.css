@@ -274,7 +274,6 @@
 
 .matchups-stat { font-variant-numeric: tabular-nums; }
 .matchups-fraction { font-weight: 600; }
-[data-theme="light"] .matchups-fraction { color: var(--ro-text-secondary); font-weight: 500; }
 .matchups-stat .matchups-rate { font-size: var(--ro-type-body-size); }
 .matchups-sub { display: block; margin-top: var(--ro-space-4); }
 .matchups-stat > .matchups-badge { margin-top: var(--ro-space-4); }
@@ -332,12 +331,6 @@
 
 .matchups-table tr.is-expanded > td {
   background: var(--ro-selected);
-}
-
-@media (hover: hover) {
-  [data-theme="light"] .matchups-table tbody tr:not(.matchups-detail-row, .is-expanded):hover > td {
-    background: #efece3;
-  }
 }
 
 .matchups-table th:first-child { text-align: center; }

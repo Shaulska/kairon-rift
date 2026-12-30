@@ -9,7 +9,9 @@ import { Icon } from "./Icons";
 import { KaironIcon } from "./components/icons";
 import type { CopilotProps } from "./KaironCopilotOrb";
 import { readStorage, writeStorage } from "./storage";
-import { normalizeLolTranscript } from "./lolPhoneticNormalizer";
+import { format, Speech, useVoice } from "./useVoice";
+import { normalizeLolTranscript, safeVoiceNavigation } from "./lolPhoneticNormalizer";
+import { AgentContext, subjectIds } from "./AgentContext";
 import { viewTitle, useWorkspaceShell, type Receipt, type Subject } from "./WorkspaceShellContext";
 
 type Provider = CopilotProvider["provider"];
@@ -21,8 +23,16 @@ type Settings = {
   custom: boolean;
   key: string;
 };
+const phases = {
+  idle: "Idle", listening: "Listening", transcribing: "Transcribing", needs_review: "Needs review",
+  thinking: "Thinking", acting: "Acting", applied: "Applied", interrupted: "Interrupted", failed: "Failed",
+};
+type Phase = keyof typeof phases;
+
 type Props = CopilotProps & {
   open: boolean;
+  sheet: boolean;
+  scale: number;
   close: () => void;
   status: CopilotStatusResponse | null;
   setStatus: (status: CopilotStatusResponse) => void;
@@ -36,7 +46,7 @@ const workflows = [
 ] as const;
 type Turn = {
   id: number; question: string; answer: CopilotChatResponse; subject: string; scope: string;
-  generation: number; receipt?: Receipt; shown?: { scope: string; generation: number };
+  generation: number; receipt?: Receipt;
 };
 const labels: Record<Provider, string> = {
   gemini: "Google Gemini", anthropic: "Anthropic (Claude)", openai: "OpenAI (GPT)",
@@ -47,7 +57,6 @@ const consoleLinks: Record<Provider, string> = {
   openai: "https://platform.openai.com/api-keys",
 };
 const demoNotice = "Server Demo AI is for public or fictional examples. Keep private rosters and scrims out of chat and voice.";
-const noSpeech = "No speech detected. Try speaking closer to the microphone.";
 
 function loadSettings(owner: string): Settings {
   const defaults: Settings = { owner, mode: "auto", provider: "gemini", model: "", custom: false, key: "" };
@@ -66,198 +75,6 @@ function loadSettings(owner: string): Settings {
   return defaults;
 }
 
-type Recognition = {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  start(): void;
-  stop(): void;
-  abort(): void;
-  onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-  onerror: (event: { error: string }) => void;
-  onend: () => void;
-};
-const speech = window as Window & {
-  SpeechRecognition?: new () => Recognition;
-  webkitSpeechRecognition?: new () => Recognition;
-};
-const Speech = speech.SpeechRecognition ?? speech.webkitSpeechRecognition;
-const formats = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"];
-const format = typeof MediaRecorder !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function"
-  ? formats.find(mime => MediaRecorder.isTypeSupported(mime)) : undefined;
-// Keep the encoded recording plus JSON under the existing 2 MiB edge limit.
-const recordingLimit = 1536 * 1024 - 3072;
-const noAudio = "No audio captured. Check browser microphone permission and try again.";
-
-function audioData(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1]);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
-
-// Use the loudest sampled frame so that a pause does not erase a short instruction.
-function monitorSilence(stream: MediaStream) {
-  let context: AudioContext | undefined;
-  let timer: number | undefined;
-  let sampled = false;
-  let audible = false;
-  function close() {
-    window.clearInterval(timer);
-    void context?.close().catch(() => {});
-    context = undefined;
-  }
-  try {
-    context = new AudioContext();
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 2048;
-    context.createMediaStreamSource(stream).connect(analyser);
-    const frame = new Float32Array(analyser.fftSize);
-    timer = window.setInterval(() => {
-      if (context?.state !== "running") return;
-      try { analyser.getFloatTimeDomainData(frame); }
-      catch { sampled = false; close(); return; }
-      sampled = true;
-      const power = frame.reduce((sum, sample) => sum + sample * sample, 0) / frame.length;
-      if (Math.sqrt(power) >= 0.003) {
-        audible = true;
-        close();
-      }
-    }, 40);
-  } catch { close(); } // Duration still applies without Web Audio.
-  return { close, silent: () => sampled && !audible };
-}
-
-function useVoice(open: boolean, accept: (text: string) => void, fail: (error: string) => void,
-                  upload?: (data: string, mime: MimeType) => Promise<string>) {
-  const [elapsed, setElapsed] = useState<number | null>(null);
-  const [pending, setPending] = useState(false);
-  const capture = useRef<{ stop(): void; cancel(): void } | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    return () => {
-      capture.current?.cancel();
-      capture.current = null;
-      setElapsed(null);
-      setPending(false);
-    };
-  }, [open]);
-
-  async function toggle() {
-    if (capture.current) return capture.current.stop();
-    let stream: MediaStream | undefined;
-    let meter: ReturnType<typeof monitorSilence> | undefined;
-    let timer: number;
-    let timeout: number;
-    let cancelled = false;
-    let stop = () => {};
-    let abort = () => {};
-    function release() {
-      meter?.close();
-      window.clearInterval(timer);
-      window.clearTimeout(timeout);
-      stream?.getTracks().forEach(track => track.stop());
-    }
-    function finish(error?: string) {
-      release();
-      if (cancelled) return;
-      cancelled = true;
-      capture.current = null;
-      setElapsed(null);
-      setPending(false);
-      if (error) fail(error);
-    }
-    function start() {
-      const started = performance.now();
-      setPending(false);
-      setElapsed(0);
-      timer = window.setInterval(() => setElapsed(Math.floor((performance.now() - started) / 1000)), 500);
-      timeout = window.setTimeout(stop, 60000);
-    }
-    capture.current = {
-      stop: () => stop(),
-      cancel: () => { cancelled = true; release(); abort(); },
-    };
-    fail("");
-    if (!upload || !format) {
-      if (!Speech) return finish("Dictation unavailable. Type your question instead.");
-      try {
-        const recognition = new Speech();
-        recognition.lang = navigator.language || "en-US";
-        recognition.interimResults = false;
-        recognition.continuous = false;
-        stop = () => recognition.stop();
-        abort = () => recognition.abort();
-        recognition.onresult = event => {
-          if (!cancelled) accept(Array.from(event.results, row => row[0].transcript).join(" "));
-          finish();
-        };
-        recognition.onend = () => finish();
-        recognition.onerror = ({ error }) => {
-          if (error === "not-allowed" || error === "service-not-allowed") {
-            finish("Microphone or browser dictation permission blocked. Allow mic access in browser settings or type.");
-          } else if (error === "no-speech") {
-            finish(noSpeech);
-          } else {
-            finish("Browser dictation unavailable. Use Gemini/OpenAI voice or type.");
-          }
-        };
-        recognition.start();
-        if (!cancelled) start();
-      } catch { finish("Browser dictation unavailable. Type your question instead."); }
-      return;
-    }
-    setPending(true);
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (cancelled) return release();
-      const recorder = new MediaRecorder(stream, { mimeType: format, audioBitsPerSecond: 64000 });
-      meter = monitorSilence(stream);
-      const chunks: Blob[] = [];
-      const started = performance.now();
-      let stopped: number | undefined;
-      let bytes = 0;
-      stop = abort = () => {
-        if (recorder.state !== "recording") return;
-        stopped = performance.now();
-        try { recorder.requestData(); } catch { /* stop still emits the final chunk. */ }
-        recorder.stop();
-      };
-      recorder.ondataavailable = event => {
-        bytes += event.data.size;
-        if (bytes > recordingLimit) stop();
-        else chunks.push(event.data);
-      };
-      recorder.onerror = () => finish("Recording failed. Try browser dictation or type.");
-      recorder.onstop = async () => {
-        release();
-        if (cancelled) return;
-        if ((stopped ?? performance.now()) - started < 400 || meter?.silent()) return finish(noSpeech);
-        if (bytes < 128) return finish(noAudio);
-        if (bytes > recordingLimit) return finish("Record a shorter, audible instruction.");
-        setElapsed(null);
-        setPending(true);
-        try {
-          const effectiveMime = recorder.mimeType || format;
-          const data = await audioData(new Blob(chunks, { type: effectiveMime }));
-          if (cancelled) return;
-          if (!data || data.length < 16 || data.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return finish(noAudio);
-          const transcript = await upload(data, effectiveMime.split(";")[0] as MimeType);
-          if (!cancelled) accept(transcript);
-          finish();
-        } catch (error) {
-          finish(error instanceof ApiError ? error.message : "Transcription failed. Retry or type.");
-        }
-      };
-      recorder.start(500);
-      start();
-    } catch { finish("Microphone unavailable. Check access or type your instruction."); }
-  }
-  return { toggle, elapsed, pending };
-}
-
 function SettingsIcon() {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
     <path strokeLinejoin="round" d="M10 2h4l.6 2.6 2.1 1.2 2.6-.7 2 3.5-1.9 1.9v3l1.9 1.9-2 3.5-2.6-.7-2.1 1.2L14 22h-4l-.6-2.6-2.1-1.2-2.6.7-2-3.5 1.9-1.9v-3L2.7 8.6l2-3.5 2.6.7 2.1-1.2Z" />
@@ -265,15 +82,16 @@ function SettingsIcon() {
   </svg>;
 }
 
-export function KaironCopilotDrawer({ auth, open, close, state, host, view, onError, status, setStatus, setActivity,
+export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, host, view, onError, status, setStatus, setActivity,
   forgeAsk, consumeForgeAsk }: Props) {
   const owner = JSON.stringify([auth.auth_mode, auth.principal?.actor_id, auth.principal?.team_id]);
   const [options, setOptions] = useState(() => loadSettings(owner));
   const [settings, showSettings] = useState(false);
   const sequence = useRef(0);
-  const { display } = useWorkspaceShell();
+  const { display, setPaletteOpen } = useWorkspaceShell();
+  const [autoRun, setAutoRun] = useState(false);
+  const [phase, setPhase] = useState<Phase>("idle");
   const generation = useRef(0);
-  const voiceGeneration = useRef(0);
   const [thread, setThread] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState("");
@@ -313,14 +131,17 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const directVoice = byok && providerInfo?.supports_stt;
   const voiceProvider = mode === "deterministic" ? null : directVoice ? providerInfo : demoVoice;
   const useProviderVoice = Boolean(!browserVoice && ready && voiceProvider && format);
-  const canDictate = Boolean(Speech && (browserVoice || !voiceProvider));
+  const canDictate = Boolean(Speech && (browserVoice || !voiceProvider || !format));
   const workspace_id = state?.workspace_id;
   const context_id = state?.context_ref.immutable_context_id;
-  const label = byok ? "BYOK · " + (safeModel ? modelId : labels[provider]) : mode === "demo"
-    ? `Server Demo AI · ${status?.demo_model} · ${status?.demo_remaining_today}/${status?.demo_daily_limit}`
-    : "Deterministic · Offline";
+  const providerName = selected && ({ gemini: "Gemini", anthropic: "Claude", openai: "OpenAI" })[selected];
+  const label = byok ? "Your " + providerName + " key" : mode === "demo"
+    ? `Server Demo AI · ${status?.demo_remaining_today}/${status?.demo_daily_limit}`
+    : "Offline · Deterministic";
+  const sharing = needsSetup ? "Key setup required" : selected ? "Shared with " + providerName : "Offline only";
 
   function update(change: Partial<Settings>) {
+    setPhase("idle");
     setBrowserVoice(false);
     setLimited(false);
     setOptions({ ...options, ...change });
@@ -351,12 +172,13 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
 
   function refresh() {
     const signal = task.current?.signal;
-    if (signal) void api.status(signal).then(setStatus).catch(() => {});
+    if (signal) void api.status(signal).then(value => { if (!signal.aborted) setStatus(value); }).catch(() => {});
   }
 
   async function transcribe(audio_base64: string, mime_type: MimeType) {
     const controller = new AbortController();
     task.current = controller;
+    setPhase("transcribing");
     try {
       const clip = { audio_base64, mime_type, workspace_id };
       const result = directVoice
@@ -373,30 +195,60 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
       throw error;
     } finally {
       if (!controller.signal.aborted) refresh();
-      task.current = null;
+      if (task.current === controller) task.current = null;
     }
   }
 
   const subject: Subject = display?.view === view ? display.subject : {};
   const branch = subject.forge_context;
-  const token = JSON.stringify([owner, auth.principal?.role, auth.grants, workspace_id, context_id, view, mode, provider, modelId, subject,
-    display?.evaluation, display?.filter, display?.sort, display?.search, host.blockedReason]);
+  const token = JSON.stringify([owner, auth.principal?.role, auth.grants, workspace_id, context_id, view, mode, selected, modelId, subject,
+    display?.evaluation, display?.exclusions, display?.filter, display?.sort, display?.search, host.blockedReason]);
   useLayoutEffect(() => { generation.current++; }, [token]);
   const scope = JSON.stringify([token, view === "clash" ? currentClashPool() : null]);
   const active = useRef(scope);
   useLayoutEffect(() => { active.current = scope; }, [scope]);
-  const voice = useVoice(open, text => {
-    if (voiceGeneration.current !== generation.current) {
-      setNote("View changed during dictation. Record again for this view.");
+  const ids = subjectIds(subject, state, view);
+  const voiceGeneration = useRef(0);
+  const voice = useVoice(open, (text, confident) => {
+    const changed = voiceGeneration.current !== generation.current || scope !== active.current ||
+      (view === "clash" && scope !== JSON.stringify([token, currentClashPool() ?? null]));
+    const raw = text.trim();
+    const normalized = changed ? raw : normalizeLolTranscript(raw, ids);
+    const value = draft ? draft + " " + normalized : normalized;
+    setDraft(value);
+    const command = !changed && !draft && confident && autoRun && raw === normalized
+      ? safeVoiceNavigation(raw, host.catalog?.champions ?? []) : undefined;
+    if (command && !host.blockedReason) {
+      void navigateByVoice(value, command);
       return;
     }
-    const ids = branch ? [...(branch.ally_slots ?? []), ...(branch.enemy_slots ?? [])].map(s => s.champion_id)
-      : state?.draft.actions.map(action => action.champion_id);
-    const value = [draft, normalizeLolTranscript(text.trim(), ids)].filter(Boolean).join(" ");
-    setDraft(value);
-    if (value.length > 2000) setNote("Shorten the instruction to 2,000 characters.");
-    requestAnimationFrame(() => editor.current?.focus());
-  }, setNote, useProviderVoice ? transcribe : undefined);
+    setPhase("needs_review");
+    setNote(changed ? "View changed during dictation. Check the target before sending."
+      : value.length > 2000 ? "Shorten the instruction to 2,000 characters."
+      : /\b(?:way|why)\b/i.test(normalized) ? "Check the champion name or ID before sending."
+      : "Review the transcript, then send.");
+    editor.current?.focus({ preventScroll: true });
+  }, error => { setNote(error); setPhase("failed"); }, useProviderVoice ? transcribe : undefined);
+
+  async function navigateByVoice(text: string, command: NonNullable<ReturnType<typeof safeVoiceNavigation>>) {
+    const controller = new AbortController();
+    task.current = controller;
+    pendingQuestion.current = text;
+    setBusy("Checking destination…");
+    setPhase("acting");
+    try {
+      const receipt = await host.navigateView(command.view, command, controller.signal);
+      if (controller.signal.aborted) return;
+      setPhase(receipt.applied ? "applied" : "failed");
+      setNote(receipt.applied ? "Opened " + (command.kit_champion_id ?? viewTitle(command.view, state))
+        : receipt.reason ?? "Check the destination.");
+      if (receipt.applied) setDraft("");
+    } catch {
+      if (!controller.signal.aborted) { setPhase("failed"); setNote("Check the view and try again."); }
+    } finally {
+      if (task.current === controller) { task.current = null; setBusy(""); }
+    }
+  }
   const recording = voice.elapsed !== null;
   const pending = Boolean(busy || voice.pending);
   const blocked = pending || recording;
@@ -407,9 +259,33 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     "Prepare early, mid and late game talking points",
   ];
 
-  useEffect(() => {
-    setActivity(!open ? "idle" : recording ? "listening" : pending ? "thinking" : "idle");
-  }, [open, pending, recording, setActivity]);
+  const activity = recording ? "listening" : voice.pending && phase !== "listening" ? "transcribing" : phase;
+  useEffect(() => { setActivity(open ? activity : "idle"); }, [open, activity, setActivity]);
+  useLayoutEffect(() => {
+    if (!open || !sheet) return;
+    const drawer = panel.current!;
+    const shell = drawer.parentElement!;
+    const background = shell.querySelectorAll<HTMLElement>(":scope > :is(.skip-link, .sidebar, .main-shell)");
+    background.forEach(el => { el.inert = true; });
+    const y = shell.scrollTop;
+    const windowY = window.scrollY;
+    const viewport = window.visualViewport;
+    function fit() {
+      drawer.style.height = (viewport?.height ?? innerHeight) / scale + "px";
+      drawer.style.top = (viewport?.offsetTop ?? 0) / scale + "px";
+    }
+    fit();
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    return () => {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      drawer.style.height = drawer.style.top = "";
+      background.forEach(el => { el.inert = false; });
+      shell.scrollTop = y;
+      window.scrollTo(0, windowY);
+    };
+  }, [open, sheet, scale]);
   useEffect(() => {
     if (!open) return;
     const escape = (event: KeyboardEvent) => {
@@ -420,7 +296,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   }, [open, close]);
   useEffect(() => {
     if (open) (editor.current ?? panel.current)?.focus({ preventScroll: true });
-    else setBusy("");
+    else if (busy || phase === "listening" || phase === "transcribing") interrupt();
     return () => { task.current?.abort(); task.current = null; };
   }, [open, settings]);
   useEffect(() => {
@@ -466,12 +342,16 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     task.current = controller;
     setNote("");
     setLimited(false);
-    pendingQuestion.current = question ? (draft.trim() === question ? draft : question) : "";
+    pendingQuestion.current = draft || question || "";
+    setPhase("thinking");
     setBusy(question ? "Checking evidence…" : "Testing connection…");
     try {
       if (!question) {
         const result = await api.test({ ...config, provider }, credential, controller.signal);
-        if (!controller.signal.aborted) setNote(result.detail + " · " + result.latency_ms + " ms");
+        if (!controller.signal.aborted) {
+          setNote(result.detail + " · " + result.latency_ms + " ms");
+          setPhase("idle");
+        }
         return;
       }
       const id = ++sequence.current;
@@ -480,7 +360,9 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
       const frozenScope = JSON.stringify([token, clash_context ?? null]);
       active.current = frozenScope;
       const title = branch ? "Forge · Branch " + branch.branch + " · revision " + branch.branch_revision
-        : subject.kit_context ? "Kit · " + subject.kit_context.champion_id : viewTitle(view, state);
+        : subject.kit_context ? "Kit · " + subject.kit_context.champion_id
+        : [viewTitle(view, state), subject.matchup_context && ids.join(" / "),
+          subject.meta_context?.role, state && "Game " + state.series.game_no].filter(Boolean).join(" · ");
       const current = thread.filter(t => !t.answer.brief_draft && t.scope === frozenScope && t.generation === frozen);
       const messages = current.slice(-5).flatMap(t => [
         { role: "user", content: t.question }, { role: "assistant", content: t.answer.reply },
@@ -497,22 +379,24 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
         (view === "clash" && JSON.stringify(clash_context) !== JSON.stringify(currentClashPool()));
       const player = answer.brief_draft?.audience === "PLAYER_SAFE";
       const turn = { id, question: player ? "Player preview · " + (answer.brief_draft?.template === "custom"
-        ? answer.brief_draft.role_ids.join(" + ") || "All roles" : "") : question, answer, scope: frozenScope, generation: frozen, subject: title };
+        ? answer.brief_draft.role_ids.join(" + ") || "All roles" : "") : question, answer, scope: frozenScope, generation: frozen, subject: title + " · " + label };
       setThread(old => [...old.filter(t => !answer.brief_draft || t.answer.brief_draft?.template !== "custom"), turn].slice(-6));
       if (show?.kind === "navigate_ui" && !changed) {
-        void host.navigateView(show.view, show).then(receipt => {
-          // A verified read-only destination is current until the next change. Keep
-          // the original scope for history and never rebind a write proposal.
-          const shown = receipt.applied && answer.proposed_actions?.length === 1 && !answer.tactical_brief
-            ? { scope: active.current, generation: generation.current } : undefined;
-          setThread(old => old.map(t => t.id === id ? { ...t, receipt, shown } : t));
-        });
+        setPhase("acting");
+        setBusy("Checking destination…");
+        const receipt = await host.navigateView(show.view, show, controller.signal);
+        if (controller.signal.aborted) return;
+        setThread(old => old.map(t => t.id === id ? { ...t, receipt } : t));
+        setPhase(receipt.applied ? "applied" : "failed");
+      } else {
+        setPhase(changed || answer.proposed_actions?.length ? "needs_review" : "idle");
       }
-      setDraft("");
+      if (question === draft.trim()) setDraft("");
       setCopied(-1);
     } catch (error) {
       if (!controller.signal.aborted) {
-        if (question) setDraft(question);
+        setPhase("failed");
+        if (question) setDraft(pendingQuestion.current);
         feedback(error);
         refresh();
       }
@@ -525,12 +409,16 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     }
   }
 
-  function cancelChat() {
+  function interrupt() {
+    const local = recording || phase === "listening";
+    voice.discard();
     task.current?.abort();
     task.current = null;
     setBusy("");
-    setDraft(pendingQuestion.current);
-    setNote("Cancelled. A request already sent may count toward your limit.");
+    if (busy) setDraft(pendingQuestion.current);
+    setPhase("interrupted");
+    setNote(local ? "Recording discarded." : "Cancelled on this device. Requests already sent may count toward your limit.");
+
     requestAnimationFrame(() => editor.current?.focus({ preventScroll: true }));
   }
 
@@ -551,21 +439,26 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
       : "Voice via " + labels[voiceProvider.provider]
     : canDictate ? "Browser dictation may send audio to your browser provider." : "Dictation unavailable. Type instead.";
   return (
-    <aside id="kc-drawer" aria-label="Kairon Copilot" className="kc-panel" hidden={!open} tabIndex={-1} ref={panel}>
+    <aside id="kc-drawer" aria-label="Kairon Agent" role={sheet ? "dialog" : "complementary"}
+      aria-modal={sheet || undefined} data-activity={activity} className="kc-panel" hidden={!open} tabIndex={-1} ref={panel}>
       <header>
         <Brand compact />
         <div className="kc-title">
-          <strong>Ask Kairon</strong>
+          <strong>Kairon Agent</strong>
           <span className="kc-mode">{label}</span>
         </div>
+        <button type="button" title="Search (⌘K)" aria-label="Search commands (⌘K)"
+          onClick={() => setPaletteOpen(true)}><Icon name="search" size={18} /></button>
         <button type="button" title="Copilot settings" aria-label="Copilot settings" aria-pressed={settings}
           disabled={blocked} onClick={() => { showSettings(!settings); setNote(""); setLimited(false); }}><SettingsIcon /></button>
         <button type="button" title="Clear thread" aria-label="Clear thread" disabled={blocked || (!thread.length && !draft)}
-          onClick={() => { setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
+          onClick={() => { setPhase("idle"); setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
           <Icon name="refresh" size={17} />
         </button>
-        <button type="button" title="Close (Esc)" aria-label="Close Copilot" onClick={close}><Icon name="close" size={19} /></button>
+        <button type="button" title="Close (Esc)" aria-label="Close Kairon Agent and return to workspace" onClick={close}><Icon name="close" size={19} /></button>
       </header>
+      <div className="kc-status" role="status" aria-live="polite">{phases[activity]}</div>
+      <AgentContext subject={subject} view={view} state={state} catalog={host.catalog} sharing={sharing} />
       {settings ? (
         <div className="kc-settings">
           <h2>Provider &amp; API key</h2>
@@ -622,23 +515,31 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
             </>
           ) : mode === "demo" ? (
             <>
+              <small>Model · {status?.demo_model}</small>
               <p>No key needed. Use public or fictional examples. Chat and transcription share your team’s daily limit.
                 Resets at midnight UTC.</p>
             </>
           ) : <p>Uses the saved series, cached references and tactical rules. Chat stays on this server.</p>}
+          {Speech && voiceProvider && <label className="kc-opt-in">
+            <input type="checkbox" checked={browserVoice} onChange={e => setBrowserVoice(e.target.checked)} />
+            Use browser dictation
+          </label>}
+          <label className="kc-opt-in">
+            <input type="checkbox" checked={autoRun} onChange={e => setAutoRun(e.target.checked)} />
+            Auto-run safe navigation
+          </label>
+          <small>Only exact, confident browser commands such as “Open Draft Forge” run locally.
+            Provider transcripts and all edits need review.</small>
           <small>Up to five recent turns stay within this subject and provider.</small>
           <small><a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy · Chat, keys and voice dictation</a></small>
           {busy && <p role="status">{busy}</p>}
+          {settings && busy && <button type="button" onClick={interrupt}>Cancel</button>}
           {note && <p role="status">{note}</p>}
           <button type="button" className="kc-primary" disabled={pending}
             onClick={() => { showSettings(false); setNote(""); setLimited(false); }}>Back to chat</button>
         </div>
       ) : (
         <>
-          <div className="kc-context">
-            <KaironIcon name={view === "forge" ? "contour-draft" : "coach-decision"} size={18} />
-            <span>{viewTitle(view, state)}{state && " · Game " + state.series.game_no + " · " + state.series.teams.map(t => t.name).join(" vs ")}</span>
-          </div>
           <div ref={stream} className="kc-stream" role="log" aria-label="Coaching thread" aria-live="polite">
             {!thread.length && !busy && (
               <div className="kc-starters">
@@ -652,7 +553,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                 ))}
               </div>
             )}
-            {thread.map(({ id, question, answer, generation: sent, scope: original, subject: title, receipt, shown }, index) => (
+            {thread.map(({ id, question, answer, generation: sent, scope: original, subject: title, receipt }, index) => (
               <div key={id} className="kc-turn">
                 <p className="kc-question">{question}</p>
                 <article>
@@ -674,8 +575,9 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                       host.catalog?.champions.find(c => c.id === cid)?.name ?? cid) ?? [],
                       answer.resolved_context.role?.replace(/(.)(.*)/, (_, a, b) => a + b.toLowerCase()),
                       answer.resolved_context.opponent_team].filter(Boolean).join(" · ")}</small>}
-                  {((shown?.generation ?? sent) !== generation.current || scope !== (shown?.scope ?? original)) &&
-                    <strong className="kc-scope">{title} · View changed since this answer</strong>}
+                  <small>{title}</small>
+                  {(sent !== generation.current || scope !== original) &&
+                    <strong className="kc-scope">View changed since this answer</strong>}
                   <p>{answer.reply}</p>
                   {answer.context_id && answer.context_id !== context_id && <small>Earlier series revision</small>}
                   <CopilotActionCards revision={branch?.branch_revision} projection={api.projection} discard={() => {
@@ -719,7 +621,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
               {useProviderVoice && !directVoice && " Voice uses one Server Demo AI request. Use public examples only."}</small>}
             <textarea aria-label="Copilot question" ref={editor} value={draft} rows={2} maxLength={2000}
               aria-describedby={needsSetup ? "kc-setup-reason" : undefined}
-              placeholder="Ask about a pick, timing or trade…" readOnly={blocked} onChange={e => setDraft(e.target.value)}
+              placeholder="Ask about a pick, timing or trade…" readOnly={blocked} onChange={e => { setDraft(e.target.value); setPhase("idle"); }}
               onKeyDown={e => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
@@ -727,9 +629,13 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                 }
               }} />
             <div className="kc-controls">
-              <button type="button" aria-pressed={recording} aria-label={recording ? "Stop recording" : "Record voice instruction"}
-                disabled={pending || (!useProviderVoice && !canDictate)} title={voiceHint} onClick={() => { setLimited(false); if (!recording) voiceGeneration.current = generation.current; void voice.toggle(); }}>
-                {recording ? <Icon name="pause" size={18} /> :
+              <button type="button" aria-pressed={recording} aria-label={recording ? "Stop & transcribe" : "Record voice instruction"}
+                disabled={pending || (!useProviderVoice && !canDictate)} title={voiceHint} onClick={() => { setLimited(false);
+                  setNote("");
+                  if (!recording) voiceGeneration.current = generation.current;
+                  setPhase(recording ? "transcribing" : "listening");
+                  void voice.toggle(); }}>
+                {recording ? "Stop & transcribe" :
                   <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round">
                     <rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6" />
                   </svg>}
@@ -737,8 +643,8 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
               <small className={recording ? "kc-clock" : ""}>{recording
                 ? Math.floor(time / 60) + ":" + String(time % 60).padStart(2, "0") + " / 1:00"
                 : voice.pending ? "Processing voice…" : voiceHint}</small>
-              {busy && pendingQuestion.current
-                ? <button key="cancel" type="button" onClick={cancelChat}>Cancel</button>
+              {recording || voice.pending || busy
+                ? <button key="cancel" type="button" onClick={interrupt}>{recording ? "Discard" : "Cancel"}</button>
                 : <button type="submit" aria-label="Send question" className="kc-primary"
                     title={needsSetup ? "Add an API key in Settings or switch mode" : undefined}
                     disabled={blocked || !draft.trim() || draft.length > 2000}><Icon name="arrow" size={19} /></button>}

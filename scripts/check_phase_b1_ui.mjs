@@ -1,5 +1,5 @@
 /** WF-105 · synthetic PostgreSQL workspace, local browser only. Run after the frontend build. */
-import { setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { spawn } from 'node:child_process';
@@ -28,13 +28,24 @@ const python = process.env.RIFT_PYTHON ?? path.join(root, '.venv', process.platf
 const browser = await chromium.launch({ headless: true, executablePath: process.env.RIFT_BROWSER_EXECUTABLE });
 
 async function visual(page, screen) {
-  for (const theme of ['light', 'dark']) {
-    await setTheme(page, theme);
+  for (const theme of ['stale', 'dark']) {
+    await checkStartup(page, theme);
     for (const width of [1440, 1280, 1024, 768, 720, 360]) {
       await page.setViewportSize({ width, height: 900 });
-      // Wait for the toolbar's media-query listener to switch Share layouts.
+      // The desktop toolbar moves into More at the mobile breakpoint.
       if (screen !== 'signin') {
-        await expect(page.locator('.kr-secondary-tools')).toHaveJSProperty('open', width > 600);
+        const more = page.locator('.kr-secondary-tools');
+        if (width <= 768) {
+          await expect(more).toHaveJSProperty('open', false);
+          await more.locator(':scope > summary').press('Enter');
+          await expect(more).toHaveJSProperty('open', true);
+          await expect(more.locator('.topbar')).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(more).toHaveJSProperty('open', false);
+        } else {
+          await expect(page.locator('.main-shell > .topbar')).toBeVisible();
+          await expect(more).toHaveCount(0);
+        }
       }
       await page.evaluate(() => document.fonts.ready);
       const result = {
@@ -49,7 +60,7 @@ async function visual(page, screen) {
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await setTheme(page, 'light');
+  await checkStartup(page, 'stale');
 }
 
 async function exercise(accounts) {
@@ -142,7 +153,7 @@ async function exercise(accounts) {
       await expect(page.getByRole('heading', { name:'Draft', exact:true })).toBeVisible();
       await button('Forge').click();
       await button('Playbook').click();
-      await expect(page.getByText('No blueprints in this space yet.')).toBeVisible();
+      await expect(page.getByText('No saved plans. Choose New blueprint or build in Draft Forge.')).toBeVisible();
       await button('Team Playbook').click();
     }
     await button('Approve').click();
@@ -177,7 +188,7 @@ async function exercise(accounts) {
       await button('Forge').click();
       await button('Playbook').click();
       await button('Team Playbook').click();
-      await expect(page.getByText('No blueprints in this space yet.')).toBeVisible();
+      await expect(page.getByText('No team blueprints yet. Explore a composition in Draft Forge.')).toBeVisible();
     }
     assert.deepEqual(errors, []);
     console.log('PASS', accounts ? 'ACCOUNTS_OIDC_EMAIL' : 'LOCAL_LOOPBACK', 'PA44 keyboard, publish, approve, fork, PROPOSED handoff, archived read-only');

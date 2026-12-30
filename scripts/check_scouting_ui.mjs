@@ -1,5 +1,5 @@
 /** Playwright and Visual QA checks for the Stage 2 Opponent Scouting panel. */
-import { expectTheme, setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -134,30 +134,30 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     assert.equal(afterAttach.attached_scouting_findings.length, 1);
     assert.equal(afterAttach.attached_scouting_findings[0].decision_effect, 'REOPENS');
 
-    await expectTheme(page, 'dark');
-    await setTheme(page, 'light');
+    await checkStartup(page, 'dark');
+    await checkStartup(page, 'stale');
     const roleIcons = panel.locator('.scouting-role-tag svg');
     await expect(roleIcons.first()).toBeVisible();
     const roleColors = () => roleIcons.evaluateAll(nodes =>
       nodes.every(icon => getComputedStyle(icon).color === getComputedStyle(icon.closest('.scouting-role-tag')).color));
-    assert.ok(await roleColors(), 'Light role icons retain the tag color');
+    assert.ok(await roleColors(), 'Sapphire role icons retain the tag color');
 
-    // Capture light desktop screenshot and verify zero horizontal overflow.
+    // Capture stale preference desktop screenshot and verify zero horizontal overflow.
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: path.join(artifacts, 'scouting-desktop-light.png'), fullPage: true });
+    await page.screenshot({ path: path.join(artifacts, 'scouting-desktop-stale.png'), fullPage: true });
     let overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 1440px light, got ${overflow}px`);
+    assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 1440px stale, got ${overflow}px`);
 
-    // Toggle dark theme and capture dark desktop screenshot.
-    await setTheme(page, 'dark');
+    // Restore the dark OS preference and capture dark desktop screenshot.
+    await checkStartup(page, 'dark');
     await page.evaluate(() => window.scrollTo(0, 0));
     assert.ok(await roleIcons.evaluateAll(icons =>
       icons.every(icon => getComputedStyle(icon).color === getComputedStyle(document.documentElement).color)),
       'All dark scouting role icons use the primary text color');
     await page.screenshot({ path: path.join(artifacts, 'scouting-desktop-dark.png'), fullPage: true });
 
-    // Toggle back to light, verify strategy plan displays attached scouting assumption.
-    await setTheme(page, 'light');
+    // Emulate a light OS preference, verify strategy plan displays attached scouting assumption.
+    await checkStartup(page, 'stale');
     await panel.getByRole('button', { name: 'Review in Plan', exact: true }).click();
     const strategyAttached = page.getByRole('region', { name: 'Attached scouting assumptions' });
     await expect(strategyAttached).toBeVisible();
@@ -181,10 +181,10 @@ export async function checkScoutingUi({ browser, base, expect, artifacts, checks
     overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `Expected <= 1px horizontal overflow at 360px mobile, got ${overflow}px`);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: path.join(artifacts, 'scouting-mobile-light.png'), fullPage: true });
+    await page.screenshot({ path: path.join(artifacts, 'scouting-mobile-stale.png'), fullPage: true });
 
     assert.deepEqual(scriptErrors, []);
-    checks.push('Stage 2 Opponent Scouting UI: provenance, AS_KNOWN_THEN filtering, plan attachment without auto-activation, dark/light/mobile/zoom Visual QA');
+    checks.push('Stage 2 Opponent Scouting UI: provenance, AS_KNOWN_THEN filtering, plan attachment without auto-activation, dark/stale/mobile/zoom Visual QA');
   } finally {
     await context.close();
   }

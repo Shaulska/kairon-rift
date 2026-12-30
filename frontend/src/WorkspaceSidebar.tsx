@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, type ReactNode, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Icon } from "./Icons";
-import { Brand, ThemeToggle } from "./Design";
+import { Brand } from "./Design";
 import { KaironIcon } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
 import { words } from "./WorkspaceUi";
@@ -166,7 +166,6 @@ export function WorkspaceSidebar({
         </button>
       </div>
 
-      <ThemeToggle />
       {more && (
         <details ref={tools} className="kr-secondary-tools"
           onToggle={event => {

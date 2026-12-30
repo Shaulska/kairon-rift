@@ -1,7 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 /** WF-163. Synthetic local store and PostgreSQL. No external browser requests. */
-import { expectTheme, setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { minimumTextContrast } from './browser_text_contrast.mjs';
 import { execFileSync, spawn } from 'node:child_process';
@@ -117,8 +117,8 @@ try {
     }
   }
   async function audit(screen, selector, open) {
-    for (const theme of ['dark', 'light']) {
-      await setTheme(page, theme);
+    for (const theme of ['dark', 'stale']) {
+      await checkStartup(page, theme);
       if (screen === 'forge') await checkBands(theme);
       for (const [width, zoom] of [[1440, 1], [1280, 1], [1222, 1], [1024, 1], [768, 1], [720, 1],
         [390, 1], [360, 1], [320, 1], [1440, 2]]) {
@@ -170,11 +170,11 @@ try {
       if (open) await page.keyboard.press('Escape');
       await page.emulateMedia({ forcedColors: 'none' });
     }
-    await setTheme(page, 'dark');
-    console.log('PASS', screen, 'both themes, 9 widths, 200% zoom and forced colors');
+    await checkStartup(page, 'dark');
+    console.log('PASS', screen, 'both startup cases, 9 widths, 200% zoom and forced colors');
   }
 
-  await expectTheme(page, 'dark');
+  await checkStartup(page, 'dark');
   const first = forge.locator('.forge-rail .forge-list article').first();
   await expect(first).toContainText('Ornn');
   await expect(first).toContainText('7 games');

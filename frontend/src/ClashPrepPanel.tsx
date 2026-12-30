@@ -14,7 +14,7 @@ import { RiotClashSync } from "./RiotClashSync";
 import { gameCount } from "./sampleSize";
 import { readStorage, writeStorage } from "./storage";
 import { WinRate, WinRateNote } from "./WinRate";
-import { useWorkspaceShell, type ForgeRole } from "./WorkspaceShellContext";
+import { useDisplayedSubject, useWorkspaceShell, type ForgeRole } from "./WorkspaceShellContext";
 import { Button, words } from "./WorkspaceUi";
 import "./clash-prep.css";
 
@@ -139,6 +139,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
   const key = JSON.stringify(request);
   const current = answer?.key === key ? answer : undefined;
   const result = current?.data;
+  useDisplayedSubject({ view: "clash", subject: {}, evaluation: result ? key : "pending" });
   const started = roster.filter(row => row.champions.length).length;
   const populated = started > 0;
   const name = (id: string) => catalog?.champions.find(c => c.id === id)?.name ?? id;
@@ -306,7 +307,17 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
         {result.flex_collisions.map(c => <p key={c.champion_id}>
           <strong className="clash-collision">{c.at_risk_roles.length ? "Flex collision" : "Flex option"} · {portrait(c.champion_id)} {name(c.champion_id)}</strong>
           {" · "}{c.roles.map(r => lanes[r].name).join(" / ")}
-          {c.at_risk_roles.length > 0 && <> · Below depth if denied in {c.at_risk_roles.map(r => lanes[r].name).join(", ")}</>}
+          {c.at_risk_roles.map(role => {
+            const covers = roster.find(pool => pool.role === role)?.champions.filter(pick =>
+              (pick.tier === "SIGNATURE" || pick.tier === "COMFORT") && pick.champion_id !== c.champion_id &&
+              !team.planned_bans.includes(pick.champion_id) && !team.enemy_target_bans.includes(pick.champion_id) &&
+              !result.primary_comp.some(slot => slot.role !== role && slot.champion_id === pick.champion_id));
+            return <span className="clash-cover" key={role}>
+              {lanes[role].name} falls below depth if {name(c.champion_id)} is banned.{" "}
+              {covers?.length ? "Ready cover · " + covers.map(pick => name(pick.champion_id)).join(", ")
+                : "No free ready cover. Add a comfort pick or revise the other roles."}
+            </span>;
+          })}
         </p>)}
         {!!result.unresolved_champions.length && <p>Unverified IDs · {result.unresolved_champions.join(", ")}</p>}
         <details><summary>5-role brief &amp; draft checklist</summary><pre>{brief}</pre></details>
@@ -317,6 +328,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
         {report.damage_ad_avg_pct !== null && <>
           <strong>AD {report.damage_ad_avg_pct.toFixed(0)}% · AP {report.damage_ap_avg_pct?.toFixed(0)}%</strong>
           <div className="clash-split" aria-hidden="true"><span style={{ width: report.damage_ad_avg_pct + "%" }} /></div>
+          <small>Engage and Peel use the highest 0–1 score on the team. Defense and class tags only. Check actual abilities.</small>
           <p>Engage {report.engage_max?.toFixed(2)} · Peel {report.disengage_max?.toFixed(2)} · High waveclear {report.waveclear_counts.HIGH ?? 0}</p>
         </>}
         {report.gaps.map(g => <p key={g.code}><strong>{g.summary}</strong> {g.remediation_hint}</p>)}

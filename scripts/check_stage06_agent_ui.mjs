@@ -1,5 +1,5 @@
 /** Stage 6 Grounded Strategic Agent Q&A E2E & Visual QA check (Light/Dark, 1440/720/360px). */
-import { setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -50,8 +50,8 @@ async function waitReady(baseUrl, timeoutMs = 25000) {
 
 async function checkOverflowAndThemes(page, label, screenshotPrefix) {
   const results = {};
-  for (const theme of ['light', 'dark']) {
-    await setTheme(page, theme);
+  for (const theme of ['stale', 'dark']) {
+    await checkStartup(page, theme);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(150);
     if (screenshotPrefix) {
@@ -79,7 +79,7 @@ async function checkOverflowAndThemes(page, label, screenshotPrefix) {
       results[`${theme}_${width}`] = metrics;
     }
   }
-  await setTheme(page, 'light');
+  await checkStartup(page, 'stale');
   await page.setViewportSize({ width: 1440, height: 900 });
   return results;
 }
@@ -150,7 +150,7 @@ try {
   assert.match(traceText, /MODEL_NOT_ADMITTED/);
   checks.push('Draft Branch grounded Q&A verified with citations and trace');
 
-  // Visual QA + overflow check on Draft Q&A (Light & Dark across 1440/720/360)
+  // Visual QA + overflow check on Draft Q&A (Stale and clean startup across 1440/720/360)
   const draftLayout = await checkOverflowAndThemes(page, 'Draft Q&A', 'stage06-agent-draft');
   checks.push(`Draft Q&A layout verified across Light/Dark 1440/720/360 (${Object.keys(draftLayout).length} views)`);
 

@@ -1,5 +1,5 @@
 /** WF-101 · synthetic PostgreSQL workspace, local browser only. Run after the frontend build. */
-import { setTheme } from './browser_theme.mjs';
+import { checkStartup } from './browser_theme.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -128,8 +128,8 @@ try {
   }
   for (const width of [1440, 720, 360]) {
     await page.setViewportSize({ width, height: width === 360 ? 844 : 900 });
-    for (const theme of ['light', 'dark']) {
-      await setTheme(page, theme);
+    for (const theme of ['stale', 'dark']) {
+      await checkStartup(page, theme);
       const ratios = [];
       async function capture(name, target) {
         await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0); });
@@ -180,7 +180,7 @@ try {
       assert.ok(await frame.locator('html').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
       await expect(dialog.locator('iframe')).toHaveAttribute('sandbox', 'allow-same-origin allow-modals');
       await capture('print', dialog);
-      if (width === 1440 && theme === 'light') {
+      if (width === 1440 && theme === 'stale') {
         const sheet = await browser.newPage();
         await sheet.setContent(await dialog.locator('iframe').getAttribute('srcdoc'));
         const pdf = await sheet.pdf({ format: 'A4', path: path.join(artifacts, 'print-sample.pdf') });

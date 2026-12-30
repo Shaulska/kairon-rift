@@ -47,7 +47,7 @@ export default function TimedReplay({local}: {local:boolean}) {
   return <>
     <header className="observer-title">
       <p className="observer-mode"><span>REPLAY</span> {view?.source ?? "Local archive"}</p>
-      <h1>Timed replay</h1>
+      <h1>Timed Replay</h1>
     </header>
     <section className="observer-card kr-surface-z0 observer-checkpoint" aria-label="Archive playback">
       <div className="observer-cursor">

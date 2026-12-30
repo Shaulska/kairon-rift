@@ -533,16 +533,6 @@
   stroke-width: 2;
 }
 
-[data-theme="light"] .scouting-rift-svg .rift-base-blue {
-  fill: var(--ro-color-team-blue);
-  stroke: var(--ro-color-team-blue);
-}
-
-[data-theme="light"] .scouting-rift-svg .rift-base-red {
-  fill: var(--ro-color-team-red);
-  stroke: var(--ro-color-team-red);
-}
-
 .scouting-rift-svg .rift-zone {
   fill: var(--z0-surface-opaque);
   stroke: var(--accent-cyan);

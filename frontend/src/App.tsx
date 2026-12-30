@@ -23,7 +23,7 @@ import type { CoachPlanEdits } from "../../contracts/generated/http";
 import type { CopilotHostActions } from "./KaironCopilotOrb";
 import { emitBriefEvent } from "./briefSync";
 import { Icon } from "./Icons";
-import { LegalNotice, toggleTheme } from "./Design";
+import { LegalNotice } from "./Design";
 import { ErrorBoundary } from "./ErrorBoundary";
 import type { WorkspaceSnapshot } from "./types";
 import { Button, EmptyPanel, words } from "./WorkspaceUi";
@@ -980,6 +980,8 @@ function AppShell() {
     [command],
   );
 
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  useEffect(() => setCopilotOpen(false), [sessionKey, authEpoch]);
   const [forgeAsk, setForgeAsk] = useState<CopilotForgeContext | null>(null);
   useEffect(() => setForgeAsk(null), [sessionKey, authEpoch, state?.workspace_id]);
   const staffCopilot = !gateBlocked && auth && (auth.auth_mode === "LOCAL_LOOPBACK" ||
@@ -1010,8 +1012,9 @@ function AppShell() {
       actionBusy ? "Wait for the current operation" : "",
     canMutateDraft: !stale && !archived && allowed.has("draft.lock") && allowed.has("draft.action"),
     canMutatePlan: !stale && !archived && allowed.has("plan.activate"),
-    async navigateView(target, filters) {
+    async navigateView(target, filters, signal) {
       const deny = (reason: string) => ({ applied: false, reason });
+      if (signal?.aborted) return deny("Navigation cancelled.");
       if (pendingCreate || gateBlocked || archived || stale || actionBusy)
         return deny("Resolve the current series operation first.");
       if (filters?.observer_target) {
@@ -1026,8 +1029,8 @@ function AppShell() {
           return deny("Resolve unsaved edits before switching practice series.");
         const scope = commandScope.current;
         try {
-          const incoming = await api.load(filters.series_target);
-          if (scope !== commandScope.current || commandInFlight.current || noticeRef.current?.stale ||
+          const incoming = await api.load(filters.series_target, signal);
+          if (signal?.aborted || scope !== commandScope.current || commandInFlight.current || noticeRef.current?.stale ||
               incoming.workspace_id !== filters.series_target || incoming.context.state_version !== filters.series_revision ||
               incoming.series.game_no !== 2 || incoming.series.backup && !incoming.series.backup.restored_at)
             return deny("Series changed. Select the practice draft again.");
@@ -1048,7 +1051,7 @@ function AppShell() {
         allyPartnerChampion: filters?.ally_partner_champion ?? undefined,
         opponentPartnerChampion: filters?.opponent_partner_champion ?? undefined,
         league: filters?.league_filter, fromPatch: filters?.from_patch ?? undefined, toPatch: filters?.to_patch ?? undefined,
-      });
+      }, signal);
     },
     handoffToDraftForge(action) {
       return new Promise<Receipt>(resolve => {
@@ -1281,6 +1284,7 @@ function AppShell() {
         return;
       }
 
+      if (event.target instanceof Element && event.target.closest("#kc-drawer")) return;
       if (event.key === "Escape") {
         if (paletteOpen) {
           event.preventDefault();
@@ -1546,6 +1550,7 @@ function AppShell() {
   return (
     <div
       className="app-shell"
+      data-agent={staffCopilot && copilotOpen ? "open" : "closed"}
       data-density={density}
       data-role-names={showRoleNames ? "on" : "off"}
       data-rail={!compact && railCollapsed ? "collapsed" : "expanded"}
@@ -1680,8 +1685,8 @@ function AppShell() {
             onOpenBrief={openTopbarExport}
             onOpenRoster={() => setRosterPopoverOpen(true)}
             onOpenPeek={openPeek}
+            onToggleCopilot={staffCopilot ? () => setCopilotOpen(open => !open) : undefined}
             onToggleAgent={() => setAgentOpen((open) => !open)}
-            onToggleTheme={toggleTheme}
             onToggleDensity={() => setDensity(density === "coach" ? "analyst" : "coach")}
             onRefresh={() => void refresh()}
           />
@@ -1966,7 +1971,7 @@ function AppShell() {
                     view !== "clash" &&
                     view !== "forge" &&
                     view !== "signals" && (
-                      <ErrorBoundary key={`agent:${view}:${sessionKey}`} label="Ask Kairon">
+                      <ErrorBoundary key={`agent:${view}:${sessionKey}`} label="Evidence Inspector">
                         <Suspense fallback={null}>
                           <StrategicAgentPanel
                             state={state}
@@ -1994,14 +1999,15 @@ function AppShell() {
           )}
           <LegalNotice />
         </main>
-        {staffCopilot && auth && (
-          <Suspense fallback={null}>
-            <KaironCopilotOrb key={`${sessionKey}:${authEpoch}`} host={copilotHost} auth={auth} view={view}
-              forgeAsk={forgeAsk} consumeForgeAsk={() => setForgeAsk(null)}
-              state={choosingScenario ? null : state} onError={report} />
-          </Suspense>
-        )}
       </div>
+      {staffCopilot && auth && (
+        <Suspense fallback={null}>
+          <KaironCopilotOrb key={`${sessionKey}:${authEpoch}`} host={copilotHost} auth={auth} view={view}
+            open={copilotOpen} setOpen={setCopilotOpen}
+            forgeAsk={forgeAsk} consumeForgeAsk={() => setForgeAsk(null)}
+            state={choosingScenario ? null : state} onError={report} />
+        </Suspense>
+      )}
     </div>
   );
 }

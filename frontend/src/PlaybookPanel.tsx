@@ -187,7 +187,7 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
             <Button variant="secondary" disabled={busy} onClick={() => navigateView("forge")}>Build visually in Draft Forge</Button>
             {(personal || write) && <Button disabled={busy} onClick={() => setEditing("new")}>New blueprint</Button>}
           </div>
-          {!visible.length && !loading && !error && <p>{personal || write ? "Save a draft plan for reuse." : "No team blueprints yet."}</p>}
+          {!visible.length && !loading && !error && <p>{personal || write ? "No saved plans. Choose New blueprint or build in Draft Forge." : "No team blueprints yet. Explore a composition in Draft Forge."}</p>}
           {visible.map(item => {
             const slots = item.ally_slots ?? [];
             const archived = item.status === "ARCHIVED";
