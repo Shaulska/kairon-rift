@@ -153,7 +153,7 @@ _OPPONENT = re.compile(
     r"(?<![a-z0-9])vs(?![a-z0-9])|\u5bf9\u9635|\u5c0d\u9663|\u514b\u5236|(?P<post>\uc0c1\ub300\ub85c|\uc0c1\ub300|\ub300\ube44|\u306b\u5bfe\u3057\u3066|\u306b\u5bfe\u3057|\u76f8\u624b\u306b|\u76f8\u624b\u306e|\bkar\u015f\u0131(?:s\u0131nda)?\b)|\u5bfe(?![\u9762\u8c61\u5fdc\u7b56])", re.I)
 
 
-_MODEL = re.compile(r"(?<![a-z0-9])m0[148](?![a-z0-9])")
+_MODEL = re.compile(r"(?<![a-z0-9])m0[1248](?![a-z0-9])")
 _LADDER = re.compile(
     r"\b(?:solo[\s/-]?(?:q(?:ueue)?|duo)|(?<!top )(?<!top-)ranked(?: ladder)?|challenger|grand\s?master|master(?!\s+yi\b)|diamond|emerald|"
     r"\u0441\u043e\u043b[\u043e\u0430][ -]?(?:\u043a\u0443|\u043a\u044c\u044e|\u0434\u0443\u043e|\u0440\u0430\u043d\u0433)\w*|\u0447\u0435\u043b+\u0435\u043d\u0434\u0436\w*|(?:\u0433\u0440\u0430\u043d\u0434)?\u043c\u0430\u0441\u0442\u0435\u0440(?:\u0430|\u043e\u043c|\u0443|\u0435|\u043e\u0432)?(?!\s+(?:\u0439\u0438|\u0438|yi)\b)|\u0430\u043b\u043c\u0430\u0437\w*|\u0434\u0456\u0430\u043c\u0430\u043d\u0442\w*|\u0438\u0437\u0443\u043c\u0440\u0443\u0434\w*|\u0441\u043c\u0430\u0440\u0430\u0433\u0434\w*|"
@@ -414,6 +414,49 @@ _ABILITY_ANAPHORA = re.compile(
     r"\u0441\u043f\u043e\u0441\u043e\u0431\u043d\u043e\u0441\u0442\u044c|\u044d\u0442\u0430 \u0441\u043f\u043e\u0441\u043e\u0431\u043d\u043e\u0441\u0442\u044c|\u044d\u0442\u043e \u0443\u043c\u0435\u043d\u0438\u0435|\u0443\u043c\u0435\u043d\u0438\u0435|"
     r"\u0446\u044f \u0437\u0434\u0456\u0431\u043d\u0456\u0441\u0442\u044c|\u0437\u0434\u0456\u0431\u043d\u0456\u0441\u0442\u044c|\uc774 \uc2a4\ud0ac|\ud574\ub2f9 \uc2a4\ud0ac|\u3053\u306e\u30b9\u30ad\u30eb|\u8be5\u6280\u80fd)")
 _COUNTER_TARGET = re.compile(r"\b(?:counter(?:pick)? (?:to|for|against)|against|vs|\u043f\u0440\u043e\u0442\u0438\u0432\u043e\u0434\u0435\u0439\u0441\u0442\u0432\w*|\u043a\u043e\u043d\u0442\u0440\u0438\u0442|\u043f\u0440\u043e\u0442\u0438\u0432|\u043f\u0440\u043e\u0442\u0438)\b")
+
+
+# General performance and tier conclusions have no typed support in the catalog.
+# Treat them as claims even when they omit "patch", have a negation or follow a true clause.
+_QUALITATIVE = re.compile(
+    r"\b(?:[sabcdef][+-]?[- ]?tier|tier[- ]?[sabcdef]|top[- ]tier|god[- ]tier|meta[- ]defining|"
+    r"dominat\w*|outperform\w*|overpowered|unstoppable|must[- ](?:pick|ban)|broken|"
+    r"faster|slower|quicker|harder|tankier|squishier|stronger|weaker|weakened|strengthened|"
+    r"more durable|less durable|tougher|beefier|outclasses|improved|worse|superior|"
+    r"(?:packs?|deliver[s]?) (?:a )?(?:bigger punch|heavier hits)|harder to kill|"
+    r"(?:clear|attack|swing|hit|move)s? (?:much |far )?(?:quicker|more swiftly|at greater speed)|"
+    r"best in (?:slot|class)|top of the meta|tier[- ]?one pick|defin(?:es|ing) the meta|"
+    r"buffed|nerfed|buffs?|nerfs?|buffing|nerfing|s[+ ]?[- ]?tier|more quickly|at a higher rate|"
+    r"(?:clear|attacks?|autos?|swings?|moves?) (?:much |a lot )?(?:more frequently|more rapidly|more often)|"
+    r"(?:more|less|extra|additional|greater|better) (?:base )?(?:armor|armour|mr|magic resistance|health|mana)|"
+    r"(?:more|less|extra|better|bonus|additional|worse|greater|reduced|enhanced|boosted) "
+    r"(?:\w+ ){0,2}(?:clear|damage|speed|power|durability|defense|defence|survivability|burst|dps|resilience)|"
+    r"(?:damage|speed|clear|dps|durability|resistances?) (?:up|down|rose|improved|doubled|boost)|"
+    r"(?:speed|damage|power|durability) (?:boost|buff)|hits like a truck|attacks? more often)\b")
+_COMPLETION = re.compile(
+    r"\b(?:(?:created|prepared|generated|rendered|built|finished|completed|drafted|provided|attached|delivered|produced|compiled|"
+    r"here(?: is| are|['’]s)|below (?:is|are))\b[^.!?\n]{0,100}\b"
+    r"(?P<item>table|brief|checklist|card|comparison|lineup|report|plan|tasks?)s?|"
+    r"(?P<ready>table|brief|checklist|card|comparison|lineup|plan|tasks?)s? (?:is |are |has been )?"
+    r"(?:ready|created|generated|prepared|rendered|completed)|"
+    r"(?P<effect>opened|added|navigated|loaded|applied|updated|saved|activated|staged|copied|switched|"
+    r"created|prepared|rendered|generated|made the change|built the|showing in|displayed|"
+    r"issued|revoked|removed|undone|reverted|changed your|set the filter|filtered the pool))\b")
+
+
+def unsupported_performance(text):
+    return bool(_QUALITATIVE.search(normalize(text).replace("‑", "-").replace("–", "-")))
+
+
+def unsupported_completion(text, *, has_brief=False):
+    # Server proposals cannot certify a client effect. A validated staff brief is the only
+    # structured artifact this endpoint currently delivers.
+    text = normalize(text).replace("no brief issued", "no brief")
+    return any(not has_brief or (m["item"] or m["ready"]) != "brief"
+               for m in _COMPLETION.finditer(text) if not m["effect"] or
+               re.search(r"\b(?:i|we|i.ve|we.ve|already|just|now|successfully|has been|have been|was|is|"
+                         r"have|workspace|draft|forge|view|plan|picks?|tasks?|filters?)\b", text)
+               or m.start() == 0)
 
 
 _PATCH_CLAIM = re.compile(
@@ -904,6 +947,8 @@ class FactRegistry:
     def check_patch_changes(self, text):
         """Validate complete change clauses before masking any of their numbers."""
         diff = self.facts.get("cached_diff", {})
+        if unsupported_performance(text):
+            return None
         if not diff and not self.facts.get("forge_simulation"):
             return text
         changed = {row["champion_id"]: _patch_fields(row) for row in diff.get("changes", [])}
@@ -1220,6 +1265,8 @@ def checked_prose(text, facts, opponent, question=""):
     """Return checked prose or a bounded family. Never return rejected text."""
     text = normalize(text).replace("\u066a", "%")
     text = re.sub(r"\bvs\.(?=\s)", "vs", text)
+    if re.search(r"\b(?:null|undefined|nan|none|n/a)\b(?! left)", text):
+        return None, "mechanic_support"
     if _FORBIDDEN.search(text) or re.search(r"\d(?:games?|maps?|matches|wins?|bans?|seconds?)\b", text, re.I):
         return None, "forbidden_or_format"
     registry = FactRegistry(facts)

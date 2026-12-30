@@ -16,14 +16,16 @@ from pydantic import TypeAdapter, ValidationError
 from . import domain, fixture
 from .adapters.riot_catalog import read_catalog, read_catalog_patch_diff, read_champion_kit
 from .adapters.riot_static import PATCH
-from .auth import StaffPrincipal
+from .auth import StaffPrincipal, can_perform
+from .scrim_models import ScrimQuery
+from .scrim_store import ScrimStore
 from .clash_prep import evaluate_clash_pool
 from .copilot_aliases import cached_names, canonical_question, champion_spans, normalize, team_mentions
 from .reserve_answer import is_reserve_question, reserve_answer
 from .copilot_language import (
     _OPPONENT as _VERSUS, WIN_RATE, checked_prose, grounded_fact_percentages as _grounded_fact_percentages,
     matchup_patches, matchup_sides, objective_events, question_language, requested_roles as _requested_roles,
-    requested_versions, unavailable_scope,
+    requested_versions, unavailable_scope, unsupported_completion, unsupported_performance,
 )
 from .copilot_llm import PROVIDERS, Provider, Transport, _send, chat_envelope
 from .copilot_models import (
@@ -33,7 +35,7 @@ from .copilot_models import (
 )
 from .domain import DomainError
 from .kb_models import LEAGUES, KbMatchupsQuery, KbQuery
-from .kb_service import KbService, bounds
+from .kb_service import KbService, bounds, summary as stage_summary
 from .scouting import ScoutingService
 from .store import Store
 from .roster_rules import readiness
@@ -136,6 +138,8 @@ def _summary(description):
                 or re.match(r"(?:it|this|that|they|then|additionally|instead|otherwise|her|his|nearby)\b", sentence, re.I)):
             continue
         choices.append(sentence)
+    choices = [s for s in choices if not re.search(r"\b(?:null|none|undefined|nan)\b", s, re.I)
+               and not unsupported_completion(s) and not unsupported_performance(s)]
     return max(choices, key=lambda t: (bool(re.search(r"\b(?:if|unless|cannot|stop|blocks?)\b", t, re.I)),
                                        len(t)), default="")
 
@@ -152,7 +156,7 @@ def _compact(value):
 
 
 def _reach(value):
-    if value and all(re.fullmatch(r"\d+(?:\.\d+)?", v.strip()) and 25 < float(v) < 25000
+    if isinstance(value, str) and value and all(re.fullmatch(r"\d+(?:\.\d+)?", v.strip()) and 25 < float(v) < 25000
                      for v in value.split("/")):
         return value
     return None
@@ -182,6 +186,8 @@ def _kit_block(cache, version, targets, *, forge=False):
 def _simulation(context, catalog, reset):
     names = {c.id: c.name for c in catalog.champions}
     simulation = context.model_dump()
+    # A client edition is an equality check only and never becomes evidence.
+    simulation.pop("evaluation_id", None)
     simulation["basis"] = "HYPOTHETICAL_SIMULATION"
     bounds(KbQuery(league=context.league, from_patch=context.from_patch, to_patch=context.to_patch), reset)
     ids = [context.candidate_id] if context.candidate_id else []
@@ -193,9 +199,16 @@ def _simulation(context, catalog, reset):
             if names.get(cid) != slot["champion_name"]:
                 raise DomainError("INVALID_SCHEMA", "Unknown Forge champion or mismatched name.", 422)
             ids.append(cid)
+    if any(cid not in names for cid in context.priority_bans):
+        raise DomainError("INVALID_SCHEMA", "Unknown Forge ban.", 422)
     if context.candidate_id and context.candidate_id not in names:
         raise DomainError("INVALID_SCHEMA", "Unknown Forge candidate.", 422)
     return simulation, ids
+
+
+def _display_terms(text):
+    return (text.replace("BOT_2V2", "Bot 2v2").replace("ALL_TIER1", "All Tier-1")
+            .replace("MID_JGL_2V2", "Mid + Jungle 2v2"))
 
 
 def _percent(value):
@@ -320,7 +333,7 @@ def _workspace(state):
     }
 
 
-def _verification_failure(text: str, facts: dict, question: str = "", *, model: str = "") -> VerifierRuleFamily | None:
+def _verification_failure(text: str, facts: dict, question: str = "", *, model: str = "", has_brief=False) -> VerifierRuleFamily | None:
     series = facts.get("workspace", {})
     names = series.get("teams", {})
     ally = series.get("staff_team")
@@ -331,7 +344,7 @@ def _verification_failure(text: str, facts: dict, question: str = "", *, model: 
         ally_team_name=names.get(ally, "our team"),
         enemy_team_name=next((v for k, v in names.items() if k != ally), "opponent"),
     )
-    if not text.strip() or len(text) > _REPLY_LIMIT:
+    if not text.strip() or len(text) > _REPLY_LIMIT or unsupported_completion(text, has_brief=has_brief):
         return "forbidden_or_format"
     normalized, reason = checked_prose(text, facts, ctx.enemy_team_name, question)
     if not normalized:
@@ -371,16 +384,60 @@ def _next_step(state):
 
 def _grounded(value, facts, question=""):
     if isinstance(value, dict):
-        query = facts.get("matchup_query", {})
+        query = facts.get("matchup_query") or facts.get("meta_context", {})
         return all((key in ("patch_filter", "from_patch", "to_patch") and item in
                     (query.get("from_patch"), query.get("to_patch"), facts.get("meta", {}).get("selected_patch")))
                    or _grounded(item, facts, question) for key, item in value.items())
     if isinstance(value, list):
         return all(_grounded(item, facts, question) for item in value)
-    return value is None or isinstance(value, bool) or _verified(value, facts, question)
+    return value is None or isinstance(value, (bool, int)) or _verified(value, facts, question)
 
 
-def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question=""):
+def _forge_conflicts(data, names, excluded, available, simulation):
+    """Canonicalize only after checking every requested position. Never return a subset."""
+    errors, seen = [], set()
+    for side in ("ally_slots", "enemy_slots", "priority_bans"):
+        slots = data.get(side, [] if side == "priority_bans" else None)
+        if not isinstance(slots, list):
+            errors.append(f"Missing or invalid {side.replace('_', ' ')}.")
+            continue
+        if len(slots) > 5:
+            errors.append(f"Too many {side.replace('_', ' ')}.")
+        roles, canonical = set(), []
+        for index, slot in enumerate(slots, 1):
+            pos = f"{side.split('_')[0].title()} {index}"
+            if not isinstance(slot, dict):
+                errors.append(f"{pos} is invalid.")
+                continue
+            cid = slot.get("champion_id")
+            if "side" in slot:
+                errors.append(f"{pos} has a conflicting side.")
+            if side != "priority_bans":
+                role = slot.get("role")
+                if role not in _ROLES:
+                    errors.append(f"{pos} needs a role.")
+                elif role in roles:
+                    errors.append(f"{pos} duplicates role {role}.")
+                else:
+                    roles.add(role)
+                if isinstance(cid, str) and cid in simulation.get("priority_bans", []):
+                    errors.append(f"{pos} conflicts with a priority ban.")
+            if not isinstance(cid, str) or cid not in names:
+                errors.append(f"{pos} has an unknown champion ID.")
+                continue
+            if cid in seen:
+                errors.append(f"{pos} duplicates {names[cid]} or conflicts with a ban.")
+            if cid in excluded or (available is not None and cid not in available and data.get("priority_bans")):
+                errors.append(f"{pos} · {names[cid]} unavailable. Check bans and Fearless history.")
+            seen.add(cid)
+            canonical.append({**slot, "champion_name": names[cid]})
+        data[side] = canonical
+    if not seen and data.get("operation", "stage") not in ("undo", "copy_to_branch"):
+        errors.append("Name a champion and role to stage.")
+    return errors
+
+
+def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question="", *, conflicts=None):
     """Rebuild identities from this snapshot. One invalid option cannot poison its siblings."""
     names = {c.id: c.name for c in catalog.champions}
     step = _next_step(state)
@@ -401,47 +458,34 @@ def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question=
                 continue
             data.update(champion_name=available[cid], team_name=facts["workspace"]["teams"][step.team_id])
         elif kind == "propose_forge_lineup":
-            if any(not isinstance(data.get(side), list) or len(data[side]) > 5 for side in ("ally_slots", "enemy_slots")):
+            simulation = facts.get("forge_simulation", {})
+            errors = _forge_conflicts(data, names, excluded, available if state else None, simulation)
+            if errors:
+                if conflicts is not None:
+                    conflicts.extend(errors)
                 continue
-            seen = set()
-            for side in ("ally_slots", "enemy_slots"):
-                slots = data.get(side)
-                roles = set()
-                canonical = []
-                for slot in slots:
-                    if not isinstance(slot, dict):
-                        continue
-                    role, cid = slot.get("role"), slot.get("champion_id")
-                    if (role not in _ROLES or role in roles or not isinstance(cid, str)
-                            or cid not in names or cid in seen):
-                        continue
-                    canonical.append({**slot, "champion_name": names[cid]})
-                    roles.add(role)
-                    seen.add(cid)
-                data[side] = canonical
-            if not seen:
-                continue
-            bans = data.get("priority_bans", [])
-            if not isinstance(bans, list) or len(bans) > 5:
-                continue
-            canonical_bans = []
-            for ban in bans:
-                cid = ban.get("champion_id") if isinstance(ban, dict) else None
-                if not isinstance(cid, str) or cid not in names or cid in seen:
-                    break
-                seen.add(cid)
-                canonical_bans.append({**ban, "champion_name": names[cid]})
-            if len(canonical_bans) != len(bans):
-                continue
-            # Catalog-only rehearsals can preview a different edition. Never
-            # suggest spent champions or priority bans outside the series pool.
-            if seen & excluded or (state and bans and not seen.issubset(available)):
-                continue
-            data["priority_bans"] = canonical_bans
+            if simulation.get("branch"):
+                data.update(target_branch=simulation["branch"], base_revision=simulation["branch_revision"])
+            else:
+                data.update(target_branch=None, base_revision=None)
+            if data.get("operation", "stage") != "stage" or data.get("copy_after_stage"):
+                continue  # Only explicit local commands can propose inverse or cross-branch operations.
+            if facts.get("requested_intent") == "package":
+                supported = _role_support(facts)
+                if any((slot["role"], slot["champion_id"]) not in supported for slot in data["ally_slots"]):
+                    continue
+        elif kind == "propose_draft_undo":
+            continue  # Always derive the official turn from the live draft.
         elif kind == "navigate_ui":
+            if any(data.get(k) is not None for k in ("series_target", "series_revision", "kit_champion_id",
+                                                      "kit_compare_from", "kit_compare_to")):
+                continue
             if data.get("observer_target") and (data.get("view") != "research"
                                                 or data["observer_target"] != _observer(question)):
                 continue
+            if facts.get("requested_intent") == "navigate" and (target := _target(question, facts)):
+                if data.get("view") and data["view"] != target:
+                    data["auto_apply"] = False
             if not data.get("view"):
                 inferred = _target(question, facts) or ("meta" if (data.get("role_filter") or data.get("sort_by")) else None)
                 if inferred in _VIEWS:
@@ -460,8 +504,10 @@ def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question=
                                   "ally_partner_champion", "opponent_partner_champion", "league_filter",
                                   "from_patch", "to_patch", "patch_filter"):
                         data[field] = requested[field]
-            if "auto_apply" not in data and facts.get("requested_intent") == "navigate":
-                data["auto_apply"] = True
+            if facts.get("requested_intent") == "navigate":
+                data.setdefault("auto_apply", True)
+            elif "requested_intent" in facts and not re.search(r"\b(?:open|show|filter|navigate)\b", question, re.I):
+                data["auto_apply"] = False
         elif kind in ("propose_plan_draft", "propose_role_tasks") and not state:
             continue
         try:
@@ -516,10 +562,21 @@ _MANUAL = re.compile(
 _MANUAL_VIEWS = {"replay", "signals", "clash", "playbook", "research", "review"}
 
 
+_CUSTOM = re.compile(
+    r"\b(?:tables?|checklists?|cards?|player[- ]safe|locker[- ]room|custom (?:format|brief)|"
+    r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ](?:bullet(?: point)?s?|lines?|rows?|columns?))\b", re.I)
+_CHANGE = re.compile(r"\b(?:changes?|changed|buff\w*|nerf\w*|adjust\w*|updated?|deltas?|diff\w*|patch notes)\b", re.I)
+_INSPECT = re.compile(r"\b(?:open|show|launch|inspect)\b.*\bkit inspector\b", re.I)
+_UNDO = re.compile(r"\b(?:undo|revert|reverse)\b", re.I)
+_FORGE_EDIT = re.compile(r"\b(?:stage|copy|replace|remove|undo|revert|load|move|swap|propose|add)\b", re.I)
+
+
 def _requested_team(question):
     match = re.search(r"\b(?:scout(?:ing)?|\u0441\u043a\u0430\u0443\u0442\u0438\u043d\u0433|\u0440\u043e\u0437\u0432\u0456\u0434\u043a\u0430)\s+(?:(?:for|of|\u043a\u043e\u043c\u0430\u043d\u0434\u044b|\u043a\u043e\u043c\u0430\u043d\u0434\u0438)\s+)?(.+)", question, re.I)
     if match:
         name = match[1].strip(" .?!\"'")
+        if re.match(r"(?:(?:the|our|staff|scouting|internal|current)\s+)*(?:notes?|lineup|table|report|checklist|card)\b", name, re.I):
+            return None
         if name and not re.fullmatch(r"(?:(?:the|our|active|current|next) )*opponent|\u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0430|\u0441\u0443\u043f\u0435\u0440\u043d\u0438\u043a\u0430", name, re.I):
             return name[:80]
     return None
@@ -540,13 +597,15 @@ def _cohort(question):
 
 
 def _matchup_query(question, catalog):
+    if _CUSTOM.search(question) or re.search(r"\bearly\s+vs\.?\s+mid\b", question, re.I):
+        return None
     question = normalize(question)
     roles = _requested_roles(question)
     sides = matchup_sides(question, _mentions(question, catalog))
     if sides is None:
         return None
     allies, enemies = sides
-    if len(allies) > 2 or len(set(allies + enemies)) != len(allies + enemies):
+    if max(len(allies), len(enemies)) > 2 or len(set(allies + enemies)) != len(allies + enemies):
         return None
     first, last = matchup_patches(question)
     duo = len(enemies) == 2 or bool(re.search(r"2v2|2\u04452|duo", question, re.I)) or (
@@ -619,6 +678,12 @@ def _intent(question, requested, facts=None):
     if re.search(r"\b(?:next (?:ban|pick)|draft (?:step|plan|options)|(?:should|to) (?:we )?(?:pick|ban)|"
                  r"\u043f\u0438\u043a\u043d\u0443\u0442\w*|\u0437\u0430\u0431\u0430\u043d\w*|\u0432\u0437\u044f\u0442\u044c|\u043e\u0431\u0440\u0430\u0442\u0438|\u043f\u0456\u043a\u043d\u0443\u0442\w*|\u0441\u043b\u0435\u0434\u0443\u044e\u0449\w* (?:\u0431\u0430\u043d|\u043f\u0438\u043a)|\u043d\u0430\u0441\u0442\u0443\u043f\u043d\w* (?:\u043f\u0456\u043a|\u0431\u0430\u043d))\b", question, re.I):
         return "draft_plan"
+    if facts and (facts.get("visible_matchup") or facts.get("meta_context")) and not facts.get("mentioned"):
+        # "Review this pairing" asks about the displayed rows, not the post-game Review view.
+        if re.search(r"\b(?:this|current|these|visible)\b", question, re.I) and (
+                not view or view in ("meta", "matchups", "review")
+                and not re.search(r"\b(?:open|navigate|go to|switch|filter|sort)\b", question, re.I)):
+            return "inspect"
     if view and re.search(r"\b(?:open|go to|show|list|compare|inspect|display|navigate to|take me to|"
                           r"\u043f\u043e\u043a\u0430\u0436\w*|\u043e\u0442\u043a\u0440\w*|\u0432\u0456\u0434\u043a\u0440\w*|\u043f\u043e\u0440\u0456\u0432\u043d\u044f\w*|\u0441\u0440\u0430\u0432\u043d\u0438\w*|muestra\w*|abre|ver)\b|\ubcf4\uc5ec|\u8868\u793a|\u67e5\u770b", question, re.I):
         return "navigate"
@@ -632,8 +697,10 @@ def _intent(question, requested, facts=None):
 def _target(question, facts=None):
     if (facts or {}).get("clash_requested"):
         return "clash"
-    if _KIT.search(question):
+    if _KIT.search(question) or _CUSTOM.search(question) or re.search(r"\bearly\s+vs\.?\s+mid\b", question, re.I):
         return None
+    if re.search(r"\blab\b", question, re.I):
+        return "research"
     if _observer(question):
         return "research"
     if _ADAPT.search(question):
@@ -648,7 +715,7 @@ def _target(question, facts=None):
         return "signals"
     if (re.search(r"\b(?:2v2|counters?|duo)\b", question, re.I)
             or "+" in question and len(_requested_roles(question)) == 2
-            or _VERSUS.search(question) and len((facts or {}).get("catalog", {})) >= 2):
+            or _VERSUS.search(question) and len((facts or {}).get("mentioned", [])) >= 2):
         return "matchups"
     for view, pattern in (
         ("forge", r"\bforge\b|\u043a\u0443\u0437\u043d\u0438\u0446|\u043a\u0443\u0437\u043d[\u044f\u0456]|\ud3ec\uc9c0"),
@@ -668,7 +735,7 @@ def _target(question, facts=None):
     team = (facts or {}).get("scouting", {}).get("team_name")
     if team and team.casefold() in question.casefold():
         return "scouting"
-    if WIN_RATE.search(question) or _requested_roles(question):
+    if WIN_RATE.search(question) or _requested_roles(question) or re.search(r"\bdominat", question, re.I):
         return "meta"
     return None
 
@@ -695,6 +762,11 @@ def _navigation(view, question, facts):
         action["sort_by"] = "WIN_RATE" if WIN_RATE.search(question) else "PRESENCE"
     if view == "meta":
         action["patch_filter"] = facts.get("meta", {}).get("selected_patch")
+        if context := facts.get("meta_context"):
+            action.update(league_filter=context["league"], role_filter=action["role_filter"] or (
+                context["role"] if context["role"] != "ALL" else None),
+                from_patch=action["patch_filter"] or context["from_patch"],
+                to_patch=action["patch_filter"] or context["to_patch"])
     if view == "scouting":
         action["opponent_filter"] = facts.get("scouting_lookup_miss") or facts.get("scouting", {}).get("team_name")
     return action
@@ -733,12 +805,19 @@ _KIT_TEXT = {
 }
 
 
+def _cooldown(slot, entry):
+    value = entry.get("cooldown")
+    if value is None or not re.fullmatch(r"\d+(?:\.\d+)?(?:/\d+(?:\.\d+)?)*", str(value)):
+        return f"{slot} CD unverified"
+    return f"{slot} CD {value}s"
+
+
 def _cooldowns(kits, catalog, question, *, covered=()):
     """All four spells fit even for a full Forge handoff."""
     requested = _requested_slots(question)
     order = dict.fromkeys([*requested, "Q", "W", "E", "R"])
     for cid, kit in kits.items():
-        values = [f"{slot} CD {kit['spells'][slot]['cooldown']}s" for slot in order if (cid, slot) not in covered]
+        values = [_cooldown(slot, kit["spells"].get(slot, {})) for slot in order if (cid, slot) not in covered]
         if values:
             yield catalog.get(cid, cid) + " · " + " · ".join(values)
 
@@ -804,7 +883,16 @@ def _kit_reply(question, facts, *, supplement=False):
         kits = {cid: kit for cid, kit in kits.items() if cid in named}
     lines = [f"Data Dragon {reference.get('build') or ''} · {header}"]
     if forge:
-        lines.append("Hypothetical Forge lineup. Confirm lane assignments before using this comparison.")
+        if forge.get("branch"):
+            lines.append(f"Branch {forge['branch']} · {len(forge['ally_slots'])}/5 allies · hypothetical")
+            for side, label in (("ally_slots", "Ally"), ("enemy_slots", "Enemy")):
+                if forge[side]:
+                    lines.append(label + " · " + ", ".join(f"{s['champion_name']} {s['role']}" for s in forge[side]))
+            if forge.get("selected_role"):
+                lines.append("Next · " + forge["selected_role"])
+            lines.append("Check lane priority before committing to river. If it is missing, reset together.")
+        else:
+            lines.append("Hypothetical Forge lineup. Confirm lane assignments before using this comparison.")
     if len(kits) > 1 and not supplement:
         lines.append(conditional)
         if language in ("ru", "uk", "ko", "es") and not _requested_slots(question):
@@ -814,6 +902,8 @@ def _kit_reply(question, facts, *, supplement=False):
     changes = [c for c in diff["changes"] if not named or c["champion_id"] in named]
     if diff.get("status") != "ready":
         lines.append(unavailable)
+        if reference.get("build"):
+            lines.append(f"Missing cached comparison for {reference['build']}. Check both kit editions.")
     else:
         lines.append(f"Cached builds {diff['from']} to {diff['to']}")
         if not diff.get("slot_status") and not changes:
@@ -828,10 +918,20 @@ def _kit_reply(question, facts, *, supplement=False):
     # Reserve the compact values first. Expand to named spells when the answer fits.
     details = []
     for champion in changes:
+        if (re.search(r"attack[- ]speed|attacks? faster", question, re.I)
+                and not any(c["field"].startswith("attackspeed") for c in champion["changes"])):
+            lines.append(f"{champion['name']} · No attack-speed change in these tracked fields. No tier rating inferred.")
         for change in champion["changes"]:
             field = change["field"].replace("_burn", "").replace("_", " ").replace(".", " ")
             field = field.replace("spellblock", "MR").replace("mp", "mana")
+            if change["field"] in ("armor_per_level", "spellblock_per_level"):
+                stat = "armor" if change["field"] == "armor_per_level" else "magic resistance"
+                if all(isinstance(change[k], (float, int)) for k in ("before", "after")):
+                    direction = "increased" if change["after"] > change["before"] else "decreased"
+                    field = f"{stat} growth {direction}"
             delta = f"{change['before']} → {change['after']}"
+            if any(str(change[k]).lower() in ("none", "null", "nan", "undefined") for k in ("before", "after")):
+                delta = "Comparison unverified"
             if field.endswith(" range") and not all(_reach(str(change[k])) for k in ("before", "after")):
                 delta = "Reach unverified"
             lines.append(f"{champion['name']} · {field} {delta}")
@@ -855,9 +955,9 @@ def _kit_reply(question, facts, *, supplement=False):
                 title = f"{name} · passive · {entry['name']}"
             else:
                 entry = kits[cid]["spells"][slot]
-                reach = _reach(entry["range"])
+                reach = _reach(entry.get("range"))
                 distance = f"{slot} range {reach}" if reach else "Reach unverified"
-                title = f"{name} · {slot} CD {entry['cooldown']}s / {distance} · {entry['name']}"
+                title = f"{name} · {_cooldown(slot, entry)} / {distance} · {entry['name']}"
                 if len(kits) == 2 and slot in _requested_slots(question) and "stop enemy dashes" in entry["summary"]:
                     lines.append(f"{name} {slot} · " + _DASH_CHECK.get(language, _DASH_CHECK["en"]))
             spells.append((title, entry.get("summary")))
@@ -898,7 +998,7 @@ def _wrong_kit_language(question, reply):
 
 def _meta_reply(facts, question):
     meta = facts["meta"]
-    by_rate = WIN_RATE.search(question)
+    by_rate = WIN_RATE.search(question) or facts.get("meta_context", {}).get("sort_by") == "WIN_RATE"
     league = meta.get("league")
     cohort = league if league and league != "ALL_TIER1" else "Tier 1"
     first, last = (meta["horizon"].get(key) for key in ("effective_from_patch", "to_patch"))
@@ -922,10 +1022,23 @@ def _meta_reply(facts, question):
     key = "smoothed_stage_wr_pct" if by_rate else "presence_pct"
     limit = 5 if len(facts["meta_by_role"]) <= 3 else 3
     for role, rows in facts["meta_by_role"].items():
-        for row in rows[:limit]:
+        selected = [row for row in rows if row["champion_id"] in facts.get("mentioned", [])]
+        if facts.get("mentioned") and not selected:
+            continue
+        for index, row in enumerate(selected or rows[:limit]):
+            if (selected or index == 0) and row["games"] < 5 and row.get("wilson_95") and row["smoothed_stage_wr_pct"]:
+                low, high = row["wilson_95"]
+                cutoff = last or meta.get("latest_stage_patch") or "latest in this edition"
+                prefix = f"{roles.get(role, role)} · {row['name']} {row[key]} {metric} ({row['games']} {unit})"
+                lines.append(f"{prefix} · {row['wins']}/{row['games']} wins · "
+                             f"{row['smoothed_stage_wr_pct']} smoothed · Wilson 95% [{low:.1%}–{high:.1%}]. "
+                             f"Cutoff · {cutoff}. Too few games to establish dominance.")
+                continue
             if row[key]:
                 lines.append(f"{roles.get(role, role)} · {row['name']} {row[key]} {metric} ({row['games']} {unit})")
-    return "\n".join(lines)
+    if len(lines) == 2:
+        lines.append("No matching stage sample at this cutoff.")
+    return _CatalogReply("\n".join(lines))
 
 
 def _evidence_reply(view, facts, question):
@@ -984,8 +1097,100 @@ def _evidence_reply(view, facts, question):
     if view == "matchups":
         if not facts.get("matchup_context"):
             return "No matching stage sample. Check both sides and the lane in Matchups."
-        return "Compare the historical matchups below. Check games played before choosing a counter."
+        query = facts.get("matchup_query", {})
+        rows = facts["matchup_context"]
+        required = ["champion_id", "opponent_id"]
+        if query.get("mode") == "2v2":
+            required += ["ally_partner_id", "opponent_partner_id"]
+        if len(rows) == 1 and all(query.get(k) for k in required) and rows[0]["games"]:
+            row = rows[0]
+            low, high = stage_summary(row["champion"], row["games"], row["wins"])["wilson_95"]
+            label = "Fictional" if facts["meta"]["synthetic"] else "Historical"
+            return _CatalogReply(f"{label} · {row['wins']}/{row['games']} wins · "
+                                 f"{row['smoothed_stage_wr_pct']} smoothed · Wilson 95% [{low:.1%}–{high:.1%}]. "
+                                 "Check the ordered sides before choosing a counter.")
+        return "Check the ordered sides and games played before choosing a counter."
     return "Review the option below."
+
+
+def _inspection(facts, cid, *, open_now):
+    return _ACTION.validate_python(dict(
+        kind="navigate_ui", view="forge", kit_champion_id=cid, kit_compare_from=facts["cached_diff"]["from"],
+        kit_compare_to=facts["reference_only"]["build"], auto_apply=open_now,
+        label="Inspect " + facts["catalog"][cid], rationale="Check the cached build and rank before trading."))
+
+
+def _forge_command(question, state, catalog, facts):
+    """Parse explicit rehearsal commands without filling missing roles from catalog order."""
+    simulation = facts.get("forge_simulation", {})
+    branch = simulation.get("branch", "A")
+    targets = [b.upper() for b in re.findall(r"\bbranch\s+([ab])\b", question, re.I)]
+    copy = bool(re.search(r"\bcopy\b", question, re.I))
+    operation = ("undo" if _UNDO.search(question) else
+                 "remove" if re.search(r"\bremove\b", question, re.I) else
+                 "replace" if re.search(r"\b(?:replace|move|swap)\b", question, re.I) else "stage")
+    names = {c.id: c.name for c in catalog.champions}
+    matches = list(champion_spans(question, names))
+    if copy and not matches:
+        operation = "copy_to_branch"
+    target = targets[0] if targets else branch
+    if operation == "copy_to_branch":
+        target = targets[-1] if targets else ("B" if branch == "A" else "A")
+    if operation in ("undo", "copy_to_branch", "remove", "replace") and (
+            not simulation or operation != "copy_to_branch" and target != branch):
+        return None, ["Open the source branch first."]
+    if operation == "copy_to_branch" and (target == branch or simulation.get("is_empty_branch")):
+        return None, ["Choose the populated source and the other destination branch."]
+    if copy and matches and len(targets) == 1 and re.search(r"\bcopy to branch\b", question, re.I):
+        target = branch
+    if copy and matches and targets and targets[-1] == target:
+        return None, ["Choose a different copy destination."]
+    data = dict(kind="propose_forge_lineup", operation=operation, target_branch=target,
+                base_revision=simulation.get("branch_revision"), copy_after_stage=copy and bool(matches),
+                label=f"{operation.replace('_', ' ').capitalize()} · Branch {target}",
+                rationale="Preview only. Check both sides and bans before staging.",
+                ally_slots=[], enemy_slots=[], priority_bans=[])
+    errors = []
+    for i, (start, end, cid) in enumerate(matches):
+        prior = question[matches[i-1][1] if i else 0:start]
+        after = question[end:matches[i+1][0] if i+1 < len(matches) else None]
+        sides = re.findall(r"\b(ally|allies|enemy|enemies|against|vs|bans?)\b", question[:start], re.I)
+        side = sides[-1].lower() if sides else "ally"
+        if side.startswith("ban"):
+            data["priority_bans"].append(dict(champion_id=cid))
+            continue
+        key = "ally_slots" if side.startswith("all") else "enemy_slots"
+        role_word = r"(top|jungle|jgl|mid(?:dle)?|bot(?:tom)?|adc|support|sup)"
+        suffix = re.match(r"[\s:-]*(?:to\s+)?" + role_word + r"\b", after, re.I)
+        prefix = re.search(r"\b" + role_word + r"[\s:-]*$", prior, re.I)
+        role = _requested_roles((suffix or prefix)[1])[0] if suffix or prefix else next(
+            (s["role"] for s in simulation.get(key, []) if s["champion_id"] == cid), None)
+        data[key].append(dict(role=role, champion_id=cid))
+    if re.search(r"\bswap\b", question, re.I):
+        pair = data["ally_slots"]
+        if len(pair) != 2:
+            errors.append("Choose two allies to swap.")
+        else:
+            pair[0]["role"], pair[1]["role"] = pair[1]["role"], pair[0]["role"]
+    # A role-labelled unknown must not disappear during catalog extraction.
+    masked = question
+    for start, end, _ in reversed(matches):
+        masked = masked[:start] + " @ " + masked[end:]
+    if matches and re.search(r"(?i)\b(?!(?:and|as|to|for|in|at|the|our|enemy|ally|stage|add|load|with)\b)"
+                             r"[a-z]\w*\s+(?:top|jungle|middle|bottom|support)\b", masked):
+        errors.append("Unknown champion before a role.")
+    if matches and re.search(r"(?i)\b(?:top|jungle|middle|bottom|support)\s*[:=-]?\s+"
+                             r"(?!(?:and|against|vs|in|for|on|to|as|then|with|from|or|branch|ban|ally|enemy)\b)[a-z]\w*", masked):
+        errors.append("Unknown champion after a role.")
+    if matches and re.search(r"(?i)(?:,|\band\b|\bban\b)\s+(?!(?:and|copy|compare|open|show|in|with|"
+                             r"enemy|ally|against|ban|stage|add|top|jungle|bottom|mid(?:dle)?|support|adc|sup)\b)"
+                             r"[a-z]\w*\s*(?:[,.]|$|\bin forge\b|\bin branch\b)", masked):
+        errors.append("Unknown champion in the requested lineup.")
+    pool = domain.pool(state) if state else []
+    available = {c["champion_id"] for c in pool if c["available"]} if state else None
+    excluded = {c["champion_id"] for c in pool if not c["available"]}
+    errors.extend(_forge_conflicts(data, names, excluded, available, simulation))
+    return (None, errors) if errors else (_ACTION.validate_python(data), [])
 
 
 def _lineup(question, series, catalog, anchor_role=None):
@@ -1118,13 +1323,20 @@ def _brief(question, facts):
                 macro_and_micro=clean(micro), caveats=[])
 
 
+def _role_support(facts):
+    return {(role, row["champion_id"]) for role, rows in facts.get("meta_by_role", {}).items()
+            for row in rows if row["games"] and row["available_in_series"]} | {
+        (p["role"], cid) for p in facts.get("workspace", {}).get("roster_starters", [])
+        for cid in p["remaining_open_ids"]}
+
+
 def _response_lineup(facts, catalog):
     known = {c.id for c in catalog.champions}
     slots, selected = [], set()
     for role, rows in facts.get("meta_by_role", {}).items():
         for row in rows:
             cid = row["champion_id"]
-            if row["available_in_series"] and cid in known and cid not in selected:
+            if row["games"] and row["available_in_series"] and cid in known and cid not in selected:
                 slots.append(dict(role=role, champion_id=cid))
                 selected.add(cid)
                 break
@@ -1133,14 +1345,16 @@ def _response_lineup(facts, catalog):
         if any(slot["role"] == role for slot in slots):
             continue
         choice = next((c for c in options if c["champion_id"] in known and c["champion_id"] not in selected and c.get("primary_role") == role), None)
-        if not choice and facts.get("requested_intent") == "package":
-            choice = next((c for c in options if c["champion_id"] in known and c["champion_id"] not in selected), None)
+        if not choice:
+            choice = next((dict(champion_id=cid) for player in facts.get("workspace", {}).get("roster_starters", [])
+                           if player["role"] == role for cid in player["remaining_open_ids"]
+                           if cid in known and cid not in selected), None)
         if choice:
             slots.append(dict(role=role, champion_id=choice["champion_id"]))
             selected.add(choice["champion_id"])
     if slots:
         bans = [dict(champion_id=c["champion_id"]) for c in options
-                if c["champion_id"] in known and c["champion_id"] not in selected]
+                if c.get("presence_pct") and c["champion_id"] in known and c["champion_id"] not in selected]
         return dict(kind="propose_forge_lineup", label="Prepare our response",
                     ally_slots=slots, enemy_slots=[], priority_bans=bans[:3],
                     rationale="Rehearse open picks. Role placements are provisional. Check player pools before confirming.")
@@ -1368,7 +1582,8 @@ class CopilotService:
 
     def _patch_status(self, question, versions, stats):
         # Matchup bounds can include empty patches. Independent patch lookups need their own rows.
-        if self.kb.path and all(v.count(".") == 1 for v in versions) and not _KIT.search(question):
+        if self.kb.path and all(v.count(".") == 1 for v in versions) and not (
+                _KIT.search(question) or _CHANGE.search(question) and not stats):
             if len(versions) == 2 and not re.search(r"\b(?:matchups?|[12]v[12])\b", question, re.I):
                 if any(self._patch_status(question, [v], stats) != "available" for v in versions):
                     return "unavailable"
@@ -1381,7 +1596,7 @@ class CopilotService:
                     return "empty"
             except DomainError:
                 return "unavailable"
-        if stats:
+        if stats and not (_KIT.search(question) or _CHANGE.search(question)):
             return "unavailable"
         builds = read_catalog_patch_diff(self.store.catalog_path).cached_versions
         return "available" if all(any(v in (b, b.rsplit(".", 1)[0]) for b in builds) for v in versions) else "unavailable"
@@ -1394,8 +1609,12 @@ class CopilotService:
         simulation = facts.get("forge_simulation")
         scope = (dict(league=simulation["league"], from_patch=simulation["from_patch"], to_patch=simulation["to_patch"])
                  if simulation else dict(league=_cohort(question)))
+        if visible := facts.get("meta_context"):
+            scope.update(league=visible["league"], from_patch=visible["from_patch"], to_patch=visible["to_patch"])
+            if not roles and visible["role"] != "ALL":
+                roles = [visible["role"]]
         if matchup := facts.get("matchup_query"):
-            scope.update(from_patch=matchup["from_patch"], to_patch=matchup["to_patch"])
+            scope.update(league=matchup["league"], from_patch=matchup["from_patch"], to_patch=matchup["to_patch"])
         patches = requested_versions(question) if not simulation and _target(question, facts) == "meta" else []
         if len(patches) == 2 and all(v.count(".") == 1 for v in patches):
             scope.update(from_patch=patches[0], to_patch=patches[1])
@@ -1405,7 +1624,7 @@ class CopilotService:
         samples = {cid: c.games for cid, c in records.items() if not targets or cid in targets}
         summary = {"synthetic": data.synthetic, "matches": data.total_matches, "league": league,
                    "horizon": data.horizon.model_dump(), "sample_games": dict(list(samples.items())[:5])}
-        by_rate = bool(WIN_RATE.search(question))
+        by_rate = bool(WIN_RATE.search(question)) or facts.get("meta_context", {}).get("sort_by") == "WIN_RATE"
         if len(patches) == 1 and patches[0].count(".") == 1:
             version = patches[0]
             query = KbQuery(league=league, from_patch=version, to_patch=version)
@@ -1439,7 +1658,7 @@ class CopilotService:
         leaders = {}
         for role in roles or _ROLES:
             limit = 10 if roles else 5
-            group = self.kb.champions(KbQuery(role=role, limit=250 if by_rate else limit, **scope),
+            group = self.kb.champions(KbQuery(role=role, limit=250 if by_rate or targets else limit, **scope),
                                       reset, by_presence=not by_rate)
             if by_rate:
                 group.champions.sort(key=lambda c: (-(c.shrunk_win_rate or 0), -c.games))
@@ -1447,13 +1666,18 @@ class CopilotService:
                 raise DomainError("SOURCE_UNAVAILABLE", "Stage edition changed.", 503)
             leaders[role] = [
                 dict(champion_id=c.champion_id, name=names.get(c.champion_id, c.champion_id),
-                     games=c.games, wins=c.wins, bans=c.bans,
+                     games=c.games, wins=c.wins, bans=c.bans, wilson_95=c.wilson_95,
                      ban_rate_pct=_percent(c.bans / data.total_matches) if data.total_matches else None,
                      presence_pct=_percent(c.presence_rate),
                      smoothed_stage_wr_pct=_percent(c.shrunk_win_rate), historical_pro_stage_descriptive=True,
                      available_in_series=c.champion_id in available if available is not None else None)
-                for c in group.champions[:limit] if c.games
+                for i, c in enumerate(group.champions) if c.games and (i < limit or c.champion_id in targets)
             ]
+        if not last and any(rows and (rows[0]["games"] < 5 or any(
+                row["champion_id"] in targets and row["games"] < 5 for row in rows)) for rows in leaders.values()):
+            status = self.kb.status(league, reset)
+            if status.sqlite_sha256 == data.sqlite_sha256 and status.available_patches:
+                summary["latest_stage_patch"] = status.available_patches[-1]
         pairs = []
         if request := facts.get("matchup_query"):
             result = self.kb.matchups(KbMatchupsQuery(**request), reset, include_soloq=False)
@@ -1461,7 +1685,8 @@ class CopilotService:
                 raise DomainError("SOURCE_UNAVAILABLE", "Matchup edition changed.", 503)
             for entry in result.matchups:
                 row = dict(champion=entry.ally_champions[0], other=entry.enemy_champions[0], role=result.lane,
-                           games=entry.games, wins=entry.wins, smoothed_stage_wr_pct=_percent(entry.shrunk_win_rate),
+                           games=entry.games, wins=entry.wins,
+                           smoothed_stage_wr_pct=_percent(entry.shrunk_win_rate),
                            lane_delta_15m_avg=entry.lane_delta_15m_avg)
                 if result.mode == "2v2":
                     row.update(ally_champions=entry.ally_champions, enemy_champions=entry.enemy_champions)
@@ -1486,6 +1711,8 @@ class CopilotService:
                                       games=pair.games, wins=pair.wins,
                                       smoothed_stage_wr_pct=_percent(pair.shrunk_win_rate),
                                       lane_delta_15m_avg=pair.lane_delta_15m_avg))
+        if simulation and data.sqlite_sha256:
+            facts["evaluation_id"] = data.sqlite_sha256
         facts.update(meta=summary, meta_by_role=leaders)
         sources.append(citation)
         if pairs and not request:
@@ -1494,17 +1721,18 @@ class CopilotService:
             facts["matchup_context"] = pairs[:6]
         return records
 
-    def _evidence(self, state, question, forge_context=None):
+    def _evidence(self, state, question, forge_context=None, body=None):
         series = _workspace(state) if state else None
         rules = tactical_ruleset(series and series["patch"])
         facts = {"tactical_reference": rules.model_dump(), "model": "MODEL_NOT_ADMITTED"}
         sources = [f"Tactical reference {rules.version}"]
         targets = []
+        panel = body and (body.matchup_context or body.meta_context or body.kit_context or body.clash_context)
         if series:
             facts["workspace"] = series
             origin = "Fictional practice" if series["practice"] else series["origin"].title()
             sources.insert(0, f"{origin} · Game {series['map']} · rev {series['revision']} · {series['as_of']}")
-            if fixture.is_manual(state) and not forge_context:
+            if fixture.is_manual(state) and not forge_context and not panel:
                 fit = readiness(state)
                 own = series["picks"][series["staff_team"]]
                 assigned = fit["assignments"]
@@ -1518,14 +1746,51 @@ class CopilotService:
             historical = read_catalog(cache, scope="historical", patch=series["patch"])
             if historical.version:
                 catalog = historical
-        if _KIT.search(question) and len(versions := requested_versions(question)) == 1:
-            version = versions[0]
-            if version.count(".") == 1:
-                version = next((b for b in reversed(read_catalog_patch_diff(cache).cached_versions)
-                                if b.rsplit(".", 1)[0] == version), None)
-            if version:
-                catalog = read_catalog(cache, scope="historical", version=version)
         mentioned = [cid for _, cid in _mentions(question, current)][:10]
+        versions = requested_versions(question)
+        if body and body.kit_context:
+            kit = body.kit_context
+            if kit.champion_id not in {c.id for c in current.champions}:
+                raise DomainError("INVALID_SCHEMA", "Unknown kit champion.", 422)
+            mentioned = mentioned or [kit.champion_id]
+            if not versions:
+                versions = [v for v in (kit.from_version, kit.to_version) if v]
+            facts["kit_context"] = kit.model_dump()
+        if mentioned and (_CHANGE.search(question) or versions and not (
+                WIN_RATE.search(question) or re.search(r"\b(?:matchups?|meta|presence|1v1|2v2)\b", question, re.I))):
+            facts["patch_lookup"] = True
+            catalog = current
+        if (_KIT.search(question) or facts.get("patch_lookup")) and versions:
+            builds = read_catalog_patch_diff(cache).cached_versions
+            versions = [next((b for b in reversed(builds) if b.rsplit(".", 1)[0] == v), v) for v in versions]
+            if any(v not in builds for v in versions) or len(versions) > 2 or (
+                    len(versions) == 2 and builds.index(versions[0]) >= builds.index(versions[1])):
+                facts["missing_comparison"] = "Select cached kit editions in chronological order · " + ", ".join(versions)
+                return facts, sources, current
+            version = versions[-1]
+            catalog = read_catalog(cache, scope="historical", version=version)
+        if body and body.meta_context:
+            meta = body.meta_context
+            bounds(KbQuery(league=meta.league, from_patch=meta.from_patch, to_patch=meta.to_patch), self.reset_patch())
+            facts["meta_context"] = meta.model_dump()
+            if not mentioned and meta.search:
+                targets.extend(c.id for c in current.champions if meta.search.casefold() in (c.name.casefold(), c.id.casefold()))
+        if body and body.matchup_context:
+            matchup = body.matchup_context
+            try:
+                query = KbMatchupsQuery(**matchup.model_dump(), limit=6)
+            except ValidationError as exc:
+                raise DomainError("INVALID_SCHEMA", "Invalid matchup slots.", 422) from exc
+            bounds(query, self.reset_patch())
+            selected = [cid for cid in (query.champion_id, query.ally_partner_id, query.opponent_id,
+                                         query.opponent_partner_id) if cid]
+            if set(selected) - {c.id for c in current.champions} or (
+                    (query.mode == "2v2") != (query.lane in ("BOT_2V2", "MID_JGL_2V2"))):
+                raise DomainError("INVALID_SCHEMA", "Unknown champion or mismatched matchup lane.", 422)
+            facts["visible_matchup"] = matchup.model_dump()
+            if not mentioned and not re.search(r"\bopen\b", question, re.I):
+                facts["matchup_query"] = query.model_dump()
+                targets.extend(selected)
         facts["mentioned"] = mentioned
         if forge_context:
             facts["forge_simulation"], simulated = _simulation(forge_context, current, self.reset_patch())
@@ -1534,7 +1799,8 @@ class CopilotService:
         targets = list(dict.fromkeys(mentioned + targets))
         facts["catalog"] = {c.id: c.name for c in current.champions if c.id in targets}
         available = {c["champion_id"]: c["name"] for c in domain.pool(state) if c["available"]} if state else None
-        if not forge_context and _target(question, facts) == "matchups":
+        if (not facts.get("patch_lookup") and "matchup_query" not in facts
+                and _target(question, facts) == "matchups" and not _FORGE_EDIT.search(question)):
             try:
                 query = _matchup_query(question, current)
                 if query is None:
@@ -1550,6 +1816,9 @@ class CopilotService:
             records = self._stage_evidence(facts, sources, targets, question, current, available)
         except DomainError:
             records = {}
+        if forge_context and forge_context.evaluation_id:
+            if facts.get("evaluation_id") != forge_context.evaluation_id:
+                raise DomainError("STALE_CONTEXT", "Forge evidence changed. Refresh before asking again.", 409)
         if step := _next_step(state):
             primary = {}
             for role, rows in facts.get("meta_by_role", {}).items():
@@ -1574,20 +1843,23 @@ class CopilotService:
                 options.append(option)
             facts["next_draft_action"] = dict(action_type=step.kind, team_id=step.team_id,
                                               team_name=series["teams"][step.team_id], open_sample=options)
-        compared = simulated if forge_context else targets
+        compared = simulated if forge_context and not facts.get("patch_lookup") else targets
         kits, omitted = _kit_block(cache, catalog.version, compared, forge=bool(forge_context))
         if kits or omitted:
             facts["reference_only"] = {"build": catalog.version, "locale": catalog.locale, "status": catalog.status,
                                        "kits": kits, "omitted_kits": omitted}
         if kits:
             sources.append(f"Data Dragon {catalog.version} · {catalog.status} · reference only")
-        diff = read_catalog_patch_diff(cache, to_version=catalog.version) if kits else read_catalog_patch_diff(cache)
+        if len(versions) == 2 and (facts.get("patch_lookup") or _KIT.search(question)):
+            diff = read_catalog_patch_diff(cache, from_version=versions[0], to_version=versions[1])
+        else:
+            diff = read_catalog_patch_diff(cache, to_version=catalog.version) if kits else read_catalog_patch_diff(cache)
         changes = [c for c in diff.champions if c.champion_id in compared or (not compared and not state)]
         changes.sort(key=lambda item: item.champion_id not in mentioned)
         facts["cached_diff"] = {"from": diff.from_version, "to": diff.to_version, "status": diff.status, "editions": len(diff.cached_versions),
                                 "changes": [c.model_dump() for c in changes[:15]]}
-        if forge_context or kits and _KIT.search(question):
-            subjects = simulated if forge_context else mentioned or list(kits)
+        if forge_context or facts.get("patch_lookup") or kits and _KIT.search(question):
+            subjects = compared if forge_context else mentioned or list(kits)
             changed = {c.champion_id for c in changes}
             status = {}
             for cid in subjects:
@@ -1606,7 +1878,7 @@ class CopilotService:
         return facts, sources, current
 
     def _deterministic(self, state, question, facts, sources, *, original=None):
-        if facts.get("forge_simulation") or _KIT.search(question):
+        if facts.get("forge_simulation") or facts.get("patch_lookup") or _KIT.search(question):
             return _kit_reply(original or question, facts)
         series = facts.get("workspace", {})
         lines = []
@@ -1695,7 +1967,13 @@ class CopilotService:
         scope = hashlib.sha256(json.dumps([actor.auth_mode, actor.team_id, actor.actor_id,
                                            actor.session_id]).encode()).hexdigest()
         last = body.thread_context
-        stale = last and (last.workspace_id != body.workspace_id or last.context_id and last.context_id != context
+        subject = body.forge_context or body.matchup_context or body.meta_context or body.clash_context or body.kit_context
+        turn_scope = hashlib.sha256(_compact([scope, body.workspace_id, context, body.active_view,
+                                              subject.model_dump() if subject else None,
+                                              body.provider, body.mode, body.model]).encode()).hexdigest()
+        stale = last and (last.turn_scope and last.turn_scope != turn_scope
+                          or last.workspace_id != body.workspace_id
+                          or last.context_id and last.context_id != context
                           or last.actor_scope and last.actor_scope != scope)
         history = [] if stale else [m.content for m in body.messages[:-1] if m.role == "user"]
         previous = last if last and not stale else CopilotThreadContext()
@@ -1759,7 +2037,7 @@ class CopilotService:
             text += " " + role
         if carry and opponent and not _VERSUS.search(text) and not _requested_team(text) and not team_mentions(text, teams):
             text += " \xb7 " + opponent
-        resolved = CopilotThreadContext(workspace_id=body.workspace_id, context_id=context, actor_scope=scope,
+        resolved = CopilotThreadContext(workspace_id=body.workspace_id, context_id=context, actor_scope=scope, turn_scope=turn_scope,
                                          champion_ids=prior_ids if clarify else ids, role=role,
                                          active_subject_view=_target(text))
         return text, resolved, clarify, stale
@@ -1783,6 +2061,51 @@ class CopilotService:
             })
             sources.append("Clash \xb7 supplied role pools and simulated bans")
 
+    def _practice_target(self, actor, question):
+        # Only the existing fictional preset is addressable. No series creation or reset.
+        if not re.search(r"\b(?:open|load|show|resume)\b.*\b(?:practice|series)\b", question, re.I):
+            return None
+        if not re.search(r"\b(?:cloud9|c9)\b", question, re.I) or not re.search(r"\bflyquest\b", question, re.I):
+            return None
+        if not re.search(r"\b(?:game|map)\s*2\b", question, re.I):
+            return "Choose the game number for this practice series.", None
+        if not can_perform(actor, "workspace.read") or actor.auth_mode != "LOCAL_LOOPBACK" and not actor.team_id:
+            return "Practice series access unavailable for this team.", None
+        with self.store.connect() as db:
+            matches = db.execute("""
+                SELECT workspace_id FROM rift_workspaces
+                WHERE owner_team_id IS NOT DISTINCT FROM %s
+                  AND state->>'fixture_id'='practice-cloud9-g2' AND state->>'game_no'='2'
+                  AND (state->>'series_backup' IS NULL OR state->'series_backup'->>'restored_at' IS NOT NULL)
+                LIMIT 2
+            """, (None if actor.auth_mode == "LOCAL_LOOPBACK" else actor.team_id,)).fetchall()
+        if not matches:
+            return "No accessible Game 2 practice series found. Choose the practice preset and confirm Start manually.", None
+        if len(matches) != 1:
+            return "Several practice series match. Select the intended series before continuing.", None
+        state = self._state(actor, matches[0][0])
+        if state.get("fixture_id") != "practice-cloud9-g2" or state["game_no"] != 2:
+            return "Series changed. Select the intended game again.", None
+        return "Cloud9 vs FlyQuest · Practice Game 2.", dict(
+            kind="navigate_ui", view="draft", label="Open practice Game 2", auto_apply=True,
+            series_target=state["workspace_id"], series_revision=state["state_version"],
+            rationale="Resume the saved practice draft. Keep the recorded turns.")
+
+    def _scrim_summary(self, actor):
+        if not can_perform(actor, "workspace.read"):
+            return "Private scrim access denied.", False
+        report = ScrimStore(self.store).list(actor, ScrimQuery(), self.reset_patch())
+        if report["team_required"]:
+            return "Select an authorized team before checking private scrims.", False
+        rows = report["scrims"]
+        if not rows:
+            return "0 eligible scrims recorded. Team scrim performance is unavailable. Check the team and patch cutoff.", False
+        wins = sum(r["outcome"] == "WIN" for r in rows)
+        losses = sum(r["outcome"] == "LOSS" for r in rows)
+        return (f"Private scrims · {len(rows)} eligible · {wins} {'win' if wins == 1 else 'wins'}, "
+                f"{losses} {'loss' if losses == 1 else 'losses'}. "
+                "Review individual picks in Scrims before choosing."), True
+
     def chat(self, actor, body: CopilotChatRequest, key):
         state = self._state(actor, body.workspace_id)
         context = domain.context_reference(domain.current_context(state))["immutable_context_id"] if state else None
@@ -1798,6 +2121,42 @@ class CopilotService:
         if any(secret and secret in m.content for secret in secrets for m in body.messages):
             raise DomainError("INVALID_SCHEMA", "Remove credentials from the question.", 400)
         original = body.messages[-1].content
+
+        def local_result(reply, action=None, *, error=None, sources=()):
+            return self._safe_result(CopilotChatResponse(
+                reply=reply, proposed_actions=[action] if action else [], provider=None, mode_used="deterministic",
+                grounding_status="FALLBACK_DETERMINISTIC" if error else "VERIFIED",
+                fallback_code=error, fallback_reason=None, context_id=context, citations=list(sources),
+                demo_remaining_today=self.remaining(actor)), secrets)
+
+        if _CUSTOM.search(original):
+            return local_result("Custom-format tables, checklists and player cards are unavailable here. "
+                                "Request the standard five-minute staff brief or ask for one evidence check.",
+                                error="UNSUPPORTED_FORMAT")
+        if practice := self._practice_target(actor, original):
+            return local_result(*practice, error=None if practice[1] else "UNAVAILABLE_SCOPE")
+        if _UNDO.search(original) and (re.search(r"\bseries draft\b", original, re.I) or
+                                       body.active_view == "draft" and not re.search(r"\bforge\b", original, re.I)):
+            if not state or state["stage"] != "DRAFT" or not fixture.is_manual(state) or state["draft"]["locked"] or (
+                    not state["draft"]["actions"] or not can_perform(actor, "draft.lock")):
+                return local_result("Select an unlocked manual draft with a confirmed turn and coach access.",
+                                    error="UNAVAILABLE_SCOPE")
+            draft = state["draft"]
+            last = draft["actions"][-1]
+            champion = next(c["name"] for c in fixture.champions_for(state) if c["champion_id"] == last["champion_id"])
+            return local_result("Review the official correction. No change until you confirm.", dict(
+                kind="propose_draft_undo", turn=len(draft["actions"]), champion_name=champion,
+                draft_version=draft["draft_version"], action_type=last["kind"],
+                rationale="Remove the last confirmed turn. The decision history stays available."))
+        if re.search(r"\bscrims?\b", original, re.I) and re.search(
+                r"\b(?:record|performance|perform|own|private|wins?|lost|lose|our|results?)\b", original, re.I
+        ) and not re.search(r"\b(?:open|log|import|add)\b", original, re.I):
+            summary, available = self._scrim_summary(actor)
+            return local_result(summary, error=None if available else "UNAVAILABLE_SCOPE", sources=["Team scrims"])
+        if body.active_view == "forge" and not body.forge_context and not body.kit_context and re.search(
+                r"\b(?:our|visible|current|this|my)\b.*\b(?:lineup|branch|draft|composition|picks?)\b", original, re.I):
+            return local_result("Select a Forge branch and attach its current lineup before asking again.",
+                                error="UNAVAILABLE_SCOPE")
         refusal = unavailable_scope(original, lambda versions, stats: self._patch_status(original, versions, stats))
         if refusal:
             alternatives = []
@@ -1812,11 +2171,42 @@ class CopilotService:
                 context_id=context, citations=[], demo_remaining_today=self.remaining(actor),
             ), secrets)
         question, resolved, clarify, stale = self._resolve(actor, body, context, state)
-        if body.forge_context:
+        if body.forge_context or body.kit_context or body.matchup_context or body.meta_context:
             clarify = None
-            facts, sources, catalog = self._evidence(state, question, body.forge_context)
-        else:
-            facts, sources, catalog = self._evidence(state, question)
+        if body.kit_context:
+            question += " · kit"
+        facts, sources, catalog = self._evidence(state, question, body.forge_context, body)
+        if facts.get("patch_lookup") and not facts.get("missing_comparison") and (
+                facts["cached_diff"]["status"] != "ready" and not _KIT.search(question)):
+            return local_result(_kit_reply(original, facts), error="UNAVAILABLE_SCOPE", sources=sources)
+        if facts.get("missing_comparison"):
+            return local_result(facts["missing_comparison"], error="UNAVAILABLE_SCOPE")
+        if (not facts.get("patch_lookup") and facts.get("mentioned")
+                and re.search(r"\b(?:dominant|dominates?|dominance)\b", original, re.I)):
+            if not facts.get("meta_by_role"):
+                return local_result("No matching stage sample. Check the role, cohort and cutoff.", error="UNAVAILABLE_SCOPE")
+            return local_result(_meta_reply(facts, question), sources=sources)
+        if _INSPECT.search(original):
+            ids = facts["mentioned"]
+            diff = facts["cached_diff"]
+            if len(ids) != 1:
+                return local_result("Choose one champion for the Kit Inspector.", error="UNAVAILABLE_SCOPE")
+            cid = ids[0]
+            if cid not in facts.get("reference_only", {}).get("kits", {}) or (
+                    requested_versions(question) and diff["status"] != "ready"):
+                return local_result("Kit comparison unavailable for " + ", ".join(requested_versions(question) or ids)
+                                    + ". Check the cached editions.", error="UNAVAILABLE_SCOPE")
+            return local_result(_kit_reply(original, facts), _inspection(facts, cid, open_now=True), sources=sources)
+        if _FORGE_EDIT.search(question) and (re.search(r"\bforge\b|\bbranch [ab]\b", question, re.I)
+                                             or body.forge_context and not re.search(r"\b(?:plan|tasks?)\b", question, re.I)):
+            proposal, errors = _forge_command(question, state, catalog, facts)
+            if errors:
+                return local_result(" ".join(errors) + " Revise the full request.", error="INVALID_PROPOSAL")
+            return local_result("Review the rehearsal change. Official picks stay unchanged.", proposal,
+                                sources=sources)
+        if body.forge_context and body.forge_context.is_empty_branch and not facts["mentioned"] and not (
+                re.search(r"\b(?:open|filter|sort|show|go to)\b", question, re.I)):
+            return local_result("Empty Forge branch. Stage a pick before comparing this lineup.", error="UNAVAILABLE_SCOPE")
         self._local_reads(actor, body, question, facts, sources)
         team = facts.get("scouting", {}).get("team_name")
         if team and (_requested_team(question) or team_mentions(question, [team])):
@@ -1831,9 +2221,11 @@ class CopilotService:
             sources.append("Current starting five and recorded Fearless picks")
         local_read = not _KIT.search(question) and (_WINDOW.search(question) or _NOTES.search(question) or _PLAN_STATUS.search(question)) and not (
             _MANUAL.search(question) or _package(question) or _ADAPT.search(question))
-        if clarify or reserve or local_read or body.forge_context:
+        forge_read = body.forge_context and not (intent == "navigate" and re.search(
+            r"\b(?:open|go to|filter|sort|navigate|switch)\b", question, re.I))
+        if clarify or reserve or local_read or facts.get("patch_lookup") or forge_read:
             intent = "auto"
-        if body.clash_context:
+        if body.clash_context and not _KIT.search(question) and (_target(question, facts) in (None, "clash") or re.search(r"\bsquad\b", question, re.I)):
             intent = "navigate"
             facts["clash_requested"] = True
         facts["requested_intent"] = intent
@@ -1845,11 +2237,17 @@ class CopilotService:
         conflict = intent == "draft_plan" and step and _turn_conflict(question, step, facts["workspace"])
         manual = _target(question, facts) in _MANUAL_VIEWS and _MANUAL.search(question)
         # Resolve exact local lookups and capability boundaries without exposing the question.
-        if (clarify or reserve or local_read or _observer(question) or _ADAPT.search(question)
+        if (clarify or reserve or local_read or _observer(question)
+                or re.search(r"\bopen (?:lab|research|scrims|signals|map log)\b", question, re.I) or _ADAPT.search(question)
                 or "playbook_blueprints" in facts or _target(question, facts) == "clash"
                 or intent == "navigate" and (facts.get("scouting_lookup_miss") or manual or _SPENT.search(question))):
             provider = None
         if provider:
+            # Keep the official turns out of prompts about a separate rehearsal.
+            if body.forge_context and intent == "auto":
+                facts.pop("workspace", None)
+                facts.pop("next_draft_action", None)
+                facts.pop("scouting", None)
             # Player labels serve only the local projection. Never send them to a provider.
             if "roster_starters" in facts.get("workspace", {}):
                 for player in facts["workspace"]["roster_starters"]:
@@ -1862,11 +2260,18 @@ class CopilotService:
                 model, text = self._invoke(actor, provider, 25, lambda target, deadline: (
                     target.model, target.chat(_RULES + evidence, messages, deadline)))
                 reply, raw_actions, raw_brief = chat_envelope(text)
-                actions, brief = _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question)
+                conflicts = []
+                if body.forge_context and intent == "auto":
+                    raw_actions, raw_brief = [], None
+                actions, brief = _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question,
+                                                     conflicts=conflicts)
+                if conflicts:
+                    return local_result(" ".join(dict.fromkeys(conflicts)) + " Revise the full lineup.",
+                                        error="INVALID_PROPOSAL")
                 if len(reply) > _REPLY_LIMIT:
                     code, family = "REPLY_TOO_LONG", "forbidden_or_format"
                     reason = f"Reply exceeds {_REPLY_LIMIT} characters."
-                elif family := _verification_failure(reply, facts, question, model=model):
+                elif family := _verification_failure(reply, facts, question, model=model, has_brief=bool(brief)):
                     code, reason = "REPLY_UNVERIFIED", "Unsupported claims withheld."
                 elif _KIT.search(question) and _wrong_kit_language(original, reply):
                     code, family, reason = "REPLY_UNVERIFIED", "forbidden_or_format", "Reply language mismatch."
@@ -1908,6 +2313,19 @@ class CopilotService:
             elif conflict:
                 reply = (f"{step['team_name']} acts next ({step['action_type']}). "
                          "Prepare our response and recheck availability after this turn.")
+            elif intent == "inspect":
+                if facts.get("visible_matchup"):
+                    query = facts["visible_matchup"]
+                    names = facts["catalog"]
+                    ally, enemy = [" + ".join(names[cid] for cid in side if cid in names) for side in (
+                        (query["champion_id"], query["ally_partner_id"]),
+                        (query["opponent_id"], query["opponent_partner_id"]))]
+                    reply = _CatalogReply(f"{ally or 'Select ally'} vs {enemy or 'Select opponent'} · " +
+                                          _evidence_reply("matchups", facts, question))
+                elif facts.get("meta"):
+                    reply = _meta_reply(facts, question)
+                else:
+                    reply = "No matching stage sample. Check role and patch filters."
             elif actions and intent == "package":
                 reply = "Review each option separately. Confirm the draft and activate the plan before adding tasks."
             elif actions:
@@ -1930,13 +2348,13 @@ class CopilotService:
         if mode != "deterministic":
             evidence = None
             incomplete = False
-            if body.forge_context or _KIT.search(question) and intent == "auto":
+            if (body.forge_context or _KIT.search(question) or facts.get("patch_lookup")) and intent == "auto":
                 kits = facts.get("reference_only", {}).get("kits", {})
                 subjects = facts["cached_diff"].get("slot_status", facts.get("mentioned", []))
                 evidence = _kit_reply(original, facts, supplement=True)
                 incomplete = not kits or not set(subjects).issubset(kits) or evidence == _KIT_LIMIT
             elif (intent == "navigate" and _target(question, facts) == "meta"
-                  and facts.get("meta_by_role") and not facts.get("mentioned")):
+                  and facts.get("meta_by_role") and (not facts.get("mentioned") or WIN_RATE.search(question))):
                 evidence = _meta_reply(facts, question)
             if evidence:
                 # Prose has already passed all checks. Do not trust substring matches for coverage.
@@ -1954,6 +2372,29 @@ class CopilotService:
             by_kind = {a.kind: a for a in [*defaults, *actions]}
             actions = [by_kind[k] for k in ("propose_forge_lineup", "propose_plan_draft", "propose_role_tasks")
                        if k in by_kind]
+        if (facts.get("patch_lookup") and not actions and len(facts["mentioned"]) == 1
+                and facts["cached_diff"]["status"] == "ready"
+                and facts["mentioned"][0] in facts.get("reference_only", {}).get("kits", {})):
+            actions.append(_inspection(facts, facts["mentioned"][0], open_now=False))
+        if intent == "package":
+            slots = [s for a in actions if a.kind == "propose_forge_lineup" for s in a.ally_slots]
+            covered = {slot.role for slot in slots}
+            for slot in slots:
+                rows = facts.get("meta_by_role", {}).get(slot.role, [])
+                row = next((r for r in rows if r["champion_id"] == slot.champion_id and r["games"]), None)
+                basis = f"{row['games']} stage games" if row else "starter pool"
+                sources.append(f"{slot.role} · {slot.champion_name} · {basis} · available this turn")
+            if slots:
+                sources.append("Fearless · A confirmed pick removes that champion for both teams on later maps.")
+            missing = [r for r in _ROLES if r not in covered]
+            if missing:
+                reply += "\nNo supported open picks for " + ", ".join(missing) + ". Fill hypotheticals manually in Forge."
+        reply = _display_terms(reply)
+        for action in actions:
+            for field, limit in (("rationale", 200), ("label", 80)):
+                if hasattr(action, field):
+                    cleaned = _display_terms(getattr(action, field))
+                    setattr(action, field, cleaned if len(cleaned) <= limit else "Review the evidence.")
         result = CopilotChatResponse(
             reply=reply, provider=provider.name if provider and not reason else None,
             proposed_actions=actions, tactical_brief=brief,

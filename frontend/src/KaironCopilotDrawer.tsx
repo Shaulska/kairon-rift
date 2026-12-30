@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   CopilotChatRequest, CopilotChatResponse, CopilotProvider, CopilotStatusResponse, MimeType,
 } from "../../contracts/generated/http";
@@ -10,7 +10,7 @@ import { KaironIcon } from "./components/icons";
 import type { CopilotProps } from "./KaironCopilotOrb";
 import { readStorage, writeStorage } from "./storage";
 import { normalizeLolTranscript } from "./lolPhoneticNormalizer";
-import { viewTitle } from "./WorkspaceShellContext";
+import { viewTitle, useWorkspaceShell, type Receipt, type Subject } from "./WorkspaceShellContext";
 
 type Provider = CopilotProvider["provider"];
 type Settings = {
@@ -34,7 +34,10 @@ const workflows = [
   ["Generate Role Tasks", "role_tasks", "coach-decision"],
   ["Top Pro Meta & Scouting", "auto", "contour-intel"],
 ] as const;
-type Turn = { id: number; question: string; answer: CopilotChatResponse };
+type Turn = {
+  id: number; question: string; answer: CopilotChatResponse; subject: string; scope: string;
+  generation: number; receipt?: Receipt; shown?: { scope: string; generation: number };
+};
 const labels: Record<Provider, string> = {
   gemini: "Google Gemini", anthropic: "Anthropic (Claude)", openai: "OpenAI (GPT)",
 };
@@ -268,7 +271,9 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const [options, setOptions] = useState(() => loadSettings(owner));
   const [settings, showSettings] = useState(false);
   const sequence = useRef(0);
-  const lastShown = useRef(0);
+  const { display } = useWorkspaceShell();
+  const generation = useRef(0);
+  const voiceGeneration = useRef(0);
   const [thread, setThread] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState("");
@@ -283,7 +288,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   const panel = useRef<HTMLElement>(null);
   const task = useRef<AbortController | null>(null);
   const pendingQuestion = useRef("");
-  const forgeIds = useRef<string[]>([]);
+
   const api = copilotApi(auth);
   const { provider, model, key } = options;
   useEffect(() => {
@@ -372,8 +377,21 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
     }
   }
 
+  const subject: Subject = display?.view === view ? display.subject : {};
+  const branch = subject.forge_context;
+  const token = JSON.stringify([owner, workspace_id, context_id, view, mode, provider, modelId, subject,
+    display?.evaluation, display?.filter, display?.sort, display?.search, host.blockedReason]);
+  useLayoutEffect(() => { generation.current++; }, [token]);
+  const scope = JSON.stringify([token, view === "clash" ? currentClashPool() : null]);
+  const active = useRef(scope);
+  useLayoutEffect(() => { active.current = scope; }, [scope]);
   const voice = useVoice(open, text => {
-    const ids = view === "forge" ? forgeIds.current : state?.draft.actions.map(action => action.champion_id);
+    if (voiceGeneration.current !== generation.current) {
+      setNote("View changed during dictation. Record again for this view.");
+      return;
+    }
+    const ids = branch ? [...(branch.ally_slots ?? []), ...(branch.enemy_slots ?? [])].map(s => s.champion_id)
+      : state?.draft.actions.map(action => action.champion_id);
     const value = [draft, normalizeLolTranscript(text.trim(), ids)].filter(Boolean).join(" ");
     setDraft(value);
     if (value.length > 2000) setNote("Shorten the instruction to 2,000 characters.");
@@ -395,7 +413,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   useEffect(() => {
     if (!open) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.isComposing) { event.stopPropagation(); close(); }
+      if (event.key === "Escape" && !event.isComposing && !document.querySelector("dialog[open]")) { event.stopPropagation(); close(); }
     };
     document.addEventListener("keydown", escape, true);
     return () => document.removeEventListener("keydown", escape, true);
@@ -418,17 +436,18 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
   }, [thread, busy, settings]);
 
   useEffect(() => {
-    if (!open || view !== "forge") forgeIds.current = [];
     if (!open || !forgeAsk) return;
     if (settings) { showSettings(false); return; }
     if (blocked) return;
-    forgeIds.current = [...(forgeAsk.ally_slots ?? []), ...(forgeAsk.enemy_slots ?? [])].map(slot => slot.champion_id);
     consumeForgeAsk();
-    void run("Explain this hypothetical Forge lineup’s synergies, counterplay and conditional cooldown windows. Check opposing lane samples.", "auto", forgeAsk);
+    if (view !== "forge" || !branch || JSON.stringify(branch) !== JSON.stringify(forgeAsk)) {
+      setNote("Forge changed. Send the visible lineup again.");
+      return;
+    }
+    void run("Explain this hypothetical Forge lineup’s synergies, counterplay and conditional cooldown windows. Check opposing lane samples.", "auto");
   }, [open, view, forgeAsk, settings, blocked]);
 
-  async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto",
-                     forge_context?: CopilotChatRequest["forge_context"]) {
+  async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto") {
     if (task.current || blocked) return;
     if (needsSetup) {
       setNote(status?.demo_enabled
@@ -455,27 +474,38 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
         if (!controller.signal.aborted) setNote(result.detail + " · " + result.latency_ms + " ms");
         return;
       }
-      const current = forge_context ? [] : thread.filter(t => t.answer.context_id === (context_id ?? null));
+      const id = ++sequence.current;
+      const frozen = generation.current;
+      const clash_context = view === "clash" ? currentClashPool() : undefined;
+      const frozenScope = JSON.stringify([token, clash_context ?? null]);
+      active.current = frozenScope;
+      const title = branch ? "Forge · Branch " + branch.branch + " · revision " + branch.branch_revision
+        : subject.kit_context ? "Kit · " + subject.kit_context.champion_id : viewTitle(view, state);
+      const current = thread.filter(t => t.scope === frozenScope && t.generation === frozen);
       const messages = current.slice(-5).flatMap(t => [
         { role: "user", content: t.question }, { role: "assistant", content: t.answer.reply },
       ]);
       messages.push({ role: "user", content: question });
       const answer = await api.chat({ ...config, mode, requested_intent, workspace_id, context_id, active_view: view,
-        forge_context, thread_context: current.at(-1)?.answer.resolved_context,
-        clash_context: view === "clash" && /(?:evaluate|assess|check|review|\u043e\u0446\u0435\u043d\u0438|\u043f\u0435\u0440\u0435\u0432\u0456\u0440|\ud3c9\uac00|\u8a55\u4fa1|\u8bc4\u4f30)/i.test(question)
-          && /(?:clash|5[- ]?stack|squad|\u0441\u043e\u0441\u0442\u0430\u0432|\u043a\u043e\u043c\u0430\u043d\u0434|\u0441\u043a\u043b\u0430\u0434|\ud074\ub798\uc2dc|\u30af\u30e9\u30c3\u30b7\u30e5|\u9635\u5bb9)/i.test(question)
-          ? currentClashPool() : undefined,
+        ...subject, clash_context, thread_context: current.at(-1)?.answer.resolved_context,
         messages: messages as CopilotChatRequest["messages"] }, credential, controller.signal);
       if (controller.signal.aborted) return;
       requireCurrentContext(context_id ?? "", answer.context_id ?? "");
       if (status) setStatus({ ...status, demo_remaining_today: answer.demo_remaining_today });
-      const id = ++sequence.current;
       const show = answer.proposed_actions?.find(action => action.kind === "navigate_ui" && action.auto_apply);
-      if (show?.kind === "navigate_ui" && id > lastShown.current) {
-        lastShown.current = id;
-        host.navigateView(show.view, show);
+      const changed = frozen !== generation.current || active.current !== frozenScope || id !== sequence.current ||
+        (view === "clash" && JSON.stringify(clash_context) !== JSON.stringify(currentClashPool()));
+      const turn = { id, question, answer, scope: frozenScope, generation: frozen, subject: title };
+      setThread(old => [...old, turn].slice(-6));
+      if (show?.kind === "navigate_ui" && !changed) {
+        void host.navigateView(show.view, show).then(receipt => {
+          // A verified read-only destination is current until the next change. Keep
+          // the original scope for history and never rebind a write proposal.
+          const shown = receipt.applied && answer.proposed_actions?.length === 1 && !answer.tactical_brief
+            ? { scope: active.current, generation: generation.current } : undefined;
+          setThread(old => old.map(t => t.id === id ? { ...t, receipt, shown } : t));
+        });
       }
-      setThread(old => [...old, { id, question, answer }].slice(-6));
       setDraft("");
       setCopied(-1);
     } catch (error) {
@@ -529,7 +559,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
         <button type="button" title="Copilot settings" aria-label="Copilot settings" aria-pressed={settings}
           disabled={blocked} onClick={() => { showSettings(!settings); setNote(""); setLimited(false); }}><SettingsIcon /></button>
         <button type="button" title="Clear thread" aria-label="Clear thread" disabled={blocked || (!thread.length && !draft)}
-          onClick={() => { forgeIds.current = []; setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
+          onClick={() => { setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
           <Icon name="refresh" size={17} />
         </button>
         <button type="button" title="Close (Esc)" aria-label="Close Copilot" onClick={close}><Icon name="close" size={19} /></button>
@@ -594,7 +624,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                 Resets at midnight UTC.</p>
             </>
           ) : <p>Uses the saved series, cached references and tactical rules. Chat stays on this server.</p>}
-          <small>Clear thread before switching providers. Up to 5 recent turns may follow the active context.</small>
+          <small>Up to five recent turns stay within this subject and provider.</small>
           <small><a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy · Chat, keys and voice dictation</a></small>
           {busy && <p role="status">{busy}</p>}
           {note && <p role="status">{note}</p>}
@@ -620,7 +650,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                 ))}
               </div>
             )}
-            {thread.map(({ id, question, answer }, index) => (
+            {thread.map(({ id, question, answer, generation: sent, scope: original, subject: title, receipt, shown }, index) => (
               <div key={id} className="kc-turn">
                 <p className="kc-question">{question}</p>
                 <article>
@@ -642,10 +672,12 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                       host.catalog?.champions.find(c => c.id === cid)?.name ?? cid) ?? [],
                       answer.resolved_context.role?.replace(/(.)(.*)/, (_, a, b) => a + b.toLowerCase()),
                       answer.resolved_context.opponent_team].filter(Boolean).join(" · ")}</small>}
+                  {((shown?.generation ?? sent) !== generation.current || scope !== (shown?.scope ?? original)) &&
+                    <strong className="kc-scope">{title} · View changed since this answer</strong>}
                   <p>{answer.reply}</p>
                   {answer.context_id && answer.context_id !== context_id && <small>Earlier series revision</small>}
-                  <CopilotActionCards host={host} state={state} answer={answer} close={close} />
-                  {answer.fallback_code !== "UNAVAILABLE_SCOPE" && <details>
+                  <CopilotActionCards stale={sent !== generation.current || scope !== original} receipt={receipt} host={host} state={state} answer={answer} close={close} />
+                  {answer.citations.length > 0 && <details>
                     <summary>{answer.grounding_status === "VERIFIED" ? "Evidence checks passed" : "Offline fallback"} · Sources</summary>
                     {answer.citations.map(c => <small key={c}>{c}</small>)}
                   </details>}
@@ -691,7 +723,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
               }} />
             <div className="kc-controls">
               <button type="button" aria-pressed={recording} aria-label={recording ? "Stop recording" : "Record voice instruction"}
-                disabled={pending || (!useProviderVoice && !canDictate)} title={voiceHint} onClick={() => { setLimited(false); void voice.toggle(); }}>
+                disabled={pending || (!useProviderVoice && !canDictate)} title={voiceHint} onClick={() => { setLimited(false); if (!recording) voiceGeneration.current = generation.current; void voice.toggle(); }}>
                 {recording ? <Icon name="pause" size={18} /> :
                   <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round">
                     <rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6" />

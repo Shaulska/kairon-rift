@@ -74,7 +74,7 @@ def test_one_turn_structured_chat(local, name):
             assert actions[2]["champion_name"] == state["draft"]["pool"][0]["name"]
             assert actions[2]["team_name"] in ("Pine", "Ember")
         else:
-            assert actions[1]["tasks"][0]["audience"] == "PLAYER_VISIBLE"
+            assert actions[1]["tasks"][0]["audience"] == "STAFF_ONLY"
         payload = wire.calls[-1][2]
         assert b"requested_intent" in payload and b"next_draft_action" in payload and KEY.encode() not in payload
     assert wire.methods == ["POST", "POST"]
@@ -122,9 +122,10 @@ def test_slot_identity_uniqueness_and_bounds(local):
     slots = FORGE["ally_slots"] + [dict(role="TOP", champion_id="Glass"), dict(role="BOTTOM", champion_id="bad")]
     wire.reply = json.dumps(dict(reply="Check provisional roles.", proposed_actions=[
         dict(FORGE, ally_slots=slots), dict(FORGE, ally_slots=slots * 2), dict(NAV, label="x" * 81)]))
-    action, = ask(client, None, "compare", provider="openai")["proposed_actions"]
-    assert action["ally_slots"] == [dict(champion_id="MonkeyKing", champion_name="Wukong", role="TOP")]
-    assert action["enemy_slots"][0]["champion_name"] == "Glass"
+    result = ask(client, None, "compare", provider="openai")
+    assert not result["proposed_actions"] and result["fallback_code"] == "INVALID_PROPOSAL"
+    for conflict in ("duplicates role TOP", "unknown champion ID", "duplicates Glass", "Too many"):
+        assert conflict in result["reply"]
 
 
 @pytest.mark.parametrize("claim", ["Win rate 75%", "Scrim telemetry confirms this.", "Enemy is behind Baron.",

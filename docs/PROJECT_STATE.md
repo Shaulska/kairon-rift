@@ -2,7 +2,7 @@
 
 **Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
 
-**Updated:** 2026-12-29 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-30 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Merged & deployed baseline
 
@@ -11,6 +11,8 @@
 **WF-190** is in the local baseline. It updates the [Riot review steps](RIOT_PRODUCTION_APPLICATION_PACKET.md), staff privacy disclosures, cached build evidence, zoom and mobile layouts, focus and connection recovery. The owner controls the separate public history export before 12 January 2027. The dated records below describe the state at each checkpoint.
 
 ## Current stage
+
+**WF-195A (2026-12-30)** — Uncommitted on `feat/wf195a-ide-context-grounding-and-commands` from main `4a45cf355018`. [Staff Copilot](FIRST_SLICE_API.md#displayed-subject-and-command-receipts) binds turns to the visible rehearsal and evidence filters, checks cached build changes and confirms navigation destinations. Coaches can undo branch edits, review plan replacements and choose task visibility. Official draft corrections still require confirmation. Local fixtures and provider doubles cover the four WF-194 failures. Owner review remains open. WF-195B owns structured custom briefs and exports. WF-195C owns the shell, voice and visual work.
 
 **WF-193 (2026-12-29)** — Uncommitted on `feat/wf193-copilot-patch-verifier-ability-icons-and-byok-stt` from main `75b997a48e82`. [Ask Kairon](FIRST_SLICE_API.md#staff-copilot) checks patch fields and direction, adds local evidence and keeps dictation editable. [Kit cards](FIRST_SLICE_API.md#champion-kits-build-comparisons-and-tactical-clocks) retain slot letters beside local ability art. The isolated 16.24.1 cache served all 865 icons. Review the working diff and local `.test-artifacts/wf193/HANDOFF.md` with the architect and owner before integration or any hosted catalog refresh. No Drive, production or model admission change. H06 human validation remains NOT_RUN.
 

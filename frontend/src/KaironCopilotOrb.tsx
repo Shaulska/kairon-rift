@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { AuthStatusResponse, CopilotForgeContext, CatalogView, CoachPlanEdits, CopilotChampionRef, CopilotNavigateAction, CopilotDraftStepAction, CopilotProposedRoleTask, CopilotStatusResponse } from "../../contracts/generated/http";
+import type { AuthStatusResponse, CopilotForgeContext, CatalogView, CoachPlanEdits, CopilotForgeLineupAction, CopilotDraftUndoAction, CopilotNavigateAction, CopilotDraftStepAction, CopilotProposedRoleTask, CopilotStatusResponse } from "../../contracts/generated/http";
 import { ApiError, copilotApi } from "./api";
 import { BRAND_PATH } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
-import type { ForgeHandoffSlot, View } from "./WorkspaceShellContext";
+import type { Receipt, View } from "./WorkspaceShellContext";
 import { KaironCopilotDrawer } from "./KaironCopilotDrawer";
 import "./kairon-copilot.css";
 
@@ -12,12 +12,13 @@ export interface CopilotHostActions {
   canMutatePlan: boolean;
   blockedReason: string;
   catalog: CatalogView | null;
-  navigateView: (view: View, filters?: CopilotNavigateAction) => void;
-  handoffToDraftForge: (ally: ForgeHandoffSlot[], enemy: ForgeHandoffSlot[], label: string, priorityBans?: CopilotChampionRef[]) => void;
+  navigateView: (view: View, filters?: CopilotNavigateAction) => Promise<Receipt>;
+  handoffToDraftForge: (action: CopilotForgeLineupAction) => Promise<Receipt>;
+  undoDraft: (action: CopilotDraftUndoAction) => Promise<boolean>;
   applyDraftAction: (action: CopilotDraftStepAction) => Promise<boolean>;
   loadPlanDraft: (draft: {
     seriesIntent: string; winCondition: string; mapObjectives: CoachPlanEdits["map_objectives"]; fallbackPlan: string;
-  }) => void;
+  }) => Receipt;
   refreshWorkspace: () => Promise<void>;
   saveRoleTasksBatch: (tasks: CopilotProposedRoleTask[], idempotencyKey: string) => Promise<boolean>;
   openDualBrief?: () => void;
@@ -118,7 +119,7 @@ function useControlClearance(open: boolean) {
 }
 
 export default function KaironCopilotOrb(props: CopilotProps) {
-  const { auth, state, onError } = props;
+  const { auth, onError } = props;
   const [open, setOpen] = useState(false);
   const [activity, setActivity] = useState("idle");
   const [status, setStatus] = useState<CopilotStatusResponse | null>(null);
@@ -145,7 +146,7 @@ export default function KaironCopilotOrb(props: CopilotProps) {
         <Mark />
         <span className="kc-tip" role="tooltip">Ask Kairon · Voice &amp; Plan Copilot</span>
       </button>
-      <KaironCopilotDrawer {...props} key={state?.workspace_id ?? "reference"}
+      <KaironCopilotDrawer {...props}
         open={open} close={close} status={status} setStatus={setStatus}
         setActivity={setActivity} />
     </>

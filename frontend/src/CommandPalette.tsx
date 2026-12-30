@@ -5,7 +5,7 @@ import { useModalDialog } from "./WorkspaceUi";
 import type { KeyboardEvent } from "react";
 import { KaironIcon, type KaironIconName } from "./components/icons";
 import type { WorkspaceSnapshot } from "./types";
-import { CONTOUR_META, FREE_VIEWS, viewTitle, type DensityMode, type PeekTab, type View } from "./WorkspaceShellContext";
+import { CONTOUR_META, FREE_VIEWS, VIEW_ALIASES, viewTitle, type DensityMode, type PeekTab, type View } from "./WorkspaceShellContext";
 
 export interface PaletteItem {
   id: string;
@@ -102,7 +102,7 @@ export function CommandPalette({
         id: "view-signals",
         group: "Contours & Views",
         label: viewTitle("signals", state),
-        keywords: "meta intel soloq scrims signals practice",
+        keywords: "meta intel soloq practice " + VIEW_ALIASES.signals,
         hint: CONTOUR_META.intel.label,
         icon: "soloq-spike",
         run: () => onNavigateView("signals"),
@@ -157,7 +157,7 @@ export function CommandPalette({
         id: "view-replay",
         group: "Contours & Views",
         label: viewTitle("replay", state),
-        keywords: "match series step 3 monitor map replay quick map log",
+        keywords: "match series step 3 monitor quick " + VIEW_ALIASES.replay,
         hint: `${CONTOUR_META.series.label} · 3`,
         icon: "replay-clip",
         disabled: !state,
@@ -177,7 +177,7 @@ export function CommandPalette({
         id: "view-research",
         group: "Contours & Views",
         label: viewTitle("research", state),
-        keywords: "lab verification models gates g0 g8",
+        keywords: "verification models gates g0 g8 " + VIEW_ALIASES.research,
         hint: CONTOUR_META.lab.label,
         icon: "contour-lab",
         run: () => onNavigateView("research"),

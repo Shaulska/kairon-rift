@@ -29,7 +29,7 @@ import { RoleMark, lanes, roleOrder as roles } from "./RoleMark";
 import { HandoffFields, handoffFields, handoffHint } from "./PlaybookHandoff";
 import { ForgeSignals } from "./SoloqScrimsPanel";
 import { readStorage, writeStorage } from "./storage";
-import { useCopilotDirective, useWorkspaceShell } from "./WorkspaceShellContext";
+import { useCopilotDirective, useDisplayedSubject, useWorkspaceShell } from "./WorkspaceShellContext";
 import { KitComparison } from "./ChampionKitCard";
 import { Button, useModalDialog, words } from "./WorkspaceUi";
 import "./draft-forge.css";
@@ -508,6 +508,13 @@ export function DraftForgePanel(props: Props) {
   const [regimes, setRegimes] = useState<PatchRegimesResponse | null>(null);
   const [savedEnemy, setEnemy] = useState<BlueprintSlot[]>([]);
   const [bans, setBans] = useState<string[]>([]);
+  type Snapshot = {
+    allies: BlueprintSlot[]; enemies: BlueprintSlot[]; priority: typeof priorityBans;
+    target: Role; mode: typeof mode; exclusions: string[]; revision: number;
+  };
+  const history = useRef<Record<Branch, Snapshot[]>>({ A: [], B: [] });
+  const inactive = useRef<Snapshot | null>(null);
+  const [revision, setRevision] = useState(0);
   const [blocked, setBlocked] = useState<string[]>([]);
   const [league, setLeague] = useState<LeagueCohort>("ALL_TIER1");
   const [sort, setSort] = useState<SortBy>("PRESENCE");
@@ -522,6 +529,7 @@ export function DraftForgePanel(props: Props) {
   const [catalog, setCatalog] = useState<CatalogChampion[]>([]);
   const [edition, setEdition] = useState<{ build: string | null; locale: string }>();
   const [inspect, setInspect] = useState<string>();
+  const [compareFrom, setCompareFrom] = useState<string>();
   const kitDialog = useModalDialog(() => setInspect(undefined), Boolean(inspect && !hidden));
   useEffect(() => { if (hidden) setInspect(undefined); }, [hidden]);
   const [records, setRecords] = useState<Comfort[]>([]);
@@ -564,6 +572,7 @@ export function DraftForgePanel(props: Props) {
     if (!removed.length) return;
     setBlocked([...new Set(removed.map(s => explain(s.champion_id)))]);
     setTrees(trees);
+    setRevision(n => n + 1);
     setEnemy(savedEnemy.filter(valid));
   }, [savedTrees, savedEnemy, seriesPool, bans]);
 
@@ -601,7 +610,7 @@ export function DraftForgePanel(props: Props) {
   const query: Query = {
     ...context,
     ally_slots: slots as Query["ally_slots"],
-    next_role: next,
+    next_role: railRole !== "ALL" && open.includes(railRole) ? railRole : next,
     sort_by: sort,
     // Filter the current ranking locally so partial display names and IDs work without a request per key.
     limit: 200,
@@ -637,20 +646,183 @@ export function DraftForgePanel(props: Props) {
     } else setError(reason instanceof Error ? reason.message : "Could not verify this change.");
   }
 
+  // A read-only pool filter has a separate return point. It never consumes a
+  // rehearsal undo or changes the role the coach is filling.
+  type PoolReturn = {
+    railRole: RailRole; sort: SortBy; patch: typeof patch; search: string; showOffMeta: boolean;
+    focus: Element | null; rail: number; pool: number; page: number;
+  };
+  const [priorPool, setPriorPool] = useState<PoolReturn>();
+  const restorePool = useRef<PoolReturn | undefined>(undefined);
+  useEffect(() => {
+    setPriorPool(undefined);
+    restorePool.current = undefined;
+  }, [hidden, revision, state?.workspace_id]);
+
+  useLayoutEffect(() => {
+    const previous = restorePool.current;
+    if (!previous || (!result && !error)) return;
+    const rail = searchBox.current?.closest(".forge-rail");
+    rail?.scrollTo(0, previous.rail);
+    rail?.querySelector(".forge-pool-section")?.scrollTo(0, previous.pool);
+    window.scrollTo(0, previous.page);
+    const focus = previous.focus;
+    (focus instanceof HTMLElement && focus.isConnected ? focus : searchBox.current)?.focus({ preventScroll: true });
+    restorePool.current = undefined;
+  }, [result, error, priorPool]);
+
   useCopilotDirective("forge", directive => {
+    if (directive.kit) {
+      if (catalog.some(c => c.id === directive.kit) && (!directive.compareTo || edition?.build === directive.compareTo)) {
+        setCompareFrom(directive.compareFrom);
+        setInspect(directive.kit);
+      }
+      return;
+    }
+    if (directive.role || directive.sortBy || directive.patch || directive.championSearch || search) {
+      const rail = searchBox.current?.closest(".forge-rail");
+      setPriorPool({ railRole, sort, patch, search, showOffMeta, focus: document.activeElement,
+        rail: rail?.scrollTop ?? 0, pool: rail?.querySelector(".forge-pool-section")?.scrollTop ?? 0,
+        page: window.scrollY });
+    }
     if (directive.role) {
-      if (open.includes(directive.role)) selectRole(directive.role);
-      else setRailRole(directive.role);
+      setRailRole(directive.role);
+      setShowOffMeta(false);
     }
     if (directive.sortBy) setSort(directive.sortBy);
     if (directive.patch) setPatch({ from: directive.patch, to: directive.patch });
     setSearch(directive.championSearch ?? "");
-  });
+  }, !hidden && !!edition);
+
+  function capture(): Snapshot {
+    return { allies: slots, enemies: enemy, priority: priorityBans, target, mode, exclusions: bans, revision };
+  }
+
+  function checkpoint(which = branch, before = capture()) {
+    history.current[which] = [...history.current[which].slice(-49), before];
+    setRevision(n => n + 1);
+  }
+
+  function restore(before: Snapshot) {
+    setEnemy(before.enemies);
+    setPriorityBans(before.priority);
+    setBans(before.exclusions);
+    setMode(before.mode);
+    setTarget(before.target);
+    setRailRole(before.target);
+    setSearch("");
+    setBlocked([]);
+    setHandoffBanner("");
+    setRevision(n => Math.max(n, before.revision) + 1);
+  }
+
+  function undo(): string | undefined {
+    const before = history.current[branch].at(-1);
+    if (!before) return "No previous edit in this branch.";
+    if (state && [...before.allies, ...before.enemies, ...(before.priority ?? [])].some(
+      s => !seriesPool.get(s.champion_id)?.available)) return "The series pool changed. Review the earlier slots manually.";
+    history.current[branch].pop();
+    setTrees({ ...savedTrees, [branch]: before.allies });
+    restore(before);
+  }
+
+  function applyRehearsal(payload: NonNullable<typeof forgeHandoff>): string | undefined {
+    const action = payload.rehearsal!;
+    if (disabled || hidden) return "Open the current Forge workspace first.";
+    if (action.base_revision != null && action.base_revision !== revision) return "Branch edited. Ask again.";
+    const destination = action.target_branch ?? branch;
+    const copying = action.operation === "copy_to_branch";
+    const empty: Snapshot = { ...capture(), allies: [], enemies: [], priority: [], target: "TOP" };
+    if (action.operation === "undo") return destination === branch ? undo() : "Open the requested branch first.";
+    if (copying && destination === branch) return "Choose the other branch.";
+    const current = capture();
+    const prior = destination === branch ? current : inactive.current ?? empty;
+    if (action.base_revision == null && (prior.allies.length || prior.enemies.length || prior.priority?.length))
+      return "Open the existing branch and request an updated preview.";
+    const base = copying ? current : prior;
+    const removing = action.operation === "remove";
+    const incoming = [...payload.allySlots, ...payload.enemySlots];
+    const moving = new Set(incoming.map(s => s.champion_id));
+    const errors: string[] = [];
+    function merge(existing: BlueprintSlot[], picks: typeof payload.allySlots) {
+      if (removing) {
+        for (const p of picks) if (!existing.some(s => s.role === p.role && s.champion_id === p.champion_id))
+          errors.push(p.champion_id + " is not in that slot.");
+        return existing.filter(s => !moving.has(s.champion_id));
+      }
+      const remaining = existing.filter(s => !picks.some(p => p.role === s.role) &&
+        (action.operation !== "replace" || !moving.has(s.champion_id)));
+      return [...remaining, ...picks.map(({ role, champion_id }) => ({ role, champion_id, note: "" }))];
+    }
+    const allies = merge(base.allies, payload.allySlots);
+    const enemies = merge(base.enemies, payload.enemySlots);
+    const priority = payload.priorityBans?.length ? payload.priorityBans : base.priority;
+    const ids = new Set<string>();
+    for (const {champion_id: id} of [...allies, ...enemies, ...(priority ?? [])]) {
+      if (ids.has(id)) errors.push(id + " conflicts with another pick or ban.");
+      if (!catalog.some(c => c.id === id) || base.exclusions.includes(id) || (state && !seriesPool.get(id)?.available))
+        errors.push(explain(id));
+      ids.add(id);
+    }
+    if (errors.length) return errors.join(" ");
+    if (copying && (prior.allies.length || prior.enemies.length || prior.priority?.length) &&
+        !window.confirm("Replace Branch " + destination + " with this copy? Undo will restore the previous branch."))
+      return "Copy cancelled.";
+    const nextBoard: Snapshot = { ...base, allies, enemies, priority, mode: enemies.length ? "MANUAL_DRAFT" : base.mode,
+      target: roles.find(r => !allies.some(s => s.role === r)) ?? base.target };
+    const copyAfter = action.copy_after_stage;
+    const otherBoard = destination === branch ? inactive.current : current;
+    if (copyAfter && otherBoard && (otherBoard.allies.length || otherBoard.enemies.length || otherBoard.priority?.length) &&
+        !window.confirm("Replace the other branch with the staged lineup? Undo will restore its previous state."))
+      return "Copy cancelled.";
+    if (copying || copyAfter) {
+      // Evaluate the copied source against its own opponent and exclusions.
+      const source = copyAfter ? nextBoard : current;
+      const compared = {
+        ...context,
+        opponent_frame: source.mode === "MANUAL_DRAFT"
+          ? { mode: source.mode, slots: source.enemies as OpponentFrame["slots"] } : frame,
+        unavailable_champions: [...new Set(source.exclusions)],
+      };
+      const data = copyAfter ? undefined : result;
+      setComparison({
+        key: JSON.stringify([compared, source.allies, state?.context_ref]),
+        data,
+        pending: data || !source.allies.length ? undefined : {
+          ...query, ...compared, ally_slots: source.allies as Query["ally_slots"],
+          next_role: roles.find(r => !source.allies.some(s => s.role === r)) ?? null,
+        },
+      });
+    }
+    checkpoint(destination, prior);
+    if (copyAfter) {
+      const second = destination === "A" ? "B" : "A";
+      checkpoint(second, branch === second ? current : inactive.current ?? empty);
+      inactive.current = nextBoard;
+      setTrees({ A: allies, B: allies });
+      setBranch(second);
+    } else {
+      if (destination !== branch) inactive.current = current;
+      setTrees({ ...savedTrees, [destination]: allies });
+      setBranch(destination);
+    }
+    restore(nextBoard);
+    setHandoffBanner(payload.sourceLabel);
+    return undefined;
+  }
 
   // Accept each preparation handoff once. Preserve map restrictions on both sides.
   useEffect(() => {
     if (!forgeHandoff || forgeHandoff === lastHandoff.current) return;
+    if (forgeHandoff.rehearsal && (!edition || hidden)) return;
     lastHandoff.current = forgeHandoff;
+    if (forgeHandoff.rehearsal) {
+      const reason = applyRehearsal(forgeHandoff);
+      clearForgeHandoff();
+      forgeHandoff.acknowledge?.({ applied: !reason, actualView: "forge", reason });
+      return;
+    }
+    checkpoint();
     const incomingAllies: BlueprintSlot[] = forgeHandoff.allySlots.map((s) => ({
       role: s.role,
       champion_id: s.champion_id,
@@ -690,7 +862,7 @@ export function DraftForgePanel(props: Props) {
     setHandoffBanner(prefix + forgeHandoff.sourceLabel);
     setDrawerTab("opponent");
     clearForgeHandoff();
-  }, [branch, clearForgeHandoff, forgeHandoff]);
+  }, [branch, clearForgeHandoff, forgeHandoff, edition, hidden]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -818,12 +990,14 @@ export function DraftForgePanel(props: Props) {
   }
 
   function selectRole(role: Role) {
+    if (role !== target) setRevision(n => n + 1);
     setTarget(role);
     setRailRole(role);
     setShowOffMeta(false);
   }
 
   function change(picks: BlueprintSlot[]) {
+    checkpoint();
     previewRole.current = poolExpanded && picks.length > slots.length ? picks[picks.length - 1].role : null;
     setTrees({ ...trees, [branch]: picks });
     setSearch("");
@@ -837,6 +1011,7 @@ export function DraftForgePanel(props: Props) {
 
   function swapRole(fromRole: Role, toRole: Role) {
     if (fromRole === toRole) return;
+    checkpoint();
     const nextSlots = slots.map((s) => {
       if (s.role === fromRole) return { ...s, role: toRole };
       if (s.role === toRole) return { ...s, role: fromRole };
@@ -847,6 +1022,10 @@ export function DraftForgePanel(props: Props) {
   }
 
   function resetAll() {
+    history.current = { A: [], B: [] };
+    inactive.current = null;
+    setRevision(n => n + 1);
+    setPriorityBans([]);
     setBranch("A");
     setComparison(undefined);
     setTrees({ A: [] });
@@ -866,11 +1045,12 @@ export function DraftForgePanel(props: Props) {
       data: result,
       pending: result || !slots.length ? undefined : query,
     });
-    if (!trees[other]) setTrees({ ...trees, [other]: slots });
+    const current = capture();
+    const destination = inactive.current ?? current;
+    inactive.current = current;
+    setTrees({ ...savedTrees, [other]: destination.allies });
     setBranch(other);
-    const firstOpen = roles.find(role => !(trees[other] ?? slots).some(s => s.role === role));
-    if (firstOpen) selectRole(firstOpen);
-    setSearch("");
+    restore(destination);
   }
 
   function championMeta(id: string) {
@@ -883,15 +1063,29 @@ export function DraftForgePanel(props: Props) {
     return <button type="button" className="forge-kit-btn" aria-label={"Kit · " + championMeta(id).name}
       aria-haspopup="dialog" onClick={e => {
         e.currentTarget.focus({ preventScroll: true });
+        setCompareFrom(undefined);
         setInspect(id);
       }}>Kit</button>;
   }
   const simulatedEnemy = mode === "MANUAL_DRAFT" ? enemy : [];
   function forgeSlots(picks: BlueprintSlot[]) {
-    return picks.map(({ role, champion_id }) => ({
+    return [...picks].sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role)).map(({ role, champion_id }) => ({
       role, champion_id, champion_name: championMeta(champion_id).name,
     })) as CopilotForgeContext["ally_slots"];
   }
+
+  const subject: CopilotForgeContext = {
+    branch, branch_revision: revision, selected_role: next, role: next, league,
+    evaluation_id: result?.sqlite_sha256, sort_by: sort, pool_role: railRole,
+    ally_slots: forgeSlots(slots), enemy_slots: forgeSlots(simulatedEnemy),
+    priority_bans: (priorityBans ?? []).map(ban => ban.champion_id) as CopilotForgeContext["priority_bans"],
+    is_empty_branch: !slots.length && !simulatedEnemy.length, from_patch: context.from_patch, to_patch: context.to_patch,
+  };
+  useDisplayedSubject({ view: "forge", filter: railRole, sort, search,
+    evaluation: JSON.stringify([result?.horizon, mode, bans]),
+    subject: inspect ? { kit_context: { champion_id: inspect, from_version: compareFrom,
+      to_version: edition?.build, locale: "en_US" } }
+      : { forge_context: subject } });
 
   function portrait(id: string) {
     const { art, name } = championMeta(id);
@@ -1145,6 +1339,15 @@ export function DraftForgePanel(props: Props) {
               {poolExpanded ? "Compact pool" : "Expand pool"}
             </button>
           </div>
+          {priorPool && <button type="button" className="button button-secondary" onClick={() => {
+            restorePool.current = priorPool;
+            setRailRole(priorPool.railRole);
+            setSort(priorPool.sort);
+            setPatch(priorPool.patch);
+            setSearch(priorPool.search);
+            setShowOffMeta(priorPool.showOffMeta);
+            setPriorPool(undefined);
+          }}>Back to previous filters</button>}
           <input ref={searchBox} disabled={!next && railRole !== "ALL"} type="search" maxLength={160}
             aria-label="Find champion" placeholder="Find champion" value={search} onChange={e => setSearch(e.target.value)} />
 
@@ -1255,7 +1458,7 @@ export function DraftForgePanel(props: Props) {
             {state && <p>Game {state.series.game_no} · Fearless always on · {fearless.map(c => c.name).join(", ") || "No earlier picks"}</p>}
             <label>
               {guest ? "Manual ban · Standard or Fearless prior pick" : "Manual ban"}
-              <select value="" onChange={(e) => setBans([...bans, e.target.value])}>
+              <select value="" onChange={(e) => { checkpoint(); setBans([...bans, e.target.value]); }}>
                 <option value="" disabled>
                   Exclude champion
                 </option>
@@ -1265,7 +1468,7 @@ export function DraftForgePanel(props: Props) {
               </select>
             </label>
             {bans.map((id) => (
-              <Button key={id} variant="ghost" onClick={() => setBans(bans.filter((c) => c !== id))}>
+              <Button key={id} variant="ghost" onClick={() => { checkpoint(); setBans(bans.filter((c) => c !== id)); }}>
                 Unban {id}
               </Button>
             ))}
@@ -1330,7 +1533,7 @@ export function DraftForgePanel(props: Props) {
             </div>
             <div className="forge-row forge-tree-actions">
               {!trees.B && <span className="forge-muted">Open Branch B to copy this sequence.</span>}
-              <Button variant="secondary" disabled={!slots.length} onClick={() => change(slots.slice(0, -1))}>
+              <Button variant="secondary" disabled={!history.current[branch].length} onClick={() => { const reason = undo(); if (reason) setBlocked([reason]); }}>
                 Undo last pick
               </Button>
               <Button variant="ghost" disabled={!slots.length} onClick={() => change([])}>
@@ -1344,10 +1547,7 @@ export function DraftForgePanel(props: Props) {
             {props.onAsk && !guest && <Button variant="secondary"
               disabled={!slots.length && !simulatedEnemy.length || !result ||
                 [...slots, ...simulatedEnemy].some(slot => !championMeta(slot.champion_id).art)}
-              onClick={() => props.onAsk?.({
-                ally_slots: forgeSlots(slots), enemy_slots: forgeSlots(simulatedEnemy), role: next,
-                league, from_patch: context.from_patch, to_patch: context.to_patch,
-              })}>Ask Kairon: synergies &amp; cooldowns</Button>}
+              onClick={() => props.onAsk?.(subject)}>Ask Kairon: synergies &amp; cooldowns</Button>}
             <ol className="forge-slot-tree">
               {roles.map((role, slotIdx) => {
                 const index = slots.findIndex((s) => s.role === role);
@@ -1636,6 +1836,7 @@ export function DraftForgePanel(props: Props) {
                   onChange={(e) => {
                     const nextMode = e.target.value as typeof mode;
                     if (state && nextMode === "NONE" && !window.confirm("Use general meta without an opponent? Series pool restrictions still apply.")) return;
+                    checkpoint();
                     setMode(nextMode);
                     if (nextMode === "WORKSPACE_SCOUTING" && !state && !scoutingTeamId && scoutingTeams.length > 0) {
                       setScoutingTeamId(scoutingTeams[0].team_id);
@@ -1677,6 +1878,7 @@ export function DraftForgePanel(props: Props) {
                       value={enemy.find((s) => s.role === role)?.champion_id ?? ""}
                       onChange={(e) => {
                         const rest = enemy.filter((s) => s.role !== role);
+                        checkpoint();
                         setEnemy(e.target.value ? [...rest, { role, champion_id: e.target.value }] : rest);
                       }}
                     >

@@ -3281,6 +3281,8 @@ export type AllySlots5 =
 export type ChampionId35 = string;
 export type ChampionName5 = string;
 export type Role27 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Branch = ('A' | 'B') | null;
+export type BranchRevision = number | null;
 export type CandidateId = string | null;
 /**
  * @maxItems 5
@@ -3292,10 +3294,39 @@ export type EnemySlots =
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
+export type EvaluationId = string | null;
 export type FromPatch7 = string | null;
+export type IsEmptyBranch = boolean;
 export type League4 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
+export type PoolRole = ('ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+/**
+ * @maxItems 5
+ */
+export type PriorityBans =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string];
 export type Role28 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+export type SelectedRole = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+export type SortBy1 =
+  ('PRESENCE' | 'WIN_RATE' | 'BLIND_PICK' | 'SYNERGY' | 'STRUCTURAL_FIT' | 'COACH_COMFORT') | null;
 export type ToPatch4 = string | null;
+export type ChampionId36 = string;
+export type FromVersion1 = string | null;
+export type Locale3 = 'en_US';
+export type ToVersion1 = string | null;
+export type AllyPartnerId = string | null;
+export type ChampionId37 = string | null;
+export type FromPatch8 = string | null;
+export type Lane1 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT' | 'BOT_2V2' | 'MID_JGL_2V2';
+export type League5 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
+export type Mode10 = '1v1' | '2v2';
+export type OpponentId = string | null;
+export type OpponentPartnerId = string | null;
+export type ToPatch5 = string | null;
 /**
  * @minItems 1
  * @maxItems 12
@@ -3378,7 +3409,13 @@ export type Messages =
     ];
 export type Content2 = string;
 export type Role29 = 'user' | 'assistant';
-export type Mode10 = 'auto' | 'byok' | 'demo' | 'deterministic';
+export type FromPatch9 = string | null;
+export type League6 = 'ALL_TIER1' | 'LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS';
+export type Role30 = 'ALL' | 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Search1 = string;
+export type SortBy2 = 'PRESENCE' | 'WIN_RATE';
+export type ToPatch6 = string | null;
+export type Mode11 = 'auto' | 'byok' | 'demo' | 'deterministic';
 export type Model = string | null;
 export type Provider = ('openai' | 'anthropic' | 'gemini') | null;
 export type RequestedIntent = 'auto' | 'tactical_brief' | 'draft_plan' | 'role_tasks' | 'navigate';
@@ -3411,7 +3448,8 @@ export type ChampionIds1 =
   | [string, string, string, string, string];
 export type ContextId1 = string | null;
 export type OpponentTeam = string | null;
-export type Role30 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+export type Role31 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
+export type TurnScope = string | null;
 export type WorkspaceId30 = string | null;
 export type WorkspaceId31 = string | null;
 export type Citations1 = string[];
@@ -3426,6 +3464,8 @@ export type FallbackCode =
       | 'PROVIDER_UNAVAILABLE'
       | 'DEMO_UNAVAILABLE'
       | 'UNAVAILABLE_SCOPE'
+      | 'UNSUPPORTED_FORMAT'
+      | 'INVALID_PROPOSAL'
     )
   | null;
 export type FallbackReason = string | null;
@@ -3439,6 +3479,7 @@ export type ProposedActions =
   | [
       | CopilotNavigateAction
       | CopilotForgeLineupAction
+      | CopilotDraftUndoAction
       | CopilotDraftStepAction
       | CopilotPlanDraftAction
       | CopilotRoleTasksAction
@@ -3447,6 +3488,7 @@ export type ProposedActions =
       (
         | CopilotNavigateAction
         | CopilotForgeLineupAction
+        | CopilotDraftUndoAction
         | CopilotDraftStepAction
         | CopilotPlanDraftAction
         | CopilotRoleTasksAction
@@ -3454,6 +3496,7 @@ export type ProposedActions =
       (
         | CopilotNavigateAction
         | CopilotForgeLineupAction
+        | CopilotDraftUndoAction
         | CopilotDraftStepAction
         | CopilotPlanDraftAction
         | CopilotRoleTasksAction
@@ -3463,6 +3506,7 @@ export type ProposedActions =
       (
         | CopilotNavigateAction
         | CopilotForgeLineupAction
+        | CopilotDraftUndoAction
         | CopilotDraftStepAction
         | CopilotPlanDraftAction
         | CopilotRoleTasksAction
@@ -3470,6 +3514,7 @@ export type ProposedActions =
       (
         | CopilotNavigateAction
         | CopilotForgeLineupAction
+        | CopilotDraftUndoAction
         | CopilotDraftStepAction
         | CopilotPlanDraftAction
         | CopilotRoleTasksAction
@@ -3477,6 +3522,7 @@ export type ProposedActions =
       (
         | CopilotNavigateAction
         | CopilotForgeLineupAction
+        | CopilotDraftUndoAction
         | CopilotDraftStepAction
         | CopilotPlanDraftAction
         | CopilotRoleTasksAction
@@ -3486,6 +3532,7 @@ export type ProposedActions =
       (
         | CopilotNavigateAction
         | CopilotForgeLineupAction
+        | CopilotDraftUndoAction
         | CopilotDraftStepAction
         | CopilotPlanDraftAction
         | CopilotRoleTasksAction
@@ -3493,6 +3540,7 @@ export type ProposedActions =
       (
         | CopilotNavigateAction
         | CopilotForgeLineupAction
+        | CopilotDraftUndoAction
         | CopilotDraftStepAction
         | CopilotPlanDraftAction
         | CopilotRoleTasksAction
@@ -3500,6 +3548,7 @@ export type ProposedActions =
       (
         | CopilotNavigateAction
         | CopilotForgeLineupAction
+        | CopilotDraftUndoAction
         | CopilotDraftStepAction
         | CopilotPlanDraftAction
         | CopilotRoleTasksAction
@@ -3507,6 +3556,7 @@ export type ProposedActions =
       (
         | CopilotNavigateAction
         | CopilotForgeLineupAction
+        | CopilotDraftUndoAction
         | CopilotDraftStepAction
         | CopilotPlanDraftAction
         | CopilotRoleTasksAction
@@ -3515,8 +3565,11 @@ export type ProposedActions =
 export type AllyPartnerChampion = string | null;
 export type AutoApply = boolean;
 export type ChampionSearch = string | null;
-export type FromPatch8 = string | null;
+export type FromPatch10 = string | null;
 export type Kind14 = 'navigate_ui';
+export type KitChampionId = string | null;
+export type KitCompareFrom = string | null;
+export type KitCompareTo = string | null;
 export type Label12 = string;
 export type LeagueFilter = ('LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1') | null;
 export type MatchupLane =
@@ -3529,9 +3582,11 @@ export type OpponentPartnerChampion = string | null;
 export type PatchFilter1 = string | null;
 export type Rationale2 = string;
 export type RoleFilter = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null;
-export type SortBy1 =
+export type SeriesRevision = number | null;
+export type SeriesTarget = string | null;
+export type SortBy3 =
   ('PRESENCE' | 'WIN_RATE' | 'BLIND_PICK' | 'SYNERGY' | 'STRUCTURAL_FIT' | 'COACH_COMFORT') | null;
-export type ToPatch5 = string | null;
+export type ToPatch7 = string | null;
 export type View =
   | 'meta'
   | 'matchups'
@@ -3555,6 +3610,8 @@ export type AllySlots6 =
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
+export type BaseRevision = number | null;
+export type CopyAfterStage = boolean;
 /**
  * @maxItems 5
  */
@@ -3567,10 +3624,11 @@ export type EnemySlots1 =
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
 export type Kind15 = 'propose_forge_lineup';
 export type Label13 = string;
+export type Operation1 = 'stage' | 'copy_to_branch' | 'replace' | 'remove' | 'undo';
 /**
  * @maxItems 5
  */
-export type PriorityBans =
+export type PriorityBans1 =
   | []
   | [CopilotChampionRef]
   | [CopilotChampionRef, CopilotChampionRef]
@@ -3583,18 +3641,25 @@ export type PriorityBans =
       CopilotChampionRef,
       CopilotChampionRef
     ];
-export type ChampionId36 = string;
+export type ChampionId38 = string;
 export type ChampionName6 = string;
 export type Rationale3 = string;
+export type TargetBranch = ('A' | 'B') | null;
 export type ActionType = 'BAN' | 'PICK';
-export type ChampionId37 = string;
 export type ChampionName7 = string;
-export type Kind16 = 'propose_draft_step';
+export type DraftVersion3 = number;
+export type Kind16 = 'propose_draft_undo';
 export type Rationale4 = string;
+export type Turn2 = number;
+export type ActionType1 = 'BAN' | 'PICK';
+export type ChampionId39 = string;
+export type ChampionName8 = string;
+export type Kind17 = 'propose_draft_step';
+export type Rationale5 = string;
 export type TeamId15 = string;
 export type TeamName5 = string;
 export type FallbackPlan5 = string;
-export type Kind17 = 'propose_plan_draft';
+export type Kind18 = 'propose_plan_draft';
 export type Label14 = string;
 /**
  * @minItems 1
@@ -3606,12 +3671,12 @@ export type MapObjectives3 =
   | [string, string, string]
   | [string, string, string, string]
   | [string, string, string, string, string];
-export type Rationale5 = string;
+export type Rationale6 = string;
 export type SeriesIntent3 = string;
 export type WinCondition6 = string;
-export type Kind18 = 'propose_role_tasks';
+export type Kind19 = 'propose_role_tasks';
 export type Label15 = string;
-export type Rationale6 = string;
+export type Rationale7 = string;
 /**
  * @minItems 1
  * @maxItems 5
@@ -3636,7 +3701,7 @@ export type Tasks1 =
 export type Audience4 = 'PLAYER_VISIBLE' | 'STAFF_ONLY';
 export type Fallback8 = string;
 export type Phase7 = string;
-export type Role31 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
+export type Role32 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type Trigger3 = string;
 export type Provider1 = ('openai' | 'anthropic' | 'gemini') | null;
 export type Reply = string;
@@ -3710,7 +3775,7 @@ export type Provider4 = 'openai' | 'anthropic' | 'gemini';
 export type SupportsStt1 = boolean;
 export type AudioBase64 = string;
 export type MimeType = 'audio/webm' | 'audio/mp4' | 'audio/ogg' | 'audio/wav' | 'audio/mpeg';
-export type Mode11 = 'byok' | 'demo';
+export type Mode12 = 'byok' | 'demo';
 export type Model3 = string | null;
 export type Provider5 = ('openai' | 'anthropic' | 'gemini') | null;
 export type WorkspaceId32 = string | null;
@@ -6709,8 +6774,11 @@ export interface CopilotChatRequest {
   clash_context?: CopilotClashContext | null;
   context_id?: ContextId;
   forge_context?: CopilotForgeContext | null;
+  kit_context?: CopilotKitContext | null;
+  matchup_context?: CopilotMatchupContext | null;
   messages: Messages;
-  mode?: Mode10;
+  meta_context?: CopilotMetaContext | null;
+  mode?: Mode11;
   model?: Model;
   provider?: Provider;
   requested_intent?: RequestedIntent;
@@ -6729,11 +6797,19 @@ export interface CopilotClashRole {
 }
 export interface CopilotForgeContext {
   ally_slots?: AllySlots5;
+  branch?: Branch;
+  branch_revision?: BranchRevision;
   candidate_id?: CandidateId;
   enemy_slots?: EnemySlots;
+  evaluation_id?: EvaluationId;
   from_patch?: FromPatch7;
+  is_empty_branch?: IsEmptyBranch;
   league?: League4;
+  pool_role?: PoolRole;
+  priority_bans?: PriorityBans;
   role?: Role28;
+  selected_role?: SelectedRole;
+  sort_by?: SortBy1;
   to_patch?: ToPatch4;
 }
 export interface CopilotForgeSlot {
@@ -6741,9 +6817,34 @@ export interface CopilotForgeSlot {
   champion_name: ChampionName5;
   role: Role27;
 }
+export interface CopilotKitContext {
+  champion_id: ChampionId36;
+  from_version?: FromVersion1;
+  locale?: Locale3;
+  to_version?: ToVersion1;
+}
+export interface CopilotMatchupContext {
+  ally_partner_id?: AllyPartnerId;
+  champion_id?: ChampionId37;
+  from_patch?: FromPatch8;
+  lane: Lane1;
+  league?: League5;
+  mode: Mode10;
+  opponent_id?: OpponentId;
+  opponent_partner_id?: OpponentPartnerId;
+  to_patch?: ToPatch5;
+}
 export interface CopilotMessage {
   content: Content2;
   role: Role29;
+}
+export interface CopilotMetaContext {
+  from_patch?: FromPatch9;
+  league?: League6;
+  role?: Role30;
+  search?: Search1;
+  sort_by?: SortBy2;
+  to_patch?: ToPatch6;
 }
 export interface CopilotThreadContext {
   active_subject_view?: ActiveSubjectView;
@@ -6751,7 +6852,8 @@ export interface CopilotThreadContext {
   champion_ids?: ChampionIds1;
   context_id?: ContextId1;
   opponent_team?: OpponentTeam;
-  role?: Role30;
+  role?: Role31;
+  turn_scope?: TurnScope;
   workspace_id?: WorkspaceId30;
 }
 export interface CopilotChatResponse {
@@ -6773,8 +6875,11 @@ export interface CopilotNavigateAction {
   ally_partner_champion?: AllyPartnerChampion;
   auto_apply?: AutoApply;
   champion_search?: ChampionSearch;
-  from_patch?: FromPatch8;
+  from_patch?: FromPatch10;
   kind: Kind14;
+  kit_champion_id?: KitChampionId;
+  kit_compare_from?: KitCompareFrom;
+  kit_compare_to?: KitCompareTo;
   label: Label12;
   league_filter?: LeagueFilter;
   matchup_lane?: MatchupLane;
@@ -6786,51 +6891,65 @@ export interface CopilotNavigateAction {
   patch_filter?: PatchFilter1;
   rationale: Rationale2;
   role_filter?: RoleFilter;
-  sort_by?: SortBy1;
-  to_patch?: ToPatch5;
+  series_revision?: SeriesRevision;
+  series_target?: SeriesTarget;
+  sort_by?: SortBy3;
+  to_patch?: ToPatch7;
   view: View;
 }
 export interface CopilotForgeLineupAction {
   ally_slots: AllySlots6;
+  base_revision?: BaseRevision;
+  copy_after_stage?: CopyAfterStage;
   enemy_slots: EnemySlots1;
   kind: Kind15;
   label: Label13;
-  priority_bans?: PriorityBans;
+  operation?: Operation1;
+  priority_bans?: PriorityBans1;
   rationale: Rationale3;
+  target_branch?: TargetBranch;
 }
 export interface CopilotChampionRef {
-  champion_id: ChampionId36;
+  champion_id: ChampionId38;
   champion_name: ChampionName6;
 }
-export interface CopilotDraftStepAction {
+export interface CopilotDraftUndoAction {
   action_type: ActionType;
-  champion_id: ChampionId37;
   champion_name: ChampionName7;
+  draft_version: DraftVersion3;
   kind: Kind16;
   rationale: Rationale4;
+  turn: Turn2;
+}
+export interface CopilotDraftStepAction {
+  action_type: ActionType1;
+  champion_id: ChampionId39;
+  champion_name: ChampionName8;
+  kind: Kind17;
+  rationale: Rationale5;
   team_id: TeamId15;
   team_name: TeamName5;
 }
 export interface CopilotPlanDraftAction {
   fallback_plan: FallbackPlan5;
-  kind: Kind17;
+  kind: Kind18;
   label: Label14;
   map_objectives: MapObjectives3;
-  rationale: Rationale5;
+  rationale: Rationale6;
   series_intent: SeriesIntent3;
   win_condition: WinCondition6;
 }
 export interface CopilotRoleTasksAction {
-  kind: Kind18;
+  kind: Kind19;
   label: Label15;
-  rationale: Rationale6;
+  rationale: Rationale7;
   tasks: Tasks1;
 }
 export interface CopilotProposedRoleTask {
   audience?: Audience4;
   fallback: Fallback8;
   phase: Phase7;
-  role: Role31;
+  role: Role32;
   trigger: Trigger3;
 }
 export interface TacticalBriefDraft {
@@ -6874,7 +6993,7 @@ export interface CopilotTestResponse {
 export interface CopilotTranscribeRequest {
   audio_base64: AudioBase64;
   mime_type: MimeType;
-  mode: Mode11;
+  mode: Mode12;
   model?: Model3;
   provider?: Provider5;
   workspace_id?: WorkspaceId32;

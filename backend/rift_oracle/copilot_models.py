@@ -5,7 +5,7 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from rift_contracts.models import Contract, Identifier, NonNegativeInt
 
-from .kb_models import Cohort
+from .kb_models import Cohort, MatchupLane, Role
 from .clash_models import ClashChampionEntry, ClashFormat, ClashPoolEvaluateRequest
 
 CopilotProviderId = Literal["openai", "anthropic", "gemini"]
@@ -103,7 +103,7 @@ class CopilotProposedRoleTask(Contract):
     phase: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=64, pattern=r"^[^\x00-\x1f\x7f]+$")]
     trigger: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=180)]
     fallback: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=180)]
-    audience: Literal["PLAYER_VISIBLE", "STAFF_ONLY"] = "PLAYER_VISIBLE"
+    audience: Literal["PLAYER_VISIBLE", "STAFF_ONLY"] = "STAFF_ONLY"
 
 
 class TacticalBriefDraft(Contract):
@@ -137,16 +137,34 @@ class CopilotNavigateAction(Contract):
     league_filter: Cohort | None = None
     from_patch: Name | None = None
     to_patch: Name | None = None
+    kit_champion_id: Identifier | None = None
+    kit_compare_from: Name | None = None
+    kit_compare_to: Name | None = None
+    series_target: Identifier | None = None
+    series_revision: NonNegativeInt | None = None
     auto_apply: bool = False
 
 
 class CopilotForgeLineupAction(Contract):
     kind: Literal["propose_forge_lineup"]
+    target_branch: Literal["A", "B"] | None = None
+    operation: Literal["stage", "copy_to_branch", "replace", "remove", "undo"] = "stage"
+    base_revision: NonNegativeInt | None = None
+    copy_after_stage: bool = False
     label: Label
     rationale: Rationale
     ally_slots: list[CopilotForgeSlot] = Field(max_length=5)
     enemy_slots: list[CopilotForgeSlot] = Field(max_length=5)
     priority_bans: list[CopilotChampionRef] = Field(default_factory=list, max_length=5)
+
+
+class CopilotDraftUndoAction(Contract):
+    kind: Literal["propose_draft_undo"]
+    draft_version: NonNegativeInt
+    turn: NonNegativeInt
+    champion_name: Name
+    action_type: Literal["BAN", "PICK"]
+    rationale: Rationale
 
 
 class CopilotDraftStepAction(Contract):
@@ -177,7 +195,7 @@ class CopilotRoleTasksAction(Contract):
 
 
 CopilotActionProposal = Annotated[
-    CopilotNavigateAction | CopilotForgeLineupAction | CopilotDraftStepAction |
+    CopilotNavigateAction | CopilotForgeLineupAction | CopilotDraftUndoAction | CopilotDraftStepAction |
     CopilotPlanDraftAction | CopilotRoleTasksAction,
     Field(discriminator="kind"),
 ]
@@ -191,6 +209,7 @@ class CopilotThreadContext(Contract):
     workspace_id: Identifier | None = None
     context_id: Identifier | None = None
     actor_scope: Identifier | None = None
+    turn_scope: Identifier | None = None
 
 
 class CopilotClashRole(Contract):
@@ -214,7 +233,43 @@ class CopilotClashContext(Contract):
         return self
 
 
+class CopilotMatchupContext(Contract):
+    mode: Literal["1v1", "2v2"]
+    lane: MatchupLane
+    champion_id: Identifier | None = None
+    opponent_id: Identifier | None = None
+    ally_partner_id: Identifier | None = None
+    opponent_partner_id: Identifier | None = None
+    league: Cohort = "ALL_TIER1"
+    from_patch: Name | None = None
+    to_patch: Name | None = None
+
+
+class CopilotMetaContext(Contract):
+    role: Role = "ALL"
+    sort_by: Literal["PRESENCE", "WIN_RATE"] = "PRESENCE"
+    league: Cohort = "ALL_TIER1"
+    from_patch: Name | None = None
+    to_patch: Name | None = None
+    search: str = Field(default="", max_length=128)
+
+
+class CopilotKitContext(Contract):
+    champion_id: Identifier
+    from_version: Name | None = None
+    to_version: Name | None = None
+    locale: Literal["en_US"] = "en_US"
+
+
 class CopilotForgeContext(Contract):
+    branch: Literal["A", "B"] | None = None
+    branch_revision: NonNegativeInt | None = None
+    evaluation_id: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")] | None = None
+    sort_by: CopilotSortBy | None = None
+    pool_role: Role | None = None
+    priority_bans: list[Identifier] = Field(default_factory=list, max_length=5)
+    selected_role: CopilotRole | None = None
+    is_empty_branch: bool = False
     ally_slots: list[CopilotForgeSlot] = Field(default_factory=list, max_length=5)
     enemy_slots: list[CopilotForgeSlot] = Field(default_factory=list, max_length=5)
     candidate_id: Identifier | None = None
@@ -228,7 +283,10 @@ class CopilotForgeContext(Contract):
         ids = [s.champion_id for s in self.ally_slots + self.enemy_slots]
         if self.candidate_id:
             ids.append(self.candidate_id)
-        if not ids or len(ids) != len(set(ids)):
+        if self.is_empty_branch != (not ids):
+            raise ValueError("Supply the visible lineup or mark the branch empty.")
+        ids.extend(self.priority_bans)
+        if len(ids) != len(set(ids)):
             raise ValueError("Choose distinct champions for a simulation.")
         for slots in (self.ally_slots, self.enemy_slots):
             if len({s.role for s in slots}) != len(slots):
@@ -237,6 +295,9 @@ class CopilotForgeContext(Contract):
 
 
 class CopilotChatRequest(Contract):
+    matchup_context: CopilotMatchupContext | None = None
+    meta_context: CopilotMetaContext | None = None
+    kit_context: CopilotKitContext | None = None
     forge_context: CopilotForgeContext | None = None
     thread_context: CopilotThreadContext | None = None
     clash_context: CopilotClashContext | None = None
@@ -251,7 +312,10 @@ class CopilotChatRequest(Contract):
 
     @model_validator(mode="after")
     def last_question(self):
-        if self.forge_context and self.clash_context:
+        attachments = dict(forge=self.forge_context, matchups=self.matchup_context,
+                           meta=self.meta_context, clash=self.clash_context, kit=self.kit_context)
+        active = [view for view, subject in attachments.items() if subject]
+        if len(active) > 1 or active and self.active_view and active[0] not in ("kit", self.active_view):
             raise ValueError("Choose a single simulation context.")
         if self.messages[-1].role != "user":
             raise ValueError("A coach question is required.")
@@ -273,7 +337,7 @@ class CopilotChatResponse(Contract):
     demo_remaining_today: NonNegativeInt
     fallback_reason: str | None
     fallback_code: Literal["REPLY_TOO_LONG", "REPLY_UNVERIFIED", "BRIEF_UNVERIFIED", "TURN_CONFLICT",
-                           "PROVIDER_UNAVAILABLE", "DEMO_UNAVAILABLE", "UNAVAILABLE_SCOPE"] | None = None
+                           "PROVIDER_UNAVAILABLE", "DEMO_UNAVAILABLE", "UNAVAILABLE_SCOPE", "UNSUPPORTED_FORMAT", "INVALID_PROPOSAL"] | None = None
     verifier_rule_family: VerifierRuleFamily | None = None
     proposed_actions: list[CopilotActionProposal] = Field(default_factory=list, max_length=4)
     tactical_brief: TacticalBriefDraft | None = None

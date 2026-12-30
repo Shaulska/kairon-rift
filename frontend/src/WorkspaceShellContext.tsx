@@ -5,12 +5,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   useRef,
   type ReactNode,
 } from "react";
-import type { CopilotChampionRef, CopilotNavigateAction } from "../../contracts/generated/http";
+import type { CopilotChampionRef, CopilotNavigateAction, CopilotChatRequest, CopilotForgeLineupAction } from "../../contracts/generated/http";
 import type { KaironIconName } from "./components/icons";
 import { readStorage, writeStorage } from "./storage";
 import type { WorkspaceSnapshot } from "./types";
@@ -36,7 +37,14 @@ export type ForgeRole = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "SUPPORT";
 
 export type CopilotSortBy = NonNullable<CopilotNavigateAction["sort_by"]>;
 
+export type Receipt = { applied: boolean; actualView?: View; reason?: string };
+export type Subject = Pick<CopilotChatRequest, "forge_context" | "meta_context" | "matchup_context" | "kit_context">;
+type Display = { view: View; subject: Subject; filter?: string; sort?: string; search?: string; evaluation?: string };
+
 export interface CopilotViewDirective {
+  kit?: string;
+  compareFrom?: string;
+  compareTo?: string;
   nonce: number;
   view: View;
   role?: ForgeRole;
@@ -60,6 +68,8 @@ export interface ForgeHandoffSlot {
 }
 
 export interface ForgeHandoffPayload {
+  rehearsal?: CopilotForgeLineupAction;
+  acknowledge?: (result: Receipt) => void;
   nonce: number;
   sourceLabel: string;
   source?: "clash" | "playbook" | "copilot";
@@ -143,6 +153,10 @@ export const SERIES_STEP_META = [
   { step: 4, view: "review" },
 ] as const;
 
+export const VIEW_ALIASES: Partial<Record<View, string>> = {
+  research: "lab research", signals: "scrims signals", replay: "map log replay", strategy: "plan strategy",
+};
+
 const VALID_VIEWS = new Set<string>(Object.keys(VIEW_TITLES));
 const VALID_CONTOURS = new Set<string>(CONTOUR_ORDER);
 
@@ -202,7 +216,10 @@ function readInitialUrlState(): {
     params = null;
   }
 
-  const rawView = params?.get("view")?.trim() ?? "";
+  const requested = params?.get("view")?.trim().toLowerCase() ?? "";
+  const rawView = requested === "map log" ? "replay" :
+    Object.entries(VIEW_ALIASES).find(([, names]) => names.split(" ").includes(requested) &&
+      requested !== "map" && requested !== "log")?.[0] ?? requested;
   const rawContour = params?.get("contour")?.trim() ?? "";
   let view: View = "draft";
   let hasExplicitView = false;
@@ -287,8 +304,10 @@ export interface WorkspaceShellContextValue {
   rosterPopoverOpen: boolean;
   patchFilter: string;
   opponentFilter: string;
+  display: Display | null;
+  publishDisplay: (display: Display | null) => void;
   copilotDirective: CopilotViewDirective | null;
-  applyCopilotDirective: (directive: Omit<CopilotViewDirective, "nonce">) => void;
+  applyCopilotDirective: (directive: Omit<CopilotViewDirective, "nonce">) => Promise<Receipt>;
   clearCopilotDirective: () => void;
   forgeHandoff: ForgeHandoffPayload | null;
   navigateView: (next: View, options?: { syncSeriesUrl?: boolean }) => void;
@@ -325,7 +344,11 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
   const [patchFilter, setPatchFilterState] = useState(initial.patch);
   const [opponentFilter, setOpponentFilterState] = useState(initial.opponent);
   const [copilotDirective, setDirective] = useState<CopilotViewDirective | null>(null);
+  const [display, publishDisplay] = useState<Display | null>(null);
   const nonce = useRef(0);
+  const committed = useRef({ view, display, copilotDirective });
+  useLayoutEffect(() => { committed.current = { view, display, copilotDirective }; });
+  useEffect(() => () => { nonce.current++; }, []);
   const clearCopilotDirective = useCallback(() => setDirective(null), []);
   const [forgeHandoff, setForgeHandoff] = useState<ForgeHandoffPayload | null>(null);
 
@@ -406,6 +429,8 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
     (next: View, options?: { syncSeriesUrl?: boolean }) => {
       const nextContour = contourForView(next);
       const keepSeriesParam = Boolean(options?.syncSeriesUrl && nextContour === "series");
+      nonce.current++;
+      if (next !== "forge") setForgeHandoff(old => old?.rehearsal ? null : old);
       setDirective(null);
       setViewState(next);
       setExplicitSeriesUrl(keepSeriesParam);
@@ -422,7 +447,26 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
     setPatchFilterState(patch);
     setOpponentFilterState(opponent);
     syncShellParams(next, density, patch, opponent, series);
-    setDirective({ ...directive, nonce: ++nonce.current });
+    const id = ++nonce.current;
+    const consumer = ["forge", "meta", "matchups", "draft", "scouting"].includes(next);
+    setDirective(consumer ? { ...directive, nonce: id } : null);
+    return new Promise<Receipt>(resolve => {
+      const started = performance.now();
+      function inspect() {
+        const current = committed.current;
+        const deny = (reason: string) => resolve({ applied: false, actualView: current.view, reason });
+        if (id !== nonce.current) return deny("Navigation superseded.");
+        if (performance.now() - started > 4500) {
+          setDirective(null);
+          return deny("Destination or filters unavailable. Check the view and try again.");
+        }
+        if (current.view === next && current.copilotDirective?.nonce !== id &&
+            destinationMatches(directive, current.display)) {
+          resolve({ applied: true, actualView: next });
+        } else requestAnimationFrame(inspect);
+      }
+      requestAnimationFrame(inspect);
+    });
   }, [density, opponentFilter, patchFilter, syncShellParams]);
 
   const navigateContour = useCallback(
@@ -511,6 +555,8 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
   const resetNavigationForSessionChange = useCallback(
     (clearWorkspace = false) => {
       setDirective(null);
+      nonce.current++;
+      publishDisplay(null);
       setViewState("draft");
       setExplicitSeriesUrl(false);
       setPeekTab(null);
@@ -543,6 +589,8 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       rosterPopoverOpen,
       patchFilter,
       opponentFilter,
+      display,
+      publishDisplay,
       copilotDirective,
       applyCopilotDirective,
       clearCopilotDirective,
@@ -575,6 +623,8 @@ export function WorkspaceShellProvider({ children }: { children: ReactNode }) {
       rosterPopoverOpen,
       patchFilter,
       opponentFilter,
+      display,
+      publishDisplay,
       copilotDirective,
       applyCopilotDirective,
       clearCopilotDirective,
@@ -621,4 +671,56 @@ export function useCopilotDirective(view: View, apply: (directive: CopilotViewDi
     apply(copilotDirective);
     clearCopilotDirective();
   }, [apply, clearCopilotDirective, copilotDirective, ready, view]);
+}
+
+// Publish only the active panel. Forge remains mounted in the background.
+export function useDisplayedSubject(display: Display) {
+  const { view, publishDisplay } = useWorkspaceShell();
+  const serialized = JSON.stringify(display);
+  useLayoutEffect(() => {
+    if (view !== display.view) return;
+    publishDisplay(display);
+    return () => publishDisplay(null);
+  }, [view, serialized, publishDisplay]);
+}
+
+const roots: Record<View, string> = {
+  meta: ".kb", matchups: ".matchups-panel", forge: ".forge", draft: ".dw-board",
+  scouting: ".scouting-controls", research: ".research-lab", playbook: ".playbook", clash: ".clash-prep",
+  signals: ".signals", strategy: ".kr-plan-grid", replay: ".workspace-primary section",
+  review: ".workspace-primary section",
+};
+
+function destinationMatches(d: Omit<CopilotViewDirective, "nonce">, display: Display | null) {
+  const root = document.querySelector<HTMLElement>(roots[d.view]);
+  if (!root || root.closest("[hidden]")) return false;
+  const matches = (expected?: string | null, actual?: string | null) => !expected || expected === actual;
+  const subject = display?.view === d.view ? display.subject : undefined;
+  if (d.kit) {
+    const dialog = root.querySelector("dialog[open]");
+    const diff = dialog?.querySelector(".kit-diff")?.textContent;
+    return subject?.kit_context?.champion_id === d.kit && !!dialog?.querySelector(".kit-profile") &&
+      (!d.compareTo || dialog.textContent?.includes(d.compareTo)) && (!d.compareFrom || diff?.includes(d.compareFrom));
+  }
+  if (d.view === "matchups") {
+    const m = subject?.matchup_context;
+    return m && matches(d.matchupLane, m.lane) && matches(d.matchupMode, m.mode) && matches(d.league, m.league) &&
+      matches(d.fromPatch, m.from_patch) && matches(d.toPatch, m.to_patch) &&
+      display?.filter === JSON.stringify([d.championSearch, d.allyPartnerChampion, d.opponentChampion, d.opponentPartnerChampion]);
+  }
+  if (d.view === "meta" || d.view === "forge") {
+    const selection = subject?.meta_context ?? subject?.forge_context;
+    return selection && matches(d.role, display?.filter) && matches(d.sortBy, display?.sort) &&
+      matches(d.championSearch, display?.search) && matches(d.patch, selection.to_patch) && matches(d.league, selection.league);
+  }
+  if (d.view === "scouting") {
+    const team = root.querySelector<HTMLSelectElement>('select[aria-label="Opponent"]');
+    return (!d.opponent || team?.selectedOptions[0]?.textContent?.startsWith(d.opponent + " (")) &&
+      matches(d.patch, root.querySelector<HTMLSelectElement>('select[aria-label="Patch filter"]')?.value);
+  }
+  if (d.view === "draft") {
+    return matches(d.championSearch, document.querySelector<HTMLInputElement>(".dw-search")?.value) &&
+      (!d.role || !!document.querySelector('.dw-roles [aria-pressed="true"] [data-lane="' + d.role + '"]'));
+  }
+  return !d.role && !d.sortBy && !d.championSearch && !d.opponent && !d.patch;
 }

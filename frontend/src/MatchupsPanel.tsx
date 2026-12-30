@@ -17,7 +17,7 @@ import { ChampionPortrait, useCatalogLookup } from "./Champion";
 import { gameCount, stageCount } from "./sampleSize";
 import { WinRate, WinRateNote } from "./WinRate";
 import { RoleMark, lanes, roleOrder } from "./RoleMark";
-import { type ForgeHandoffSlot, type ForgeRole, useCopilotDirective, useWorkspaceShell } from "./WorkspaceShellContext";
+import { type ForgeHandoffSlot, type ForgeRole, useCopilotDirective, useDisplayedSubject, useWorkspaceShell } from "./WorkspaceShellContext";
 import { Button, toggleRowDetails, words } from "./WorkspaceUi";
 import "./matchups.css";
 
@@ -218,6 +218,11 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
     return () => window.removeEventListener("popstate", restore);
   }, []);
 
+  useDisplayedSubject({ view: "matchups", subject: { matchup_context: {
+    mode, lane, league, from_patch: fromPatch || null, to_patch: toPatch || null,
+    champion_id: applied.champion || null, opponent_id: applied.opponent || null,
+    ally_partner_id: applied.allyPartner || null, opponent_partner_id: applied.opponentPartner || null,
+  } }, filter: JSON.stringify(duo.map(slot => findChampion(applied[slot])?.name)) });
   useCopilotDirective("matchups", d => {
     const nextMode = d.matchupMode ?? "1v1";
     const lane = d.matchupLane ?? d.role;

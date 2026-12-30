@@ -42,6 +42,7 @@ import { WorkspaceViews } from "./WorkspaceViews";
 import { ExportModal } from "./ExportModal";
 import {
   type View,
+  type Receipt,
   WorkspaceShellProvider,
   FREE_VIEWS,
   readWorkspaceIdFromUrl,
@@ -136,6 +137,7 @@ function AppShell() {
     navigateView,
     navigateContour,
     applyCopilotDirective,
+    clearForgeHandoff,
     handoffToDraftForge,
     setDensity,
     toggleRail,
@@ -161,6 +163,8 @@ function AppShell() {
   const [mapEdits, setMapEdits] = useState<CoachPlanEdits | null>(null);
   const [intentLoad, setIntentLoad] = useState(0);
   const [intentDraft, setIntentDraft] = useState<Record<string,string>>({});
+  const [priorPlan, setPriorPlan] = useState<{ map: typeof mapEdits; intent: typeof intentDraft } | null>(null);
+  useEffect(() => setPriorPlan(null), [authEpoch, state?.context_ref.immutable_context_id]);
   const dirtyPlan = mapEdits !== null || (state?.stage === "DRAFT" && Object.keys(intentDraft).length > 0);
   function canLeaveSeries() {
     return !dirtyPlan || window.confirm("Discard unsaved plan edits and leave this series?");
@@ -992,6 +996,11 @@ function AppShell() {
     }
   }, [intentLoad]);
 
+  const commandScope = useRef("");
+  useLayoutEffect(() => {
+    commandScope.current = JSON.stringify([sessionKey, authEpoch, view, state?.context_ref, dirtyPlan, choosingScenario]);
+  });
+  const staging = useRef(false);
   const copilotHost: CopilotHostActions = {
     async refreshWorkspace() {
       if (!await refresh()) throw new Error("Could not refresh this series.");
@@ -1001,12 +1010,36 @@ function AppShell() {
       actionBusy ? "Wait for the current operation" : "",
     canMutateDraft: !stale && !archived && allowed.has("draft.lock") && allowed.has("draft.action"),
     canMutatePlan: !stale && !archived && allowed.has("plan.activate"),
-    navigateView(target, filters) {
-      if (target === "research" && filters?.observer_target) {
+    async navigateView(target, filters) {
+      const deny = (reason: string) => ({ applied: false, reason });
+      if (pendingCreate || gateBlocked || archived || stale || actionBusy)
+        return deny("Resolve the current series operation first.");
+      if (filters?.observer_target) {
+        if (auth?.auth_mode !== "LOCAL_LOOPBACK" && filters.observer_target !== "timed-replay")
+          return deny("This archive is available only in local workspaces.");
+        if (dirtyPlan) return deny("Save or discard plan edits before leaving.");
         window.location.assign("/?workspace=" + encodeURIComponent(filters.observer_target));
-        return;
+        return deny("Playback requires a separate archive check.");
       }
-      applyCopilotDirective({
+      if (filters?.series_target) {
+        if (dirtyPlan || choosingScenario && !window.confirm("Leave series setup and open the saved practice draft?"))
+          return deny("Resolve unsaved edits before switching practice series.");
+        const scope = commandScope.current;
+        try {
+          const incoming = await api.load(filters.series_target);
+          if (scope !== commandScope.current || commandInFlight.current || noticeRef.current?.stale ||
+              incoming.workspace_id !== filters.series_target || incoming.context.state_version !== filters.series_revision ||
+              incoming.series.game_no !== 2 || incoming.series.backup && !incoming.series.backup.restored_at)
+            return deny("Series changed. Select the practice draft again.");
+          accept(incoming);
+        } catch { return deny("Cannot open this practice series. Check access and try again."); }
+      } else if (!state && ["scouting", "draft", "strategy", "review", "replay"].includes(target)) {
+        return deny("Choose a series first.");
+      }
+      setChoosingScenario(false);
+      return applyCopilotDirective({
+        kit: filters?.kit_champion_id ?? undefined, compareFrom: filters?.kit_compare_from ?? undefined,
+        compareTo: filters?.kit_compare_to ?? undefined,
         view: target, patch: filters?.patch_filter ?? undefined, opponent: filters?.opponent_filter ?? undefined,
         role: filters?.role_filter ?? undefined, sortBy: filters?.sort_by ?? undefined,
         championSearch: filters?.champion_search ?? undefined,
@@ -1017,8 +1050,36 @@ function AppShell() {
         league: filters?.league_filter, fromPatch: filters?.from_patch ?? undefined, toPatch: filters?.to_patch ?? undefined,
       });
     },
-    handoffToDraftForge(allySlots, enemySlots, label, priorityBans) {
-      handoffToDraftForge({ allySlots, enemySlots, priorityBans, source: "copilot", sourceLabel: "Copilot · " + label });
+    handoffToDraftForge(action) {
+      return new Promise<Receipt>(resolve => {
+        if (staging.current || stale || actionBusy || archived || pendingCreate) {
+          resolve({ applied: false, reason: "Resolve the current series operation first." });
+          return;
+        }
+        setChoosingScenario(false);
+        staging.current = true;
+        const timeout = window.setTimeout(() => {
+          staging.current = false;
+          clearForgeHandoff();
+          resolve({ applied: false, reason: "Forge unavailable. Open it and retry." });
+        }, 4500);
+        handoffToDraftForge({ allySlots: action.ally_slots, enemySlots: action.enemy_slots,
+          priorityBans: action.priority_bans, source: "copilot", sourceLabel: "Copilot · " + action.label,
+          rehearsal: action, acknowledge: result => {
+            staging.current = false;
+            window.clearTimeout(timeout);
+            resolve(result);
+          } });
+      });
+    },
+    async undoDraft(action) {
+      const current = stateRef.current;
+      if (!current || !copilotHost.canMutateDraft || current.stage !== "DRAFT" ||
+          current.context_ref.immutable_context_id !== state?.context_ref.immutable_context_id ||
+          current.draft.draft_version !== action.draft_version || current.draft.actions.length !== action.turn) return false;
+      return Boolean(await command("Correcting official turn",
+        "/v1/drafts/" + encodeURIComponent(current.draft.draft_id) + "/undo",
+        { expected_draft_version: action.draft_version }, "draft"));
     },
     async applyDraftAction(action) {
       const current = stateRef.current;
@@ -1033,23 +1094,30 @@ function AppShell() {
         }, "draft"));
     },
     loadPlanDraft(draft) {
-      if (!copilotHost.canMutatePlan || !state || !["DRAFT", "PLAN"].includes(state.stage)) return;
-      if (state.stage === "PLAN" || state.draft.actions.length) {
-        setMapEdits({
-          series_intent: draft.seriesIntent, win_condition: draft.winCondition,
-          map_objectives: draft.mapObjectives, fallback_plan: draft.fallbackPlan,
-        });
-        setIntentLoad(n => n + 1);
-        navigateView("strategy", { syncSeriesUrl: true });
-        return;
-      }
+      if (!copilotHost.canMutatePlan || !state || !["DRAFT", "PLAN"].includes(state.stage) ||
+          stateRef.current?.context_ref.immutable_context_id !== state.context_ref.immutable_context_id)
+        return { applied: false, reason: "Plan changed. Ask again." };
+      const map = state.stage === "PLAN" || state.draft.actions.length > 0;
       const priority = draft.mapObjectives.join(" · ");
-      setIntentDraft(previous => ({
-        ...previous, objective: draft.seriesIntent, win_condition: draft.winCondition,
-        priority: priority.length > 400 ? priority.slice(0, 399) + "…" : priority, fallback: draft.fallbackPlan,
-      }));
+      if (!map && priority.length > 400)
+        return { applied: false, reason: "Map priority exceeds 400 characters. Shorten the objectives first." };
+      const existing = map ? mapEdits : intentDraft;
+      if (dirtyPlan && existing && !window.confirm([
+        "Replace unsaved edits with this draft?", "Current edits", ...Object.values(existing).flat(),
+        "Proposed draft", draft.seriesIntent, draft.winCondition, ...draft.mapObjectives, draft.fallbackPlan,
+        "Discard in Plan restores your edits.",
+      ].join("\n"))) return { applied: false, reason: "Kept your edits." };
+      setPriorPlan({ map: mapEdits, intent: intentDraft });
+      if (map) {
+        setMapEdits({ series_intent: draft.seriesIntent, win_condition: draft.winCondition,
+          map_objectives: draft.mapObjectives, fallback_plan: draft.fallbackPlan });
+      } else {
+        setIntentDraft(previous => ({ ...previous, objective: draft.seriesIntent, win_condition: draft.winCondition,
+          priority, fallback: draft.fallbackPlan }));
+      }
       setIntentLoad(n => n + 1);
       navigateView("strategy", { syncSeriesUrl: true });
+      return { applied: true, actualView: "strategy" };
     },
     async saveRoleTasksBatch(tasks, idempotencyKey) {
       const current = stateRef.current;
@@ -1679,6 +1747,15 @@ function AppShell() {
               </div>
             )}
 
+            {priorPlan && view === "strategy" && <div className="kr-inline-banner">
+              Unsaved Copilot draft
+              <Button variant="secondary" onClick={() => {
+                setMapEdits(priorPlan.map);
+                setIntentDraft(priorPlan.intent);
+                setIntentLoad(n => n + 1);
+                setPriorPlan(null);
+              }}>Discard draft and restore edits</Button>
+            </div>}
             {busy && (
               <div className="operation-status" role="status" aria-live="polite">
                 <span className="loading-dot" />

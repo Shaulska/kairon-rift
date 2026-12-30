@@ -3351,6 +3351,28 @@
           ],
           "default": null
         },
+        "kit_context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopilotKitContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "matchup_context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopilotMatchupContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "messages": {
           "items": {
             "$ref": "#/$defs/CopilotMessage"
@@ -3359,6 +3381,17 @@
           "minItems": 1,
           "title": "Messages",
           "type": "array"
+        },
+        "meta_context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopilotMetaContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "mode": {
           "default": "auto",
@@ -3487,7 +3520,9 @@
                 "TURN_CONFLICT",
                 "PROVIDER_UNAVAILABLE",
                 "DEMO_UNAVAILABLE",
-                "UNAVAILABLE_SCOPE"
+                "UNAVAILABLE_SCOPE",
+                "UNSUPPORTED_FORMAT",
+                "INVALID_PROPOSAL"
               ],
               "type": "string"
             },
@@ -3532,6 +3567,7 @@
               "mapping": {
                 "navigate_ui": "#/$defs/CopilotNavigateAction",
                 "propose_draft_step": "#/$defs/CopilotDraftStepAction",
+                "propose_draft_undo": "#/$defs/CopilotDraftUndoAction",
                 "propose_forge_lineup": "#/$defs/CopilotForgeLineupAction",
                 "propose_plan_draft": "#/$defs/CopilotPlanDraftAction",
                 "propose_role_tasks": "#/$defs/CopilotRoleTasksAction"
@@ -3544,6 +3580,9 @@
               },
               {
                 "$ref": "#/$defs/CopilotForgeLineupAction"
+              },
+              {
+                "$ref": "#/$defs/CopilotDraftUndoAction"
               },
               {
                 "$ref": "#/$defs/CopilotDraftStepAction"
@@ -3779,6 +3818,56 @@
       "title": "CopilotDraftStepAction",
       "type": "object"
     },
+    "CopilotDraftUndoAction": {
+      "additionalProperties": false,
+      "properties": {
+        "action_type": {
+          "enum": [
+            "BAN",
+            "PICK"
+          ],
+          "title": "Action Type",
+          "type": "string"
+        },
+        "champion_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "draft_version": {
+          "minimum": 0,
+          "title": "Draft Version",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "propose_draft_undo",
+          "title": "Kind",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "turn": {
+          "minimum": 0,
+          "title": "Turn",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "draft_version",
+        "turn",
+        "champion_name",
+        "action_type",
+        "rationale"
+      ],
+      "title": "CopilotDraftUndoAction",
+      "type": "object"
+    },
     "CopilotForgeContext": {
       "additionalProperties": false,
       "properties": {
@@ -3789,6 +3878,35 @@
           "maxItems": 5,
           "title": "Ally Slots",
           "type": "array"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "B"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch"
+        },
+        "branch_revision": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch Revision"
         },
         "candidate_id": {
           "anyOf": [
@@ -3813,6 +3931,19 @@
           "title": "Enemy Slots",
           "type": "array"
         },
+        "evaluation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evaluation Id"
+        },
         "from_patch": {
           "anyOf": [
             {
@@ -3827,6 +3958,11 @@
           "default": null,
           "title": "From Patch"
         },
+        "is_empty_branch": {
+          "default": false,
+          "title": "Is Empty Branch",
+          "type": "boolean"
+        },
         "league": {
           "default": "ALL_TIER1",
           "enum": [
@@ -3839,6 +3975,37 @@
           ],
           "title": "League",
           "type": "string"
+        },
+        "pool_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "ALL",
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pool Role"
+        },
+        "priority_bans": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Priority Bans",
+          "type": "array"
         },
         "role": {
           "anyOf": [
@@ -3858,6 +4025,45 @@
           ],
           "default": null,
           "title": "Role"
+        },
+        "selected_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "TOP",
+                "JUNGLE",
+                "MIDDLE",
+                "BOTTOM",
+                "SUPPORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Role"
+        },
+        "sort_by": {
+          "anyOf": [
+            {
+              "enum": [
+                "PRESENCE",
+                "WIN_RATE",
+                "BLIND_PICK",
+                "SYNERGY",
+                "STRUCTURAL_FIT",
+                "COACH_COMFORT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sort By"
         },
         "to_patch": {
           "anyOf": [
@@ -3888,6 +4094,24 @@
           "title": "Ally Slots",
           "type": "array"
         },
+        "base_revision": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Revision"
+        },
+        "copy_after_stage": {
+          "default": false,
+          "title": "Copy After Stage",
+          "type": "boolean"
+        },
         "enemy_slots": {
           "items": {
             "$ref": "#/$defs/CopilotForgeSlot"
@@ -3907,6 +4131,18 @@
           "title": "Label",
           "type": "string"
         },
+        "operation": {
+          "default": "stage",
+          "enum": [
+            "stage",
+            "copy_to_branch",
+            "replace",
+            "remove",
+            "undo"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
         "priority_bans": {
           "items": {
             "$ref": "#/$defs/CopilotChampionRef"
@@ -3920,6 +4156,22 @@
           "minLength": 1,
           "title": "Rationale",
           "type": "string"
+        },
+        "target_branch": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "B"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Branch"
         }
       },
       "required": [
@@ -3968,6 +4220,190 @@
       "title": "CopilotForgeSlot",
       "type": "object"
     },
+    "CopilotKitContext": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Champion Id",
+          "type": "string"
+        },
+        "from_version": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Version"
+        },
+        "locale": {
+          "const": "en_US",
+          "default": "en_US",
+          "title": "Locale",
+          "type": "string"
+        },
+        "to_version": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Version"
+        }
+      },
+      "required": [
+        "champion_id"
+      ],
+      "title": "CopilotKitContext",
+      "type": "object"
+    },
+    "CopilotMatchupContext": {
+      "additionalProperties": false,
+      "properties": {
+        "ally_partner_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ally Partner Id"
+        },
+        "champion_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Champion Id"
+        },
+        "from_patch": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
+        "lane": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT",
+            "BOT_2V2",
+            "MID_JGL_2V2"
+          ],
+          "title": "Lane",
+          "type": "string"
+        },
+        "league": {
+          "default": "ALL_TIER1",
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "League",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "1v1",
+            "2v2"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "opponent_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opponent Id"
+        },
+        "opponent_partner_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opponent Partner Id"
+        },
+        "to_patch": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Patch"
+        }
+      },
+      "required": [
+        "mode",
+        "lane"
+      ],
+      "title": "CopilotMatchupContext",
+      "type": "object"
+    },
     "CopilotMessage": {
       "additionalProperties": false,
       "properties": {
@@ -3991,6 +4427,82 @@
         "content"
       ],
       "title": "CopilotMessage",
+      "type": "object"
+    },
+    "CopilotMetaContext": {
+      "additionalProperties": false,
+      "properties": {
+        "from_patch": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Patch"
+        },
+        "league": {
+          "default": "ALL_TIER1",
+          "enum": [
+            "ALL_TIER1",
+            "LCK",
+            "LPL",
+            "LEC",
+            "LCP",
+            "LCS"
+          ],
+          "title": "League",
+          "type": "string"
+        },
+        "role": {
+          "default": "ALL",
+          "enum": [
+            "ALL",
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "search": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Search",
+          "type": "string"
+        },
+        "sort_by": {
+          "default": "PRESENCE",
+          "enum": [
+            "PRESENCE",
+            "WIN_RATE"
+          ],
+          "title": "Sort By",
+          "type": "string"
+        },
+        "to_patch": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Patch"
+        }
+      },
+      "title": "CopilotMetaContext",
       "type": "object"
     },
     "CopilotNavigateAction": {
@@ -4047,6 +4559,49 @@
           "const": "navigate_ui",
           "title": "Kind",
           "type": "string"
+        },
+        "kit_champion_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kit Champion Id"
+        },
+        "kit_compare_from": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kit Compare From"
+        },
+        "kit_compare_to": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kit Compare To"
         },
         "label": {
           "maxLength": 80,
@@ -4209,6 +4764,34 @@
           "default": null,
           "title": "Role Filter"
         },
+        "series_revision": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Series Revision"
+        },
+        "series_target": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Series Target"
+        },
         "sort_by": {
           "anyOf": [
             {
@@ -4337,7 +4920,7 @@
       "additionalProperties": false,
       "properties": {
         "audience": {
-          "default": "PLAYER_VISIBLE",
+          "default": "STAFF_ONLY",
           "enum": [
             "PLAYER_VISIBLE",
             "STAFF_ONLY"
@@ -4723,6 +5306,21 @@
           ],
           "default": null,
           "title": "Role"
+        },
+        "turn_scope": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Turn Scope"
         },
         "workspace_id": {
           "anyOf": [

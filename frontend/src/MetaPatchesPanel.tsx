@@ -1,8 +1,8 @@
-import { useCopilotDirective } from "./WorkspaceShellContext";
+import { useCopilotDirective, useDisplayedSubject } from "./WorkspaceShellContext";
 import { byWinRate } from "./RoleChampionPicker";
 import { RoleMark } from "./RoleMark";
 import { useEffect, useRef, useState } from "react";
-import type { CatalogChampion, KbChampion, KbChampionsResponse, KbRelation, KbStructural, PatchRegimesResponse } from "../../contracts/generated/http";
+import type { CopilotMetaContext, LeagueCohort, CatalogChampion, KbChampion, KbChampionsResponse, KbRelation, KbStructural, PatchRegimesResponse } from "../../contracts/generated/http";
 import { fieldLabel } from "./ChampionKitCard";
 import { ChampionPortrait } from "./Champion";
 import { gameCount, stageCount } from "./sampleSize";
@@ -164,14 +164,21 @@ function KnowledgeBase({ onAuthError, catalog }: EvidenceProps) {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(25);
   const filtersRef = useRef<HTMLDivElement>(null);
+  useDisplayedSubject({ view: "meta", filter: role, search, sort: byRate ? "WIN_RATE" : "PRESENCE",
+    subject: { meta_context: {
+      role: role as CopilotMetaContext["role"],
+      league: league as LeagueCohort, search,
+      from_patch: from || null, to_patch: to || null, sort_by: byRate ? "WIN_RATE" : "PRESENCE",
+    } } });
   useCopilotDirective("meta", directive => {
     filtersRef.current?.scrollIntoView({ block: "start" });
     setPage(0);
     setRole(directive.role ?? "ALL");
-    setLeague("ALL_TIER1");
+    setLeague(directive.league ?? "ALL_TIER1");
     setSearch(directive.championSearch ?? "");
-    setFrom(directive.patch === data?.active_reset_patch ? "" : directive.patch ?? "");
-    setTo(directive.patch ?? "");
+    const start = directive.fromPatch ?? directive.patch;
+    setFrom(start === data?.active_reset_patch ? "" : start ?? "");
+    setTo(directive.toPatch ?? directive.patch ?? "");
     setByRate(directive.sortBy === "WIN_RATE");
     setExpanded("");
   }, !!data);
