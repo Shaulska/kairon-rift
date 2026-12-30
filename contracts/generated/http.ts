@@ -112,6 +112,8 @@ export type RiftOracleHttpContract =
   | ChampionKitResponse
   | CatalogPatchDiffResponse
   | TacticalRulesetResponse
+  | BriefProjectionRequest
+  | BriefProjectionResponse
   | CopilotChatRequest
   | CopilotChatResponse
   | CopilotStatusResponse
@@ -3136,7 +3138,942 @@ export type Event = string;
 export type Note6 = string;
 export type Timing1 = string;
 export type Windows = TacticalWindowItem[];
+export type Operation1 = 'issue' | 'check' | 'revoke' | 'discard';
+export type ProjectionId = string;
+export type Digest = string | null;
+export type Audience4 = 'STAFF_DRAFT' | 'PLAYER_SAFE';
+/**
+ * @maxItems 4
+ */
+export type Caveats =
+  [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
+/**
+ * @maxItems 12
+ */
+export type Citations1 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ];
+export type FormatHint = string;
+/**
+ * @maxItems 5
+ */
+export type RoleIds =
+  | []
+  | ['TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT']
+  | [
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT'
+    ]
+  | [
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT'
+    ]
+  | [
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT'
+    ]
+  | [
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT'
+    ];
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+export type Sections =
+  | [CustomBriefSection]
+  | [CustomBriefSection, CustomBriefSection]
+  | [CustomBriefSection, CustomBriefSection, CustomBriefSection]
+  | [CustomBriefSection, CustomBriefSection, CustomBriefSection, CustomBriefSection]
+  | [
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection
+    ]
+  | [
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection
+    ]
+  | [
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection
+    ]
+  | [
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection
+    ]
+  | [
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection
+    ]
+  | [
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection
+    ]
+  | [
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection
+    ]
+  | [
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection,
+      CustomBriefSection
+    ];
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+export type Blocks =
+  | [ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock
+    ];
+export type Kind14 = 'paragraph';
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+export type Lines =
+  | [BriefTextNode]
+  | [BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ];
+export type Fallback8 = string | null;
+export type Kind15 = 'fact' | 'conditional_option' | 'coach_instruction' | 'label';
+export type Prerequisites4 = string | null;
+/**
+ * @maxItems 4
+ */
+export type Refs =
+  [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
+export type Text2 = string;
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+export type Items =
+  | [BriefTextNode]
+  | [BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ];
+export type Kind16 = 'bullets';
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+export type Items1 =
+  | [BriefTextNode]
+  | [BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode]
+  | [BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode, BriefTextNode]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ]
+  | [
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode,
+      BriefTextNode
+    ];
+export type Kind17 = 'checklist';
+export type Ordered = boolean;
+/**
+ * @minItems 2
+ * @maxItems 5
+ */
+export type Columns =
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string];
+export type Kind18 = 'table';
+/**
+ * @minItems 1
+ * @maxItems 10
+ */
+export type RowLabels =
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 10
+ */
+export type Rows =
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ]
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ]
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ]
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ]
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ]
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ]
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ]
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ]
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ]
+  | [
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ],
+      [
+        BriefTextNode | BriefUnavailableCell,
+        BriefTextNode | BriefUnavailableCell,
+        ...(BriefTextNode | BriefUnavailableCell)[]
+      ]
+    ];
+export type UnavailableReason = string;
+/**
+ * @minItems 1
+ * @maxItems 4
+ */
+export type Blocks1 =
+  | [ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock
+    ]
+  | [
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock,
+      ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock
+    ];
+export type Kind19 = 'group';
+export type Label12 = string;
+export type Heading = string | null;
+export type SnapshotRef = string | null;
+export type Template = 'custom';
+export type Title8 = string;
 export type ActiveView = string | null;
+export type Audience5 = 'STAFF_DRAFT' | 'PLAYER_SAFE';
+/**
+ * @maxItems 12
+ */
+export type Constraints2 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ];
+export type ExactItemCount = number | null;
+export type ExactLineCount = number | null;
+export type FormatHint1 = string | null;
+/**
+ * @maxItems 5
+ */
+export type RoleIds1 =
+  | []
+  | ['TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT']
+  | [
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT'
+    ]
+  | [
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT'
+    ]
+  | [
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT'
+    ]
+  | [
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT',
+      'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT'
+    ];
+export type Template1 = ('default_tactical' | 'custom') | null;
 /**
  * @maxItems 5
  */
@@ -3452,7 +4389,48 @@ export type Role31 = ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT') | null
 export type TurnScope = string | null;
 export type WorkspaceId30 = string | null;
 export type WorkspaceId31 = string | null;
-export type Citations1 = string[];
+export type BriefDraft = (DefaultTacticalBriefDraft | CustomBriefDraft) | null;
+export type Audience6 = 'STAFF_DRAFT';
+/**
+ * @maxItems 4
+ */
+export type Caveats1 =
+  [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
+export type CoachDirective = string;
+/**
+ * @minItems 1
+ * @maxItems 4
+ */
+export type DraftPlan =
+  [string] | [string, string] | [string, string, string] | [string, string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type EarlyGame = [string] | [string, string] | [string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type LateGame = [string] | [string, string] | [string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type MacroAndMicro = [string] | [string, string] | [string, string, string];
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type MidGame = [string] | [string, string] | [string, string, string];
+export type Title9 = string;
+/**
+ * @minItems 1
+ * @maxItems 3
+ */
+export type VisionAndRiver = [string] | [string, string] | [string, string, string];
+export type Template2 = 'default_tactical';
+export type Citations2 = string[];
 export type ContextId2 = string | null;
 export type DemoRemainingToday = number;
 export type FallbackCode =
@@ -3471,6 +4449,7 @@ export type FallbackCode =
 export type FallbackReason = string | null;
 export type GroundingStatus = 'VERIFIED' | 'FALLBACK_DETERMINISTIC';
 export type ModeUsed = 'byok' | 'demo' | 'deterministic';
+export type ProjectionId1 = string | null;
 /**
  * @maxItems 4
  */
@@ -3566,11 +4545,11 @@ export type AllyPartnerChampion = string | null;
 export type AutoApply = boolean;
 export type ChampionSearch = string | null;
 export type FromPatch10 = string | null;
-export type Kind14 = 'navigate_ui';
+export type Kind20 = 'navigate_ui';
 export type KitChampionId = string | null;
 export type KitCompareFrom = string | null;
 export type KitCompareTo = string | null;
-export type Label12 = string;
+export type Label13 = string;
 export type LeagueFilter = ('LCK' | 'LPL' | 'LEC' | 'LCP' | 'LCS' | 'ALL_TIER1') | null;
 export type MatchupLane =
   ('TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT' | 'BOT_2V2' | 'MID_JGL_2V2') | null;
@@ -3622,9 +4601,9 @@ export type EnemySlots1 =
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot]
   | [CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot, CopilotForgeSlot];
-export type Kind15 = 'propose_forge_lineup';
-export type Label13 = string;
-export type Operation1 = 'stage' | 'copy_to_branch' | 'replace' | 'remove' | 'undo';
+export type Kind21 = 'propose_forge_lineup';
+export type Label14 = string;
+export type Operation2 = 'stage' | 'copy_to_branch' | 'replace' | 'remove' | 'undo';
 /**
  * @maxItems 5
  */
@@ -3648,19 +4627,19 @@ export type TargetBranch = ('A' | 'B') | null;
 export type ActionType = 'BAN' | 'PICK';
 export type ChampionName7 = string;
 export type DraftVersion3 = number;
-export type Kind16 = 'propose_draft_undo';
+export type Kind22 = 'propose_draft_undo';
 export type Rationale4 = string;
 export type Turn2 = number;
 export type ActionType1 = 'BAN' | 'PICK';
 export type ChampionId39 = string;
 export type ChampionName8 = string;
-export type Kind17 = 'propose_draft_step';
+export type Kind23 = 'propose_draft_step';
 export type Rationale5 = string;
 export type TeamId15 = string;
 export type TeamName5 = string;
 export type FallbackPlan5 = string;
-export type Kind18 = 'propose_plan_draft';
-export type Label14 = string;
+export type Kind24 = 'propose_plan_draft';
+export type Label15 = string;
 /**
  * @minItems 1
  * @maxItems 5
@@ -3674,8 +4653,8 @@ export type MapObjectives3 =
 export type Rationale6 = string;
 export type SeriesIntent3 = string;
 export type WinCondition6 = string;
-export type Kind19 = 'propose_role_tasks';
-export type Label15 = string;
+export type Kind25 = 'propose_role_tasks';
+export type Label16 = string;
 export type Rationale7 = string;
 /**
  * @minItems 1
@@ -3698,51 +4677,13 @@ export type Tasks1 =
       CopilotProposedRoleTask,
       CopilotProposedRoleTask
     ];
-export type Audience4 = 'PLAYER_VISIBLE' | 'STAFF_ONLY';
-export type Fallback8 = string;
+export type Audience7 = 'PLAYER_VISIBLE' | 'STAFF_ONLY';
+export type Fallback9 = string;
 export type Phase7 = string;
 export type Role32 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type Trigger3 = string;
 export type Provider1 = ('openai' | 'anthropic' | 'gemini') | null;
 export type Reply = string;
-/**
- * @maxItems 4
- */
-export type Caveats =
-  [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
-export type CoachDirective = string;
-/**
- * @minItems 1
- * @maxItems 4
- */
-export type DraftPlan =
-  [string] | [string, string] | [string, string, string] | [string, string, string, string];
-/**
- * @minItems 1
- * @maxItems 3
- */
-export type EarlyGame = [string] | [string, string] | [string, string, string];
-/**
- * @minItems 1
- * @maxItems 3
- */
-export type LateGame = [string] | [string, string] | [string, string, string];
-/**
- * @minItems 1
- * @maxItems 3
- */
-export type MacroAndMicro = [string] | [string, string] | [string, string, string];
-/**
- * @minItems 1
- * @maxItems 3
- */
-export type MidGame = [string] | [string, string] | [string, string, string];
-export type Title8 = string;
-/**
- * @minItems 1
- * @maxItems 3
- */
-export type VisionAndRiver = [string] | [string, string] | [string, string, string];
 export type VerifierRuleFamily =
   | (
       | 'numeric_binding'
@@ -6769,8 +7710,69 @@ export interface TacticalWindowItem {
   note: Note6;
   timing: Timing1;
 }
+export interface BriefProjectionRequest {
+  operation: Operation1;
+  projection_id: ProjectionId;
+}
+export interface BriefProjectionResponse {
+  digest: Digest;
+  draft: CustomBriefDraft | null;
+}
+/**
+ * At most 24 blocks including groups, 96 nodes and 32768 UTF-8 JSON bytes.
+ */
+export interface CustomBriefDraft {
+  audience: Audience4;
+  caveats: Caveats;
+  citations: Citations1;
+  format_hint: FormatHint;
+  role_ids: RoleIds;
+  sections: Sections;
+  snapshot_ref: SnapshotRef;
+  template: Template;
+  title: Title8;
+}
+export interface CustomBriefSection {
+  blocks: Blocks;
+  heading?: Heading;
+}
+export interface ParagraphBlock {
+  kind: Kind14;
+  lines: Lines;
+}
+export interface BriefTextNode {
+  fallback?: Fallback8;
+  kind: Kind15;
+  prerequisites?: Prerequisites4;
+  refs?: Refs;
+  text: Text2;
+}
+export interface BulletsBlock {
+  items: Items;
+  kind: Kind16;
+}
+export interface ChecklistBlock {
+  items: Items1;
+  kind: Kind17;
+  ordered: Ordered;
+}
+export interface TableBlock {
+  columns: Columns;
+  kind: Kind18;
+  row_labels: RowLabels;
+  rows: Rows;
+}
+export interface BriefUnavailableCell {
+  unavailable_reason: UnavailableReason;
+}
+export interface GroupBlock {
+  blocks: Blocks1;
+  kind: Kind19;
+  label: Label12;
+}
 export interface CopilotChatRequest {
   active_view?: ActiveView;
+  brief_request?: CopilotBriefRequest | null;
   clash_context?: CopilotClashContext | null;
   context_id?: ContextId;
   forge_context?: CopilotForgeContext | null;
@@ -6784,6 +7786,15 @@ export interface CopilotChatRequest {
   requested_intent?: RequestedIntent;
   thread_context?: CopilotThreadContext | null;
   workspace_id?: WorkspaceId31;
+}
+export interface CopilotBriefRequest {
+  audience?: Audience5;
+  constraints?: Constraints2;
+  exact_item_count?: ExactItemCount;
+  exact_line_count?: ExactLineCount;
+  format_hint?: FormatHint1;
+  role_ids?: RoleIds1;
+  template?: Template1;
 }
 export interface CopilotClashContext {
   enemy_target_bans?: EnemyTargetBans1;
@@ -6857,13 +7868,15 @@ export interface CopilotThreadContext {
   workspace_id?: WorkspaceId30;
 }
 export interface CopilotChatResponse {
-  citations: Citations1;
+  brief_draft?: BriefDraft;
+  citations: Citations2;
   context_id: ContextId2;
   demo_remaining_today: DemoRemainingToday;
   fallback_code?: FallbackCode;
   fallback_reason: FallbackReason;
   grounding_status: GroundingStatus;
   mode_used: ModeUsed;
+  projection_id?: ProjectionId1;
   proposed_actions?: ProposedActions;
   provider: Provider1;
   reply: Reply;
@@ -6871,16 +7884,32 @@ export interface CopilotChatResponse {
   tactical_brief?: TacticalBriefDraft | null;
   verifier_rule_family?: VerifierRuleFamily;
 }
+export interface DefaultTacticalBriefDraft {
+  audience: Audience6;
+  body: TacticalBriefDraft;
+  template: Template2;
+}
+export interface TacticalBriefDraft {
+  caveats: Caveats1;
+  coach_directive: CoachDirective;
+  draft_plan: DraftPlan;
+  early_game: EarlyGame;
+  late_game: LateGame;
+  macro_and_micro: MacroAndMicro;
+  mid_game: MidGame;
+  title: Title9;
+  vision_and_river: VisionAndRiver;
+}
 export interface CopilotNavigateAction {
   ally_partner_champion?: AllyPartnerChampion;
   auto_apply?: AutoApply;
   champion_search?: ChampionSearch;
   from_patch?: FromPatch10;
-  kind: Kind14;
+  kind: Kind20;
   kit_champion_id?: KitChampionId;
   kit_compare_from?: KitCompareFrom;
   kit_compare_to?: KitCompareTo;
-  label: Label12;
+  label: Label13;
   league_filter?: LeagueFilter;
   matchup_lane?: MatchupLane;
   matchup_mode?: MatchupMode;
@@ -6902,9 +7931,9 @@ export interface CopilotForgeLineupAction {
   base_revision?: BaseRevision;
   copy_after_stage?: CopyAfterStage;
   enemy_slots: EnemySlots1;
-  kind: Kind15;
-  label: Label13;
-  operation?: Operation1;
+  kind: Kind21;
+  label: Label14;
+  operation?: Operation2;
   priority_bans?: PriorityBans1;
   rationale: Rationale3;
   target_branch?: TargetBranch;
@@ -6917,7 +7946,7 @@ export interface CopilotDraftUndoAction {
   action_type: ActionType;
   champion_name: ChampionName7;
   draft_version: DraftVersion3;
-  kind: Kind16;
+  kind: Kind22;
   rationale: Rationale4;
   turn: Turn2;
 }
@@ -6925,43 +7954,32 @@ export interface CopilotDraftStepAction {
   action_type: ActionType1;
   champion_id: ChampionId39;
   champion_name: ChampionName8;
-  kind: Kind17;
+  kind: Kind23;
   rationale: Rationale5;
   team_id: TeamId15;
   team_name: TeamName5;
 }
 export interface CopilotPlanDraftAction {
   fallback_plan: FallbackPlan5;
-  kind: Kind18;
-  label: Label14;
+  kind: Kind24;
+  label: Label15;
   map_objectives: MapObjectives3;
   rationale: Rationale6;
   series_intent: SeriesIntent3;
   win_condition: WinCondition6;
 }
 export interface CopilotRoleTasksAction {
-  kind: Kind19;
-  label: Label15;
+  kind: Kind25;
+  label: Label16;
   rationale: Rationale7;
   tasks: Tasks1;
 }
 export interface CopilotProposedRoleTask {
-  audience?: Audience4;
-  fallback: Fallback8;
+  audience?: Audience7;
+  fallback: Fallback9;
   phase: Phase7;
   role: Role32;
   trigger: Trigger3;
-}
-export interface TacticalBriefDraft {
-  caveats: Caveats;
-  coach_directive: CoachDirective;
-  draft_plan: DraftPlan;
-  early_game: EarlyGame;
-  late_game: LateGame;
-  macro_and_micro: MacroAndMicro;
-  mid_game: MidGame;
-  title: Title8;
-  vision_and_river: VisionAndRiver;
 }
 export interface CopilotStatusResponse {
   demo_daily_limit: DemoDailyLimit;

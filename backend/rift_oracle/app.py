@@ -50,7 +50,7 @@ from .clash_sync_models import (
 from .clash_models import ClashPoolEvaluateRequest, ClashPoolEvaluateResponse
 from .clash_prep import evaluate_clash_pool
 from .copilot_models import (
-    MAX_AUDIO, CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse,
+    MAX_AUDIO, BriefProjectionRequest, BriefProjectionResponse, CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse,
     CopilotTestRequest, CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
 )
 from .copilot_service import CopilotService
@@ -577,6 +577,10 @@ def create_app(
     @app.post("/v1/copilot/chat", response_model=CopilotChatResponse)
     def copilot_chat(request: Request, body: CopilotChatRequest):
         return copilot.chat(copilot_actor(request), body, copilot_key(request))
+
+    @app.post("/v1/copilot/brief/projection", response_model=BriefProjectionResponse)
+    def copilot_projection(request: Request, body: BriefProjectionRequest):
+        return copilot.projections.resolve(copilot_actor(request), body, copilot._state)
 
     @app.post("/v1/copilot/transcribe", response_model=CopilotTranscribeResponse)
     def copilot_transcribe(request: Request, body: CopilotTranscribeRequest):

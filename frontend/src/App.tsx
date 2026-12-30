@@ -1098,19 +1098,31 @@ function AppShell() {
           stateRef.current?.context_ref.immutable_context_id !== state.context_ref.immutable_context_id)
         return { applied: false, reason: "Plan changed. Ask again." };
       const map = state.stage === "PLAN" || state.draft.actions.length > 0;
-      const priority = draft.mapObjectives.join(" · ");
+      const objectives = "objectivesOnly" in draft ? draft.objectivesOnly : draft.mapObjectives;
+      const priority = objectives.join(" · ");
       if (!map && priority.length > 400)
         return { applied: false, reason: "Map priority exceeds 400 characters. Shorten the objectives first." };
       const existing = map ? mapEdits : intentDraft;
+      const proposed = "objectivesOnly" in draft ? ["Replace objectives only", ...objectives] :
+        ["Proposed draft", draft.seriesIntent, draft.winCondition, ...objectives, draft.fallbackPlan];
       if (dirtyPlan && existing && !window.confirm([
         "Replace unsaved edits with this draft?", "Current edits", ...Object.values(existing).flat(),
-        "Proposed draft", draft.seriesIntent, draft.winCondition, ...draft.mapObjectives, draft.fallbackPlan,
-        "Discard in Plan restores your edits.",
+        ...proposed, "Discard in Plan restores your edits.",
       ].join("\n"))) return { applied: false, reason: "Kept your edits." };
       setPriorPlan({ map: mapEdits, intent: intentDraft });
-      if (map) {
+      if ("objectivesOnly" in draft) {
+        if (map) {
+          const plan = state.plan;
+          setMapEdits({
+            series_intent: mapEdits?.series_intent ?? plan?.series_intent ?? "",
+            win_condition: mapEdits?.win_condition ?? (plan?.author_kind === "HUMAN" ? plan.map_objectives[0] : "") ?? "",
+            fallback_plan: mapEdits?.fallback_plan ?? plan?.scenario_options.at(-1) ?? "",
+            map_objectives: objectives,
+          });
+        } else setIntentDraft(previous => ({ ...previous, priority }));
+      } else if (map) {
         setMapEdits({ series_intent: draft.seriesIntent, win_condition: draft.winCondition,
-          map_objectives: draft.mapObjectives, fallback_plan: draft.fallbackPlan });
+          map_objectives: objectives, fallback_plan: draft.fallbackPlan });
       } else {
         setIntentDraft(previous => ({ ...previous, objective: draft.seriesIntent, win_condition: draft.winCondition,
           priority, fallback: draft.fallbackPlan }));

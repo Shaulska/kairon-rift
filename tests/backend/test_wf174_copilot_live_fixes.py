@@ -17,14 +17,16 @@ def test_brief_numbers_and_all_section_shapes(local):
     sections = {key: value[0] for key, value in BRIEF.items() if isinstance(value, list)}
     brief = {**BRIEF, **sections, "mid_game": ["Check " + "waves " * 27]}
     wire.reply = json.dumps(dict(reply=reply, tactical_brief=brief))
+    rejected = ask(client, None, question, provider="gemini")
+    assert rejected["fallback_code"] == "BRIEF_UNVERIFIED" and rejected["mode_used"] == "deterministic"
+    # Keep the legacy scalar adapter, but reject overlong bullets instead of clipping them.
+    brief["mid_game"] = [sections["mid_game"]]
+    wire.reply = json.dumps(dict(reply=reply, tactical_brief=brief))
     result = ask(client, None, question, provider="gemini")
     assert result["reply"] == reply and result["mode_used"] == "byok"
     for key, value in sections.items():
         actual = result["tactical_brief"][key]
-        if key == "mid_game":
-            assert actual == [brief[key][0][:160].rstrip()]
-        else:
-            assert value in actual
+        assert value in actual
     wire.reply = json.dumps(dict(reply="Check level 6.", proposed_actions=[dict(NAV, rationale="Level 6 spike.")],
                                  tactical_brief=dict(BRIEF, draft_plan="  Check level 6.  ")))
     result = ask(client, None, "Check level 6 spike", provider="gemini")

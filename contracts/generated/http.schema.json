@@ -1390,6 +1390,65 @@
       "title": "BlueprintVersion",
       "type": "object"
     },
+    "BriefProjectionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "enum": [
+            "issue",
+            "check",
+            "revoke",
+            "discard"
+          ],
+          "title": "Operation",
+          "type": "string"
+        },
+        "projection_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Projection Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "projection_id",
+        "operation"
+      ],
+      "title": "BriefProjectionRequest",
+      "type": "object"
+    },
+    "BriefProjectionResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Digest"
+        },
+        "draft": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CustomBriefDraft"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "draft",
+        "digest"
+      ],
+      "title": "BriefProjectionResponse",
+      "type": "object"
+    },
     "BriefSnapshot": {
       "additionalProperties": false,
       "properties": {
@@ -1480,6 +1539,111 @@
         "status"
       ],
       "title": "BriefSnapshot",
+      "type": "object"
+    },
+    "BriefTextNode": {
+      "additionalProperties": false,
+      "properties": {
+        "fallback": {
+          "anyOf": [
+            {
+              "maxLength": 180,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback"
+        },
+        "kind": {
+          "enum": [
+            "fact",
+            "conditional_option",
+            "coach_instruction",
+            "label"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "prerequisites": {
+          "anyOf": [
+            {
+              "maxLength": 180,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prerequisites"
+        },
+        "refs": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9._:-]{1,80}$",
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Refs",
+          "type": "array"
+        },
+        "text": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ],
+      "title": "BriefTextNode",
+      "type": "object"
+    },
+    "BriefUnavailableCell": {
+      "additionalProperties": false,
+      "properties": {
+        "unavailable_reason": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Unavailable Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unavailable_reason"
+      ],
+      "title": "BriefUnavailableCell",
+      "type": "object"
+    },
+    "BulletsBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/BriefTextNode"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "kind": {
+          "const": "bullets",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "items"
+      ],
+      "title": "BulletsBlock",
       "type": "object"
     },
     "CandidateAction": {
@@ -2244,6 +2408,36 @@
         "reasons"
       ],
       "title": "ChampionView",
+      "type": "object"
+    },
+    "ChecklistBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/BriefTextNode"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "kind": {
+          "const": "checklist",
+          "title": "Kind",
+          "type": "string"
+        },
+        "ordered": {
+          "title": "Ordered",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "ordered",
+        "items"
+      ],
+      "title": "ChecklistBlock",
       "type": "object"
     },
     "ClaimVerificationResult": {
@@ -3272,6 +3466,105 @@
       "title": "ControlTimedReplay",
       "type": "object"
     },
+    "CopilotBriefRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "default": "STAFF_DRAFT",
+          "enum": [
+            "STAFF_DRAFT",
+            "PLAYER_SAFE"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "constraints": {
+          "items": {
+            "maxLength": 180,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Constraints",
+          "type": "array"
+        },
+        "exact_item_count": {
+          "anyOf": [
+            {
+              "maximum": 12,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exact Item Count"
+        },
+        "exact_line_count": {
+          "anyOf": [
+            {
+              "maximum": 12,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exact Line Count"
+        },
+        "format_hint": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Format Hint"
+        },
+        "role_ids": {
+          "items": {
+            "enum": [
+              "TOP",
+              "JUNGLE",
+              "MIDDLE",
+              "BOTTOM",
+              "SUPPORT"
+            ],
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Role Ids",
+          "type": "array"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "enum": [
+                "default_tactical",
+                "custom"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template"
+        }
+      },
+      "title": "CopilotBriefRequest",
+      "type": "object"
+    },
     "CopilotChampionRef": {
       "additionalProperties": false,
       "properties": {
@@ -3313,6 +3606,17 @@
           ],
           "default": null,
           "title": "Active View"
+        },
+        "brief_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CopilotBriefRequest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "clash_context": {
           "anyOf": [
@@ -3484,6 +3788,32 @@
     "CopilotChatResponse": {
       "additionalProperties": false,
       "properties": {
+        "brief_draft": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "custom": "#/$defs/CustomBriefDraft",
+                  "default_tactical": "#/$defs/DefaultTacticalBriefDraft"
+                },
+                "propertyName": "template"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/DefaultTacticalBriefDraft"
+                },
+                {
+                  "$ref": "#/$defs/CustomBriefDraft"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Brief Draft"
+        },
         "citations": {
           "items": {
             "type": "string"
@@ -3560,6 +3890,19 @@
           ],
           "title": "Mode Used",
           "type": "string"
+        },
+        "projection_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Projection Id"
         },
         "proposed_actions": {
           "items": {
@@ -5643,6 +5986,164 @@
       "title": "CreateWorkspaceRequest",
       "type": "object"
     },
+    "CustomBriefDraft": {
+      "additionalProperties": false,
+      "description": "At most 24 blocks including groups, 96 nodes and 32768 UTF-8 JSON bytes.",
+      "properties": {
+        "audience": {
+          "enum": [
+            "STAFF_DRAFT",
+            "PLAYER_SAFE"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "caveats": {
+          "items": {
+            "maxLength": 180,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Caveats",
+          "type": "array"
+        },
+        "citations": {
+          "items": {
+            "pattern": "^[a-zA-Z0-9._:-]{1,80}$",
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Citations",
+          "type": "array"
+        },
+        "format_hint": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Format Hint",
+          "type": "string"
+        },
+        "role_ids": {
+          "items": {
+            "enum": [
+              "TOP",
+              "JUNGLE",
+              "MIDDLE",
+              "BOTTOM",
+              "SUPPORT"
+            ],
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Role Ids",
+          "type": "array"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/CustomBriefSection"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Sections",
+          "type": "array"
+        },
+        "snapshot_ref": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9._:-]{1,80}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Snapshot Ref"
+        },
+        "template": {
+          "const": "custom",
+          "title": "Template",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "template",
+        "title",
+        "audience",
+        "role_ids",
+        "format_hint",
+        "snapshot_ref",
+        "sections",
+        "caveats",
+        "citations"
+      ],
+      "title": "CustomBriefDraft",
+      "type": "object"
+    },
+    "CustomBriefSection": {
+      "additionalProperties": false,
+      "properties": {
+        "blocks": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "bullets": "#/$defs/BulletsBlock",
+                "checklist": "#/$defs/ChecklistBlock",
+                "group": "#/$defs/GroupBlock",
+                "paragraph": "#/$defs/ParagraphBlock",
+                "table": "#/$defs/TableBlock"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ParagraphBlock"
+              },
+              {
+                "$ref": "#/$defs/BulletsBlock"
+              },
+              {
+                "$ref": "#/$defs/ChecklistBlock"
+              },
+              {
+                "$ref": "#/$defs/TableBlock"
+              },
+              {
+                "$ref": "#/$defs/GroupBlock"
+              }
+            ]
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        },
+        "heading": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Heading"
+        }
+      },
+      "required": [
+        "blocks"
+      ],
+      "title": "CustomBriefSection",
+      "type": "object"
+    },
     "DecisionContext": {
       "additionalProperties": false,
       "properties": {
@@ -5954,6 +6455,31 @@
         "context_missing_reasons"
       ],
       "title": "DecisionContext",
+      "type": "object"
+    },
+    "DefaultTacticalBriefDraft": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "const": "STAFF_DRAFT",
+          "title": "Audience",
+          "type": "string"
+        },
+        "body": {
+          "$ref": "#/$defs/TacticalBriefDraft"
+        },
+        "template": {
+          "const": "default_tactical",
+          "title": "Template",
+          "type": "string"
+        }
+      },
+      "required": [
+        "template",
+        "audience",
+        "body"
+      ],
+      "title": "DefaultTacticalBriefDraft",
       "type": "object"
     },
     "DelayedSeriesSnapshot": {
@@ -8009,6 +8535,60 @@
         }
       },
       "title": "ForkBlueprintRequest",
+      "type": "object"
+    },
+    "GroupBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "blocks": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "bullets": "#/$defs/BulletsBlock",
+                "checklist": "#/$defs/ChecklistBlock",
+                "paragraph": "#/$defs/ParagraphBlock",
+                "table": "#/$defs/TableBlock"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ParagraphBlock"
+              },
+              {
+                "$ref": "#/$defs/BulletsBlock"
+              },
+              {
+                "$ref": "#/$defs/ChecklistBlock"
+              },
+              {
+                "$ref": "#/$defs/TableBlock"
+              }
+            ]
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        },
+        "kind": {
+          "const": "group",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "blocks"
+      ],
+      "title": "GroupBlock",
       "type": "object"
     },
     "H06Card": {
@@ -13609,6 +14189,31 @@
         "projected_scores"
       ],
       "title": "OutcomePreview",
+      "type": "object"
+    },
+    "ParagraphBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "paragraph",
+          "title": "Kind",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/BriefTextNode"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "lines"
+      ],
+      "title": "ParagraphBlock",
       "type": "object"
     },
     "PatchDependency": {
@@ -22503,6 +23108,67 @@
       "title": "Support",
       "type": "object"
     },
+    "TableBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "items": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 2,
+          "title": "Columns",
+          "type": "array"
+        },
+        "kind": {
+          "const": "table",
+          "title": "Kind",
+          "type": "string"
+        },
+        "row_labels": {
+          "items": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "title": "Row Labels",
+          "type": "array"
+        },
+        "rows": {
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BriefTextNode"
+                },
+                {
+                  "$ref": "#/$defs/BriefUnavailableCell"
+                }
+              ]
+            },
+            "maxItems": 5,
+            "minItems": 2,
+            "type": "array"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "title": "Rows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "columns",
+        "row_labels",
+        "rows"
+      ],
+      "title": "TableBlock",
+      "type": "object"
+    },
     "TacticalBriefDraft": {
       "additionalProperties": false,
       "properties": {
@@ -24054,6 +24720,12 @@
     },
     {
       "$ref": "#/$defs/TacticalRulesetResponse"
+    },
+    {
+      "$ref": "#/$defs/BriefProjectionRequest"
+    },
+    {
+      "$ref": "#/$defs/BriefProjectionResponse"
     },
     {
       "$ref": "#/$defs/CopilotChatRequest"

@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Icon } from "./Icons";
-import { useState, type ReactNode } from "react";
-import type { CopilotChatResponse, CopilotForgeSlot, ProposedActions, TacticalBriefDraft } from "../../contracts/generated/http";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { CustomBriefDraft, MapObjectives, CopilotChatResponse, CopilotForgeSlot, ProposedActions, TacticalBriefDraft } from "../../contracts/generated/http";
 import { ChampionChip } from "./Champion";
 import { RoleMark } from "./RoleMark";
 import { KaironIcon } from "./components/icons";
 import { CONTOUR_META, contourForView, viewTitle, type Receipt } from "./WorkspaceShellContext";
 import type { CopilotProps } from "./KaironCopilotOrb";
-import { exportCopilotTacticalBrief, tacticalMarkdown, tacticalSections, type DownloadFormat } from "./briefExport";
+import { ApiError, type copilotApi } from "./api";
+import { subscribeBriefEvents } from "./briefSync";
+import {
+  briefLine, briefLeaves, customFile, exportCopilotTacticalBrief, tacticalMarkdown, tacticalSections,
+  type CustomBlock, type CustomFormat, type DownloadFormat,
+} from "./briefExport";
 
 type Props = Pick<CopilotProps, "host" | "state"> & {
   answer: CopilotChatResponse;
+  discard: () => void;
+  revision?: number | null;
+  projection: ReturnType<typeof copilotApi>["projection"];
   receipt?: Receipt;
   stale: boolean;
   close: () => void;
@@ -92,6 +100,196 @@ function BriefCard({ brief, ...props }: Props & { brief: TacticalBriefDraft }) {
       </footer>
     </section>
   );
+}
+
+function BlockView({ block }: { block: CustomBlock }) {
+  if (block.kind === "group") return <section><h3>{block.label}</h3>
+    {block.blocks.map((child, i) => <BlockView block={child} key={i} />)}</section>;
+  if (block.kind === "paragraph") return <div className="kc-lines">
+    {block.lines.map((line, i) => <p key={i}>{briefLine(line)}</p>)}</div>;
+  if (block.kind === "table") return <>
+    <small className={block.columns.length === 2 ? "kc-narrow-only" : undefined}>Scroll sideways for all columns</small>
+    <div className="kc-table" role="region" aria-label="Phase comparison" tabIndex={0}>
+      <table>
+        <thead><tr><th scope="col">Decision</th>{block.columns.map((column, i) =>
+          <th scope="col" key={i}>{column}</th>)}</tr></thead>
+        <tbody>{block.rows.map((row, i) => <tr key={i}>
+          <th scope="row">{block.row_labels[i]}</th>
+          {row.map((cell, j) => <td key={j}>{"unavailable_reason" in cell ?
+            <small>{briefLine(cell)}</small> : briefLine(cell)}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </>;
+  const List = block.kind === "checklist" && block.ordered ? "ol" : "ul";
+  return <List>{block.items.map((line, i) => <li key={i}>
+    {block.kind === "checklist" && !block.ordered ?
+      <label><input type="checkbox" /> {briefLine(line)}</label> : briefLine(line)}
+  </li>)}</List>;
+}
+
+const refreshMessage = "Brief or access changed. Refresh and approve a new preview.";
+
+function CustomCard({ brief, ...props }: Props & { brief: CustomBriefDraft }) {
+  const { projection, discard, state, host, stale, answer } = props;
+  const id = answer.projection_id;
+  const revision = props.revision != null ? "Branch revision " + props.revision :
+    state ? "Map revision " + state.context.state_version : "Rehearsal";
+  const [digest, setDigest] = useState("");
+  const [pending, setPending] = useState(false);
+  const [invalid, setInvalid] = useState("");
+  const [notice, setNotice] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const controller = useRef<AbortController | null>(null);
+  const player = brief.audience === "PLAYER_SAFE";
+  const roles = brief.role_ids.join(" + ") || "All roles";
+  const blocks = brief.sections.flatMap(section => section.blocks);
+  const leaves = blocks.flatMap(briefLeaves);
+  const items = leaves.flatMap(leaf => leaf.kind === "table" ? leaf.rows.flat() :
+    leaf.kind === "paragraph" ? leaf.lines : leaf.items);
+  const objectives = Array.from(new Set(items.filter(node => "kind" in node &&
+    (node.kind === "conditional_option" || node.kind === "coach_instruction")).map(briefLine)
+    .filter(text => text.length <= 160)));
+  const reason = planReason(props);
+  const needsIssue = player && state?.plan?.lifecycle === "ACTIVE" && !state.active_brief;
+  useLayoutEffect(() => {
+    const stop = () => { controller.current?.abort(); setInvalid(refreshMessage); };
+    const unsubscribe = subscribeBriefEvents(event => {
+      if (event.workspaceId === state?.workspace_id && event.mapNo === state.series.game_no) stop();
+    });
+    const expiry = window.setTimeout(stop, 900000);
+    return () => { controller.current?.abort(); unsubscribe(); window.clearTimeout(expiry); };
+  }, [state?.workspace_id, state?.series.game_no]);
+  useLayoutEffect(() => {
+    if (stale) {
+      controller.current?.abort();
+      setPending(false);
+      setSelected([]);
+      setDigest("");
+    }
+  }, [stale]);
+
+  async function deliver(format?: CustomFormat) {
+    if (!id || pending || stale || invalid) return;
+    const active = new AbortController();
+    controller.current = active;
+    const { signal } = active;
+    setPending(true);
+    setNotice("");
+    const approved = async (operation: "issue" | "check") => {
+      const result = await projection({ projection_id: id, operation }, signal);
+      signal.throwIfAborted();
+      if (!result.draft || !result.digest || (digest && result.digest !== digest) ||
+          JSON.stringify(result.draft) !== JSON.stringify(brief)) throw new Error(refreshMessage);
+      return { draft: result.draft, digest: result.digest };
+    };
+    try {
+      if (!format) {
+        setDigest((await approved("issue")).digest);
+        return;
+      }
+      if (!digest) return;
+      const encode = async () => {
+        try {
+          const source = await approved("check");
+          const file = await customFile(source.draft, format, signal);
+          await approved("check");
+          signal.throwIfAborted();
+          return file;
+        } catch (error) {
+          if (!signal.aborted) setInvalid(refreshMessage);
+          throw error;
+        }
+      };
+      if (format === "Copy" || format === "Chat") {
+        // Defer clipboard content itself until the post-encoding check passes.
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": encode() })]);
+        setNotice(format === "Chat" ? "Chat snippet copied" : "Markdown copied");
+      } else {
+        const file = await encode();
+        signal.throwIfAborted();
+        const link = document.createElement("a");
+        const extension = format === "Markdown" ? "md" : format === "JPEG" ? "jpg" : format.toLowerCase();
+        link.download = (player ? "match-cues" : "staff-draft") + "." + extension;
+        link.href = URL.createObjectURL(file);
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        setNotice(format === "HTML" ? "Open the HTML file to print on A4." : "Download requested");
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        if (error instanceof DOMException && error.name === "NotAllowedError") setNotice("Clipboard blocked. Download Markdown instead.");
+        else setInvalid(error instanceof ApiError && error.status === 403 ? error.message + " " + refreshMessage : refreshMessage);
+      }
+    } finally {
+      if (!signal.aborted) setPending(false);
+    }
+  }
+
+  async function remove() {
+    controller.current?.abort();
+    setInvalid("Discarding preview…");
+    try {
+      if (id) await projection({ projection_id: id, operation: digest ? "revoke" : "discard" });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 409)) {
+        setInvalid("Could not confirm revocation. Reconnect and retry Discard.");
+        return;
+      }
+    }
+    discard();
+  }
+
+  function load() {
+    if (!selected.length || selected.length > 5 || reason) return;
+    const receipt = host.loadPlanDraft({ objectivesOnly: selected as MapObjectives });
+    if (receipt.applied) props.close();
+    setNotice(receipt.reason ?? "");
+  }
+
+  if (stale || invalid || !id) return <div className="kc-brief-card">
+    <strong role="status">{invalid || refreshMessage}</strong><button type="button" onClick={() => void remove()}>Discard</button>
+  </div>;
+  return <section className="kc-brief-card kc-custom" aria-label="Custom brief">
+    <header>
+      <strong className="kc-audience">{player ? "PLAYER-SAFE PREVIEW · " + roles : "STAFF DRAFT · REVIEW BEFORE SHARING"}</strong>
+      <h2>{brief.title}</h2>
+      <small>{revision} · Current · {leaves.length} {leaves.length === 1 ? "block" : "blocks"} · {items.length} {leaves.every(b => b.kind === "table") ? "cells" : brief.format_hint === "card" ? "lines" : "items"}</small>
+    </header>
+    <div className="kc-brief-body">
+      {brief.sections.map((section, i) => <section key={i}>
+        {section.heading && brief.format_hint !== "card" && <h3>{section.heading}</h3>}
+        {section.blocks.map((block, j) => <BlockView key={j} block={block} />)}
+      </section>)}
+    </div>
+    <footer>
+      {brief.caveats.map((text, i) => <small key={i}>{text}</small>)}
+      {player && <small>Based on reviewed role cues and tactical reference.</small>}
+      {!player && state && objectives.length > 0 && <details>
+        <summary>Choose Plan objectives</summary>
+        {objectives.map(text => <label key={text} className="kc-objective">
+          <input type="checkbox" checked={selected.includes(text)} disabled={!!reason || selected.length === 5 && !selected.includes(text)}
+            onChange={e => setSelected(e.target.checked ? [...selected, text] : selected.filter(item => item !== text))} />
+          {text}
+        </label>)}
+        {reason && <small>{reason}</small>}
+        <button type="button" disabled={!!reason || !selected.length} onClick={load}>Load selected into Plan ({selected.length})</button>
+      </details>}
+      {needsIssue && <small>Issue the active map brief first, then request a new preview.</small>}
+      <div className="kc-actions">
+        {!digest && <button type="button" className="kc-primary" disabled={pending || needsIssue}
+          onClick={() => void deliver()}>{player ? "Approve player export" : "Approve staff export"}</button>}
+        <button type="button" onClick={() => void remove()}>{digest ? "Revoke and discard" : "Discard"}</button>
+      </div>
+      {digest && <div className="kc-actions" role="group" aria-label="Approved exports">
+        {(["Markdown", "Copy", "Chat", "HTML", "PNG", "JPEG", "DOC"] as const).map(format =>
+          <button type="button" key={format} disabled={pending} onClick={() => void deliver(format)}>
+            {format === "HTML" ? "HTML / Print" : format === "Copy" ? "Copy .md" : format === "Chat" ? "Copy chat" : format}
+          </button>)}
+      </div>}
+      {(pending || notice) && <small role="status">{pending ? "Checking export access…" : notice}</small>}
+    </footer>
+  </section>;
 }
 
 function ActionCard({ action, ...props }: Props & { action: Proposal }) {
@@ -256,6 +454,8 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
 export function CopilotActionCards(props: Props) {
   const { answer } = props;
   return <>
+    {answer.brief_draft?.template === "custom" && <CustomCard {...props} brief={answer.brief_draft} />}
+    {answer.brief_draft?.template === "default_tactical" && <BriefCard {...props} brief={answer.brief_draft.body} />}
     {answer.tactical_brief && <BriefCard {...props} brief={answer.tactical_brief} />}
     {answer.proposed_actions?.map((action, i) => <ActionCard key={i} action={action} {...props} />)}
   </>;

@@ -329,3 +329,21 @@
   .kc-core { color: CanvasText; fill: currentColor; }
 }
 @media print { .kc-orb, .kc-panel { display: none; } }
+
+.kc-custom { min-width: 0; container-type: inline-size; }
+@container (min-width: 364px) { .kc-custom .kc-narrow-only { display: none; } }
+.kc-audience { display: block; color: var(--ro-selection-text); font: 500 12px/1.5 var(--font-mono); }
+.kc-custom h2, .kc-custom h3 { margin: 4px 0; }
+.kc-brief-body, .kc-brief-body section, .kc-lines { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.kc-brief-body :is(ul, ol) { margin: 0; padding-inline-start: 22px; }
+.kc-brief-body li::marker { color: var(--ro-selection-text); font-weight: 700; }
+.kc-objective { display: flex; gap: 8px; padding: 8px 0; align-items: start; }
+.kc-objective input, .kc-brief-body input { width: 18px; height: 18px; flex: none; accent-color: var(--ro-interactive); }
+.kc-table { overflow-x: auto; overscroll-behavior-inline: contain; }
+.kc-table table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+.kc-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--border-glass); vertical-align: top; min-width: 138px; }
+.kc-table th { background: var(--z0-surface-opaque); color: var(--ro-selection-text); }
+.kc-table th:first-child { position: sticky; left: 0; min-width: 88px; width: 88px; }
+@media (forced-colors: active) {
+  .kc-table :is(th, td) { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
+}

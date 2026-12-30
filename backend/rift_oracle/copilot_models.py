@@ -118,6 +118,145 @@ class TacticalBriefDraft(Contract):
     caveats: list[Annotated[str, Field(min_length=1, max_length=180)]] = Field(max_length=4)
 
 
+BriefAudience = Literal["STAFF_DRAFT", "PLAYER_SAFE"]
+
+
+def _plain(value: str) -> str:
+    if not value.strip() or any(not ch.isprintable() or ch in "<>[]" for ch in value):
+        raise ValueError("Use one line of plain text without markup or links.")
+    return value
+
+
+BriefLabel = Annotated[str, Field(min_length=1, max_length=80), AfterValidator(_plain)]
+BriefLine = Annotated[str, Field(min_length=1, max_length=180), AfterValidator(_plain)]
+BriefRef = Annotated[str, Field(pattern=r"^[a-zA-Z0-9._:-]{1,80}$")]
+BriefRoles = Annotated[list[CopilotRole], Field(max_length=5)]
+
+
+class CopilotBriefRequest(Contract):
+    template: Literal["default_tactical", "custom"] | None = None
+    audience: BriefAudience = "STAFF_DRAFT"
+    role_ids: BriefRoles = Field(default_factory=list)
+    format_hint: BriefLabel | None = None
+    exact_item_count: int | None = Field(default=None, ge=1, le=12)
+    exact_line_count: int | None = Field(default=None, ge=1, le=12)
+    constraints: list[BriefLine] = Field(default_factory=list, max_length=12)
+
+
+class DefaultTacticalBriefDraft(Contract):
+    template: Literal["default_tactical"]
+    audience: Literal["STAFF_DRAFT"]
+    body: TacticalBriefDraft
+
+
+class BriefTextNode(Contract):
+    kind: Literal["fact", "conditional_option", "coach_instruction", "label"]
+    text: BriefLine
+    refs: list[BriefRef] = Field(default_factory=list, max_length=4)
+    prerequisites: BriefLine | None = None
+    fallback: BriefLine | None = None
+
+
+class BriefUnavailableCell(Contract):
+    unavailable_reason: BriefLine
+
+
+BriefCell = BriefTextNode | BriefUnavailableCell
+BriefItems = Annotated[list[BriefTextNode], Field(min_length=1, max_length=12)]
+
+
+class ParagraphBlock(Contract):
+    kind: Literal["paragraph"]
+    lines: BriefItems
+
+
+class BulletsBlock(Contract):
+    kind: Literal["bullets"]
+    items: BriefItems
+
+
+class ChecklistBlock(Contract):
+    kind: Literal["checklist"]
+    ordered: bool
+    items: BriefItems
+
+
+class TableBlock(Contract):
+    kind: Literal["table"]
+    columns: list[BriefLabel] = Field(min_length=2, max_length=5)
+    row_labels: list[BriefLabel] = Field(min_length=1, max_length=10)
+    rows: list[Annotated[list[BriefCell], Field(min_length=2, max_length=5)]] = Field(min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def dimensions(self):
+        if len(self.rows) != len(self.row_labels) or any(len(row) != len(self.columns) for row in self.rows):
+            raise ValueError("Supply a row label and one cell per column for every row.")
+        return self
+
+
+BriefLeaf = Annotated[ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock, Field(discriminator="kind")]
+
+
+class GroupBlock(Contract):
+    kind: Literal["group"]
+    label: BriefLabel
+    blocks: list[BriefLeaf] = Field(min_length=1, max_length=4)
+
+
+class CustomBriefSection(Contract):
+    heading: BriefLabel | None = None
+    blocks: list[Annotated[ParagraphBlock | BulletsBlock | ChecklistBlock | TableBlock | GroupBlock,
+                           Field(discriminator="kind")]] = Field(min_length=1, max_length=12)
+
+
+class CustomBriefDraft(Contract):
+    """At most 24 blocks including groups, 96 nodes and 32768 UTF-8 JSON bytes."""
+    template: Literal["custom"]
+    title: BriefLabel
+    audience: BriefAudience
+    role_ids: BriefRoles
+    format_hint: BriefLabel
+    snapshot_ref: BriefRef | None
+    sections: list[CustomBriefSection] = Field(min_length=1, max_length=12)
+    caveats: list[BriefLine] = Field(max_length=4)
+    citations: list[BriefRef] = Field(max_length=12)
+
+    @model_validator(mode="after")
+    def bounds_and_audience(self):
+        if len(set(self.role_ids)) != len(self.role_ids):
+            raise ValueError("Select each role once.")
+        player = self.audience == "PLAYER_SAFE"
+        if player and (self.citations or self.snapshot_ref):
+            raise ValueError("Internal references cannot appear in player previews.")
+        blocks = [block for section in self.sections for block in section.blocks]
+        leaves = [leaf for block in blocks for leaf in (block.blocks if block.kind == "group" else [block])]
+        nodes = [node for leaf in leaves for node in (
+            [cell for row in leaf.rows for cell in row] if leaf.kind == "table" else
+            leaf.lines if leaf.kind == "paragraph" else leaf.items)]
+        if (len(leaves) + sum(b.kind == "group" for b in blocks) > 24 or len(nodes) > 96
+                or len(self.model_dump_json().encode()) > 32768):
+            raise ValueError("Reduce the brief to 24 blocks, 96 nodes and 32768 bytes.")
+        for node in nodes:
+            if isinstance(node, BriefTextNode) and (not set(node.refs).issubset(self.citations)
+                                                   or node.kind == "fact" and not node.refs):
+                raise ValueError("Use only cited facts from the current snapshot.")
+        return self
+
+
+CopilotBriefDraft = Annotated[DefaultTacticalBriefDraft | CustomBriefDraft, Field(discriminator="template")]
+ProjectionId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+
+
+class BriefProjectionRequest(Contract):
+    projection_id: ProjectionId
+    operation: Literal["issue", "check", "revoke", "discard"]
+
+
+class BriefProjectionResponse(Contract):
+    draft: CustomBriefDraft | None
+    digest: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None
+
+
 class CopilotNavigateAction(Contract):
     kind: Literal["navigate_ui"]
     view: CopilotViewTarget
@@ -295,6 +434,7 @@ class CopilotForgeContext(Contract):
 
 
 class CopilotChatRequest(Contract):
+    brief_request: CopilotBriefRequest | None = None
     matchup_context: CopilotMatchupContext | None = None
     meta_context: CopilotMetaContext | None = None
     kit_context: CopilotKitContext | None = None
@@ -341,3 +481,15 @@ class CopilotChatResponse(Contract):
     verifier_rule_family: VerifierRuleFamily | None = None
     proposed_actions: list[CopilotActionProposal] = Field(default_factory=list, max_length=4)
     tactical_brief: TacticalBriefDraft | None = None
+
+    brief_draft: CopilotBriefDraft | None = Field(default=None, exclude_if=lambda v: v is None)
+    projection_id: ProjectionId | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def exclusive_result(self):
+        if self.brief_draft and self.tactical_brief:
+            raise ValueError("Return one brief representation.")
+        if isinstance(self.brief_draft, CustomBriefDraft) and self.brief_draft.audience == "PLAYER_SAFE":
+            if self.citations or self.proposed_actions or self.resolved_context:
+                raise ValueError("Player previews cannot carry staff context or proposals.")
+        return self

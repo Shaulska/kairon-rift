@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { CatalogView, DualBriefExportResponse, TacticalBriefDraft, WorkspaceExportResponse } from "../../contracts/generated/http";
+import type { BriefTextNode, BriefUnavailableCell, CustomBriefDraft, CustomBriefSection, CatalogView, DualBriefExportResponse, TacticalBriefDraft, WorkspaceExportResponse } from "../../contracts/generated/http";
 import { championMonogram, localPortraitPath } from "./Champion";
 import { BRAND_PATH, riotNotice } from "./Design";
 
 export type DownloadFormat = "PNG" | "JPEG" | "DOC";
-type Row = { label: string; value: string; picks?: string[]; cues?: [string, string][] };
+type Row = { cells?: string[]; label: string; value: string; picks?: string[]; cues?: [string, string][] };
 type Section = { heading: string; rows: Row[] };
 
 type ApprovedBrief = DualBriefExportResponse | WorkspaceExportResponse;
@@ -149,7 +149,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
   return lines;
 }
 
-function drawCard(brief: Brief, art: Map<string, ImageBitmap>) {
+function drawCard(brief: Brief, art: Map<string, ImageBitmap>, compact: boolean) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
   const styles = getComputedStyle(document.documentElement);
@@ -176,7 +176,7 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>) {
   // with their contents, including unbroken IDs, long team names and notes.
   function layout(paint: boolean) {
     let y = 44;
-    if (paint) {
+    if (paint && !compact) {
       ctx.save();
       ctx.translate(75, y + 27);
       ctx.scale(0.061, 0.061);
@@ -195,7 +195,7 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>) {
       box(1152 - width, y, width, 54, 27, tint);
       label(brief.audience, 1178 - width, y + 34, font, bg);
     }
-    y += 86;
+    if (!compact) y += 86;
     function paragraph(value: string, font: string, color: string, leading: number, x = 48, width = inner) {
       ctx.font = font;
       for (const line of wrap(ctx, value, width)) {
@@ -203,22 +203,34 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>) {
         y += leading;
       }
     }
-    paragraph(brief.title, "750 42px " + ui, ink, 58);
-    y += 12;
+    if (!compact) paragraph(brief.title, "750 42px " + ui, ink, 58);
+    if (!compact) y += 12;
     const issued = brief.meta.find(r => r.label === "Issued" || r.label === "Issued By");
     const metadata = brief.meta.filter(r => r !== issued && !["Context Hash", "Brief Version"].includes(r.label));
     paragraph(metadata.map(r => [r.label, r.value].filter(Boolean).join(" ")).join("   ·   "), "500 21px " + mono, muted, 32);
     for (const section of brief.sections) {
-      y += 32;
-      paragraph(section.heading, "700 29px " + ui, accent, 42);
-      y += 12;
+      if (section.heading) {
+        y += 32;
+        paragraph(section.heading, "700 29px " + ui, accent, 42);
+        y += 12;
+      }
       for (const row of section.rows) {
         const top = y;
         y += 18;
         const nameFont = "700 22px " + ui;
         const bodyFont = "500 24px " + ui;
         const picks = row.picks;
-        if (picks && picks.length <= 5) {
+        if (row.cells) {
+          const width = (inner - 48) / row.cells.length;
+          const start = y;
+          let bottom = y;
+          row.cells.forEach((cell, index) => {
+            y = start;
+            paragraph(cell, index === 0 ? nameFont : bodyFont, ink, 34, 72 + width * index, width - 12);
+            bottom = Math.max(y, bottom);
+          });
+          y = bottom;
+        } else if (picks && picks.length <= 5) {
           paragraph(row.label, nameFont, muted, 32, 72, inner - 48);
           y += 12;
           ctx.font = nameFont;
@@ -269,6 +281,7 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>) {
         y += 8;
       }
     }
+    if (compact) return y + 36;
     y += 28;
     const timestamp = issued?.value.split(" at ").at(-1);
     if (timestamp) paragraph("Issued " + timestamp, "500 19px " + mono, muted, 28);
@@ -293,13 +306,13 @@ export async function createBriefFile(brief: ApprovedBrief, format: DownloadForm
   return renderFile(parseBrief(brief), format, catalog, signal);
 }
 
-async function renderFile(parsed: Brief, format: DownloadFormat, catalog: CatalogView | null, signal: AbortSignal) {
+async function renderFile(parsed: Brief, format: DownloadFormat, catalog: CatalogView | null, signal: AbortSignal, compact = false) {
   if (format === "DOC") return wordDocument(parsed);
   const art = await portraits(parsed, catalog, signal);
   try {
     await document.fonts.ready;
     signal.throwIfAborted();
-    const canvas = drawCard(parsed, art);
+    const canvas = drawCard(parsed, art, compact);
     const type = format === "PNG" ? "image/png" : "image/jpeg";
     return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
       if (blob?.type === type) resolve(blob);
@@ -353,4 +366,96 @@ export async function exportCopilotTacticalBrief(brief: TacticalBriefDraft, cita
   link.href = URL.createObjectURL(blob);
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+export type CustomFormat = DownloadFormat | "Markdown" | "Copy" | "Chat" | "HTML";
+export type CustomBlock = CustomBriefSection["blocks"][number];
+
+export function briefLine(node: BriefTextNode | BriefUnavailableCell): string {
+  return "unavailable_reason" in node ? "Unavailable · " + node.unavailable_reason :
+    [node.text, node.prerequisites, node.fallback].filter(Boolean).join(" · ");
+}
+
+export function briefLeaves(block: CustomBlock) {
+  return block.kind === "group" ? block.blocks : [block];
+}
+
+// No source identifiers, prompts, actors, hidden HTML data, or remote assets.
+// A short player card has only its requested logical lines in every format.
+export async function customFile(draft: CustomBriefDraft, format: CustomFormat, signal: AbortSignal) {
+  const player = draft.audience === "PLAYER_SAFE";
+  const compact = player && draft.sections.length === 1 && draft.sections[0].blocks.length === 1 &&
+    draft.sections[0].blocks[0].kind === "paragraph";
+  const audience = player ? "PLAYER-SAFE" : "STAFF DRAFT · REVIEW BEFORE SHARING";
+  const md = (line: string) => format === "Chat" ? line : line.replace(/[\\`*_[\]~|]/g, "\\$&");
+  const lines = compact ? [] : [audience, (format === "Chat" ? "" : "# ") + md(draft.title)];
+  const markup = compact ? [] : [`<header>${audience}</header><h1>${escapeHtml(draft.title)}</h1>`];
+  const sections: Section[] = [];
+  for (const section of draft.sections) {
+    let rows: Row[] = [];
+    const heading = (name: string) => {
+      rows = [];
+      sections.push({ heading: name, rows });
+      if (name) {
+        markup.push("<h2>" + escapeHtml(name) + "</h2>");
+        lines.push((format === "Chat" ? "" : "## ") + md(name));
+      }
+    };
+    heading(compact ? "" : section.heading ?? "");
+    for (const block of section.blocks) {
+      if (block.kind === "group") heading(block.label);
+      for (const leaf of briefLeaves(block)) {
+        if (leaf.kind === "table") {
+          const head = ["Decision", ...leaf.columns];
+          const cells = leaf.rows.map((row, i) => [leaf.row_labels[i], ...row.map(briefLine)]);
+          const tableRow = (values: string[]) => "| " + values.map(md).join(" | ") + " |";
+          lines.push("", tableRow(head));
+          if (format !== "Chat") lines.push(tableRow(head.map(() => "---")));
+          lines.push(...cells.map(tableRow), "");
+          rows.push(...[head, ...cells].map(row => ({ label: "", value: "", cells: row })));
+          markup.push('<table><thead><tr>' + head.map(value => '<th scope="col">' + escapeHtml(value) + '</th>').join("") +
+            '</tr></thead><tbody>' + cells.map(([name, ...values]) =>
+              '<tr><th scope="row">' + escapeHtml(name) + '</th>' +
+              values.map(v => "<td>" + escapeHtml(v) + "</td>").join("") + "</tr>").join("") + "</tbody></table>");
+          continue;
+        }
+        const paragraph = leaf.kind === "paragraph";
+        const ordered = leaf.kind === "checklist" && leaf.ordered;
+        const list = ordered ? "ol" : "ul";
+        const tag = paragraph ? "p" : "li";
+        if (!paragraph) markup.push("<" + list + ">");
+        (paragraph ? leaf.lines : leaf.items).forEach((node, i) => {
+          const text = briefLine(node);
+          const prefix = paragraph ? "" : ordered ? (i + 1) + ". " : leaf.kind === "checklist" ? "- [ ] " : "- ";
+          lines.push(prefix + md(text));
+          rows.push({ label: "", value: prefix + text });
+          const box = !ordered && leaf.kind === "checklist" ? "☐ " : "";
+          markup.push("<" + tag + ">" + box + escapeHtml(text) + "</" + tag + ">");
+        });
+        if (!paragraph) markup.push("</" + list + ">");
+      }
+    }
+  }
+  const footer = compact ? "" : draft.caveats.join(" · ");
+  if (footer) {
+    lines.push("", md(footer));
+    markup.push("<footer>" + escapeHtml(footer) + "</footer>");
+  }
+  if (format === "PNG" || format === "JPEG") {
+    return renderFile({ audience, title: draft.title, meta: [], sections, footer, hash: "" }, format, null, signal, compact);
+  }
+  if (format === "DOC" || format === "HTML") {
+    const html = `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Match brief</title><style>
+@page{size:A4;margin:17mm}body{max-width:176mm;margin:16mm auto;padding:0 6mm;background:white;color:#0f1f35;
+font:12pt/1.55 "Plus Jakarta Sans",sans-serif;overflow-wrap:anywhere}
+header,h2{font-size:12pt;color:#0c5e78;font-weight:700}h1{font-size:20pt}h1,h2,header{break-after:avoid}
+p,li,tr,footer{break-inside:avoid}p{padding:9pt 0;border-bottom:1pt solid #cdd5df}footer{margin-top:14pt;font-size:10pt}
+table{width:100%;table-layout:fixed;border-collapse:collapse}th,td{border:1pt solid #cdd5df;padding:7pt;text-align:left;vertical-align:top}
+@media print{body{margin:0;padding:0;max-width:none}thead{display:table-header-group}tr{page-break-inside:avoid}}
+</style></head><body>${markup.join("")}</body></html>`;
+    return new Blob([html], { type: format === "DOC" ? "application/msword;charset=utf-8" : "text/html;charset=utf-8" });
+  }
+  return new Blob([lines.join("\n")], { type: format === "Markdown" ? "text/markdown;charset=utf-8" : "text/plain" });
 }

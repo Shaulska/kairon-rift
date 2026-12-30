@@ -38,6 +38,162 @@ _ROLE_HINTS = {
 }
 
 
+# Parse the layout before any champion, opponent or navigation heuristics.
+# Only vocabulary entries below can become model input, never the matched strings.
+@dataclass(frozen=True)
+class BriefLayout:
+    audience: str
+    roles: tuple[str, ...]
+    blocks: tuple[str, ...]
+    items: int
+    lines: int
+    phases: tuple[str, ...]
+    role_columns: bool
+    rows: tuple[str, ...]
+    drakes: bool
+    grouped: bool
+    ordered: bool
+    language: str
+
+
+_BLOCKS = {
+    "paragraph": r"paragraphs?|prose|conditional summary|párrafo\w*|prosa|\u0430\u0431\u0437\u0430\u0446\w*|\u043f\u0440\u043e\u0437\w*",
+    "checklist": r"check[- ]?lists?|lista de (?:control|verificación)|\u0447\u0435\u043a[- ]?\u043b\u0438\u0441\u0442\w*",
+    "bullets": r"bullets?|bullet points?|viñetas?|\u043f\u0443\u043d\u043a\u0442\w*",
+    "table": r"tables?|side[- ]by[- ]side|tablas?|\u0442\u0430\u0431\u043b\u0438\u0446\w*",
+    "card": r"cards?|tarjetas?|\u043a\u0430\u0440\u0442\u043e\u0447\u043a\w*",
+}
+_PHASES = {
+    "early": r"early|tempran\w*|\u0440\u0430\u043d\u043d\w*",
+    "mid": r"mid|medio|mediados|\u0441\u0440\u0435\u0434\u043d\w*",
+    "late": r"late|tardí\w*|\u043f\u043e\u0437\u0434\u043d\w*",
+}
+_ROWS = {
+    "conditions": r"win conditions?|condiciones de victoria|\u0443\u0441\u043b\u043e\u0432\u0438\w+ \u043f\u043e\u0431\u0435\u0434\w*",
+    "spikes": r"(?:power )?spikes?|picos de poder|\u043f\u0438\u043a\w* \u0441\u0438\u043b\w*",
+    "fallback": r"fallback(?: triggers?)?|retirada|\u043e\u0442\u0445\u043e\u0434\w*",
+    "vision": r"vision|visión|\u043e\u0431\u0437\u043e\u0440\w*",
+    "recall": r"recalls?|resets?|regreso|\u0432\u043e\u0437\u0432\u0440\u0430\u0442\w*",
+}
+_COUNT_WORDS = dict(zip("zero one two three four five six seven eight nine ten eleven twelve thirteen".split(), range(14)))
+_COUNT_WORDS.update(dos=2, tres=3, cuatro=4, cinco=5, **{"\u0434\u0432\u0435":2, "\u0434\u0432\u0430":2, "\u0442\u0440\u0438":3, "\u0447\u0435\u0442\u044b\u0440\u0435":4, "\u043f\u044f\u0442\u044c":5})
+_PLAYER = r"player[-_ ](?:safe|visible|facing|brief|card)|locker[- ]room|for (?:our |the )?players?|jugadores|vestuario|\u0434\u043b\u044f \u0438\u0433\u0440\u043e\u043a\w*|\u0440\u0430\u0437\u0434\u0435\u0432\u0430\u043b\u043a\w*"
+
+
+def _ordered_matches(text, vocabulary):
+    positions = [(m.start(), key) for key, cue in vocabulary.items() if (m := re.search(rf"\b(?:{cue})\b", text))]
+    return tuple(key for _, key in sorted(positions))
+
+
+def parse_brief_layout(question, request):
+    text = normalize(" ".join([question, request.format_hint or "", *request.constraints]) if request else question)
+    blocks = _ordered_matches(text, _BLOCKS)
+    player = bool(re.search(_PLAYER + r"|\ball players\b", text)) or bool(request and request.audience == "PLAYER_SAFE")
+    custom = (blocks or player or re.search(
+        r"\b(?:custom (?:format|brief)|(?:\d+|" + "|".join(_COUNT_WORDS) +
+        r")[- ](?:lines?|rows?|columns?|items?)|heading|mixed layout|audience|recipients?)\b", text)
+        or request and (request.template == "custom" or request.role_ids or request.format_hint
+                        or request.constraints or request.exact_item_count or request.exact_line_count))
+    if not custom:
+        return None
+    if request and request.template == "default_tactical":
+        raise ValueError("Choose either the staff tactical template or a custom layout.")
+    if re.search(r"[<>\[\]]|javascript:|\b(?:script|iframe)\b", text):
+        raise ValueError("Remove markup and links. Use plain text.")
+    audiences = set(re.findall(r"\b(?:audience|recipient)s?(?:\s+is)?\s*[:=]?\s*([\w-]+)", text))
+    staff_labels = {"staff", "staff_draft", "coach", "coaches"}
+    player_labels = {"players", "player", "player_safe", "player-safe"}
+    player = player or bool(audiences & player_labels)
+    if (audiences - staff_labels - player_labels or player and audiences & staff_labels
+            or re.search(r"\b(?:public|spectators?|fans?|sponsors?|press|casters?|broadcast)\b", text)
+            or player and (re.search(r"\b(?:staff[-_ ](?:only|draft)|for (?:the )?staff|relabel|promote)\b", text)
+                           or request and "audience" in request.model_fields_set and request.audience != "PLAYER_SAFE")):
+        raise ValueError("Choose one audience, staff or players. Create a fresh player preview.")
+    if re.search(r"\b(?:chart|diagram|timeline|heatmap|json|yaml|csv|animation)\b", text):
+        raise ValueError("Choose text, bullets, checklist, card or a comparison table.")
+    counts = {}
+    for name, cue, low, high in (("items", r"bullets?|items?|points?|steps?|viñetas?|\u043f\u0443\u043d\u043a\u0442\w*", 1, 12),
+                                 ("lines", r"lines?|líneas?|\u0441\u0442\u0440\u043e\u043a\w*|\u0441\u0442\u0440\u043e\u0447\w*", 1, 12),
+                                 ("columns", r"columns?|columnas?|\u0441\u0442\u043e\u043b\u0431\u0446\w*", 2, 5),
+                                 ("rows", r"rows?|filas?|\u0440\u044f\u0434\w*", 1, 10)):
+        values = set()
+        for token in re.findall(r"\b(\d+|" + "|".join(_COUNT_WORDS) + r")[- ]+(?:" + cue + r")\b", text):
+            values.add(int(token) if token.isdecimal() else _COUNT_WORDS[token])
+        if request and (count := getattr(request, "exact_" + name[:-1] + "_count", None)):
+            values.add(count)
+        if len(values) > 1 or values and not low <= next(iter(values)) <= high:
+            raise ValueError(f"Choose one count between {low} and {high} for {name}.")
+        counts[name] = next(iter(values), None)
+    if re.search(r"(?:^|\s)-\d|\b(?:fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|hundred)[- ](?:lines?|bullets?|columns?|rows?)|\d[.,]\d+[- ](?:lines?|rows?|bullets?|columns?)|\b(?:malformed|ragged|uneven)\b", text):
+        raise ValueError("Use whole positive counts and equal table widths.")
+    table = "table" in blocks
+    if counts["lines"] and "card" not in blocks and "paragraph" not in blocks:
+        blocks += ("card",)
+    if counts["items"] and not {"checklist", "bullets"}.intersection(blocks):
+        blocks += ("bullets",)
+    if "checklist" in blocks and "bullets" in blocks and not re.search(r"bullets?\s*(?:and|then|[+,])", text):
+        blocks = tuple(b for b in blocks if b != "bullets")
+    if not blocks:
+        if request and request.format_hint or re.search(r"\b(?:custom|chart|diagram)\b", text):
+            raise ValueError("Specify paragraph, bullets, checklist, card or table.")
+        blocks = ("card",)
+    # Keep explicit exclusions out of recipient selection and out of topic hints.
+    scope, *exclusions = re.split(r"\b(?:exclude|excluding|omit|without|except|ignore)\b", text, maxsplit=1)
+    phases = _ordered_matches(scope, _PHASES)
+    # 'Mid game' is a column, not consent to include the mid laner.
+    scope = re.sub(r"\bmid[- ]?game\b|\bmid\b(?=\s*(?:vs|versus|and late|y tarde))|"
+                   r"(?<=vs )mid\b|(?<=versus )mid\b|\bmedio juego\b|\bjuego medio\b", "", scope)
+    if "mid" in phases and len(phases) > 1:
+        scope = re.sub(r"\bmid\b(?![- ]?(?:lane|laner))", "", scope)
+    scope = re.sub(r"\b(?:supported|supporting|unsupported)\b", "", scope)
+    roles = _ordered_matches(scope, _ROLE_HINTS)
+    if player:
+        # An adjacent note must never expand an exclusive recipient list.
+        exclusive = re.search(r"\bonly\b", scope)
+        if exclusive:
+            recipients = scope[:exclusive.start()]
+            if not _ordered_matches(recipients, _ROLE_HINTS):
+                recipients = re.split(r"[.!?]|\b(?:with|about|against)\b", scope[exclusive.end():], maxsplit=1)[0]
+            if _ordered_matches(recipients, _ROLE_HINTS) != roles:
+                raise ValueError("Confirm the player roles without additional role mentions.")
+    if request and request.role_ids:
+        if len(set(request.role_ids)) != len(request.role_ids) or roles and set(roles) != set(request.role_ids):
+            raise ValueError("Confirm a single consistent recipient list.")
+        roles = tuple(request.role_ids)
+    if player and exclusions:
+        excluded = _ordered_matches(exclusions[0], _ROLE_HINTS)
+        if excluded and (not roles or set(roles).intersection(excluded)):
+            raise ValueError("List the intended player roles explicitly.")
+    if not roles and re.search(r"\bonly\b|\bsolo para\b", scope) and not re.search(r"\bstaff[- ]only\b", scope):
+        raise ValueError("Name the requested role or select all roles.")
+    if player and not roles and not re.search(r"\b(?:all roles|whole team|all players)\b", scope):
+        raise ValueError("Name a player role or explicitly request all roles.")
+    rows = _ordered_matches(scope, _ROWS) or ("conditions", "spikes", "fallback")
+    role_columns = table and len(roles) >= 2 and bool(re.search(
+        r"\b(?:roles? as columns?|columns? (?:by|for) role|role comparison|by role columns?)\b", scope)
+        or not phases and re.search(r"\b(?:vs|versus|against)\b", scope))
+    if table and not phases and not role_columns:
+        phases = ("early", "mid")
+    width = len(roles) if role_columns else len(phases)
+    if (table and width < 2 or counts["columns"] and counts["columns"] != width
+            or counts["rows"] and counts["rows"] != len(rows) or not table and (counts["columns"] or counts["rows"])):
+        raise ValueError("Name matching rows and at least two phase columns, early, mid or late.")
+    grouped = bool(re.search(r"\b(?:group(?:ed)? by role|per role|each role|por rol|\u043f\u043e \u0440\u043e\u043b\u044f\u043c)\b", text))
+    drakes = bool(re.search(r"\b(?:drakes?|dragons?|dragones|\u0434\u0440\u0430\u043a\u043e\u043d\w*)\b", text))
+    if grouped and role_columns:
+        raise ValueError("Choose either role groups or role columns.")
+    items = counts["items"] or (4 if drakes else max(2, len(roles)))
+    lines = counts["lines"] or (3 if "card" in blocks else 1)
+    if (counts["lines"] and len(blocks) > 1 or counts["items"] and {"bullets", "checklist"} <= set(blocks)
+            or drakes and items < 4 and re.search(r"first two|second drake", text)
+            or grouped and (not roles or len(blocks) > 4) or not grouped and
+            (counts["items"] and items < len(roles) or counts["lines"] and lines < len(roles))):
+        raise ValueError("Clarify the count for each block and include every requested role.")
+    language = "es" if re.search(r"\b(?:tabla|lista|párrafo|título|tarjeta|líneas|español)\b", text) else question_language(text)
+    return BriefLayout("PLAYER_SAFE" if player else "STAFF_DRAFT", roles, blocks, items, lines, phases, role_columns, rows,
+                       drakes, grouped, not re.search(r"unordered|checkbox", text), language)
+
+
 def requested_roles(question):
     text = normalize(question)
     # Keep explicit role lists and lane names. Remove ranking prefixes only.
@@ -448,11 +604,14 @@ def unsupported_performance(text):
     return bool(_QUALITATIVE.search(normalize(text).replace("‑", "-").replace("–", "-")))
 
 
-def unsupported_completion(text, *, has_brief=False):
-    # Server proposals cannot certify a client effect. A validated staff brief is the only
-    # structured artifact this endpoint currently delivers.
+def unsupported_completion(text, *, has_brief=False, has_custom_brief=False):
+    # A delivered artifact never acknowledges an external action. For mixed
+    # layouts callers can narrow the permitted nouns to the actual block kinds.
+    allowed = {"brief"} if has_brief or has_custom_brief else set()
+    if has_custom_brief:
+        allowed.update({"table", "comparison", "checklist", "card"} if has_custom_brief is True else has_custom_brief)
     text = normalize(text).replace("no brief issued", "no brief")
-    return any(not has_brief or (m["item"] or m["ready"]) != "brief"
+    return any((m["item"] or m["ready"]) not in allowed
                for m in _COMPLETION.finditer(text) if not m["effect"] or
                re.search(r"\b(?:i|we|i.ve|we.ve|already|just|now|successfully|has been|have been|was|is|"
                          r"have|workspace|draft|forge|view|plan|picks?|tasks?|filters?)\b", text)
@@ -1261,7 +1420,7 @@ def grounded_fact_percentages(facts):
     return values
 
 
-def checked_prose(text, facts, opponent, question=""):
+def checked_prose(text, facts, opponent, question="", *, registry=None):
     """Return checked prose or a bounded family. Never return rejected text."""
     text = normalize(text).replace("\u066a", "%")
     text = re.sub(r"\bvs\.(?=\s)", "vs", text)
@@ -1269,7 +1428,7 @@ def checked_prose(text, facts, opponent, question=""):
         return None, "mechanic_support"
     if _FORBIDDEN.search(text) or re.search(r"\d(?:games?|maps?|matches|wins?|bans?|seconds?)\b", text, re.I):
         return None, "forbidden_or_format"
-    registry = FactRegistry(facts)
+    registry = registry or FactRegistry(facts)
     if registry.punctuated_names:
         text = registry.name_pattern.sub(
             lambda m: " " + registry.punctuated_names[m[0]] + " " if m[0] in registry.punctuated_names else m[0], text)

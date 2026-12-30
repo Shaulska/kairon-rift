@@ -45,6 +45,7 @@ FREE_TIER_PUBLIC = REFERENCE_READS | {
 COPILOT_STAFF = {
     ("POST", "/v1/workspaces/{workspace_id}/maps/{map_no}/tasks/batch"),
     ("GET", "/v1/copilot/status"), ("POST", "/v1/copilot/test"),
+    ("POST", "/v1/copilot/brief/projection"),
     ("POST", "/v1/copilot/chat"), ("POST", "/v1/copilot/transcribe"),
 }
 RESEARCH_STAFF = {("POST", COMPARE), ("GET", PACKETS), ("POST", VALIDATE)}
@@ -77,7 +78,7 @@ def _inventory(app):
         assert isinstance(route.original_route, APIRoute), route.path
         assert route.methods and route.path
         routes.extend((method, route.path) for method in route.methods)
-    assert len(routes) == 120
+    assert len(routes) == 121
     assert len(routes) == len(set(routes)), "Duplicate method and path can hide a handler"
     assert ALWAYS_PUBLIC | FREE_TIER_PUBLIC | COPILOT_STAFF | RESEARCH_STAFF <= set(routes)
     assert (COPILOT_STAFF | RESEARCH_STAFF).isdisjoint(ALWAYS_PUBLIC | FREE_TIER_PUBLIC)

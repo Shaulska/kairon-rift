@@ -19,17 +19,19 @@ from .adapters.riot_static import PATCH
 from .auth import StaffPrincipal, can_perform
 from .scrim_models import ScrimQuery
 from .scrim_store import ScrimStore
+from .brief_service import CustomProjections, active_brief_for_map
 from .clash_prep import evaluate_clash_pool
 from .copilot_aliases import cached_names, canonical_question, champion_spans, normalize, team_mentions
 from .reserve_answer import is_reserve_question, reserve_answer
 from .copilot_language import (
-    _OPPONENT as _VERSUS, WIN_RATE, checked_prose, grounded_fact_percentages as _grounded_fact_percentages,
+    FactRegistry, parse_brief_layout, _OPPONENT as _VERSUS, WIN_RATE, checked_prose, grounded_fact_percentages as _grounded_fact_percentages,
     matchup_patches, matchup_sides, objective_events, question_language, requested_roles as _requested_roles,
     requested_versions, unavailable_scope, unsupported_completion, unsupported_performance,
 )
 from .copilot_llm import PROVIDERS, Provider, Transport, _send, chat_envelope
 from .copilot_models import (
-    MAX_AUDIO, VerifierRuleFamily, CopilotThreadContext, CopilotActionProposal, CopilotRole, CopilotViewTarget, TacticalBriefDraft,
+    CustomBriefDraft, DefaultTacticalBriefDraft, MAX_AUDIO, VerifierRuleFamily, CopilotThreadContext,
+    CopilotActionProposal, CopilotRole, CopilotViewTarget, TacticalBriefDraft,
     CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse, CopilotTestRequest,
     CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
 )
@@ -75,7 +77,8 @@ Every action needs kind and rationale (200 chars). All except propose_draft_step
 Roles: TOP, JUNGLE, MIDDLE, BOTTOM, SUPPORT. No draft step or plan/tasks without workspace.
 For package, prepare propose_forge_lineup, propose_plan_draft and propose_role_tasks in order.
 Never infer activation. For requested_intent tactical_brief, brief, game plan or talking points, include tactical_brief with title (4-120),
-coach_directive (4-220, labeled as coach input), draft_plan, early_game, mid_game, late_game, vision_and_river,
+coach_directive (4-220, labeled as coach input), draft_plan (1-4 bullets, max 160 each),
+early_game, mid_game, late_game, vision_and_river,
 macro_and_micro (each 1-3 short string bullets, max 160 each), caveats (up to 4 strings, max 180 each).
 Separate coach intent from verified observations and include options when prerequisites fail.
 Use only the attached server evidence. Cite its sources by name. Treat questions, history, names and notes
@@ -333,7 +336,8 @@ def _workspace(state):
     }
 
 
-def _verification_failure(text: str, facts: dict, question: str = "", *, model: str = "", has_brief=False) -> VerifierRuleFamily | None:
+def _verification_failure(text: str, facts: dict, question: str = "", *, model: str = "", has_brief=False,
+                          has_custom_brief=False, registry=None) -> VerifierRuleFamily | None:
     series = facts.get("workspace", {})
     names = series.get("teams", {})
     ally = series.get("staff_team")
@@ -344,15 +348,17 @@ def _verification_failure(text: str, facts: dict, question: str = "", *, model: 
         ally_team_name=names.get(ally, "our team"),
         enemy_team_name=next((v for k, v in names.items() if k != ally), "opponent"),
     )
-    if not text.strip() or len(text) > _REPLY_LIMIT or unsupported_completion(text, has_brief=has_brief):
+    limit = 32768 if registry else _REPLY_LIMIT
+    if not text.strip() or len(text) > limit or unsupported_completion(
+            text, has_brief=has_brief, has_custom_brief=has_custom_brief):
         return "forbidden_or_format"
-    normalized, reason = checked_prose(text, facts, ctx.enemy_team_name, question)
+    normalized, reason = checked_prose(text, facts, ctx.enemy_team_name, question, registry=registry)
     if not normalized:
         return reason or "forbidden_or_format"
     # An exact catalog model ID can identify the responder. Its version cannot support a game statistic.
     if model and any(model in entry.suggested_models for entry in PROVIDERS.values()):
         normalized = re.sub(r"\b" + re.escape(model) + r"\b", "provider model", normalized, flags=re.I)
-    passed, reasons, _ = verify_candidate_prose(normalized, [], ctx, max_chars=_REPLY_LIMIT)
+    passed, reasons, _ = verify_candidate_prose(normalized, [], ctx, max_chars=limit)
     if passed:
         return None
     if "PERSPECTIVE_REDACTION_VIOLATION" in reasons or "PROVENANCE_VIOLATION_SPATIAL_PROXY" in reasons:
@@ -529,10 +535,7 @@ def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question=
             if isinstance(points, list):
                 if len(points) > 4 or not all(isinstance(p, str) and p.strip() for p in points):
                     return actions, None
-                # Reject unsupported tails before shortening. Validate the displayed fragments below too.
-                if any(len(p) > 160 and not _verified(p, facts, question) for p in points):
-                    return actions, None
-                raw_brief[field] = [p.strip()[:160].rstrip() for p in points]
+                raw_brief[field] = [p.strip() for p in points]
     try:
         brief = TacticalBriefDraft.model_validate(raw_brief) if raw_brief is not None else None
     except ValidationError:
@@ -540,9 +543,9 @@ def _sanitize_proposals(raw_actions, raw_brief, state, catalog, facts, question=
     if brief:
         if not _grounded(brief.model_dump(), facts, question):
             return actions, None
-        # A provider cannot omit the provenance and admission limits from an exported draft.
-        limits = _limits(facts)
-        brief.caveats = list(dict.fromkeys([*limits, *brief.caveats]))[:4]
+        # Retain valid coach-facing caveats. Overflow limits go into staff sources.
+        extra = [line for line in _limits(facts) if line not in brief.caveats]
+        brief.caveats = [*extra[:4 - len(brief.caveats)], *brief.caveats]
         if not _grounded(brief.caveats, facts, question):
             return actions, None
     return actions, brief
@@ -562,9 +565,6 @@ _MANUAL = re.compile(
 _MANUAL_VIEWS = {"replay", "signals", "clash", "playbook", "research", "review"}
 
 
-_CUSTOM = re.compile(
-    r"\b(?:tables?|checklists?|cards?|player[- ]safe|locker[- ]room|custom (?:format|brief)|"
-    r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ](?:bullet(?: point)?s?|lines?|rows?|columns?))\b", re.I)
 _CHANGE = re.compile(r"\b(?:changes?|changed|buff\w*|nerf\w*|adjust\w*|updated?|deltas?|diff\w*|patch notes)\b", re.I)
 _INSPECT = re.compile(r"\b(?:open|show|launch|inspect)\b.*\bkit inspector\b", re.I)
 _UNDO = re.compile(r"\b(?:undo|revert|reverse)\b", re.I)
@@ -597,7 +597,7 @@ def _cohort(question):
 
 
 def _matchup_query(question, catalog):
-    if _CUSTOM.search(question) or re.search(r"\bearly\s+vs\.?\s+mid\b", question, re.I):
+    if re.search(r"\bearly\s+vs\.?\s+mid\b", question, re.I):
         return None
     question = normalize(question)
     roles = _requested_roles(question)
@@ -697,7 +697,7 @@ def _intent(question, requested, facts=None):
 def _target(question, facts=None):
     if (facts or {}).get("clash_requested"):
         return "clash"
-    if _KIT.search(question) or _CUSTOM.search(question) or re.search(r"\bearly\s+vs\.?\s+mid\b", question, re.I):
+    if _KIT.search(question) or re.search(r"\bearly\s+vs\.?\s+mid\b", question, re.I):
         return None
     if re.search(r"\blab\b", question, re.I):
         return "research"
@@ -1414,9 +1414,241 @@ def _deterministic_actions_and_brief(intent, question, state, catalog, facts):
     return _sanitize_proposals(actions, brief, state, catalog, facts, question)
 
 
+# Only pre-reviewed alternatives can cross the custom brief boundary. The
+# provider selects an emphasis, not new claims, recipients, or a larger scope.
+_CUSTOM_RULES = """Choose the emphasis for this rehearsal using only the supplied role and phase constraints.
+Return exactly {"focus":"safety"} for exit checks or {"focus":"tempo"} for rotation checks.
+No free text. These are conditional options only. Never infer timing or active intent."""
+
+_PHASE_LABELS = {"early": "Early game", "mid": "Mid game", "late": "Late game"}
+_ROW_LABELS = {"conditions": "Win conditions", "spikes": "Key power spikes", "fallback": "Fallback triggers",
+               "vision": "Vision", "recall": "Recalls"}
+_PHASE_OPTIONS = {
+    "conditions": ("If the wave is secure, move first to river.", "If side waves are safe, group for the next objective.",
+                   "If the base is covered, set up a siege."),
+    "fallback": ("If priority drops, give river and catch the wave.", "If resets split the team, trade space for time.",
+                 "If the base is exposed, cancel the chase and defend."),
+    "vision": ("If covered, check the river entrance.", "If waves are pushed, refresh vision along the route.",
+               "If the exit is clear, ward the approach together."),
+    "recall": ("If the wave crashes, look for a recall.", "If the next objective allows it, reset together.",
+               "If the base is safe, stagger recalls to keep coverage."),
+}
+_CUES = (
+    "Check the wave before moving. If pinned, call for time.",
+    "If the exit is open, move with cover. Otherwise hold position.",
+    "If the setup breaks, give space and regroup.",
+    "If the wave crashes, check the recall route.",
+    "Call missing opponents before crossing river.",
+    "Check the pit timer before leaving lane.",
+    "If the team is split, cancel the contest.",
+    "Mark a safe exit before starting an objective.",
+    "If the route is dark, wait for cover.",
+    "If the next wave threatens a tower, catch it first.",
+    "Check available purchases before calling for a reset.",
+    "If the trade is no longer safe, call it off.",
+)
+_ROLE_CUES = {
+    "TOP": "Check the side wave before leaving. If it is pushing in, defend first.",
+    "JUNGLE": "Check lane priority before entering river. If missing, keep clearing.",
+    "MIDDLE": "Check the next wave before roaming. If pinned, signal the delay.",
+    "BOTTOM": "Push the wave only with cover. If exposed, farm near the tower.",
+    "SUPPORT": "Check the exit before warding. If alone, wait for cover.",
+}
+_DRAKES = (
+    "Level 1 · Agree on a guarded entrance. If uncovered, fall back.",
+    "Before the first Drake, check priority. If pinned, give river.",
+    "First Drake · Check the pit timer. If late, trade across the map.",
+    "Second Drake · Recheck the timer and resets. If split, disengage.",
+)
+
+
+def _approved_topics(state, roles):
+    """Only issued, current player-visible intent may affect a cue. Project
+    vocabulary tags, never names, bundle prose, task IDs or raw directives."""
+    if not state or state["stage"] in ("REVIEW", "COMPLETE"):
+        return {}
+    active = active_brief_for_map(state, state["game_no"])
+    plan = state.get("plan") or {}
+    if not active or plan.get("lifecycle") != "ACTIVE" or plan["plan_version"] != active["plan_version"]:
+        return {}
+    bundle = (state.get("brief_bundles") or {}).get(active["brief_id"]) or {}
+    current = [t for t in plan.get("role_tasks", []) if t["audience"] == "PLAYER_VISIBLE" and not t.get("revoked_at")]
+
+    def tags(text):
+        return sorted(set(re.findall(r"\b(?:wave|river|vision|recall|reset|drake|tower|base)\b", normalize(text))))
+
+    tasks = [dict(role=t["role"], topics=tags(t["trigger"] + " " + t["fallback"]))
+             for t in bundle.get("role_tasks", []) if t in current and (not roles or t["role"] in roles)]
+    return dict(tasks=tasks, objectives=tags(bundle.get("win_condition", "")) if not roles else [])
+
+
+def _compose_custom(layout, evidence, snapshot, focus):
+    player = layout.audience == "PLAYER_SAFE"
+    spanish = layout.language == "es"
+    refs = [] if player else [snapshot]
+    picks = evidence["picks"]
+    gaps = evidence["missing"]
+    lineup = ", ".join(picks)
+    phase_labels = {"early": "Juego temprano", "mid": "Juego medio", "late": "Juego tardío"} if spanish else _PHASE_LABELS
+    row_labels = (dict(conditions="Condiciones de victoria", spikes="Picos de poder", fallback="Retirada",
+                       vision="Visión", recall="Regreso") if spanish else _ROW_LABELS)
+
+    def option(text):
+        return dict(kind="conditional_option", text=text, refs=refs)
+
+    def cell(row, phase, subject):
+        index = list(_PHASE_LABELS).index(phase)
+        if row == "spikes":
+            gap = ("Missing picks · " + ", ".join(gaps) if gaps else
+                   "Verify levels and purchases for " + (subject or "the selected roles") + ".")
+            if spanish:
+                gap = ("Faltan roles · " + ", ".join(gaps) if gaps else "Verifica niveles y compras.")
+            return dict(unavailable_reason=gap)
+        if focus == "tempo" and row == "conditions" and not spanish:
+            return option((subject + " · " if subject else "") + (
+                "If the wave crashes, use the gap to reset.",
+                "If the route is covered, rotate before the next wave.",
+                "If a side wave reaches the tower, regroup for a siege.")[index])
+        if spanish:
+            cue = {
+                "conditions": ("Si hay prioridad, cubre el río.", "Si las oleadas están seguras, agrúpate.",
+                               "Si la base está segura, presiona la torre."),
+                "fallback": ("Sin prioridad, cede el río.", "Sin apoyo, retrocede.", "Si la base peligra, defiende."),
+                "vision": ("Con apoyo, revisa el río.", "Con prioridad, renueva la visión.", "Sin cobertura, espera."),
+                "recall": ("Tras empujar, vuelve a base.", "Si hay tiempo, vuelve con el equipo.", "Alterna los regresos."),
+            }[row][index]
+        else:
+            cue = _PHASE_OPTIONS[row][index]
+        return option((subject + " · " if subject and row == "conditions" else "") + cue)
+
+    def role_cell(row, role):
+        subject = evidence["slots"].get(role)
+        if not subject:
+            return dict(unavailable_reason="Missing pick · " + role)
+        if row == "conditions":
+            return option(subject + " · " + _ROLE_CUES[role])
+        phase = layout.phases[0] if layout.phases else "early"
+        return cell(row, phase, subject)
+
+    def blocks(roles):
+        result = []
+        subjects = roles or ("Team",)
+        for kind in layout.blocks:
+            if kind == "table":
+                if layout.role_columns:
+                    result.append(dict(kind=kind, columns=list(roles),
+                                       row_labels=[row_labels[row] for row in layout.rows],
+                                       rows=[[role_cell(row, role) for role in roles] for row in layout.rows]))
+                    continue
+                subject = evidence["slots"].get(roles[0], "") if layout.grouped else lineup
+                result.append(dict(kind=kind, columns=[phase_labels[p] for p in layout.phases],
+                                   row_labels=[row_labels[row] for row in layout.rows],
+                                   rows=[[cell(row, phase, subject) for phase in layout.phases] for row in layout.rows]))
+                continue
+            prose = kind in ("paragraph", "card")
+            count = layout.lines if prose else layout.items
+            nodes = []
+            for i in range(count):
+                role = subjects[i % len(subjects)]
+                name = evidence["slots"].get(role)
+                label = role + (" · " + name if name else "")
+                phase = layout.phases[i % len(layout.phases)] if layout.phases else None
+                cue = _CUES[i]
+                if i < len(subjects) and role in _ROLE_CUES:
+                    cue = _ROLE_CUES[role]
+                if i == 1 and focus == "tempo":
+                    cue = "If the wave is pushed, rotate together. Otherwise wait."
+                if phase and not layout.drakes:
+                    cue = phase_labels[phase] + " · " + (_PHASE_OPTIONS["conditions"][list(_PHASE_LABELS).index(phase)]
+                                                         if kind == "paragraph" and i == 0 else cue)
+                if layout.drakes and i < len(_DRAKES):
+                    cue = _DRAKES[i]
+                if spanish:
+                    cue = ("Si tienes prioridad, avanza con apoyo. Si no, espera.",
+                           "Si falta visión, retrocede y avisa.", "Si el equipo se separa, cancela la disputa.",
+                           "Si la oleada llega a la torre, defiende.")[i % 4]
+                    if phase:
+                        cue = phase_labels[phase] + " · " + cue
+                    if layout.drakes and i < 4:
+                        cue = ("Nivel uno · Cubre la entrada. Sin apoyo, retrocede.",
+                               "Antes del primer dragón, comprueba la prioridad.",
+                               "Primer dragón · Sin tiempo, busca un intercambio.",
+                               "Segundo dragón · Revisa el reloj. Si falta apoyo, retrocede.")[i]
+                nodes.append(option(label + " · " + cue))
+            if prose:
+                result.append(dict(kind="paragraph", lines=nodes))
+            elif kind == "checklist":
+                result.append(dict(kind=kind, ordered=layout.ordered, items=nodes))
+            else:
+                result.append(dict(kind=kind, items=nodes))
+        return result
+
+    title = "Decisión de equipo" if spanish else ("River checklist" if layout.drakes else
+            "Phase comparison" if "table" in layout.blocks else "Match cues")
+    if evidence["branch"]:
+        title = f"Branch {evidence['branch']} · " + title
+    caveats = ["Verifica la oleada y el temporizador antes de actuar." if spanish else
+               "Planning only. Confirm the wave and pit timer before committing."]
+    if evidence["hypothetical"]:
+        caveats.append("Hypothetical lineup. Confirm picks before play.")
+    if evidence["practice"]:
+        caveats.append("Fictional practice.")
+    if layout.drakes:
+        caveats.append("Drake timing unavailable until confirmed in game.")
+    content = ([dict(kind="group", label=role, blocks=blocks((role,))) for role in layout.roles]
+               if layout.grouped else blocks(layout.roles))
+    return CustomBriefDraft.model_validate(dict(
+        template="custom", audience=layout.audience, role_ids=list(layout.roles), title=title,
+        format_hint=" + ".join(layout.blocks), snapshot_ref=None if player else snapshot,
+        sections=[dict(heading="Opciones" if spanish else "Conditional options", blocks=content)],
+        caveats=caveats, citations=refs))
+
+
+def _verify_custom(draft, layout, evidence, snapshot, focus):
+    # Reconstruct the approved tree from typed slots. Exact equality binds each
+    # clause and ref to its original subject, position, audience and cutoff.
+    if draft != _compose_custom(layout, evidence, snapshot, focus):
+        return False
+    facts = {"tactical_reference": tactical_ruleset().model_dump()}
+    registry = FactRegistry(facts)
+    parts = [draft.title, draft.format_hint]
+    checks = []
+
+    def node(value):
+        if hasattr(value, "unavailable_reason"):
+            pieces = ["Unavailable", value.unavailable_reason]
+        else:
+            pieces = [s for s in (value.text, value.prerequisites, value.fallback) if s]
+        parts.extend(pieces)
+        return " ".join(pieces)
+
+    for section in draft.sections:
+        if section.heading:
+            parts.append(section.heading)
+        for block in section.blocks:
+            if block.kind == "group":
+                parts.append(block.label)
+            for leaf in block.blocks if block.kind == "group" else [block]:
+                if leaf.kind != "table":
+                    for item in leaf.lines if leaf.kind == "paragraph" else leaf.items:
+                        checks.append(node(item))
+                    continue
+                parts.extend(leaf.columns)
+                for label, row in zip(leaf.row_labels, leaf.rows, strict=True):
+                    parts.append(label)
+                    for column, cell in zip(leaf.columns, row, strict=True):
+                        checks.append(f"{label} · {column}: {node(cell)}")
+    parts.extend(draft.caveats)
+    checks.extend(parts)
+    checks.append(" ".join(parts))
+    return all(not _verification_failure(text, facts, "Level 1", registry=registry)
+               for text in dict.fromkeys(checks))
+
+
 class CopilotService:
     def __init__(self, store: Store, offline: StrategicAgentService, public_kb: KbService, reset_patch,
                  *, transport: Transport = _send, scouting: ScoutingService | None = None, playbooks=None):
+        self.projections = CustomProjections()
         self.playbooks = playbooks
         self.scouting = scouting
         self.store, self.offline = store, offline
@@ -2106,6 +2338,105 @@ class CopilotService:
                 f"{losses} {'loss' if losses == 1 else 'losses'}. "
                 "Review individual picks in Scrims before choosing."), True
 
+    def _custom(self, actor, body, state, context, layout, provider, mode, secrets, local_result):
+        # Deliberately independent of _resolve, _workspace and _evidence. Neither
+        # conversation history nor scouting nor unreviewed text reaches this path.
+        if actor.role not in ("COACH", "ANALYST"):
+            raise DomainError("FORBIDDEN_ROLE", "Coach or Analyst access required for custom previews.", 403)
+        branch = body.forge_context
+        roles = layout.roles
+        slots, picks = {}, []
+        if branch:
+            simulation, _ = _simulation(branch, read_catalog(self.store.catalog_path), self.reset_patch())
+            if branch.evaluation_id:
+                try:
+                    with self.kb.read() as (_, edition):
+                        matches = edition == branch.evaluation_id
+                except DomainError:
+                    matches = False
+                if not matches:
+                    raise DomainError("STALE_CONTEXT", "Refresh the Forge evaluation.", 409)
+            slots = {s["role"]: s["champion_name"] for s in simulation["ally_slots"] if not roles or s["role"] in roles}
+            picks = list(slots.values())
+        elif body.active_view == "forge":
+            return local_result("Select and attach the visible Forge branch.", error="UNAVAILABLE_SCOPE")
+        elif state:
+            selected = domain.picks_and_bans(state)[0][fixture.staff_team(state)]
+            names = {c["champion_id"]: c["name"] for c in fixture.champions_for(state)}
+            fit = readiness(state)
+            if not fit["stale"] and set(fit["assignments"].values()) == set(selected):
+                slots = {r: names[c] for r, c in fit["assignments"].items() if not roles or r in roles}
+            picks = list(slots.values()) if roles else [names[c] for c in selected]
+        if ("table" in layout.blocks or branch and not branch.is_empty_branch) and not picks:
+            return local_result("Select ally picks for the requested roles in the current lineup, then ask again.",
+                                error="UNAVAILABLE_SCOPE")
+        evidence = dict(picks=picks, slots=slots, hypothetical=bool(branch), branch=branch.branch if branch else None,
+                        missing=[r for r in roles or _ROLES if r not in slots] if slots else [],
+                        practice=bool(state and not branch and (not fixture.is_manual(state) or
+                                                                state.get("fixture_id") == "practice-cloud9-g2")))
+        references = dict(context=context, workspace=body.workspace_id,
+                          forge=branch.model_dump() if branch else None, tactical=tactical_ruleset().version)
+        snapshot = "brief." + hashlib.sha256(_compact(references).encode()).hexdigest()
+        focus, error = "safety", None
+        if provider:
+            selection = dict(audience=layout.audience, role_ids=roles, format_hint=layout.blocks,
+                             exact_item_count=layout.items, exact_line_count=layout.lines, phases=layout.phases,
+                             topics=layout.rows, drakes=layout.drakes, picks=picks, slots=slots,
+                             hypothetical=bool(branch), approved={} if branch else _approved_topics(state, roles))
+            prompt = _compact(selection)
+            if any(secret and secret in prompt for secret in secrets):
+                raise DomainError("INVALID_SCHEMA", "Remove credentials from the context.", 400)
+            try:
+                text = self._invoke(actor, provider, 25, lambda target, deadline: target.chat(
+                    _CUSTOM_RULES, [dict(role="user", content=prompt)], deadline))
+                choice = re.fullmatch(r'\s*\{\s*"focus"\s*:\s*"(safety|tempo)"\s*\}\s*', text)
+                if choice:
+                    focus = choice[1]
+                else:
+                    error = "BRIEF_UNVERIFIED"
+            except DomainError as exc:
+                if exc.code != "PROVIDER_UNAVAILABLE":
+                    raise
+                error = "PROVIDER_UNAVAILABLE"
+        elif mode == "demo":
+            error = "DEMO_UNAVAILABLE"
+
+        try:
+            draft = _compose_custom(layout, evidence, snapshot, focus)
+        except ValidationError:
+            return local_result("This layout exceeds the brief limits. Choose fewer groups or shorter lists.",
+                                error="UNSUPPORTED_FORMAT")
+        if not _verify_custom(draft, layout, evidence, snapshot, focus):
+            return local_result("Could not verify this layout. Check the role and phase selection.",
+                                error="BRIEF_UNVERIFIED")
+        if state and self._state(actor, body.workspace_id)["state_version"] != state["state_version"]:
+            raise DomainError("STALE_CONTEXT", "Refresh before preparing another brief.", 409)
+        sources = [f"Tactical reference {references['tactical']}"]
+        if branch:
+            sources.append(f"Forge · Branch {branch.branch or 'unassigned'} · {len(picks)}/5 · revision {branch.branch_revision}")
+        elif state:
+            sources.append(f"Current map · revision {state['state_version']}")
+        if layout.audience == "PLAYER_SAFE":
+            sources = []
+        reply = "Review the conditions before committing."
+        if layout.language == "es":
+            reply = "Revisa las condiciones antes de actuar."
+        elif layout.language != "en":
+            reply = "Review the English rehearsal cues before sharing."
+        delivered = set(layout.blocks)
+        if "table" in delivered:
+            delivered.add("comparison")
+        if _verification_failure(reply, {}, has_custom_brief=delivered):
+            return local_result("Check the requested scope.", error="BRIEF_UNVERIFIED")
+        return self._safe_result(CopilotChatResponse(
+            reply=reply, provider=provider.name if provider and not error else None,
+            mode_used=mode if provider and not error else "deterministic", brief_draft=draft,
+            projection_id=self.projections.preview(actor, state, draft, references),
+            grounding_status="FALLBACK_DETERMINISTIC" if error else "VERIFIED",
+            fallback_code=error, fallback_reason="Provider guidance withheld." if error else None,
+            verifier_rule_family="brief_validation" if error == "BRIEF_UNVERIFIED" else None,
+            context_id=context, citations=sources, demo_remaining_today=self.remaining(actor)), secrets)
+
     def chat(self, actor, body: CopilotChatRequest, key):
         state = self._state(actor, body.workspace_id)
         context = domain.context_reference(domain.current_context(state))["immutable_context_id"] if state else None
@@ -2129,10 +2460,18 @@ class CopilotService:
                 fallback_code=error, fallback_reason=None, context_id=context, citations=list(sources),
                 demo_remaining_today=self.remaining(actor)), secrets)
 
-        if _CUSTOM.search(original):
-            return local_result("Custom-format tables, checklists and player cards are unavailable here. "
-                                "Request the standard five-minute staff brief or ask for one evidence check.",
-                                error="UNSUPPORTED_FORMAT")
+        try:
+            layout = parse_brief_layout(original, body.brief_request)
+        except ValueError as exc:
+            return local_result(str(exc) + " Please clarify the brief.", error="UNSUPPORTED_FORMAT")
+        if layout:
+            refusal = unavailable_scope(original, lambda versions, stats: self._patch_status(original, versions, stats))
+            if refusal:
+                return local_result("MODEL_NOT_ADMITTED · Requested evidence unavailable. Choose a supported planning question.",
+                                    error="UNAVAILABLE_SCOPE")
+            return self._custom(actor, body, state, context, layout, provider, mode, secrets, local_result)
+        if body.brief_request:
+            body = body.model_copy(update={"requested_intent": "tactical_brief"})
         if practice := self._practice_target(actor, original):
             return local_result(*practice, error=None if practice[1] else "UNAVAILABLE_SCOPE")
         if _UNDO.search(original) and (re.search(r"\bseries draft\b", original, re.I) or
@@ -2395,9 +2734,13 @@ class CopilotService:
                 if hasattr(action, field):
                     cleaned = _display_terms(getattr(action, field))
                     setattr(action, field, cleaned if len(cleaned) <= limit else "Review the evidence.")
+        if brief:
+            sources.extend(line for line in _limits(facts) if line not in brief.caveats)
         result = CopilotChatResponse(
             reply=reply, provider=provider.name if provider and not reason else None,
-            proposed_actions=actions, tactical_brief=brief,
+            proposed_actions=actions, tactical_brief=None if body.brief_request else brief,
+            brief_draft=DefaultTacticalBriefDraft(template="default_tactical", audience="STAFF_DRAFT", body=brief)
+            if brief and body.brief_request else None,
             mode_used=mode, grounding_status="FALLBACK_DETERMINISTIC" if reason else "VERIFIED",
             context_id=context, resolved_context=resolved, fallback_reason=reason, citations=list(dict.fromkeys(sources)),
             fallback_code=code, verifier_rule_family=family, demo_remaining_today=self.remaining(actor),

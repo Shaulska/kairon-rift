@@ -9,6 +9,9 @@ raw provenance never enter player rendering functions across md, html, or chat f
 from __future__ import annotations
 
 import copy
+from hashlib import sha256
+from threading import Lock
+from time import monotonic
 from datetime import datetime, timezone
 from html import escape
 import re
@@ -17,6 +20,7 @@ from uuid import uuid4
 
 from rift_contracts.models import sanitize_stop_prefix
 
+from .copilot_models import BriefProjectionResponse, CustomBriefDraft
 from .fixture import champions_for, opponent_team, rules_for, staff_team, team_ids_for, teams_for
 from .http_models import BriefSnapshot, DualBriefExportResponse
 from .roster_rules import ROLES, readiness
@@ -670,3 +674,89 @@ def export_dual_brief(
         context_hash=active["context_hash"],
         content=content,
     ).model_dump(mode="json")
+
+
+# A preview is not a workspace command. Keep a short-lived, bounded, process-local
+# copy of the exact verified projection. Losing it must require a fresh review.
+class CustomProjections:
+    def __init__(self):
+        self._entries = {}
+        self._lock = Lock()
+
+    @staticmethod
+    def _owner(actor):
+        return actor.auth_mode, actor.team_id, actor.actor_id, actor.role, actor.session_id
+
+    @staticmethod
+    def _revision(state):
+        if not state:
+            return None
+        active = active_brief_for_map(state, state["game_no"])
+        plan = state.get("plan") or {}
+        return (state["game_no"], state["state_version"], state.get("cursor_game_ms"),
+                active and active["brief_id"], active and active["brief_version"],
+                plan.get("plan_id"), plan.get("plan_version"), plan.get("lifecycle"))
+
+    def preview(self, actor, state, draft, evidence):
+        key = uuid4().hex
+        data = draft.model_dump_json().encode()
+        entry = dict(owner=self._owner(actor), workspace=state and state["workspace_id"],
+                     revision=self._revision(state), evidence=evidence, data=data,
+                     digest=sha256(data).hexdigest(), issued=False, expires=monotonic() + 900)
+        with self._lock:
+            while self._entries:
+                first = next(iter(self._entries))
+                if len(self._entries) < 256 and self._entries[first]["expires"] > monotonic():
+                    break
+                del self._entries[first]
+            # A fresh preview supersedes this session's older exports for this
+            # workspace, including a previously approved recipient selection.
+            for prior, value in list(self._entries.items()):
+                if value["owner"] == entry["owner"] and value["workspace"] == entry["workspace"]:
+                    del self._entries[prior]
+            self._entries[key] = entry
+        return key
+
+    def resolve(self, actor, request, read_state):
+        from .domain import DomainError
+
+        stale = DomainError("BRIEF_STALE_OR_REVOKED", "Refresh the current brief and approve a new preview.", 409)
+        key = request.projection_id
+        with self._lock:
+            entry = self._entries.get(key)
+            if not entry or entry["owner"] != self._owner(actor):
+                raise stale
+            if request.operation in ("discard", "revoke"):
+                del self._entries[key]
+                return BriefProjectionResponse(draft=None, digest=None)
+
+        # Reload through the authenticated workspace boundary on *every* check,
+        # including the one after encoding. Never hold the cache lock across I/O.
+        state = read_state(actor, entry["workspace"])
+        draft = CustomBriefDraft.model_validate_json(entry["data"])
+        player = draft.audience == "PLAYER_SAFE"
+        grant = "EXPORT_PLAYERS" if player else "EXPORT_STAFF"
+        permitted = actor.role in (("COACH",) if player else ("COACH", "ANALYST"))
+        if actor.auth_mode == "HOSTED_TEAM" and grant not in actor.grants:
+            permitted = False
+        active_plan = state and (state.get("plan") or {}).get("lifecycle") == "ACTIVE"
+        invalid = self._revision(state) != entry["revision"]
+        if player and state:
+            active = active_brief_for_map(state, state["game_no"])
+            invalid |= state["stage"] in ("REVIEW", "COMPLETE") or bool(state.get("review_adaptation"))
+            if active_plan or any(b["map_no"] == state["game_no"] for b in state.get("briefs", [])):
+                invalid |= (not active or not active_plan or active["plan_version"] != state["plan"]["plan_version"]
+                            or active["brief_id"] not in (state.get("brief_bundles") or {}))
+        with self._lock:
+            if self._entries.get(key) is not entry:
+                raise stale
+            if not permitted or invalid or entry["expires"] <= monotonic():
+                del self._entries[key]
+                if not permitted:
+                    raise DomainError("FORBIDDEN_ROLE", f"Check your role and {grant} permission.", 403)
+                raise stale
+            if request.operation == "issue":
+                entry["issued"] = True
+            if not entry["issued"]:
+                raise stale
+            return BriefProjectionResponse(draft=draft, digest=entry["digest"])

@@ -5,7 +5,7 @@ import type {
   DraftForgeEvaluateRequest, DraftForgeEvaluateResponse, RosterComfortOverrideRequest,
   RosterComfortOverrides, RosterComfortOverrideView,
   ChampionKitResponse, CatalogPatchDiffResponse, TacticalRulesetResponse,
-  ClashPoolEvaluateRequest, CopilotClashContext, CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse, CopilotTestRequest,
+  BriefProjectionRequest, BriefProjectionResponse, ClashPoolEvaluateRequest, CopilotClashContext, CopilotChatRequest, CopilotChatResponse, CopilotStatusResponse, CopilotTestRequest,
   CopilotTestResponse, CopilotTranscribeRequest, CopilotTranscribeResponse,
   CatalogView, KbStatusResponse, KbChampionsResponse, KbChampionRelationsResponse, KbMatchupsResponse,
   BlueprintListResponse, PlaybookBlueprintView, SendToWorkspaceResponse, EmailRegisterRequest,
@@ -223,6 +223,8 @@ export function copilotApi(auth: AuthStatusResponse) {
       requestData("/v1/copilot/test", { ...body }, signal, headers(key)),
     chat: (body: CopilotChatRequest, key: string, signal: AbortSignal): Promise<CopilotChatResponse> =>
       requestData("/v1/copilot/chat", { ...body }, signal, headers(key)),
+    projection: (body: BriefProjectionRequest, signal?: AbortSignal): Promise<BriefProjectionResponse> =>
+      requestData("/v1/copilot/brief/projection", { ...body }, signal, headers()),
     transcribe: (body: CopilotTranscribeRequest, key: string, signal: AbortSignal): Promise<CopilotTranscribeResponse> =>
       requestData("/v1/copilot/transcribe", { ...body }, signal, headers(key)),
   };

@@ -379,7 +379,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
 
   const subject: Subject = display?.view === view ? display.subject : {};
   const branch = subject.forge_context;
-  const token = JSON.stringify([owner, workspace_id, context_id, view, mode, provider, modelId, subject,
+  const token = JSON.stringify([owner, auth.principal?.role, auth.grants, workspace_id, context_id, view, mode, provider, modelId, subject,
     display?.evaluation, display?.filter, display?.sort, display?.search, host.blockedReason]);
   useLayoutEffect(() => { generation.current++; }, [token]);
   const scope = JSON.stringify([token, view === "clash" ? currentClashPool() : null]);
@@ -481,7 +481,7 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
       active.current = frozenScope;
       const title = branch ? "Forge · Branch " + branch.branch + " · revision " + branch.branch_revision
         : subject.kit_context ? "Kit · " + subject.kit_context.champion_id : viewTitle(view, state);
-      const current = thread.filter(t => t.scope === frozenScope && t.generation === frozen);
+      const current = thread.filter(t => !t.answer.brief_draft && t.scope === frozenScope && t.generation === frozen);
       const messages = current.slice(-5).flatMap(t => [
         { role: "user", content: t.question }, { role: "assistant", content: t.answer.reply },
       ]);
@@ -495,8 +495,10 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
       const show = answer.proposed_actions?.find(action => action.kind === "navigate_ui" && action.auto_apply);
       const changed = frozen !== generation.current || active.current !== frozenScope || id !== sequence.current ||
         (view === "clash" && JSON.stringify(clash_context) !== JSON.stringify(currentClashPool()));
-      const turn = { id, question, answer, scope: frozenScope, generation: frozen, subject: title };
-      setThread(old => [...old, turn].slice(-6));
+      const player = answer.brief_draft?.audience === "PLAYER_SAFE";
+      const turn = { id, question: player ? "Player preview · " + (answer.brief_draft?.template === "custom"
+        ? answer.brief_draft.role_ids.join(" + ") || "All roles" : "") : question, answer, scope: frozenScope, generation: frozen, subject: title };
+      setThread(old => [...old.filter(t => !answer.brief_draft || t.answer.brief_draft?.template !== "custom"), turn].slice(-6));
       if (show?.kind === "navigate_ui" && !changed) {
         void host.navigateView(show.view, show).then(receipt => {
           // A verified read-only destination is current until the next change. Keep
@@ -676,7 +678,10 @@ export function KaironCopilotDrawer({ auth, open, close, state, host, view, onEr
                     <strong className="kc-scope">{title} · View changed since this answer</strong>}
                   <p>{answer.reply}</p>
                   {answer.context_id && answer.context_id !== context_id && <small>Earlier series revision</small>}
-                  <CopilotActionCards stale={sent !== generation.current || scope !== original} receipt={receipt} host={host} state={state} answer={answer} close={close} />
+                  <CopilotActionCards revision={branch?.branch_revision} projection={api.projection} discard={() => {
+                    setThread(old => old.filter(t => t.id !== id));
+                    editor.current?.focus();
+                  }} stale={sent !== generation.current || scope !== original || !open && !!answer.brief_draft} receipt={receipt} host={host} state={state} answer={answer} close={close} />
                   {answer.citations.length > 0 && <details>
                     <summary>{answer.grounding_status === "VERIFIED" ? "Evidence checks passed" : "Offline fallback"} · Sources</summary>
                     {answer.citations.map(c => <small key={c}>{c}</small>)}

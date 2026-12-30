@@ -74,7 +74,8 @@ def test_c2_local(catalog_client):
     state = _complete_draft_and_activate(client, _workspace(client))
     result = send(client, C2, state)
     assert result.status_code == 200
-    assert result.json()["fallback_code"] == "UNSUPPORTED_FORMAT"
+    assert result.json()["brief_draft"]["sections"][0]["blocks"][0]["kind"] == "table"
+    assert not result.json()["tactical_brief"]
     assert ask(client, state, "Prepare a five-minute tactical brief", "tactical_brief")["tactical_brief"]
 
 
@@ -109,14 +110,23 @@ def test_all_prose_surfaces(patch_facts, real_catalog, claim):
 
 
 @pytest.mark.parametrize("prompt", ["Build a 4-bullet checklist for Jungle and Support.", C2,
-                                    "Write a 3-line player-safe locker-room card. Exclude staff scouting notes."])
+                                    "Write a 3-line player-safe locker-room card. Exclude staff scouting notes.",
+                                    "Write a 3-line player-safe locker-room card for Bot only. Exclude staff scouting notes."])
 def test_custom_format_precedes_navigation(local, prompt):
     client, wire = local
     for intent in ("auto", "tactical_brief"):
         result = ask(client, None, prompt, intent, "anthropic")
         assert not result["tactical_brief"] and not result["proposed_actions"]
-        assert result["fallback_code"] == "UNSUPPORTED_FORMAT"
-    assert not wire.calls
+        if prompt == C2:
+            assert result["fallback_code"] == "UNAVAILABLE_SCOPE" and not wire.calls
+        elif "checklist" in prompt:
+            assert result["brief_draft"]["template"] == "custom"
+            assert result["brief_draft"]["sections"][0]["blocks"][0]["kind"] == "checklist"
+        elif "Bot only" in prompt:
+            assert result["brief_draft"]["role_ids"] == ["BOTTOM"]
+        else:
+            assert result["fallback_code"] == "UNSUPPORTED_FORMAT" and "role" in result["reply"]
+            assert not wire.calls
     assert not service._requested_team("Exclude staff scouting notes.")
     assert service._requested_team("Scout FlyQuest") == "FlyQuest"
 
