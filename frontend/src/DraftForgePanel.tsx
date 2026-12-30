@@ -156,6 +156,7 @@ function Passport({ value: p }: { value: StructuralPassport }) {
   return (
     <>
       <p className="forge-passport-meta">
+        {(p.evaluated_slots < 5 || p.structural_coverage_count < p.evaluated_slots) && "Provisional · "}
         {p.structural_coverage_count} / {p.evaluated_slots} profiles · Data Dragon {p.ddragon_build ?? "unavailable"}
       </p>
       <strong>
@@ -176,10 +177,9 @@ function Passport({ value: p }: { value: StructuralPassport }) {
       </div>
       {p.gaps.map((gap) => (
         <div className="forge-gap" key={gap.code}>
-          <strong>{gap.code}</strong>
-          <p>
-            {gap.summary} {gap.remediation_hint}
-          </p>
+          <strong>{gap.remediation_hint}</strong>
+          <p>{gap.summary}</p>
+          <details><summary>Diagnostic code</summary><code>{gap.code}</code></details>
         </div>
       ))}
     </>
@@ -1273,7 +1273,7 @@ export function DraftForgePanel(props: Props) {
       <div className="forge-strip" role="status">
         {guest && <span>Sandbox mode · Sign in for Team Playbooks &amp; Coach Overrides</span>}
         <strong>
-          Preparation · Branch {branch} · {slots.length} / 5
+          Preparation · Branch {branch} · {slots.length} / 5{slots.length > 0 && slots.length < 5 && " · Provisional"}
         </strong>
         {state && <span>G{state.series.game_no} · {state.series.teams.map(t => t.name).join(" vs ")}{state.context.patch_id && " · Match " + state.context.patch_id} ·
           {" "}{!state.draft.selection?.blue_team_id ? "Side pending" : state.draft.selection.blue_team_id === state.context.perspective.team_id ? "Blue" : "Red"} · Fearless · {fearless.length} spent</span>}
@@ -1977,11 +1977,10 @@ export function DraftForgePanel(props: Props) {
               </Suspense>
             ) : (
               <section className="panel">
-                <h3>Evidence Inspector</h3>
+                <h3>Evidence Inspector · Read-only</h3>
                 <p>Open a Series workspace to run context-bound Q&amp;A.</p>
                 <p className="forge-muted">
-                  Strategic Agent queries bind to a versioned workspace context hash so cited evidence stays verified
-                  and read-only.
+                  Each answer cites evidence from the selected workspace revision.
                 </p>
               </section>
             )}

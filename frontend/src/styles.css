@@ -36,7 +36,7 @@ h1 { font-size: var(--ro-type-page-size); }
 h2 { font-size: var(--ro-type-section-size); }
 h3 { font: 600 var(--ro-type-panel-size)/1.35 var(--ro-font-analysis); }
 small { font-size: var(--ro-type-caption-size); }
-a { color: var(--ro-interactive); }
+a { color: var(--ro-interactive); text-decoration: underline; text-underline-offset: .16em; }
 button, input, select { font: inherit; color: inherit; }
 /* Native WebKit menus can ignore min-height. Keep list boxes content-sized. */
 select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
@@ -73,7 +73,6 @@ button { scroll-margin-block: 84px; }
 }
 .nav-item { min-height: 44px; justify-content: start; border-color: transparent; text-align: left; }
 .nav-item:hover, .nav-item.is-active { color: var(--ro-selection-text); background: var(--ro-selected); }
-.nav-item.is-active { box-shadow: inset 3px 0 var(--ro-color-sky); }
 .nav-item[href] { margin-top: 8px; border-top: 1px solid var(--ro-border); border-radius: 0; }
 .sidebar-series { border-top: 1px solid var(--ro-border); padding: 20px 12px; margin-top: 16px; }
 .series-sidebar-icon { display: flex; gap: 8px; margin-top: 8px; align-items: center; font-weight: 600; }
@@ -107,7 +106,11 @@ button { scroll-margin-block: 84px; }
   .kr-opening .button, .kr-series-roster .button, .kr-backup-actions .button) {
   min-height: var(--kr-control-height);
 }
-.button-primary { font-weight: 600; color: var(--ro-on-interactive); background: var(--ro-interactive); border-color: var(--ro-interactive); }
+.button-primary { font-weight: 600; color: var(--ro-on-interactive); background: var(--accent-cyan-bright); border-color: var(--accent-cyan-bright); }
+:is(.button-primary, .kc-primary, .dw-primary, .observer-primary, .dr-topk button[aria-pressed="true"],
+    .kr-tab-btn.is-active, .kr-peek-tab.is-active, .checkpoint-buttons .is-current):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ro-on-interactive);
+}
 .button-primary:not(:disabled):hover { background: var(--ro-interactive-hover); }
 .button-secondary, .context-button { color: var(--ro-interactive); }
 .app-shell .button:is(.button-secondary, .button-ghost) { font-weight: 500; }
@@ -274,7 +277,7 @@ button { scroll-margin-block: 84px; }
 .checkpoint-buttons .is-revealed { background: var(--ro-selected); color: var(--ro-selection-text); }
 .checkpoint-buttons .is-revealed span { background: currentColor; }
 .checkpoint-buttons button:hover:enabled { border-color: var(--ro-interactive); }
-.checkpoint-buttons .is-current { background: var(--ro-interactive); color: var(--ro-on-interactive); border-color: var(--ro-interactive); }
+.checkpoint-buttons .is-current { background: var(--accent-cyan-bright); color: var(--ro-on-interactive); border-color: var(--accent-cyan-bright); }
 .checkpoint-buttons .is-current span { width: 20px; border-radius: 4px; }
 @media (forced-colors: active) {
   .checkpoint-buttons .is-current { outline: 2px solid Highlight; outline-offset: -4px; }

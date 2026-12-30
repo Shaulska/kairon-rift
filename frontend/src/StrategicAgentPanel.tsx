@@ -333,15 +333,14 @@ export default function StrategicAgentPanel({
     <section
       id="strategic-agent-panel"
       className="panel sa-panel"
-      aria-label="Evidence Inspector grounded decision Q&A"
+      aria-label="Evidence Inspector · Read-only"
       data-testid="strategic-agent-panel"
     >
       <div className="sa-header">
         <div className="sa-header-title">
-          <h2>Evidence Inspector</h2>
+          <h2>Evidence Inspector · Read-only</h2>
         </div>
         <div className="sa-header-controls">
-          <span className="sa-pill sa-pill-neutral">Read-only guidance</span>
           <button
             type="button"
             className="button button-ghost"
@@ -393,7 +392,7 @@ export default function StrategicAgentPanel({
                 disabled={loading || !question.trim()}
                 data-testid="agent-submit"
               >
-                {loading ? "Verifying evidence…" : "Evidence Inspector"}
+                {loading ? "Verifying evidence…" : "Check evidence"}
               </button>
             </div>
             {activeView === "replay" && (

@@ -65,7 +65,26 @@ class CopilotTestResponse(Contract):
     detail: str
 
 
+CopilotViewTarget = Literal[
+    "meta", "matchups", "scouting", "signals", "clash", "forge", "playbook",
+    "draft", "strategy", "replay", "review", "research",
+]
+
+
+class CopilotSpeechContext(Contract):
+    active_view: CopilotViewTarget
+    patch: Annotated[str, StringConstraints(pattern=r"^[0-9]{1,3}\.[0-9]{1,3}$")] | None = None
+    build: Annotated[str, StringConstraints(pattern=r"^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,10}$")] | None = None
+    blue_picks: list[Identifier] = Field(default_factory=list, max_length=5)
+    red_picks: list[Identifier] = Field(default_factory=list, max_length=5)
+    bans: list[Identifier] = Field(default_factory=list, max_length=10)
+    selected_pair: list[Identifier] = Field(default_factory=list, max_length=4)
+    entities: list[Annotated[str, StringConstraints(max_length=64)]] = Field(default_factory=list, max_length=12)
+    language_hint: Literal["en", "ru"] | None = None
+
+
 class CopilotTranscribeRequest(Contract):
+    screen_context: CopilotSpeechContext | None = None
     audio_base64: str = Field(max_length=MAX_AUDIO * 4 // 3)
     mime_type: Literal["audio/webm", "audio/mp4", "audio/ogg", "audio/wav", "audio/mpeg"]
     workspace_id: Identifier | None = None
@@ -86,10 +105,6 @@ class CopilotMessage(Contract):
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
-CopilotViewTarget = Literal[
-    "meta", "matchups", "scouting", "signals", "clash", "forge", "playbook",
-    "draft", "strategy", "replay", "review", "research",
-]
 CopilotSortBy = Literal["PRESENCE", "WIN_RATE", "BLIND_PICK", "SYNERGY", "STRUCTURAL_FIT", "COACH_COMFORT"]
 CopilotRole = Literal["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]

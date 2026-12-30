@@ -368,7 +368,7 @@
   font-weight: 600;
 }
 .dw-primary {
-  background: var(--ro-interactive);
+  background: var(--accent-cyan-bright);
   color: var(--ro-on-interactive);
   border-color: var(--ro-interactive);
 }
@@ -484,7 +484,8 @@
     flex: auto;
   }
   .dw-filters button {
-    flex: 1;
+    flex: 1 0 auto;
+    white-space: nowrap;
   }
   .dw-pager {
     gap: 4px;

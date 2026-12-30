@@ -981,6 +981,19 @@ function AppShell() {
   );
 
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [compactDock, setCompactDock] = useState(false);
+  const collapsed = !compact && (railCollapsed || compactDock);
+  useLayoutEffect(() => {
+    if (!copilotOpen) return;
+    const narrow = matchMedia("(min-width: 1024px) and (max-width: 1180px)");
+    const update = () => setCompactDock(narrow.matches);
+    update();
+    narrow.addEventListener("change", update);
+    return () => {
+      narrow.removeEventListener("change", update);
+      setCompactDock(false);
+    };
+  }, [copilotOpen]);
   useEffect(() => setCopilotOpen(false), [sessionKey, authEpoch]);
   const [forgeAsk, setForgeAsk] = useState<CopilotForgeContext | null>(null);
   useEffect(() => setForgeAsk(null), [sessionKey, authEpoch, state?.workspace_id]);
@@ -1562,7 +1575,7 @@ function AppShell() {
       data-agent={staffCopilot && copilotOpen ? "open" : "closed"}
       data-density={density}
       data-role-names={showRoleNames ? "on" : "off"}
-      data-rail={!compact && railCollapsed ? "collapsed" : "expanded"}
+      data-rail={collapsed ? "collapsed" : "expanded"}
     >
       <a className="skip-link" href="#main-content">
         Skip to workspace
@@ -1582,7 +1595,7 @@ function AppShell() {
         state={state}
         contour={contour}
         view={view}
-        collapsed={!compact && railCollapsed}
+        collapsed={collapsed}
         busy={Boolean(busy)}
         offline={Boolean(notice?.offline)}
         needsSignIn={gateBlocked}
@@ -1590,7 +1603,10 @@ function AppShell() {
         canCreate={canCreate}
         manageSeries={manageSeries}
         clearDisabled={Boolean(stale || choosingScenario)}
-        onToggleCollapse={toggleRail}
+        onToggleCollapse={() => {
+          if (compactDock) setCompactDock(false);
+          if (railCollapsed || !compactDock) toggleRail();
+        }}
         navigateContour={(nextContour) => {
           navigateContour(nextContour, Boolean(state));
           setChoosingScenario(false);
@@ -1912,10 +1928,11 @@ function AppShell() {
               </Suspense>
             </ErrorBoundary>
           ) : !state && view === "scouting" && !choosingScenario && auth?.authenticated ? (
-            <section className="panel evidence-stack" aria-label="Scouting series">
-              <h2>Choose a series to scout its opponent.</h2>
+            <section className="panel evidence-stack kr-scout-start" aria-label="Scouting series">
+              <h2>Scout your next opponent</h2>
+              <p>Choose a series to see opponent drafts released by its history cutoff.</p>
               {busy ? <p role="status">{busy}…</p> : canCreate ?
-                <Button onClick={() => setChoosingScenario(true)}>Choose a series</Button> :
+                <Button onClick={() => setChoosingScenario(true)}>Choose series</Button> :
                 <p>Open an authorized workspace link from your team.</p>}
             </section>
           ) : !state && view === "playbook" && !choosingScenario && auth?.authenticated ? (

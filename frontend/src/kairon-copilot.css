@@ -11,11 +11,11 @@
   width: 58px;
   height: 58px;
   padding: 0;
-  border: 1px solid #38cfff;
+  border: 1px solid var(--accent-cyan);
   border-radius: 50%;
   background: radial-gradient(circle at 36% 24%, #07316c, #02122e 78%);
   color: #f8fafc;
-  box-shadow: inset 0 2px 5px #38cfff45, 0 5px 16px #010a1d70;
+  box-shadow: inset 0 2px 5px rgba(189, 246, 255, 0.16), 0 5px 16px #010a1d70;
 }
 /* Keep the launcher clear of actions aligned to the desktop card edge. */
 @media (min-width: 1024px) {
@@ -31,13 +31,12 @@
   border-radius: inherit;
   pointer-events: none;
 }
-.kc-orb::before { box-shadow: 0 0 18px #00aeef85; }
-.kc-orb::after { border: 2px solid #38cfff; opacity: 0; }
+.kc-orb::before { box-shadow: 0 0 16px rgba(189, 246, 255, 0.32); opacity: .55; transition: opacity 360ms ease-out; }
+.kc-orb::after { border: 2px solid var(--accent-cyan-bright); opacity: 0; transition: opacity 300ms ease-out; }
 .kc-orb > svg { width: 72%; height: 72%; }
-.kc-core { color: white; fill: currentColor; filter: drop-shadow(0 0 12px #38cfff66); }
-/* Two calm breaths on arrival or return from interaction, then let the board settle. */
-.kc-orb[data-activity=idle][aria-expanded=false]:not(:hover, :focus-visible)::before,
-.kc-orb[data-activity=idle][aria-expanded=false]:not(:hover, :focus-visible) .kc-core {
+.kc-core { color: white; fill: currentColor; filter: drop-shadow(0 0 12px rgba(189, 246, 255, 0.24)); }
+/* Keep the two idle breaths independent of the hover halo. */
+.kc-orb[data-activity=idle][aria-expanded=false] .kc-core {
   animation: kc-breathe 7s ease-in-out 2;
 }
 .kc-mark-outer, .kc-mark-inner {
@@ -47,7 +46,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .kc-mark-outer, .kc-mark-inner {
-    transition: transform 140ms cubic-bezier(.22, 1, .36, 1);
+    transition: transform 440ms cubic-bezier(.25, .72, .30, 1);
   }
   .kc-orb[data-activity=idle][aria-expanded=false]:focus-visible .kc-mark-outer {
     transform: rotate(180deg);
@@ -67,7 +66,7 @@
 @media (prefers-reduced-motion: reduce) {
   .kc-mark-outer, .kc-mark-inner { transition: none; transform: none; }
 }
-.kc-orb:is(:hover, :focus-visible)::after { opacity: 1; }
+.kc-orb:is(:hover, :focus-visible)::before, .kc-orb:is(:hover, :focus-visible)::after { opacity: 1; }
 .kc-tip {
   position: absolute;
   right: var(--kc-shift, 0px);
@@ -152,7 +151,7 @@ body:has(.kc-panel[aria-modal]:not([hidden])),
   background: var(--accent-cyan-soft);
   color: var(--ro-selection-text);
 }
-.kc-panel button.kc-primary { background: var(--ro-interactive); color: var(--ro-on-interactive); font-weight: 700; }
+.kc-panel button.kc-primary { background: var(--accent-cyan-bright); color: var(--ro-on-interactive); font-weight: 700; }
 .kc-panel button.kc-primary:disabled { background: var(--z0-inset); color: var(--ink-muted); }
 .kc-panel button.kc-primary:not(:disabled):hover { background: var(--ro-interactive-hover); color: var(--ro-on-interactive); }
 .kc-panel :focus-visible, .kc-orb:focus-visible { outline: 2px solid var(--ro-focus); outline-offset: 2px; }
@@ -262,7 +261,8 @@ body:has(.kc-panel[aria-modal]:not([hidden])),
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.kc-turn + .kc-workflows { margin-top: 20px; }
+.kc-turn + .kc-workflows { margin-top: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kc-panel .kc-turn + .kc-workflows button { justify-content: center; padding-inline: 4px; }
 .kc-panel .kc-workflows button {
   display: flex;
   gap: 8px;
@@ -366,7 +366,9 @@ body:has(.kc-panel[aria-modal]:not([hidden])),
 @media (forced-colors: active) {
   .kc-orb, .kc-panel, .kc-panel button { border: 1px solid ButtonText; background: Canvas; color: CanvasText; }
   .kc-splitter::after { background: ButtonText; }
-  .kc-core { color: CanvasText; fill: currentColor; }
+  .kc-orb, .kc-orb::before { box-shadow: none; }
+  .kc-orb::after { border-color: Highlight; }
+  .kc-core { color: CanvasText; fill: currentColor; filter: none; }
 }
 @media print { .kc-orb, .kc-panel { display: none; } }
 

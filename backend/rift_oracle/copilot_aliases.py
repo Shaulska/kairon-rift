@@ -201,6 +201,14 @@ _PARTICLES = "\uc758|\uc740|\ub294|\uc774|\uac00|\uc744|\ub97c|\uc640|\uacfc|\ub
 _SEPARATORS = re.compile("['\u2019\u02bc-]")
 
 
+# Reviewed irregular forms. Keep these exact instead of declining every -\u0439 stem.
+_RUSSIAN_FORMS = {
+    "XinZhao": ("\u041a\u0441\u0438\u043d \u0414\u0436\u0430\u043e",), "Viego": ("\u0412\u044c\u0435\u0433\u043e",), "Maokai": ("\u041c\u0430\u043e\u043a\u0430\u044f",),
+    "Aphelios": ("\u0410\u0444\u0435\u043b\u0438\u044f",), "AurelionSol": ("\u0410\u0443\u0440\u0435\u043b\u0438\u043e\u043d\u0430",),
+}
+_LOOKALIKES = str.maketrans("aeocpx", "\u0430\u0435\u043e\u0441\u0440\u0445")
+
+
 def normalize(text):
     return unicodedata.normalize("NFKC", text).casefold().replace("\u0307", "")
 
@@ -250,8 +258,11 @@ def alias_forms(cid, label=None, teams=False):
         compact = _SEPARATORS.sub("", label).replace(" ", "")
         if compact in mapping:
             key = compact
-    return frozenset(form for name in (cid, label, key, *mapping.get(key, ())) if name
-                     for form in _variants(name) if form)
+    forms = {form for name in (cid, label, key, *mapping.get(key, ())) if name
+             for form in _variants(name) if form}
+    if not teams:
+        forms.update(normalize(name) for name in _RUSSIAN_FORMS.get(cid, ()))
+    return frozenset(forms)
 
 
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]")
@@ -296,6 +307,16 @@ def _spans(text, rows, teams=False):
         return
     folded = normalize(text)
     pattern, index = _index(tuple(rows), teams)
+    if not teams:
+        # Fold only a whole word with a Cyrillic majority and a single catalog match.
+        def repair(match):
+            word = match[0]
+            candidate = word.translate(_LOOKALIKES)
+            if len(word) >= 3 and word not in index and len(index.get(candidate, ())) == 1:
+                return candidate
+            return word
+
+        folded = re.sub(r"\b[\u0430-\u044f\u0451]*[aeocpx][\u0430-\u044f\u0451]*\b", repair, folded)
     offsets = None
     if len(folded) != len(text):
         # Retain original offsets through compatibility expansion and composition.

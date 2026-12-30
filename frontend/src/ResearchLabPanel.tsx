@@ -391,22 +391,22 @@ function Research({ report, workspaceId, local }: { report: Report; workspaceId?
   });
   return <div className="research-lab">
     <section id="research-overview" className="research-boundary" tabIndex={-1}>
-      <div className="research-row">
-        <h2>No predictions in live matches</h2>
+      <h2>Use draft evidence and your confirmed plan</h2>
+      <p>Live win forecasts remain unavailable. Ban estimates missed the reliability target and coach trials have yet to run.</p>
+      <details>
+        <summary>Model admission and audit codes</summary>
         <strong className="research-row">
           <span className="research-pill" data-result="MODEL_NOT_ADMITTED">MODEL_NOT_ADMITTED</span>
           <span className="research-divider"> · </span>
           <span className="research-pill" data-result="M08_MODEL_NOT_ADMITTED">M08_MODEL_NOT_ADMITTED</span>
         </strong>
-      </div>
-      <p>We don’t have a validated live win forecast. In a separate draft test, ban probabilities missed the reliability target.
-        Human coach trials haven’t run. Use Draft Evidence and your confirmed plan.</p>
+        <p>Offline draft test · M02_L2_cond vs M02_B0_pop · G4 failed on bans · G8 open</p>
+      </details>
     </section>
     <ReferenceStatus report={report} registry={archive.data?.registry_status} />
     <Observers local={local} />
     <Workbench id="shadow-draft" title="Shadow Draft Sandbox"
       boundary="Compare the next pick or ban in similar drafts with overall champion popularity. Frequencies do not measure coaching quality.">
-      <p className="research-note">Offline draft test · M02_L2_cond vs M02_B0_pop · G4 failed on bans · G8 open · MODEL_NOT_ADMITTED</p>
       <ResearchShadowSandbox key={workspaceId} workspaceId={workspaceId} data={archive.data} report={report} />
     </Workbench>
     <Workbench id="h06" title="Blind Plan Comparison Bench · H06 Rehearsal"

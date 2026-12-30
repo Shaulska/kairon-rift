@@ -2,16 +2,7 @@ import type { CatalogView } from "../../contracts/generated/http";
 import { currentClashPool } from "./api";
 import type { WorkspaceSnapshot } from "./types";
 import { useWorkspaceShell, viewTitle, type Subject, type View } from "./WorkspaceShellContext";
-
-export function subjectIds(subject: Subject, state: WorkspaceSnapshot | null, view: View) {
-  const { forge_context: forge, matchup_context: pair, kit_context: kit } = subject;
-  if (kit) return [kit.champion_id];
-  if (forge) return [...forge.ally_slots ?? [], ...forge.enemy_slots ?? []].map(s => s.champion_id);
-  if (pair) return [pair.champion_id, pair.ally_partner_id, pair.opponent_id, pair.opponent_partner_id]
-    .filter((id): id is string => !!id);
-  if (!["draft", "strategy", "replay", "review"].includes(view)) return [];
-  return state?.draft.actions.filter(a => a.kind === "PICK").map(a => a.champion_id) ?? [];
-}
+import { speechContext } from "./speechContext";
 
 type Props = {
   subject: Subject;
@@ -45,10 +36,13 @@ export function AgentContext({ subject, view, state, catalog, sharing }: Props) 
   const matchup = pair && [
     [pair.champion_id, pair.ally_partner_id], [pair.opponent_id, pair.opponent_partner_id],
   ].map(team => team.map(id => id && name(id)).filter(Boolean).join(" + ")).filter(Boolean).join(" vs ");
+  const selection = speechContext(subject, state, view);
   const summary = [
     forge && forge.ally_slots?.map(slot => slot.champion_name).join(" · "),
     forge?.enemy_slots?.length && "vs " + forge.enemy_slots.map(slot => slot.champion_name).join(" · "),
-    matchup, !pair && !forge && subjectIds(subject, state, view).map(name).join(" · "),
+    matchup, !pair && !forge && [...selection.entities ?? [], ...selection.blue_picks ?? [], ...selection.red_picks ?? []]
+      .map(name).join(" · "),
+    !!selection.bans?.length && "Bans · " + selection.bans.map(name).join(", "),
     forge?.selected_role && "Next " + forge.selected_role,
     pair?.lane === "BOT_2V2" ? "Bot 2v2" : pair?.lane === "MID_JGL_2V2" ? "Mid + Jungle 2v2" : pair?.lane,
     meta?.role, meta?.search,

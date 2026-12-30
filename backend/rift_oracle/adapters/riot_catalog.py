@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sqlite3
 from time import monotonic
 from typing import Literal
@@ -20,7 +21,7 @@ from ..http_models import (
 from .riot_static import (
     ABILITY_FILENAME, AbilityRefs, ability_digest,
     BUILD, FILENAME, FULL_JSON_LIMIT, JSON_LIMIT, LOCALE, PATCH, PNG_LIMIT, CatalogError, SummaryRow,
-    champion_kits_from_full, champion_rows, newest_build, official_get, portrait_digest,
+    champion_kits_from_full, champion_rows, newest_build, official_get, parse_json, portrait_digest, _strip_ddragon_html,
 )
 
 
@@ -35,6 +36,10 @@ CREATE TABLE IF NOT EXISTS editions (
 CREATE TABLE IF NOT EXISTS portraits (
     version TEXT, locale TEXT, filename TEXT, digest TEXT NOT NULL, png BLOB NOT NULL,
     PRIMARY KEY (version, locale, filename)
+);
+CREATE TABLE IF NOT EXISTS catalog_items (
+    build TEXT, locale TEXT, item_id TEXT, name TEXT, completed INTEGER, tricky INTEGER,
+    PRIMARY KEY (build, locale, item_id)
 );
 CREATE TABLE IF NOT EXISTS champion_kits (
     version TEXT NOT NULL, locale TEXT NOT NULL, champion_id TEXT NOT NULL, payload TEXT NOT NULL,
@@ -108,6 +113,69 @@ def _publish_icons(db, build, locale, refs, images):
                    ((build, locale, cid, slot, kind, name) for (cid, slot), (kind, name) in refs.items()))
 
 
+# Spelling hints only. A fallback name never establishes availability on a patch.
+_STT_ITEMS = (
+    "Spear of Shojin", "Zhonya's Hourglass", "Liandry's Torment", "Sterak's Gage", "Jak'Sho, The Protean",
+    "Guinsoo's Rageblade", "Rabadon's Deathcap", "Morellonomicon", "Sundered Sky", "Luden's Companion",
+    "Rylai's Crystal Scepter", "Maw of Malmortius", "Navori Flickerblade", "Manamune", "Randuin's Omen",
+    "Kaenic Rookern", "Hollow Radiance", "Sunfire Aegis", "Heartsteel", "Nashor's Tooth", "Lich Bane",
+    "Shadowflame", "Stormsurge", "Cryptbloom", "Hextech Rocketbelt", "Shurelya's Battlesong",
+    "Mikael's Blessing", "Youmuu's Ghostblade", "Serylda's Grudge", "Chempunk Chainsword", "Kraken Slayer",
+    "Black Cleaver", "Stridebreaker", "Trinity Force", "Malignance",
+)
+_TRICKY = re.compile(r"['’]|aa|ii|uu|zh|kh|qi|[xz][aeiou]|shoj|liand|guin|rabad|kaen|rook|malign|crypt|"
+                     r"navori|morello|mura|mana|sunder|seryld|youmuu|shurely|sterak|rylai|malmort", re.I)
+
+
+def _refresh_items(db, fetch, build, locale):
+    try:
+        doc = parse_json(fetch(f"/cdn/{build}/data/{locale}/item.json", JSON_LIMIT))
+    except (CatalogError, OSError, KeyError):
+        return  # Optional glossary. Retain any previously published rows.
+    if (not isinstance(doc, dict) or doc.get("type") != "item" or doc.get("version") != build
+            or not isinstance(doc.get("data"), dict)):
+        return
+    rows = []
+    for item_id, item in doc["data"].items():
+        if not isinstance(item, dict) or not re.fullmatch(r"[0-9]{1,8}", item_id):
+            continue
+        gold, maps, raw = item.get("gold"), item.get("maps"), item.get("name")
+        if (not isinstance(maps, dict) or maps.get("11") is not True or item.get("inStore", True) is not True
+                or item.get("requiredAlly") or item.get("requiredChampion") or item.get("hideFromAll")
+                or not isinstance(gold, dict) or gold.get("purchasable") is not True
+                or type(gold.get("total")) is not int or not isinstance(raw, str) or len(raw) > 256):
+            continue
+        name = _strip_ddragon_html(raw)
+        if not name or len(name) > 80 or not name.isprintable():
+            continue
+        # Exclude components even when they have their own recipe. Some finished
+        # items have automatic upgrades, and support items can cost under 2200.
+        recipe = item.get("from")
+        completed = (isinstance(recipe, list) and bool(recipe) and gold["total"] >= 2200 and not item.get("into")
+                     or item_id in {"3003", "3004", "3222", "2065", "4005", "6620"})
+        tricky = name in _STT_ITEMS or bool(_TRICKY.search(name))
+        rows.append((build, locale, item_id, name, completed, tricky))
+    if rows:
+        db.execute("DELETE FROM catalog_items WHERE build=? AND locale=?", (build, locale))
+        db.executemany("INSERT INTO catalog_items VALUES (?, ?, ?, ?, ?, ?)", rows)
+
+
+def read_stt_item_hints(cache: Path, build: str | None) -> tuple[str, ...]:
+    """Read one cached English edition without migrating or refreshing the cache."""
+    if build and cache.is_file():
+        try:
+            with closing(_readonly(cache)) as db:
+                rows = db.execute("""
+                    SELECT DISTINCT name FROM catalog_items
+                    WHERE build=? AND locale='en_US' AND completed=1 AND tricky=1
+                    ORDER BY name LIMIT 35
+                """, (build,))
+                return tuple(row[0] for row in rows) or _STT_ITEMS
+        except sqlite3.Error:
+            pass  # Older read-only editions predate the optional glossary.
+    return _STT_ITEMS
+
+
 def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch: str | None = None,
                     include_kits: bool = True, require_kits: bool = False, include_icons: bool | None = None,
                     fetch: Callable[[str, int], bytes] = official_get, now: datetime | None = None) -> CatalogView:
@@ -171,6 +239,7 @@ def refresh_catalog(cache: Path = DEFAULT_CACHE, *, locale: str = "en_US", patch
                                ((build, locale, cid, payload) for cid, payload in kits.items()))
             if refs:
                 _publish_icons(db, build, locale, refs, icons)
+            _refresh_items(db, fetch, build, locale)
             _select(db, build.rsplit(".", 1)[0], locale, build, checked, False)
             if scope == "current":
                 _select(db, "current", locale, build, checked, False)

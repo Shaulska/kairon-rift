@@ -20,14 +20,14 @@ export function StaffActionHistory({ state }: { state: WorkspaceSnapshot }) {
         const parent = entry.parent_action_id;
         const link = entry.decision_state === "CORRECTED" ? "Corrects" :
           entry.decision_state === "REVOKED" ? "Revokes" : "Recommendation";
-        return <li key={entry.action_id} tabIndex={-1} id={"receipt-" + entry.action_id}>
+        return <li key={entry.action_id} tabIndex={-1} id={"staff-action-" + entry.action_id}>
           <strong>Map {entry.map_no} · {entry.decision_state}</strong>
           <span>{entry.summary}</span>
           <small>{entry.actor_id} · rev {entry.source_revision} · <time dateTime={entry.recorded_at}>
             {entry.recorded_at.slice(0, 19).replace("T", " ")} UTC
           </time></small>
           {parent && (ids.has(parent)
-            ? <a href={"#receipt-" + parent}>{link} {parent}</a>
+            ? <a href={"#staff-action-" + parent}>{link} {parent}</a>
             : <small>{link} {parent}</small>)}
           <details><summary>Receipt and context</summary>
             <code>{entry.kind} · {entry.action_id}</code>

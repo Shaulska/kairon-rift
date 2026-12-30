@@ -115,6 +115,23 @@ class ProviderFailure(DomainError):
         self.retryable = retryable
 
 
+def _prompt_cost(text: str) -> int:
+    # Charge punctuation and non-ASCII by byte. Allow at most three ASCII
+    # letters per estimated token, rounding up each word separately.
+    return sum((len(part) + 2) // 3 if part.isascii() and part.isalpha() else len(part.encode())
+               for part in re.findall(r"[a-zA-Z]+|[^a-zA-Z]", text))
+
+
+def transcription_prompt(terms) -> str:
+    """OpenAI receives a bounded list of whole terms, without instruction prose."""
+    prompt = ""
+    for term in dict.fromkeys(terms):
+        candidate = f"{prompt}, {term}" if prompt else term
+        if len(candidate) <= 700 and _prompt_cost(candidate) <= 180:
+            prompt = candidate
+    return prompt
+
+
 @dataclass(frozen=True)
 class Provider:
     name: CopilotProviderId

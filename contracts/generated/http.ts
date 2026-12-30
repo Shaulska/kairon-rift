@@ -4782,6 +4782,92 @@ export type MimeType = 'audio/webm' | 'audio/mp4' | 'audio/ogg' | 'audio/wav' | 
 export type Mode12 = 'byok' | 'demo';
 export type Model3 = string | null;
 export type Provider5 = ('openai' | 'anthropic' | 'gemini') | null;
+export type ActiveView1 =
+  | 'meta'
+  | 'matchups'
+  | 'scouting'
+  | 'signals'
+  | 'clash'
+  | 'forge'
+  | 'playbook'
+  | 'draft'
+  | 'strategy'
+  | 'replay'
+  | 'review'
+  | 'research';
+/**
+ * @maxItems 10
+ */
+export type Bans5 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string];
+/**
+ * @maxItems 5
+ */
+export type BluePicks =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string];
+export type Build1 = string | null;
+/**
+ * @maxItems 12
+ */
+export type Entities =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ];
+export type LanguageHint = ('en' | 'ru') | null;
+export type Patch2 = string | null;
+/**
+ * @maxItems 5
+ */
+export type RedPicks =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string];
+/**
+ * @maxItems 4
+ */
+export type SelectedPair =
+  [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
 export type WorkspaceId33 = string | null;
 export type DurationMs = number;
 export type Provider6 = 'openai' | 'anthropic' | 'gemini';
@@ -8118,7 +8204,19 @@ export interface CopilotTranscribeRequest {
   mode: Mode12;
   model?: Model3;
   provider?: Provider5;
+  screen_context?: CopilotSpeechContext | null;
   workspace_id?: WorkspaceId33;
+}
+export interface CopilotSpeechContext {
+  active_view: ActiveView1;
+  bans?: Bans5;
+  blue_picks?: BluePicks;
+  build?: Build1;
+  entities?: Entities;
+  language_hint?: LanguageHint;
+  patch?: Patch2;
+  red_picks?: RedPicks;
+  selected_pair?: SelectedPair;
 }
 export interface CopilotTranscribeResponse {
   duration_ms: DurationMs;

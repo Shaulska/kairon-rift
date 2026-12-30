@@ -34,14 +34,15 @@ class CatalogError(ValueError):
 
 
 def official_get(path: str, limit: int) -> bytes:
-    # Only the manifest, base-game champion documents and versioned square images can leave this process.
-    summary = rf"/cdn/{BUILD.pattern}/data/{LOCALE.pattern}/champion(?:Full)?\.json"
+    # Only the manifest, base-game champion and item documents and versioned square images can leave this process.
+    summary = rf"/cdn/{BUILD.pattern}/data/{LOCALE.pattern}/(?:champion(?:Full)?|item)\.json"
     square = rf"/cdn/{BUILD.pattern}/img/champion/{FILENAME.pattern}"
     ability = rf"/cdn/{BUILD.pattern}/img/(?:passive|spell)/{ABILITY_FILENAME.pattern}"
     if path != "/api/versions.json" and not re.fullmatch(rf"(?:{summary}|{square}|{ability})", path):
         raise CatalogError("INVALID_OFFICIAL_PATH")
-    connection = HTTPSConnection(HOST, timeout=FETCH_TIMEOUT)
-    deadline = monotonic() + FETCH_TIMEOUT
+    timeout = 4 if path.endswith("/item.json") else FETCH_TIMEOUT
+    connection = HTTPSConnection(HOST, timeout=timeout)
+    deadline = monotonic() + timeout
     try:
         connection.request("GET", path, headers={"Accept-Encoding": "identity", "User-Agent": "RiftOracle-static-catalog/1.0"})
         response = connection.getresponse()

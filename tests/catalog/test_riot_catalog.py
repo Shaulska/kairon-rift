@@ -58,7 +58,7 @@ class PublicFiles:
         self.paths.append(path)
         if path == "/api/versions.json":
             return json.dumps(self.versions).encode()
-        if path.endswith("/championFull.json"):
+        if path.endswith(("/championFull.json", "/item.json")):
             raise KeyError(path)  # This legacy transport has only summaries and squares.
         if path.endswith(".png"):
             return self.image
@@ -119,7 +119,7 @@ def test_refresh_and_offline_routes_keep_current_and_historical_builds_separate(
     assert client.get(BASE, params={"locale": "fr_FR"}).json()["status"] == "unavailable"
     assert sorted(files.paths) == sorted(["/api/versions.json"] * 2 + [
         f"/cdn/{build}/{part}" for build in ["90.9.10", "90.10.1"]
-        for part in ["data/en_US/champion.json", "data/en_US/championFull.json",
+        for part in ["data/en_US/champion.json", "data/en_US/championFull.json", "data/en_US/item.json",
                      "img/champion/Copper.png", "img/champion/Glass.png"]])
 
     files.versions = ["90.11.1", "90.10.1"]

@@ -184,10 +184,10 @@ export function PlaybookPanel({ auth, state, disabled, onAuthError, onReview }: 
         <>
           <div className="book-row">
             <h2>{personal ? "Private drafts" : "Team blueprints"}</h2>
-            <Button variant="secondary" disabled={busy} onClick={() => navigateView("forge")}>Build visually in Draft Forge</Button>
+            <Button variant={personal || write ? "ghost" : "secondary"} disabled={busy} onClick={() => navigateView("forge")}>Build visually in Draft Forge</Button>
             {(personal || write) && <Button disabled={busy} onClick={() => setEditing("new")}>New blueprint</Button>}
           </div>
-          {!visible.length && !loading && !error && <p>{personal || write ? "No saved plans. Choose New blueprint or build in Draft Forge." : "No team blueprints yet. Explore a composition in Draft Forge."}</p>}
+          {!visible.length && !loading && !error && <p>{personal ? "New blueprints start in your private sandbox." : "No team blueprints yet."}</p>}
           {visible.map(item => {
             const slots = item.ally_slots ?? [];
             const archived = item.status === "ARCHIVED";

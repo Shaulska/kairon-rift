@@ -9,9 +9,10 @@ import { Icon } from "./Icons";
 import { KaironIcon } from "./components/icons";
 import type { CopilotProps } from "./KaironCopilotOrb";
 import { readStorage, writeStorage } from "./storage";
-import { format, Speech, useAcknowledgments, useVoice } from "./useVoice";
+import { format, Speech, turnLanguage, useAcknowledgments, useVoice } from "./useVoice";
 import { normalizeLolTranscript, safeVoiceNavigation } from "./lolPhoneticNormalizer";
-import { AgentContext, subjectIds } from "./AgentContext";
+import { AgentContext } from "./AgentContext";
+import { speechContext, subjectIds } from "./speechContext";
 import { viewTitle, useWorkspaceShell, type Receipt, type Subject } from "./WorkspaceShellContext";
 
 type Provider = CopilotProvider["provider"];
@@ -40,10 +41,10 @@ type Props = CopilotProps & {
   setActivity: (state: string) => void;
 };
 const workflows = [
-  ["Build 5-min Tactical Brief", "tactical_brief", "plan-edit"],
-  ["Draft Options & Next Step", "draft_plan", "draft-pick"],
-  ["Generate Role Tasks", "role_tasks", "coach-decision"],
-  ["Top Pro Meta & Scouting", "auto", "contour-intel"],
+  ["Build 5-min Tactical Brief", "tactical_brief", "plan-edit", "Tactical brief"],
+  ["Draft Options & Next Step", "draft_plan", "draft-pick", "Draft options"],
+  ["Generate Role Tasks", "role_tasks", "coach-decision", "Role tasks"],
+  ["Top Pro Meta & Scouting", "auto", "contour-intel", "Meta & scouting"],
 ] as const;
 type Turn = {
   id: number; question: string; answer: CopilotChatResponse; subject: string; scope: string;
@@ -222,7 +223,9 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     task.current = controller;
     setPhase("transcribing");
     try {
-      const clip = { audio_base64, mime_type, workspace_id };
+      const screen_context = speechContext(subject, state, view, host.catalog?.version,
+        turnLanguage(draft || thread.at(-1)?.question || ""));
+      const clip = { audio_base64, mime_type, workspace_id, screen_context };
       const result = directVoice
         ? await api.transcribe({ ...clip, mode: "byok", provider, model: modelId }, key, controller.signal)
         : await api.transcribe({ ...clip, mode: "demo" }, "", controller.signal);
@@ -248,10 +251,11 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   useLayoutEffect(() => { generation.current++; }, [token]);
   const scope = JSON.stringify([token, view === "clash" ? currentClashPool() : null]);
   const speech = useAcknowledgments(open && options.spoken && options.owner === owner, scope);
-  function speakDestination(receipt: Receipt, target: string, kit?: string | null) {
+  function speakDestination(receipt: Receipt, target: string, question: string, kit?: string | null) {
     if (!receipt.applied || receipt.actualView !== target) return;
-    if (kit && target === "forge") speech.say("kit");
-    else if (target === "matchups" || target === "meta" || target === "forge") speech.say(target);
+    if (kit && target === "forge") speech.say("kit", question);
+    else if (target === "matchups" || target === "meta" || target === "forge" || target === "research" ||
+      target === "scouting" || target === "signals" || target === "playbook" || target === "clash") speech.say(target, question);
   }
   // A confirmed navigation remains current while Forge loads its evaluation. Evidence,
   // history and all edits still use the full scope, including the evaluation identity.
@@ -296,7 +300,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     try {
       const receipt = await host.navigateView(command.view, command, controller.signal);
       if (controller.signal.aborted) return;
-      speakDestination(receipt, command.view, command.kit_champion_id);
+      speakDestination(receipt, command.view, text, command.kit_champion_id);
       setPhase(receipt.applied ? "applied" : "failed");
       setNote(receipt.applied ? "Opened " + (command.kit_champion_id ?? viewTitle(command.view, state))
         : receipt.reason ?? "Check the destination.");
@@ -469,7 +473,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
             } : {}),
             back: show.series_target ? undefined : { view, filters } });
           setPhase("applied");
-          speakDestination(receipt, show.view, show.kit_champion_id);
+          speakDestination(receipt, show.view, question, show.kit_champion_id);
         } else {
           const why = !state && show.view === "scouting" && receipt.reason === "Choose a series first."
             ? "Open a series first to inspect Scouting" + (show.opponent_filter ? " for " + show.opponent_filter : "") + "."
@@ -484,7 +488,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
           const preview = answer.proposed_actions?.find(a => a.kind === "propose_role_tasks" ||
             a.kind === "propose_plan_draft" || a.kind === "propose_draft_step" || a.kind === "propose_forge_lineup");
           if (preview) speech.say(preview.kind === "propose_role_tasks" ? "tasks" :
-            preview.kind === "propose_plan_draft" ? "plan" : "draft");
+            preview.kind === "propose_plan_draft" ? "plan" : "draft", question);
         }
       }
       if (question === draft.trim()) setDraft("");
@@ -520,10 +524,10 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
 
   const starters = (
     <div className="kc-workflows">
-      {workflows.map(([text, intent, icon]) => (
-        <button key={intent} type="button" disabled={blocked || needsSetup || draft.length > 2000}
+      {workflows.map(([text, intent, icon, short]) => (
+        <button key={intent} type="button" aria-label={text} title={text} disabled={blocked || needsSetup || draft.length > 2000}
           onClick={() => void run(draft.trim() || text, intent)}>
-          <KaironIcon name={icon} size={17} />{text}
+          {thread.length ? short : <><KaironIcon name={icon} size={17} />{text}</>}
         </button>
       ))}
     </div>

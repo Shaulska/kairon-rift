@@ -25,6 +25,40 @@ def question_language(question):
     return next((lang for lang, cue in _LANGUAGE_HINTS.items() if re.search(cue, text)), "en")
 
 
+# Clarification vocabulary only. A topic cannot establish wave position or map control.
+_COACHING_TOPICS = {
+    "draft_choice": r"blind(?: pick)?|counter[ -]?pick|flex(?: pick)?|handshake|\u0431\u043b\u0430\u0439\u043d\u0434|\u043a\u043e\u043d\u0442\u0440\u043f\u0438\u043a|\u0444\u043b\u0435\u043a\u0441|\u0445\u0435\u043d\u0434\u0448\u0435\u0439\u043a",
+    "lane_state": (r"prio|weak[ -]?side|strong[ -]?side|wave bounce|freeze|slow push|crash|cheater recall|"
+                   r"\u043f\u0440\u0438\u043e|\u0432\u0438\u043a\u0441\u0430\u0439\u0434|\u0441\u0442\u0440\u043e\u043d\u0433\u0441\u0430\u0439\u0434|\u0431\u0430\u0443\u043d\u0441|\u0444\u0440\u0438\u0437|\u0441\u043b\u043e\u0443 \u043f\u0443\u0448|\u043a\u0440\u0430\u0448|\u0447\u0438\u0442\u0435\u0440 \u0440\u0435\u043a\u043e\u043b\u043b"),
+    "jungle_macro": (r"3[ -]camp|full clear|pathing|invade|tempo|cross[ -]map|roam|dive|level (?:[236]|2/3/6) spike|"
+                     r"\u0442\u0440\u0438 \u043a\u0435\u043c\u043f\u0430|\u0444\u0443\u043b\u043b? \u043a\u043b\u0438\u0440|\u043f\u0430\u0442\u0438\u043d\u0433|\u0438\u043d\u0432\u0435\u0439\u0434|\u0442\u0435\u043c\u043f\u043e|\u043a\u0440\u043e\u0441\u0441[ -]?\u043c\u0430\u043f|\u0440\u043e\u0443\u043c|\u0434\u0430\u0439\u0432|\u0441\u043f\u0430\u0439\u043a"),
+    "composition": (r"front[ -]to[ -]back|pick comp|poke|peel|1-3-1|split[ -]?push|scale|scaling|teamfight|shotcall|"
+                    r"\u0444\u0440\u043e\u043d\u0442 \u0442\u0443 \u0431\u044d\u043a|\u043f\u0438\u043a \u043a\u043e\u043c\u043f|\u043f\u043e\u0443\u043a|\u043f\u0438\u043b|\u0441\u043f\u043b\u0438\u0442(?:\u043f\u0443\u0448)?|\u0441\u043a\u0435\u0439\u043b|\u0442\u0438\u043c\u0444\u0430\u0439\u0442|\u0448\u043e\u0442\u043a\u043e\u043b\u043b"),
+    "review": r"vod|\u0432\u043e\u0434 \u0440\u0430\u0437\u0431\u043e\u0440",
+}
+
+
+def coaching_topic(text):
+    return next((topic for topic, pattern in _COACHING_TOPICS.items()
+                 if re.search(rf"\b(?:{pattern})\b", text, re.I)), None)
+
+
+def topic_question(topic, language):
+    prompts = {
+        "draft_choice": ("Which side, role and opposing pick should we compare in Draft Forge?",
+                         "\u041a\u0430\u043a\u0443\u044e \u0441\u0442\u043e\u0440\u043e\u043d\u0443, \u0440\u043e\u043b\u044c \u0438 \u043f\u0438\u043a \u0441\u043e\u043f\u0435\u0440\u043d\u0438\u043a\u0430 \u0441\u0440\u0430\u0432\u043d\u0438\u0442\u044c \u0432 \u043a\u0443\u0437\u043d\u0438\u0446\u0435?"),
+        "lane_state": ("Which lane, wave position and champion levels are confirmed? Check Matchups for the pairing.",
+                       "\u041a\u0430\u043a\u0430\u044f \u043b\u0438\u043d\u0438\u044f, \u043f\u043e\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u0432\u043e\u043b\u043d\u044b \u0438 \u0443\u0440\u043e\u0432\u043d\u0438 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u044b? \u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435 \u043f\u0430\u0440\u0443 \u0432 \u043c\u0430\u0442\u0447\u0430\u043f\u0430\u0445."),
+        "jungle_macro": ("Which side and target? Confirm the last sighting, nearby waves and levels in the Map Log.",
+                         "\u041a\u0430\u043a\u0430\u044f \u0441\u0442\u043e\u0440\u043e\u043d\u0430 \u0438 \u0446\u0435\u043b\u044c? \u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435 \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0435\u0435 \u043f\u043e\u044f\u0432\u043b\u0435\u043d\u0438\u0435, \u0432\u043e\u043b\u043d\u044b \u0438 \u0443\u0440\u043e\u0432\u043d\u0438 \u0432 \u0436\u0443\u0440\u043d\u0430\u043b\u0435 \u043a\u0430\u0440\u0442\u044b."),
+        "composition": ("Which lineup and target should we rehearse in Draft Forge? Check who can engage or peel.",
+                        "\u041a\u0430\u043a\u043e\u0439 \u0441\u043e\u0441\u0442\u0430\u0432 \u0438 \u0446\u0435\u043b\u044c \u043f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u0432 \u043a\u0443\u0437\u043d\u0438\u0446\u0435? \u0423\u0442\u043e\u0447\u043d\u0438\u0442\u0435, \u043a\u0442\u043e \u043d\u0430\u0447\u043d\u0451\u0442 \u0431\u043e\u0439 \u0438\u043b\u0438 \u043f\u0440\u0438\u043a\u0440\u043e\u0435\u0442 \u043a\u043e\u043c\u0430\u043d\u0434\u0443."),
+        "review": ("Which map and timestamp should we check in Review?",
+                   "\u041a\u0430\u043a\u0438\u0435 \u043a\u0430\u0440\u0442\u0443 \u0438 \u0432\u0440\u0435\u043c\u044f \u043f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u0432 \u0440\u0430\u0437\u0431\u043e\u0440\u0435?"),
+    }
+    return prompts[topic][1 if language == "ru" else 0]
+
+
 # Keep lexical hints separate from model routing. A missing hint loads all five roles.
 _ROLE_HINTS = {
     "TOP": r"\b(?:top(?:lane|laner)?s?|topo|superior|haut|oben|g\u00f3ra|\u00fcst|tr\u00ean|\u0442\u043e\u043f\w*|\u0432\u0435\u0440\u0445\u043d\w*)\b|\ud0d1|\u30c8\u30c3\u30d7|\u4e0a[\u5355\u55ae\u8def]",
@@ -388,10 +422,12 @@ _LATEST = (r"(?:latest(?: in this edition)?|\u043f\u043e\u0441\u043b\u0435\u0434
            r"\u043e\u0441\u0442\u0430\u043d\u043d\w*(?: \u0443 \u0446\u0456\u0439 \u0440\u0435\u0434\u0430\u043a\u0446\u0456\u0457)?|\ucd5c\uc2e0(?: \ubc84\uc804)?|\u6700\u65b0|\u00faltim[oa]|dernier\w*|"
            r"aktuell\w*|najnowsz\w*|mais recente|son s\u00fcr\u00fcme|m\u1edbi nh\u1ea5t|\u0627\u0644\u0623\u062d\u062f\u062b|\u0623\u062d\u062f\u062b \u0625\u0635\u062f\u0627\u0631)")
 _EVENTS = {
+    "DRAGON_SOUL": r"\b(?:soul point|\u0441\u043e\u0443\u043b \u043f\u043e\u0438\u043d\u0442)\b",
+
     "FIRST_DRAGON": r"drag[oó]n|drake|\u0434\u0440\u0430\u043a\u043e\u043d|드래곤|ドラゴン|小[龙龍]|drache|smok",
     "RIFT_HERALD": r"herald|\u0433\u0435\u0440[\u043e\u0430]\u043b\u044c\u0434|\u0432\u0456\u0441\u043d\u0438\u043a|전령|ヘラルド|先锋|先鋒|héraut|herold",
     "BARON_NASHOR": r"bar[oó]n|nashor|\u0431\u0430\u0440\u043e\u043d|바론|バロン|大[龙龍]",
-    "VOIDGRUBS": r"(?:void ?)?grubs?|\u0433\u0440\u0430\u0431\u0441|\u043b\u0438\u0447\u0438\u043d\u043a|\u043b\u0438\u0447\u0438\u043d\u043e\u043a|유충|ヴォイドグラブ|巢[虫蟲]|larv|maden|larw",
+    "VOIDGRUBS": r"(?:void ?)?grubs?|\u0433\u0440\u0430\u0431\u0441\u044b?|\u043b\u0438\u0447\u0438\u043d\u043a|\u043b\u0438\u0447\u0438\u043d\u043e\u043a|유충|ヴォイドグラブ|巢[虫蟲]|larv|maden|larw",
     "ATAKHAN": r"atakhan|\u0430\u0442\u0430\u0445\u0430\u043d|아타칸|アタカン|厄塔汗",
 }
 _CLOCK = re.compile(r"(?<!\d)\d{1,2}:\d{2}(?!\d)")
@@ -803,8 +839,8 @@ def _patch_delta(body, fields, inherited):
 
 def objective_events(text):
     text = re.sub(r"\bdata dragon\b", "", text, flags=re.I)
-    if re.search(r"elder dragon|\u0441\u0442\u0430\u0440\u0448\w* \u0434\u0440\u0430\u043a\u043e\u043d", text, re.I):
-        text = re.sub(r"elder dragon|\u0441\u0442\u0430\u0440\u0448\w* \u0434\u0440\u0430\u043a\u043e\u043d", "elder", text, flags=re.I)
+    text, elder = re.subn(r"\b(?:elder(?: dragon)?|\u044d\u043b\u0434\u0435\u0440|\u0441\u0442\u0430\u0440\u0448\w* \u0434\u0440\u0430\u043a\u043e\u043d)\b", "", text, flags=re.I)
+    if elder:
         yield "ELDER_DRAGON"
     for event, pattern in _EVENTS.items():
         if re.search(pattern, text, re.I):

@@ -155,7 +155,7 @@ function drawCard(brief: Brief, art: Map<string, ImageBitmap>, compact: boolean)
   const styles = getComputedStyle(document.documentElement);
   const token = (name: string) => styles.getPropertyValue("--" + name).trim();
   // Fix the v1.1 raster palette independently of display and print preferences.
-  const ink = "#f8fafc", muted = "#b9d0ea", accent = "#38cfff";
+  const ink = "#f8fafc", muted = "#b9d0ea", accent = "#bdf6ff";
   const tint = brief.audience.startsWith("PLAYER") ? "#34d399" : accent;
   const bg = "#010a1d", paper = "#08152b";
   const ui = token("font-ui").replace("sans-serif", "system-ui, sans-serif");

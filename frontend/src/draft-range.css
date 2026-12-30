@@ -50,7 +50,7 @@
 }
 
 .dr-topk button[aria-pressed="true"] {
-  background: var(--ro-interactive);
+  background: var(--accent-cyan-bright);
   color: var(--ro-on-interactive);
 }
 

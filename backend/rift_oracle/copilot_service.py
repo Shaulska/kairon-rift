@@ -17,23 +17,23 @@ from typing import get_args
 from pydantic import TypeAdapter, ValidationError
 
 from . import domain, fixture
-from .adapters.riot_catalog import read_catalog, read_catalog_patch_diff, read_champion_kit
+from .adapters.riot_catalog import read_catalog, read_catalog_patch_diff, read_champion_kit, read_stt_item_hints
 from .adapters.riot_static import PATCH
 from .auth import StaffPrincipal, can_perform
 from .scrim_models import ScrimQuery
 from .scrim_store import ScrimStore
 from .brief_service import CustomProjections, active_brief_for_map
 from .clash_prep import evaluate_clash_pool
-from .copilot_aliases import cached_names, canonical_question, champion_spans, normalize, team_mentions
+from .copilot_aliases import ALIASES, TEAMS, cached_names, canonical_question, champion_spans, normalize, team_mentions
 from .reserve_answer import is_reserve_question, reserve_answer
 from .copilot_language import (
     MATCHUP, WIN_RATE, _OPPONENT as _VERSUS, FactRegistry, checked_prose, coordinated_matchup,
     grounded_fact_percentages as _grounded_fact_percentages, matches_brief_layout, matchup_patches, matchup_sides,
-    objective_events, parse_brief_layout, question_language, requested_roles as _requested_roles,
+    coaching_topic, topic_question, objective_events, parse_brief_layout, question_language, requested_roles as _requested_roles,
     requested_versions, unavailable_scope, unsupported_completion, unsupported_performance,
 )
 from .copilot_llm import (
-    PROVIDERS, Provider, ProviderFailure, Transport, _send, chat_envelope, json_content, unique_fields,
+    PROVIDERS, Provider, ProviderFailure, Transport, _send, chat_envelope, json_content, transcription_prompt, unique_fields,
 )
 from .copilot_models import (
     BriefLine, CustomBriefDraft, DefaultTacticalBriefDraft, MAX_AUDIO, VerifierRuleFamily, CopilotThreadContext,
@@ -262,6 +262,63 @@ def _vocabulary(state):
                 break
             context += name + ", "
     return context + _VOCABULARY
+
+
+_SPEECH_CHAMPIONS = (
+    "K'Sante", "Kai'Sa", "Kha'Zix", "Bel'Veth", "Rek'Sai", "Cho'Gath", "Kog'Maw", "Vel'Koz",
+    "Xin Zhao", "Aurelion Sol", "Jarvan IV", "Lee Sin", "Tahm Kench", "Dr. Mundo", "Qiyana",
+    "Aphelios", "Sejuani", "Taliyah", "Xayah", "Rakan", "Illaoi", "Naafiri", "Ambessa", "Maokai",
+    "Azir", "LeBlanc", "Yone", "Hwei", "Milio", "Viego", "Sivir", "Sylas", "Shyvana", "Malzahar",
+    "Mordekaiser", "Tryndamere", "Heimerdinger", "Volibear", "Wukong", "Aatrox", "Orianna",
+    "Nidalee", "Rengar", "Yuumi", "Cassiopeia",
+)
+_MACRO_EN = ("League of Legends", "Voidgrubs", "Herald", "Baron", "Fearless", "river priority", "B1-R5",
+             "prio", "weakside", "strongside", "Atakhan", "cross-map", "counterpick", "soul point")
+_MACRO_RU = ("\u043f\u0440\u0438\u043e", "\u0433\u0440\u0430\u0431\u0441\u044b", "\u0431\u043b\u0430\u0439\u043d\u0434", "\u043a\u043e\u043d\u0442\u0440\u043f\u0438\u043a", "\u0432\u0438\u043a\u0441\u0430\u0439\u0434", "\u0438\u043d\u0432\u0435\u0439\u0434", "\u0444\u0440\u0438\u0437", "\u0434\u0430\u0439\u0432", "\u044d\u043b\u0434\u0435\u0440", "\u0441\u043e\u0443\u043b \u043f\u043e\u0438\u043d\u0442")
+
+
+def _speech_vocabulary(cache, state, body, provider):
+    screen = body.screen_context
+    if not screen:
+        # Older clients send no displayed selection. Demo must never use starter pools.
+        legacy = _vocabulary(state if body.mode == "byok" else None)
+        return transcription_prompt(legacy.split(", ")) if provider == "openai" else legacy
+    catalog = read_catalog(cache)
+    if screen.build and screen.build != catalog.version:
+        historical = read_catalog(cache, scope="historical", version=screen.build)
+        if historical.version:
+            catalog = historical
+    # Only server-owned names may leave the process. A client cannot label arbitrary
+    # roster text as public. Never derive a match patch from a cosmetic catalog build.
+    names = {c.id: c.name for c in catalog.champions}
+    if not names:
+        names = {cid: cid for cid in ALIASES}
+        by_id = {cid.casefold(): cid for cid in names}
+        for name in _SPEECH_CHAMPIONS:
+            cid = by_id.get(re.sub("[^a-zA-Z]", "", name).casefold())
+            if cid:
+                names[cid] = name
+    public = {name: name for name in (*names.values(), *TEAMS)}
+    public.update(names)
+    patch = state.get("patch_id") if state and screen.active_view in ("draft", "strategy", "replay", "review") else None
+    context = {
+        "activeView": screen.active_view, "build": catalog.version,
+        "patch": patch if patch and PATCH.fullmatch(patch) and screen.patch in (None, patch) else None,
+        "languageHint": screen.language_hint,
+    }
+    active = []
+    for key, values in (("bluePicks", screen.blue_picks), ("redPicks", screen.red_picks),
+                        ("bans", screen.bans), ("selectedPair", screen.selected_pair), ("entities", screen.entities)):
+        allowed = public if key == "entities" else names
+        context[key] = list(dict.fromkeys(allowed[v] for v in values if v in allowed))
+        active.extend(context[key])
+    items = read_stt_item_hints(cache, catalog.version)
+    champions = [name for name in _SPEECH_CHAMPIONS if name not in active]
+    if provider == "openai":
+        macro = (*_MACRO_RU[:5], *_MACRO_EN[:9]) if screen.language_hint == "ru" else _MACRO_EN
+        return transcription_prompt([*active, *macro, *champions[:3], *items[:3], *champions[3:], *items[3:]])
+    return json.dumps({**context, "terms": [*_MACRO_EN, *_MACRO_RU], "champions": champions, "items": items},
+                      ensure_ascii=False, separators=(",", ":"))
 
 
 def _map_context(state):
@@ -2008,7 +2065,7 @@ class CopilotService:
             raise DomainError("STT_UNAVAILABLE", "Choose OpenAI or Gemini, use browser dictation or type.", 400)
         if body.mode == "byok" and provider.reasoning:
             provider = replace(provider, model=PROVIDERS["gemini"].default_model)
-        vocabulary = _vocabulary(state)
+        vocabulary = _speech_vocabulary(self.store.catalog_path, state, body, provider.name)
         start = monotonic()
         transcript = self._invoke(actor, provider, 20, lambda target, deadline: target.transcribe(
             audio, body.mime_type, vocabulary, deadline), cancelled=cancelled).strip()
@@ -2905,6 +2962,8 @@ class CopilotService:
         if body.clash_context and not _KIT.search(question) and (_target(question, facts) in (None, "clash") or re.search(r"\bsquad\b", question, re.I)):
             intent = "navigate"
             facts["clash_requested"] = True
+        if topic := coaching_topic(original):
+            facts["coaching_topic"] = topic
         facts["requested_intent"] = intent
         if body.active_view in _VIEWS:
             facts["requested_view"] = body.active_view
@@ -2992,6 +3051,12 @@ class CopilotService:
                 reply = reserve[0]
                 if re.search(r"\b(?:open draft|navigate|go to draft)\b", question, re.I):
                     actions, _ = _sanitize_proposals([_navigation("draft", question, facts)], None, state, catalog, facts)
+            elif (topic and intent == "auto" and not local_read and not facts.get("patch_lookup")
+                  and not (facts.get("mentioned") and _KIT.search(question))
+                  and not (_TIMING.search(question) and any(objective_events(question))) and not body.kit_context):
+                reply = topic_question(topic, question_language(original))
+                if not reason:
+                    code, reason = "CLARIFICATION", "More context needed."
             elif brief:
                 if re.search(r"[\u0430-\u044f\u0451]", question, re.I):
                     reply = "\u0422\u0430\u043a\u0442\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u0431\u0440\u0438\u0444 · \u041f\u0440\u043e\u0432\u0435\u0440\u044c\u0442\u0435 \u0434\u0440\u0430\u0444\u0442 \u0438 \u0443\u0441\u043b\u043e\u0432\u0438\u044f \u0440\u0430\u0437\u043c\u0435\u043d\u0430. \u041e\u0444\u043b\u0430\u0439\u043d-\u0448\u0430\u0431\u043b\u043e\u043d \u043d\u0430 \u0430\u043d\u0433\u043b\u0438\u0439\u0441\u043a\u043e\u043c."

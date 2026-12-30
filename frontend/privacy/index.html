@@ -72,8 +72,11 @@
           authenticate that request with your provider. We do not save the key in our database or application
           logs. Use Clear key and clear site data on shared devices.</p>
           <p>Voice dictation is optional. Check the microphone label before recording. For provider transcription,
-          our server forwards your clip and a champion vocabulary hint over HTTPS to the demo processor
-          (Gemini) or your BYOK provider (Gemini or OpenAI). Claude chat can use demo transcription.
+          our server sends your clip and spelling hints over HTTPS to the demo processor (Gemini) or
+          your BYOK provider (Gemini or OpenAI). Hints can include the current view, patch, build, language,
+          champion picks, bans, matchup and public names. Demo hints exclude private rosters and notes.
+          Claude chat can use demo transcription. Optional spoken confirmations use fixed English or Russian
+          phrases and a matching local device voice.
           Kairon Rift does not keep audio clips permanently. Browser dictation may send audio to your browser vendor
           even in Offline mode. You can edit the transcript before sending it.</p>
           <p>Keep confidential scrims and sensitive personal information out of prompts and recordings.

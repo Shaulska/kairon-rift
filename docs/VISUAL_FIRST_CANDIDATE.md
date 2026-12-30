@@ -28,7 +28,7 @@ On 2026-12-01 the separate official refresh selected `16.23.1/en_US` at `15:12:4
 
 ## Identity and typography
 
-Both supplied ZIP hashes and the ten brief-specified members matched. The local reference is under ignored `.local/wf043/{base,product}`. The original archives remain in the owner's design folder. The exact runtime token files live in [the v0.4 token directory](../frontend/src/design/v0.4). The unchanged mark and favicons live in [the v0.4 brand directory](../frontend/public/brand/v0.4). The display name uses Poppins Bold 700 until the owner supplies the new outlined KAIRON RIFT lockups. The retired outlined name remains in the historical source archive. [Brand transition](BRAND_TRANSITION.md)
+Both supplied ZIP hashes and the ten brief-specified members matched. The local reference is under ignored `.local/wf043/{base,product}`. The original archives remain in the owner's design folder. WF-197B preserves the original [v0.4 tokens](../frontend/archive/v0.4/design) and [mark and favicons](../frontend/archive/v0.4/brand) outside the runtime build. The display name uses Poppins Bold 700 until the owner supplies the new outlined KAIRON RIFT lockups. The retired outlined name remains in the historical source archive. [Brand transition](BRAND_TRANSITION.md)
 
 The build serves the Latin faces locally. Chromium reported glyphs from `Poppins-Bold`, `SpaceGroteskLight-SemiBold`, `Inter-Regular` and `IBMPlexMono-Medium` for the heading, team metric, interface and revision respectively. The pinned packages retain fallback stacks from the shared tokens and include SIL OFL notices in the distribution. [Notices and font licenses](../THIRD_PARTY_NOTICES.md)
 

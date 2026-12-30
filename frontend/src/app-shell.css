@@ -286,6 +286,25 @@
   color: var(--ink-primary);
 }
 
+.kr-rail .kr-contour-btn { border: 1px solid transparent; }
+.kr-rail .kr-contour-btn:not(.is-active):hover { background: rgba(189, 246, 255, 0.055); }
+.kr-rail .kr-contour-btn.is-active {
+  box-shadow: none;
+  background: var(--accent-cyan-soft);
+  border-color: var(--z2-liquid-rim);
+  color: var(--accent-cyan-bright);
+}
+.kr-rail .kr-contour-btn:focus-visible { outline: 2px solid var(--ro-focus); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .kr-rail .kr-contour-btn.is-active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  .kr-rail .kr-contour-btn:focus-visible { outline-color: CanvasText; }
+}
+
 /* Dock effect: WorkspaceSidebar sets 0..1 by cursor distance; keyboard focus counts as 1. */
 .kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn) {
   scale: calc(1 + 0.03 * var(--kr-rail-proximity, 0));
@@ -812,8 +831,8 @@
 }
 
 .kr-peek-tab.is-active {
-  background: var(--ro-interactive);
-  border-color: var(--ro-interactive);
+  background: var(--accent-cyan-bright);
+  border-color: var(--accent-cyan-bright);
   color: var(--ro-on-interactive);
 }
 
@@ -1318,10 +1337,17 @@
   gap: 8px;
 }
 
+.kr-scout-start { align-self: start; justify-items: start; align-content: start; max-width: 62ch; }
 .kr-staff-history { margin-block: 12px; font-size: 13px; overflow-wrap: anywhere; }
 .kr-staff-history summary { cursor: pointer; padding-block: 8px; color: var(--ro-selection-text); }
+.kr-staff-history[open] > summary, .kr-staff-history details[open] > summary { margin-bottom: 8px; }
+.kr-staff-history summary:focus-visible { outline: 2px solid var(--ro-focus); outline-offset: -2px; }
+@media (forced-colors: active) {
+  .kr-staff-history summary:focus-visible { outline-color: Highlight; }
+}
 .kr-staff-history ol { max-height: 44dvh; overflow: auto; padding: 0 8px; margin: 0; }
 .kr-staff-history li {
+  scroll-margin-block: 8px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
@@ -1491,8 +1517,8 @@
 }
 
 .kr-tab-btn.is-active {
-  background: var(--ro-interactive);
-  border-color: var(--ro-interactive);
+  background: var(--accent-cyan-bright);
+  border-color: var(--accent-cyan-bright);
   color: var(--ro-on-interactive);
 }
 
@@ -1662,6 +1688,7 @@
     font-size: 11px;
   }
 
+  .kr-subnav.kr-lab-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kr-subnav {
     margin: 4px 8px 0;
     padding: 4px 8px;

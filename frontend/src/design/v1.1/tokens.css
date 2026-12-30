@@ -95,10 +95,10 @@
     135deg,
     rgba(16, 44, 86, 0.64) 0%,
     rgba(8, 24, 52, 0.48) 55%,
-    rgba(0, 174, 239, 0.14) 100%
+    rgba(189, 246, 255, 0.08) 100%
   );
   --z2-liquid-blur: 11px;
-  --z2-liquid-rim: rgba(176, 224, 255, 0.34);
+  --z2-liquid-rim: rgba(189, 246, 255, 0.32);
 
   /* Z3 · Spatial Overlays */
   --z3-overlay-bg: rgba(9, 24, 50, 0.94);
@@ -109,16 +109,16 @@
   --scoreboard-bg: linear-gradient(
     90deg,
     rgba(8, 28, 58, 0.04) 0%,
-    rgba(0, 174, 239, 0.14) 50%,
+    rgba(189, 246, 255, 0.08) 50%,
     rgba(8, 28, 58, 0.04) 100%
   );
   --scoreboard-hairline: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(0, 174, 239, 0.42) 50%,
+    rgba(189, 246, 255, 0.28) 50%,
     transparent 100%
   );
-  --scoreboard-glow: radial-gradient(ellipse at 50% 50%, rgba(0, 174, 239, 0.22), transparent 68%);
+  --scoreboard-glow: radial-gradient(ellipse at 50% 50%, rgba(189, 246, 255, 0.08), transparent 68%);
 
   /* Borders & Specular Highlights */
   --border-subtle: rgba(148, 189, 238, 0.11);
@@ -132,9 +132,9 @@
   --ink-muted: #7f9ec4;
 
   /* Brand & Semantic Accents */
-  --accent-cyan: #00aeef;
-  --accent-cyan-bright: #38cfff;
-  --accent-cyan-soft: rgba(0, 174, 239, 0.16);
+  --accent-cyan: #bdf6ff;
+  --accent-cyan-bright: #e0ffff;
+  --accent-cyan-soft: rgba(189, 246, 255, 0.105);
 
   --semantic-emerald: #34d399;
   --semantic-emerald-soft: rgba(52, 211, 153, 0.14);
@@ -148,7 +148,7 @@
   /* Data Viz & Graph Tokens */
   --chart-grid: rgba(148, 189, 238, 0.08);
   --chart-axis-text: #7f9ec4;
-  --chart-comparison: #4a6b96;
+  --chart-comparison: #88a9d5;
   --edge-default: rgba(148, 189, 238, 0.22);
   --edge-dimmed: rgba(148, 189, 238, 0.09);
 
@@ -162,12 +162,12 @@
   --dial-groove-shadow: inset 6px 8px 16px rgba(1, 7, 20, 0.85), inset -4px -4px 12px rgba(48, 98, 168, 0.16);
   --dial-core-bg: linear-gradient(145deg, #12284a 0%, #0a1b38 100%);
   --dial-core-shadow: 6px 8px 18px rgba(1, 8, 24, 0.75), -4px -4px 12px rgba(56, 114, 192, 0.18), inset 0 1px 1px rgba(210, 235, 255, 0.16);
-  --dial-time-color: #38cfff;
-  --dial-arc-glow: drop-shadow(0 0 8px rgba(0, 174, 239, 0.75));
+  --dial-time-color: #e0ffff;
+  --dial-arc-glow: drop-shadow(0 0 8px rgba(189, 246, 255, 0.40));
 
   /* Depth Shadows */
   --shadow-z1: 0 14px 36px rgba(1, 10, 30, 0.48), inset 0 1px 0 rgba(214, 236, 255, 0.14);
-  --shadow-z2: 0 22px 48px rgba(1, 10, 30, 0.64), 0 0 0 1px rgba(0, 174, 239, 0.14), inset 0 1px 0 rgba(214, 236, 255, 0.28);
+  --shadow-z2: 0 22px 48px rgba(1, 10, 30, 0.64), 0 0 0 1px rgba(189, 246, 255, 0.10), inset 0 1px 0 rgba(214, 236, 255, 0.28);
   --shadow-z3: 0 32px 68px rgba(1, 8, 24, 0.78), inset 0 1px 0 rgba(214, 236, 255, 0.22);
   --shadow-inset: inset 0 2px 7px rgba(1, 8, 24, 0.72), inset -1px -1px 0 rgba(148, 189, 238, 0.10);
 
@@ -194,12 +194,12 @@
   --ro-color-danger: var(--semantic-coral);
   --ro-color-team-blue: #7dd3fc;
   --ro-color-team-red: #f87171;
-  --ro-interactive: var(--accent-cyan-bright);
-  --ro-interactive-hover: var(--ink-primary);
+  --ro-interactive: var(--accent-cyan);
+  --ro-interactive-hover: #f2ffff;
   --ro-on-interactive: var(--bg-canvas-edge);
-  --ro-focus: var(--ro-interactive);
-  --ro-selection-text: var(--ro-interactive);
-  --ro-chart-primary: var(--accent-cyan-bright);
+  --ro-focus: var(--accent-cyan-bright);
+  --ro-selection-text: var(--accent-cyan-bright);
+  --ro-chart-primary: var(--accent-cyan);
   --ro-chart-comparison: var(--chart-comparison);
   --ro-brand-name: var(--ink-primary);
   --functional-title: var(--ink-primary);

@@ -563,7 +563,7 @@
 }
 
 [data-theme="dark"] .pm-pill-info {
-  background: rgba(0, 174, 239, 0.18);
+  background: var(--accent-cyan-soft);
   color: #7dd3fc;
   border-color: rgba(125, 211, 252, 0.4);
 }

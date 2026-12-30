@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AuthStatusResponse, CopilotForgeContext, CatalogView, CoachPlanEdits, CopilotForgeLineupAction, CopilotDraftUndoAction, CopilotNavigateAction, CopilotDraftStepAction, CopilotProposedRoleTask, CopilotStatusResponse } from "../../contracts/generated/http";
 import { ApiError, copilotApi } from "./api";
+import { readStorage, writeStorage } from "./storage";
 import { BRAND_PATH } from "./Design";
 import type { WorkspaceSnapshot } from "./types";
 import type { Receipt, View } from "./WorkspaceShellContext";
@@ -140,9 +141,15 @@ function useAgentFrame(orb: React.RefObject<HTMLButtonElement | null>, open: boo
   return frame;
 }
 
-function AgentSplitter({ frame }: { frame: ReturnType<typeof useAgentFrame> }) {
+function AgentSplitter({ frame, storageKey }: { frame: ReturnType<typeof useAgentFrame>; storageKey: string }) {
   const bar = useRef<HTMLDivElement>(null);
-  const [preferred, resize] = useState<number>();
+  const [preferred, resize] = useState(() => {
+    const stored = Number(readStorage("sessionStorage", storageKey));
+    return Number.isFinite(stored) && stored > 0 ? stored : undefined;
+  });
+  useEffect(() => {
+    if (preferred != null) writeStorage("sessionStorage", storageKey, String(preferred));
+  }, [preferred, storageKey]);
   const max = Math.max(320, Math.min(520, frame.width - frame.rail - 448));
   const clamp = (n: number) => Math.max(320, Math.min(max, Math.round(n)));
   const width = clamp(preferred ?? (frame.width >= 1440 ? 392 : 360));
@@ -205,7 +212,8 @@ export default function KaironCopilotOrb(props: CopilotProps & { open: boolean; 
         <Mark />
         <span className="kc-tip" role="tooltip">Kairon Agent · Voice &amp; Workspace Copilot</span>
       </button>
-      {open && !sheet && <AgentSplitter frame={frame} />}
+      {open && !sheet && <AgentSplitter frame={frame}
+        storageKey={"kairon.agent.width." + JSON.stringify([auth.auth_mode, auth.principal?.actor_id, auth.principal?.team_id])} />}
       <KaironCopilotDrawer {...props}
         open={open} sheet={sheet} scale={frame.scale} close={close} status={status} setStatus={setStatus}
         setActivity={setActivity} />

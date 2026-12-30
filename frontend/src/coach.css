@@ -144,9 +144,9 @@
 }
 
 :where([data-theme="dark"]) .kr-opening .button {
-  background: #38cfff;
+  background: var(--accent-cyan-bright);
   color: #010a1d;
-  border-color: #38cfff;
+  border-color: var(--accent-cyan-bright);
   min-height: 44px;
 }
 
@@ -157,7 +157,7 @@
 }
 
 :where([data-theme="dark"]) .kr-opening .button:hover {
-  background: #b6f1ff;
+  background: var(--ro-interactive-hover);
   color: #010a1d
 }
 

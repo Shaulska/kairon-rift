@@ -70,7 +70,7 @@ export function SubNav({
   }
 
   return (
-    <nav className="kr-subnav" aria-label="Contour sections">
+    <nav className={contour === "lab" && !guest ? "kr-subnav kr-lab-tabs" : "kr-subnav"} aria-label="Contour sections">
       {CONTOUR_META[contour].views.map(id => {
         return <button key={id} type="button"
           className={view === id ? "kr-subnav-tab is-active" : "kr-subnav-tab"}
