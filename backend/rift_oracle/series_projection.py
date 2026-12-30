@@ -25,7 +25,7 @@ def _available(state: dict) -> list[str]:
 
 def _apply(state: dict, action: dict) -> None:
     draft = state["draft"]
-    domain.draft_action(state, draft["draft_id"], {"expected_draft_version": draft["draft_version"], "action": action})
+    domain.apply_draft_turn(state, draft["draft_id"], {"expected_draft_version": draft["draft_version"], "action": action})
 
 
 def _continue_draft(state: dict, rules: Ruleset, opening_pool: list[str], fallback: str) -> None:

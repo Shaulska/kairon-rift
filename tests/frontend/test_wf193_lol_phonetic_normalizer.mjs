@@ -36,30 +36,59 @@ const ordinary = [
   "Zoey is visiting Jack's family.", "Why would we play that way?", "Explain why we should pick her.",
   "We made a prior commitment.", "They live on a quiet lane.", "An ash tree stood by the mill.",
 ];
-for (const [input, output] of [...spellings, ...anchored]) {
-  assert.equal(normalize(input), output);
-  assert.equal(normalize(output), output);
-}
-for (const [input, champion] of active) {
-  assert.equal(normalize("pick " + input, ["Rumble"]), "pick " + input);
-  assert.equal(normalize("pick " + input, [champion]), "pick " + champion);
-}
-for (const verb of ["ban", "vs"]) assert.equal(normalize(verb + " why", ["Vi"]), verb + " Vi");
-for (const sentence of ordinary) {
-  assert.equal(normalize(sentence), sentence);
-  assert.equal(normalize(sentence, active.map(([, name]) => name)), sentence);
-}
-console.log(JSON.stringify({ spellings: spellings.length, anchored: anchored.length, draft: active.length,
-  ordinary: ordinary.length, ordinaryContexts: 2, falsePositives: 0 }));
+const counts = () => ({ attempted: 0, correct: 0, corrected: 0, abstained: 0, false_actions: 0 });
+const normalization = counts();
+const routing = counts();
+const start = performance.now();
 
-const catalog = [{ id: "Vi", name: "Vi" }, { id: "Hwei", name: "Hwei" }];
-assert.deepEqual(navigate("Open Draft Forge.", catalog), { view: "forge" });
-assert.deepEqual(navigate("Show Jungle Meta", catalog), { view: "meta", role_filter: "JUNGLE" });
-assert.deepEqual(navigate("Go to Vi kit", catalog), { view: "forge", kit_champion_id: "Vi" });
-assert.deepEqual(navigate("Open kit for Hwei", catalog), { view: "forge", kit_champion_id: "Hwei" });
-assert.equal(navigate("Open Vi kit", [...catalog, { id: "Other", name: "VI" }]), undefined);
+function checkText(input, expected, ids = []) {
+  const output = normalize(input, ids);
+  assert.equal(output, expected);
+  assert.equal(normalize(output, ids), output);
+  normalization.attempted++;
+  if (output === input) normalization.correct++;
+  else normalization.corrected++;
+}
+
+for (const [input, output] of [...spellings, ...anchored]) checkText(input, output);
+for (const [input, champion] of active) {
+  checkText("pick " + input, "pick " + input, ["Rumble"]);
+  checkText("pick " + input, "pick " + champion, [champion]);
+}
+for (const verb of ["ban", "vs"]) checkText(verb + " why", verb + " Vi", ["Vi"]);
+for (const sentence of ordinary) {
+  checkText(sentence, sentence);
+  checkText(sentence, sentence, active.map(([, name]) => name));
+}
+checkText("uh, ban why... then pick gin", "uh, ban Vi... then pick Jhin", ["Vi", "Jhin"]);
+checkText("noise: play way mid", "noise: play Hwei mid", ["Hwei"]);
+checkText("wait, why the noise?", "wait, why the noise?", ["Vi"]);
+checkText("turn the other way", "turn the other way", ["Hwei"]);
+
+const catalog = [{ id: "Vi", name: "Vi" }, { id: "Hwei", name: "Hwei" }, { id: "Ashe", name: "Ashe" }];
+function checkRoute(input, expected, champions = catalog) {
+  // Auto-run may only see the original, unchanged command.
+  const normalized = normalize(input, champions.map(champion => champion.id));
+  const actual = normalized === input ? navigate(input, champions) : undefined;
+  routing.attempted++;
+  if (actual && !expected) routing.false_actions++;
+  assert.deepEqual(actual, expected, input);
+  if (actual) routing.correct++;
+  else routing.abstained++;
+}
+checkRoute("Open Draft Forge.", { view: "forge" });
+checkRoute("Show Jungle Meta", { view: "meta", role_filter: "JUNGLE" });
+checkRoute("Go to Vi kit", { view: "forge", kit_champion_id: "Vi" });
+checkRoute("Open kit for Hwei", { view: "forge", kit_champion_id: "Hwei" });
+checkRoute("Open Matchups", { view: "matchups" });
+checkRoute("Show Ashe kit", { view: "forge", kit_champion_id: "Ashe" });
+checkRoute("Open Vi kit", undefined, [...catalog, { id: "Other", name: "VI" }]);
 for (const text of ["open why kit", "open way kit", "open Vi", "open V kit", "stage Vi",
-  "activate plan", "confirm ban", "undo", "show meta and lock Vi", "open constructor"]) {
+  "activate plan", "confirm ban", "undo", "show meta and lock Vi", "open constructor",
+  "uh open Vi kit", "open Ash kit", "open kit for ash", "open Vi kit [noise]", "do not open meta",
+  "open... matchups", "show Jungle Meta and issue brief", "save all tasks", "pick why", "open meta?"]) {
+  checkRoute(text, undefined);
   assert.equal(navigate(text, catalog), undefined);
 }
-console.log("PASS exact voice navigation, filter, catalog match and ambiguous or unsafe commands");
+console.log(JSON.stringify({ language: "en", input: "text", normalization, routing,
+  elapsed_ms: Number((performance.now() - start).toFixed(3)) }));

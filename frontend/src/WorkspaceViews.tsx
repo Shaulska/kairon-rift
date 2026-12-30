@@ -629,10 +629,14 @@ export function WorkspaceViews({
               onPlan={() => setView("strategy")}
               onResponse={(recommendation, response) =>
                 void command(
-                  "Saving coach response",
+                  response === "OBSERVED" ? "Recording coach observation" : "Saving coach response",
                   `/v1/recommendations/${encodeURIComponent(recommendation.recommendation_id)}/responses`,
                   {
-                    response,
+                    ...(response === "OBSERVED" ? {
+                      observed_action_id: recommendation.record.candidate_actions[0].action_id,
+                      game_ms: state.replay?.cursor_game_ms,
+                      source: "COACH_REPLAY_OBSERVATION",
+                    } : { response }),
                     expected_response_id:
                       recommendation.latest_response_id ?? null,
                   },

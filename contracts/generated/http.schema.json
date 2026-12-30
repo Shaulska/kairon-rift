@@ -7937,6 +7937,76 @@
       "title": "EmailRegisterRequest",
       "type": "object"
     },
+    "ExecutionObservationRequest": {
+      "additionalProperties": false,
+      "description": "A coach attests to seeing this specific action at the current replay cursor.",
+      "properties": {
+        "context_ref": {
+          "$ref": "#/$defs/ContextReference"
+        },
+        "expected_response_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Expected Response Id",
+          "type": "string"
+        },
+        "expected_state_version": {
+          "minimum": 0,
+          "title": "Expected State Version",
+          "type": "integer"
+        },
+        "game_ms": {
+          "minimum": 0,
+          "title": "Game Ms",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "observed_action_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Observed Action Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source": {
+          "const": "COACH_REPLAY_OBSERVATION",
+          "title": "Source",
+          "type": "string"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "workspace_id",
+        "context_ref",
+        "expected_state_version",
+        "idempotency_key",
+        "expected_response_id",
+        "observed_action_id",
+        "game_ms",
+        "source"
+      ],
+      "title": "ExecutionObservationRequest",
+      "type": "object"
+    },
     "FearlessResilience": {
       "additionalProperties": false,
       "properties": {
@@ -17077,7 +17147,10 @@
           "title": "Earliest Game Ms"
         },
         "execution_status": {
-          "const": "UNKNOWN",
+          "enum": [
+            "UNKNOWN",
+            "COACH_OBSERVED"
+          ],
           "title": "Execution Status",
           "type": "string"
         },
@@ -19032,6 +19105,95 @@
       "title": "ReviewView",
       "type": "object"
     },
+    "ReviewedRoleTask": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "default": "STAFF_ONLY",
+          "enum": [
+            "STAFF_ONLY",
+            "PLAYER_VISIBLE"
+          ],
+          "title": "Audience",
+          "type": "string"
+        },
+        "fallback": {
+          "maxLength": 180,
+          "minLength": 4,
+          "pattern": "^[^\\x00]+$",
+          "title": "Fallback",
+          "type": "string"
+        },
+        "phase": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Phase",
+          "type": "string"
+        },
+        "revoke": {
+          "default": false,
+          "title": "Revoke",
+          "type": "boolean"
+        },
+        "role": {
+          "enum": [
+            "TOP",
+            "JUNGLE",
+            "MIDDLE",
+            "BOTTOM",
+            "SUPPORT"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "source_note_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Note Id"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "trigger": {
+          "maxLength": 180,
+          "minLength": 4,
+          "pattern": "^[^\\x00]+$",
+          "title": "Trigger",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "phase",
+        "trigger",
+        "fallback"
+      ],
+      "title": "ReviewedRoleTask",
+      "type": "object"
+    },
     "RevisionChange": {
       "additionalProperties": false,
       "properties": {
@@ -19943,7 +20105,7 @@
         },
         "tasks": {
           "items": {
-            "$ref": "#/$defs/RoleTaskInput"
+            "$ref": "#/$defs/ReviewedRoleTask"
           },
           "maxItems": 5,
           "minItems": 1,
@@ -22759,6 +22921,105 @@
       "title": "SpellSnapshot",
       "type": "object"
     },
+    "StaffActionHistoryEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "actor_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "context_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Context Hash",
+          "type": "string"
+        },
+        "decision_state": {
+          "enum": [
+            "CONFIRMED",
+            "CORRECTED",
+            "REVOKED",
+            "OBSERVED"
+          ],
+          "title": "Decision State",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "DRAFT_ACTION",
+            "DRAFT_CORRECTION",
+            "PLAN_ACTIVATION",
+            "ROLE_TASK_BATCH",
+            "BRIEF_ISSUED",
+            "BRIEF_REVOKED",
+            "RESULT_RECORDED",
+            "RESULT_CORRECTED",
+            "EXECUTION_OBSERVED"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "map_no": {
+          "minimum": 1,
+          "title": "Map No",
+          "type": "integer"
+        },
+        "parent_action_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Action Id"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "source_revision": {
+          "minimum": 0,
+          "title": "Source Revision",
+          "type": "integer"
+        },
+        "summary": {
+          "maxLength": 280,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action_id",
+        "kind",
+        "decision_state",
+        "map_no",
+        "actor_id",
+        "recorded_at",
+        "source_revision",
+        "context_hash",
+        "summary"
+      ],
+      "title": "StaffActionHistoryEntry",
+      "type": "object"
+    },
     "StaffPrincipalView": {
       "additionalProperties": false,
       "properties": {
@@ -24331,6 +24592,13 @@
           ],
           "default": null
         },
+        "staff_action_history": {
+          "items": {
+            "$ref": "#/$defs/StaffActionHistoryEntry"
+          },
+          "title": "Staff Action History",
+          "type": "array"
+        },
         "stage": {
           "enum": [
             "DRAFT",
@@ -24468,6 +24736,9 @@
     },
     {
       "$ref": "#/$defs/CoachResponseRequest"
+    },
+    {
+      "$ref": "#/$defs/ExecutionObservationRequest"
     },
     {
       "$ref": "#/$defs/WorkspaceSnapshot"

@@ -317,7 +317,10 @@ class Store:
             if row is None:
                 raise DomainError("NOT_FOUND", "Workspace does not exist.", 404)
             require_team_access(principal, row[1])
-            return restore_open_replay(row[0])
+            state = restore_open_replay(row[0])
+            if principal.role not in ("COACH", "ANALYST"):
+                state.pop("staff_action_history", None)
+            return state
 
     def read_snapshot(self, workspace_id: str, *, principal: StaffPrincipal = LOCAL_PRINCIPAL) -> dict:
         return snapshot(self.read_state(workspace_id, principal=principal))
@@ -333,6 +336,8 @@ class Store:
             ).fetchone()
         if row is None:
             raise DomainError("NOT_FOUND", "No confirmed review exists for this map in the workspace.", 404)
+        if principal.role not in ("COACH", "ANALYST"):
+            row[0].pop("staff_action_history", None)
         return row[0]
 
     def read_context(self, workspace_id: str, context_id: str, *, principal: StaffPrincipal = LOCAL_PRINCIPAL) -> dict:
@@ -369,6 +374,8 @@ class Store:
 
     @staticmethod
     def _permission_for_mutation(operation: str, body: dict) -> str:
+        if operation == "recommendation.observe":
+            return "recommendation.response"
         if operation in ("workspace.lineup", "draft.undo", "draft.reset"):
             return "draft.lock"  # Coach authority, not the analyst assessment capability.
         if operation == "workspace.assess":

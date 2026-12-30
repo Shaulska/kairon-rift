@@ -80,6 +80,7 @@ from .http_models import (
     AuthSessionRequest,
     AuthStatusResponse,
     CoachResponseRequest,
+    ExecutionObservationRequest,
     ConfirmLineupRequest,
     CreateWorkspaceRequest,
     DelayedSeriesView,
@@ -1395,9 +1396,11 @@ def create_app(
         return {"view_kind": "AS_KNOWN_THEN", "events": [item["canonical"] for item in disclosed_events(state)]}
 
     @app.post("/v1/recommendations/{recommendation_id}/responses", response_model=WorkspaceSnapshot, response_model_exclude_unset=True)
-    def coach_response(recommendation_id: str, body: CoachResponseRequest, request: Request):
+    def coach_response(recommendation_id: str, body: CoachResponseRequest | ExecutionObservationRequest, request: Request):
         principal = authenticator.require_principal(request)
         command = body.model_dump(mode="json")
+        if isinstance(body, ExecutionObservationRequest):
+            return store.mutate("recommendation.observe", recommendation_id, command, principal=principal)
         if body.expected_response_id is None:
             # First decisions retain the original request fingerprint for stored retries.
             del command["expected_response_id"]

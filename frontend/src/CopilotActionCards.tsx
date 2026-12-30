@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Icon } from "./Icons";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { CustomBriefDraft, MapObjectives, CopilotChatResponse, CopilotForgeSlot, ProposedActions, TacticalBriefDraft } from "../../contracts/generated/http";
+import type { CustomBriefDraft, MapObjectives, CopilotChatResponse, CopilotForgeSlot, CopilotProposedRoleTask, ProposedActions, TacticalBriefDraft } from "../../contracts/generated/http";
 import { ChampionChip } from "./Champion";
 import { RoleMark } from "./RoleMark";
 import { KaironIcon } from "./components/icons";
@@ -21,6 +21,7 @@ type Props = Pick<CopilotProps, "host" | "state"> & {
   projection: ReturnType<typeof copilotApi>["projection"];
   receipt?: Receipt;
   stale: boolean;
+  stopSpeaking: () => void;
   close: () => void;
 };
 type Proposal = ProposedActions[number];
@@ -291,15 +292,69 @@ function CustomCard({ brief, ...props }: Props & { brief: CustomBriefDraft }) {
   </section>;
 }
 
+type TaskRow = CopilotProposedRoleTask & { included: boolean };
+
+function initialRow(task: CopilotProposedRoleTask): TaskRow {
+  return { ...task, included: true, audience: "STAFF_ONLY" };
+}
+
+function validText(text: string) {
+  const length = Array.from(text.trim()).length;
+  return length >= 4 && length <= 180 && !text.includes("\0");
+}
+
+function TaskEditor({ row, original, disabled, change }: {
+  row: TaskRow; original: CopilotProposedRoleTask; disabled: boolean; change: (next: TaskRow) => void;
+}) {
+  const edited = row.trigger !== original.trigger || row.fallback !== original.fallback || row.audience !== "STAFF_ONLY";
+  return <div className="kc-task" role="group" aria-label={row.role + " task"}>
+    <div className="kc-inline">
+      <label className="kc-objective">
+        <input type="checkbox" checked={row.included} disabled={disabled} aria-label={"Include " + row.role}
+          onChange={e => change({ ...row, included: e.target.checked })} />
+        <RoleMark lane={row.role} size={16} /><strong>{row.role} · {row.phase}</strong>
+      </label>
+      {edited && <small>Edited</small>}
+    </div>
+    {row.included && <>
+      {(["trigger", "fallback"] as const).map(field => {
+        const label = field === "trigger" ? "Trigger" : "Fallback";
+        const invalid = !validText(row[field]);
+        return <label key={field}>{label}
+          <textarea rows={2} value={row[field]} disabled={disabled} aria-label={row.role + " " + label}
+            aria-invalid={invalid} onChange={e => change({ ...row, [field]: e.target.value })} />
+          {invalid && <small role="alert">{label} must be 4–180 characters.</small>}
+        </label>;
+      })}
+      <div className="kc-inline">
+        <label>Audience
+          <select aria-label={row.role + " audience"} value={row.audience} disabled={disabled}
+            onChange={e => change({ ...row, audience: e.target.value as TaskRow["audience"] })}>
+            <option value="STAFF_ONLY">Staff only</option>
+            <option value="PLAYER_VISIBLE">Player visible</option>
+          </select>
+        </label>
+        {edited && !disabled && <button type="button" onClick={() => change(initialRow(original))}>Reset row</button>}
+      </div>
+    </>}
+  </div>;
+}
+
 function ActionCard({ action, ...props }: Props & { action: Proposal }) {
   const { host, state } = props;
   const [done, setDone] = useState("");
-  const [batchKey] = useState(() => crypto.randomUUID());
+  const [batchKey, setBatchKey] = useState(() => crypto.randomUUID());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [dismissed, setDismissed] = useState(false);
-  const [audience, setAudience] = useState<"STAFF_ONLY" | "PLAYER_VISIBLE">("STAFF_ONLY");
+  const [rows, setRows] = useState(() => action.kind === "propose_role_tasks" ? action.tasks.map(initialRow) : []);
+  const [includePlan, setIncludePlan] = useState(true);
+  const [excluded, setExcluded] = useState<number[]>([]);
   if (dismissed) return null;
+  const tasks = rows.filter(row => row.included).map(({ role, phase, trigger, fallback, audience }) =>
+    ({ role, phase, trigger: trigger.trim(), fallback: fallback.trim(), audience }));
+  const objectives = action.kind === "propose_plan_draft" ? action.map_objectives.filter((_, i) => !excluded.includes(i)) : [];
+  const disabled = pending || !!done || props.stale;
   const auto = action === props.answer.proposed_actions?.find(a => a.kind === "navigate_ui" && a.auto_apply)
     ? props.receipt : undefined;
   function acknowledge(receipt: Receipt, message: string) {
@@ -316,7 +371,8 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
     </div>
   );
   async function apply() {
-    if (pending || (done && action.kind !== "navigate_ui")) return;
+    if (pending || reason || (done && action.kind !== "navigate_ui")) return;
+    props.stopSpeaking();
     setError("");
     setPending(true);
     try {
@@ -334,11 +390,12 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
           else setError("Step unconfirmed. Check the board and refresh.");
           return;
         case "propose_plan_draft":
-          return acknowledge(host.loadPlanDraft({ seriesIntent: action.series_intent, winCondition: action.win_condition,
-            mapObjectives: action.map_objectives, fallbackPlan: action.fallback_plan }), "Loaded in Plan");
+          return acknowledge(host.loadPlanDraft(includePlan
+            ? { seriesIntent: action.series_intent, winCondition: action.win_condition,
+              mapObjectives: objectives as MapObjectives, fallbackPlan: action.fallback_plan }
+            : { objectivesOnly: objectives as MapObjectives }), "Loaded in Plan");
         case "propose_role_tasks": {
-          const tasks = action.tasks.map(task => ({ ...task, audience }));
-          if (await host.saveRoleTasksBatch(tasks, batchKey)) setDone(`Added ${tasks.length}/${tasks.length}`);
+          if (await host.saveRoleTasksBatch(tasks, batchKey)) setDone(`Added ${tasks.length}/${rows.length}`);
           else setError("Save unconfirmed. Retry this batch or refresh to check the plan.");
         }
       }
@@ -404,34 +461,60 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
       preview = <div className="kc-inline"><strong>{action.team_name}</strong>
         <span className="kc-kind">{action.action_type}</span>{chip(action)}</div>;
       break;
-    case "propose_plan_draft":
+    case "propose_plan_draft": {
       label = "Load into Plan";
-      reason = planReason(props);
-      preview = <><strong>{action.label}</strong><p>Objective · {action.series_intent}</p>
-        <p>Win condition · {action.win_condition}</p>
-        <ul>{action.map_objectives.map((line, i) => <li key={i}>{line}</li>)}</ul>
-        <p>Fallback · {action.fallback_plan}</p>
-        {!state?.draft.actions.length && action.map_objectives.join(" · ").length > 400 && <small>Map priority exceeds 400 characters. Shorten it before loading.</small>}</>;
-      break;
-    case "propose_role_tasks":
-      label = `Add ${action.tasks.length} Role Task${action.tasks.length === 1 ? "" : "s"}`;
-      reason = blocked(props) || (state?.plan?.lifecycle !== "ACTIVE" ? "Activate the map plan first" :
-        ["REVIEW", "COMPLETE"].includes(state.stage) ? "Map closed" : "");
+      const preDraft = state?.stage === "DRAFT" && !state.draft.actions.length;
+      const priority = objectives.join(" · ").length;
+      reason = planReason(props) || (!objectives.length ? "Select at least one objective." :
+        preDraft && priority > 400 ? "Map priority exceeds 400 characters. Select fewer objectives." : "");
+      if (!reason && state?.draft.locked && (state.readiness?.stale || state.readiness?.status === "POOL_CONFLICT"))
+        reason = state.readiness.reason + " " + state.readiness.fallback;
       preview = <><strong>{action.label}</strong>
-        <label>Audience for this batch
-          <select value={audience} disabled={pending || !!done} onChange={e => setAudience(e.target.value as typeof audience)}>
-            <option value="STAFF_ONLY">Staff only</option>
-            <option value="PLAYER_VISIBLE">Player visible</option>
-          </select>
+        <label className="kc-objective">
+          <input type="checkbox" checked={includePlan} disabled={disabled}
+            onChange={e => { setIncludePlan(e.target.checked); setError(""); }} />
+          Include objective, win condition &amp; fallback
         </label>
-        {action.tasks.map((task, i) => <div className="kc-task" key={i}>
-          <div className="kc-inline"><RoleMark lane={task.role} size={16} /><strong>{task.role} · {task.phase}</strong>
-            <small>{audience === "STAFF_ONLY" ? "Staff only" : "Player visible"}</small></div>
-          <p>{task.trigger}</p><small>Fallback · {task.fallback}</small>
-        </div>)}
-        {state?.active_brief && audience === "PLAYER_VISIBLE" &&
-          <strong>Player-visible edits revoke the current brief.</strong>}</>;
+        {includePlan ? <><p>Objective · {action.series_intent}</p>
+          <p>Win condition · {action.win_condition}</p><p>Fallback · {action.fallback_plan}</p></> :
+          <small>Objectives only · Keep the other plan fields.</small>}
+        {action.map_objectives.map((line, i) => <label className="kc-objective" key={i}>
+          <input type="checkbox" disabled={disabled} checked={!excluded.includes(i)}
+            onChange={e => { setExcluded(e.target.checked ? excluded.filter(n => n !== i) : [...excluded, i]); setError(""); }} />
+          {line}
+        </label>)}
+        <strong role="status">{objectives.length} of {action.map_objectives.length} selected
+          {preDraft && ` · Map priority ${priority}/400`}</strong>
+        {!done && host.dirtyPlan && <small>Review the replacement before overwriting unsaved edits.</small>}
+        {state?.active_brief ? <small>Brief v{state.active_brief.brief_version} stays tied to Plan v{state.active_brief.plan_version}.
+          Loading edits cannot change an issued brief.</small> :
+          <small>{state?.stage === "PLAN" && state.plan
+            ? `Unsaved edits to Plan v${state.plan.plan_version}. Activation creates a new revision.`
+            : "Loads unsaved edits only. Review before confirming."}</small>}
+      </>;
       break;
+    }
+    case "propose_role_tasks": {
+      label = `Add ${tasks.length} Role Task${tasks.length === 1 ? "" : "s"}`;
+      const visible = tasks.filter(task => task.audience === "PLAYER_VISIBLE").length;
+      reason = blocked(props) || (!host.canSaveTasks ? "Role task access required" :
+        state?.plan?.lifecycle !== "ACTIVE" ? "Activate the map plan first" :
+        ["REVIEW", "COMPLETE"].includes(state.stage) ? "Map closed" :
+        !tasks.length ? "Select at least one task." :
+        tasks.some(t => !validText(t.trigger) || !validText(t.fallback)) ? "Check the selected tasks." : "");
+      preview = <><strong>{action.label}</strong>
+        {action.tasks.map((original, i) => <TaskEditor key={i} original={original} row={rows[i]} disabled={disabled}
+          change={next => {
+            if (rows[i].audience !== next.audience || rows[i].included !== next.included) props.stopSpeaking();
+            setRows(rows.map((row, index) => i === index ? next : row));
+            setBatchKey(crypto.randomUUID());
+            setError("");
+          }} />)}
+        <strong role="status">{tasks.length} of {rows.length} selected · {visible} player-visible, {tasks.length - visible} staff-only</strong>
+        {!done && state?.active_brief && visible > 0 &&
+          <strong className="kc-directive" role="alert">Player-visible edits revoke the current brief.</strong>}</>;
+      break;
+    }
   }
   if (props.stale && action.kind !== "navigate_ui") reason = "View changed · Ask again";
   return (

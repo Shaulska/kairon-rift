@@ -119,7 +119,15 @@ export function ReplayPanel({
           {window?.status === "OPEN" && !disabled && <p>Start {time(window.earliest_game_ms)}–{time(window.latest_start_game_ms)} · Ready by {time(window.latest_game_ms)} ({window.preparation_lead_time / 1000}s preparation)</p>}
           {window?.status !== "OPEN" && <p><strong>Fallback</strong> · {window?.fallback ?? state.plan?.scenario_options.at(-1)}</p>}
           {relevant.map(recommendation => <div key={recommendation.recommendation_id}>
-            {recommendation.coach_response !== "PENDING" && <p>Coach response · {words(recommendation.coach_response)} · Execution unknown</p>}
+            {recommendation.coach_response !== "PENDING" && <p>Coach response · {words(recommendation.coach_response)} · {
+              recommendation.execution_status === "COACH_OBSERVED" ? "Execution observed by coach" : "Execution unknown"}</p>}
+            {recommendation.kind === "ACTION_OPTION" && recommendation.coach_response === "ACCEPTED" &&
+              recommendation.execution_status === "UNKNOWN" && canRespond && window?.status === "OPEN" &&
+              <Button variant="secondary" disabled={disabled} onClick={() => {
+                const action = recommendation.record.candidate_actions[0];
+                if (globalThis.confirm(`Did you observe “${action.label}” at ${time(replay.cursor_game_ms)}? This records your observation in the rehearsal.`))
+                  onResponse(recommendation, "OBSERVED");
+              }}>Record observed execution</Button>}
             {recommendation.coach_response === "PENDING" && (
               <div className="recommendation-actions">
                 {recommendation.kind === "ACTION_OPTION" && window?.status === "OPEN" && canRespond && !disabled ? (

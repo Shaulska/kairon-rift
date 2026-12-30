@@ -10,6 +10,8 @@ import "./kairon-copilot.css";
 export interface CopilotHostActions {
   canMutateDraft: boolean;
   canMutatePlan: boolean;
+  canSaveTasks: boolean;
+  dirtyPlan: boolean;
   blockedReason: string;
   catalog: CatalogView | null;
   navigateView: (view: View, filters?: Partial<CopilotNavigateAction>, signal?: AbortSignal) => Promise<Receipt>;

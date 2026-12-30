@@ -1318,6 +1318,24 @@
   gap: 8px;
 }
 
+.kr-staff-history { margin-block: 12px; font-size: 13px; overflow-wrap: anywhere; }
+.kr-staff-history summary { cursor: pointer; padding-block: 8px; color: var(--ro-selection-text); }
+.kr-staff-history ol { max-height: 44dvh; overflow: auto; padding: 0 8px; margin: 0; }
+.kr-staff-history li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding-block: 12px;
+  border-top: 1px solid var(--border-glass);
+}
+.kr-staff-history li:target { background: var(--accent-cyan-soft); }
+.kr-staff-history :is(small, code, a) {
+  display: block;
+  font: 400 12px/1.5 var(--font-mono);
+  color: var(--ink-secondary);
+}
+.kr-staff-history a { color: var(--ro-selection-text); }
+
 .kr-task-card[data-audience="PLAYER_VISIBLE"]:not(.is-revoked) {
   border-color: var(--ro-color-success);
 }

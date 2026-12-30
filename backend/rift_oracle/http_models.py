@@ -214,8 +214,16 @@ class RoleTaskRequest(WorkspaceCommand, RoleTaskInput):
     pass
 
 
+ReviewedTaskText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=180, pattern=r"^[^\x00]+$")]
+
+
+class ReviewedRoleTask(RoleTaskInput):
+    trigger: ReviewedTaskText
+    fallback: Annotated[ReviewedTaskText, AfterValidator(sanitize_stop_prefix)]
+
+
 class RoleTaskBatchRequest(WorkspaceCommand):
-    tasks: list[RoleTaskInput] = Field(min_length=1, max_length=5)
+    tasks: list[ReviewedRoleTask] = Field(min_length=1, max_length=5)
     revoke_active_brief: bool = False
 
 
@@ -320,6 +328,14 @@ class ReplayCommandRequest(WorkspaceCommand):
 class CoachResponseRequest(WorkspaceCommand):
     expected_response_id: Identifier | None = None
     response: Literal["ACKNOWLEDGED", "ACCEPTED", "DEFERRED", "REJECTED"]
+
+
+class ExecutionObservationRequest(WorkspaceCommand):
+    """A coach attests to seeing this specific action at the current replay cursor."""
+    expected_response_id: Identifier
+    observed_action_id: Identifier
+    game_ms: NonNegativeInt
+    source: Literal["COACH_REPLAY_OBSERVATION"]
 
 
 class TeamView(Contract):
@@ -497,7 +513,7 @@ class RecommendationView(Contract):
     withdrawal_reason: str | None
     latest_response_id: Identifier | None = None
     coach_response: Literal["PENDING", "ACKNOWLEDGED", "ACCEPTED", "DEFERRED", "REJECTED"]
-    execution_status: Literal["UNKNOWN"]
+    execution_status: Literal["UNKNOWN", "COACH_OBSERVED"]
     context_ref: ContextReference
     earliest_game_ms: NonNegativeInt | None
     latest_game_ms: NonNegativeInt | None
@@ -529,7 +545,22 @@ class ReviewView(Contract):
     lessons: list[str]
 
 
+class StaffActionHistoryEntry(Contract, frozen=True):
+    action_id: Identifier
+    parent_action_id: Identifier | None = None
+    kind: Literal["DRAFT_ACTION", "DRAFT_CORRECTION", "PLAN_ACTIVATION", "ROLE_TASK_BATCH",
+                  "BRIEF_ISSUED", "BRIEF_REVOKED", "RESULT_RECORDED", "RESULT_CORRECTED", "EXECUTION_OBSERVED"]
+    decision_state: Literal["CONFIRMED", "CORRECTED", "REVOKED", "OBSERVED"]
+    map_no: PositiveInt
+    actor_id: Identifier
+    recorded_at: Timestamp
+    source_revision: NonNegativeInt
+    context_hash: Digest
+    summary: str = Field(min_length=1, max_length=280)
+
+
 class WorkspaceSnapshot(Contract):
+    staff_action_history: list[StaffActionHistoryEntry] = Field(default_factory=list)
     readiness: Readiness | None = None
     roster: RosterView | None = None
     series_projection: SeriesProjection | None = None
@@ -868,7 +899,7 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     NextMapRequest, AssessPlanRequest, ReviewAdaptRequest, DraftActionRequest, DraftLockRequest, PracticeCopyRequest, PracticePreview,
     MapNote, MapNoteRequest, RoleTask, RoleTaskInput, RoleTaskRequest, RoleTaskBatchRequest, ResultCorrection, RecordMapResultRequest,
     BriefSnapshot, IssueBriefRequest, RevokeBriefRequest, DualBriefExportResponse,
-    ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest,
+    ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest, ExecutionObservationRequest,
     WorkspaceSnapshot, SeriesHistory, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,
     AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,

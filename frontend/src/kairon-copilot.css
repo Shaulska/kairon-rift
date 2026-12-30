@@ -199,7 +199,7 @@ body:has(.kc-panel[aria-modal]:not([hidden])),
 .kc-settings { gap: 8px; padding-block: 12px; }
 .kc-settings a { color: var(--ro-selection-text); }
 .kc-settings label { min-width: 0; gap: 4px; font-size: 13px; font-weight: 700; }
-.kc-settings :is(select,input), .kc-compose textarea {
+.kc-settings :is(select,input), .kc-compose textarea, .kc-task :is(select, textarea) {
   min-width: 0;
   width: 100%;
   padding: 8px 12px;
@@ -312,8 +312,17 @@ body:has(.kc-panel[aria-modal]:not([hidden])),
 }
 .kc-lineup > strong { min-width: 46px; }
 .kc-lineup > span { min-width: 0; }
-.kc-task .kc-inline { margin-bottom: 4px; color: var(--ro-selection-text); }
-.kc-task .kc-inline small { margin-left: auto; }
+.kc-task { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.kc-task label:not(.kc-objective) { display: grid; min-width: 0; gap: 3px; flex: 1; font-weight: 650; }
+.kc-proposal-card .kc-objective { align-items: center; padding-block: 4px; min-height: var(--kr-control-height); }
+.kc-task label.kc-objective { color: var(--ro-selection-text); }
+.kc-task .kc-objective svg { flex: none; }
+.kc-task textarea { resize: vertical; field-sizing: content; min-height: 3.5em; }
+.kc-task .kc-inline { align-items: end; justify-content: space-between; }
+.kc-task .kc-inline small { align-self: center; color: var(--ro-selection-text); }
+.kc-task [aria-invalid=true] { border-color: var(--ro-color-warning); }
+.kc-task small[role=alert] { color: var(--ro-color-warning); }
+.kc-panel .kc-speaking { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 8px; }
 
 @media (max-width: 768px) {
   /* The mobile dock replaces the inline collision offsets used on tablets. */

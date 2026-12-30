@@ -486,7 +486,7 @@ function AppShell() {
           snap.recommendations
             .map(
               (r) =>
-                `${r.recommendation_id}:${r.lifecycle}:${r.coach_response}:${r.latest_response_id ?? ""}`,
+                `${r.recommendation_id}:${r.lifecycle}:${r.coach_response}:${r.latest_response_id ?? ""}:${r.execution_status}`,
             )
             .join("|");
         if (
@@ -1012,6 +1012,8 @@ function AppShell() {
       actionBusy ? "Wait for the current operation" : "",
     canMutateDraft: !stale && !archived && allowed.has("draft.lock") && allowed.has("draft.action"),
     canMutatePlan: !stale && !archived && allowed.has("plan.activate"),
+    canSaveTasks: allowed.has("workspace.role_task"),
+    dirtyPlan,
     async navigateView(target, filters, signal) {
       const deny = (reason: string) => ({ applied: false, reason });
       if (signal?.aborted) return deny("Navigation cancelled.");
@@ -1102,6 +1104,8 @@ function AppShell() {
         return { applied: false, reason: "Plan changed. Ask again." };
       const map = state.stage === "PLAN" || state.draft.actions.length > 0;
       const objectives = "objectivesOnly" in draft ? draft.objectivesOnly : draft.mapObjectives;
+      if (!objectives.length || objectives.length > 5 || objectives.some(line => !line.trim()))
+        return { applied: false, reason: "Select one to five objectives." };
       const priority = objectives.join(" · ");
       if (!map && priority.length > 400)
         return { applied: false, reason: "Map priority exceeds 400 characters. Shorten the objectives first." };
@@ -1141,9 +1145,14 @@ function AppShell() {
           current.plan?.lifecycle !== "ACTIVE" || current.plan.plan_id !== state.plan?.plan_id ||
           current.plan.plan_version !== state.plan.plan_version) return false;
       if (current.context_ref.immutable_context_id !== state.context_ref.immutable_context_id) return false;
-      return Boolean(await command("Saving role tasks",
+      const updated = await command("Saving role tasks",
         `/v1/workspaces/${encodeURIComponent(current.workspace_id)}/maps/${current.series.game_no}/tasks/batch`,
-        { tasks, idempotency_key: idempotencyKey }));
+        { tasks, idempotency_key: idempotencyKey });
+      if (updated && current.active_brief && !updated.active_brief) {
+        emitBriefEvent({ type: "BRIEF_REVOKED", workspaceId: current.workspace_id,
+          mapNo: current.series.game_no, briefVersion: current.active_brief.brief_version });
+      }
+      return Boolean(updated);
     },
     openDualBrief: !stale && (state?.active_brief || state?.plan?.lifecycle === "ACTIVE")
       ? () => setExportMode("dual") : undefined,

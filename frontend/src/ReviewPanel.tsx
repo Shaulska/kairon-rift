@@ -1,6 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { RoleMark } from "./RoleMark";
+import { StaffActionHistory } from "./RoleTasksAndBriefPanel";
 import { LineupDecision } from "./LineupDecision";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "./api";
@@ -197,6 +198,7 @@ function SavedReviews({
   return (
     <section className="panel planning-panel" aria-label="Saved map reviews">
       <h2>Confirmed map reviews</h2>
+      <StaffActionHistory state={state} />
       <label className="planning-field">
         Map to review
         <select
@@ -421,6 +423,7 @@ export function ReviewPanel({
             {isManual ? "Open Map Log" : "Open Replay"}
           </Button>
         </div>
+        <StaffActionHistory state={state} />
       </section>
     );
   }
@@ -709,6 +712,7 @@ export function ReviewPanel({
         </div>
         <LineupDecision state={state} />
         <p className="review-summary">{review.summary}</p>
+        <StaffActionHistory state={state} />
         {state.stage === "REVIEW" && !isManual && (
           <Handoff
             state={state}

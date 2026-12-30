@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   CopilotChatRequest, CopilotChatResponse, CopilotProvider, CopilotStatusResponse, MimeType,
 } from "../../contracts/generated/http";
@@ -9,7 +9,7 @@ import { Icon } from "./Icons";
 import { KaironIcon } from "./components/icons";
 import type { CopilotProps } from "./KaironCopilotOrb";
 import { readStorage, writeStorage } from "./storage";
-import { format, Speech, useVoice } from "./useVoice";
+import { format, Speech, useAcknowledgments, useVoice } from "./useVoice";
 import { normalizeLolTranscript, safeVoiceNavigation } from "./lolPhoneticNormalizer";
 import { AgentContext, subjectIds } from "./AgentContext";
 import { viewTitle, useWorkspaceShell, type Receipt, type Subject } from "./WorkspaceShellContext";
@@ -21,6 +21,7 @@ type Settings = {
   provider: Provider;
   model: string;
   custom: boolean;
+  spoken: boolean;
   key: string;
 };
 const phases = {
@@ -59,7 +60,7 @@ const consoleLinks: Record<Provider, string> = {
 const demoNotice = "Server Demo AI is for public or fictional examples. Keep private rosters and scrims out of chat and voice.";
 
 function loadSettings(owner: string): Settings {
-  const defaults: Settings = { owner, mode: "auto", provider: "gemini", model: "", custom: false, key: "" };
+  const defaults: Settings = { owner, mode: "auto", provider: "gemini", model: "", custom: false, key: "", spoken: false };
   try {
     const stored = JSON.parse(readStorage("sessionStorage", copilotStorage) ?? "null");
     if (stored?.owner !== owner) return defaults;
@@ -69,7 +70,7 @@ function loadSettings(owner: string): Settings {
     if (["auto", "byok", "demo", "deterministic"].includes(stored.mode)
         && typeof stored.key === "string" && typeof stored.model === "string") {
       return { owner, provider: stored.provider, mode: stored.mode, key: stored.key,
-        model: stored.model, custom: stored.custom === true };
+        model: stored.model, custom: stored.custom === true, spoken: stored.spoken === true };
     }
   } catch { /* An unreadable tab preference is safe to discard. */ }
   return defaults;
@@ -205,6 +206,12 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     display?.evaluation, display?.exclusions, display?.filter, display?.sort, display?.search, host.blockedReason]);
   useLayoutEffect(() => { generation.current++; }, [token]);
   const scope = JSON.stringify([token, view === "clash" ? currentClashPool() : null]);
+  const speech = useAcknowledgments(open && options.spoken && options.owner === owner, scope);
+  function speakDestination(receipt: Receipt, target: string, kit?: string | null) {
+    if (!receipt.applied || receipt.actualView !== target) return;
+    if (kit && target === "forge") speech.say("kit");
+    else if (target === "matchups" || target === "meta" || target === "forge") speech.say(target);
+  }
   const active = useRef(scope);
   useLayoutEffect(() => { active.current = scope; }, [scope]);
   const ids = subjectIds(subject, state, view);
@@ -239,6 +246,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     try {
       const receipt = await host.navigateView(command.view, command, controller.signal);
       if (controller.signal.aborted) return;
+      speakDestination(receipt, command.view, command.kit_champion_id);
       setPhase(receipt.applied ? "applied" : "failed");
       setNote(receipt.applied ? "Opened " + (command.kit_champion_id ?? viewTitle(command.view, state))
         : receipt.reason ?? "Check the destination.");
@@ -324,6 +332,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   }, [open, view, forgeAsk, settings, blocked]);
 
   async function run(question?: string, requested_intent: CopilotChatRequest["requested_intent"] = "auto") {
+    speech.stop();
     if (task.current || blocked) return;
     if (needsSetup) {
       setNote(status?.demo_enabled
@@ -388,8 +397,15 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
         if (controller.signal.aborted) return;
         setThread(old => old.map(t => t.id === id ? { ...t, receipt } : t));
         setPhase(receipt.applied ? "applied" : "failed");
+        speakDestination(receipt, show.view, show.kit_champion_id);
       } else {
         setPhase(changed || answer.proposed_actions?.length ? "needs_review" : "idle");
+        if (!changed && !player) {
+          const preview = answer.proposed_actions?.find(a => a.kind === "propose_role_tasks" ||
+            a.kind === "propose_plan_draft" || a.kind === "propose_draft_step" || a.kind === "propose_forge_lineup");
+          if (preview) speech.say(preview.kind === "propose_role_tasks" ? "tasks" :
+            preview.kind === "propose_plan_draft" ? "plan" : "draft");
+        }
       }
       if (question === draft.trim()) setDraft("");
       setCopied(-1);
@@ -452,14 +468,19 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
         <button type="button" title="Copilot settings" aria-label="Copilot settings" aria-pressed={settings}
           disabled={blocked} onClick={() => { showSettings(!settings); setNote(""); setLimited(false); }}><SettingsIcon /></button>
         <button type="button" title="Clear thread" aria-label="Clear thread" disabled={blocked || (!thread.length && !draft)}
-          onClick={() => { setPhase("idle"); setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
+          onClick={() => { speech.stop(); setPhase("idle"); setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
           <Icon name="refresh" size={17} />
         </button>
         <button type="button" title="Close (Esc)" aria-label="Close Kairon Agent and return to workspace" onClick={close}><Icon name="close" size={19} /></button>
       </header>
+      {speech.speaking && <div className="kc-speaking">
+        <span role="status">Speaking · Local voice</span>
+        <button type="button" onClick={speech.stop}>Stop speaking</button>
+      </div>}
+      {speech.silent && <small className="kc-speaking" role="status">Local voice unavailable · Text only</small>}
       <div className="kc-status" role="status" aria-live="polite">{phases[activity]}</div>
       <AgentContext subject={subject} view={view} state={state} catalog={host.catalog} sharing={sharing} />
-      {settings ? (
+      {settings && (
         <div className="kc-settings">
           <h2>Provider &amp; API key</h2>
           <label>Mode
@@ -530,6 +551,11 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
           </label>
           <small>Only exact, confident browser commands such as “Open Draft Forge” run locally.
             Provider transcripts and all edits need review.</small>
+          <label className="kc-opt-in">
+            <input type="checkbox" checked={options.spoken} onChange={e => setOptions({ ...options, spoken: e.target.checked })} />
+            Spoken acknowledgments (local device voice)
+          </label>
+          <small>Short confirmations only. If no local voice is available, the agent stays silent.</small>
           <small>Up to five recent turns stay within this subject and provider.</small>
           <small><a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy · Chat, keys and voice dictation</a></small>
           {busy && <p role="status">{busy}</p>}
@@ -538,8 +564,8 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
           <button type="button" className="kc-primary" disabled={pending}
             onClick={() => { showSettings(false); setNote(""); setLimited(false); }}>Back to chat</button>
         </div>
-      ) : (
-        <>
+      )}
+      <Activity mode={settings ? "hidden" : "visible"}>
           <div ref={stream} className="kc-stream" role="log" aria-label="Coaching thread" aria-live="polite">
             {!thread.length && !busy && (
               <div className="kc-starters">
@@ -580,7 +606,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                     <strong className="kc-scope">View changed since this answer</strong>}
                   <p>{answer.reply}</p>
                   {answer.context_id && answer.context_id !== context_id && <small>Earlier series revision</small>}
-                  <CopilotActionCards revision={branch?.branch_revision} projection={api.projection} discard={() => {
+                  <CopilotActionCards stopSpeaking={speech.stop} revision={branch?.branch_revision} projection={api.projection} discard={() => {
                     setThread(old => old.filter(t => t.id !== id));
                     editor.current?.focus();
                   }} stale={sent !== generation.current || scope !== original || !open && !!answer.brief_draft} receipt={receipt} host={host} state={state} answer={answer} close={close} />
@@ -630,7 +656,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
               }} />
             <div className="kc-controls">
               <button type="button" aria-pressed={recording} aria-label={recording ? "Stop & transcribe" : "Record voice instruction"}
-                disabled={pending || (!useProviderVoice && !canDictate)} title={voiceHint} onClick={() => { setLimited(false);
+                disabled={pending || (!useProviderVoice && !canDictate)} title={voiceHint} onClick={() => { speech.stop(); setLimited(false);
                   setNote("");
                   if (!recording) voiceGeneration.current = generation.current;
                   setPhase(recording ? "transcribing" : "listening");
@@ -650,8 +676,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                     disabled={blocked || !draft.trim() || draft.length > 2000}><Icon name="arrow" size={19} /></button>}
             </div>
           </form>
-        </>
-      )}
+      </Activity>
     </aside>
   );
 }

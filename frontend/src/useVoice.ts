@@ -1,8 +1,82 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { MimeType } from "../../contracts/generated/http";
 import { ApiError } from "./api";
 
 const noSpeech = "No speech detected. Try speaking closer to the microphone.";
+
+// Only these literals can reach the device. Never pass chat, proposal fields or names to synthesis.
+const phrases = {
+  matchups: "Opened Matchups.",
+  meta: "Opened Meta.",
+  forge: "Opened Draft Forge.",
+  kit: "Opened Kit Inspector.",
+  tasks: "Role task draft ready for review.",
+  plan: "Plan draft ready for review.",
+  draft: "Draft preview ready for review. Confirm manually to apply.",
+};
+
+export function useAcknowledgments(enabled: boolean, context: string) {
+  const current = useRef<SpeechSynthesisUtterance | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [silent, setSilent] = useState(false);
+  const stop = useCallback(() => {
+    if (!current.current) return;
+    current.current = null;
+    setSpeaking(false);
+    try { window.speechSynthesis.cancel(); } catch { /* Device became unavailable. */ }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const visibility = () => { if (document.hidden) stop(); };
+    const leaveAgent = (event: Event) => {
+      if (event.target instanceof Element && !event.target.closest("#kc-drawer")) stop();
+    };
+    window.addEventListener("blur", stop);
+    window.addEventListener("pagehide", stop);
+    document.addEventListener("click", leaveAgent, true);
+    document.addEventListener("change", leaveAgent, true);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      stop();
+      window.removeEventListener("blur", stop);
+      window.removeEventListener("pagehide", stop);
+      document.removeEventListener("click", leaveAgent, true);
+      document.removeEventListener("change", leaveAgent, true);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [enabled, context, stop]);
+
+  function say(key: keyof typeof phrases) {
+    if (!enabled || document.hidden || !document.hasFocus()) return;
+    stop();
+    try {
+      const synth = window.speechSynthesis;
+      const local = synth?.getVoices().filter(v => v.localService === true);
+      const voice = local?.find(v => /^en(-|$)/i.test(v.lang)) ?? local?.[0];
+      if (!voice || !window.SpeechSynthesisUtterance) return setSilent(true);
+      const message = new SpeechSynthesisUtterance(phrases[key]);
+      message.voice = voice;
+      message.lang = voice.lang;
+      const finish = (failed: boolean) => {
+        if (current.current !== message) return;
+        current.current = null;
+        setSpeaking(false);
+        setSilent(failed);
+      };
+      message.onend = () => finish(false);
+      message.onerror = () => finish(true);
+      current.current = message;
+      setSilent(false);
+      setSpeaking(true);
+      synth.speak(message);
+    } catch {
+      stop();
+      setSilent(true);
+    }
+  }
+  return { speaking, silent: enabled && silent, say, stop };
+}
 
 type Recognition = {
   lang: string;

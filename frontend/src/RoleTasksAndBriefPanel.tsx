@@ -9,6 +9,36 @@ import { Badge, Button } from "./WorkspaceUi";
 
 type Role = RoleTask["role"];
 
+export function StaffActionHistory({ state }: { state: WorkspaceSnapshot }) {
+  const entries = state.staff_action_history;
+  if (!entries?.length) return null;
+  const ids = new Set(entries.map(entry => entry.action_id));
+  return <details className="kr-staff-history" key={state.workspace_id}>
+    <summary>Staff action &amp; correction history ({entries.length})</summary>
+    <ol>
+      {entries.map(entry => {
+        const parent = entry.parent_action_id;
+        const link = entry.decision_state === "CORRECTED" ? "Corrects" :
+          entry.decision_state === "REVOKED" ? "Revokes" : "Recommendation";
+        return <li key={entry.action_id} tabIndex={-1} id={"receipt-" + entry.action_id}>
+          <strong>Map {entry.map_no} · {entry.decision_state}</strong>
+          <span>{entry.summary}</span>
+          <small>{entry.actor_id} · rev {entry.source_revision} · <time dateTime={entry.recorded_at}>
+            {entry.recorded_at.slice(0, 19).replace("T", " ")} UTC
+          </time></small>
+          {parent && (ids.has(parent)
+            ? <a href={"#receipt-" + parent}>{link} {parent}</a>
+            : <small>{link} {parent}</small>)}
+          <details><summary>Receipt and context</summary>
+            <code>{entry.kind} · {entry.action_id}</code>
+            <code>{entry.context_hash}</code>
+          </details>
+        </li>;
+      })}
+    </ol>
+  </details>;
+}
+
 function notePhase(note: MapNote) {
   if (note.game_ms == null) return `Map ${note.map_no} review`;
   const time = [Math.floor(note.game_ms / 60000), Math.floor(note.game_ms / 1000) % 60]
@@ -139,6 +169,7 @@ export function RoleTasksAndBriefPanel({
         </Badge>
       </div>
 
+      <StaffActionHistory state={state} />
       <div className="kr-brief-controls" data-testid="dual-brief-controls">
         <div className="kr-peek-card-head">
           <strong>

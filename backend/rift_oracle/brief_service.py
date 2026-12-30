@@ -74,8 +74,11 @@ def active_brief_for_map(state: dict[str, Any], map_no: int) -> dict[str, Any] |
     return None
 
 
-def revoke_active_brief(state: dict[str, Any], map_no: int, *, reason: str) -> bool:
+def revoke_active_brief(state: dict[str, Any], map_no: int, body: dict, actor_id: str, *,
+                        reason: str, manual: bool = False) -> bool:
     """Mark any ACTIVE brief for map_no as REVOKED; returns True if a brief was revoked."""
+    from . import domain
+
     now = _now_utc()
     revoked = False
     for item in state.get("briefs") or []:
@@ -83,6 +86,10 @@ def revoke_active_brief(state: dict[str, Any], map_no: int, *, reason: str) -> b
             item["status"] = "REVOKED"
             item["revoked_at"] = now
             item["revoked_reason"] = reason
+            code = reason if not manual and reason in {"TASK_VISIBILITY_CHANGED", "RESULT_CORRECTED"} else "COACH_REVOKED"
+            domain.record_staff_action(state, body, actor_id, "BRIEF_REVOKED", item["brief_version"],
+                                       f"Revoked Brief v{item['brief_version']} ({code})", decision="REVOKED",
+                                       parent=item["brief_id"], map_no=map_no)
             revoked = True
     return revoked
 
@@ -194,6 +201,8 @@ def issue_brief(state: dict[str, Any], target: str, body: dict[str, Any], *, act
 
     briefs.append(snapshot_record)
     state.setdefault("brief_bundles", {})[brief_id] = bundle
+    domain.record_staff_action(state, body, actor_id, "BRIEF_ISSUED", brief_version,
+                               f"Issued Brief v{brief_version} · Plan v{plan['plan_version']}", action_id=brief_id)
     domain.bump(state)
 
 
@@ -205,7 +214,7 @@ def revoke_brief(state: dict[str, Any], target: str, body: dict[str, Any], *, ac
     domain.require_resource(state["workspace_id"], ws_id)
     map_no = int(map_str)
     reason = body.get("reason") or "COACH_REVOKED"
-    if not revoke_active_brief(state, map_no, reason=reason):
+    if not revoke_active_brief(state, map_no, body, actor_id, reason=reason, manual=True):
         raise domain.DomainError(
             "ILLEGAL_ACTION",
             "No active brief exists for this map to revoke.",

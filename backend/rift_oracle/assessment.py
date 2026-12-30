@@ -97,7 +97,7 @@ def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, e
         if champion is None:
             raise domain.DomainError("ILLEGAL_ACTION", "The available pool cannot support both complete alternatives.")
         action = {"kind": step.kind, "acting_team_id": step.team_id, "champion_id": champion}
-        domain.draft_action(trial, trial["draft"]["draft_id"],
+        domain.apply_draft_turn(trial, trial["draft"]["draft_id"],
                             {"expected_draft_version": trial["draft"]["draft_version"], "action": action})
         actions.append(action)
     picks, bans = domain.picks_and_bans(trial)
@@ -221,7 +221,7 @@ def _assessment(state: dict, intent: dict, author_kind: str, pools=None) -> dict
     }).model_dump(mode="json")
 
 
-def assess(state: dict, target: str, body: dict, *, scouting=None) -> None:
+def assess(state: dict, target: str, body: dict, *, actor_id=None, scouting=None) -> None:
     from . import domain
 
     domain.require_resource(state["workspace_id"], target)
@@ -297,7 +297,9 @@ def assess(state: dict, target: str, body: dict, *, scouting=None) -> None:
         state["revision_comparison"] = {**comparison, "selected_pick": branch["pick_id"]}
     draft = state["draft"]
     for action in branch["actions"]:
-        domain.draft_action(state, draft["draft_id"], {"expected_draft_version": draft["draft_version"], "action": action})
+        domain.draft_action(state, draft["draft_id"], {
+            "expected_draft_version": draft["draft_version"], "action": action, "context_ref": body.get("context_ref"),
+        }, actor_id=actor_id or domain.ACTOR_ID)
     domain.lock_draft(state, draft["draft_id"], {"expected_draft_version": draft["draft_version"]})
 
 
