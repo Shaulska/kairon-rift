@@ -1,60 +1,81 @@
 # Kairon Rift
 
-**Cloud9 · Category 2 — League of Legends coaching.** Down 0–1 to FlyQuest, should Cloud9 spend Jayce in Game 2 if Rumble goes, or keep him for Game 3? In a Fearless BO5, a pick removes a champion from both teams for the rest of the series. A ban lasts one map.
+**Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 · Category 2 — League of Legends Coaching IDE**
 
-One **Coaching IDE** connects scouting → Fearless draft branches → active plan → review → next map. The grounded voice and text Agent can explain the evidence. Only the coach confirms a draft and activates a plan.
+Down **0–1** to FlyQuest in a **Fearless BO5**, if FlyQuest bans Rumble, should Cloud9 spend **Jayce** in Game 2 or save him for Game 3? In global Fearless, every pick removes a champion from **both teams** for the rest of the series, while a ban expires after one map.
 
-[Live judge demo and Game 2 preview](https://kairon-rift.com) · [Product tour](https://kairon-rift.com/overview/) · [Judge / Team sign-in](https://kairon-rift.com/?signin=1)
+**Kairon Rift** is an **AI-native Coaching IDE** that connects opponent scouting, matchup kits, Fearless draft rehearsal, conditional map plans, timed logs, post-map review, and a grounded text/voice copilot over **one shared, versioned state**. Deterministic checks enforce legality and point-in-time evidence; **the coach always retains final authority** over every draft lock and plan activation.
+
+[Live Judge Demo](https://kairon-rift.com) · [Product Tour & Guide](https://kairon-rift.com/overview/) · [Team / Judge Sign-In](https://kairon-rift.com/?signin=1) · [Complete User Guide](docs/USER_GUIDE.md) · [Methodology & Data Rights](docs/METHODOLOGY.md) · [AI Workflow Story](AI_SHOWCASE.md)
+
+---
+
+## Architecture: Three Layers of the Coaching IDE
+
+```text
++-------------------------------------------------------------------------+
+|  3. Kairon Agent (Staff Voice & Text Copilot · Demo AI / BYOK / Offline)|
+|     Reads live screen context -> cites verified fact IDs -> reversible  |
+|     IDE actions (Back / Undo) -> never auto-locks or auto-activates     |
++-----------------------------------+-------------------------------------+
+                                    | strictly grounded on
++-----------------------------------v-------------------------------------+
+|  2. Deterministic Compiler (Free Public Tier & Pro · Zero API Keys)     |
+|     Fearless legality · Hall's theorem pool depth · Store v2.1 Blind    |
+|     Pick % & Wilson CIs · Data Dragon kit diffs · Season 2026 clocks    |
++-----------------------------------+-------------------------------------+
+                                    | reads & validates
++-----------------------------------v-------------------------------------+
+|  1. Versioned Series Workspace (PostgreSQL · Optimistic Revisions)      |
+|     Intel · Forge · Series (01 Draft -> 02 Plan -> 03 Log -> 04 Review) |
+|     Dual Staff / Player-Safe briefs (7 formats + A4 PDF) · Backups      |
++-------------------------------------------------------------------------+
+```
+
+---
+
+## What You Can Do Across All Four Modules
+
+Read the full step-by-step handbook in **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)**.
+
+| Module | Views | Core Capabilities | Access |
+|---|---|---|---|
+| **Intel** | `Meta`, `Matchups`, `Scouting`, `Scrims` | Tier-1 pro stage filters (`2,135` drafts, `63` teams), cached Data Dragon build diffs, ordered `1v1` & `2v2 Duo` kit cooldown comparisons, opponent Game 1–5 **when-open** denominators & **Blind Pick %** (`95%` Wilson CI), attachable scouting findings, isolated BYOD `.rofl`/CSV/JSON scrim imports. | `Meta` & `Matchups`: Free · `Scouting` & `Scrims`: Team |
+| **Forge** | `Draft Forge`, `Clash`, `Playbook` | 5v5 composition sandbox with role-true filtering (`Rare (< 5 role games)`), Kit Inspector, bulk 5/10-pick paste, Fearless BO3 15-slot pool check (Hall's marriage theorem / bipartite matching), target-ban rehearsal, and reusable team playbooks. | `Draft Forge` & `Clash`: Free · `Playbook`: Team |
+| **Series** | `01 Draft`, `02 Plan`, `03 Map Log / Replay`, `04 Review` | Cloud9 vs FlyQuest Game 2 practice or custom BO3/BO5 from any map, starter swaps, Decision Card branch comparison, explicit draft lock & plan activation, per-role tasks, rendered `Page preview` dual briefs (`STAFF_DRAFT` vs `PLAYER_SAFE` across 7 formats + A4 PDF), Season 2026 objective clocks (`02:55`–`20:00`), carried map notes, Fearless exclusion carryover, and series backups. | Team (`COACH` / `ANALYST` / redacted `VIEWER`) |
+| **Lab** | `Research` | Descriptive Leaguepedia `B0_pop` baseline, transparent `G0–G8` model admission diagnostics (`M02` `MODEL_NOT_ADMITTED`), paired `H06` rehearsal, and local authorized GRID archive retrospective / timed replay (`1×` / `2×`). | Team (local GRID archive via CLI only) |
+| **Kairon Agent** | Docked right pane (`⌘K` / Orb) | Live `Inspect attached context` chip, Server Demo AI (`100`/day judging quota), BYOK (Gemini, Claude, OpenAI in tab `sessionStorage`), Deterministic Offline mode, 12-language + auto-detect voice dictation with LoL phonetic normalizer, fact-cited verification, custom `STAFF_DRAFT` brief formatting, and reversible `Back` / `Undo` actions. | Staff (`COACH` / `ANALYST`) |
+
+---
 
 ## Two-minute judge walkthrough
 
-1. **Open the scenario.** Sign in with your assigned account and select **Start Game 2 practice**. The score, ten spent champions and 05:20 note are scripted.
-2. **Check FlyQuest.** In Scouting, compare Jayce picks in all Game 2 drafts with picks when open. Check how often he was the team's first pick.
-3. **Compare branches.** In Draft, set the starting five, choose **Assess a series plan** and compare legal branches. Try Bram at TOP. Test a Rumble ban and a Jayce denial.
-4. **Inspect the cost.** Ask Kairon “What stays open for TOP next game?” Check the remaining pool before confirming a branch. The deterministic tools work without an AI key.
-5. **Carry the decision forward.** Review the plan and both brief audiences. Activate explicitly, log a manual result and check the next map's exclusions in **Review & Carry**.
-
-## JetBrains tooling evidence
-
-| Tool | Project evidence |
-|---|---|
-| PyCharm Professional | [PyCharm build and session record](docs/JETBRAINS_WORKFLOW.md) documents IDE use. Professional entitlement is unverified. |
-| JetBrains Air | The owner directed Codex in PyCharm. [Three audit-to-fix examples](AI_SHOWCASE.md) trace changes to commits and tests. |
-| Junie | Independent milestone reviews WF-028, WF-032, WF-092, WF-098, WF-103, WF-109, WF-118 and WF-202. See the [workflow log](AI_WORKFLOW_LOG.md). |
-| Shared run configurations | [Dev](.idea/runConfigurations/Kairon_Rift_Dev.xml) and [Checks](.idea/runConfigurations/Kairon_Rift_Checks.xml) use the project interpreter and working directory. |
-
-[AI workflow story](AI_SHOWCASE.md) · [Methodology, samples and data rights](docs/METHODOLOGY.md) · [Current verification and release status](docs/PROJECT_STATE.md#current-stage)
-
-The historical sample describes past drafts. Predictive estimates remain null (`MODEL_NOT_ADMITTED`). Live scrim telemetry is `SCRIM_FEED_NOT_PROVISIONED`. Human evaluation remains `human_coach_validation: NOT_RUN` and cross-OS verification remains `PENDING_CROSS_OS_MATRIX`. The walkthrough is a suggested route. Completion time and coach benefit are unmeasured. The public links identify the demo destination. This branch needs review before deployment.
-
-**Visual System v1.1** uses a dark-only Zero-Black Sapphire and Ice-Cyan palette on a grid-free canvas. Print and DOC keep white A4 paper. See the [brand transition](docs/BRAND_TRANSITION.md), [coaching decisions](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) and [evaluation protocol](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches).
-
-**Kairon Rift 0.1.0** · [AGPL-3.0-only](LICENSE) · [Notices](NOTICE) · [Private repository](https://github.com/Shaulska/kairon-rift) pending owner-authorized release.
-
-## Start here
-
-- **Agents:** read [AGENTS.md](AGENTS.md) and [PROJECT_STATE.md](docs/PROJECT_STATE.md), then follow one task-specific route.
-- **Project owner:** use the [delivery roadmap](docs/IMPLEMENTATION_ROADMAP.md) for current priorities and [project state](docs/PROJECT_STATE.md) for verified capabilities.
-- **Developers:** read [CONTRIBUTING.md](CONTRIBUTING.md), [ENGINEERING_DECISIONS.md](docs/ENGINEERING_DECISIONS.md), and the relevant item in [DEVELOPMENT_BACKLOG.md](docs/DEVELOPMENT_BACKLOG.md).
-- **Product review:** start with [PRODUCT_VISION.md](docs/PRODUCT_VISION.md) and [PRODUCT_SPECIFICATION.md](docs/PRODUCT_SPECIFICATION.md).
+1. **Try the Free Public Tier (no login):** open [https://kairon-rift.com](https://kairon-rift.com) → click **Load sample Clash 5-stack** in **Clash** to test target-ban fallbacks → switch to **Intel → Matchups** for side-by-side Data Dragon cooldown comparison → inspect **Draft Forge → Kit Inspector**.
+2. **Sign in to the Cloud9 vs FlyQuest Game 2 scenario:** open [https://kairon-rift.com/?signin=1](https://kairon-rift.com/?signin=1) with your assigned judge account → choose **Start Game 2 practice** (Cloud9 trails `0–1`, `10` Game 1 picks excluded, `10` Game 1 bans returned, `05:20` staff note carried).
+3. **Scout FlyQuest on real pro data:** open **Intel → Scouting** → verify FlyQuest's **Blind Pick %** (`85 / 148 = 57.4%` across `70` eligible maps) and Jayce Game 2 usage (**7 of 13 drafts when open**, `0` as first team pick).
+4. **Compare branches & ask Kairon Agent:** open **Series → `01 Draft`** → set starters (try `Bram` at `TOP`), click **Assess a series plan**, compare legal branches in the Decision Card, and ask **Kairon Agent** *"What stays open for TOP next game?"* or test a custom `STAFF_DRAFT` brief. Inspect **`Inspect attached context`** to verify zero hallucinated picks.
+5. **Close the loop into Game 3:** lock a draft, explicitly **Activate plan** in `02 Plan`, inspect rendered `Page preview` for both `STAFF_DRAFT` and `PLAYER_SAFE` (confirming staff notes never leak to players), log a map outcome in `04 Review`, and confirm Map 3 inherits all spent picks.
 
 ### Coach walkthrough for the local candidate
 
-Select **Start Game 2 practice**. The fictional Cloud9–FlyQuest opener leaves a 0–1 score, ten spent picks and a staff note at 05:20. The real team names identify the matchup for this exercise. The opener and note were scripted.
+For the complete local Game 2 rehearsal script, failure cases, and verification criteria, see [docs/COACH_REHEARSAL.md](docs/COACH_REHEARSAL.md) and [docs/USER_GUIDE.md](docs/USER_GUIDE.md#5-module-3--series-01-draft--02-plan--03-map-log--replay--04-review). After building the frontend, run `.venv/bin/python scripts/check_coach_experience.py` to verify the full Game 2 → Game 3 workflow in Chrome with zero external credentials.
 
-1. Choose **Review & Carry** and **Map 1**. Check the result, spent picks and staff note. Return to **Draft** and select **Set starting five** to register the six-player preset.
-2. Select **Assess a series plan** and **Compare legal branches**. Kira covers neither target. Use **Change starters** to put Bram in TOP, apply the change and **Reassess with current five**.
-3. Compare the names left for each starter in Game 3. Stress-test FlyQuest banning Rumble and taking Jayce first. Try Ornn without committing turns.
-4. Confirm **Lock Jayce** only if ready to record the entire draft. Ask Kairon **What stays open for TOP next game?** Both teams spend picks. Bans expire.
-5. Turn the 05:20 note into a role task. Review player visibility before issuing a brief. Activate separately, log a manual result and record whether the condition occurred.
+---
 
-See the [timed rehearsal and pilot worksheet](docs/COACH_REHEARSAL.md) for the optional scouting step, failure cases and evaluation criteria. Ask Kairon supports deterministic questions without an API key.
+## JetBrains Tooling Evidence
 
-After building the frontend, run `.venv/bin/python scripts/check_coach_experience.py` with Playwright Chromium installed or point `RIFT_BROWSER_EXECUTABLE` to an installed Chrome executable. This starts a temporary loopback database, creates 36 fictional maps and checks the workflow in Chrome (including the accessible in-app confirmation dialogs). Screenshots stay under `.test-artifacts/coach/`. The test needs no external source credentials.
+| Tool | Repository Evidence |
+|---|---|
+| **PyCharm** | [JETBRAINS_WORKFLOW.md](docs/JETBRAINS_WORKFLOW.md) documents IDE build `2026.3.0.2` (`263.7307.351`) on macOS arm64 (Pro entitlement status recorded honestly as unverified). |
+| **JetBrains Air** | Owner-directed implementation and verification sessions inside PyCharm; [AI_SHOWCASE.md](AI_SHOWCASE.md) traces three concrete audit-to-fix cycles to tests and source files. |
+| **Junie** | Independent milestone and live-prototype audits (`WF-028`, `WF-032`, `WF-092`, `WF-098`, `WF-103`, `WF-109`, `WF-118`, `WF-202`) plus co-authored commits recorded in [AI_WORKFLOW_LOG.md](AI_WORKFLOW_LOG.md). |
+| **Shared Run Configurations** | Non-personal [Kairon_Rift_Dev.xml](.idea/runConfigurations/Kairon_Rift_Dev.xml) and [Kairon_Rift_Checks.xml](.idea/runConfigurations/Kairon_Rift_Checks.xml) using the project `.venv` and repository root. |
+
+---
 
 ## Run locally
 
-Use Python **3.12.14**, Node.js **24.22.3**, npm and uv. Runtime pins and exact dependency locks are committed. From the repository root:
+A clean clone always boots **100% offline** with zero credentials, zero Docker requirement, and zero external datasets (using Python **3.12.14**, Node.js **24.22.3**, `npm`, `uv`, and a bundled local PostgreSQL 16.2 dev helper):
 
 ```bash
 uv sync --frozen
@@ -64,28 +85,35 @@ uv run python scripts/check_all.py
 uv run python scripts/dev.py
 ```
 
-### Judge Evaluation Guide
-
-Choose whichever evaluation path fits your environment. A clean clone always boots offline with zero credentials or external files:
-
-| Path | Setup & Credentials | Command / Entry | What You Can Evaluate |
-|---|---|---|---|
-| **1. Hosted live demo** *(when provided in Devpost)* | Zero local setup; individual judge email and password from the private Devpost instructions | Open submitted HTTPS demo URL -> sign in with your judge email and password (`HOSTED_TEAM` isolated team workspace) | Live coach workspace on permitted public Leaguepedia + Data Dragon + built-in synthetic data without installing Python or Node; each judge has an isolated team workspace, playbooks, and timed replay session |
-| **2. Clean offline clone** *(default)* | Zero API keys, zero external datasets | `uv run python scripts/dev.py` (optional portraits: `uv run python scripts/refresh_riot_catalog.py`) | Full connected cycle on built-in `SYNTHETIC` fixtures + `Manual BO3/BO5`, Draft Forge, Plan Monitor + Timed Replay, Review-to-Next-Draft Fearless carryover, Dual Staff/Player Briefs, Strategic Agent, Playbooks, BYOD `.rofl`/CSV/JSON scrim import |
-| **3. Real Tier-1 pro teams** *(keyless, ~2 min)* | Zero API keys; outbound HTTPS to Riot Data Dragon + Leaguepedia | `uv run python scripts/sync_all_data.py --once` then `uv run python scripts/dev.py --local-data ../kairon-local-data` | Real Tier-1 major-league teams (`LCK/LPL/LEC/LCP/LCS`, e.g., Cloud9 vs FlyQuest) across `Meta & Patches`, `Matchups 1v1 & 2v2`, `Draft Forge`, and `Opponent scouting` (Games 1–5 pick/ban counts) |
-| **4. Judge-supplied GRID / Oracle's Elixir / Riot sources** | Your own local `stl-hackathon-2026-grid-starter`, `RIFT_GRID_OPEN_ACCESS_KEY`, CSV, or `RIFT_RIOT_API_KEY` | See [Connecting your own GRID, Oracle's Elixir, or Riot sources](#connecting-your-own-grid-oracles-elixir-or-riot-sources) below | Verified Cloud9 historical retrospective (`--source-coaching`), direct archive Plan Monitor (`--source-root`), read-only GRID Series State (`--grid-series-id`), `@15m` Oracle's Elixir KB enrichment, and scoped SoloQ |
-
-Open **http://127.0.0.1:8000**. Choose **Create synthetic series**, fill or enter the legal fixture draft, lock it, and explicitly activate the proposed plan. Use the replay checkpoints to inspect changing conditions, record a coach response, confirm the disclosed result, and prepare map 2. The second draft uses the reduced champion pool. [Frontend walkthrough](frontend/README.md)
-
-Without a local Data Dragon cache, champion cards gracefully display clean text fallbacks. To download official Riot champion portraits for offline use (~3 s, public CDN, no API key), run:
+Open **http://127.0.0.1:8000**. Optional official Riot champion portraits (~3 s, public Data Dragon CDN, no API key):
 
 ```bash
 uv run python scripts/refresh_riot_catalog.py
 ```
 
-The default runner starts a real PostgreSQL 16.2 process from the development dependency and retains local workspace data in the ignored `.local/postgres` directory. It needs no Docker service. The full installation and check path above is verified on Linux and on macOS 26.2 arm64 with the bundled database. Credentials and local state stay outside version control. The server binds to loopback and provides one local actor; it is not a shared deployment.
+### Judge Evaluation Guide
 
-For a platform without the bundled database wheel, use an independently managed PostgreSQL instance for the application. Set `RIFT_DATABASE_URL` in the shell, then use this runtime-only path:
+| Evaluation Path | Setup & Credentials | Command / Entry | What You Can Verify |
+|---|---|---|---|
+| **1. Hosted live demo** | Zero local install; judge email & password from private Devpost notes | [https://kairon-rift.com](https://kairon-rift.com) & `/?signin=1` | Isolated `HOSTED_TEAM` workspace on real Leaguepedia + Data Dragon + synthetic rehearsals + Server Demo AI / BYOK |
+| **2. Clean offline clone** *(default)* | Zero API keys, zero external files | `uv run python scripts/dev.py` | Full connected workflow on `SYNTHETIC` fixtures + Manual BO3/BO5, Draft Forge, Clash, Dual Briefs, Deterministic Agent, Playbooks, BYOD scrims |
+| **3. Real Tier-1 pro teams** *(keyless, ~2 min)* | Zero API keys; HTTPS to Riot Data Dragon + Leaguepedia Cargo | `uv run python scripts/sync_all_data.py --once` then `uv run python scripts/dev.py --local-data ../kairon-local-data` | Real `LCK/LPL/LEC/LCP/LCS` teams (`63` teams, Cloud9 vs FlyQuest) across `Meta`, `Matchups`, `Draft Forge`, and `Scouting` |
+| **4. Judge-supplied GRID / OE / Riot** | Local `stl-hackathon-2026-grid-starter`, `RIFT_GRID_OPEN_ACCESS_KEY`, OE CSVs, or `RIFT_RIOT_API_KEY` | See [Connecting Optional External Sources](#connecting-optional-external-sources) below | Verified Cloud9 historical retrospective (`--source-coaching`), direct archive Plan Monitor (`--source-root`), read-only GRID Series State (`--grid-series-id`), `@15m` OE enrichment |
+
+### Optional local data-backed judge run
+
+To build an optional local archive of real public Tier-1 pro stage games and Riot Data Dragon assets outside Git (`../kairon-local-data/`), run:
+
+```bash
+uv run python scripts/sync_all_data.py --once
+uv run python scripts/dev.py --local-data ../kairon-local-data
+```
+
+Leaguepedia Cargo (`CC BY-SA 3.0`) requests are rate-spaced and never triggered during HTTP API calls; `Open Kairon Rift.command` automatically discovers sibling `../kairon-local-data` when present.
+
+### External PostgreSQL Runtime Option
+
+On platforms without the bundled PostgreSQL wheel, point `RIFT_DATABASE_URL` at an external PostgreSQL 16 instance:
 
 ```bash
 uv sync --frozen --no-dev
@@ -94,194 +122,72 @@ npm run build --prefix frontend
 uv run --no-dev python scripts/dev.py
 ```
 
-`.env.example` is a template and is not loaded automatically. The contract/backend/browser verification commands still require the bundled development database; setting an external URI does not redirect those isolated tests or establish cross-platform verification.
-
-### Optional local data-backed judge run
-
-A clean clone stays offline on `SYNTHETIC_FIXTURE`; it starts without API keys or public-data requests. To build an optional private local archive, run the opt-in CLI from the repository root:
+### Browser & Packaging Verification
 
 ```bash
-uv run python scripts/sync_all_data.py --once
-uv run python scripts/dev.py --local-data ../kairon-local-data
+# Full Playwright coach rehearsal (accessible dialogs, Fearless Game 2 -> Game 3)
+.venv/bin/python scripts/check_coach_experience.py
+
+# Standalone wheel cold-start verification (outside repo checkout)
+uv run python scripts/check_wheel_cold_start.py
+
+# Public pages & zero-external-request check
+node scripts/check_riot_review.mjs https://kairon-rift.com
 ```
 
-Then open **http://127.0.0.1:8000**, pick two archive teams under **Coach match setup** (for example Cloud9 and FlyQuest), enter the patch you are preparing for, create the series, and open **Meta & Intel → Opponent scouting**. The opponent is preselected; Games 1–5 show separate pick and ban counts, and a finding can be attached to a plan assumption.
+*(Set `RIFT_BROWSER_EXECUTABLE` to an installed Chrome binary if Playwright Chromium is not downloaded locally.)*
 
-The first Leaguepedia sync starts at January 1 UTC of the current year, then uses a 14-day overlap; requests are spaced at least two seconds apart. Riot Data Dragon editions and the current champion catalog refresh from Riot's public static CDN. Databases, caches, downloaded portraits, and the CC BY-SA 3.0 Leaguepedia rows stay in `../kairon-local-data/`, outside Git. Leaguepedia publication timestamps are unavailable, so the 24-hour maturity proxy starts at match end; a row is additionally hidden until its first local receipt is at or before the requested `as_of`. Archive team IDs derive from normalized display names; rebrands are not merged automatically. A changed row for an already-seen `GameId` is withheld, reported, and does not replace the first local version. This work runs only when the CLI is invoked, never during an API request. `Open Kairon Rift.command` opts into discovery when it finds the sibling data directory or GRID starter; otherwise it starts without external archives.
+---
 
-### Connecting your own GRID, Oracle's Elixir, or Riot sources
+## Connecting Optional External Sources
 
-- **Raw `stl-hackathon-2026-grid-starter` checkout (no ML dependencies required):** Place the official GRID starter repository beside this checkout at `../stl-hackathon-2026-grid-starter` (outside Git):
-  - **Cloud9 historical retrospective & timed archive replay (pinned series `2953533`):**
-    ```bash
-    uv run python scripts/dev.py --build --source-coaching
-    ```
-    Open **Lab & Verification → Source-backed review** (or **Timed replay**) to inspect the verified 8-checkpoint historical prefixes. See [SOURCE_BACKED_COACHING.md](docs/SOURCE_BACKED_COACHING.md).
-  - **Stage 5 Plan Monitor directly on local `.jsonl.zst` archives:**
-    ```bash
-    uv run python scripts/dev.py --source-root ../stl-hackathon-2026-grid-starter
-    ```
-    (Combine with `--local-data ../kairon-local-data --grid-starter ../stl-hackathon-2026-grid-starter` to run archive telemetry alongside real Tier-1 KB and Leaguepedia scouting.)
-  - **GRID scouting store & frozen `M02_L2_cond` weights note:** A raw `stl-hackathon-2026-grid-starter` checkout does not bundle precomputed `scouting_stage02.sqlite` or `kr-grid-02-frozen/`. For fast real-team scouting without installing optional ML packages, use Path 3 (`scripts/sync_all_data.py --once`). Rebuilding GRID-backed scouting and frozen `M02` artifacts locally requires the optional research dependency group (`uv sync --frozen --group research`) plus the documented Stage 1/2 scripts (`scripts/stage01_kr_grid_02.py`, `scripts/build_stage02_scouting_store.py`), then passing `--scouting-db` / `--m02-frozen-dir`.
-- **Your own GRID Open Access API key (`RIFT_GRID_OPEN_ACCESS_KEY`):** Configure the key in the local server environment (never commit it) and pass `--grid-series-id`:
-  ```bash
-  RIFT_GRID_OPEN_ACCESS_KEY="<your-key>" uv run python scripts/dev.py --build --grid-series-id 3
-  ```
-  Open **Source-backed review → Delayed series**. Series `3` is the public LoL Loopfeed test series; replace it with any entitled LoL `series_id` available to your key. Open Access keys authorize read-only Series State GraphQL, whereas GRID File Download (`.jsonl.zst`) returns `HTTP 403 ACCESS_DENIED` without elevated entitlement. [Delayed observer runtime](docs/LIVE_CORE.md#141-local-grid-series-state-observer)
-- **Authorized Oracle's Elixir CSVs (`NON_COMMERCIAL_RESEARCH_ONLY`):** Oracle's Elixir is never downloaded automatically. Place authorized CSVs in `../kairon-local-data/oracles_elixir/` (or pass `--oracle-dir <external-dir>`) and run `uv run python scripts/sync_all_data.py --once` to add `@15m` lane deltas to `tier1_kb.sqlite`.
-- **Optional Riot Match-v5 SoloQ (`RIFT_RIOT_API_KEY`):** Supply an external Tier-1 roster JSON via `--soloq-roster <external-path>` with `RIFT_RIOT_API_KEY` set in the shell environment when running `scripts/sync_all_data.py --once`.
+All external datasets stay **outside Git** (`../kairon-local-data/` or `../stl-hackathon-2026-grid-starter/`).
 
-A failed source refresh keeps the last good cache and is reported as a failed sync; judges can still launch the offline fixture path without any source access.
+- **Local `stl-hackathon-2026-grid-starter` checkout:**
+  - Cloud9 historical retrospective & timed archive replay (pinned series `2953533`): `uv run python scripts/dev.py --build --source-coaching` (see [SOURCE_BACKED_COACHING.md](docs/SOURCE_BACKED_COACHING.md)).
+  - Stage 5 Plan Monitor directly on local `.jsonl.zst` archives: `uv run python scripts/dev.py --source-root ../stl-hackathon-2026-grid-starter`.
+  - Optional offline research rebuild (`scouting_stage02.sqlite` / `kr-grid-02-frozen/`): install `--group research` and run `scripts/stage01_kr_grid_02.py` / `scripts/build_stage02_scouting_store.py`.
+- **GRID Open Access API (`RIFT_GRID_OPEN_ACCESS_KEY`):** `RIFT_GRID_OPEN_ACCESS_KEY="<your-key>" uv run python scripts/dev.py --build --grid-series-id 3` (read-only Series State GraphQL; Series `3` is the public LoL Loopfeed test series; see [LIVE_CORE.md](docs/LIVE_CORE.md#141-local-grid-series-state-observer)).
+- **Authorized Oracle's Elixir CSVs (`NON_COMMERCIAL_RESEARCH_ONLY`):** never auto-downloaded; place authorized CSVs in `../kairon-local-data/oracles_elixir/` and run `uv run python scripts/sync_all_data.py --once`.
+- **Optional Riot Match-v5 SoloQ (`RIFT_RIOT_API_KEY`):** pass `--soloq-roster <external-path>` during `scripts/sync_all_data.py --once`.
 
-The check command validates generated contracts, contract fixtures, PostgreSQL integration behavior, client types/build, documentation, and whitespace. Browser verification is separate:
+---
 
-```bash
-npm exec --prefix frontend -- playwright install chromium
-node scripts/check_browser.mjs
-```
+## Honest Evidence & Data-Rights Boundaries
 
-The browser script starts its own isolated local database and server. See [FIRST_SLICE_VERIFICATION](docs/FIRST_SLICE_VERIFICATION.md) for the observed environment, results, and supported browser override. See [CONTRACT_TOOLCHAIN](docs/CONTRACT_TOOLCHAIN.md) before changing shared schemas.
+Kairon Rift visibly separates **observed pro stage history**, **deterministic rule checks**, **synthetic rehearsals**, **manual coach assumptions**, and **research candidates**:
 
-## 1. Owner-approved product direction
+- **No fabricated win forecasts:** predictive outputs remain explicitly null (`MODEL_NOT_ADMITTED` / `M08_MODEL_NOT_ADMITTED`) because `M02` failed `G4` calibration on bans (`DEFER`) and `G8` independent review remains open. The `B0_pop` Leaguepedia reference is purely descriptive.
+- **No fabricated impact claims:** `human_coach_validation: NOT_RUN`, `SCRIM_FEED_NOT_PROVISIONED`, `PENDING_CROSS_OS_MATRIX`, and AI token/time savings are `NOT_MEASURED`.
+- **GRID deployment boundary:** GRID data comes solely from Cloud9's approved `stl-hackathon-2026-grid-starter` repository for local offline analysis under its license. The public hosted site (`https://kairon-rift.com`) serves **no** raw GRID rows, row-level GRID databases, or GRID-trained weights.
+- **Visual System v1.1:** Dark-only **Zero-Black Sapphire** and **Ice-Cyan** (`#BDF6FF` / `#E0FFFF` / `#F2FFFF`, contrast `>= 4.5:1`) on a grid-free canvas; white A4 paper preserved for print/PDF/DOC exports.
 
-| Decision | Meaning |
+---
+
+## Documentation Map
+
+| Document | Purpose |
 |---|---|
-| Preserve the broad product vision | The competition demonstration is a proof of selected working capabilities, not the ceiling of the architecture |
-| Components form one dynamic system | New evidence and map outcomes update shared context, the plan, and subsequent advice |
-| Timing is central | Preparation, resources, items, macro actions, and countermeasures have conditions and deadlines |
-| Prepare for a specific opponent | Form, style, draft ranges, habits, and observed execution inform context |
-| Cover the complete coaching cycle | Preparation, draft, map analysis, and review feed the next iteration |
-| Coaches retain final authority | Oracle proposes and explains; it does not control players or the game client |
-| Optimize decisions toward victory | Compare admissible paths to map and series victory; coach activation establishes strategic intent |
-| Assess the coach's own plan | Compare the submitted idea with legal alternatives using roster fit, opponent responses, patch evidence and the later-map pool |
-| Make the meta and patch actionable | Explain which picks, compositions, plan assumptions or timing windows a verified change may affect and what evidence supports the conclusion |
+| [USER_GUIDE.md](docs/USER_GUIDE.md) | Complete module-by-module Coaching IDE manual (`Intel`, `Forge`, `Series`, `Lab`, `Kairon Agent`, roles, exports, shortcuts) |
+| [METHODOLOGY.md](docs/METHODOLOGY.md) | Denominators, Store v2.1 Blind Pick %, Hall's theorem pool math, 2026 clocks, `G0–G8` gates, GRID declaration |
+| [AI_SHOWCASE.md](AI_SHOWCASE.md) | JetBrains PyCharm, Air, and Junie workflow story with three audit-to-fix case studies |
+| [COACH_REHEARSAL.md](docs/COACH_REHEARSAL.md) | Detailed Cloud9 vs FlyQuest Game 2 rehearsal script and evaluation worksheet |
+| [PRODUCT_VISION.md](docs/PRODUCT_VISION.md) · [PRODUCT_SPECIFICATION.md](docs/PRODUCT_SPECIFICATION.md) | Coaching decision standard, user journeys `P01–P12`, acceptance scenarios `PA24–PA27` |
+| [SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) · [API_CONTRACTS.md](docs/API_CONTRACTS.md) · [FIRST_SLICE_API.md](docs/FIRST_SLICE_API.md) | Shared versioned state, HTTP contracts, and contract generation ([CONTRACT_TOOLCHAIN.md](docs/CONTRACT_TOOLCHAIN.md)) |
+| [MATHEMATICAL_CORE.md](docs/MATHEMATICAL_CORE.md) · [RESEARCH_PROTOCOL.md](docs/RESEARCH_PROTOCOL.md) · [H06_EVALUATION_PROTOCOL.md](docs/H06_EVALUATION_PROTOCOL.md) | Models `M01–M09`, hypotheses `H01–H06`, and paired coaching evaluation protocol |
+| [FEARLESS_RULES.md](docs/FEARLESS_RULES.md) · [LIVE_CORE.md](docs/LIVE_CORE.md) · [STRATEGIC_AGENT.md](docs/STRATEGIC_AGENT.md) | Draft legality, replay chronology, corrections, and grounded agent action contracts |
+| [DATA_POLICY.md](docs/DATA_POLICY.md) · [GRID_SOURCE_ADMISSION.md](docs/GRID_SOURCE_ADMISSION.md) · [COMPETITIVE_INTEGRITY.md](docs/COMPETITIVE_INTEGRITY.md) | Source rights, attribution, fair play, and privacy boundaries |
+| [DEPLOY.md](docs/DEPLOY.md) · [OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md) · [RIOT_PRODUCT_REVIEW.md](docs/RIOT_PRODUCT_REVIEW.md) | Multi-tenant hosted deployment, autonomous ops/recovery, and Riot review compliance |
+| [PROJECT_STATE.md](docs/PROJECT_STATE.md) · [JETBRAINS_WORKFLOW.md](docs/JETBRAINS_WORKFLOW.md) · [AI_WORKFLOW_LOG.md](AI_WORKFLOW_LOG.md) | Current verified milestones, IDE setup evidence, and dated engineering workflow log |
+| [HACKATHON_SCOPE.md](docs/HACKATHON_SCOPE.md) · [HACKATHON_RELEASE_CHECKLIST.md](docs/HACKATHON_RELEASE_CHECKLIST.md) | Competition alignment (`C01–C08`, `HG01–HG11`) and pre-freeze release checklist |
 
-The owner has approved the readiness recommendations and an English-only repository. Detailed design choices remain subject to implementation evidence. Acceptance of a design is not technical or empirical validation.
+---
 
-## 2. Documentation map
+## Author, License, Commercial Use & Legal Notices
 
-| Document | Question answered |
-|---|---|
-| [PRODUCT_VISION](docs/PRODUCT_VISION.md) | Who is the product for, and why does the connected adaptive cycle matter? |
-| [DECISION_METHODOLOGY](docs/DECISION_METHODOLOGY.md) | How does a victory objective become comparable options and a timely decision? |
-| [STRATEGIC_FOUNDATION](docs/STRATEGIC_FOUNDATION.md) | How do scenario ranges, timing, the series objective, and uncertainty interact? |
-| [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) | What does a coach do, and how should P01–P11 behave? |
-| [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md) | How do components maintain shared context and feedback? |
-| [DATA_ARCHITECTURE](docs/DATA_ARCHITECTURE.md) | How are data, provenance, availability, permissions, and versions represented? |
-| [DATA_POLICY](docs/DATA_POLICY.md) | Which source cohorts, attribution rules, and privacy boundaries govern ingested data? |
-| [DATA_AUDIT](docs/DATA_AUDIT.md) | How will actual source coverage be measured, and what remains unexamined? |
-| [GRID_SOURCE_ADMISSION](docs/GRID_SOURCE_ADMISSION.md) | Which pinned source terms and handling boundaries govern the first audit? |
-| [GRID_ADAPTER](docs/GRID_ADAPTER.md) | How do acquisition, bounded staging and reproducible audit commands work? |
-| [GRID LoL audit](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) | What was measured in the metadata and three complete selected feeds? |
-| [FEARLESS_RULES](docs/FEARLESS_RULES.md) | How are draft legality, champion availability, and series transitions formalized? |
-| [MATHEMATICAL_CORE](docs/MATHEMATICAL_CORE.md) | How are modules M01–M09 defined and evaluated? |
-| [RESEARCH_PROTOCOL](docs/RESEARCH_PROTOCOL.md) | How are H01–H06 evaluated and models admitted for a specific use? |
-| [LIVE_CORE](docs/LIVE_CORE.md) | How do state, clocks, replay, corrections, and between-map changes work? |
-| [STRATEGIC_AGENT](docs/STRATEGIC_AGENT.md) | How do admissible observations and estimates become an explainable option? |
-| [API_CONTRACTS](docs/API_CONTRACTS.md) | Which fields, versions, lifecycles, and routes connect the system? |
-| [FIRST_SLICE_API](docs/FIRST_SLICE_API.md) | Which endpoints and synthetic behaviors are implemented now? |
-| [CONTRACT_TOOLCHAIN](docs/CONTRACT_TOOLCHAIN.md) | How do Python contracts generate JSON Schema and TypeScript? |
-| [FIRST_SLICE_VERIFICATION](docs/FIRST_SLICE_VERIFICATION.md) | What was executed, what passed, and what remains outside this milestone? |
-| [QUALITY_PROTOCOL](docs/QUALITY_PROTOCOL.md) | Which verification gates, evidence standards, and UI QA rules govern releases? |
-| [DEPLOY](docs/DEPLOY.md) | How is opt-in self-hosted multi-tenant mode (`RIFT_MODE=hosted`) deployed and recovered? |
-| [COMPETITIVE_INTEGRITY](docs/COMPETITIVE_INTEGRITY.md) | Which modes and confirmed permissions govern data and advice? |
-| [HACKATHON_SCOPE](docs/HACKATHON_SCOPE.md) | How will the competition version demonstrate readiness and fit? |
-| [IMPLEMENTATION_ROADMAP](docs/IMPLEMENTATION_ROADMAP.md) | Which dependencies and evidence determine implementation order? |
-| [JETBRAINS_WORKFLOW](docs/JETBRAINS_WORKFLOW.md) | How should the owner set up JetBrains and perform real agent-assisted development? |
-| [ENGINEERING_DECISIONS](docs/ENGINEERING_DECISIONS.md) | Which startup choices and contract clarifications are accepted? |
-| [DEVELOPMENT_BACKLOG](docs/DEVELOPMENT_BACKLOG.md) | What are the next bounded tasks and their acceptance evidence? |
-| [AI_WORKFLOW_LOG](AI_WORKFLOW_LOG.md) | What was actually done with AI, reviewed by a human, and verified? |
-
-All maintained repository content is in English. The agent map narrows routine reading; this index supports complete product or technical review.
-
-## 3. Reading paths
-
-**Product:** Product Vision, Decision Methodology, Strategic Foundation, then relevant Product Specification journeys.
-
-**System integration:** System Architecture, API Contracts, then Strategic Agent. Live Core and Mathematical Core define their portions of the same cycle.
-
-**Data and evidence:** GRID Adapter and the current GRID audit for implemented source work; Data Architecture, Data Audit, Fearless Rules, Research Protocol, and Competitive Integrity for the broader contracts.
-
-**Implementation and demonstration:** Project State, Engineering Decisions, Development Backlog, Implementation Roadmap, Hackathon Scope, and relevant workflow-log entries.
-
-Separate files describe different levels of one system. They do not represent disconnected products.
-
-## 4. Core design commitments
-
-### Decision methodology
-
-Every feature or model starts with a coaching question, map/series objective, admissibility conditions, and an evaluation of its incremental value. Event prediction and the effect of taking an action are separate questions. Recursive feature schemas, availability chronology, identity uncertainty, and coverage over all eligible decision opportunities support reproducible analysis.
-
-### Continuous series context
-
-DecisionContext captures map state, historical cutoff, series memory, plan version, opponent beliefs, perspective, rules, and model versions. Workspace and branch identity are stable; replay sessions and execution generations are distinct. Previous maps enter only after their evidence becomes available. Future maps are excluded.
-
-### Three decision horizons
-
-Series plan, map plan, and action window are connected. A state change can close a window, produce a new proposal, and inform the next map's plan.
-
-### Adaptation and authority
-
-Observations, estimates, and conditions update automatically. A material change of intent creates a proposed revision that the coach activates. Local context or posterior updates do not imply global model retraining. Recommendation, coach response, observed execution, and outcome remain separate.
-
-### Timing and actionable output
-
-An option includes its objective, prerequisites, preparation time, opening and closing conditions, expiry, next check, and fallback. A probability alone does not satisfy this action contract. Plan-derived and deterministic options have explicit provenance; model-derived ranking requires its own validation.
-
-### The role of kills
-
-Total kills, team kills, kill difference, resources, objectives, and victory are distinct quantities. Features and auxiliary prediction targets must demonstrate additional value for the coaching task. The objective is better-supported decisions toward map and series victory.
-
-### Reproducibility and access
-
-AS_KNOWN_THEN and corrected reconstruction differ explicitly. Late corrections, checkpoints, seek races, visibility inheritance, content hashes, and instance identity have separate contracts. Results retain their original calculation context. Data rights and untested capabilities keep honest status labels.
-
-## 5. Specifications and verified results
-
-| Area | Available now | Not established by these documents |
-|---|---|---|
-| Product | Connected workflow and roles | Validated market demand |
-| Architecture | Shared executable contracts and a connected local implementation | Full coverage of the long-term architecture |
-| Data | Pinned external acquisition, bounded staging, complete metadata inventory and three-file structural audit | Population-wide feed coverage, canonical gameplay reconstruction or historical TEAM availability |
-| Mathematics | Targets, baselines, evaluation procedures | Trained-model quality or causal advice effects |
-| Live/replay | Synthetic checkpoint replay, disclosure boundaries, generation-aware advice and retained audit records | Arbitrary source corrections, branch forks, an authorized connected feed, or measured latency |
-| User experience | Working draft/plan/replay/review client and browser checks | Results from professional coach studies |
-| Competition | Fit matrix and demonstration route | A completed submission or judges' decision |
-| AI workflow | Recorded implementation, independent review, and a local PyCharm Air / Codex verification session | Measured developer time savings or coach benefit |
-
-Documentation checks validate links, English text, fences, and structured examples. Executed contract, integration, and browser checks are recorded separately in the first-slice verification report. The bounded real-source audit has its own report and checked denominators. Model experiments and coach studies remain NOT_RUN.
-
-## 6. Change rules
-
-- Product Vision owns the broad mission. Hackathon Scope owns the evidence needed for the shown capabilities.
-- API Contracts owns shared field names and interface semantics. Reconcile domain changes with it.
-- Preserve P01–P11, M01–M09, H01–H06, LC01–LC12, and other acceptance IDs for traceability.
-- Do not promote a hypothesis to a result without the appropriate report and evaluation.
-- Every empirical claim needs its source, version, sample/method, and limitations.
-- Completed work belongs in the workflow log; planned work stays in the backlog/roadmap.
-- Do not fill model thresholds, tournament rules, or data permissions with arbitrary values to avoid empty fields.
-- Check the current version before replacing content affected by concurrent edits or an updated external source.
-
-## 7. Implemented milestone and next work
-
-The first slice connects a 20-action draft, proposed and coach-activated plans, replay with unknown prerequisites, a plan-derived timing option, revocation after a condition changes, delayed result disclosure, review, and a second draft with prior picks excluded under an explicit custom synthetic ruleset. The second map can complete the synthetic series. A rewind starts a new execution generation while preserving the branch and historical audit trail. Coach acceptance never becomes observed execution automatically.
-
-Win forecasts remain unavailable with an explicit reason: no model is validated for this context. The fixture uses fictional teams and champions, and its rules are not a claim about a particular tournament. Supported endpoints and omissions are listed in [FIRST_SLICE_API](docs/FIRST_SLICE_API.md).
-
-The first GRID milestone inventories 745 LoL series and 1,741 metadata game rows, and completely profiles three purposively selected feeds containing 8,298 envelopes and 9,243 nested events. The Cloud9 metadata cohort contains 53 series and 142 game rows. These are scoped structural measurements, not a representative research sample. See the [audit report](docs/audits/GRID_LOL_AUDIT_2026_11_30.md) for source hashes, denominators, invalid fragments and limitations.
-
-The local candidate also supports [timed archive replay](docs/SOURCE_BACKED_COACHING.md#timed-local-playback) and the [BO3/BO5 series rehearsal](docs/FIRST_SLICE_API.md#coach-authored-series-planning). Historical receipt time and TEAM visibility remain unverified. Tournament-specific draft claims require the applicable ruleset and patch-specific legal champion universe.
-
-## 8. Competition and release status
-
-Target: Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 2 (LoL), with a separate AI workflow story. The development repository is intended to remain private until the owner approves publication. Official submission requires a public repository with an open-source license and the other deliverables listed in Hackathon Scope.
-
-Official references: [competition](https://cloud9.devpost.com/), [rules](https://cloud9.devpost.com/rules), [submission specifics](https://cloud9.devpost.com/details/submission-specifics), [GRID starter](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter). External requirements were checked on 2026-11-30 and must be checked again before submission.
-
-## License, Commercial Use & Trademarks
-
-- **Open-source license:** Source code in this repository is licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)**. See [LICENSE](LICENSE) for the complete license text and [NOTICE](NOTICE) for copyright and legal disclosures.
+- **Author & copyright holder:** `Mykola Shaulskyi` (`support@kairon-rift.com`).
+- **Open-source license:** First-party source code in this repository is licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 - **Commercial licensing:** Alternative commercial licensing (without GNU AGPLv3 copyleft obligations) is available directly from the copyright holder (`Mykola Shaulskyi`) via `support@kairon-rift.com`.
-- **Trademarks & brand exclusion:** [LICENSE](LICENSE) applies strictly to source code and grants no rights to use the **Kairon Rift** name, trademarks, wordmarks, Oracle Flow visual marks, or brand identity in third-party forks, products, or deployments.
+- **Trademarks & brand exclusion:** [LICENSE](LICENSE) applies strictly to source code and grants no rights to use the **Kairon Rift** name, trademarks, wordmarks, visual marks, or brand identity in third-party forks, products, or deployments.
 - **Third-party notices:** Attributions for third-party skills, fonts, and external data sources are recorded in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). They do not license restricted datasets.
 - **Riot Games notice:** Kairon Rift isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

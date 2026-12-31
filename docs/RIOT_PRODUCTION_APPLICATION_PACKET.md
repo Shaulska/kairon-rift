@@ -8,7 +8,7 @@ Owner review draft updated for WF-190, 29 December 2026. Use the application ans
 |---|---|
 | Product | Kairon Rift |
 | Game | League of Legends |
-| Operator | Mykola Shaulskyi |
+| Operator | Kairon Rift project operator |
 | Website | https://kairon-rift.com |
 | Public tour | https://kairon-rift.com/overview/ |
 | Privacy policy | https://kairon-rift.com/privacy/ |
