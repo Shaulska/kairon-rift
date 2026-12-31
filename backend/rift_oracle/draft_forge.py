@@ -30,15 +30,17 @@ def passport(ids, structural):
 
     if len(rows) < len(ids):
         gap("MISSING_STRUCTURAL_DATA", "Metrics cover known profiles only.", "Check the local edition or review manually.")
-    ad = fmean(r["damage_ad_pct"] for r in rows) if rows else None
+    splits = [r["damage_ad_pct"] for r in rows if r["damage_ad_pct"] is not None]
+    ad = fmean(splits) if splits else None
     engage = max((r["engage_score"] for r in rows), default=None)
     peel = max((r["disengage_score"] for r in rows), default=None)
     label = "UNKNOWN"
-    if rows:
+    if ad is not None:
         label = "HEAVY_AD" if ad >= 70 else "HEAVY_AP" if ad <= 30 else "BALANCED"
         if label != "BALANCED":
             gap("SINGLE_DAMAGE_PROFILE_" + label, "Damage leans " + label[-2:] + ".",
                 "Compare an AP threat." if ad >= 70 else "Compare an AD threat.")
+    if rows:
         if engage < .65:
             gap("NO_RELIABLE_ENGAGE", "No strong initiation profile.", "Test a frontline initiator.")
         if peel < .5:
@@ -52,7 +54,7 @@ def passport(ids, structural):
     return StructuralPassport(
         passport_basis="DDRAGON_DETERMINISTIC_STRUCTURAL", evaluated_slots=len(ids),
         ddragon_build=rows[0]["ddragon_build"] if rows else None, structural_coverage_count=len(rows),
-        damage_ad_avg_pct=ad, damage_ap_avg_pct=100-ad if rows else None, damage_profile_label=label,
+        damage_ad_avg_pct=ad, damage_ap_avg_pct=100-ad if ad is not None else None, damage_profile_label=label,
         engage_max=engage, engage_avg=fmean(r["engage_score"] for r in rows) if rows else None,
         disengage_max=peel, range_counts=counts("range_band"), waveclear_counts=counts("waveclear_band"),
         scaling_counts=counts("scaling_profile"), gaps=gaps)
@@ -61,7 +63,7 @@ def passport(ids, structural):
 def anchors(profile):
     return {name for name, present in (
         ("Engage", profile["engage_score"] >= .65), ("Waveclear", profile["waveclear_band"] == "HIGH"),
-        ("AP threat", profile["damage_ap_pct"] > 50), ("AD threat", profile["damage_ad_pct"] > 50),
+        ("AP threat", profile["damage_ap_pct"] is not None and profile["damage_ap_pct"] > 50), ("AD threat", profile["damage_ad_pct"] is not None and profile["damage_ad_pct"] > 50),
     ) if present}
 
 
@@ -77,7 +79,8 @@ def resilience(slot, allies, legal, structural, pick):
         def distance(other):
             row = structural[other]
             return (len(set(reasons) - anchors(row)),
-                    abs(profile["damage_ad_pct"]-row["damage_ad_pct"])/100
+                    (abs(profile["damage_ad_pct"]-row["damage_ad_pct"])/100
+                     if None not in (profile["damage_ad_pct"], row["damage_ad_pct"]) else 1)
                     + sum(abs(profile[k]-row[k]) for k in ("engage_score","disengage_score"))
                     + sum(profile[k] != row[k] for k in ("range_band","waveclear_band","scaling_profile")), other)
         matches = sorted(legal.intersection(structural), key=distance)
@@ -311,14 +314,17 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
         bans, blind, responses = (row["bans"],row["blind"],row["responses"]) if row else (0,0,0)
         total = meta["total_matches"]
         future = passport([*allies,cid], structural)
-        fit = len(gaps - {g.code for g in future.gaps}) if cid in structural else -1
+        future_gaps = {g.code for g in future.gaps}
+        closed, introduced = sorted(gaps - future_gaps), sorted(future_gaps - gaps)
+        fit = len(closed) - len(introduced) if cid in structural else -1
         candidates.append(dict(**stats, bans=bans, blind_picks=blind, response_picks=responses,
             presence_rate=(stats["games"]+bans)/total if total else None,
             blind_rate=blind/(blind+responses) if blind+responses else None,
             structural_profile=structural.get(cid), structural_fit=fit,
+            gaps_closed=closed, gaps_introduced=introduced,
             synergies=[pair("synergy",cid,role,c,r) for c,r in allies.items()],
             matchups=[pair("matchup",cid,role,c,r) for c,r in threats.items() if c != cid],
-            objective_score_basis="Descriptive role presence, shrunk pair rates and structural gaps closed. Non-predictive.",
+            objective_score_basis="Descriptive role presence, shrunk pair rates and net structural gap change. Non-predictive.",
             coach_override=annotations.get((role,cid))))
 
     def rank(candidate):

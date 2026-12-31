@@ -199,7 +199,13 @@ class KbService:
             patches = [r[0] for r in db.execute("""SELECT patch_id FROM kb_champion_structural
                 GROUP BY patch_id ORDER BY patch_major,patch_minor""")]
             n = db.execute("SELECT count(DISTINCT champion_id) FROM kb_champion_structural").fetchone()[0]
+            built = db.execute("SELECT value FROM kb_meta WHERE key='built_at_utc'").fetchone()
+            latest = db.execute(
+                "SELECT max(game_date_utc) FROM kb_pro_matches WHERE ?='ALL_TIER1' OR league=?",
+                (league, league),
+            ).fetchone()[0]
             return KbStatusResponse(**meta, configured=True, available_patches=patches,
+                                    latest_match_utc=latest, built_at_utc=built[0] if built else None,
                                     structural_champions_count=n, active_reset_patch=reset)
 
     def champions(self, query: KbQuery, reset, *, by_presence: bool = False):

@@ -126,13 +126,16 @@ function CandidateDetails({ candidate: c }: { candidate: ForgeCandidate }) {
       event.currentTarget.querySelector("summary")?.focus({ preventScroll: true });
     }}>
       <summary>
-        Fit &amp; pairs · {c.structural_fit < 0 ? "Unknown" : c.structural_fit + " gaps closed"}
+        Fit &amp; pairs · {!c.structural_profile ? "Unknown" :
+          c.gaps_closed.length + " closed · " + c.gaps_introduced.length + " introduced"}
         {c.sparse_support && <span className="forge-warning">Low sample</span>}
       </summary>
       {open && <>
         <p>{c.structural_profile?.tags.join(" · ") || "No profile"} · Blind {pct(c.blind_rate)}</p>
         <p>{gameCount(c.games)} in role · {c.bans} {c.bans === 1 ? "ban" : "bans"} across all roles</p>
         <EvidenceDetails row={c} />
+        {!!c.gaps_introduced.length && <p>Introduced · {c.gaps_introduced.map(words).join(", ")}</p>}
+        {!!c.gaps_closed.length && <p>Closed · {c.gaps_closed.map(words).join(", ")}</p>}
         <p>{c.objective_score_basis}</p>
         <PairList rows={c.synergies} />
         <PairList rows={c.matchups} vs />
@@ -1590,7 +1593,7 @@ export function DraftForgePanel(props: Props) {
                         <>
                           {profile && (
                             <div className="forge-slot-stats">
-                              AD {profile.damage_ad_pct}% · AP {profile.damage_ap_pct}% · {words(profile.range_band)} ·
+                              AD {pctSplit(profile.damage_ad_pct)} · AP {pctSplit(profile.damage_ap_pct)} · {words(profile.range_band)} ·
                               Engage {numeric(profile.engage_score)}
                             </div>
                           )}

@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 
 from pydantic import Field
-from rift_contracts.models import Contract, Digest, Identifier, NonNegativeInt, PositiveInt, Probability, PriorityDraftStep
+from rift_contracts.models import Timestamp, Contract, Digest, Identifier, NonNegativeInt, PositiveInt, Probability, PriorityDraftStep
 
 from .draft_range_models import DraftRangeStatus
 from .scouting_models import ScoutingSourceMode
@@ -35,7 +35,28 @@ class ResearchRun(Contract):
     rejection_reason: str | None
 
 
+class LocalPreflight(Contract):
+    grid_archive_admitted: bool
+    scouting_mode: ScoutingSourceMode
+    scouting_schema_v2: bool
+    frozen_m02_matched: bool
+    grid_open_access_key_present: bool
+
+
+class PublicMatchup(Contract):
+    patch_id: Identifier
+    blue_team_id: Identifier
+    blue_team_name: str
+    red_team_id: Identifier
+    red_team_name: str
+
+
 class ResearchRunsResponse(Contract):
+    local_preflight: LocalPreflight | None = None
+    public_matchup: PublicMatchup | None = None
+    latest_receipt_utc: Timestamp | None = None
+    latest_match_utc: Timestamp | None = None
+    built_at_utc: Timestamp | None = None
     schema_version: Literal["1.0"] = "1.0"
     runs: list[ResearchRun]
     registry_status: Literal["CONFIGURED", "UNCONFIGURED"]
@@ -79,7 +100,7 @@ class ResearchCandidate(Contract):
     champion_id: Identifier
     champion_name: str
     riot_catalog_image_url: str | None
-    m02_probability: Probability
+    m02_probability: Probability | None
     b0_probability: Probability | None
     delta_vs_b0: float | None
     b0_rank: PositiveInt | None
@@ -87,6 +108,12 @@ class ResearchCandidate(Contract):
 
 
 class ResearchComparison(Contract):
+    m02_status: Literal["AVAILABLE", "UNMATCHED_SOURCE", "UNAVAILABLE"]
+    patch_id: str | None
+    as_of: Timestamp | None
+    eligible_maps: NonNegativeInt | None
+    eligible_actions: NonNegativeInt | None
+    latest_receipt: Timestamp | None
     status: DraftRangeStatus
     context_sha256: Digest
     basis: Literal["WORKSPACE_SNAPSHOT", "HYPOTHETICAL_PREFIX"]

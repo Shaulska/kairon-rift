@@ -94,12 +94,13 @@ export function SeriesRosterPanel({ state, disabled, canConfirm, save }: {
   const [selection, setSelection] = useState<string[]>(() => roles.map(role =>
     roster?.players.find(p => p.role === role && base?.starter_ids.includes(p.player_id))?.player_id ?? ""));
   const practiceStart = game === 2 && series.fixture_id === "practice-cloud9-g2";
-  if (!roster && (!editable || (game !== 1 && !practiceStart))) return null;
+  const imported = series.completed_maps.every(map => map.history_basis === "STAFF_ATTESTED");
+  if (!roster && (!editable || draft.actions.length || (!imported && !practiceStart))) return null;
   const confirmed = current?.starter_ids;
   const changed = !confirmed || !selection.every(id => confirmed.includes(id));
   const priorPicks = new Set(series.completed_maps.filter(m => m.game_no < game)
     .flatMap(m => Object.values(m.picks).flat())).size;
-  const status = !roster ? "Practice only · confirm first" : !current ? "No five confirmed" :
+  const status = !roster ? "Starters unconfirmed" : !current ? "No five confirmed" :
     roster.status === "POOL_FITS" ? "Five have available picks" : "Pool conflict";
   return <details className="kr-series-roster panel" open={Boolean(roster && !current && editable)}>
     <summary>

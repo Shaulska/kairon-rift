@@ -51,7 +51,7 @@ def archive_pools(state: dict, scouting) -> dict:
 def _assign(candidates, fixed, roles, roster, observed, examples):
     """Maximum weight matching over 32 role subsets. Every fixed pick must be included."""
     best = {0: (0, {})}
-    for cid in candidates:
+    for cid in sorted(candidates):
         options = {} if cid in fixed else best.copy()
         for index, role in enumerate(ROLES):
             if cid in roles and roles[cid] != role:
@@ -125,7 +125,7 @@ def continuation(state, *, pools=None, reserved=None, excluded=(), roles=None):
                               total=totals.get(role, 0), outside_pool=bool(roster and basis != "STARTER")))
         assignments[team] = slots
         additions = [s for s in slots if not s["fixed"]]
-        additions.sort(key=lambda s: -s["count"])
+        additions.sort(key=lambda s: (-s["count"], ROLES.index(s["role"]), s["champion_id"]))
         for i, slot in zip((i for i in indices if i not in turns), additions, strict=True):
             turns[i] = slot["champion_id"]
             remaining.remove(turns[i])

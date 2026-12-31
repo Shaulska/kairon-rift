@@ -31,6 +31,15 @@ def _apply(state: dict, action: dict) -> None:
 def _continue_draft(state: dict, rules: Ruleset, opening_pool: list[str], fallback: str) -> None:
     # Fillers follow fictional catalog order. Hold the coach's flexible pick for
     # the final game wherever the branch has kept it available.
+    if fixture.is_manual(state):
+        # A conditional continuation carries picks only. Future sides and results are assumptions.
+        from .draft_simulation import continuation
+
+        reserve = (fallback,) if state["game_no"] < rules.max_games else ()
+        turns, _ = continuation(state, excluded=reserve)
+        for index, step in enumerate(domain.require_draft_order(state)):
+            _apply(state, {"kind": step.kind, "acting_team_id": step.team_id, "champion_id": turns[index]})
+        return
     fillers = iter(champion for champion in opening_pool if champion != fallback)
     use_fallback = fallback in opening_pool and state["game_no"] == rules.max_games
     for step in domain.require_draft_order(state):

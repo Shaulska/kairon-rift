@@ -293,11 +293,14 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
             onClick={() => edit({ [field]: team[field].filter(c => c !== id) })}>{name(id)}</Button>)}
         </div>;
       })}
-      <p>Our bans exclude primary and backup picks. Enemy bans only stress-test the original pools.</p>
+      <p>Primary picks exclude our bans. Joint coverage excludes both teams’ selected bans.</p>
     </details>
     {result && populated && report && <section className="clash-readout kr-surface-z0" id="clash-readout" tabIndex={-1} aria-label="Squad readiness">
       <div>
         <h2>Primary comp · {report.evaluated_slots}/5</h2>
+        <p>Squad · {words(result.squad_status)} · {result.max_distinct_fill}/5 distinct picks after both teams’ bans.
+          {!!result.deficient_roles.length && <> Add a ready alternative for {result.deficient_roles.map(r => lanes[r].name).join(" / ")}.</>}
+        </p>
         <div className="clash-row">
           {result.primary_comp.map(slot => <span className="clash-primary" key={slot.role}>
             {portrait(slot.champion_id)} {name(slot.champion_id)}
@@ -325,7 +328,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
       <div>
         <h2>Structural passport</h2>
         <p>{report.structural_coverage_count} profiles · Data Dragon {report.ddragon_build ?? "unavailable"}</p>
-        {report.damage_ad_avg_pct !== null && <>
+        {report.damage_ad_avg_pct === null ? <p>AD / AP split unknown</p> : <>
           <strong>AD {report.damage_ad_avg_pct.toFixed(0)}% · AP {report.damage_ap_avg_pct?.toFixed(0)}%</strong>
           <div className="clash-split" aria-hidden="true"><span style={{ width: report.damage_ad_avg_pct + "%" }} /></div>
           <small>Engage and Peel use the highest 0–1 score on the team. Defense and class tags only. Check actual abilities.</small>

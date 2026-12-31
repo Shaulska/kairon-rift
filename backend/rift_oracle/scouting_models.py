@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 
 from rift_contracts.models import (
     Contract, Identifier, NonNegativeInt, NonNegativeNumber, PositiveInt, Probability, Timestamp,
@@ -104,6 +104,33 @@ class DraftRecall(Contract):
     actual_picks: list[str]
 
 
+class AccessExclusions(Contract):
+    prior_pick: NonNegativeInt
+    banned: NonNegativeInt
+    taken: NonNegativeInt
+
+
+class ChampionPriority(ChampionFrequency):
+    k_picked: NonNegativeInt = 0
+    n_open: NonNegativeInt = 0
+    n_total: NonNegativeInt = 0
+    unknown_count: NonNegativeInt = 0
+    first_turn_k: NonNegativeInt = 0
+    access_exclusions: AccessExclusions = Field(default_factory=lambda: AccessExclusions(prior_pick=0, banned=0, taken=0))
+    pick_when_open_rate: Probability | None = None
+
+    @model_validator(mode="after")
+    def validate_partition(self):
+        excluded = self.access_exclusions
+        if not self.first_turn_k <= self.k_picked <= self.n_open:
+            raise ValueError("Open picks must fit the known opportunities.")
+        if self.n_open + self.unknown_count + excluded.prior_pick + excluded.banned + excluded.taken != self.n_total:
+            raise ValueError("Opening access must partition all maps.")
+        if self.pick_when_open_rate != (self.k_picked / self.n_open if self.n_open else None):
+            raise ValueError("Opening rate requires a known denominator.")
+        return self
+
+
 class SeriesGameDraftSummary(Contract):
     opening_access: list[OpeningAccess] = Field(default_factory=list)
     recall: DraftRecall | None = None
@@ -112,7 +139,7 @@ class SeriesGameDraftSummary(Contract):
     series: NonNegativeInt
     pick_actions: NonNegativeInt
     ban_actions: NonNegativeInt
-    top_picks: list[ChampionFrequency]
+    top_picks: list[ChampionPriority]
     top_bans: list[ChampionFrequency]
 
 
@@ -213,6 +240,7 @@ class ScoutingExclusions(Contract):
 
 
 class ScoutingFindingCandidate(Contract):
+    adjusted_p_value: Probability | None = None
     finding_id: Identifier
     axis: ScoutingAxis
     title: str

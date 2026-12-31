@@ -216,7 +216,8 @@ def classify_blind_picks_point_in_time(
         blind_status = "UNCLASSIFIABLE"
         if resolved_role is not None:
             blind_status = "RESPONSE" if resolved_role in resolved_roles_by_team[opp] else "BLIND"
-            resolved_roles_by_team[tid].add(resolved_role)
+        # The new prefix may resolve an earlier flex without changing its historical classification.
+        resolved_roles_by_team[tid] = {next(iter(m)) for m in flex.marginals if len(m) == 1}
         result[(tid, champ)] = {
             "turn": int(step["turn"]),
             "side": str(step["side"]),
@@ -756,6 +757,14 @@ def _draft_exercise(team_id, selected_maps, rows, games):
                         counts["b1_open"] += 1
                         counts["b1_picked"] += int(bool(pick))
                         counts["b1_first"] += int(bool(pick) and pick["turn"] == first)
+            n_open = counts["open_maps"]
+            picked = counts["picked_when_open"]
+            candidate.update(
+                k_picked=picked, n_open=n_open, n_total=game["maps"], unknown_count=unknown,
+                first_turn_k=counts["first_team_pick"],
+                access_exclusions={key: counts[key] for key in ("prior_pick", "banned", "taken")},
+                pick_when_open_rate=picked / n_open if n_open else None,
+            )
             game["opening_access"].append(dict(champion_name=name, unknown=unknown, **counts))
         if not examples:
             continue
@@ -829,7 +838,7 @@ def _series_adaptation_finding(
                 + (distribution[k - 1] * chance if k else 0.0)
                 for k in range(len(distribution) + 1)
             ]
-        results.append((sum(distribution[:early[champion] + 1]) * len(tested), champion))
+        results.append((min(1.0, sum(distribution[:early[champion] + 1]) * len(tested)), champion))
     if not results or min(results)[0] > ADAPTATION_ALPHA:
         return None
     champion = min(results)[1]
@@ -837,7 +846,8 @@ def _series_adaptation_finding(
     return {
         "finding_id": f"scout:{team_id}:SERIES_ADAPTATION:{cutoff[:10]}",
         "axis": "SERIES_ADAPTATION",
-        "title": "Champion kept for later games",
+        "title": "Observed later-game usage",
+        "adjusted_p_value": min(results)[0],
         "summary": (
             f"{team_name} picked {champion} in {early[champion]}/{len(paired)} Game 1 maps "
             f"({_pct(early[champion] / len(paired))}) and {later[champion]}/{later_maps} maps in Games 2–5 "
@@ -1418,6 +1428,9 @@ class ScoutingService:
             ],
         }
 
+        for game in series_adaptation["games"]:
+            for candidate in game["top_picks"]:
+                candidate.update(n_total=game["maps"], unknown_count=game["maps"])
         if exercise_rows:
             for game in series_adaptation["games"]:
                 game["opening_access"] = []

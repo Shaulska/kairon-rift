@@ -37,7 +37,8 @@ export function RosterSubPopover({
     canManageLineup && state.stage === "DRAFT" && !draft.locked && !disabled;
 
   const canRegister = editable && draft.actions.length === 0 &&
-    (mapNo === 1 || (mapNo === 2 && series.fixture_id === "practice-cloud9-g2"));
+    (series.completed_maps.every(m => m.history_basis === "STAFF_ATTESTED") ||
+      (mapNo === 2 && series.fixture_id === "practice-cloud9-g2"));
   const currentMapLineup = roster?.lineups.find((l) => l.game_no === mapNo);
   const baseLineup = currentMapLineup ?? roster?.lineups.at(-1);
 

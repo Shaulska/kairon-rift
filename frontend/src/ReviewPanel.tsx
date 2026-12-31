@@ -154,12 +154,13 @@ function SavedReviews({
   const [missing, setMissing] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const record = state.series.completed_maps.find(m => m.map_id === map);
+  const attested = record?.history_basis === "STAFF_ATTESTED";
   const history = state.series.completed_maps.filter(m => record && m.game_no <= record.game_no);
   const names = new Map(state.draft.pool.map(c => [c.champion_id, c.name]));
   const notes = (saved?.map_notes?.length ? saved.map_notes : state.carried_notes ?? [])
     .filter(n => n.map_no === record?.game_no);
   useEffect(() => {
-    if (!map) return;
+    if (!map || attested) return;
     const controller = new AbortController();
     api
       .review(state.workspace_id, map, controller.signal)
@@ -183,7 +184,7 @@ function SavedReviews({
         }
       });
     return () => controller.abort();
-  }, [state.workspace_id, map, onAuthError, attempt]);
+  }, [state.workspace_id, map, attested, onAuthError, attempt]);
 
   const responses = new Map<
     string,
@@ -213,7 +214,7 @@ function SavedReviews({
           <option value="">Choose a confirmed map</option>
           {state.series.completed_maps.map((item) => (
             <option key={item.map_id} value={item.map_id}>
-              Map {item.game_no}
+              Map {item.game_no}{item.history_basis === "STAFF_ATTESTED" && " · Staff attested"}
             </option>
           ))}
         </select>
@@ -222,7 +223,8 @@ function SavedReviews({
         setError("");
         setAttempt(n => n + 1);
       }}>Retry</Button></div>}
-      {record && (saved || missing) && <div className="kr-map-facts">
+      {record && (saved || missing || attested) && <div className="kr-map-facts">
+        {attested && <p role="status">Staff attested · Winner and spent picks only. Bans, turn order and telemetry are unknown.</p>}
         {missing && <p role="status">Summary only · Original snapshot unavailable. Showing confirmed series records and any carried notes.</p>}
         <div className="kr-peek-card-head">
           <h3>Map {record.game_no} · Score after this map</h3>
@@ -255,7 +257,7 @@ function SavedReviews({
           <span>{note.text}</span>
         </p>)}
       </div>}
-      {map && !saved && !missing && !error && <p role="status">Loading saved review…</p>}
+      {map && !attested && !saved && !missing && !error && <p role="status">Loading saved review…</p>}
       {saved?.review && (
         <>
           {saved.readiness?.lineup_confirmed_at

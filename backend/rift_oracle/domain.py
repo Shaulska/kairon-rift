@@ -93,11 +93,34 @@ def new_manual_state(
     actor_id: str = ACTOR_ID,
     catalog_path: Path = DEFAULT_CACHE,
 ) -> dict:
-    """Create an empty coach-authored BO3 / BO5 manual series state with zero rehearsal fixtures."""
+    """Start a manual draft after any staff-attested Fearless history."""
     validated = setup if isinstance(setup, ManualSeriesSetup) else ManualSeriesSetup.model_validate(setup)
     champions, universe_source = resolve_manual_champions(validated.champion_pool, catalog_path=catalog_path)
     universe = {item["champion_id"] for item in champions}
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+    prior = validated.prior_maps or []
+    game_no = len(prior) + 1
+    scores = {validated.home_team_id: 0, validated.away_team_id: 0}
+    completed = []
+    spent = set()
+    for game in prior:
+        scores[game.winner_team_id] += 1
+        spent.update(game.home_picks + game.away_picks)
+        completed.append({
+            "map_id": f"{workspace_id}-map-{game.game_no}", "game_no": game.game_no,
+            "winner_team_id": game.winner_team_id, "confirmed_at": now,
+            "history_basis": "STAFF_ATTESTED", "blue_team_id": game.blue_team_id,
+            "picks": {validated.home_team_id: game.home_picks, validated.away_team_id: game.away_picks},
+            "selection": None, "bans": None,
+        })
+    if spent:
+        canonical = universe
+        if validated.champion_pool is not None:
+            catalog, _ = resolve_manual_champions(None, catalog_path=catalog_path)
+            canonical = {item["champion_id"] for item in catalog}
+        if not spent <= universe & canonical:
+            raise DomainError("ILLEGAL_ACTION", "Use canonical series champion IDs for prior maps.", 422)
 
     roster_state: dict | None = None
     if validated.roster is not None:
@@ -108,7 +131,7 @@ def new_manual_state(
         if validated.starter_ids is not None:
             by_id = {p["player_id"]: p for p in players}
             starters = [by_id[pid] for pid in validated.starter_ids]
-            if not _can_fill([p["champion_ids"] for p in starters], []):
+            if not _can_fill([[cid for cid in p["champion_ids"] if cid not in spent] for p in starters], []):
                 raise DomainError(
                     "LINEUP_UNAVAILABLE",
                     "These five starters cannot cover five distinct champions from the series pool.",
@@ -116,7 +139,7 @@ def new_manual_state(
                 )
             lineups.append(
                 LineupRecord(
-                    game_no=1,
+                    game_no=game_no,
                     starter_ids=list(validated.starter_ids),
                     confirmed_by=actor_id,
                     confirmed_at=now,
@@ -146,27 +169,27 @@ def new_manual_state(
             "teams": teams,
             "champions": champions,
             "universe_source": universe_source,
-            "map_selections": {"1": {"blue_team_id": blue_team, "first_pick_team_id": first_pick_team}},
+            "map_selections": {str(game_no): {"blue_team_id": blue_team, "first_pick_team_id": first_pick_team}},
         },
         "schema_version": "1.0",
         "workspace_id": workspace_id,
         "branch_id": f"{workspace_id}-main",
         "series_id": f"{workspace_id}-series",
         "series_context_version": 1,
-        "game_no": 1,
-        "map_id": f"{workspace_id}-map-1",
+        "game_no": game_no,
+        "map_id": f"{workspace_id}-map-{game_no}",
         "state_version": 0,
         "generation_id": "gen-" + uuid4().hex,
         "stage": "DRAFT",
-        "draft": new_draft(workspace_id, 1),
+        "draft": new_draft(workspace_id, game_no),
         "plan": None,
         "plan_history": [],
         "replay_session_id": None,
         "cursor_game_ms": None,
         "as_of": now,
         "history_cutoff": now,
-        "scores": {validated.home_team_id: 0, validated.away_team_id: 0},
-        "completed_maps": [],
+        "scores": scores,
+        "completed_maps": completed,
         "recommendations": [],
         "coach_responses": [],
         "review": None,
@@ -248,6 +271,8 @@ def current_context(state: dict) -> dict:
         semantic["selection"] = selection.model_dump(exclude_defaults=True)
         for item, previous in zip(semantic["confirmed_history"], state["completed_maps"]):
             item["selection"] = previous["selection"]
+            if previous.get("history_basis"):
+                item.update(history_basis=previous["history_basis"], blue_team_id=previous["blue_team_id"])
     if state.get("roster"):
         semantic["roster"] = state["roster"]
     assessment_view = state.get("assessment")

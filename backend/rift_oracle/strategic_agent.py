@@ -335,7 +335,9 @@ def _format_clock_ms(ms: int) -> str:
     return f"{minutes:02d}:{secs:02d}.{frac:03d}"
 
 
-def _format_pct(prob: float) -> str:
+def _format_pct(prob: float | None) -> str:
+    if prob is None:
+        return "unknown"
     return f"{prob * 100.0:.1f}%"
 
 
@@ -1333,7 +1335,7 @@ class StrategicAgentService:
             dr_summary = (
                 f"Shadow range (M02_L2_cond, MODEL_NOT_ADMITTED) for turn {dr['turn']} "
                 f"({dr['acting_team_name']} {dr['action_kind']}): top candidate {top_cand['champion_name']} "
-                f"at {_format_pct(float(top_cand['probability']))}, with {_format_pct(float(dr['other_mass'] or 0.0))} "
+                f"at {_format_pct(float(top_cand['probability']))}, with {_format_pct(dr['other_mass'])} "
                 f"outside Top-{len(dr['candidates'])} ({dr['other_count']} champions); max 5! flex entropy "
                 f"{max_entropy:.2f} bits, unassigned mass {_format_pct(max_unassigned)}."
             )
@@ -1471,7 +1473,7 @@ class StrategicAgentService:
             available_option = (
                 f"For turn {dr['turn']} ({dr['acting_team_name']} {dr['action_kind']}), shadow range ranks "
                 f"{top_cand['champion_name']} first at {_format_pct(float(top_cand['probability']))} "
-                f"(outside Top-{len(dr['candidates'])}: {_format_pct(float(dr['other_mass'] or 0.0))} across {dr['other_count']} champions)."
+                f"(outside Top-{len(dr['candidates'])}: {_format_pct(dr['other_mass'])} across {dr['other_count']} champions)."
                 if dr["status"] == "ACTIVE_TURN" and top_cand is not None
                 else f"Draft range status is {dr['status']}; continue manual drafting or open Strategy Plan to compare branches."
             )
@@ -1524,7 +1526,7 @@ class StrategicAgentService:
                 f"Map {state['game_no']} (draft v{dr['draft_version']}) has {dr['legal_pool_size']} legal champions "
                 f"({len(fearless_spent)} removed by Fearless carryover). On turn {dr['turn']} ({dr['acting_team_name']} "
                 f"{dr['action_kind']}), shadow M02_L2_cond puts {top_cand['champion_name']} at "
-                f"{_format_pct(float(top_cand['probability']))} with {_format_pct(float(dr['other_mass'] or 0.0))} "
+                f"{_format_pct(float(top_cand['probability']))} with {_format_pct(dr['other_mass'])} "
                 f"outside Top-{len(dr['candidates'])} (max 5! flex entropy {max_entropy:.2f} bits, "
                 f"unassigned mass {_format_pct(max_unassigned)}). Pool basis is {pool_basis} "
                 f"(official tournament disablements are not verified); M01 map-win remains ABSTAIN (MODEL_NOT_ADMITTED)."

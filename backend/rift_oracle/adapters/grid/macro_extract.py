@@ -564,14 +564,16 @@ class MacroExtractor:
                 self._economy(row, t, mark)
             for p in t.get("players", ()):
                 pid = stable_id(p.get("id"))
-                if not pid or pid in self._quarantined or not any(k in p for k in (*ECONOMY, "position")):
+                if not pid or pid in self._quarantined or not any(k in p for k in (*ECONOMY, "position", "alive")):
                     continue
                 key = (tid, pid)
                 row = frame["players"].get(key)
                 if row is None:
                     row = frame["players"][key] = _entity({"team_id": tid, "player_id": pid},
-                                                         (*ECONOMY, "position", "sector", "pit_proximity", "role"))
+                                                         (*ECONOMY, "position", "sector", "pit_proximity", "role", "alive"))
                 self._economy(row, p, mark)
+                if "alive" in p:
+                    _put(row, "alive", p["alive"] if type(p["alive"]) is bool else None, mark)
                 if "position" in p:
                     point = _position(p["position"])
                     _put(row, "position", point, mark)

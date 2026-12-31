@@ -15,7 +15,8 @@ def _fresh_series(state, workspace_id, actor_id, catalog_path):
         return domain.new_state(workspace_id, state["fixture_id"])
     source = state["manual_series"]
     home, away = source["teams"]
-    first = source["map_selections"]["1"]
+    selections = source["map_selections"]
+    first = selections[min(selections, key=int)]
     clean = domain.new_manual_state(workspace_id, {
         "home_team_id": home["team_id"], "home_team_name": home["name"],
         "away_team_id": away["team_id"], "away_team_name": away["name"],
@@ -148,3 +149,57 @@ def practice_series(store, actor):
         }
         for wid, game, stage, scores, teams, patch, version, saved in rows
     ]}
+
+
+def saved_series(store, actor, *, offset=0, limit=20, q=None, origin="ALL", game_no=None):
+    """Active revisions only. Apply authorization and search before pagination."""
+    require_operation(actor, "workspace.read")
+    owner = None if actor.auth_mode == "LOCAL_LOOPBACK" else actor.team_id
+    require_team_access(actor, owner)
+    fictional = fixture.teams_for({})
+    where = ["w.owner_team_id IS NOT DISTINCT FROM %s",
+             "(NOT (state ? 'series_backup') OR state #>> '{series_backup,restored_at}' IS NOT NULL)"]
+    params = [owner]
+    if origin == "PRACTICE":
+        where.append("state->>'fixture_id' = 'practice-cloud9-g2'")
+    elif origin != "ALL":
+        where.append("COALESCE(state->>'origin', 'SYNTHETIC') = %s")
+        params.append(origin)
+        if origin == "MANUAL":
+            where.append("state->>'fixture_id' <> 'practice-cloud9-g2'")
+    if game_no is not None:
+        where.append("state->>'game_no' = %s")
+        params.append(str(game_no))
+    if q and q.strip():
+        where.append("""strpos(lower(COALESCE(
+            (state #>> '{manual_series,teams,0,name}') || ' vs ' || (state #>> '{manual_series,teams,1,name}'),
+            %s)), lower(%s)) > 0""")
+        params.extend([" vs ".join(t["name"] for t in fictional), q.strip()])
+    with store.connect() as db:
+        rows = db.execute("""
+            SELECT w.workspace_id, state->>'game_no', state->>'stage', state->'scores',
+                   state #> '{manual_series,teams}', state->>'patch_id', state->>'state_version',
+                   latest.recorded_at, state->>'fixture_id', state #>> '{manual_series,max_games}',
+                   state #>> '{series_backup,restored_at}' IS NOT NULL
+            FROM rift_workspaces w
+            CROSS JOIN LATERAL (
+                SELECT recorded_at FROM rift_decision_ledger
+                WHERE workspace_id = w.workspace_id ORDER BY sequence DESC LIMIT 1
+            ) latest
+            WHERE """ + " AND ".join(where) + """
+            ORDER BY latest.recorded_at DESC, w.workspace_id DESC
+            LIMIT %s OFFSET %s
+        """, (*params, limit + 1, offset)).fetchall()
+    entries = []
+    for wid, game, stage, scores, manual, patch, revision, saved, fid, maximum, restored in rows[:limit]:
+        teams = manual or fictional
+        entries.append({
+            "workspace_id": wid, "label": " vs ".join(t["name"] for t in teams),
+            "origin": "MANUAL" if manual else "SYNTHETIC", "fixture_id": fid,
+            "is_practice": fid == "practice-cloud9-g2", "restored": restored,
+            "game_no": int(game), "stage": stage, "patch_id": patch, "state_version": int(revision),
+            "max_games": int(maximum) if manual else fixture.rules_for({"fixture_id": fid}).max_games,
+            "score": "–".join(str(scores[t["team_id"]]) for t in teams),
+            "saved_at": saved.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+        })
+    return {"entries": entries, "has_more": len(rows) > limit}

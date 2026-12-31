@@ -196,9 +196,9 @@ def main() -> None:
         "Data Dragon": catalog_path,
         "GRID source": monitor_source_root,
     }
-    active = [f"{name}={path}" for name, path in connected.items() if path is not None]
+    active = [name for name, path in connected.items() if path is not None]
     if active:
-        print("Connected local data: " + "; ".join(active), flush=True)
+        print("Local inputs detected: " + ", ".join(active) + ". Check admission in Lab > Observer & Replay Tools.", flush=True)
     if discovered.get("rebuild_scouting_db"):
         print("Leaguepedia scouting archive needs refresh; run scripts/sync_all_data.py --once before using real-draft scouting.", flush=True)
 

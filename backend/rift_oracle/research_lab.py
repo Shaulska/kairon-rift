@@ -1,9 +1,12 @@
 """Curated offline evidence. Never discover files, run experiments or infer promotion."""
+import os
 import sqlite3
+from datetime import UTC, datetime
 
 from . import fixture
 from .domain import DomainError
-from .draft_range import MODEL_ID, SERVING_ADMISSION
+from .draft_range import EMBARGO, MODEL_ID, SERVING_ADMISSION
+from .scouting import format_utc_sortable
 from .ops_models import ModelPromotionDecision
 from .ops_runner import ModelRegistryService, OpsRunner
 from .research_lab_models import ResearchGate, ResearchRun, ResearchRunsResponse
@@ -141,13 +144,44 @@ _RUNS = [
 ]
 
 
-def research_runs(runner: OpsRunner | None) -> ResearchRunsResponse:
+def _public_snapshot(scouting):
+    if getattr(scouting, "source_mode", None) != "LEAGUEPEDIA_ARCHIVE":
+        return {}
+    now = datetime.now(UTC)
+    with scouting._connection() as db:
+        # A real pair from a complete disclosed draft, without replaying its turns.
+        matchup = db.execute("""
+            SELECT m.patch AS patch_id, m.team_id AS blue_team_id, b.name AS blue_team_name,
+                   m.opponent_id AS red_team_id, r.name AS red_team_name
+            FROM team_maps m JOIN teams b ON b.team_id=m.team_id JOIN teams r ON r.team_id=m.opponent_id
+            WHERE m.side='blue' AND m.draft_complete AND m.patch IS NOT NULL
+              AND m.released_at < ? AND m.source_received_at <= ?
+            GROUP BY m.patch, m.team_id, m.opponent_id, b.name, r.name
+            ORDER BY max(m.released_at) DESC, count(*) DESC, m.team_id, m.opponent_id LIMIT 1
+        """, (format_utc_sortable(now - EMBARGO), format_utc_sortable(now))).fetchone()
+        latest, receipt = db.execute("""
+            SELECT max(as_of), max(source_received_at) FROM team_maps WHERE source_received_at <= ?
+        """, (format_utc_sortable(now),)).fetchone()
+        built = db.execute("SELECT value FROM meta WHERE key='built_at_utc'").fetchone()
+    return dict(public_matchup=dict(matchup) if matchup else None,
+                latest_match_utc=latest, latest_receipt_utc=receipt, built_at_utc=built[0] if built else None)
+
+
+def research_runs(runner: OpsRunner | None, *, scouting=None, local=False,
+                  archive_admitted=False, frozen_matched=False) -> ResearchRunsResponse:
     # A host can inject a writable runner. Always read its database via mode=ro.
     registry = ModelRegistryService(runner.db_path, read_only=True) if runner else None
     try:
         models = registry.list_models() if registry else []
         decisions = registry.list_promotion_decisions() if registry else []
+        preflight = None
+        if local:
+            preflight = dict(grid_archive_admitted=archive_admitted, scouting_mode=scouting.source_mode,
+                             scouting_schema_v2=scouting._source_received_available,
+                             frozen_m02_matched=frozen_matched,
+                             grid_open_access_key_present=bool(os.getenv("RIFT_GRID_OPEN_ACCESS_KEY", "").strip()))
         return ResearchRunsResponse(
+            local_preflight=preflight, **_public_snapshot(scouting),
             draft_order=fixture.FIRST_SELECTION_RULES.draft_order,
             fixture_roster={c["champion_id"]: c["name"] for c in fixture.SERIES_CHAMPIONS},
             runs=_RUNS, registry_status="CONFIGURED" if registry else "UNCONFIGURED",

@@ -1,14 +1,15 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { RoleMark } from "./RoleMark";
-import { ChampionPortrait, useCatalogPortraits } from "./Champion";
+import { ChampionPortrait, useCatalogLookup } from "./Champion";
 import { useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type FormEvent } from "react";
 import type {
   AuthStatusResponse,
   EmailRegisterRequest,
   HostedRedeemTicketRequest,
   ManualSeriesSetup,
-  PracticeSeriesItem,
+  SavedSeriesItem,
+  PriorMapInput,
   RosterPlayer,
   ScoutingTeamsResponse,
 } from "../../contracts/generated/http";
@@ -89,16 +90,6 @@ export const MANUAL_SIX_PLAYER_PRESET: RosterRow[] = [
   { role: "SUPPORT", player_id: "P05", display_name: "Nilo", champions: "Alistar, Braum, Leona, Nautilus, Rakan" },
   { role: "TOP", player_id: "P06", display_name: "Bram", champions: "Aatrox, Jax, Jayce, Ornn, Renekton, Rumble" },
 ];
-
-function slugifyTeamId(name: string, fallback: string): string {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-  return slug ? `team-${slug}` : fallback;
-}
 
 export function DemoAccessGate({
   busy,
@@ -622,56 +613,123 @@ function TeamSelect({ choices, ...props }: ComponentPropsWithoutRef<"select"> & 
   );
 }
 
-function practiceStamp(item: PracticeSeriesItem) {
-  return item.saved_at.slice(0, 16).replace("T", " ") + " UTC · " + item.workspace_id.slice(-6);
-}
+type OpenSeries = (id: string, revision: number) => Promise<void>;
+type Origin = "ALL" | "MANUAL" | "PRACTICE" | "SYNTHETIC";
 
-type OpenPractice = (id: string, revision: number) => Promise<void>;
-
-function SavedPractices({ busy, onOpen }: { busy: boolean; onOpen: OpenPractice }) {
-  const [entries, setEntries] = useState<PracticeSeriesItem[] | null>(null);
+function SavedSeries({ busy, onOpen }: { busy: boolean; onOpen: OpenSeries }) {
+  const [entries, setEntries] = useState<SavedSeriesItem[]>([]);
+  const [q, setQuery] = useState("");
+  const [origin, setOrigin] = useState<Origin>("ALL");
+  const [offset, setOffset] = useState(0);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  function refresh() {
+    setEntries([]);
+    setOffset(0);
+    setMore(false);
+    setSelected("");
+    setError("");
+    setLoading(true);
+    setAttempt(n => n + 1);
+  }
   useEffect(() => {
     const controller = new AbortController();
-    api.practiceSeries(controller.signal).then(result => {
-      if (!controller.signal.aborted) setEntries(result.entries);
-    }).catch(() => {
-      if (!controller.signal.aborted) setError("Saved practices unavailable.");
-    });
-    return () => controller.abort();
-  }, [attempt]);
+    const timer = window.setTimeout(async () => {
+      try {
+        const page = await api.savedSeries({ offset, q, origin }, controller.signal);
+        if (controller.signal.aborted) return;
+        setEntries(prev => Array.from(new Map([...prev, ...page.entries].map(row => [row.workspace_id, row])).values()));
+        setMore(page.has_more);
+      } catch {
+        if (!controller.signal.aborted) setError("Saved series unavailable.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, q ? 200 : 0);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [q, origin, offset, attempt]);
+  const item = entries.find(row => row.workspace_id === selected);
+  function summary(row: SavedSeriesItem) {
+    return [row.label, "BO" + row.max_games, "Game " + row.game_no, row.stage, row.score,
+      "Patch " + (row.patch_id ?? "unknown"), "rev " + row.state_version,
+      row.saved_at.slice(0, 16).replace("T", " ") + " UTC", row.workspace_id.slice(-6),
+      row.is_practice ? "Practice" : row.origin === "MANUAL" ? "Manual" : "Synthetic",
+      row.restored && "Restored"].filter(Boolean).join(" · ");
+  }
+  return <section className="panel kr-saved" aria-label="Saved series">
+    <h2>Saved series</h2>
+    <div className="kr-saved-filters">
+      <label className="planning-field">Search saved series
+        <input type="search" placeholder="Team or matchup" value={q} disabled={busy}
+          onChange={e => { setQuery(e.target.value); refresh(); }} />
+      </label>
+      <label className="planning-field">Origin
+        <select value={origin} disabled={busy} onChange={e => { setOrigin(e.target.value as Origin); refresh(); }}>
+          <option value="ALL">All</option><option value="MANUAL">Manual</option>
+          <option value="PRACTICE">Practice</option><option value="SYNTHETIC">Synthetic</option>
+        </select>
+      </label>
+    </div>
+    {error ? <div className="kr-actions" role="alert">{error}
+      <Button variant="secondary" onClick={refresh}>Reload series</Button></div> : <>
+      {entries.length > 0 && <label className="planning-field">Series and revision
+        <TeamSelect aria-label="Series and revision" value={selected} disabled={busy || loading}
+          choices={[{value:"", label:"Choose a series"}, ...entries.map(row => ({value:row.workspace_id, label:summary(row)}))]}
+          onChange={e => setSelected(e.target.value)} />
+      </label>}
+      {loading ? <small role="status">Checking saved series…</small> : !entries.length &&
+        <small role="status">{q || origin !== "ALL" ? "No matching series." : "Your series will appear here after creation."}</small>}
+      {entries.length > 0 && <div className="kr-actions">
+        <Button variant="secondary" disabled={!item || busy || loading} onClick={() => {
+          if (item) void onOpen(item.workspace_id, item.state_version)
+            .catch(() => setError("Series changed or unavailable. Reload and check the revision."));
+        }}>Open saved series</Button>
+        {more && <Button variant="ghost" disabled={busy || loading} onClick={() => {
+          setLoading(true); setOffset(n => n + 20);
+        }}>Load more</Button>}
+      </div>}
+    </>}
+  </section>;
+}
 
-  if (error) return <div className="kr-actions" role="alert">
-    {error}
-    <Button variant="secondary" disabled={busy} onClick={() => {
-      setEntries(null);
-      setSelected("");
-      setError("");
-      setAttempt(n => n + 1);
-    }}>Reload practices</Button>
-  </div>;
-  if (!entries) return <small role="status">Checking saved practices…</small>;
-  if (!entries.length) return null;
-  const practice = entries.find(row => row.workspace_id === selected);
-  return <div className="kr-saved-practices">
-    <label className="planning-field">Saved practices
-      <select aria-label="Saved practice series" disabled={busy} value={selected}
-        onChange={event => setSelected(event.target.value)}>
-        <option value="">Choose a practice</option>
-        {entries.map(item => <option key={item.workspace_id} value={item.workspace_id}>
-          Game {item.game_no} · {item.stage} · {item.score} · Patch {item.patch_id ?? "unknown"} · rev {item.state_version} · {practiceStamp(item)}
-        </option>)}
-      </select>
-    </label>
-    <Button variant="secondary" disabled={busy || !practice} onClick={() => {
-      if (practice) void onOpen(practice.workspace_id, practice.state_version)
-        .catch(() => setError("Practice changed or unavailable. Check the latest list."));
-    }}>Open saved practice</Button>
-    {practice && <small role="status">{practice.label} · {practiceStamp(practice)}</small>}
+function TeamPicker({ side, teams, name, selected, disabled, change }: {
+  side: "home" | "away"; teams: ScoutingTeamsResponse["teams"]; name: string; selected: string;
+  disabled: boolean; change: (id: string, name: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [custom, setCustom] = useState(false);
+  const title = side === "home" ? "Home" : "Away";
+  const key = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const matches = teams.filter(team => team.team_id === selected || [team.name, team.team_id,
+    team.name.split(/\s+/).map(word => word[0]).join(""), team.name.replace(/([A-Z])[a-z]+/g, "$1"),
+  ].some(alias => key(alias).includes(key(query))));
+  return <div className="planning-field">
+    {teams.length > 0 && !custom ? <>
+      <label className="planning-field">Search {side} team
+        <input type="search" value={query} placeholder="Name or abbreviation" disabled={disabled}
+          onChange={e => { setQuery(e.target.value); change("", ""); }} />
+      </label>
+      <TeamSelect aria-label={"Choose " + side + " team from archive"} required disabled={disabled}
+        value={selected} onChange={e => {
+          const team = teams.find(t => t.team_id === e.target.value);
+          change(team?.team_id ?? "", team?.name ?? "");
+        }} choices={[{value:"", label:matches.length ? "Choose " + side + " team" : "No matching teams"},
+          ...matches.map(t => ({value:t.team_id, label:t.name + " · " + t.map_count + " maps"}))]} />
+    </> : <label className="planning-field">{title} team name
+      <input type="text" required maxLength={80} value={name} placeholder="Custom team" disabled={disabled}
+        onChange={e => change("", e.target.value)} />
+    </label>}
+    {teams.length > 0 && <Button variant="ghost" disabled={disabled} onClick={() => {
+      setCustom(!custom); setQuery(""); change("", "");
+    }}>{custom ? "Choose archive team" : "Use custom team name"}</Button>}
   </div>;
 }
+
+type PriorGame = { winner: "home" | "away" | ""; home: string[]; away: string[] };
+const blankGame = (): PriorGame => ({winner:"", home:[], away:[]});
 
 export function Welcome({
   busy,
@@ -680,6 +738,7 @@ export function Welcome({
   onCreateManual,
   hosted,
   canPractice,
+  canReadSeries,
   onOpenWorkspace,
   onReturn,
 }: {
@@ -689,13 +748,14 @@ export function Welcome({
   onCreateManual?: (setup: ManualSeriesSetup, practice?: boolean) => void;
   hosted?: boolean;
   canPractice?: boolean;
-  onOpenWorkspace: OpenPractice;
+  canReadSeries: boolean;
+  onOpenWorkspace: OpenSeries;
   onReturn?: () => void;
 }) {
-  const portraits = useCatalogPortraits(Boolean(canPractice && onCreateManual));
+  const { images: portraits, names } = useCatalogLookup(Boolean(onCreateManual && canCreate));
   const [fixtureId, setFixtureId] = useState("connected-two-map-v1");
-  const [homeName, setHomeName] = useState("Pine");
-  const [awayName, setAwayName] = useState("Ember");
+  const [homeName, setHomeName] = useState("");
+  const [awayName, setAwayName] = useState("");
   const [yourTeam, setYourTeam] = useState<"home" | "away">("home");
   const [seriesFormat, setSeriesFormat] = useState<"BO3" | "BO5">("BO3");
   const [patchId, setPatchId] = useState("27.01");
@@ -704,6 +764,7 @@ export function Welcome({
   const [rosterRows, setRosterRows] = useState<RosterRow[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [archiveTeams, setArchiveTeams] = useState<ScoutingTeamsResponse | null>(null);
+  const [tutorialTeams, setTutorialTeams] = useState<ScoutingTeamsResponse["teams"]>([]);
   const [archiveTeamsLoaded, setArchiveTeamsLoaded] = useState(false);
   const [homeArchiveTeamId, setHomeArchiveTeamId] = useState("");
   const [awayArchiveTeamId, setAwayArchiveTeamId] = useState("");
@@ -715,6 +776,12 @@ export function Welcome({
       .then((data) => {
         if (controller.signal.aborted) return;
         setArchiveTeams(data.synthetic ? null : data);
+        if (data.synthetic) {
+          setTutorialTeams(data.teams);
+          // The offline tutorial can start a custom scrimmage without an archive link.
+          setHomeName(name => name || data.teams.find(t => t.team_id === "team-aurora")?.name || "");
+          setAwayName(name => name || data.teams.find(t => t.team_id === "team-ember")?.name || "");
+        }
         setArchiveTeamsLoaded(true);
       })
       .catch(() => {
@@ -728,16 +795,23 @@ export function Welcome({
   const homeTeamName = homeArchiveTeam?.name ?? homeName.trim();
   const awayTeamName = awayArchiveTeam?.name ?? awayName.trim();
 
-  const teamFieldId = useId();
+  const [history, setHistory] = useState<PriorGame[]>([]);
+  const gameNo = history.length + 1;
+  const spent = new Set(history.flatMap(game => [...game.home, ...game.away]));
+  const wins = (side: "home" | "away") => history.filter(game => game.winner === side).length;
+  const clinched = Math.max(wins("home"), wins("away")) >= (seriesFormat === "BO3" ? 2 : 3);
+  const complete = history.every(g => g.winner && g.home.length === 5 && g.away.length === 5);
+  function setGame(index: number, patch: Partial<PriorGame>) {
+    setHistory(rows => rows.map((row, i) => i === index ? {...row, ...patch} : row));
+  }
+  function setStart(number: number) {
+    setHistory(rows => Array.from({length: number - 1}, (_, i) => rows[i] ?? blankGame()));
+    setFormError(null);
+  }
   const teamChoices = [
     { value: "home", label: homeTeamName ? `Home (${homeTeamName})` : "Home" },
     { value: "away", label: awayTeamName ? `Away (${awayTeamName})` : "Away" },
   ];
-  const archiveChoices = archiveTeams?.teams.length ? [
-    { value: "", label: "Custom / enter a name" },
-    ...archiveTeams.teams.map(team => ({ value: team.team_id, label: `${team.name} · ${team.map_count} maps` })),
-  ] : null;
-
   function updateRow(index: number, patch: Partial<RosterRow>) {
     setRosterRows((prev) =>
       prev.map((row, idx) => (idx === index ? { ...row, ...patch } : row)),
@@ -755,8 +829,10 @@ export function Welcome({
       setFormError("Enter both team names and a patch version.");
       return;
     }
-    const homeTeamId = homeArchiveTeam?.team_id ?? slugifyTeamId(cleanHome, "team-home");
-    const awayTeamId = awayArchiveTeam?.team_id ?? slugifyTeamId(cleanAway, "team-away");
+    if (clinched || !complete) return;
+    const teamId = (name: string) => tutorialTeams.find(t => t.name === name)?.team_id ?? "custom-" + crypto.randomUUID();
+    const homeTeamId = homeArchiveTeam?.team_id ?? teamId(cleanHome);
+    const awayTeamId = awayArchiveTeam?.team_id ?? teamId(cleanAway);
     if (awayTeamId.toLowerCase() === homeTeamId.toLowerCase()) {
       setFormError("Choose two distinct teams; archive identities must remain unambiguous.");
       return;
@@ -810,6 +886,10 @@ export function Welcome({
       ruleset_id: `fearless-${seriesFormat.toLowerCase()}-v1`,
       blue_team_id: blueTeamId,
       first_pick_team_id: firstPickTeamId,
+      ...(history.length ? { prior_maps: history.map((game, i) => ({
+        game_no: i + 1, winner_team_id: game.winner === "home" ? homeTeamId : awayTeamId,
+        home_picks: game.home as PriorMapInput["home_picks"], away_picks: game.away as PriorMapInput["away_picks"],
+      })) as ManualSeriesSetup["prior_maps"] } : {}),
       ...(roster ? { roster, starter_ids: starterIds } : {}),
     });
   }
@@ -833,7 +913,6 @@ export function Welcome({
                 }, true)}>Start Game 2 practice</Button>
             </div>
             <small>Simulated opener and note · No plan activated · Register starters before the first Game 2 turn</small>
-            <SavedPractices busy={busy} onOpen={onOpenWorkspace} />
           </div>
           <div className="kr-scorecard">
             <div className="kr-overline">Game 2 · FlyQuest first pick</div>
@@ -851,80 +930,22 @@ export function Welcome({
         <section className="panel" aria-label="Manual series setup">
           <h2><KaironIcon name="contour-series" size={18} /> Manual series · BO3 or BO5</h2>
           <p className="body-muted">
-            Set up Fearless with your teams, an optional 5–15 player roster,
-            role tasks, carried map notes, and dual staff/player briefs. Zero synthetic fixtures.
+            Choose two teams and the next game. Earlier picks leave both pools. Bans reset each game.
           </p>
 
           <form className="kr-manual-form" onSubmit={submitManual}>
             <div className="kr-form-row">
-              <div className="planning-field">
-                <label htmlFor={teamFieldId + (homeArchiveTeamId ? "-home-archive" : "-home")}>Home team name</label>
-                {archiveChoices && archiveTeams && (
-                  <TeamSelect
-                    choices={archiveChoices}
-                    id={teamFieldId + "-home-archive"}
-                    aria-label="Choose home team from archive"
-                    value={homeArchiveTeamId}
-                    disabled={busy || !canCreate}
-                    onChange={(event) => {
-                      const nextTeamId = event.target.value;
-                      setHomeArchiveTeamId(nextTeamId);
-                      setHomeName(archiveTeams.teams.find((team) => team.team_id === nextTeamId)?.name ?? "");
-                      setFormError(null);
-                    }}
-                  />
-                )}
-                <input
-                  id={teamFieldId + "-home"}
-                  type="text"
-                  required
-                  maxLength={64}
-                  value={homeName}
-                  hidden={Boolean(homeArchiveTeamId)}
-                  disabled={busy || !canCreate}
-                  onChange={(e) => {
-                    setHomeName(e.target.value);
-                    setHomeArchiveTeamId("");
-                  }}
-                />
-                {homeArchiveTeam && <small>Linked to archive · Choose Custom to edit</small>}
-              </div>
-              <div className="planning-field">
-                <label htmlFor={teamFieldId + (awayArchiveTeamId ? "-away-archive" : "-away")}>Away team name</label>
-                {archiveChoices && archiveTeams && (
-                  <TeamSelect
-                    choices={archiveChoices}
-                    id={teamFieldId + "-away-archive"}
-                    aria-label="Choose away team from archive"
-                    value={awayArchiveTeamId}
-                    disabled={busy || !canCreate}
-                    onChange={(event) => {
-                      const nextTeamId = event.target.value;
-                      setAwayArchiveTeamId(nextTeamId);
-                      setAwayName(archiveTeams.teams.find((team) => team.team_id === nextTeamId)?.name ?? "");
-                      setFormError(null);
-                    }}
-                  />
-                )}
-                <input
-                  id={teamFieldId + "-away"}
-                  type="text"
-                  required
-                  maxLength={64}
-                  value={awayName}
-                  hidden={Boolean(awayArchiveTeamId)}
-                  disabled={busy || !canCreate}
-                  onChange={(e) => {
-                    setAwayName(e.target.value);
-                    setAwayArchiveTeamId("");
-                  }}
-                />
-                {awayArchiveTeam && <small>Linked to archive · Choose Custom to edit</small>}
-              </div>
+              <TeamPicker side="home" teams={archiveTeams?.teams ?? []} selected={homeArchiveTeamId}
+                name={homeName} disabled={busy || !canCreate || !archiveTeamsLoaded}
+                change={(id, name) => { setHomeArchiveTeamId(id); setHomeName(name); setFormError(null); }} />
+              <TeamPicker side="away" teams={archiveTeams?.teams ?? []} selected={awayArchiveTeamId}
+                name={awayName} disabled={busy || !canCreate || !archiveTeamsLoaded}
+                change={(id, name) => { setAwayArchiveTeamId(id); setAwayName(name); setFormError(null); }} />
             </div>
             {archiveTeamsLoaded && !archiveTeams && (
               <p className="body-muted" role="status">
-                No verified real-draft archive is connected. Custom names remain available but cannot match archive evidence automatically.
+                {tutorialTeams.length ? "Offline tutorial names use fictional teams. Edit them to create custom teams." :
+                  "No archive connected. Custom teams have no linked scouting evidence."}
               </p>
             )}
 
@@ -943,7 +964,10 @@ export function Welcome({
                 <select
                   value={seriesFormat}
                   disabled={busy || !canCreate}
-                  onChange={(e) => setSeriesFormat(e.target.value as "BO3" | "BO5")}
+                  onChange={e => {
+                    setSeriesFormat(e.target.value as "BO3" | "BO5");
+                    if (e.target.value === "BO3" && gameNo > 3) setStart(3);
+                  }}
                 >
                   <option value="BO3">BO3 (First to 2)</option>
                   <option value="BO5">BO5 (First to 3)</option>
@@ -964,7 +988,7 @@ export function Welcome({
 
             <div className="kr-form-row">
               <label className="planning-field">
-                Map 1 Blue Side
+                Map {gameNo} Blue Side
                 <TeamSelect
                   choices={teamChoices}
                   value={blueSide}
@@ -973,7 +997,7 @@ export function Welcome({
                 />
               </label>
               <label className="planning-field">
-                Map 1 First Pick
+                Map {gameNo} First Pick
                 <TeamSelect
                   choices={teamChoices}
                   value={firstPick}
@@ -983,6 +1007,47 @@ export function Welcome({
               </label>
             </div>
 
+            <label className="planning-field">Start at map
+              <select value={gameNo} disabled={busy || !canCreate} onChange={e => setStart(Number(e.target.value))}>
+                <option value={1}>Game 1 (fresh)</option>
+                {(seriesFormat === "BO3" ? [2,3] : [2,3,4,5]).map(n =>
+                  <option key={n} value={n} disabled={!Object.keys(names).length}>Game {n}</option>)}
+              </select>
+              {!Object.keys(names).length && <small>Later games require the local champion catalog.</small>}
+            </label>
+            {!!history.length && <div className="kr-prior">
+              <strong role="status">{wins("home")}–{wins("away")} · {spent.size}/{10 * history.length} spent</strong>
+              <small>Staff attestation · Confirm winners and picks only. Prior bans and turn order stay unknown.</small>
+              {history.map((game, i) => <fieldset key={i} disabled={busy || !canCreate}>
+                <legend>Map {i + 1}</legend>
+                <label className="planning-field">Map {i + 1} winner
+                  <select required value={game.winner} onChange={e => setGame(i, {winner:e.target.value as PriorGame["winner"]})}>
+                    <option value="">Choose winner</option>
+                    {teamChoices.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  </select>
+                </label>
+                {(["home", "away"] as const).map(side => <div className="planning-field" key={side}>
+                  <label className="planning-field">
+                    {side === "home" ? homeTeamName || "Home" : awayTeamName || "Away"} · {game[side].length}/5
+                    {game[side].length < 5 && <select value="" aria-label={"Map " + (i+1) + " " + side + " pick"}
+                      onChange={e => setGame(i, {[side]:[...game[side], e.target.value]})}>
+                      <option value="" disabled>Add spent champion</option>
+                      {Object.keys(names).filter(id => !spent.has(id)).map(id =>
+                        <option key={id} value={id}>{names[id]}</option>)}
+                    </select>}
+                  </label>
+                  <div className="kr-prior-picks">
+                    {game[side].map(id => <button key={id} type="button" title={"Remove " + names[id]}
+                      aria-label={"Remove " + names[id] + " from Map " + (i+1) + " " + side}
+                      onClick={() => setGame(i, {[side]:game[side].filter(c => c !== id)})}>
+                      <ChampionPortrait name={names[id]} imagePath={portraits[id]} compact fallbackLabel="No art" />
+                      {names[id]} ×
+                    </button>)}
+                  </div>
+                </div>)}
+              </fieldset>)}
+              {clinched && <p role="alert">Series already won. Check winners or choose an earlier starting game.</p>}
+            </div>}
             <details className="kr-roster-disclosure" open={rosterRows.length > 0}>
               <summary>
                 Series Roster (5–15 players · optional{" "}
@@ -1091,7 +1156,7 @@ export function Welcome({
             <div className="recommendation-actions">
               <Button
                 type="submit"
-                disabled={busy || !canCreate || !onCreateManual}
+                disabled={busy || !canCreate || !onCreateManual || !complete || clinched}
                 title={!canCreate ? "Coach or Analyst role required" : undefined}
               >
                 Create manual series
@@ -1110,6 +1175,8 @@ export function Welcome({
           </form>
         </section>
 
+        <div className="kr-series-options">
+          {canReadSeries && <SavedSeries busy={busy} onOpen={onOpenWorkspace} />}
         <section className="panel" aria-label="Synthetic rehearsal">
           <div className="section-kicker">SYNTHETIC REHEARSAL · GUIDED PRACTICE</div>
           <h2>Aurora vs Ember</h2>
@@ -1178,6 +1245,7 @@ export function Welcome({
             </div>
           </div>
         </section>
+        </div>
       </div>
 
       <section className="panel prepare-observer">

@@ -109,7 +109,11 @@ export function DraftRangePanel({
   }, [workspaceId, branchId, gameNo, draftVersion, contextId, contextHash, topK, attempt, busy, onAuthError]);
 
   const currentData = data && data.context_hash === contextHash ? data : null;
-  const withheld = currentData?.status === "REGIME_WITHHELD";
+  const publicHistory = currentData?.source_mode === "LEAGUEPEDIA_ARCHIVE";
+  const withheld = currentData?.status === "REGIME_WITHHELD" ||
+    (publicHistory && currentData.status === "ACTIVE_TURN");
+  const priorsWithheld = currentData?.status === "REGIME_WITHHELD" ||
+    (publicHistory && currentData.regime_admission_status !== "SAME_REGIME");
 
   return (
     <section
@@ -175,9 +179,7 @@ export function DraftRangePanel({
             {poolBasisLabel(currentData)}
           </span>
           <span className="dr-pill dr-pill-source" data-testid="dr-source-pill">
-            {currentData.source_mode === "SYNTHETIC_FIXTURE"
-              ? "SYNTHETIC FIXTURE"
-              : "LOCAL GRID ARCHIVE"}
+            {currentData.source_mode.replaceAll("_", " ")}
           </span>
         </div>
       )}
@@ -206,6 +208,10 @@ export function DraftRangePanel({
                 {currentData.regime_admission_status} · Draft scores and role priors are withheld for this patch.
                 {" "}Use the legal pool for manual choices.
               </div>
+            ) : publicHistory && currentData.status === "ACTIVE_TURN" ? (
+              <p className="dr-hint" role="status">
+                M02 has no validated Leaguepedia bundle. Check the descriptive B0 baseline in Lab.
+              </p>
             ) : currentData.status === "ACTIVE_TURN" && currentData.candidates.length > 0 ? (
               <>
                 <p className="dr-hint">
@@ -283,7 +289,7 @@ export function DraftRangePanel({
             <div className="dr-block" aria-label="5! Flex Role Ambiguity">
               <div className="dr-block-head">
                 <h3>5! Flex Role Ambiguity</h3>
-                <span className="dr-meta">{withheld ? "Role priors withheld" : "Exact role-assignment marginals"}</span>
+                <span className="dr-meta">{priorsWithheld ? "Role priors withheld" : "Exact role-assignment marginals"}</span>
               </div>
               <div className="dr-flex-teams" data-testid="dr-flex-strip">
                 {currentData.flex_by_team.map((team) => (
@@ -296,7 +302,7 @@ export function DraftRangePanel({
                         {team.status}
                       </span>
                     </div>
-                    {!withheld && (
+                    {!priorsWithheld && (
                       <div className="dr-meta">
                         Entropy {team.entropy_bits.toFixed(2)} bits · Unassigned mass{" "}
                         {formatPct(team.unassigned_mass)}
@@ -370,7 +376,7 @@ export function DraftRangePanel({
               {currentData.effective_release_cutoff}
             </dd>
             <dt>Weights digest</dt>
-            <dd>{currentData.model_weights_sha256}</dd>
+            <dd>{currentData.model_weights_sha256 ?? "No matched bundle"}</dd>
             <dt>Context hash</dt>
             <dd>{currentData.context_hash}</dd>
           </dl>

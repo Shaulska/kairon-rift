@@ -93,6 +93,10 @@ class ClashPoolEvaluateResponse(Contract):
     roles: list[ClashRoleReadiness]
     flex_collisions: list[ClashFlexCollision]
     primary_comp: list[BlueprintSlot]
+    post_ban_comp: list[BlueprintSlot]
+    max_distinct_fill: int = Field(ge=0, le=5)
+    deficient_roles: list[RoleName]
+    squad_status: Literal["READY", "GAP"]
     structural_passport: StructuralPassport
     player_briefs: list[ClashPlayerBriefPayload]
     draft_checklist: list[str]

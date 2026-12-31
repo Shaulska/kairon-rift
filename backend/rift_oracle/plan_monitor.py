@@ -16,6 +16,7 @@ from functools import lru_cache
 import hashlib
 import io
 import json
+import math
 from pathlib import Path
 import threading
 from typing import Any
@@ -460,6 +461,18 @@ def _objective_count_at(snapshot: dict[str, Any], family: str, team_id: str, sec
     return None
 
 
+def _objective_allies(frame, team, objective):
+    if objective == "DRAKE":
+        river, pit = "BOT_RIVER", "DRAGON_PIT_PROXIMITY"
+    elif objective in {"GRUBS", "HERALD", "BARON"}:
+        river, pit = "TOP_RIVER", "UPPER_PIT_PROXIMITY"
+    else:
+        return set()
+    return {p["player_id"] for p in frame.get("players", ())
+            if p.get("player_id") and p.get("team_id") == team and p.get("alive") is not False
+            and p.get("position") is not None and (p.get("sector") == river or p.get("pit_proximity") == pit)}
+
+
 def _evaluate_window_at(
     snapshot: dict[str, Any],
     recent_frames: list[dict[str, Any]],
@@ -508,38 +521,34 @@ def _evaluate_window_at(
         obs_sec = (drake.get("observed_at") or {}).get("respawnClock", {}).get("seconds")
         if obs_sec is None:
             obs_sec = (drake.get("observed_at") or {}).get("alive", {}).get("seconds")
-        respawn = drake.get("respawnClock") or {}
+        clock = drake.get("respawnClock")
+        respawn = clock if isinstance(clock, dict) else {}
         rem = respawn.get("currentSeconds")
+        reason = None
         if drake.get("alive") is True:
-            spawn_s = min(as_of_seconds, 600)
-        elif isinstance(rem, (int, float)):
+            # Preparation has ended. A live objective is not a pending spawn.
+            spawn_s = as_of_seconds
+        elif respawn.get("ticking") is False or respawn.get("ticksBackwards") is False:
+            reason = "OBJECTIVE_TIMER_PAUSED_OR_INVALID"
+        elif type(rem) not in (int, float) or not math.isfinite(rem) or rem < 0:
+            reason = "OBJECTIVE_TIMER_UNOBSERVED"
+        else:
             spawn_s = int(round((obs_sec if obs_sec is not None else as_of_seconds) + rem))
-            if spawn_s > 720 and as_of_seconds >= 656:
-                # Drake was slain and next respawn is minutes away; keep prior window bounds for audit.
-                spawn_s = 600
+        if reason:
+            t_status, t_sat = "UNKNOWN", False
+            t_detail = f"No valid running countdown observed for {objective_name}."
         else:
-            spawn_s = 600
-        earliest_ms = max(0, (spawn_s - 60) * 1000)
-        latest_start_ms = max(0, (spawn_s - 10) * 1000)
-        ready_deadline_ms = (spawn_s + 50) * 1000
-        if earliest_ms <= as_of_ms <= latest_start_ms:
-            t_status = "SATISFIED"
-            t_sat = True
-            t_detail = (
-                f"{objective_name} timer active ({int(rem) if isinstance(rem, (int, float)) else 0}s to spawn); "
-                f"within feasible start window."
-            )
-        elif as_of_ms < earliest_ms:
-            t_status = "UNMET"
-            t_sat = False
-            t_detail = f"{objective_name} preparation opens at {earliest_ms // 60000:02d}:{(earliest_ms // 1000) % 60:02d}."
-        else:
-            t_status = "UNMET"
-            t_sat = False
-            t_detail = (
-                f"Latest feasible start ({latest_start_ms // 60000:02d}:{(latest_start_ms // 1000) % 60:02d}) "
-                f"for {objective_name} has passed."
-            )
+            earliest_ms = max(0, (spawn_s - 60) * 1000)
+            latest_start_ms = max(0, (spawn_s - 10) * 1000)
+            ready_deadline_ms = (spawn_s + 50) * 1000
+            t_sat = drake.get("alive") is not True and earliest_ms <= as_of_ms <= latest_start_ms
+            t_status = "SATISFIED" if t_sat else "UNMET"
+            if t_sat:
+                t_detail = f"{objective_name} timer active ({spawn_s - as_of_seconds}s to spawn) within feasible start window."
+            elif as_of_ms < earliest_ms:
+                t_detail = f"{objective_name} preparation opens at {earliest_ms // 60000:02d}:{(earliest_ms // 1000) % 60:02d}."
+            else:
+                t_detail = f"Latest feasible start for {objective_name} has passed."
         timer_prereq = MonitorPrerequisite(
             prerequisite_id="objective_timer",
             label="Objective spawn timer",
@@ -548,7 +557,7 @@ def _evaluate_window_at(
             required_for_window=True,
             evidence_basis=OBSERVED,
             visibility_basis=VISIBILITY,
-            reason_code=None,
+            reason_code=reason,
             detail=t_detail,
             observed_at_seconds=obs_sec,
             evidence_ids=[f"npc:{raw_nid}"],
@@ -592,10 +601,8 @@ def _evaluate_window_at(
         )
     else:
         latest_frame = observed_ally_frames[-1]
-        ally_players = [p for p in latest_frame.get("players", ()) if p.get("team_id") == ally_team]
-        river_count = sum(1 for p in ally_players if p.get("sector") in _RIVER_SECTORS)
-        pit_count = sum(1 for p in ally_players if p.get("pit_proximity") in _PIT_ZONES)
-        spatial_ok = (river_count >= 2) or (pit_count >= 1 and river_count >= 1)
+        nearby = _objective_allies(latest_frame, ally_team, "DRAKE")
+        spatial_ok = len(nearby) >= 2
         river_prereq = MonitorPrerequisite(
             prerequisite_id="river_pit_proximity",
             label="River & pit spatial presence",
@@ -606,7 +613,7 @@ def _evaluate_window_at(
             visibility_basis=spatial_vis,
             reason_code=None,
             detail=(
-                f"{river_count} allied player(s) in river sector, {pit_count} within pit proximity "
+                f"{len(nearby)} distinct allies in bot river or near Dragon pit "
                 "(observer 2 s coordinate proxy; team vision remains unknown)."
             ),
             observed_at_seconds=latest_frame["seconds"],
@@ -850,9 +857,9 @@ def _evaluate_window_at(
         objective_name=objective_name,
         status=status,
         recommendation_lifecycle=lifecycle,
-        earliest_game_ms=earliest_ms,
-        latest_feasible_start_ms=latest_start_ms,
-        ready_deadline_ms=ready_deadline_ms,
+        earliest_game_ms=earliest_ms if timer_prereq.status != "UNKNOWN" else None,
+        latest_feasible_start_ms=latest_start_ms if timer_prereq.status != "UNKNOWN" else None,
+        ready_deadline_ms=ready_deadline_ms if timer_prereq.status != "UNKNOWN" else None,
         preparation_lead_time_ms=PREPARATION_MS,
         changed_prerequisite=changed,
         consequence=consequence,
@@ -1104,8 +1111,10 @@ def _align_synthetic_window(
             )
             update["prerequisites"] = [timer if p.prerequisite_id == "objective_timer" else p
                                        for p in window.prerequisites]
-        if not team_deadline_known(state, instant, status):
-            update.update(latest_feasible_start_ms=None, ready_deadline_ms=None)
+        # The team's independent confirmation alone can supply the synthetic plan deadline.
+        known = team_deadline_known(state, instant, status)
+        update.update(latest_feasible_start_ms=READY_BY_MS - PREPARATION_MS if known else None,
+                      ready_deadline_ms=READY_BY_MS if known else None)
         update.update(status=status, status_reason=reason, recommendation_lifecycle=lifecycle,
                       changed_prerequisite="objective_timer" if not signal else "river_pit_proximity",
                       consequence="Team preparation is available." if status == "OPEN" else "Hold and verify manually.",

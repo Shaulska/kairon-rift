@@ -30,7 +30,9 @@ def _build_local_scouting_sqlite(path: Path) -> Path:
 def test_bug1_draft_forge_binds_real_scouting_team_id_with_regime_and_as_known_then(postgres, tmp_path):
     """Bug 1: Draft Forge resolves scouting_team_id directly from local SQLite OR synthetic fixture."""
     db_path = _build_local_scouting_sqlite(tmp_path / "scouting_stage02.sqlite")
-    with TestClient(create_app(postgres.get_uri(), scouting_db_path=db_path)) as client:
+    # The fictional C01 series must not depend on the developer's installed Riot catalog.
+    offline = tmp_path / "no-catalog.sqlite"
+    with TestClient(create_app(postgres.get_uri(), scouting_db_path=db_path, catalog_path=offline)) as client:
         assert not client.app.state.scouting.synthetic
         res = client.post(
             "/v1/draft-forge/evaluate",
@@ -67,7 +69,7 @@ def test_bug1_draft_forge_binds_real_scouting_team_id_with_regime_and_as_known_t
         assert missing.status_code == 404
 
     # Synthetic fallback + backward-compatible workspace_id-only mode also work cleanly.
-    with TestClient(create_app(postgres.get_uri())) as syn_client:
+    with TestClient(create_app(postgres.get_uri(), catalog_path=offline)) as syn_client:
         ws = _start(syn_client)
         compat = syn_client.post(
             "/v1/draft-forge/evaluate",

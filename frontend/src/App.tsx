@@ -757,17 +757,16 @@ function AppShell() {
     }
   }
 
-  async function openPractice(id: string, revision: number) {
+  async function openSavedSeries(id: string, revision: number) {
     if (commandInFlight.current || !canLeaveSeries()) return;
     commandInFlight.current = true;
     const sequence = ++requestSequence.current;
-    setBusy("Opening saved practice");
+    setBusy("Opening saved series");
     try {
       const snapshot = await api.load(id);
       if (sequence !== requestSequence.current) return;
-      if (snapshot.workspace_id !== id || snapshot.series.fixture_id !== "practice-cloud9-g2" ||
-          snapshot.series.backup || snapshot.context.state_version !== revision) {
-        throw new Error("Practice changed");
+      if (snapshot.workspace_id !== id || (snapshot.series.backup && !snapshot.series.backup.restored_at) || snapshot.context.state_version !== revision) {
+        throw new Error("Series changed");
       }
       accept(snapshot);
       setNotice(null);
@@ -1063,17 +1062,17 @@ function AppShell() {
         return deny("Playback requires a separate archive check.");
       }
       if (filters?.series_target) {
-        if (dirtyPlan || choosingScenario && !window.confirm("Leave series setup and open the saved practice draft?"))
-          return deny("Resolve unsaved edits before switching practice series.");
+        if (dirtyPlan || choosingScenario && !window.confirm("Leave series setup and open the saved series?"))
+          return deny("Resolve unsaved edits before switching series.");
         const scope = commandScope.current;
         try {
           const incoming = await api.load(filters.series_target, signal);
           if (signal?.aborted || scope !== commandScope.current || commandInFlight.current || noticeRef.current?.stale ||
               incoming.workspace_id !== filters.series_target || incoming.context.state_version !== filters.series_revision ||
-              incoming.series.game_no !== 2 || incoming.series.backup && !incoming.series.backup.restored_at)
-            return deny("Series changed. Select the practice draft again.");
+              incoming.series.backup && !incoming.series.backup.restored_at)
+            return deny("Series changed. Select the saved series again.");
           accept(incoming);
-        } catch { return deny("Cannot open this practice series. Check access and try again."); }
+        } catch { return deny("Cannot open this saved series. Check access and try again."); }
       } else if (!state && ["scouting", "draft", "strategy", "review", "replay"].includes(target)) {
         return deny("Choose a series first.");
       }
@@ -1978,7 +1977,8 @@ function AppShell() {
               hosted={auth?.auth_mode === "HOSTED_TEAM"}
               key={sessionKey}
               canPractice={canManageSeries}
-              onOpenWorkspace={openPractice}
+              canReadSeries={!!auth?.authenticated && !guest && allowed.has("workspace.read")}
+              onOpenWorkspace={openSavedSeries}
               onCreateManual={createManual}
               onReturn={state || view === "scouting" ? () => setChoosingScenario(false) : undefined}
             />

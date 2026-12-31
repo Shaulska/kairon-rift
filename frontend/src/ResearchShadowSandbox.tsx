@@ -18,6 +18,7 @@ function signed(n: number | null, scale = 1) {
 }
 
 function Results({ view }: { view: ResearchComparison }) {
+  const unmatched = view.m02_status === "UNMATCHED_SOURCE";
   const unavailable = view.baseline_status === "UNAVAILABLE";
   return <section className="lab-results" aria-label="Comparison results">
     <div className="research-row" role="status">
@@ -27,8 +28,14 @@ function Results({ view }: { view: ResearchComparison }) {
       <span className="research-status">{view.synthetic ? "Synthetic" : "Historical"} · {view.source_mode}</span>
     </div>
     <p className="research-note">{view.basis.replaceAll("_", " ")} · {view.pool_basis} · {view.pool_basis_caveats.join(" · ")}</p>
+    <p className="research-note">Patch {view.patch_id ?? "unknown"} · {view.eligible_maps ?? "Unknown"} eligible maps
+      {" · "}{view.eligible_actions ?? "Unknown"} actions in pool · As of {view.as_of ?? "unknown"}
+      {" · "}Latest receipt {view.latest_receipt ?? "unknown"}</p>
+    {unmatched && <p role="status">M02 withheld · {view.limitations.find(note => note.includes("public-source bundle")) ??
+      "A matched public-source bundle is required."} Global counts span patches. Leaguepedia · CC BY-SA 3.0.</p>}
+    {unavailable && <p role="status">B0 unavailable. {view.status === "ACTIVE_TURN" ?
+      "No matching global action counts at this cutoff." : "No eligible comparison for this draft state."}</p>}
     {view.candidates.length > 0 && <>
-      {unavailable && <p role="status">B0 unavailable. No matching frozen global action counts at this cutoff.</p>}
       <table className="lab-comparison" aria-label="Next action mass">
         <thead><tr><th>Rank · Champion</th>
           <th>M02<span>_L2_cond</span></th><th><span>M02_</span>B0<span>_pop (α=50)</span></th>
@@ -50,7 +57,7 @@ function Results({ view }: { view: ResearchComparison }) {
             <td key={i}>{n == null ? "—" : (n * 100).toFixed(1) + "%"}</td>)}
           <td /><td /></tr></tfoot>
       </table>
-      {!unavailable && <p className="research-note">Rows follow M02 rank. Positive shift means a higher rank than B0 (α=50).
+      {!unavailable && !unmatched && <p className="research-note">Rows follow M02 rank. Positive shift means a higher rank than B0 (α=50).
         Differences use percentage points.</p>}
     </>}
     {view.status !== "ACTIVE_TURN" && <p>{view.status === "REGIME_WITHHELD" ? "The active patch reset blocks this model." :
@@ -66,14 +73,15 @@ function Results({ view }: { view: ResearchComparison }) {
 export function ResearchShadowSandbox({ workspaceId, data, report }: {
   workspaceId?: string; data?: ResearchRunsResponse; report: (error: unknown) => void;
 }) {
+  const matchup = data?.public_matchup;
   const [workspace, setWorkspace] = useState(Boolean(workspaceId));
   const [catalog, setCatalog] = useState<CatalogView>();
   const [catalogFailed, setCatalogFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [patch, setPatch] = useState("fixture-1");
-  const [blue, setBlue] = useState("team-aurora");
-  const [red, setRed] = useState("team-ember");
-  const [first, setFirst] = useState<ResearchDraftAction["side"] | "">("");
+  const [patch, setPatch] = useState(matchup?.patch_id ?? "fixture-1");
+  const [blue, setBlue] = useState(matchup?.blue_team_id ?? "team-aurora");
+  const [red, setRed] = useState(matchup?.red_team_id ?? "team-ember");
+  const [first, setFirst] = useState<ResearchDraftAction["side"] | "">(matchup ? "BLUE" : "");
   const [fearless, setFearless] = useState(true);
   const [prior, setPrior] = useState<string[]>([]);
   const [actions, setActions] = useState<ResearchDraftAction[]>([]);
@@ -161,9 +169,20 @@ export function ResearchShadowSandbox({ workspaceId, data, report }: {
     <p>Ranks historical next-action frequency over the legal pool. Does not measure win probability or optimal coaching choice.</p>
     <div className="research-row">
       <label>Draft source
-        <select value={workspace ? "series" : "prefix"} onChange={e => { resetResult(); setWorkspace(e.target.value === "series"); }}>
+        <select value={workspace ? "series" : fictional ? "fixture" : "prefix"} onChange={e => {
+          resetResult();
+          const mode = e.target.value;
+          setWorkspace(mode === "series");
+          if (mode === "series") return;
+          setPrior([]); setActions([]); setFirst("BLUE");
+          const real = mode === "prefix" && matchup;
+          setPatch(real ? real.patch_id : "fixture-1");
+          setBlue(real ? real.blue_team_id : "team-aurora");
+          setRed(real ? real.red_team_id : "team-ember");
+        }}>
           {workspaceId && <option value="series">Active series snapshot</option>}
-          <option value="prefix">Hypothetical prefix</option>
+          {(matchup || !fictional) && <option value="prefix">{matchup ? "Leaguepedia · hypothetical prefix" : "Hypothetical prefix"}</option>}
+          <option value="fixture">Synthetic tutorial · fixture-1</option>
         </select>
       </label>
       <label>Top K
@@ -174,6 +193,8 @@ export function ResearchShadowSandbox({ workspaceId, data, report }: {
       {!workspaceId && <span className="research-note">Open or refresh a series to compare its snapshot.</span>}
     </div>
     {!workspace && (!data ? <p>Draft order unavailable until research records load.</p> : <>
+      {matchup && !fictional && blue === matchup.blue_team_id && red === matchup.red_team_id &&
+        <strong>{matchup.blue_team_name} vs {matchup.red_team_name} · Hypothetical draft</strong>}
       <div className="lab-fields">
         <label>Patch or fixture
           <input value={patch} maxLength={32} disabled={Boolean(used.length)} list="lab-patches"
@@ -217,7 +238,7 @@ export function ResearchShadowSandbox({ workspaceId, data, report }: {
         Clear prefix
       </Button></div>}
     </>)}
-    <div><Button disabled={!canCompare || busy} onClick={compare}>{busy ? "Comparing…" : "Compare M02 vs B0_pop"}</Button></div>
+    <div><Button disabled={!canCompare || busy} onClick={compare}>{busy ? "Comparing…" : matchup && !fictional && !workspace ? "Show descriptive B0" : "Compare M02 vs B0_pop"}</Button></div>
     {error && <p role="alert">{error}</p>}
     {result && <Results view={result} />}
   </div>;

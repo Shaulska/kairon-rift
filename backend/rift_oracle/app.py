@@ -25,7 +25,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.types import Message, Receive, Scope, Send
 
-from .series_backup import change_series, practice_series, series_history
+from .series_backup import change_series, practice_series, saved_series, series_history
 from .adapters.grid.coaching import CoachingScenario
 from .adapters.grid.series_state import SeriesStateObserver
 from .adapters.riot_catalog import DEFAULT_CACHE
@@ -110,7 +110,7 @@ from .http_models import (
     ScoutingTeamsResponse,
     WorkspaceCommand,
     WorkspaceSnapshot,
-    PracticeSeriesListResponse,
+    PracticeSeriesListResponse, SavedSeriesListResponse,
     SeriesHistory,
     SendToWorkspaceResponse,
 )
@@ -288,6 +288,14 @@ def create_app(
     scouting = scouting_service if scouting_service is not None else ScoutingService(scouting_db_path)
     store = Store(url, scouting=scouting, catalog_path=catalog_path)
     authenticator = resolve_accounts(store, staff_auth, accounts_auth)
+    if authenticator.mode == "HOSTED_TEAM" and (
+        scouting.source_mode == "LOCAL_GRID_ARCHIVE" or m02_frozen_dir is not None
+        or getattr(draft_range_service, "_has_frozen_weights", False)
+        or getattr(getattr(draft_range_service, "_scouting", None), "source_mode", None) == "LOCAL_GRID_ARCHIVE"
+        or getattr(plan_monitor_service, "source_mode", None) == "LOCAL_GRID_ARCHIVE"
+        or monitor_source_root is not None or scenario is not None
+    ):
+        raise ValueError("Private GRID archives and frozen bundles require local judge mode.")
     if public_free_tier is None:
         public_free_tier = os.getenv("RIFT_PUBLIC_FREE_TIER", "").strip().lower() in {"1", "true", "yes"}
     authenticator.public_free_tier_enabled = public_free_tier
@@ -816,7 +824,12 @@ def create_app(
     def read_research_runs(request: Request):
         principal = authenticator.require_principal(request)
         require_operation(principal, "workspace.read")
-        return research_runs(app.state.ops_runner)
+        return research_runs(
+            app.state.ops_runner, scouting=scouting, local=principal.auth_mode == "LOCAL_LOOPBACK",
+            archive_admitted=(scenario is not None or plan_monitor.source_mode == "LOCAL_GRID_ARCHIVE"),
+            frozen_matched=(scouting.source_mode == "LOCAL_GRID_ARCHIVE"
+                            and draft_range.source_mode == "LOCAL_GRID_ARCHIVE"),
+        )
 
     @app.post("/v1/research/draft-range/compare", response_model=ResearchComparison)
     def compare_draft_range(
@@ -1214,6 +1227,14 @@ def create_app(
             if principal.auth_mode != "LOCAL_LOOPBACK":
                 store.read_state(workspace_id, principal=principal)
             raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
+
+    @app.get("/v1/saved-series", response_model=SavedSeriesListResponse)
+    def list_saved_series(
+        request: Request, offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=50),
+        q: str | None = None, origin: Literal["ALL", "MANUAL", "PRACTICE", "SYNTHETIC"] = "ALL",
+    ):
+        return saved_series(store, authenticator.require_principal(request),
+                            offset=offset, limit=limit, q=q, origin=origin)
 
     @app.get("/v1/practice-series", response_model=PracticeSeriesListResponse)
     def list_practice_series(request: Request):

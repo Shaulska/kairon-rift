@@ -122,7 +122,11 @@ def test_leaguepedia_rows_build_game_numbered_archive_and_plan_finding(tmp_path)
     assert all(game["recall"] is None for game in before_first_receipt["series_adaptation"]["games"])
     assert adaptation["complete_draft_series"] == 12
     assert [(game["maps"], game["series"]) for game in adaptation["games"]] == [(12, 12)] * 3 + [(0, 0)] * 2
-    assert adaptation["games"][1]["top_picks"][0] == {"champion_name": "LaterChamp", "count": 12, "share": 1.0}
+    assert second["top_picks"][0] == {
+        "champion_name": "LaterChamp", "count": 12, "share": 1.0,
+        "k_picked": 12, "n_open": 12, "n_total": 12, "unknown_count": 0, "first_turn_k": 12,
+        "pick_when_open_rate": 1.0, "access_exclusions": {"prior_pick": 0, "banned": 0, "taken": 0},
+    }
     assert profile["objectives"]["team"]["first_dragon"]["known_denominator"] == 0
     assert profile["spatial"]["team"]["observed_maps"] == 0
     assert all(episode["episode_ref"].startswith("leaguepedia:") for episode in profile["episodes"])

@@ -223,6 +223,15 @@ def roster_view(state: dict, pool: list[dict], picks: dict[str, list[str]]) -> d
     return {**roster, "map_lineups": map_lineups, "status": status, "options_by_player": options}
 
 
+def _registration_open(state: dict) -> bool:
+    game = state["game_no"]
+    history = state["completed_maps"]
+    return (not state["draft"]["actions"] and len(history) == game - 1 and (
+        (game == 2 and state.get("fixture_id") == "practice-cloud9-g2")
+        or all(m.get("history_basis") == "STAFF_ATTESTED" for m in history)
+    ))
+
+
 def confirm_lineup(state: dict, target: str, body: dict, *, actor_id: str) -> None:
     """Update only the current, unopened map, never the scores or pick history."""
     from .domain import DomainError, bump, pool, require_resource
@@ -237,8 +246,7 @@ def confirm_lineup(state: dict, target: str, body: dict, *, actor_id: str) -> No
         raise DomainError("STALE_CONTEXT", "The requested lineup is for a different map.", 409)
     prior = state.get("roster")
     if not prior:
-        practice_start = game == 2 and state.get("fixture_id") == "practice-cloud9-g2"
-        if (game != 1 and not practice_start) or not body.get("players"):
+        if not _registration_open(state) or not body.get("players"):
             raise DomainError("ROSTER_REQUIRED", "Register the entire series roster before the first draft.")
         players = body["players"]
         if len({p["player_id"].casefold() for p in players}) != len(players):
@@ -285,8 +293,7 @@ def patch_map_lineup(state: dict, target: str, body: dict, *, actor_id: str) -> 
         raise DomainError("ILLEGAL_ACTION", "Substitute a lineup only before locking the current map draft.")
     prior = state.get("roster")
     if not prior:
-        practice_start = game == 2 and state.get("fixture_id") == "practice-cloud9-g2" and not state["draft"]["actions"]
-        if (game != 1 and not practice_start) or not body.get("players"):
+        if not _registration_open(state) or not body.get("players"):
             raise DomainError("ROSTER_REQUIRED", "Register the entire series roster before confirming a lineup.")
         players = body["players"]
         if len({p["player_id"].casefold() for p in players}) != len(players):

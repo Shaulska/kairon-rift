@@ -137,6 +137,8 @@ class ForgeCandidate(KbChampion):
     synergies: list[ForgePair]
     matchups: list[ForgePair]
     structural_fit: int
+    gaps_closed: list[str]
+    gaps_introduced: list[str]
     objective_score_basis: str
     coach_override: RosterComfortOverrideView | None
 

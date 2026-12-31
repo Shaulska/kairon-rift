@@ -1180,15 +1180,15 @@ class GateEvaluationInput:
     leakage_free: bool
     delta_log_loss: float
     max_delta_log_loss: float = -0.01
-    ece: float = 0.05
+    ece: float | None = None
     max_ece: float = 0.04
     multiclass_calibration_verified: bool = False
-    coverage: float = 0.90
+    coverage: float | None = None
     min_coverage: float = 0.80
-    support_series: int = 50
+    support_series: int | None = None
     min_support_series: int = 30
     subgroup_guardrails_passed: bool = False
-    p95_latency_ms: float = 25.0
+    p95_latency_ms: float | None = None
     latency_budget_ms: float = 100.0
     independent_review_completed: bool = False
     diagnostic_notes: dict[str, Any] = field(default_factory=dict)
@@ -1197,8 +1197,12 @@ class GateEvaluationInput:
 _ALL_REQUIRED_GATES = frozenset({"G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"})
 
 
-def _safe_metric_float(value: float) -> float | str:
-    return value if math.isfinite(value) else str(value)
+def _measured(value: float | None) -> bool:
+    return type(value) in (float, int) and math.isfinite(value)
+
+
+def _safe_metric_float(value: float | None) -> float | str | None:
+    return value if value is None or _measured(value) else str(value)
 
 
 class ModelRegistryService:
@@ -1353,15 +1357,16 @@ class ModelRegistryService:
             and math.isfinite(metrics.max_delta_log_loss)
             and metrics.delta_log_loss <= metrics.max_delta_log_loss
         )
+        missing = "Required measured evidence missing or non-finite."
         g4_passed = bool(
             metrics.multiclass_calibration_verified
-            and math.isfinite(metrics.ece)
+            and _measured(metrics.ece)
             and math.isfinite(metrics.max_ece)
             and 0.0 <= metrics.ece <= 1.0
             and metrics.ece <= metrics.max_ece
         )
         g5_passed = bool(
-            math.isfinite(metrics.coverage)
+            _measured(metrics.coverage) and _measured(metrics.support_series)
             and math.isfinite(metrics.min_coverage)
             and 0.0 <= metrics.coverage <= 1.0
             and metrics.coverage >= metrics.min_coverage
@@ -1371,7 +1376,7 @@ class ModelRegistryService:
             and metrics.support_series >= metrics.min_support_series
         )
         g7_passed = bool(
-            math.isfinite(metrics.p95_latency_ms)
+            _measured(metrics.p95_latency_ms)
             and math.isfinite(metrics.latency_budget_ms)
             and metrics.p95_latency_ms >= 0.0
             and metrics.p95_latency_ms <= metrics.latency_budget_ms
@@ -1405,13 +1410,13 @@ class ModelRegistryService:
                 gate_id="G4",
                 name="Calibration & uncertainty",
                 passed=g4_passed,
-                detail=f"ECE={metrics.ece:.4f} (valid 0..1, max {metrics.max_ece:.4f}), calibration_verified={metrics.multiclass_calibration_verified}.",
+                detail=missing if not _measured(metrics.ece) else f"ECE={metrics.ece:.4f} (valid 0..1, max {metrics.max_ece:.4f}), calibration_verified={metrics.multiclass_calibration_verified}.",
             ),
             ModelGateCheck(
                 gate_id="G5",
                 name="Minimum coverage & support",
                 passed=g5_passed,
-                detail=f"coverage={metrics.coverage:.2%} (valid 0..1, min {metrics.min_coverage:.2%}), series={metrics.support_series} (min {metrics.min_support_series}).",
+                detail=missing if not (_measured(metrics.coverage) and _measured(metrics.support_series)) else f"coverage={metrics.coverage:.2%} (valid 0..1, min {metrics.min_coverage:.2%}), series={metrics.support_series} (min {metrics.min_support_series}).",
             ),
             ModelGateCheck(
                 gate_id="G6",
@@ -1423,7 +1428,7 @@ class ModelRegistryService:
                 gate_id="G7",
                 name="Serving latency budget",
                 passed=g7_passed,
-                detail=f"p95_latency_ms={metrics.p95_latency_ms:.2f} (valid >=0, budget <= {metrics.latency_budget_ms:.2f}).",
+                detail=missing if not _measured(metrics.p95_latency_ms) else f"p95_latency_ms={metrics.p95_latency_ms:.2f} (valid >=0, budget <= {metrics.latency_budget_ms:.2f}).",
             ),
             ModelGateCheck(
                 gate_id="G8",
@@ -1558,7 +1563,7 @@ class ModelRegistryService:
                     "delta_log_loss": _safe_metric_float(metrics.delta_log_loss),
                     "ece": _safe_metric_float(metrics.ece),
                     "coverage": _safe_metric_float(metrics.coverage),
-                    "support_series": metrics.support_series,
+                    "support_series": _safe_metric_float(metrics.support_series),
                     "p95_latency_ms": _safe_metric_float(metrics.p95_latency_ms),
                 },
                 "notes": metrics.diagnostic_notes,

@@ -78,7 +78,7 @@ def _inventory(app):
         assert isinstance(route.original_route, APIRoute), route.path
         assert route.methods and route.path
         routes.extend((method, route.path) for method in route.methods)
-    assert len(routes) == 122
+    assert len(routes) == 123
     assert len(routes) == len(set(routes)), "Duplicate method and path can hide a handler"
     assert ALWAYS_PUBLIC | FREE_TIER_PUBLIC | COPILOT_STAFF | RESEARCH_STAFF <= set(routes)
     assert (COPILOT_STAFF | RESEARCH_STAFF).isdisjoint(ALWAYS_PUBLIC | FREE_TIER_PUBLIC)

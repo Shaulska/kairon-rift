@@ -306,6 +306,10 @@ export type CreateSeriesBody = CreateSyntheticSeriesBody | CreateManualSeriesBod
 type CommandBaseKeys = "schema_version" | "workspace_id" | "context_ref" | "expected_state_version" | "idempotency_key";
 
 export const api = {
+  savedSeries: ({ offset = 0, limit = 20, q = "", origin = "ALL" }: {
+    offset?: number; limit?: number; q?: string; origin?: "ALL" | "MANUAL" | "PRACTICE" | "SYNTHETIC";
+  }, signal: AbortSignal): Promise<import("../../contracts/generated/http").SavedSeriesListResponse> =>
+    requestData("/v1/saved-series?" + new URLSearchParams({offset: String(offset), limit: String(limit), q, origin}), undefined, signal),
   practiceSeries: (signal: AbortSignal): Promise<import("../../contracts/generated/http").PracticeSeriesListResponse> =>
     requestData("/v1/practice-series", undefined, signal),
   seriesBackups: (offset: number, signal: AbortSignal): Promise<import("../../contracts/generated/http").SeriesHistory> =>

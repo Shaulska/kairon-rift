@@ -274,7 +274,7 @@ function RecordLine({ row }: { row: KbRelation | KbChampion }) {
 function Structure({ profile: p }: { profile: KbStructural }) {
   return <p className="kb-structure">
     <strong>{p.tags.join(" · ")}</strong> · {p.range_band} range · {p.waveclear_band} waveclear · {p.scaling_profile} scaling
-    <br />AD/AP proxy {p.damage_ad_pct}/{p.damage_ap_pct} · Engage {p.engage_score.toFixed(2)} · Peel {p.disengage_score.toFixed(2)} · Data Dragon {p.ddragon_build}
+    <br />AD/AP proxy {p.damage_ad_pct == null ? "Unknown" : p.damage_ad_pct + "/" + p.damage_ap_pct} · Engage {p.engage_score.toFixed(2)} · Peel {p.disengage_score.toFixed(2)} · Data Dragon {p.ddragon_build}
   </p>;
 }
 

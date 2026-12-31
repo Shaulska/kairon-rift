@@ -78,7 +78,16 @@ TaskPhaseText = Annotated[str, StringConstraints(strip_whitespace=True, min_leng
 TaskBodyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240, pattern=r"^[^\x00]+$")]
 
 
+class PriorMapInput(Contract):
+    game_no: int = Field(ge=1, le=4)
+    winner_team_id: Identifier
+    home_picks: list[Identifier] = Field(min_length=5, max_length=5)
+    away_picks: list[Identifier] = Field(min_length=5, max_length=5)
+    blue_team_id: Identifier | None = None
+
+
 class ManualSeriesSetup(Contract):
+    prior_maps: list[PriorMapInput] | None = Field(default=None, max_length=4)
     home_team_id: Identifier
     home_team_name: TeamName
     away_team_id: Identifier
@@ -98,6 +107,21 @@ class ManualSeriesSetup(Contract):
         if self.home_team_id.casefold() == self.away_team_id.casefold():
             raise ValueError("home_team_id and away_team_id must be distinct case-insensitively.")
         valid_teams = (self.home_team_id, self.away_team_id)
+        wins = dict.fromkeys(valid_teams, 0)
+        spent: set[str] = set()
+        for number, game in enumerate(self.prior_maps or [], 1):
+            if game.game_no != number:
+                raise ValueError("Prior maps must be consecutive from Game 1.")
+            if game.winner_team_id not in wins or game.blue_team_id not in (*valid_teams, None):
+                raise ValueError("Prior winner and Blue side must belong to this series.")
+            wins[game.winner_team_id] += 1
+            if max(wins.values()) >= (2 if self.series_format == "BO3" else 3):
+                raise ValueError("Cannot start another game after a series clinch.")
+            spent.update(game.home_picks + game.away_picks)
+            if len(spent) != 10 * number:
+                raise ValueError("Fearless picks must be unique across both teams and all maps.")
+        if self.champion_pool is not None and not spent.issubset(self.champion_pool):
+            raise ValueError("All earlier picks must belong to the series pool.")
         if self.staff_team_id not in valid_teams:
             raise ValueError("staff_team_id must be either home_team_id or away_team_id.")
         if self.blue_team_id is not None and self.blue_team_id not in valid_teams:
@@ -141,6 +165,8 @@ class CreateWorkspaceRequest(Contract):
             raise ValueError("manual_setup is required when origin is MANUAL.")
         if self.origin == "SYNTHETIC" and self.manual_setup is not None:
             raise ValueError("manual_setup is forbidden when origin is SYNTHETIC.")
+        if self.fixture_id == "practice-cloud9-g2" and self.manual_setup and self.manual_setup.prior_maps:
+            raise ValueError("The practice preset supplies its own map history.")
         if self.origin == "GRID_IMPORT":
             raise ValueError("GRID_IMPORT workspaces cannot be created via this endpoint.")
         return self
@@ -345,12 +371,14 @@ class TeamView(Contract):
 
 
 class CompletedMapView(Contract):
+    history_basis: Literal["STAFF_ATTESTED"] | None = None
+    blue_team_id: Identifier | None = None
     selection: MapSelection | None = None
     map_id: Identifier
     game_no: PositiveInt
     winner_team_id: Identifier
     picks: dict[str, list[str]]
-    bans: list[str]
+    bans: list[str] | None
     confirmed_at: Timestamp
     corrections: list[ResultCorrection] = Field(default_factory=list)
 
@@ -377,6 +405,19 @@ class PracticeSeriesItem(SeriesSummary):
 
 class PracticeSeriesListResponse(Contract):
     entries: list[PracticeSeriesItem]
+
+
+class SavedSeriesItem(PracticeSeriesItem):
+    origin: Literal["MANUAL", "SYNTHETIC"]
+    fixture_id: Identifier
+    is_practice: bool
+    restored: bool
+    max_games: PositiveInt
+
+
+class SavedSeriesListResponse(Contract):
+    entries: list[SavedSeriesItem]
+    has_more: bool
 
 
 class SeriesHistoryItem(SeriesSummary):
@@ -911,7 +952,7 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     MapNote, MapNoteRequest, RoleTask, RoleTaskInput, RoleTaskRequest, RoleTaskBatchRequest, ResultCorrection, RecordMapResultRequest,
     BriefSnapshot, IssueBriefRequest, RevokeBriefRequest, DualBriefExportResponse,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest, ExecutionObservationRequest,
-    WorkspaceSnapshot, SeriesHistory, PracticeSeriesListResponse, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
+    WorkspaceSnapshot, SeriesHistory, PracticeSeriesListResponse, SavedSeriesListResponse, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,
     AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
     PlanMonitorResponse, MonitorWindowDetailResponse, ReviewAdaptationView,

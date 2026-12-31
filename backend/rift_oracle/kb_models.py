@@ -3,7 +3,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .champion_names import champion_key
-from rift_contracts.models import Contract, NonNegativeInt
+from rift_contracts.models import Contract, NonNegativeInt, Timestamp
 
 Cohort = Literal["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"]
 LEAGUES = tuple(name for name in get_args(Cohort) if name != "ALL_TIER1")
@@ -34,6 +34,8 @@ class KbScope(Contract):
 
 
 class KbStatusResponse(KbScope):
+    latest_match_utc: Timestamp | None = None
+    built_at_utc: Timestamp | None = None
     configured: bool
     available_patches: list[str]
     active_reset_patch: str | None
@@ -55,8 +57,8 @@ class KbStructural(Contract):
     champion_id: str
     patch_id: str
     ddragon_build: str
-    damage_ad_pct: int
-    damage_ap_pct: int
+    damage_ad_pct: int | None
+    damage_ap_pct: int | None
     engage_score: float
     disengage_score: float
     range_band: Literal["MELEE", "SHORT", "MEDIUM", "LONG"]

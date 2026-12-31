@@ -82,7 +82,9 @@ def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, e
         reserved = {pick_turn: key}
         if substitute:
             reserved[opponent_ban] = primary
-        simulated, assignments = continuation(trial, pools=pools, reserved=reserved, excluded=(primary, flexible))
+        # On the decider the minimum pool has exactly one champion per turn.
+        preserve = (flexible,) if state["game_no"] < rules.max_games else ()
+        simulated, assignments = continuation(trial, pools=pools, reserved=reserved, excluded=preserve)
     ordinary = iter(champion for champion in available if champion not in (primary, flexible))
     actions = []
     for index, step in enumerate(order):
@@ -106,7 +108,9 @@ def _branch(state: dict, intent: dict, branch_id: str, patch: PatchDependency, e
         # Project only carryover restrictions, conditional on this draft being played and another map reached.
         history = [*state["completed_maps"], {"game_no": state["game_no"], "picks": picks, "bans": bans}]
         next_pool = _available_ids({**trial, "completed_maps": history, "draft": {"actions": []}})
-    if key == patch.champion_id:
+    if fixture.is_manual(state):
+        patch_effect = f"Manual patch {state['patch_id']}. No verified timing change for {key}."
+    elif key == patch.champion_id:
         patch_effect = f"{key} river setup is available from {_setup_clock(patch.current_ready_ms)} on {patch.to_patch}."
     else:
         patch_effect = f"The {patch.champion_id} setup change does not apply to the chosen {key} dependency."

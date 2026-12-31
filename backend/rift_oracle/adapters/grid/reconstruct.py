@@ -170,6 +170,8 @@ def _apply_new_event(segment: dict, event: dict, event_id: EventID,
             if segment["first_full_state_event_ordinal"] is None:
                 segment["first_full_state_event_ordinal"] = segment["accepted_events"]
         segment["state"] = _observe(segment["state"], state, full, segment["warnings"], 0, limits)
+        if full:
+            segment["warnings"].discard("DOWNSTREAM_STATE_INVALIDATED")
         _check_state_size(segment["state"], limits)
     elif full and kind not in ("grid-started-feed", "grid-ended-feed"):
         raise ReconstructionError("FULL_STATE_WITHOUT_PAYLOAD")
@@ -192,7 +194,9 @@ def _apply_new_event(segment: dict, event: dict, event_id: EventID,
             raise ReconstructionError("PURCHASE_ALREADY_REVERSED")
         segment["purchases"][target] = {**purchase, "reversed": True, "reversal_event_id": event["id"]}
     elif "-!" in kind:
-        segment["warnings"].add("UNSUPPORTED_REVERSAL_SEMANTICS")
+        segment["warnings"].update({"UNSUPPORTED_REVERSAL_SEMANTICS", "DOWNSTREAM_STATE_INVALIDATED"})
+        # A partial update cannot repair an event whose affected fields are unknown.
+        segment["state"] = {}
 
     if kind == "grid-ended-feed":
         segment["feed_ended"] = True
@@ -360,7 +364,7 @@ class GridStateReducer:
             raise ReconstructionError("UNKNOWN_SEGMENT")
         else:
             segment = current[ordinal - 1]
-        state = _copy(segment["state"])
+        state = {} if "DOWNSTREAM_STATE_INVALIDATED" in segment["warnings"] else _copy(segment["state"])
         purchases = [_copy(x) for x in segment["purchases"].values()]
         data = {"series_id": self.series_id, "source_commit": self.source_commit,
                 "source_path": self.source_path, "segment_ordinal": segment["ordinal"],

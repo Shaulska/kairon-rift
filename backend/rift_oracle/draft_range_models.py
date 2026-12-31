@@ -85,7 +85,7 @@ class DraftRangeResponse(Contract):
     other_count: NonNegativeInt
     probability_sum: Probability | None
     model_id: Literal["M02_L2_cond"]
-    model_weights_sha256: Digest
+    model_weights_sha256: Digest | None
     serving_admission: Literal["MODEL_NOT_ADMITTED"]
     shadow_status: Literal["OFFLINE_PROSPECTIVE_CANDIDATE_PENDING_G0_G8"]
     flex_by_team: list[TeamFlexAssignment]

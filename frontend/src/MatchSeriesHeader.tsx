@@ -35,7 +35,7 @@ export function SeriesTools({ state, onToggleRoster, rosterOpen, rosterPopover }
         const completed = completedByGame.get(mapNo);
         const current = mapNo === state.series.game_no;
         const statusText = completed
-          ? `Completed · ${nameFor(completed.winner_team_id)}`
+          ? `${completed.history_basis === "STAFF_ATTESTED" ? "Staff attested" : "Completed"} · ${nameFor(completed.winner_team_id)}`
           : current
             ? "Current"
             : "Upcoming";

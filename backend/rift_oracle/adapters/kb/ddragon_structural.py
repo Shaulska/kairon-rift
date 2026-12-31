@@ -16,14 +16,14 @@ def profile(row):
     reach = int(stats["attackrange"])
     if not tags or not all(0 <= n <= 10 for n in (attack, magic, defense)) or reach <= 0:
         raise ValueError("Invalid Data Dragon structural attributes")
-    ad = round(100 * attack / (attack + magic)) if attack + magic else 50
+    ad = round(100 * attack / (attack + magic)) if attack + magic else None
     engage = min(1., 0.05 * defense + 0.5 * ("Tank" in tags) + 0.25 * ("Fighter" in tags))
     peel = min(1., 0.05 * defense + 0.5 * ("Support" in tags) + 0.25 * ("Tank" in tags))
     band = "MELEE" if reach <= 250 else "SHORT" if reach < 500 else "MEDIUM" if reach < 600 else "LONG"
     clear = "HIGH" if "Mage" in tags else "LOW" if "Support" in tags else "MEDIUM"
     scaling = ("LATE" if "Marksman" in tags else "EARLY" if "Assassin" in tags else
                "MID" if "Mage" in tags else "BALANCED")
-    return ad, 100-ad, engage, peel, band, clear, scaling, json.dumps(tags)
+    return ad, 100-ad if ad is not None else None, engage, peel, band, clear, scaling, json.dumps(tags)
 
 
 class Catalog:

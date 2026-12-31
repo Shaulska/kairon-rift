@@ -113,6 +113,7 @@ function RunCard({ run }: { run: ResearchRun }) {
       <span className="research-pill" data-result={run.serving_admission}>{run.serving_admission}</span>
       <span className="research-pill">{passed}/{gates.length} checks passed</span>
     </div>
+    <p>{run.protocol_id} · {run.checklist === "SHADOW" ? "SHADOW" : "GENERAL"} checklist · {run.coverage_summary}</p>
     {run.rejection_reason && <p>{reasons.get(run.rejection_reason) ?? run.rejection_reason}</p>}
     <details>
       <summary>Technical audit &amp; G0–G8 gates ({passed}/{gates.length} passed)</summary>
@@ -235,7 +236,8 @@ function Digest({ value }: { value: string }) {
   </div>;
 }
 
-function ReferenceStatus({ report, registry }: { report: Report; registry?: string }) {
+function ReferenceStatus({ report, archive }: { report: Report; archive?: ResearchRunsResponse }) {
+  const registry = archive?.registry_status;
   const kb = useRead(kbApi.status, report);
   const patches = useRead(api.patchRegimes, report);
   const ops = useRead(api.opsHealth, report);
@@ -247,13 +249,19 @@ function ReferenceStatus({ report, registry }: { report: Report; registry?: stri
     : editions.length ? "1 recorded patch (" + editions[0] + ")" : "Patch coverage unknown";
   const stale = ops.data?.feeds?.some(feed => feed.status === "STALE");
   const sample = cohort?.synthetic ? "synthetic" : "historical";
+  const recorded = cohort?.latest_match_utc ?? archive?.latest_match_utc;
+  const built = cohort?.built_at_utc ?? archive?.built_at_utc;
+  const received = archive?.latest_receipt_utc;
+  const snapshot = ["Offline snapshot", recorded && "Latest recorded match " + recorded.slice(0, 10),
+    built && "Built " + built.slice(0, 10), received && "Scouting receipt " + received.slice(0, 10),
+    !recorded && !built && !received && "Freshness unknown"].filter(Boolean).join(" · ");
   const matches = cohort?.total_matches === 1 ? "match" : "matches";
   return <section className="lab-strip kr-surface-z0" aria-label="Data and operational status">
     <div className="research-row">
       <h2>Data &amp; feeds</h2>
       <p>{!cohort ? kb.failed ? "Match data unavailable" : "Checking match data…"
         : !cohort.configured ? "No match data connected"
-        : `${cohort.total_matches.toLocaleString("en-US")} ${sample} ${matches} · ${coverage} · freshness unknown. Check source details before relying on this edition.`}
+        : `${cohort.total_matches.toLocaleString("en-US")} ${sample} ${matches} · ${coverage} · ${snapshot}`}
         {stale && " · Stale feed"}
         {ops.failed && " · Feed health unavailable"}
         {" · "}No live scrim feed</p>
@@ -270,7 +278,7 @@ function ReferenceStatus({ report, registry }: { report: Report; registry?: stri
               <span className="research-status">{cohort.synthetic ? "Synthetic" : "Historical"}</span>
             </div>
             <p>{Object.entries(cohort.league_counts).map(([league, n]) => league + " " + n).join(" · ") || "League counts unknown"}</p>
-            <p>Freshness unknown · Offline snapshot</p>
+            <p>{snapshot}</p>
             {cohort.sqlite_sha256 ? <Digest key={cohort.sqlite_sha256} value={cohort.sqlite_sha256} /> : <small>Digest unavailable</small>}
           </>}
         </section>
@@ -305,9 +313,17 @@ const tools = [
   ["Delayed series", "delayed-analysis", "Check state age and perspective.", "as-known-then"],
 ] as const;
 
-function Observers({ local }: { local: boolean }) {
+function Observers({ local, checks }: { local: boolean; checks?: ResearchRunsResponse["local_preflight"] }) {
+  const yes = (ready: boolean) => ready ? "Yes" : "No";
   return <section className="lab-observers">
     <h2>Observer &amp; Replay Tools</h2>
+    {local && checks && <section className="kr-surface-z0 research-row" aria-label="Local GRID & Observer Preflight">
+      <h3>Local GRID &amp; Observer Preflight</h3>
+      <p>Archive admitted · {yes(checks.grid_archive_admitted)} · Scouting · {checks.scouting_mode}
+        {" · "}Schema v2 · {yes(checks.scouting_schema_v2)} · Frozen M02 matched · {yes(checks.frozen_m02_matched)}
+        {" · "}Open Access key present · {yes(checks.grid_open_access_key_present)}</p>
+      <small>Use an admitted archive for review and timed playback. For Delayed series, check Loopfeed first.</small>
+    </section>}
     <div className="lab-links">
       {tools.map(([name, route, description, icon]) => {
         const content = <><KaironIcon name={icon} size={24} /><div><strong>{name}</strong><p>{description}</p></div></>;
@@ -316,7 +332,7 @@ function Observers({ local }: { local: boolean }) {
           : <div key={route} className="kr-surface-z0">{content}</div>;
       })}
     </div>
-    {!local && <p className="research-note">Source-backed review and Delayed series · Local archives only · Try Timed Replay.</p>}
+    {!local && <p className="research-note">Public demo serves synthetic playback and Leaguepedia CC BY-SA 3.0 history. Raw GRID replay requires authorized local judge mode.</p>}
   </section>;
 }
 
@@ -352,6 +368,9 @@ function Archive({ data }: { data: ResearchRunsResponse }) {
     try { history.replaceState(history.state, "", url); } catch { /* Filters remain usable without history. */ }
   }
   return <>
+    <section aria-label="Immutable offline GRID evaluations" className="evidence-stack">
+    <h2>Immutable Offline GRID Stage 1 / 1A / 1B Evaluation Archive (Non-Reconstructive Aggregates)</h2>
+    <p>M02 · G4 FAIL on bans · G8 OPEN. Recorded evaluations are separate from registry promotions.</p>
     <div className="research-row research-filter">
       <h2>Offline test runs</h2>
       <span className="research-note" role="status">Showing {runs.length} of {data.runs.length} runs</span>
@@ -372,6 +391,7 @@ function Archive({ data }: { data: ResearchRunsResponse }) {
     {family && <p>{families.find(([id]) => id === family)?.[2] ?? "When is the objective window still feasible?"}</p>}
     {runs.length ? <GateMatrix runs={runs} /> : <p>No matching runs. Clear a filter to see more.</p>}
     <div className="research-grid">{runs.map(run => <RunCard run={run} key={runKey(run)} />)}</div>
+    </section>
     <Registry data={data} />
   </>;
 }
@@ -403,11 +423,11 @@ function Research({ report, workspaceId, local }: { report: Report; workspaceId?
         <p>Offline draft test · M02_L2_cond vs M02_B0_pop · G4 failed on bans · G8 open</p>
       </details>
     </section>
-    <ReferenceStatus report={report} registry={archive.data?.registry_status} />
-    <Observers local={local} />
+    <ReferenceStatus report={report} archive={archive.data} />
+    <Observers local={local} checks={archive.data?.local_preflight} />
     <Workbench id="shadow-draft" title="Shadow Draft Sandbox"
       boundary="Compare the next pick or ban in similar drafts with overall champion popularity. Frequencies do not measure coaching quality.">
-      <ResearchShadowSandbox key={workspaceId} workspaceId={workspaceId} data={archive.data} report={report} />
+      <ResearchShadowSandbox key={(workspaceId ?? "prefix") + (archive.data?.public_matchup?.patch_id ?? "")} workspaceId={workspaceId} data={archive.data} report={report} />
     </Workbench>
     <Workbench id="h06" title="Blind Plan Comparison Bench · H06 Rehearsal"
       boundary={<>Compare Option A and Option B at the same cutoff without knowing who proposed each plan.

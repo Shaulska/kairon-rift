@@ -2913,35 +2913,40 @@ class CopilotService:
             })
             sources.append("Clash \xb7 supplied role pools and simulated bans")
 
-    def _practice_target(self, actor, question):
-        # Only the existing fictional preset is addressable. No series creation or reset.
-        if not re.search(r"\b(?:open|load|show|resume)\b.*\b(?:practice|series)\b", question, re.I):
+    def _saved_target(self, actor, question):
+        from .series_backup import saved_series
+
+        # Explicit read-only requests. Leave ordinary Series navigation to the view router.
+        command = re.fullmatch(r"(?:please\s+)?(open|load|show|resume)\s+(.+?)\s*[.?!]*", question.strip(), re.I)
+        if not command:
             return None
-        if not re.search(r"\b(?:cloud9|c9)\b", question, re.I) or not re.search(r"\bflyquest\b", question, re.I):
+        verb, subject = command.groups()
+        practice = bool(re.search(r"\bpractice\b", subject, re.I))
+        if not (practice or re.search(r"\bsaved\b", subject, re.I) or verb.lower() == "resume"
+                or re.search(r"\b(?:vs\.?|versus)\s", subject, re.I)):
             return None
-        if not re.search(r"\b(?:game|map)\s*2\b", question, re.I):
-            return "Choose the game number for this practice series.", None
         if not can_perform(actor, "workspace.read") or actor.auth_mode != "LOCAL_LOOPBACK" and not actor.team_id:
-            return "Practice series access unavailable for this team.", None
-        with self.store.connect() as db:
-            matches = db.execute("""
-                SELECT workspace_id FROM rift_workspaces
-                WHERE owner_team_id IS NOT DISTINCT FROM %s
-                  AND state->>'fixture_id'='practice-cloud9-g2' AND state->>'game_no'='2'
-                  AND (state->>'series_backup' IS NULL OR state->'series_backup'->>'restored_at' IS NOT NULL)
-                LIMIT 2
-            """, (None if actor.auth_mode == "LOCAL_LOOPBACK" else actor.team_id,)).fetchall()
+            return "Saved series access unavailable for this team.", None
+        game = re.search(r"\b(?:game|map)\s*(\d+)\b", subject, re.I)
+        label = re.sub(r"\b(?:game|map)\s*\d+\b|\b(?:the|my|saved|practice|series|for)\b", "", subject, flags=re.I)
+        label = re.sub(r"\b(?:vs\.?|versus)\s+", "vs ", " ".join(label.split()), flags=re.I)
+        if practice:
+            label = re.sub(r"\bc9\b", "Cloud9", label, flags=re.I)
+        matches = saved_series(self.store, actor, q=label, limit=2,
+                               origin="PRACTICE" if practice else "ALL",
+                               game_no=game[1] if game else None)["entries"]
         if not matches:
-            return "No accessible Game 2 practice series found. Choose the practice preset and confirm Start manually.", None
+            return "No matching saved series. Check the teams and game in Series preparation.", None
         if len(matches) != 1:
-            return "Several practice series match. Choose the intended saved practice in Series preparation before continuing.", None
-        state = self._state(actor, matches[0][0])
-        if state.get("fixture_id") != "practice-cloud9-g2" or state["game_no"] != 2:
-            return "Series changed. Select the intended game again.", None
-        return "Cloud9 vs FlyQuest · Practice Game 2.", dict(
-            kind="navigate_ui", view="draft", label="Open practice Game 2", auto_apply=True,
-            series_target=state["workspace_id"], series_revision=state["state_version"],
-            rationale="Resume the saved practice draft. Keep the recorded turns.")
+            if practice:
+                return "Several practice series match. Choose the intended saved practice in Series preparation before continuing.", None
+            return "Several saved series match. Choose the intended series and revision in Series preparation.", None
+        row = matches[0]
+        title = f"{row['label']} · Game {row['game_no']} · rev {row['state_version']}"
+        return title, dict(
+            kind="navigate_ui", view="draft", label="Open saved series", auto_apply=True,
+            series_target=row["workspace_id"], series_revision=row["state_version"],
+            rationale="Resume the selected revision. Keep all recorded turns.")
 
     def _scrim_summary(self, actor):
         if not can_perform(actor, "workspace.read"):
@@ -3167,7 +3172,7 @@ class CopilotService:
             return self._custom(actor, body, state, context, layout, provider, mode, secrets, local_result, cancelled)
         if body.brief_request:
             body = body.model_copy(update={"requested_intent": "tactical_brief"})
-        if not _recommendation(original) and (practice := self._practice_target(actor, original)):
+        if not _recommendation(original) and (practice := self._saved_target(actor, original)):
             return local_result(*practice, error=None if practice[1] else "UNAVAILABLE_SCOPE")
         if _UNDO.search(original) and (re.search(r"\bseries draft\b", original, re.I) or
                                        body.active_view == "draft" and not re.search(r"\bforge\b", original, re.I)):

@@ -8,7 +8,7 @@ and never auto-picks or auto-locks coach actions.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import hashlib
 import json
 import math
@@ -365,7 +365,7 @@ class DraftRangeService:
         # Initialize the isolated fixture before any request. Construction populates SQLite.
         self._synthetic_scouting = None if scouting.synthetic else ScoutingService()
         self._catalog_path = catalog_path
-        if frozen_dir is not None:
+        if frozen_dir is not None and scouting.source_mode != "LEAGUEPEDIA_ARCHIVE":
             self._weights, self._weights_sha256 = load_frozen_m02_weights(frozen_dir)
             self._has_frozen_weights = True
         else:
@@ -373,7 +373,10 @@ class DraftRangeService:
             self._weights_sha256 = _weights_digest(self._weights)
             self._has_frozen_weights = False
 
-        if self._has_frozen_weights and scouting.source_mode == "LOCAL_GRID_ARCHIVE":
+        if scouting.source_mode == "LEAGUEPEDIA_ARCHIVE":
+            self.source_mode = scouting.source_mode
+            self.synthetic = False
+        elif self._has_frozen_weights and scouting.source_mode == "LOCAL_GRID_ARCHIVE":
             self.source_mode = "LOCAL_GRID_ARCHIVE"
             self.synthetic = False
         else:
@@ -451,6 +454,14 @@ class DraftRangeService:
         champ_priors: dict[str, dict[str, int]] = {}
 
         with active_scouting._connection() as conn:
+            receipt_expr = "MAX(source_received_at)" if active_scouting._source_received_available else "NULL"
+            maps, latest_receipt = conn.execute(f"""
+                SELECT COUNT(*), MAX(receipt) FROM (
+                    SELECT {receipt_expr} AS receipt FROM draft_actions
+                    WHERE action_type = ? AND released_at < ?{receipt}
+                    GROUP BY series_id, session, game_id
+                )
+            """, (kind_lc, cutoff_iso, *received_by)).fetchone()
             rows = conn.execute(
                 f"""
                 SELECT
@@ -507,6 +518,7 @@ class DraftRangeService:
                 champ_priors.setdefault(str(r["champion_name"]), {})[str(r["p1_role"])] = int(r["cnt"])
 
         return {
+            "eligible_maps": maps, "latest_receipt": latest_receipt,
             "global_counts": global_counts,
             "global_total": sum(global_counts.values()),
             "patch_counts": patch_counts,
@@ -598,7 +610,20 @@ class DraftRangeService:
              and _SYNTHETIC_CHAMPION_IDS.issuperset(ordered_pool))
             or (effective_source_mode == "LOCAL_GRID_ARCHIVE" and self._has_frozen_weights)
         )
-        baseline = masked_popularity_probs(ordered_pool, global_counts) if matching_source and global_counts else None
+        legal_counts = {c: global_counts[c] for c in ordered_pool if c in global_counts}
+        public = active_scouting.source_mode == "LEAGUEPEDIA_ARCHIVE"
+        baseline = masked_popularity_probs(ordered_pool, legal_counts) if (matching_source or public) and legal_counts else None
+        cohort = dict(eligible_maps=counts.get("eligible_maps"), eligible_actions=sum(legal_counts.values()),
+                      latest_receipt=counts.get("latest_receipt"))
+        if public:
+            # Do not construct conditional features or apply rehearsal/GRID parameters to public history.
+            explanation = ("Paired conditional M02 requires a separately trained and validated public-source bundle.")
+            if baseline:
+                explanation = f"Descriptive Leaguepedia B0 over {cohort['eligible_maps']} eligible historical drafts. " + explanation
+            return dict(**cohort, phase=phase, legal_pool_size=len(ordered_pool), baseline_probs=baseline,
+                        all_probs={}, top_candidates=[], other_mass=None, other_count=len(ordered_pool),
+                        probability_sum=None, priors=counts["priors"], matched_archive_support=sum(legal_counts.values()),
+                        limitations=[explanation], m02_status="UNMATCHED_SOURCE", top_k=top_k)
         champ_priors = counts["priors"].get("champion") or {}
         matched_archive_support = sum(
             global_counts.get(c, 0)
@@ -660,7 +685,7 @@ class DraftRangeService:
         return {
             "phase": phase,
             "legal_pool_size": len(ordered_pool),
-            "baseline_probs": baseline,
+            **cohort, "baseline_probs": baseline,
             "all_probs": dict(zip(ordered_pool, clamped_probs)),
             "top_candidates": top_slice,
             "other_mass": other_mass,
@@ -711,7 +736,7 @@ class DraftRangeService:
             effective_synthetic = self.synthetic
             active_scouting = self._scouting
             active_weights = self._weights
-            active_weights_sha256 = self._weights_sha256
+            active_weights_sha256 = None if effective_source_mode == "LEAGUEPEDIA_ARCHIVE" else self._weights_sha256
 
         picks_by_team, _ = domain.picks_and_bans(state)
         actions = state["draft"]["actions"]
@@ -736,7 +761,7 @@ class DraftRangeService:
         scored = None
         raw_side = selection.side_for(next_step.team_id) if next_step else None
         unresolved = next_step is not None and raw_side not in ("BLUE", "RED")
-        if unresolved or regime_status != "SAME_REGIME":
+        if unresolved or (regime_status != "SAME_REGIME" and effective_source_mode != "LEAGUEPEDIA_ARCHIVE"):
             status = "PRIORITY_UNRESOLVED" if unresolved else "REGIME_WITHHELD"
             if unresolved:
                 scoring_limitations.append("Acting side unresolved. Scores withheld until Blue and Red are confirmed.")
@@ -773,7 +798,7 @@ class DraftRangeService:
                 _weights=active_weights,
                 _source_mode=effective_source_mode,
             )
-            priors = scored["priors"]
+            priors = scored["priors"] if regime_status == "SAME_REGIME" else {"pair": {}, "player": {}, "champion": {}}
             phase: str | None = scored["phase"]
             scoring_limitations = list(scored.get("limitations") or [])
             candidates = [
@@ -894,6 +919,8 @@ class DraftRangeService:
         return _comparison(
             basis="WORKSPACE_SNAPSHOT", context=view["context_hash"], view=view, scored=scored,
             side=side if side in ("BLUE", "RED") else None,
+            names={row["champion_id"]: row["name"] for row in fixture.champions_for(state)},
+            images=self._catalog_images_by_name(),
         )
 
     def compare_prefix(self, request: ResearchPrefixRequest) -> ResearchComparison:
@@ -957,16 +984,19 @@ class DraftRangeService:
             status = "DRAFT_COMPLETE"
         elif not legal:
             status = "EMPTY_LEGAL_POOL"
-        elif regime == "OUT_OF_DOMAIN":
+        elif regime == "OUT_OF_DOMAIN" and source != "LEAGUEPEDIA_ARCHIVE":
             status = "REGIME_WITHHELD"
             notes.append(f"OUT_OF_DOMAIN: patch outside {MODEL_PATCH_DOMAIN}. Scores withheld.")
-        elif regime == "MODEL_NOT_ADMITTED_NEW_REGIME":
+        elif regime == "MODEL_NOT_ADMITTED_NEW_REGIME" and source != "LEAGUEPEDIA_ARCHIVE":
             status = "REGIME_WITHHELD"
             notes.append("Model predates the active reset. Scores withheld.")
         else:
             status = "ACTIVE_TURN"
             opponent = "BLUE" if side == "RED" else "RED"
             as_of = scouting.list_teams()["default_as_of"]
+            if source == "LEAGUEPEDIA_ARCHIVE":
+                as_of = format_utc_wire(min(parse_utc(as_of), datetime.now(UTC)))
+                notes.append("Leaguepedia CC BY-SA 3.0. Global action counts across patches, masked to this legal pool.")
             notes.append(f"Archive cutoff {as_of}. Only releases more than 24 hours earlier count.")
             scored = self.score_legal_pool(
                 legal, kind=kind, turn=index + 1, patch=request.patch_id, acting_team_id=team,
@@ -978,6 +1008,7 @@ class DraftRangeService:
         view = {
             "status": status, "turn": index + 1 if step else None, "action_kind": kind, "acting_team_id": team,
             "phase": draft_phase(index + 1, kind) if kind else None, "legal_pool_size": len(legal),
+            "patch_id": request.patch_id, "as_of": as_of,
             "source_mode": source, "synthetic": source == "SYNTHETIC_FIXTURE", "limitations": notes,
             "candidates": [
                 {"rank": rank, "champion_id": cid, "champion_name": roster[cid],
@@ -987,10 +1018,11 @@ class DraftRangeService:
         }
         context = domain.digest({
             "prefix": request.model_dump(exclude={"top_k"}), "pool": legal, "edition": edition, "reset": reset,
-            "as_of": as_of, "source": source, "weights": _weights_digest(weights),
+            "as_of": as_of, "source": source, "weights": None if source == "LEAGUEPEDIA_ARCHIVE" else _weights_digest(weights),
             "scores": scored["all_probs"] if scored else None, "baseline": scored["baseline_probs"] if scored else None,
         })
-        return _comparison(basis="HYPOTHETICAL_PREFIX", context=context, view=view, scored=scored, side=side)
+        return _comparison(basis="HYPOTHETICAL_PREFIX", context=context, view=view, scored=scored, side=side,
+                           names=roster, images=images)
 
 
 BASELINE_ALPHA = 50.0
@@ -1008,30 +1040,40 @@ def masked_popularity_probs(legal: list[str], counts: Mapping[str, int]) -> dict
     return {cid: (counts.get(cid, 0) + prior) / denominator for cid in legal}
 
 
-def _comparison(*, basis, context, view, scored, side) -> ResearchComparison:
+def _comparison(*, basis, context, view, scored, side, names, images) -> ResearchComparison:
     baseline = scored["baseline_probs"] if scored else None
     notes = list(view["limitations"])
     if scored and not baseline:
         notes.append("B0 unavailable. No matching frozen global action counts at this cutoff.")
+    public = view["source_mode"] == "LEAGUEPEDIA_ARCHIVE"
     ranks = {}
     if baseline:
-        if baseline.keys() != scored["all_probs"].keys() or abs(math.fsum(baseline.values()) - 1) > 1e-9:
+        if (not public and baseline.keys() != scored["all_probs"].keys()) or abs(math.fsum(baseline.values()) - 1) > 1e-9:
             raise ValueError("M02 and B0 must normalize over the same legal pool.")
         ranks = {cid: i for i, cid in enumerate(sorted(baseline, key=lambda c: (-baseline[c], c)), 1)}
     candidates = []
-    for item in view["candidates"]:
+    items = view["candidates"]
+    if public and baseline:
+        items = [dict(champion_id=cid, rank=rank, probability=None, champion_name=names.get(cid, cid),
+                      riot_catalog_image_url=images.get(cid) or images.get(names.get(cid, cid).casefold())) for cid, rank in list(ranks.items())[:scored["top_k"]]]
+    for item in items:
         cid = item["champion_id"]
         prob = item["probability"]
         candidates.append({
             "rank": item["rank"], "champion_id": cid, "champion_name": item["champion_name"],
             "riot_catalog_image_url": item["riot_catalog_image_url"], "m02_probability": prob,
             "b0_probability": baseline[cid] if baseline else None, "b0_rank": ranks.get(cid),
-            "delta_vs_b0": prob - baseline[cid] if baseline else None,
-            "rank_shift": ranks[cid] - item["rank"] if baseline else None,
+            "delta_vs_b0": prob - baseline[cid] if baseline and prob is not None else None,
+            "rank_shift": ranks[cid] - item["rank"] if baseline and prob is not None else None,
         })
     # B0's remainder excludes the displayed M02 rows, not B0's own top k.
     shown = {item["champion_id"] for item in candidates}
     return ResearchComparison(
+        m02_status="UNMATCHED_SOURCE" if public else "AVAILABLE" if scored else "UNAVAILABLE",
+        as_of=view.get("as_of"), patch_id=view.get("patch_id"),
+        eligible_maps=scored.get("eligible_maps") if scored else None,
+        eligible_actions=scored.get("eligible_actions") if scored else None,
+        latest_receipt=scored.get("latest_receipt") if scored else None,
         status=view["status"], context_sha256=context, basis=basis, synthetic=view["synthetic"],
         source_mode=view["source_mode"], serving_admission=SERVING_ADMISSION, shadow_status=SHADOW_STATUS,
         gate_summary="G4 failed on bans · G8 open", pool_basis="PATCH_POOL_MINUS_FEARLESS",

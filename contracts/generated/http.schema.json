@@ -1,5 +1,32 @@
 {
   "$defs": {
+    "AccessExclusions": {
+      "additionalProperties": false,
+      "properties": {
+        "banned": {
+          "minimum": 0,
+          "title": "Banned",
+          "type": "integer"
+        },
+        "prior_pick": {
+          "minimum": 0,
+          "title": "Prior Pick",
+          "type": "integer"
+        },
+        "taken": {
+          "minimum": 0,
+          "title": "Taken",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prior_pick",
+        "banned",
+        "taken"
+      ],
+      "title": "AccessExclusions",
+      "type": "object"
+    },
     "ActivatePlanRequest": {
       "additionalProperties": false,
       "properties": {
@@ -2228,6 +2255,80 @@
       "title": "ChampionPatchDiffItem",
       "type": "object"
     },
+    "ChampionPriority": {
+      "additionalProperties": false,
+      "properties": {
+        "access_exclusions": {
+          "$ref": "#/$defs/AccessExclusions"
+        },
+        "champion_name": {
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "first_turn_k": {
+          "default": 0,
+          "minimum": 0,
+          "title": "First Turn K",
+          "type": "integer"
+        },
+        "k_picked": {
+          "default": 0,
+          "minimum": 0,
+          "title": "K Picked",
+          "type": "integer"
+        },
+        "n_open": {
+          "default": 0,
+          "minimum": 0,
+          "title": "N Open",
+          "type": "integer"
+        },
+        "n_total": {
+          "default": 0,
+          "minimum": 0,
+          "title": "N Total",
+          "type": "integer"
+        },
+        "pick_when_open_rate": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pick When Open Rate"
+        },
+        "share": {
+          "ge": 0,
+          "le": 1,
+          "title": "Share",
+          "type": "number"
+        },
+        "unknown_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Unknown Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion_name",
+        "count",
+        "share"
+      ],
+      "title": "ChampionPriority",
+      "type": "object"
+    },
     "ChampionSpellView": {
       "additionalProperties": false,
       "properties": {
@@ -2719,6 +2820,20 @@
           "title": "Data Basis",
           "type": "string"
         },
+        "deficient_roles": {
+          "items": {
+            "enum": [
+              "TOP",
+              "JUNGLE",
+              "MIDDLE",
+              "BOTTOM",
+              "SUPPORT"
+            ],
+            "type": "string"
+          },
+          "title": "Deficient Roles",
+          "type": "array"
+        },
         "draft_checklist": {
           "items": {
             "type": "string"
@@ -2749,6 +2864,12 @@
         "horizon": {
           "$ref": "#/$defs/KbHorizon"
         },
+        "max_distinct_fill": {
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Max Distinct Fill",
+          "type": "integer"
+        },
         "player_briefs": {
           "items": {
             "$ref": "#/$defs/ClashPlayerBriefPayload"
@@ -2764,6 +2885,13 @@
           ],
           "title": "Pool Basis",
           "type": "string"
+        },
+        "post_ban_comp": {
+          "items": {
+            "$ref": "#/$defs/BlueprintSlot"
+          },
+          "title": "Post Ban Comp",
+          "type": "array"
         },
         "predictive_model_status": {
           "const": "MODEL_NOT_ADMITTED",
@@ -2790,6 +2918,14 @@
         "schema_version": {
           "const": "1.0",
           "title": "Schema Version",
+          "type": "string"
+        },
+        "squad_status": {
+          "enum": [
+            "READY",
+            "GAP"
+          ],
+          "title": "Squad Status",
           "type": "string"
         },
         "structural_passport": {
@@ -2821,6 +2957,10 @@
         "roles",
         "flex_collisions",
         "primary_comp",
+        "post_ban_comp",
+        "max_distinct_fill",
+        "deficient_roles",
+        "squad_status",
         "structural_passport",
         "player_briefs",
         "draft_checklist",
@@ -3213,11 +3353,33 @@
       "additionalProperties": false,
       "properties": {
         "bans": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Bans",
-          "type": "array"
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bans"
+        },
+        "blue_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blue Team Id"
         },
         "confirmed_at": {
           "format": "date-time",
@@ -3236,6 +3398,19 @@
           "minimum": 1,
           "title": "Game No",
           "type": "integer"
+        },
+        "history_basis": {
+          "anyOf": [
+            {
+              "const": "STAFF_ATTESTED",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "History Basis"
         },
         "map_id": {
           "maxLength": 160,
@@ -7707,9 +7882,16 @@
           "type": "string"
         },
         "model_weights_sha256": {
-          "pattern": "^sha256:[0-9a-f]{64}$",
-          "title": "Model Weights Sha256",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model Weights Sha256"
         },
         "other_count": {
           "minimum": 0,
@@ -8504,6 +8686,20 @@
           "title": "Games",
           "type": "integer"
         },
+        "gaps_closed": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gaps Closed",
+          "type": "array"
+        },
+        "gaps_introduced": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gaps Introduced",
+          "type": "array"
+        },
         "lane_delta_15m_avg": {
           "anyOf": [
             {
@@ -8626,6 +8822,8 @@
         "synergies",
         "matchups",
         "structural_fit",
+        "gaps_closed",
+        "gaps_introduced",
         "objective_score_basis",
         "coach_override"
       ],
@@ -10915,6 +11113,20 @@
           "title": "Available Patches",
           "type": "array"
         },
+        "built_at_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Built At Utc"
+        },
         "cohort_exclusion_policy": {
           "const": "TIER1_MAJOR_ONLY",
           "title": "Cohort Exclusion Policy",
@@ -10933,6 +11145,20 @@
           "const": "NON_TIER1_AND_ACADEMY_EXCLUDED",
           "title": "Excluded Scope",
           "type": "string"
+        },
+        "latest_match_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Match Utc"
         },
         "league_counts": {
           "additionalProperties": {
@@ -11023,12 +11249,26 @@
           "type": "string"
         },
         "damage_ad_pct": {
-          "title": "Damage Ad Pct",
-          "type": "integer"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Damage Ad Pct"
         },
         "damage_ap_pct": {
-          "title": "Damage Ap Pct",
-          "type": "integer"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Damage Ap Pct"
         },
         "ddragon_build": {
           "title": "Ddragon Build",
@@ -11206,6 +11446,45 @@
         "confirmed_at"
       ],
       "title": "LineupRecord",
+      "type": "object"
+    },
+    "LocalPreflight": {
+      "additionalProperties": false,
+      "properties": {
+        "frozen_m02_matched": {
+          "title": "Frozen M02 Matched",
+          "type": "boolean"
+        },
+        "grid_archive_admitted": {
+          "title": "Grid Archive Admitted",
+          "type": "boolean"
+        },
+        "grid_open_access_key_present": {
+          "title": "Grid Open Access Key Present",
+          "type": "boolean"
+        },
+        "scouting_mode": {
+          "enum": [
+            "LOCAL_GRID_ARCHIVE",
+            "LEAGUEPEDIA_ARCHIVE",
+            "SYNTHETIC_FIXTURE"
+          ],
+          "title": "Scouting Mode",
+          "type": "string"
+        },
+        "scouting_schema_v2": {
+          "title": "Scouting Schema V2",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "grid_archive_admitted",
+        "scouting_mode",
+        "scouting_schema_v2",
+        "frozen_m02_matched",
+        "grid_open_access_key_present"
+      ],
+      "title": "LocalPreflight",
       "type": "object"
     },
     "M01MapWinAbstention": {
@@ -11549,6 +11828,22 @@
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
           "title": "Patch Id",
           "type": "string"
+        },
+        "prior_maps": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PriorMapInput"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prior Maps"
         },
         "roster": {
           "anyOf": [
@@ -16830,6 +17125,71 @@
       "title": "PracticeSummary",
       "type": "object"
     },
+    "PriorMapInput": {
+      "additionalProperties": false,
+      "properties": {
+        "away_picks": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "title": "Away Picks",
+          "type": "array"
+        },
+        "blue_team_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blue Team Id"
+        },
+        "game_no": {
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "home_picks": {
+          "items": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "title": "Home Picks",
+          "type": "array"
+        },
+        "winner_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Winner Team Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game_no",
+        "winner_team_id",
+        "home_picks",
+        "away_picks"
+      ],
+      "title": "PriorMapInput",
+      "type": "object"
+    },
     "PriorityDraftStep": {
       "additionalProperties": false,
       "properties": {
@@ -16986,6 +17346,49 @@
         "fallback_status"
       ],
       "title": "ProjectedGame",
+      "type": "object"
+    },
+    "PublicMatchup": {
+      "additionalProperties": false,
+      "properties": {
+        "blue_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Blue Team Id",
+          "type": "string"
+        },
+        "blue_team_name": {
+          "title": "Blue Team Name",
+          "type": "string"
+        },
+        "patch_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Patch Id",
+          "type": "string"
+        },
+        "red_team_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Red Team Id",
+          "type": "string"
+        },
+        "red_team_name": {
+          "title": "Red Team Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "patch_id",
+        "blue_team_id",
+        "blue_team_name",
+        "red_team_id",
+        "red_team_name"
+      ],
+      "title": "PublicMatchup",
       "type": "object"
     },
     "PublishBlueprintRequest": {
@@ -18050,10 +18453,17 @@
           "title": "Delta Vs B0"
         },
         "m02_probability": {
-          "ge": 0,
-          "le": 1,
-          "title": "M02 Probability",
-          "type": "number"
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "M02 Probability"
         },
         "rank": {
           "minimum": 1,
@@ -18144,6 +18554,19 @@
           ],
           "title": "Action Kind"
         },
+        "as_of": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "As Of"
+        },
         "b0_other_mass": {
           "anyOf": [
             {
@@ -18203,10 +18626,47 @@
           "title": "Context Sha256",
           "type": "string"
         },
+        "eligible_actions": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Eligible Actions"
+        },
+        "eligible_maps": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Eligible Maps"
+        },
         "gate_summary": {
           "const": "G4 failed on bans · G8 open",
           "title": "Gate Summary",
           "type": "string"
+        },
+        "latest_receipt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latest Receipt"
         },
         "legal_pool_size": {
           "minimum": 0,
@@ -18246,10 +18706,30 @@
           ],
           "title": "M02 Probability Sum"
         },
+        "m02_status": {
+          "enum": [
+            "AVAILABLE",
+            "UNMATCHED_SOURCE",
+            "UNAVAILABLE"
+          ],
+          "title": "M02 Status",
+          "type": "string"
+        },
         "other_count": {
           "minimum": 0,
           "title": "Other Count",
           "type": "integer"
+        },
+        "patch_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Patch Id"
         },
         "phase": {
           "anyOf": [
@@ -18323,6 +18803,12 @@
         }
       },
       "required": [
+        "m02_status",
+        "patch_id",
+        "as_of",
+        "eligible_maps",
+        "eligible_actions",
+        "latest_receipt",
         "status",
         "context_sha256",
         "basis",
@@ -18632,6 +19118,20 @@
     "ResearchRunsResponse": {
       "additionalProperties": false,
       "properties": {
+        "built_at_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Built At Utc"
+        },
         "draft_order": {
           "items": {
             "$ref": "#/$defs/PriorityDraftStep"
@@ -18646,12 +19146,62 @@
           "title": "Fixture Roster",
           "type": "object"
         },
+        "latest_match_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Match Utc"
+        },
+        "latest_receipt_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Receipt Utc"
+        },
+        "local_preflight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalPreflight"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "promotion_decisions": {
           "items": {
             "$ref": "#/$defs/ModelPromotionDecision"
           },
           "title": "Promotion Decisions",
           "type": "array"
+        },
+        "public_matchup": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicMatchup"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "registry_models": {
           "items": {
@@ -21020,6 +21570,124 @@
       "title": "RulesetView",
       "type": "object"
     },
+    "SavedSeriesItem": {
+      "additionalProperties": false,
+      "properties": {
+        "fixture_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Fixture Id",
+          "type": "string"
+        },
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "is_practice": {
+          "title": "Is Practice",
+          "type": "boolean"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "max_games": {
+          "minimum": 1,
+          "title": "Max Games",
+          "type": "integer"
+        },
+        "origin": {
+          "enum": [
+            "MANUAL",
+            "SYNTHETIC"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "patch_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Patch Id"
+        },
+        "restored": {
+          "title": "Restored",
+          "type": "boolean"
+        },
+        "saved_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Saved At",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "state_version": {
+          "minimum": 0,
+          "title": "State Version",
+          "type": "integer"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "label",
+        "score",
+        "game_no",
+        "patch_id",
+        "stage",
+        "saved_at",
+        "state_version",
+        "origin",
+        "fixture_id",
+        "is_practice",
+        "restored",
+        "max_games"
+      ],
+      "title": "SavedSeriesItem",
+      "type": "object"
+    },
+    "SavedSeriesListResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/SavedSeriesItem"
+          },
+          "title": "Entries",
+          "type": "array"
+        },
+        "has_more": {
+          "title": "Has More",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entries",
+        "has_more"
+      ],
+      "title": "SavedSeriesListResponse",
+      "type": "object"
+    },
     "ScoutGame": {
       "additionalProperties": false,
       "properties": {
@@ -21234,6 +21902,20 @@
     "ScoutingFindingCandidate": {
       "additionalProperties": false,
       "properties": {
+        "adjusted_p_value": {
+          "anyOf": [
+            {
+              "ge": 0,
+              "le": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adjusted P Value"
+        },
         "axis": {
           "enum": [
             "ROLE_POOL_BLIND",
@@ -22425,7 +23107,7 @@
         },
         "top_picks": {
           "items": {
-            "$ref": "#/$defs/ChampionFrequency"
+            "$ref": "#/$defs/ChampionPriority"
           },
           "title": "Top Picks",
           "type": "array"
@@ -25045,6 +25727,9 @@
     },
     {
       "$ref": "#/$defs/PracticeSeriesListResponse"
+    },
+    {
+      "$ref": "#/$defs/SavedSeriesListResponse"
     },
     {
       "$ref": "#/$defs/FixtureMetadata"

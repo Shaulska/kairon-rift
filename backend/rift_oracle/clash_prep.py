@@ -61,6 +61,19 @@ def _primary(ready, planned):
     return {role: cid for cid, role in owners.items()}
 
 
+def _deficient_roles(ready, bans):
+    """Return a smallest Hall witness for the maximum joint shortfall."""
+    roles = list(ready)
+    witness, deficit = [], 0
+    for mask in range(1, 1 << len(roles)):
+        subset = [role for i, role in enumerate(roles) if mask & (1 << i)]
+        available = {cid for role in subset for cid in ready[role]} - bans
+        shortage = len(subset) - len(available)
+        if shortage > deficit or (shortage == deficit and len(subset) < len(witness)):
+            witness, deficit = subset, shortage
+    return witness
+
+
 def evaluate_clash_pool(body: ClashPoolEvaluateRequest, kb: KbService, reset: str | None,
                         catalog_path: Path) -> ClashPoolEvaluateResponse:
     meta, structural, rows, known, basis = _evidence(body, kb, reset, catalog_path)
@@ -76,11 +89,19 @@ def evaluate_clash_pool(body: ClashPoolEvaluateRequest, kb: KbService, reset: st
         for entry in champions:
             listed[entry.champion_id].append(role)
         ready[role] = [c.champion_id for tier in ("SIGNATURE", "COMFORT") for c in champions if c.tier == tier]
-    primary = _primary(ready, set(body.planned_bans))
+    planned = set(body.planned_bans)
+    joint = planned.union(body.enemy_target_bans)
+    primary = _primary(ready, planned)
+    post_ban = _primary(ready, joint)
+    deficient = _deficient_roles(ready, joint)
+    if deficient:
+        checklist.append(f"After bans only {len(post_ban)}/5 distinct picks fit. "
+                         f"Add independent options for {', '.join(deficient)}.")
     for role, picks in ready.items():
         pool = roster.get(role)
         champions = pool.champions if pool else []
         targets = body.enemy_target_bans or picks[:2]
+        # The existing per-role drill isolates enemy targets. The joint assignment above includes both lists.
         survivors = [cid for cid in picks if cid not in targets]
         status = "CRITICAL_GAP" if len(picks) <= 1 else "BAN_VULNERABLE" if len(picks) < depth else "READY"
         refs = [_reference(c.champion_id, role, rows, meta["total_matches"])
@@ -117,6 +138,9 @@ def evaluate_clash_pool(body: ClashPoolEvaluateRequest, kb: KbService, reset: st
         schema_version="1.0", team_name=body.team_name, format=body.format, pool_basis=basis,
         reference_scope=meta, horizon=horizon, unresolved_champions=sorted(set(listed) - known),
         roles=roles, flex_collisions=collisions, structural_passport=report,
+        max_distinct_fill=len(post_ban), deficient_roles=deficient,
+        squad_status="READY" if len(post_ban) == 5 and all(len(p) >= depth for p in ready.values()) else "GAP",
+        post_ban_comp=[dict(role=r, champion_id=post_ban[r]) for r in ready if r in post_ban],
         primary_comp=[dict(role=r, champion_id=primary[r]) for r in ready if r in primary],
         player_briefs=briefs, draft_checklist=checklist, data_basis="DDRAGON_STRUCTURAL_AND_TIER1_REFERENCE",
         predictive_model_status="MODEL_NOT_ADMITTED", estimate=None,

@@ -610,7 +610,8 @@ export function DraftWorkspace({
             <h2 aria-live="polite">{turn}</h2>
           </div>
           <DraftPhases completed={draft.actions.length} hasTurn={!!next} />
-          {state.series.fixture_id === "practice-cloud9-g2" && !state.roster && <LineupAction state={state} />}
+          {(state.series.fixture_id === "practice-cloud9-g2" ||
+            state.series.completed_maps.some(m => m.history_basis === "STAFF_ATTESTED")) && !state.roster && <LineupAction state={state} />}
           {state.stage === "DRAFT" && !draft.actions.length && !unresolved && <button type="button" className="dw-control" onClick={onAssess}>
             {needsBranch ? "Review assessed branches" : "Assess a series plan"}
           </button>}
