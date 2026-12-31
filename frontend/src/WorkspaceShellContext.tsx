@@ -37,7 +37,7 @@ export type ForgeRole = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "SUPPORT";
 
 export type CopilotSortBy = NonNullable<CopilotNavigateAction["sort_by"]>;
 
-export type Receipt = { applied: boolean; actualView?: View; reason?: string };
+export type Receipt = { applied: boolean; blockedByPlan?: boolean; actualView?: View; reason?: string };
 export type Subject = Pick<CopilotChatRequest, "forge_context" | "meta_context" | "matchup_context" | "kit_context">;
 type Display = {
   sample?: { from?: string | null; to?: string | null; matches: number; synthetic: boolean };

@@ -153,7 +153,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   const [note, setNote] = useState("");
   const [staleContext, setStaleContext] = useState(false);
   const setupAction = useRef<HTMLButtonElement>(null);
-  const [limited, setLimited] = useState(false);
+  const [offerOffline, setOfferOffline] = useState(false);
   const [browserVoice, setBrowserVoice] = useState(false);
   const [demoConsent, setDemoConsent] = useState(false);
   const [connection, setConnection] = useState<{ id: string; detail: string } | null>(null);
@@ -221,17 +221,17 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     setBrowserVoice(false);
     setDemoConsent(false);
     setConnection(null);
-    setLimited(false);
+    setOfferOffline(false);
     setOptions({ ...options, ...change });
     setNote("");
   }
 
   function feedback(error: unknown, voiceDemo = false) {
     if (error instanceof ApiError && error.code.startsWith("PROVIDER_") && !voiceDemo) setConnection(null);
-    if (error instanceof ApiError && error.status === 401) return onError(error);
+    if (error instanceof ApiError && error.status === 401 && error.code === "UNAUTHENTICATED") return onError(error);
     setStaleContext(error instanceof ApiError && error.status === 409 && error.code === "STALE_CONTEXT");
-    setLimited(error instanceof ApiError && error.status === 429);
-    if (error instanceof ApiError && error.status === 429) {
+    setOfferOffline(error instanceof ApiError && [400, 401, 404, 424, 429].includes(error.status));
+    if (error instanceof ApiError && error.status === 429 && error.code !== "ASSISTANT_BUSY") {
       const personal = byok && !voiceDemo;
       setNote(error.code === "DEMO_QUOTA_EXCEEDED" ? "Server Demo AI quota reached. Resets at midnight UTC."
         : personal ? "Your personal API key is rate limited. Check your provider quota or retry later."
@@ -455,14 +455,14 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     }
     setStaleContext(false);
     if (mode === "demo" && !ready) {
-      setLimited(true);
+      setOfferOffline(true);
       setNote("Server Demo AI quota reached. Resets at midnight UTC.");
       return;
     }
     const controller = new AbortController();
     task.current = controller;
     setNote("");
-    setLimited(false);
+    setOfferOffline(false);
     pendingQuestion.current = draft || question || "";
     setPhase("thinking");
     setBusy(question ? "Checking evidence…" : "Testing connection…");
@@ -538,7 +538,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
             ? "Open a series first to inspect Scouting" + (show.opponent_filter ? " for " + show.opponent_filter : "") + "."
             : receipt.reason ?? "Destination not confirmed. Check the current view.";
           append({ ...turn, receipt: { ...receipt, applied: false }, answer: { ...answer, reply: why } });
-          setPhase("failed");
+          setPhase(receipt.blockedByPlan ? "needs_review" : "failed");
         }
       } else {
         append(show ? { ...turn, receipt: { applied: false, reason: "Context changed. Check the destination." } } : turn);
@@ -550,7 +550,9 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
             preview.kind === "propose_plan_draft" ? "plan" : "draft", question);
         }
       }
-      if (question === draft.trim()) setDraft("");
+      if (answer.fallback_code?.startsWith("PROVIDER_")) {
+        setOfferOffline(true);
+      } else if (question === draft.trim()) setDraft("");
       setCopied(-1);
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -611,7 +613,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
         <button type="button" title="Search (⌘K)" aria-label="Search commands (⌘K)"
           onClick={() => setPaletteOpen(true)}><Icon name="search" size={18} /></button>
         <button type="button" title="Copilot settings" aria-label="Copilot settings" aria-pressed={settings}
-          disabled={blocked} onClick={() => { showSettings(!settings); setNote(""); setLimited(false); }}><SettingsIcon /></button>
+          disabled={blocked} onClick={() => { showSettings(!settings); setNote(""); setOfferOffline(false); }}><SettingsIcon /></button>
         <button type="button" title="Clear thread" aria-label="Clear thread" disabled={blocked || (!thread.length && !draft)}
           onClick={() => { speech.stop(); setPhase("idle"); setThread([]); setDraft(""); setNote(""); setCopied(-1); }}>
           <Icon name="refresh" size={17} />
@@ -731,7 +733,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
           {settings && busy && <button type="button" onClick={interrupt}>Cancel</button>}
           {!byok && note && <p role="status">{note}</p>}
           <button type="button" className="kc-primary" disabled={pending}
-            onClick={() => { showSettings(false); setNote(""); setLimited(false); }}>Back to chat</button>
+            onClick={() => { showSettings(false); setNote(""); setOfferOffline(false); }}>Back to chat</button>
         </div>
       )}
       <Activity mode={settings ? "hidden" : "visible"}>
@@ -791,10 +793,17 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                       } finally { setBusy(""); }
                     }}>Back</button>}
                   {answer.context_id && answer.context_id !== context_id && <small>Earlier series revision</small>}
-                  <CopilotActionCards stopSpeaking={speech.stop} revision={branch?.branch_revision} projection={api.projection} discard={() => {
+                  {receipt?.blockedByPlan ? <div className="kc-actions">
+                    <strong role="status">Blocked · Unsaved edits</strong>
+                    <button type="button" disabled={blocked} onClick={async () => {
+                      const result = await host.navigateView("strategy");
+                      if (!result.applied) setNote(result.reason ?? "Check the current plan.");
+                      else if (sheet) close();
+                    }}>Open Plan</button>
+                  </div> : <CopilotActionCards stopSpeaking={speech.stop} revision={branch?.branch_revision} projection={api.projection} discard={() => {
                     setThread(old => old.filter(t => t.id !== id));
                     editor.current?.focus();
-                  }} stale={sent !== generation.current || scope !== original || !open && !!answer.brief_draft} receipt={receipt} host={host} state={state} answer={answer} close={close} />
+                  }} stale={sent !== generation.current || scope !== original || !open && !!answer.brief_draft} receipt={receipt} host={host} state={state} answer={answer} close={close} />}
                   {answer.citations.length > 0 && <details>
                     <summary>{evidenceLabel(answer, receipt)} · Sources</summary>
                     {answer.citations.map(c => <small key={c}>{c}</small>)}
@@ -819,7 +828,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
             {note && <p role="status">{note}</p>}
             {staleContext && <button type="button" disabled={blocked}
               onClick={() => void refreshSeries()}>Refresh series</button>}
-            {limited && <div className="kc-actions">
+            {offerOffline && <div className="kc-actions">
               <button type="button" disabled={blocked} onClick={() => { update({ mode: "byok" }); showSettings(true); }}>
                 Open BYOK Settings
               </button>
@@ -841,7 +850,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
               }} />
             <div className="kc-controls">
               <button type="button" aria-pressed={recording} aria-label={recording ? "Stop & transcribe" : "Record voice instruction"}
-                disabled={pending || (!useProviderVoice && !canDictate)} title={voiceHint} onClick={() => { speech.stop(); setLimited(false);
+                disabled={pending || (!useProviderVoice && !canDictate)} title={voiceHint} onClick={() => { speech.stop(); setOfferOffline(false);
                   setNote("");
                   if (!recording) voiceGeneration.current = generation.current;
                   setPhase(recording ? "transcribing" : "listening");

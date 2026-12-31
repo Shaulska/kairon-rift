@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { useObjectiveClocks } from "./useObjectiveClocks";
 import { ScoutingCatalog, ScoutingPortrait } from "./ScoutingPortrait";
 import { WinRate } from "./WinRate";
 import { mapCount, scoutingSamples, winRecord } from "./sampleSize";
@@ -87,7 +88,7 @@ function junglePhaseSummary(sec: number): { label: string; detail: string } {
   if (sec < 195) {
     return {
       label: "02:15–03:15 · 3-camp gank vs full-clear inflection",
-      detail: "Inspects early lane pressure vs tempo toward the 03:30 Scuttle Crab spawn.",
+      detail: "Compare early lane pressure with the time needed to reach the river.",
     };
   }
   return {
@@ -348,6 +349,7 @@ export function ScoutingPanel({
   };
   const [activeTab, setActiveTab] = useState<ScoutingTab>("overview");
   const [toBluePerspective, setToBluePerspective] = useState(true);
+  const clocks = useObjectiveClocks(state.context.patch_id);
   const [jungleSliceSec, setJungleSliceSec] = useState(195);
 
   const [teamsData, setTeamsData] = useState<ScoutingTeamsResponse | null>(null);
@@ -1358,7 +1360,9 @@ export function ScoutingPanel({
                 </label>
                 <div className="scouting-phase-callout">
                   <strong>{junglePhase.label}</strong>
-                  <p className="body-muted">{junglePhase.detail}</p>
+                  <p className="body-muted">{clocks.FIRST_SCUTTLE
+                    ? `${clocks.FIRST_SCUTTLE} Scuttle Crab spawn · Series patch ${state.context.patch_id}. `
+                    : "Check the Scuttle Crab timer on the realm. "}{junglePhase.detail}</p>
                 </div>
               </div>
 

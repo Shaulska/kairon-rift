@@ -433,6 +433,8 @@ class CopilotForgeContext(Contract):
     pool_role: Role | None = None
     priority_bans: list[Identifier] = Field(default_factory=list, max_length=5)
     selected_role: CopilotRole | None = None
+    can_undo: bool = False
+    cloned_from: Literal["A", "B"] | None = None
     is_empty_branch: bool = False
     ally_slots: list[CopilotForgeSlot] = Field(default_factory=list, max_length=5)
     enemy_slots: list[CopilotForgeSlot] = Field(default_factory=list, max_length=5)
@@ -444,6 +446,8 @@ class CopilotForgeContext(Contract):
 
     @model_validator(mode="after")
     def unique_slots(self):
+        if self.cloned_from and self.branch in (None, self.cloned_from):
+            raise ValueError("Identify both branches for a copied lineup.")
         ids = [s.champion_id for s in self.ally_slots + self.enemy_slots]
         if self.candidate_id:
             ids.append(self.candidate_id)

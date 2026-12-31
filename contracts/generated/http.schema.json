@@ -4450,6 +4450,11 @@
           "default": null,
           "title": "Branch Revision"
         },
+        "can_undo": {
+          "default": false,
+          "title": "Can Undo",
+          "type": "boolean"
+        },
         "candidate_id": {
           "anyOf": [
             {
@@ -4464,6 +4469,22 @@
           ],
           "default": null,
           "title": "Candidate Id"
+        },
+        "cloned_from": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "B"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cloned From"
         },
         "enemy_slots": {
           "items": {

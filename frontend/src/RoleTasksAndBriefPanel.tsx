@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { useObjectiveClocks } from "./useObjectiveClocks";
 import { Icon } from "./Icons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { MapNote, RoleTask } from "../../contracts/generated/http";
@@ -79,6 +80,7 @@ export function RoleTasksAndBriefPanel({
   onRevokeBrief: () => Promise<void>;
   onOpenBriefModal?: () => void;
 }) {
+  const clocks = useObjectiveClocks(state.context.patch_id);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingWasPlayerVisible, setEditingWasPlayerVisible] = useState(false);
   const [role, setRole] = useState<Role | "">("");
@@ -383,7 +385,7 @@ export function RoleTasksAndBriefPanel({
                 </label>
               </div>
               <div className="kr-presets" role="group" aria-label="Phase presets">
-                {["Lv1–3", "6m Grubs", "14m Herald", "Mid-game", "Baron setup"].map(value =>
+                {["Lv1–3", ...clocks.presets.map(p => p.label), "Mid-game"].map(value =>
                   <button type="button" key={value} disabled={!formAllowed}
                     aria-pressed={phase === value} onClick={() => setPhase(value)}>{value}</button>)}
               </div>

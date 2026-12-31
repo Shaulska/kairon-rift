@@ -42,6 +42,8 @@ DEMO_GATE_EXEMPT_PATHS = frozenset({
 })
 
 _HEAVY_EXACT_PATHS = frozenset({
+    "/v1/copilot/chat",
+    "/v1/copilot/transcribe",
     "/v1/draft-forge/evaluate",
     "/v1/clash/pool-evaluate",
     "/v1/clash/riot-links/sync",

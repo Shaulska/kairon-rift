@@ -301,7 +301,7 @@
   .kr-rail .kr-contour-btn:focus-visible { outline-color: CanvasText; }
 }
 
-/* Shared proximity effect. All targets keep their normal layout boxes. */
+/* Only the active control and its own icon grow. All targets keep their normal layout boxes. */
 .kr-role-dock {
   min-width: 0;
   max-width: 100%;
@@ -316,26 +316,35 @@
   padding: 0;
 }
 
-.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
-.kr-role-dock > button,
-.forge-slot-header .forge-slot-empty-row button {
-  scale: calc(1 + 0.03 * var(--kr-dock-proximity, 0));
-  transition: scale 140ms ease, background-color 140ms ease, border-color 140ms ease;
-}
-
+:is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
+    .kr-role-dock > button, .forge-slot-header .forge-slot-empty-row button),
 .kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn) svg,
 .kr-role-dock > button svg,
 .forge-slot-header .forge-slot-role svg {
-  scale: calc(1 + 0.4 * var(--kr-dock-proximity, 0));
-  transition: scale 140ms ease;
+  scale: 1;
+  transition: scale 140ms ease, background-color 140ms ease, border-color 140ms ease;
 }
 
-:is(.kr-rail, .kr-role-dock) button:focus-visible,
-.forge-slot-header:has(.forge-slot-empty-row button:focus-visible) {
-  --kr-dock-proximity: 1 !important;
+@media (hover: hover) and (pointer: fine) {
+  :is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
+      .kr-role-dock > button, .forge-slot-header .forge-slot-empty-row button):hover:not(:disabled):not([aria-disabled="true"]) {
+    scale: 1.03;
+  }
+  :is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
+      .kr-role-dock > button):hover:not(:disabled):not([aria-disabled="true"]) svg,
+  .forge-slot-header:has(.forge-slot-empty-row button:hover:not(:disabled):not([aria-disabled="true"])) .forge-slot-role svg {
+    scale: 1.4;
+  }
 }
-:is(.kr-rail, .kr-role-dock) button:is(:disabled, [aria-disabled="true"]) {
-  --kr-dock-proximity: 0 !important;
+
+:is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
+    .kr-role-dock > button, .forge-slot-header .forge-slot-empty-row button):focus-visible:not(:disabled):not([aria-disabled="true"]) {
+  scale: 1.03;
+}
+:is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
+    .kr-role-dock > button):focus-visible:not(:disabled):not([aria-disabled="true"]) svg,
+.forge-slot-header:has(.forge-slot-empty-row button:focus-visible:not(:disabled):not([aria-disabled="true"])) .forge-slot-role svg {
+  scale: 1.4;
 }
 
 @media (max-width: 600px), (any-pointer: coarse) {
@@ -351,9 +360,8 @@
   .kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn) svg,
   .kr-role-dock > button svg,
   .forge-slot-header .forge-slot-role svg {
-    --kr-dock-proximity: 0 !important;
-    scale: none;
-    transition: none;
+    scale: none !important;
+    transition: none !important;
   }
 }
 

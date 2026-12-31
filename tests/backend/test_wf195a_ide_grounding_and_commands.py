@@ -148,7 +148,7 @@ def test_authority_and_boundaries(catalog_client):
     wire.reply = "Check lane priority first."
     response = send(client, "Compare current Forge lineup", state, **base, forge_context=board)
     assert response.status_code == 200
-    prompt = json.loads(wire.calls[-1][2])["messages"][0]["content"]
+    prompt = json.loads(wire.calls[-1][2])["messages"][-1]["content"]
     assert '"branch":"B"' in prompt and '"branch_revision":4' in prompt and '"picks":' not in prompt
     assert "3/5" in response.json()["reply"] and "Nocturne" in response.json()["reply"]
     result = send(client, "Analyze this lineup", state, **base, forge_context=dict(branch="A", is_empty_branch=True))
@@ -164,7 +164,7 @@ def test_visible_subject_and_history(catalog_client):
     visible = send(client, "Review this pairing", active_view="matchups", matchup_context=matchup).json()
     assert not visible["proposed_actions"] and "Lucian + Milio vs Yunara + Lulu" in visible["reply"]
     first = send(client, "Review this pairing", active_view="matchups", matchup_context=matchup, **common).json()
-    prompt = json.loads(wire.calls[-1][2])["messages"][0]["content"]
+    prompt = json.loads(wire.calls[-1][2])["messages"][-1]["content"]
     assert all(cid in prompt for cid in ("Lucian", "Milio", "Yunara", "Lulu"))
     for fields in (dict(active_view="meta", meta_context=dict(role="JUNGLE", search="Ivern")),
                    dict(active_view="matchups", provider="gemini", matchup_context=matchup)):
@@ -235,7 +235,7 @@ def _check_practice_commands(client):
 
 def test_rehearsal_atomicity_and_commands(catalog_client):
     client, wire = catalog_client
-    board = dict(ally_slots=SLOTS, priority_bans=["Lucian"], branch="A", branch_revision=8)
+    board = dict(ally_slots=SLOTS, priority_bans=["Lucian"], branch="A", branch_revision=8, can_undo=True)
     for task, op in [("Copy to Branch B", "copy_to_branch"), ("Undo in Forge Branch A", "undo"),
                      ("Remove Camille TOP", "remove"), ("Replace Lillia JUNGLE", "replace")]:
         a, = send(client, task, forge_context=board, active_view="forge").json()["proposed_actions"]

@@ -96,7 +96,7 @@ def test_turn_and_pool_validation(local):
     final = _complete_draft_and_activate(client, state)
     wire.reply = json.dumps(dict(reply="Review the map.", proposed_actions=[step]))
     assert not ask(client, final, "next ban", provider="openai")["proposed_actions"]
-    prompt = json.loads(wire.calls[-1][2])["messages"][0]["content"]
+    prompt = json.loads(wire.calls[-1][2])["messages"][-1]["content"]
     assert '"next_draft_action"' not in prompt
 
 
@@ -204,8 +204,8 @@ def test_public_sample_counts_only(local, tmp_path):
     files.rows = {"Ornn": ("1", "Ornn"), "Gnar": ("2", "Gnar")}
     refresh_catalog(service.store.catalog_path, fetch=files, include_kits=False)
     ask(client, state, "Ornn vs Gnar", provider="openai")
-    prompt = json.loads(wire.calls[-1][2])["messages"][0]["content"]
-    facts = json.loads(prompt[prompt.rindex('\n{'):])
+    prompt = json.loads(wire.calls[-1][2])["messages"][-1]["content"]
+    facts = json.loads(prompt.split("<VERIFIED_WORKSPACE_DATA>")[1].split("</VERIFIED_WORKSPACE_DATA>")[0])
     assert facts["meta"]["synthetic"] and facts["matchup_context"]
     assert set(facts["matchup_context"][0]) == {
         "champion", "other", "role", "games", "wins", "smoothed_stage_wr_pct", "lane_delta_15m_avg",

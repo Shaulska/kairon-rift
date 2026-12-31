@@ -101,7 +101,7 @@ def test_generation_required(local, status, text, code):
     assert wire.methods == ["GET", "POST"] and result["credentials_ok"]
     assert result["ok"] == result["generation_ok"] == (code is None)
     assert result["failure_code"] == code and result["stt_supported"] and result["latency_ms"] >= 0
-    assert response.status_code == (429 if status == 429 else 502 if code else 200)
+    assert response.status_code == (429 if status == 429 else 424 if code else 200)
     config = json.loads(wire.calls[-1][2])["generationConfig"]
     assert config["responseMimeType"] == "application/json" and config["maxOutputTokens"] == 128
 

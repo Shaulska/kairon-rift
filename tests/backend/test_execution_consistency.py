@@ -121,8 +121,8 @@ def test_unapproved_proposal_is_isolated_from_assessed_intent():
 
 
 @pytest.mark.parametrize("alternative,focus,clock", [
-    ("alt-grubs-crossmap-trade", "Void Grubs", "05:45"),
-    ("alt-early-ward-buffer", "First Drake", "08:40"),
+    ("alt-grubs-crossmap-trade", "Void Grubs", "07:45"),
+    ("alt-early-ward-buffer", "Second Drake", "08:40"),
 ])
 def test_approved_focus_survives_same_next_draft_and_never_reopens_unsupported_route(client, alternative, focus, clock):
     route, snap = _series(client)

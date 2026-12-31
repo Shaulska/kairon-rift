@@ -26,6 +26,7 @@ from rift_contracts.models import Perspective
 from .adapters.grid import GridArchiveReader
 from .adapters.grid.macro_extract import MacroExtractor, OBSERVED, SPATIAL, VISIBILITY
 from . import assessment
+from .tactical_ruleset import clock, objective_seconds
 from .domain import DomainError, PREPARATION_MS, READY_BY_MS, context_reference, current_context, river_clearance, team_clearance, team_deadline_known
 from .fixture import TEAM_IDS, disclosed_outcome, is_manual, staff_team, team_ids_for, team_timer
 from .plan_monitor_models import (
@@ -56,6 +57,12 @@ SYNTHETIC_LOSS_SECONDS = 580
 SYNTHETIC_INVALIDATED_SECONDS = 660
 
 _RIVER_SECTORS = frozenset({"BOT_RIVER", "TOP_RIVER"})
+_REHEARSAL = objective_seconds("fixture-2")
+_GRUBS = _REHEARSAL["VOIDGRUBS"]
+_SECOND_DRAKE = _REHEARSAL["SECOND_DRAGON"]
+_GRUBS_FOCUS = f"Prioritize {clock(_GRUBS)} Void Grubs and upper-river plates before Second Drake."
+_GRUBS_PREP = f"Jungle + Top in UPPER_PIT_PROXIMITY by {clock(_GRUBS - 15)} with wave priority."
+_DRAKE_FOCUS = f"Prepare for Second Drake ({clock(_SECOND_DRAKE)}) at 08:40 with a Control Ward before river entry."
 _PIT_ZONES = frozenset({"DRAGON_PIT_PROXIMITY", "UPPER_PIT_PROXIMITY"})
 _REDACT_TAG = "OBSERVER_ONLY_REDACTED"
 
@@ -137,7 +144,7 @@ def _player_positions_at(seconds: int) -> dict[str, dict[str, int]]:
         "emb-bot": {"x": 13500, "y": 2400},
         "emb-sup": {"x": 13100, "y": 2500},
     }
-    if 350 <= seconds <= 376:
+    if _GRUBS - 10 <= seconds <= _GRUBS + 16:
         coords["aur-jg"] = {"x": 5050, "y": 10300}  # UPPER_PIT_PROXIMITY (Void Grubs trade)
         coords["emb-jg"] = {"x": 4980, "y": 10420}
     elif 536 <= seconds <= 572:
@@ -149,7 +156,7 @@ def _player_positions_at(seconds: int) -> dict[str, dict[str, int]]:
     elif 586 <= seconds <= 590:
         coords["aur-jg"] = {"x": 9700, "y": 4600}
         coords["aur-sup"] = {"x": 9500, "y": 4800}
-    elif 600 <= seconds <= 656:
+    elif _SECOND_DRAKE <= seconds <= 656:
         # Enemy contests pit while Aurora pulls back toward mid/bot lane.
         coords["emb-jg"] = {"x": 9840, "y": 4420}
         coords["emb-sup"] = {"x": 9650, "y": 4680}
@@ -169,11 +176,14 @@ def build_synthetic_macro_events(game_no: int = 1) -> tuple[str, tuple[str, str]
         # Case 2a: intentional spatial telemetry gap in [574, 584] before 09:50 start deadline.
         in_spatial_gap = 574 <= seconds <= 584
 
-        ally_grubs = 1 if seconds >= 364 else 0
-        enemy_grubs = 2 if seconds >= 368 else (1 if seconds >= 360 else 0)
+        ally_grubs = 1 if seconds >= _GRUBS + 4 else 0
+        enemy_grubs = 2 if seconds >= _GRUBS + 8 else (1 if seconds >= _GRUBS else 0)
         enemy_drakes = 1 if seconds >= 656 else 0
 
-        ally_objs = [{"type": "slayVoidGrub", "completionCount": ally_grubs}, {"type": "slayDragon", "completionCount": 0}]
+        ally_objs = [
+            {"type": "slayVoidGrub", "completionCount": ally_grubs},
+            {"type": "slayDragon", "completionCount": int(seconds >= _REHEARSAL["FIRST_DRAGON"])},
+        ]
         enemy_objs = [
             {"type": "slayVoidGrub", "completionCount": enemy_grubs},
             {"type": "slayDragon", "completionCount": enemy_drakes},
@@ -202,11 +212,14 @@ def build_synthetic_macro_events(game_no: int = 1) -> tuple[str, tuple[str, str]
                 team_row["visionScore"] = round(seconds / 10.0, 1)
             teams_payload.append(team_row)
 
-        if seconds < 600:
+        # The rehearsal assumes an immediate first clear. Its second pit window
+        # stays at 09:00-10:00, with the observed capture at 10:56.
+        if seconds < _SECOND_DRAKE:
+            spawn = _REHEARSAL["FIRST_DRAGON"] if seconds < _REHEARSAL["FIRST_DRAGON"] else _SECOND_DRAKE
             drake_npc = {
                 "id": "oceanDrake",
                 "alive": False,
-                "respawnClock": {"currentSeconds": 600 - seconds, "ticking": True, "ticksBackwards": True},
+                "respawnClock": {"currentSeconds": spawn - seconds, "ticking": True, "ticksBackwards": True},
                 "position": {"x": 9850, "y": 4400},
             }
         elif seconds < 656:
@@ -238,7 +251,7 @@ def build_synthetic_macro_events(game_no: int = 1) -> tuple[str, tuple[str, str]
         )
 
         # Objective kills, pre-objective Control Ward purchase, ultimate proxy, and late !-reversal.
-        if seconds == 360:
+        if seconds == _GRUBS:
             events.append(
                 _grid_event(
                     seconds,
@@ -249,7 +262,7 @@ def build_synthetic_macro_events(game_no: int = 1) -> tuple[str, tuple[str, str]
                     extra={"actor": {"id": "emb-jg", "state": {"teamId": enemy_team}}},
                 )
             )
-        elif seconds == 364:
+        elif seconds == _GRUBS + 4:
             events.append(
                 _grid_event(
                     seconds,
@@ -260,7 +273,7 @@ def build_synthetic_macro_events(game_no: int = 1) -> tuple[str, tuple[str, str]
                     extra={"actor": {"id": "aur-jg", "state": {"teamId": ally_team}}},
                 )
             )
-        elif seconds == 368:
+        elif seconds == _GRUBS + 8:
             events.append(
                 _grid_event(
                     seconds,
@@ -900,7 +913,7 @@ def _adaptation_alternatives_for_mark(
                     f"Archive cutoff at {archive_cutoff_seconds} s indicates contested river setup; prioritizing "
                     "upper-river objective trade stabilizes early tempo when bot-river vision is unverified."
                 ),
-                proposed_objective_focus="Prioritize upper-river objective stack and turret plates over contested first Drake.",
+                proposed_objective_focus="Prioritize upper-river objective stack and turret plates over a contested Drake.",
                 proposed_prerequisite_threshold="Jungle + Top in upper pit proximity ahead of spawn with lane priority.",
                 proposed_fallback="Reset for second neutral objective cycle after securing cross-map tempo.",
                 evidence_basis=OBSERVED,
@@ -928,9 +941,9 @@ def _adaptation_alternatives_for_mark(
                 alternative_id="alt-early-ward-buffer",
                 label="Shift river setup 20 s earlier with double Control Ward check",
                 rationale=rationale_540,
-                proposed_objective_focus="Secure first Drake setup at 08:40 with redundant Control Ward purchase before river entry.",
+                proposed_objective_focus=_DRAKE_FOCUS,
                 proposed_prerequisite_threshold="2+ allies in BOT_RIVER + verified pre-08:40 Control Ward + mid wave pushed.",
-                proposed_fallback="Concede first Drake if mid priority or Control Ward check fails; trade top turret plates.",
+                proposed_fallback="Concede Second Drake if mid priority or Control Ward check fails; trade top turret plates.",
                 evidence_basis=SPATIAL,
                 evidence_ids=ev_540,
             ),
@@ -941,9 +954,9 @@ def _adaptation_alternatives_for_mark(
                     "Observed Void Grubs split (1 vs 2); compare upper-river "
                     "objectives when bot-river vision cannot be verified."
                 ),
-                proposed_objective_focus="Prioritize 06:00 Void Grubs stack and upper-river plates over contested first Drake.",
-                proposed_prerequisite_threshold="Jungle + Top in UPPER_PIT_PROXIMITY by 05:45 with wave priority.",
-                proposed_fallback="Reset for second Drake stack after securing upper-river Void Grubs tempo.",
+                proposed_objective_focus=_GRUBS_FOCUS,
+                proposed_prerequisite_threshold=_GRUBS_PREP,
+                proposed_fallback="Reset for Second Drake after securing upper-river Void Grubs tempo.",
                 evidence_basis=OBSERVED,
                 evidence_ids=["syn-grub-emb-1", "syn-grub-aur-1", "syn-grub-emb-2"],
             ),
@@ -973,13 +986,13 @@ def _adaptation_alternatives_for_mark(
                 alternative_id="alt-grubs-crossmap-trade",
                 label="Pivot next-map priority to Void Grubs cross-map trade",
                 rationale=(
-                    "Conceding contested first Drake when pre-objective ward proxy fails leaves upper-river tempo as an alternative to evaluate."
+                    "Conceding contested Second Drake when pre-objective ward proxy fails leaves upper-river tempo as an alternative to evaluate."
                     if reversal_visible
-                    else "Consider an upper-river trade if first Drake setup loses spatial evidence."
+                    else "Consider an upper-river trade if Second Drake setup loses spatial evidence."
                 ),
-                proposed_objective_focus="Prioritize 06:00 Void Grubs stack and upper-river plates over contested first Drake.",
-                proposed_prerequisite_threshold="Jungle + Top in UPPER_PIT_PROXIMITY by 05:45 with wave priority.",
-                proposed_fallback="Reset for second Drake stack after securing upper-river Void Grubs tempo.",
+                proposed_objective_focus=_GRUBS_FOCUS,
+                proposed_prerequisite_threshold=_GRUBS_PREP,
+                proposed_fallback="Reset for Second Drake after securing upper-river Void Grubs tempo.",
                 evidence_basis=OBSERVED,
                 evidence_ids=["syn-grub-emb-1", "syn-grub-aur-1", "syn-grub-emb-2"],
             ),
@@ -990,11 +1003,11 @@ def _adaptation_alternatives_for_mark(
             label="Shift river setup 20 s earlier with double Control Ward check",
             rationale=(
                 "The replay contains a 09:00 river observation and a later purchase reversal; "
-                "consider an earlier next-map check if first Drake remains the goal."
+                "consider an earlier next-map check if Second Drake remains the goal."
             ),
-            proposed_objective_focus="Secure first Drake setup at 08:40 with redundant Control Ward purchase before river entry.",
+            proposed_objective_focus=_DRAKE_FOCUS,
             proposed_prerequisite_threshold="2+ allies in BOT_RIVER + verified pre-08:40 Control Ward + mid wave pushed.",
-            proposed_fallback="Concede first Drake if mid priority or Control Ward check fails; trade top turret plates.",
+            proposed_fallback="Concede Second Drake if mid priority or Control Ward check fails; trade top turret plates.",
             evidence_basis=SPATIAL,
             evidence_ids=["syn-cw-520", "syn-cw-rev-610", "syn-drake-emb-656"],
         ),
@@ -1005,9 +1018,9 @@ def _adaptation_alternatives_for_mark(
                 "Observed Void Grubs split (1 vs 2); shifting next-map focus to upper river "
                 "is an alternative to discuss, not an observed improvement."
             ),
-            proposed_objective_focus="Prioritize 06:00 Void Grubs stack and upper-river plates over contested first Drake.",
-            proposed_prerequisite_threshold="Jungle + Top in UPPER_PIT_PROXIMITY by 05:45 with wave priority.",
-            proposed_fallback="Reset for second Drake stack after securing upper-river Void Grubs tempo.",
+            proposed_objective_focus=_GRUBS_FOCUS,
+            proposed_prerequisite_threshold=_GRUBS_PREP,
+            proposed_fallback="Reset for Second Drake after securing upper-river Void Grubs tempo.",
             evidence_basis=OBSERVED,
             evidence_ids=["syn-grub-emb-1", "syn-grub-aur-1", "syn-grub-emb-2"],
         ),
@@ -1070,8 +1083,8 @@ def _align_synthetic_window(
     if not plan["timing_window_ids"] or (settings is not None and not settings["enabled"]):
         carried = state.get("carried_adaptation") or {}
         name = {
-            "alt-grubs-crossmap-trade": "Void Grubs · upper river (06:00)",
-            "alt-early-ward-buffer": "First Drake · ward check (08:40)",
+            "alt-grubs-crossmap-trade": f"Void Grubs · upper river ({clock(_GRUBS)})",
+            "alt-early-ward-buffer": "Second Drake · ward check (08:40)",
             "alt-mid-wave-reset": "Mid wave · crash check (09:10)",
         }.get(carried.get("alternative_id"), "Manual plan")
         requirement = (
@@ -1093,7 +1106,8 @@ def _align_synthetic_window(
             "consequence": "Manual plan. The required checks are not monitored; no action is authorized.",
         })
     earliest = settings["earliest_game_ms"] if settings else SYNTHETIC_EARLIEST_SECONDS * 1000
-    update = {"earliest_game_ms": earliest, "window_id": plan["timing_window_ids"][0]}
+    update = {"earliest_game_ms": earliest, "window_id": plan["timing_window_ids"][0],
+              "objective_name": "Second Drake"}
     cursor = state.get("cursor_game_ms")
     at_cursor = not inspection and state["stage"] == "REPLAY" and cursor is not None and cursor // 1000 == seconds
     # Preserve sub-second deadlines when following the replay's whole-second clock.
@@ -1818,8 +1832,8 @@ class PlanMonitorService:
                 elif sec * 1000 < active_window.earliest_game_ms:
                     bin_status = "NOT_STARTED"
 
-            ally_grubs_bin = _objective_count_at(filtered_overview, "VOID_GRUB", ally_team, sec) if sec >= 360 else None
-            enemy_grubs_bin = _objective_count_at(filtered_overview, "VOID_GRUB", enemy_team, sec) if sec >= 360 else None
+            ally_grubs_bin = _objective_count_at(filtered_overview, "VOID_GRUB", ally_team, sec) if sec >= (_GRUBS if synthetic else 360) else None
+            enemy_grubs_bin = _objective_count_at(filtered_overview, "VOID_GRUB", enemy_team, sec) if sec >= (_GRUBS if synthetic else 360) else None
 
             overview_bins.append(
                 MonitorOverviewBin(

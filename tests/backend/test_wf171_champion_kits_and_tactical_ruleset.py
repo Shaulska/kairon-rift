@@ -119,7 +119,9 @@ def test_tactical_reference_records_regime_changes_without_realm_claims(tmp_path
     result = client.get(RULES).json()
     assert result["provenance"] == "curated_competitive_reference" and result["patch"] is None
     assert result["verification_note"] == "Verify exact spawn timers against the live tournament realm patch."
-    assert client.get(RULES, params={"patch": "27.01"}).json() == {**result, "patch": "27.01"}
+    labeled = client.get(RULES, params={"patch": "27.01"}).json()
+    assert labeled["patch"] == "27.01"
+    assert next(w["timing"] for w in labeled["windows"] if w["event"] == "VOIDGRUBS") == "08:00"
     assert [p["phase"] for p in result["phases"]] == ["EARLY_GAME", "MID_GAME", "LATE_GAME", "OBJECTIVE_SETUP"]
     assert result["phases"][-1]["timing"] == "-01:00"
     windows = {w["event"]: w["timing"] for w in result["windows"]}

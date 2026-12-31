@@ -1057,13 +1057,14 @@ function AppShell() {
       if (filters?.observer_target) {
         if (auth?.auth_mode !== "LOCAL_LOOPBACK" && filters.observer_target !== "timed-replay")
           return deny("This archive is available only in local workspaces.");
-        if (dirtyPlan) return deny("Save or discard plan edits before leaving.");
+        if (dirtyPlan) return { applied: false, blockedByPlan: true, reason: "Save or discard plan edits before leaving." };
         window.location.assign("/?workspace=" + encodeURIComponent(filters.observer_target));
         return deny("Playback requires a separate archive check.");
       }
       if (filters?.series_target) {
-        if (dirtyPlan || choosingScenario && !window.confirm("Leave series setup and open the saved series?"))
-          return deny("Resolve unsaved edits before switching series.");
+        if (dirtyPlan) return { applied: false, blockedByPlan: true, reason: "Resolve unsaved edits before switching series." };
+        if (choosingScenario && !window.confirm("Leave series setup and open the saved series?"))
+          return deny("Series switch cancelled.");
         const scope = commandScope.current;
         try {
           const incoming = await api.load(filters.series_target, signal);

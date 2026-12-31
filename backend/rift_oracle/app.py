@@ -583,8 +583,8 @@ def create_app(
 
     @app.post("/v1/copilot/test", response_model=CopilotTestResponse)
     def copilot_test(request: Request, body: CopilotTestRequest, response: Response):
-        copilot_actor(request)
-        result = copilot.test(body, copilot_key(request))
+        actor = copilot_actor(request)
+        result = copilot.test(body, copilot_key(request), actor=actor)
         if result.failure_code:
             response.status_code = provider_status(result.failure_code)
         return result
@@ -1101,8 +1101,8 @@ def create_app(
                 "Verify the resource identifier within your authorized team.",
             )
         response = error_response(code, message, status, hint)
-        if code == "RATE_LIMITED":
-            response.headers["Retry-After"] = "60"
+        if code in ("RATE_LIMITED", "ASSISTANT_BUSY"):
+            response.headers["Retry-After"] = "5" if code == "ASSISTANT_BUSY" else "60"
         return response
 
     @app.exception_handler(RequestValidationError)

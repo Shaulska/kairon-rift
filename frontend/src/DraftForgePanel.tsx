@@ -1,6 +1,5 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { roleDock, slotDock } from "./dockMagnification";
 import { IconBase } from "./components/icons";
 import { WinRate, WinRateNote } from "./WinRate";
 import { gameCount, stageCount, winRecord } from "./sampleSize";
@@ -518,6 +517,7 @@ export function DraftForgePanel(props: Props) {
   };
   const history = useRef<Record<Branch, Snapshot[]>>({ A: [], B: [] });
   const inactive = useRef<Snapshot | null>(null);
+  const clonedFrom = useRef<Partial<Record<Branch, Branch>>>({});
   const [revision, setRevision] = useState(0);
   const [blocked, setBlocked] = useState<string[]>([]);
   const [league, setLeague] = useState<LeagueCohort>("ALL_TIER1");
@@ -1028,6 +1028,7 @@ export function DraftForgePanel(props: Props) {
   function resetAll() {
     history.current = { A: [], B: [] };
     inactive.current = null;
+    clonedFrom.current = {};
     setRevision(n => n + 1);
     setPriorityBans([]);
     setBranch("A");
@@ -1050,6 +1051,7 @@ export function DraftForgePanel(props: Props) {
       pending: result || !slots.length ? undefined : query,
     });
     const current = capture();
+    if (!inactive.current) clonedFrom.current[other] = branch;
     const destination = inactive.current ?? current;
     inactive.current = current;
     setTrees({ ...savedTrees, [other]: destination.allies });
@@ -1079,7 +1081,8 @@ export function DraftForgePanel(props: Props) {
   }
 
   const subject: CopilotForgeContext = {
-    branch, branch_revision: revision, selected_role: next, role: next, league,
+    branch, branch_revision: revision, can_undo: history.current[branch].length > 0,
+    cloned_from: clonedFrom.current[branch], selected_role: next, role: next, league,
     evaluation_id: result?.sqlite_sha256, sort_by: sort, pool_role: railRole,
     ally_slots: forgeSlots(slots), enemy_slots: forgeSlots(simulatedEnemy),
     priority_bans: (priorityBans ?? []).map(ban => ban.champion_id) as CopilotForgeContext["priority_bans"],
@@ -1358,7 +1361,7 @@ export function DraftForgePanel(props: Props) {
           <input ref={searchBox} disabled={!next && railRole !== "ALL"} type="search" maxLength={160}
             aria-label="Find champion" placeholder="Find champion" value={search} onChange={e => setSearch(e.target.value)} />
 
-          <div className="forge-role-chips kr-role-dock" {...roleDock} role="group" aria-label="Role filter">
+          <div className="forge-role-chips kr-role-dock" role="group" aria-label="Role filter">
             {railRoles.map((item) => {
               const active = railRole === item;
               return (
@@ -1556,7 +1559,7 @@ export function DraftForgePanel(props: Props) {
                 [...slots, ...simulatedEnemy].some(slot => !championMeta(slot.champion_id).art)}
               onClick={event => { event.currentTarget.focus({ preventScroll: true }); props.onAsk?.(subject); }}>Analyze Branch {branch} · {slots.length
                 ? slots.length + "/5 picks" : "synergies & cooldowns"}</button>}
-            <ol className="forge-slot-tree" {...slotDock}>
+            <ol className="forge-slot-tree">
               {roles.map((role, slotIdx) => {
                 const index = slots.findIndex((s) => s.role === role);
                 const id = slots[index]?.champion_id;

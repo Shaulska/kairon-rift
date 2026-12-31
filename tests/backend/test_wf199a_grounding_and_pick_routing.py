@@ -111,7 +111,7 @@ def board(catalog_client):
 ])
 def test_pick_stays_on_board(board, question, advice, marker):
     client, wire, state = board
-    wire.reply = json.dumps(dict(reply=advice, proposed_actions=[dict(kind="navigate_ui", view="meta",
+    wire.reply = json.dumps(dict(reply=advice, candidate_ids=["Rumble", "Viego" if question == SLANG else "Jayce"], proposed_actions=[dict(kind="navigate_ui", view="meta",
                             label="Draft 뷰 열기", auto_apply=True, rationale="Compare.")]))
     for status in (200, 503):
         wire.status = status
@@ -125,7 +125,8 @@ def test_pick_stays_on_board(board, question, advice, marker):
         assert not result["proposed_actions"]
         if question == SLANG:
             assert "K'Sante" in text
-    packet = json.loads(json.loads(wire.calls[0][2])["systemInstruction"]["parts"][0]["text"].removeprefix(service._RULES))
+    user = json.loads(wire.calls[0][2])["contents"][-1]["parts"][0]["text"]
+    packet = json.loads(user.split("<VERIFIED_WORKSPACE_DATA>")[1].split("</VERIFIED_WORKSPACE_DATA>")[0])
     step, series = packet["next_draft_action"], packet["workspace"]
     assert packet["requested_intent"] == "draft_plan"
     assert series["map"] == 2 and series["excluded_count"] == 10 and series["series_format"] == "BO5"
@@ -153,7 +154,7 @@ def test_decision_precedes_evidence(q):
 
 def test_forge_and_spent_controls(board):
     client, wire, state = board
-    wire.reply = '{"reply":"Compare Rumble and Jayce if open."}'
+    wire.reply = '{"reply":"Compare Rumble and Jayce if open.","candidate_ids":["Rumble","Jayce"]}'
     result = send(client, EN, state, forge_context=BOARD, active_view="forge", **LIVE).json()
     assert not result["proposed_actions"] and result["mode_used"] == "byok"
     assert b"next_draft_action" in wire.calls[-1][2]

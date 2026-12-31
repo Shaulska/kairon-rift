@@ -1,7 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, type ReactNode, useRef, useState } from "react";
-import { sidebarDock } from "./dockMagnification";
 import { Icon } from "./Icons";
 import { Brand } from "./Design";
 import { KaironIcon } from "./components/icons";
@@ -116,7 +115,6 @@ export function WorkspaceSidebar({
   return (
     <aside
       className={`sidebar kr-rail ${collapsed ? "is-collapsed" : ""}`}
-      {...sidebarDock}
       onKeyDown={event => {
         if (event.key !== "Escape" || !menuOpen) return;
         event.preventDefault();

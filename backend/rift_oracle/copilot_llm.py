@@ -1,6 +1,8 @@
 """Bounded, redirect-free staff provider transport. No provider diagnostics cross this boundary."""
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from threading import Lock
 from dataclasses import dataclass, field
 from http.client import HTTPSConnection
 import json
@@ -35,7 +37,41 @@ PROVIDERS = {
 }
 _MODEL = TypeAdapter(ModelName)
 _LIMIT = 512 * 1024
-_WORKERS = ThreadPoolExecutor(max_workers=4, thread_name_prefix="copilot")
+_CAPACITY = 12
+_WORKERS = ThreadPoolExecutor(max_workers=_CAPACITY, thread_name_prefix="copilot")
+_IN_FLIGHT: dict[str, int] = {}
+_ADMISSION = Lock()
+
+
+@contextmanager
+def provider_slot(team):
+    """Admit before reserving quota. A timed-out socket can still occupy its worker."""
+    with _ADMISSION:
+        count = _IN_FLIGHT.get(team, 0)
+        if count >= 2 or sum(_IN_FLIGHT.values()) >= _CAPACITY:
+            raise DomainError("ASSISTANT_BUSY", "Assistant is busy with active requests for your team. "
+                              "Wait a few seconds or continue offline.", 429)
+        _IN_FLIGHT[team] = count + 1
+
+    def release(_=None):
+        with _ADMISSION:
+            _IN_FLIGHT[team] -= 1
+            if not _IN_FLIGHT[team]:
+                del _IN_FLIGHT[team]
+
+    pending = None
+    try:
+        yield
+    except ProviderFailure as exc:
+        pending = exc.pending
+        raise
+    finally:
+        if pending is None:
+            release()
+        else:
+            pending.add_done_callback(release)
+
+
 Transport = Callable[[str, str, dict[str, str], bytes | None, float], tuple[int, bytes]]
 
 
@@ -61,7 +97,7 @@ def _send(method: str, url: str, headers: dict[str, str], data: bytes | None, de
     try:
         conn.request(method, endpoint.path, data, headers)
         with conn.getresponse() as response:
-            if response.status != 200:
+            if response.status != 200 and not (host == "generativelanguage.googleapis.com" and response.status == 400):
                 return response.status, b""
             raw = bytearray()
             while len(raw) <= _LIMIT and monotonic() < deadline:
@@ -88,14 +124,14 @@ _FAILURES = {
     "INVALID_MODEL": (400, "Model unavailable for this key. Choose a listed model or check the model ID."),
     "PROVIDER_BAD_REQUEST": (400, "Provider rejected this mode or configuration. Choose a listed model."),
     "PROVIDER_RATE_LIMITED": (429, "Personal API key rate limit reached. Check your provider quota or retry later."),
-    "PROVIDER_OVERLOADED": (502, "Provider overloaded. Retry later or continue offline."),
-    "PROVIDER_TIMEOUT": (502, "Provider unavailable before the deadline. Try a faster model."),
-    "PROVIDER_NETWORK_ERROR": (502, "Provider unavailable. Check connectivity or retry later."),
-    "PROVIDER_RESPONSE_TOO_LARGE": (502, "Provider response unavailable above 512 KiB. Ask a shorter question."),
-    "PROVIDER_EMPTY_RESPONSE": (502, "Usable response unavailable. Try a shorter request or another model."),
-    "PROVIDER_SAFETY_BLOCKED": (502, "Provider blocked this response. Review the request."),
-    "PROVIDER_REDACTED": (502, "Response unavailable after credential checks. Check the request for credentials."),
-    "PROVIDER_UNAVAILABLE": (502, "Provider unavailable. Retry or continue offline."),
+    "PROVIDER_OVERLOADED": (424, "Provider overloaded. Retry later or continue offline."),
+    "PROVIDER_TIMEOUT": (424, "Provider unavailable before the deadline. Try a faster model."),
+    "PROVIDER_NETWORK_ERROR": (424, "Provider unavailable. Check connectivity or retry later."),
+    "PROVIDER_RESPONSE_TOO_LARGE": (424, "Provider response unavailable above 512 KiB. Ask a shorter question."),
+    "PROVIDER_EMPTY_RESPONSE": (424, "Usable response unavailable. Try a shorter request or another model."),
+    "PROVIDER_SAFETY_BLOCKED": (424, "Provider blocked this response. Review the request."),
+    "PROVIDER_REDACTED": (424, "Response unavailable after credential checks. Check the request for credentials."),
+    "PROVIDER_UNAVAILABLE": (424, "Provider unavailable. Retry or continue offline."),
 }
 _HTTP = {400: "PROVIDER_BAD_REQUEST", 401: "PROVIDER_AUTH_FAILED", 403: "PROVIDER_AUTH_FAILED",
          404: "INVALID_MODEL", 429: "PROVIDER_RATE_LIMITED",
@@ -113,6 +149,7 @@ class ProviderFailure(DomainError):
         status, message = _FAILURES[code]
         super().__init__(code, message, status)
         self.retryable = retryable
+        self.pending = None
 
 
 def _prompt_cost(text: str) -> int:
@@ -203,7 +240,9 @@ class Provider:
                 raise TimeoutError
         except TimeoutError:
             future.cancel()
-            raise failure("PROVIDER_TIMEOUT", "deadline") from None
+            error = failure("PROVIDER_TIMEOUT", "deadline")
+            error.pending = future
+            raise error from None
         except (PreWriteFailure, socket.gaierror, ConnectionRefusedError):
             raise failure("PROVIDER_NETWORK_ERROR", "connect", retryable=True) from None
         except ssl.SSLError:
@@ -212,6 +251,9 @@ class Provider:
             raise failure("PROVIDER_NETWORK_ERROR", "network") from None
         status = received if type(received) is int and 100 <= received <= 599 else 0
         if status != 200:
+            if self.name == "gemini" and status == 400 and re.search(
+                    rb"API_KEY_INVALID|API key not valid", raw[:_LIMIT], re.I):
+                raise failure("PROVIDER_AUTH_FAILED", "http")
             raise failure(_HTTP.get(status, "PROVIDER_UNAVAILABLE"), "http", retryable=status in (500, 502, 503, 504))
         size = "overflow" if len(raw) > _LIMIT else "small" if len(raw) <= 4096 else "bounded"
         if size == "overflow":
@@ -345,7 +387,7 @@ def json_content(text):
     return fenced[1].strip().lstrip("\ufeff").strip() if fenced else text
 
 
-def chat_envelope(text: str) -> tuple[str, list, object, list[str] | None]:
+def chat_envelope(text: str, *, assemble=None) -> tuple[str, list, object, list[str] | None]:
     """Decode a single response. Never show broken structured output as prose."""
     content = json_content(text)
     if not text.strip().lstrip("\ufeff").strip().startswith(("{", "[", "```")):
@@ -353,7 +395,7 @@ def chat_envelope(text: str) -> tuple[str, list, object, list[str] | None]:
 
     try:
         envelope = json.loads(content, object_pairs_hook=unique_fields)
-        if not isinstance(envelope, dict) or not isinstance(envelope.get("reply"), str):
+        if not isinstance(envelope, dict):
             raise ValueError
         json.dumps(envelope, ensure_ascii=False, allow_nan=False).encode("utf-8")
         actions = envelope.get("proposed_actions")
@@ -361,7 +403,12 @@ def chat_envelope(text: str) -> tuple[str, list, object, list[str] | None]:
         if picks is not None and (not isinstance(picks, list) or len(picks) > 10
                                   or not all(isinstance(cid, str) for cid in picks)):
             raise ValueError
-        return (envelope["reply"].strip(), actions if isinstance(actions, list) else [],
+        reply = envelope.get("reply")
+        if "segments" in envelope and assemble:
+            reply = assemble(envelope["segments"], picks)
+        if not isinstance(reply, str):
+            raise ValueError
+        return (reply.strip(), actions if isinstance(actions, list) else [],
                 envelope.get("tactical_brief"), picks)
     except (ValueError, RecursionError):
         return "", [], None, None

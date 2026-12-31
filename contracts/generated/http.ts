@@ -4346,7 +4346,9 @@ export type ChampionName6 = string;
 export type Role28 = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'SUPPORT';
 export type Branch = ('A' | 'B') | null;
 export type BranchRevision = number | null;
+export type CanUndo = boolean;
 export type CandidateId = string | null;
+export type ClonedFrom = ('A' | 'B') | null;
 /**
  * @maxItems 5
  */
@@ -8181,7 +8183,9 @@ export interface CopilotForgeContext {
   ally_slots?: AllySlots5;
   branch?: Branch;
   branch_revision?: BranchRevision;
+  can_undo?: CanUndo;
   candidate_id?: CandidateId;
+  cloned_from?: ClonedFrom;
   enemy_slots?: EnemySlots;
   evaluation_id?: EvaluationId;
   from_patch?: FromPatch7;

@@ -1,4 +1,3 @@
-import { roleDock } from "./dockMagnification";
 import { gameCount, stageCount } from "./sampleSize";
 import { lanes, RoleMark, roleOrder } from "./RoleMark";
 import { byPresence, byWinRate, useLaneMeta } from "./RoleChampionPicker";
@@ -734,7 +733,7 @@ export function DraftWorkspace({
             </div>
             <div className="dw-pool-controls">
               {pools.size > 1 && (
-                <div className="dw-filters dw-roles kr-role-dock" {...roleDock} role="group" aria-label="Pool role filter"
+                <div className="dw-filters dw-roles kr-role-dock" role="group" aria-label="Pool role filter"
                   aria-description="Use arrow keys to move and Enter to filter." onKeyDown={onGridKey}>
                   {Array.from(pools.keys(), filter => (
                     <button key={filter} type="button" aria-pressed={activeFilter === filter}

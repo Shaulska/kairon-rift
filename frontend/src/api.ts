@@ -91,7 +91,7 @@ export async function requestData(
     });
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      if (path === "/v1/copilot/test" && data?.ok === false && data.failure_code) {
+      if (path === "/v1/copilot/test" && !data?.error && data?.ok === false && data.failure_code) {
         throw new ApiError(data.detail, data.failure_code, response.status);
       }
       throw new ApiError(

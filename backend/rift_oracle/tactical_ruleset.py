@@ -1,4 +1,6 @@
 """Curated Summoner's Rift planning anchors, independent of match and realm evidence."""
+import re
+
 from .http_models import TacticalPhaseAnchor, TacticalRulesetResponse, TacticalWindowItem
 
 
@@ -44,10 +46,49 @@ _PHASES = (
 )
 
 
+def objective_seconds(patch: str | None) -> dict[str, int]:
+    """Patch anchors in game seconds. The second Drake is the earliest rehearsal case."""
+    if patch == "fixture-2":
+        patch = "26.1"
+    if not patch or not re.fullmatch(r"\d{1,3}\.\d{1,2}", patch):
+        return {}
+    version = tuple(map(int, patch.split(".")))
+    if version < (25, 1):
+        return {}
+    modern = version >= (25, 9)
+    first_drake, respawn = 300, 300
+    return {
+        "FIRST_SCUTTLE": 175 if version >= (26, 1) else 210,
+        "FIRST_DRAGON": first_drake, "SECOND_DRAGON": first_drake + respawn,
+        "VOIDGRUBS": 480 if modern else 360,
+        "RIFT_HERALD": 900 if modern else 960,
+        "BARON_NASHOR": 1200 if modern else 1500,
+    }
+
+
+def clock(seconds: int) -> str:
+    return f"{seconds // 60:02d}:{seconds % 60:02d}"
+
+
 def tactical_ruleset(patch: str | None = None) -> TacticalRulesetResponse:
-    # Echo the requested label for context only. It cannot verify event-specific applicability.
+    seconds = objective_seconds(patch)
+    notes = {
+        "FIRST_SCUTTLE": "Check clear paths and lane priority before contesting.",
+        "VOIDGRUBS": "Check the upper pit, wave states and available vision.",
+        "RIFT_HERALD": "Check top waves and the actual pit state.",
+    }
+    windows = []
+    for item in _WINDOWS:
+        if item.event in seconds:
+            item = item.model_copy(update={"timing": clock(seconds[item.event]), "note": notes.get(item.event, item.note)})
+        windows.append(item)
+        if item.event == "FIRST_DRAGON" and seconds:
+            windows.append(TacticalWindowItem(
+                event="SECOND_DRAGON", timing=clock(seconds["SECOND_DRAGON"]),
+                note="Earliest rehearsal only. Add 05:00 to the confirmed first kill and check the pit timer."))
+
     return TacticalRulesetResponse(
-        version="SR-2026.12.28-v1", patch=patch, provenance="curated_competitive_reference",
+        version="SR-2026.12.31-v2", patch=patch, provenance="curated_competitive_reference",
         verification_note="Verify exact spawn timers against the live tournament realm patch.",
-        windows=_WINDOWS, phases=_PHASES,
+        windows=tuple(windows), phases=_PHASES,
     )

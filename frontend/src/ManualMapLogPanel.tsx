@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { useObjectiveClocks } from "./useObjectiveClocks";
 import { useRef, useState, type FormEvent } from "react";
 import type { MapNote } from "../../contracts/generated/http";
 import type { WorkspaceSnapshot } from "./types";
@@ -54,6 +55,7 @@ export function ManualMapLogPanel({
   onOpenDraft: () => void;
   onOpenPlan: () => void;
 }) {
+  const clocks = useObjectiveClocks(state.context.patch_id);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [clockText, setClockText] = useState("");
   const [noteText, setNoteText] = useState("");
@@ -173,12 +175,12 @@ export function ManualMapLogPanel({
               </label>
             </div>
             <div className="kr-presets kr-time-presets" role="group" aria-label="Clock presets">
-              {["03:30", "06:00", "14:00", "20:00"].map(value =>
+              {clocks.presets.map(({ time: value, label }) =>
                 <button type="button" key={value} disabled={disabled || !canNote}
                   aria-pressed={clockText === value} onClick={() => {
                     setClockText(value);
                     setClockError(null);
-                  }}>{value}</button>)}
+                  }}>{value} · {label}</button>)}
             </div>
             {clockError && <p role="alert">{clockError}</p>}
             <div className="kr-presets" role="group" aria-label="Note tags">

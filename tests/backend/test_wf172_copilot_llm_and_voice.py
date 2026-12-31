@@ -62,6 +62,7 @@ class ProviderDouble:
 
 @pytest.fixture(autouse=True)
 def no_external_provider(monkeypatch):
+    monkeypatch.delenv("RIFT_DEMO_AI_DAILY_LIMIT", raising=False)
     for suffix in ("PROVIDER", "MODEL", "FALLBACK_MODEL", "API_KEY", "DAILY_LIMIT"):
         monkeypatch.delenv("KAIRON_DEMO_LLM_" + suffix, raising=False)
 
@@ -121,7 +122,7 @@ def test_quota_concurrent_cap_byok_and_voice(hosted):
     def ask(_):
         return a.post(ROOT + "chat", json=CHAT)
     assert a.post(ROOT + "transcribe", json=dict(AUDIO, mode="demo")).status_code == 200
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         replies = list(pool.map(ask, range(25)))
     assert sum(r.status_code == 200 for r in replies) == 24
     denied, = [r for r in replies if r.status_code == 429]
@@ -144,7 +145,7 @@ def test_quota_configuration(monkeypatch, limit, expected):
 
 def test_byok_secret_hygiene(hosted, caplog):
     cfg, a, _, provider = hosted
-    for status, expected in ((401, 400), (403, 400), (429, 429), (0, 502), (200, 502)):
+    for status, expected in ((401, 400), (403, 400), (429, 429), (0, 424), (200, 424)):
         provider.reply = "Bearer " + KEY
         provider.status = status
         r = a.post(ROOT + "test", headers=HEADER, json={"provider": "openai"})
@@ -247,8 +248,8 @@ def test_metadata_wire(local, name, base, auth):
     provider.reply = '{"ok":true}'
     for status, expected, code in (
         (200, 200, None), (401, 400, "PROVIDER_AUTH_FAILED"), (403, 400, "PROVIDER_AUTH_FAILED"),
-        (404, 400, "INVALID_MODEL"), (429, 429, "PROVIDER_RATE_LIMITED"), (302, 502, "PROVIDER_UNAVAILABLE"),
-        (500, 502, "PROVIDER_OVERLOADED"), (0, 502, "PROVIDER_TIMEOUT"),
+        (404, 400, "INVALID_MODEL"), (429, 429, "PROVIDER_RATE_LIMITED"), (302, 424, "PROVIDER_UNAVAILABLE"),
+        (500, 424, "PROVIDER_OVERLOADED"), (0, 424, "PROVIDER_TIMEOUT"),
     ):
         provider.status = status
         r = client.post(ROOT + "test", headers=HEADER, json={"provider": name, "model": model})
@@ -338,7 +339,7 @@ def test_grounding_workspace_and_kit(local):
     assert not provider.calls
     body.update(provider="openai", messages=[{"role": "user", "content": "Wukong cooldowns"}])
     assert client.post(ROOT + "chat", json=body, headers=HEADER).status_code == 200
-    prompt = json.loads(provider.calls[-1][2])["messages"][0]["content"]
+    prompt = json.loads(provider.calls[-1][2])["messages"][-1]["content"]
     for term in ("Pine", "Ember", "active_series_plan", "27.01", "picks", "fearless", "VOIDGRUBS",
                  "cooldown", "130/105/80", "90.10.1", "90.9.1"):
         assert term in prompt
@@ -418,16 +419,17 @@ def test_demo_retry_costs_one(postgres, tmp_path, monkeypatch, route, body, firs
                     assert r.status_code == 200 and r.json()["mode_used"] == "deterministic"
                     assert r.json()["fallback_code"] == code
                 else:
-                    assert r.status_code == 502 and r.json()["error"]["code"] == code
+                    assert r.status_code == 424 and r.json()["error"]["code"] == code
             elif expected == 429:
                 assert r.status_code == 429 and r.json()["error"]["code"] == "PROVIDER_RATE_LIMITED"
                 assert "Server Demo" in r.json()["error"]["message"]
             else:
                 assert r.status_code == 200
                 assert r.json()["reply" if route == "chat" else "transcript"] == wire.reply
-            assert client.get(ROOT + "status").json()["demo_remaining_today"] == 24
+            charged = int(expected == 200)
+            assert client.get(ROOT + "status").json()["demo_remaining_today"] == 25 - charged
             with service.store.connect() as db:
-                assert db.execute("SELECT used_count FROM rift_copilot_quota").fetchall() == [(1,)]
+                assert db.execute("SELECT used_count FROM rift_copilot_quota").fetchall() == [(charged,)]
             assert wire.methods == ["POST"] * (1 + retried)
             assert wire.calls[0][3] == (28 if route == "chat" else 20)
             assert wire.deadlines[-1] == wire.deadlines[0]
@@ -442,7 +444,7 @@ def test_demo_retry_costs_one(postgres, tmp_path, monkeypatch, route, body, firs
             service.transport = wire
             r = client.post(ROOT + route, json=dict(body, mode="byok", provider="gemini"), headers=HEADER)
             assert r.status_code == 429 and len(wire.calls) == 2 + retried
-            assert client.get(ROOT + "status").json()["demo_remaining_today"] == 24
+            assert client.get(ROOT + "status").json()["demo_remaining_today"] == 25 - charged
 
 
 @pytest.mark.parametrize("fallback", ["", "gpt-5.4-mini", "bad/path"])

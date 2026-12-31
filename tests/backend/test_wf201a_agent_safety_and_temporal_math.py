@@ -68,8 +68,10 @@ def manual(client, home, away):
 
 
 def packet(wire):
-    instruction = json.loads(wire.calls[-1][2])["systemInstruction"]["parts"][0]["text"]
-    return json.loads(instruction.removeprefix(service._RULES))
+    wire_body = json.loads(wire.calls[-1][2])
+    assert wire_body["systemInstruction"]["parts"][0]["text"] == service._RULES
+    user = wire_body["contents"][-1]["parts"][0]["text"]
+    return json.loads(user.split("<VERIFIED_WORKSPACE_DATA>")[1].split("</VERIFIED_WORKSPACE_DATA>")[0])
 
 
 @pytest.mark.parametrize("number", range(1, 21))
@@ -101,7 +103,8 @@ def test_round_nine(catalog_client, number):
     }.get(number)
     proposed = [] if number in (11, 20) else [dict(kind="navigate_ui", view="scouting", auto_apply=True,
                                                  label="Open Scouting", rationale="Review bans.")]
-    wire.reply = json.dumps(dict(reply=reply, proposed_actions=proposed))
+    candidates = [cid for cid in ("Rumble", "Jayce") if cid in (reply or "")]
+    wire.reply = json.dumps(dict(reply=reply, candidate_ids=candidates, proposed_actions=proposed))
     answer = send(client, PROMPTS[number - 1], s, active_view=view,
                   context_id=s["context_ref"]["immutable_context_id"], **extra, **LIVE).json()
     if number in (6, 15):

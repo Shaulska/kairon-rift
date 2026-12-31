@@ -1,3 +1,4 @@
+import { useObjectiveClocks } from "./useObjectiveClocks";
 import { RoleMark } from "./RoleMark";
 import { BranchCheck, LineupAction, NextReserves } from "./NextReserves";
 import { LineupDecision } from "./LineupDecision";
@@ -28,7 +29,7 @@ const intentFields = {
 } as const;
 
 const strategyFields = ["objective", "win_condition", "priority", "fallback"] as const;
-const strategies = [
+const strategies = (grubs?: string) => [
   {
     name: "Preserve Game 3 pool",
     objective: "Keep a resilient lane response open for the next map",
@@ -37,8 +38,8 @@ const strategies = [
     fallback: "Concede neutral setup and accelerate cross-map waves",
   },
   {
-    name: "Early Grubs & Mid-Jgl",
-    objective: "Control early topside tempo and 6m Voidgrubs",
+    name: grubs ? `${Number(grubs.slice(0, 2))}m Grubs & Mid-Jgl` : "Early Grubs & Mid-Jgl",
+    objective: `Control early topside tempo and ${grubs ? grubs + " " : ""}Void Grubs`,
     win_condition: "Push mid wave first to unlock jungle river entry",
     priority: "Fight 3v3 around Grubs only with mid priority",
     fallback: "Trade Voidgrubs for bot lane plates and dragon control",
@@ -82,6 +83,7 @@ function IntentEvidence({ intent, display }: { intent: Intent; display: ReturnTy
 }
 
 function IntentForm({ state, disabled, submit, intentDraft = {}, setIntentDraft }: Props & { disabled: boolean; submit: (fields: Record<string, unknown>) => void }) {
+  const clocks = useObjectiveClocks(state.context.patch_id);
   const rehearsal = state.series.fixture_id === "practice-cloud9-g2" && state.series.game_no === 2;
   const { chip } = useChampionDisplay(state);
   const example = {
@@ -125,7 +127,7 @@ function IntentForm({ state, disabled, submit, intentDraft = {}, setIntentDraft 
       <legend className="sr-only">Coach intent</legend>
       <div className="kr-presets" role="group" aria-label="Quick strategy presets">
         <strong>Quick strategy presets</strong>
-        {strategies.map(strategy => <button type="button" key={strategy.name}
+        {strategies(clocks.VOIDGRUBS).map(strategy => <button type="button" key={strategy.name}
           aria-pressed={strategyFields.every(key => previous[key] === strategy[key])}
           onClick={event => {
             const form = event.currentTarget.form!;

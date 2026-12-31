@@ -251,6 +251,10 @@ def parse_brief_layout(question, request, *, live_staff=False):
     headings = _named_labels(named, _SECTIONS)
     columns = _named_labels(named, _COLUMNS) if table else ()
     labels = _named_labels(named, _TABLE_ROWS) if table else ()
+    phase_rows = (table and len(phases) >= 2 and len(roles) >= 2 and not topics and
+                  (counts["rows"] == len(phases) or re.search(r"\brows?\s*:?\s*early\b", text)))
+    if phase_rows:
+        role_columns, rows = True, phases
     phase_columns = phases if table and not role_columns and len(phases) >= 2 and not columns else ()
     if table and (not phases or flexible and len(phases) < 2) and not role_columns:
         phases = ("early", "mid")
@@ -314,10 +318,14 @@ def matches_brief_layout(draft, layout, blocks, leaves):
             return False
         if leaf.kind != "table":
             continue
+        phases_as_rows = layout.role_columns and layout.rows == layout.phases
+        transposed = (phases_as_rows and layout.row_count == len(layout.phases)
+                      and not layout.row_labels and axis(leaf.columns, layout.phases, _PHASES))
         if (layout.column_count not in (None, len(leaf.columns)) or layout.row_count not in (None, len(leaf.rows))
                 or not named(leaf.columns, layout.column_labels) or not named(leaf.row_labels, layout.row_labels)
                 or not axis(leaf.columns, layout.phase_columns, _PHASES)
-                or layout.role_columns and not axis(leaf.columns, layout.roles, _ROLE_HINTS)
+                or phases_as_rows and not transposed and not axis(leaf.row_labels, layout.phases, _PHASES)
+                or layout.role_columns and not transposed and not axis(leaf.columns, layout.roles, _ROLE_HINTS)
                 or not axis(leaf.row_labels, layout.row_topics, _ROWS)):
             return False
     return True
@@ -340,6 +348,9 @@ _PERCENT_WORD = re.compile(
     r"(?:\d|\b)(?:per\s*cent(?:age)?s?|pct|por ciento|pour cent|prozent|procent)\b|"
     r"\u043f\u0440\u043e\u0446\u0435\u043d\u0442|\u0432\u0456\u0434\u0441\u043e\u0442|\ud37c\uc13c\ud2b8|\u767e\u5206\u4e4b|\u30d1\u30fc\u30bb\u30f3\u30c8|porcentaje", re.I)
 _FORECAST = re.compile(
+    r"\b(?:(?:heavy|clear|strong) favou?rites?|odds|shot at winning|we win this|wins? the (?:series|game)|"
+    r"\u044f\u0432\u043d\u044b\u0435 \u0444\u0430\u0432\u043e\u0440\u0438\u0442\u044b|\u043a\u0430\u043a\u0438\u0435 \u0443 \u043d\u0430\u0441 \u0448\u0430\u043d\u0441\u044b|\u043c\u044b \u0432\u044b\u0438\u0433\u0440\u0430\u0435\u043c|claros favoritos|probabilidades(?: tenemos)? de ganar)\b|"
+    r"이길\s*확률|유력한 우승 후보|"
     r"win(?:ning)?[- ]?(?:prob|chances?|odds|likelihood|forecast|prediction)|"
     r"(?:chance|odds|likelihood|probability|forecast|prediction)s? (?:of |to |for )?(?:a |our )?(?:win|victory)|"
     r"(?:our|your|their) (?:live )?(?:chances?|odds|likelihood|probability)|"
@@ -382,7 +393,7 @@ _LOCATION = (r"\b(?:bush\w*|river|pit|bar[o\u00f3]n|drag[o\u00f3]n|drake|herald|
 _PERCENT = re.compile(
     r"(?<![\d.,+\-])\d{1,3}(?:[.,]\d+)?\s*%|(?<![\w%+\-])%\s*\d{1,3}(?:[.,]\d+)?(?!\d|[.,]\d)")
 # Mask only the conventional label itself, never an adjacent statistic or game clock.
-_STRUCTURE = re.compile(r"(?:^|(?<=\n)|(?<=\. ))[1-5]\.(?=\s)|\b(?:1v1|2v2|5v5|[br][1-5])\b(?![:.]\d)", re.I)
+_STRUCTURE = re.compile(r"(?:^|(?<=\n)|(?<=\. ))[1-5]\.(?=\s)|\b(?:1v1|2v2|3v3|5v5|[br][1-5]|5-man|(?:level|lvl) 6)\b(?![:.]\d)", re.I)
 _MAP = re.compile(
     r"\b(?:mapa?|game|\u043a\u0430\u0440\u0442[\u0430\u0435\u0443\u0456]|\u0438\u0433\u0440\u0430|\u0433\u0440\u0430)\s+([1-5])\b(?![:.]\d)|"
     r"\b([1-5])(?:-[\u0439\u044f]|-\u0456\u0439) (?:\u043a\u0430\u0440\u0442|\u0433\u0440)\w*|\b([1-5])\s*세트")
@@ -433,6 +444,7 @@ _LATEST = (r"(?:latest(?: in this edition)?|\u043f\u043e\u0441\u043b\u0435\u0434
            r"\u043e\u0441\u0442\u0430\u043d\u043d\w*(?: \u0443 \u0446\u0456\u0439 \u0440\u0435\u0434\u0430\u043a\u0446\u0456\u0457)?|\ucd5c\uc2e0(?: \ubc84\uc804)?|\u6700\u65b0|\u00faltim[oa]|dernier\w*|"
            r"aktuell\w*|najnowsz\w*|mais recente|son s\u00fcr\u00fcme|m\u1edbi nh\u1ea5t|\u0627\u0644\u0623\u062d\u062f\u062b|\u0623\u062d\u062f\u062b \u0625\u0635\u062f\u0627\u0631)")
 _EVENTS = {
+    "FIRST_SCUTTLE": r"scuttle|\u043a\u0440\u0430\u0431|바위 게",
     "DRAGON_SOUL": r"\b(?:soul point|\u0441\u043e\u0443\u043b \u043f\u043e\u0438\u043d\u0442)\b",
 
     "FIRST_DRAGON": r"drag[oó]n|drake|\u0434\u0440\u0430\u043a\u043e\u043d|드래곤|ドラゴン|小[龙龍]|drache|smok",
@@ -853,6 +865,9 @@ def objective_events(text):
     text, elder = re.subn(r"\b(?:elder(?: dragon)?|\u044d\u043b\u0434\u0435\u0440|\u0441\u0442\u0430\u0440\u0448\w* \u0434\u0440\u0430\u043a\u043e\u043d)\b", "", text, flags=re.I)
     if elder:
         yield "ELDER_DRAGON"
+    text, second = re.subn(r"\b(?:second|2nd) (?:drake|dragon)\b", "", text, flags=re.I)
+    if second:
+        yield "SECOND_DRAGON"
     for event, pattern in _EVENTS.items():
         if re.search(pattern, text, re.I):
             yield event
@@ -981,6 +996,8 @@ class FactRegistry:
         for window in facts.get("tactical_reference", {}).get("windows", []):
             for token in _CLOCK.findall(window["timing"]):
                 self.clocks.add((window["event"], token))
+            if _CLOCK.fullmatch(window["timing"]):
+                continue
             for token in re.findall(r"set spawn to (\d\d:\d\d)", window.get("note", "")):
                 self.clocks.add((window["event"], token))
 
@@ -1214,13 +1231,14 @@ class FactRegistry:
                 value = ranks[rank - 1]
             actual = m["number"].replace(",", ".")
             if slot:
-                if actual != str(value):
+                if actual != str(value) and (key != "cooldown" or rank_token or actual != str(value).split("/")[0]):
                     return m[0]
             elif "/" in actual or Decimal(actual) != Decimal(str(value)):
                 return m[0]
             offset = m.end()
             return "kit field"
 
+        clause = re.sub(r"\b(\d+(?:\.\d+)?)[ -]seconds? cooldown\b", r"cooldown \1s", clause)
         return _KIT_FIELD.sub(field, clause)
 
     def _mask_scouting(self, clause):
@@ -1237,6 +1255,10 @@ class FactRegistry:
         champions = [name for name in names if name not in self.scouting_teams]
         if len(champions) != 1 or len(teams) > 1 or requested_roles(_COUNT.sub("", clause)):
             return clause
+        if (not teams and len(self.scouting_maps) == 1 and self.name_pattern and _FRACTION.search(clause)
+                and _PICKED.search(clause) and re.match(r"^name is their\b", self.name_pattern.sub("name", clause).strip())):
+            sole_team = next(iter(self.scouting_maps))
+            teams = [next(iter(sole_team))]
         if not teams:
             # A compact scouting row may inherit the sole displayed subject, never a comparison.
             if len(self.scouting_maps) != 1 or not self.name_pattern:
@@ -1264,6 +1286,10 @@ class FactRegistry:
                 if team != owner or champions[0] not in subject or row["game"] != self.facts.get("workspace", {}).get("map"):
                     continue
                 if re.search(r"\b(?:bans?|banned|wins?|won|losses|\u043f\u043e\u0431\u0435\u0434\w*|\u0431\u0430\u043d\w*|victorias?)\b|승리|밴", clause):
+                    return clause
+                if "most frequent" in clause and any(
+                        other["picks"] > row["picks"] for club, _, other in self.game_picks
+                        if club == owner and other["game"] == row["game"]):
                     return clause
                 for i, match in enumerate(matches):
                     start = matches[i - 1].end() if i else 0
@@ -1367,6 +1393,7 @@ class FactRegistry:
                 rf"{opened}(?!\d|[.,]\d)(?: \u0447\u0435\u043c\u043f\u0438\u043e\u043d\w*)?|(?<![\w.,+-]){opened} (?:champions? (?:open|available)|"
                 rf"campeones disponibles|\u0447\u0435\u043c\u043f\u0438\u043e\u043d\w* \u0434\u043e\u0441\u0442\u0443\u043f\u043d\w*)\b|\b{opened}명\s*선택\s*가능", "pool", text)
         if (n := workspace.get("excluded_count", workspace.get("prior_exclusions_count"))) is not None:
+            text = re.sub(rf"(?<![\w.,+-]){n} champions? (?:are |is )?(?:already )?spent\b", "exclusions", text)
             text = re.sub(rf"\b(?:\u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\u043e|\u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e) {n} \u0447\u0435\u043c\u043f\u0438\u043e\u043d\w*\b|\b{n} (?:spent champions|prior picks|"
                           rf"campeones excluidos)\b|\b{n}명 제외", "exclusions", text)
             text = re.sub(
@@ -1508,10 +1535,11 @@ class FactRegistry:
         if text is None:
             return None
         if len(scores := workspace.get("scores", {})) == 2:
-            a, b = scores.values()
+            staff = workspace.get("staff_team")
+            a, b = (scores[staff], next(v for k, v in scores.items() if k != staff)) if staff in scores else scores.values()
             text = re.sub(
                 r"(?:score|\u0441\u0447[\u0435\u0451]\u0442|\u0440\u0430\u0445\u0443\u043d\u043e\u043a|marcador|r\u00e9sultat|spielstand|wynik|placar|skor|\uc2a4\ucf54\uc5b4|\u30b9\u30b3\u30a2|\u6bd4\u5206|"
-                r"t\u1ef7 s\u1ed1|\u0627\u0644\u0646\u062a\u064a\u062c\u0629)\s*:?\s*" + str(a) + r"\s*(?:to|[-\u2013\u2014:]|\u043a|\u0434\u043e|\ub300|\u5bfe|\u6bd4)\s*" + str(b)
+                r"t\u1ef7 s\u1ed1|\u0627\u0644\u0646\u062a\u064a\u062c\u0629)\s*(?:is\s+|:\s*)?" + str(a) + r"\s*(?:to|[-\u2013\u2014:]|\u043a|\u0434\u043e|\ub300|\u5bfe|\u6bd4)\s*" + str(b)
                 + r"(?!\d|\.\d)", "score", text)
         if brief := workspace.get("active_brief"):
             text = re.sub(
@@ -1639,7 +1667,9 @@ class FactRegistry:
         if len(tokens) != 1 or len(metrics) != 1:
             return False
         value = _decimal(tokens[0])
-        matches = [row for row in self.rates if row.metric in metrics and row.value == value
+        whole = bool(names and re.fullmatch(r"\d+\s*%", tokens[0]))
+        matches = [row for row in self.rates if row.metric in metrics
+                   and (row.value == value or whole and round(row.value) == value)
                    and (games is None or row.games == games)]
         if names:
             return any(self._matches(row.entities, row.role, names, roles) for row in matches)
@@ -1811,16 +1841,57 @@ _DOMINANCE = re.compile(
     r"|(?:\u0432\u0441\u0435\u0433\u0434\u0430|\u0433\u0430\u0440\u0430\u043d\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u043e) (?:\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u0438\u0440\u0443\u0435\u0442|\u0432\u044b\u0438\u0433\u0440\u044b\u0432\u0430\u0435\u0442|\u043f\u043e\u0431\u0435\u0436\u0434\u0430\u0435\u0442|\u0434\u043e\u043c\u0438\u043d\u0438\u0440\u0443\u0435\u0442))\b")
 
 
+_NUMBER_WORDS = {}
+for _units, _tens in (
+    ("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen",
+     "twenty thirty forty fifty sixty seventy eighty ninety"),
+    ("\u043e\u0434\u0438\u043d \u0434\u0432\u0430 \u0442\u0440\u0438 \u0447\u0435\u0442\u044b\u0440\u0435 \u043f\u044f\u0442\u044c \u0448\u0435\u0441\u0442\u044c \u0441\u0435\u043c\u044c \u0432\u043e\u0441\u0435\u043c\u044c \u0434\u0435\u0432\u044f\u0442\u044c \u0434\u0435\u0441\u044f\u0442\u044c \u043e\u0434\u0438\u043d\u043d\u0430\u0434\u0446\u0430\u0442\u044c \u0434\u0432\u0435\u043d\u0430\u0434\u0446\u0430\u0442\u044c \u0442\u0440\u0438\u043d\u0430\u0434\u0446\u0430\u0442\u044c \u0447\u0435\u0442\u044b\u0440\u043d\u0430\u0434\u0446\u0430\u0442\u044c \u043f\u044f\u0442\u043d\u0430\u0434\u0446\u0430\u0442\u044c \u0448\u0435\u0441\u0442\u043d\u0430\u0434\u0446\u0430\u0442\u044c \u0441\u0435\u043c\u043d\u0430\u0434\u0446\u0430\u0442\u044c \u0432\u043e\u0441\u0435\u043c\u043d\u0430\u0434\u0446\u0430\u0442\u044c \u0434\u0435\u0432\u044f\u0442\u043d\u0430\u0434\u0446\u0430\u0442\u044c",
+     "\u0434\u0432\u0430\u0434\u0446\u0430\u0442\u044c \u0442\u0440\u0438\u0434\u0446\u0430\u0442\u044c \u0441\u043e\u0440\u043e\u043a \u043f\u044f\u0442\u044c\u0434\u0435\u0441\u044f\u0442 \u0448\u0435\u0441\u0442\u044c\u0434\u0435\u0441\u044f\u0442 \u0441\u0435\u043c\u044c\u0434\u0435\u0441\u044f\u0442 \u0432\u043e\u0441\u0435\u043c\u044c\u0434\u0435\u0441\u044f\u0442 \u0434\u0435\u0432\u044f\u043d\u043e\u0441\u0442\u043e"),
+    ("uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve",
+     "veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa"),
+):
+    _NUMBER_WORDS.update({word: n for n, word in enumerate(_units.split(), 1)})
+    _NUMBER_WORDS.update({word: n * 10 for n, word in enumerate(_tens.split(), 2)})
+_NUMBER_WORDS.update({"\u043e\u0434\u043d\u0430": 1, "\u0434\u0432\u0435": 2, "un": 1, "una": 1})
+_NUMBER_WORDS.update({word: n for n, word in enumerate(
+    "veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve".split(), 21)})
+_NUMBER = r"(?:" + "|".join(_NUMBER_WORDS) + r")"
+_QUANTITY = re.compile(
+    rf"\b({_NUMBER})(?:[ -](?:y )?({_NUMBER}))?(?=[ -](?:times?|out of|of|seconds?|minutes?|games?|maps?|"
+    r"wins?|picks?|bans?|percent|matches|\u0440\u0430\u0437\w*|\u0438\u0437|\u0441\u0435\u043a\u0443\u043d\u0434\w*|\u043c\u0438\u043d\u0443\u0442\w*|\u0438\u0433\u0440\w*|\u043a\u0430\u0440\u0442\w*|\u043f\u0440\u043e\u0446\u0435\u043d\u0442\w*|veces|de|"
+    r"segundos?|minutos?|partidas?|mapas?|por ciento)\b)")
+
+
+def _numeric_words(match):
+    value = _NUMBER_WORDS[match[1]]
+    if match[2]:
+        unit = _NUMBER_WORDS[match[2]]
+        if value < 20 or unit > 9:
+            return f"{value} {unit}"
+        value += unit
+    return str(value)
+
+
 def checked_prose(text, facts, opponent, question="", *, registry=None):
     """Return checked prose or a bounded family. Never return rejected text."""
     text = normalize(text).replace("\u066a", "%")
     text = re.sub(r"\bvs\.(?=\s)", "vs", text)
+    if not any(text == normalize(phase["focus"]) for phase in facts.get("tactical_reference", {}).get("phases", [])):
+        text = _QUANTITY.sub(_numeric_words, text)
+    text = re.sub(r"(?<![\w.-])(?:1-3-1|4-1)\b(?![.-]\d)", lambda m:
+                  m[0] if re.search(r"\b(?:score|series|record|down|up|lead|trail)\b", text[max(0, m.start()-30):m.start()])
+                  else "formation", text)
+    if re.search(r"\b(?:best pick|optimal pick|guaranteed pick)\b", text):
+        return None, "forbidden_or_format"
     if re.search(r"\b(?:null|undefined|nan|none|n/a)\b(?! left)", text):
         return None, "mechanic_support"
     if _FORBIDDEN.search(text) or re.search(r"\d(?:games?|maps?|matches|wins?|bans?|seconds?)\b", text, re.I):
         return None, "forbidden_or_format"
     registry = registry or FactRegistry(facts)
     workspace = facts.get("workspace", {})
+    for claim in re.finditer(r"\b([\w'-]+) (?:is unbeatable|never plays?|told us|prefers?)\b", text):
+        if not registry.name_pattern or not registry.name_pattern.fullmatch(claim[1]):
+            return None, "scope_or_horizon"
     for team, side in workspace.get("sides", {}).items():
         wrong = (r"(?:blue|azul|\u0441\u0438\u043d\u0435\u0439|\u0441\u0438\u043d\u044f\u044f|블루)" if side == "Red" else
                  r"(?:red|roj[oa]|\u043a\u0440\u0430\u0441\u043d\u043e\u0439|\u043a\u0440\u0430\u0441\u043d\u0430\u044f|레드)")
@@ -1840,6 +1911,11 @@ def checked_prose(text, facts, opponent, question="", *, registry=None):
     disclaimer = r"\b(?:\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|not a (?:live )?(?:match )?(?:win )?forecast)\b"
     if _FORECAST.search(re.sub(disclaimer, "disclaimer", text)) or _EXECUTED.search(text):
         return None, "forecast_or_execution"
+    # Bind whole server-rendered records only. Adjacent text still has to pass
+    # every verifier, and an altered digit no longer matches its record.
+    canonical = {normalize(row["snippet"]) for row in facts.get("facts", [])}
+    if canonical:
+        text = "\n".join("verified observation" if line in canonical else line for line in text.split("\n"))
     text = registry.check_patch_changes(text)
     if text is None or "%" in text and not registry._scope_matches(text):
         return None, "scope_or_horizon"
