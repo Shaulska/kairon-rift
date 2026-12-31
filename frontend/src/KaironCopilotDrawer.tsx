@@ -52,6 +52,16 @@ type Turn = {
   destination?: string;
   back?: { view: CopilotProps["view"]; filters: Partial<CopilotNavigateAction> };
 };
+function evidenceLabel(answer: CopilotChatResponse, receipt?: Receipt) {
+  const navigation = answer.proposed_actions?.find(action => action.kind === "navigate_ui" && action.auto_apply);
+  if (navigation?.kind === "navigate_ui" && (!receipt?.applied || receipt.actualView !== navigation.view)) {
+    return "Navigation incomplete";
+  }
+  if (answer.grounding_status !== "VERIFIED") return "Offline fallback";
+  if (!navigation && answer.proposed_actions?.some(action => action.kind === "navigate_ui")) return "Evidence";
+  return "Evidence checks passed";
+}
+
 const labels: Record<Provider, string> = {
   gemini: "Google Gemini", anthropic: "Anthropic (Claude)", openai: "OpenAI (GPT)",
 };
@@ -301,10 +311,11 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
       const receipt = await host.navigateView(command.view, command, controller.signal);
       if (controller.signal.aborted) return;
       speakDestination(receipt, command.view, text, command.kit_champion_id);
-      setPhase(receipt.applied ? "applied" : "failed");
-      setNote(receipt.applied ? "Opened " + (command.kit_champion_id ?? viewTitle(command.view, state))
+      const confirmed = receipt.applied && receipt.actualView === command.view;
+      setPhase(confirmed ? "applied" : "failed");
+      setNote(confirmed ? "Opened " + (command.kit_champion_id ?? viewTitle(command.view, state))
         : receipt.reason ?? "Check the destination.");
-      if (receipt.applied) setDraft("");
+      if (confirmed) setDraft("");
     } catch {
       if (!controller.signal.aborted) { setPhase("failed"); setNote("Check the view and try again."); }
     } finally {
@@ -482,7 +493,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
           setPhase("failed");
         }
       } else {
-        append(turn);
+        append(show ? { ...turn, receipt: { applied: false, reason: "Context changed. Check the destination." } } : turn);
         setPhase(changed || answer.proposed_actions?.length ? "needs_review" : "idle");
         if (!changed && !player) {
           const preview = answer.proposed_actions?.find(a => a.kind === "propose_role_tasks" ||
@@ -726,8 +737,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                     editor.current?.focus();
                   }} stale={sent !== generation.current || scope !== original || !open && !!answer.brief_draft} receipt={receipt} host={host} state={state} answer={answer} close={close} />
                   {answer.citations.length > 0 && <details>
-                    <summary>{receipt && !receipt.applied ? "Navigation incomplete" :
-                      answer.grounding_status === "VERIFIED" ? "Evidence checks passed" : "Offline fallback"} · Sources</summary>
+                    <summary>{evidenceLabel(answer, receipt)} · Sources</summary>
                     {answer.citations.map(c => <small key={c}>{c}</small>)}
                   </details>}
                 </article>

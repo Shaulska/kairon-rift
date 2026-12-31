@@ -4851,7 +4851,9 @@ export type Entities =
       string,
       string
     ];
-export type LanguageHint = ('en' | 'ru') | null;
+export type LanguageHint =
+  | ('auto' | 'en' | 'ru' | 'ko' | 'es' | 'pt' | 'fr' | 'de' | 'pl' | 'tr' | 'vi' | 'ja' | 'zh')
+  | null;
 export type Patch2 = string | null;
 /**
  * @maxItems 5

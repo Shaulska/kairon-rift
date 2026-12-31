@@ -5475,8 +5475,19 @@
           "anyOf": [
             {
               "enum": [
+                "auto",
                 "en",
-                "ru"
+                "ru",
+                "ko",
+                "es",
+                "pt",
+                "fr",
+                "de",
+                "pl",
+                "tr",
+                "vi",
+                "ja",
+                "zh"
               ],
               "type": "string"
             },

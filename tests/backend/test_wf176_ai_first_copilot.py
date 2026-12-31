@@ -167,7 +167,7 @@ def test_offline_russian_pick_waits_for_ban(local):
     state = _workspace(client)
     result = ask(client, state, DRAFT)
     assert state["draft"]["next_action"]["kind"] == "BAN"
-    assert "acts next (BAN)" in result["reply"]
+    assert "Pine \u0445\u043e\u0434\u0438\u0442 \u0441\u0435\u0439\u0447\u0430\u0441 (BAN)" in result["reply"]
     assert not any(a["kind"] == "propose_draft_step" for a in result["proposed_actions"])
     assert not wire.calls
 

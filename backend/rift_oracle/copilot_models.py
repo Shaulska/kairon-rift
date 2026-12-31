@@ -80,7 +80,7 @@ class CopilotSpeechContext(Contract):
     bans: list[Identifier] = Field(default_factory=list, max_length=10)
     selected_pair: list[Identifier] = Field(default_factory=list, max_length=4)
     entities: list[Annotated[str, StringConstraints(max_length=64)]] = Field(default_factory=list, max_length=12)
-    language_hint: Literal["en", "ru"] | None = None
+    language_hint: Literal["auto", "en", "ru", "ko", "es", "pt", "fr", "de", "pl", "tr", "vi", "ja", "zh"] | None = None
 
 
 class CopilotTranscribeRequest(Contract):

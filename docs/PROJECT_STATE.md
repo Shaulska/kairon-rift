@@ -2,7 +2,7 @@
 
 **Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
 
-**Updated:** 2026-12-30 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2026-12-31 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Merged & deployed baseline
 
@@ -11,6 +11,8 @@
 **WF-190** is in the local baseline. It updates the [Riot review steps](RIOT_PRODUCTION_APPLICATION_PACKET.md), staff privacy disclosures, cached build evidence, zoom and mobile layouts, focus and connection recovery. The owner controls the separate public history export before 12 January 2027. The dated records below describe the state at each checkpoint.
 
 ## Current stage
+
+**WF-199A (2026-12-31)** — Local uncommitted review candidate on `feat/wf199a-language-agnostic-grounding-and-pick-routing` from main `d9b48d2194bf`. [Kairon Agent](FIRST_SLICE_API.md#staff-copilot) keeps pick and ban advice on the current board, checks claims against the active series and eligible scouting sample, and confirms navigation against the actual view. Staff checklists assign Jungle and Support work through the second Drake. Speech hints include approved public teams. [Focused coverage](../tests/backend/test_wf199a_grounding_and_pick_routing.py) uses synthetic profiles and provider doubles. Live generation, transcription quality and coach benefit remain unmeasured. Independent orchestrator and owner review precede WF-199B. No deployment, publication or Drive transfer.
 
 **WF-197B (2026-12-30)** — Uncommitted local review candidate on `feat/wf197b-ice-cyan-orb-sidebar-stt-slang-and-ide-polish` from main `1978bf3fccb0` including WF-197A. [Kairon Agent](FIRST_SLICE_API.md#staff-copilot) uses bounded public spelling hints, English and Russian coaching clarifications, local voice acknowledgments and a resizable pane that preserves the board. Ice-Cyan controls, provisional Forge coverage and linked [staff corrections](FIRST_SLICE_API.md#staff-action-and-correction-history) keep the original decision inspectable. See [local regressions](../tests/backend/test_wf197b_stt_biasing_slang_and_history_links.py) and the WF-197B log for scope. Real speech, coach benefit and H06 remain unverified. Independent orchestrator and owner review come next, before any combined deployment or live checks. No publication or Drive transfer.
 

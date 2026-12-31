@@ -326,6 +326,9 @@ def _spans(text, rows, teams=False):
         if word == "\u0432\u0438" and not re.search(
                 r"\b(?:show|jungl\w*|matchups?|\u043c\u0430\u0442\u0447[\u0430\u0443]\u043f\w*|\u043b\u0435\u0441|\u043b\u0456\u0441|\u0442\u043e\u043f|\u043c\u0438\u0434|\u043c\u0456\u0434|\u043f\u0438\u043a|\u043f\u0456\u043a|\u0431\u0430\u043d)\b", folded):
             continue
+        # A numbered Korean game counter is not a mention of Sett.
+        if word == "세트" and re.search(r"\d\s*$", folded[:match.start()]):
+            continue
         if len(index[word]) != 1:
             continue
         start, end = match.span()

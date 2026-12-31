@@ -163,6 +163,13 @@ assert.deepEqual(speechContext({}, state, "draft", "16.24.1", "ru"), {
   active_view: "draft", patch: "26.24", build: "16.24.1", language_hint: "ru", blue_picks: ["Ashe"],
   red_picks: ["Jax"], bans: ["Vi"], selected_pair: [], entities: [],
 });
+const practice = { ...state, series: { teams: [{ name: "Cloud9" }, { name: "FlyQuest" }] } };
+const hints = speechContext({}, practice, "draft");
+assert.deepEqual(hints.entities, ["Cloud9", "FlyQuest"]);
+assert.equal(hints.language_hint, "auto");
+assert.deepEqual(subjectIds({}, practice, "draft"), subjectIds({}, state, "draft"));
+const privateSeries = { ...state, series: { teams: [{ name: "Private club" }, { name: "Cloud9" }] } };
+assert.deepEqual(speechContext({}, privateSeries, "draft", null, "ko").entities, ["Cloud9"]);
 assert.deepEqual(speechContext(forge, state, "forge").bans, ["Hwei"]);
 assert.deepEqual(speechContext({ matchup_context: { champion_id: "Ashe", opponent_id: "Jax" } },
   state, "matchups").selected_pair, ["Ashe", "Jax"]);

@@ -2,7 +2,7 @@ import type { CatalogView } from "../../contracts/generated/http";
 import { currentClashPool } from "./api";
 import type { WorkspaceSnapshot } from "./types";
 import { useWorkspaceShell, viewTitle, type Subject, type View } from "./WorkspaceShellContext";
-import { speechContext } from "./speechContext";
+import { championContext } from "./speechContext";
 
 type Props = {
   subject: Subject;
@@ -36,7 +36,7 @@ export function AgentContext({ subject, view, state, catalog, sharing }: Props) 
   const matchup = pair && [
     [pair.champion_id, pair.ally_partner_id], [pair.opponent_id, pair.opponent_partner_id],
   ].map(team => team.map(id => id && name(id)).filter(Boolean).join(" + ")).filter(Boolean).join(" vs ");
-  const selection = speechContext(subject, state, view);
+  const selection = championContext(subject, state, view);
   const summary = [
     forge && forge.ally_slots?.map(slot => slot.champion_name).join(" · "),
     forge?.enemy_slots?.length && "vs " + forge.enemy_slots.map(slot => slot.champion_name).join(" · "),

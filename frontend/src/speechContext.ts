@@ -1,9 +1,14 @@
 import type { CopilotSpeechContext, WorkspaceSnapshot } from "../../contracts/generated/http";
 import type { Subject, View } from "./WorkspaceShellContext";
 
+// Keep private workspace labels off the wire. The server independently checks TEAMS.
+const publicTeams = new Set([
+  "FlyQuest", "Cloud9", "Gen.G", "T1", "Fnatic", "G2 Esports", "Team Liquid", "Hanwha Life Esports",
+  "Dplus KIA", "KT Rolster", "Bilibili Gaming", "Top Esports", "JD Gaming", "Karmine Corp",
+]);
+
 // Only displayed public IDs. A rehearsal has allies and enemies but no verified map sides.
-export function speechContext(subject: Subject, state: WorkspaceSnapshot | null, view: View,
-  build?: string | null, language?: "en" | "ru"): CopilotSpeechContext {
+export function championContext(subject: Subject, state: WorkspaceSnapshot | null, view: View): CopilotSpeechContext {
   const { forge_context: forge, matchup_context: pair, kit_context: kit } = subject;
   const series = ["draft", "strategy", "replay", "review"].includes(view) ? state : null;
   const draft = series?.draft;
@@ -17,18 +22,27 @@ export function speechContext(subject: Subject, state: WorkspaceSnapshot | null,
     ...[...forge?.ally_slots ?? [], ...forge?.enemy_slots ?? []].map(s => s.champion_id)];
   const patch = series?.context.patch_id;
   return {
-    active_view: view, build: kit?.to_version ?? build, language_hint: language,
+    active_view: view, build: kit?.to_version,
     patch: patch && /^\d{1,3}\.\d{1,3}$/.test(patch) ? patch : null,
     blue_picks: picks(draft?.selection?.blue_team_id), red_picks: picks(draft?.selection?.red_team_id),
     bans: (forge?.priority_bans ?? actions.filter(a => a.kind === "BAN").map(a => a.champion_id))
       .slice(0, 10) as CopilotSpeechContext["bans"],
     selected_pair: selected.filter(Boolean) as CopilotSpeechContext["selected_pair"],
-    entities: [...new Set(entities.filter(Boolean))] as CopilotSpeechContext["entities"],
+    entities: [...new Set(entities.filter(Boolean))].slice(0, 12) as CopilotSpeechContext["entities"],
   };
 }
 
+export function speechContext(subject: Subject, state: WorkspaceSnapshot | null, view: View,
+  build?: string | null, language: CopilotSpeechContext["language_hint"] = "auto"): CopilotSpeechContext {
+  const context = championContext(subject, state, view);
+  const teams = state?.series?.teams.map(team => team.name).filter(name => publicTeams.has(name)) ?? [];
+  const entities = [...new Set([...teams, ...context.entities ?? []])].slice(0, 12);
+  return { ...context, build: context.build ?? build, language_hint: language,
+    entities: entities as CopilotSpeechContext["entities"] };
+}
+
 export function subjectIds(subject: Subject, state: WorkspaceSnapshot | null, view: View) {
-  const context = speechContext(subject, state, view);
+  const context = championContext(subject, state, view);
   return [...new Set([...context.entities ?? [], ...context.selected_pair ?? [],
     ...context.blue_picks ?? [], ...context.red_picks ?? [], ...context.bans ?? []])];
 }

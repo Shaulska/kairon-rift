@@ -52,7 +52,10 @@ def test_multilingual_reply_and_nested_prose(local, text):
                                  tactical_brief=dict(BRIEF, title=text, coach_directive=text, vision_and_river=text)),
                             ensure_ascii=False)
     result = ask(client, None, text, "tactical_brief", "gemini")
-    assert result["reply"] == text == result["proposed_actions"][0]["label"]
+    assert result["reply"] == text
+    action, = result["proposed_actions"]
+    assert action["rationale"] == text and action["view"] == "forge"
+    assert "Forge" in action["label"] and not action["auto_apply"]
     assert result["tactical_brief"]["title"] == text
     assert result["tactical_brief"]["vision_and_river"] == [text]
     assert "exact language" in json.loads(wire.calls[-1][2])["systemInstruction"]["parts"][0]["text"]

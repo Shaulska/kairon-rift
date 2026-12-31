@@ -11,7 +11,7 @@ _LANGUAGE_HINTS = {
     "ja": r"[ぁ-ヿ]|勝率|確率",
     "zh": r"[一-鿿]",
     "es": r"[¿¡]|\b(?:qué|cuál\w*|cómo|mu[eé]stra\w*|campe[oó]n\w*|victorias?|probabilidad|parche|partidas?|"
-          r"enfriamiento\w*|habilidad\w*|clasificatoria\w*|retador|diamante|esmeralda|maestro|ella|él|su|sus|compara|compáralos)\b",
+          r"enfriamiento\w*|habilidad\w*|clasificatoria\w*|retador|diamante|esmeralda|maestro|ella|él|su|sus|compara|compáralos|sugiere|recomiendas|abre|excluid\w*)\b",
     "fr": r"victoire|probabilité|classé|quel|taux|joueur|diamant\b|défi|maître|émeraude",
     "de": r"sieg|wahrscheinlichkeit|rangliste|herausforderer|smaragd|meister|welche|diamant\b",
     "pl": r"zwycię|wygran|szans|rankingow|diament|mistrz|szmaragd|pretendent|gracz",
@@ -382,9 +382,20 @@ _LOCATION = (r"\b(?:bush\w*|river|pit|bar[o\u00f3]n|drag[o\u00f3]n|drake|herald|
 _PERCENT = re.compile(
     r"(?<![\d.,+\-])\d{1,3}(?:[.,]\d+)?\s*%|(?<![\w%+\-])%\s*\d{1,3}(?:[.,]\d+)?(?!\d|[.,]\d)")
 # Mask only the conventional label itself, never an adjacent statistic or game clock.
-_STRUCTURE = re.compile(
-    r"(?<!\S)[1-5]\.(?=\s)|\b(?:1v1|2v2|5v5|bo[35]|g[1345]|(?:map|game) [1-5](?:[-\u2013]5)?)\b(?!:\d|\.\d)|"
-    r"\b(?:[1-5](?:-[\u0439\u044f]|-\u0456\u0439) (?:\u043a\u0430\u0440\u0442|\u0433\u0440)\w*|(?:\u043a\u0430\u0440\u0442[\u0430\u0435\u0443\u0456]|\u0438\u0433\u0440\u0430|\u0433\u0440\u0430) [1-5])\b", re.I)
+_STRUCTURE = re.compile(r"(?:^|(?<=\n)|(?<=\. ))[1-5]\.(?=\s)|\b(?:1v1|2v2|5v5|[br][1-5])\b(?![:.]\d)", re.I)
+_MAP = re.compile(
+    r"\b(?:mapa?|game|\u043a\u0430\u0440\u0442[\u0430\u0435\u0443\u0456]|\u0438\u0433\u0440\u0430|\u0433\u0440\u0430)\s+([1-5])\b(?![:.]\d)|"
+    r"\b([1-5])(?:-[\u0439\u044f]|-\u0456\u0439) (?:\u043a\u0430\u0440\u0442|\u0433\u0440)\w*|\b([1-5])\s*세트")
+_FUTURE = re.compile(
+    r"\b(?:save|keep|reserve|hold)(?: \w+){0,3} for $|\b(?:\u043e\u0441\u0442\u0430\u0432\w*|\u0441\u043e\u0445\u0440\u0430\u043d\w*) (?:\w+ )?\u043d\u0430 $|"
+    r"\b(?:guardar|reservar) para $|(?:if we reach|if we get to) $")
+_BAN_AGAINST = re.compile(r"\b(?:against|versus|vs|contra|\u043f\u0440\u043e\u0442\u0438\u0432|en contra de)\b|상대|상대로|당한")
+_BAN_BY = re.compile(r"\b(?:by|banned|\u0437\u0430\u0431\u0430\u043d\u0438\u043b\w*|\u0431\u0430\u043d\u0438\u043b\w*|\u043e\u0442|por|bane[oó]\w*)\b|밴했|밴한")
+_BAN_TIMES = re.compile(r"(?<![\w.+-])(\d+)\s*(?:\u0440\u0430\u0437(?:\u0430)?|times?|veces|회|번)\b")
+_FRACTION = re.compile(r"(?<![\w./+-])(\d+)/(\d+)(?![\d/]|[.,]\d)")
+_OPEN_ACCESS = re.compile(r"\b(?:when open|if open|when available|\u043f\u0440\u0438 \u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e\u0441\u0442\u0438|\u043a\u043e\u0433\u0434\u0430 \u0434\u043e\u0441\u0442\u0443\u043f\w*|"
+                          r"\u043a\u043e\u0433\u0434\u0430 \u043e\u0442\u043a\u0440\u044b\u0442\w*|cuando (?:estaba |estuvo )?disponible|si disponible)\b|열렸|열린|오픈|가능할")
+_PICKED = re.compile(r"\b(?:pick(?:ed|s)?|\u0432\u044b\u0431\u0440\u0430\w*|\u0431\u0440\u0430\u043b\w*|\u0432\u0437\u044f\w*|\u043f\u0438\u043a\w*|eligi\w*|seleccion\w*)\b|픽|선택")
 _TIER = re.compile(r"(?<![a-z0-9_])(?:all_)?tier[ \u2010\u2011-]?1(?![a-z0-9_]|[.:]\d)|(?<!\d)1\s*(?:\ud2f0\uc5b4|\u7ea7\u8054\u8d5b|\u7d1a\u806f\u8cfd)|\u30c6\u30a3\u30a2\s*1(?!\d)")
 _LEVEL = re.compile(
     r"(?:\b(?:level|\u0443\u0440\u043e\u0432[\u0435\u043d\u044f]\w*|\u0440\u0456\u0432\w*|nivel|niveau|stufe|poziom|seviye|c\u1ea5p|\u0645\u0633\u062a\u0648\u0649)|\ub808\ubca8|\u30ec\u30d9\u30eb|\u7b49\u7ea7)\s*(\d+)"
@@ -737,7 +748,7 @@ _QUALITATIVE = re.compile(
     r"(?:speed|damage|power|durability) (?:boost|buff)|hits like a truck|attacks? more often)\b")
 _COMPLETION = re.compile(
     r"\b(?:(?:created|prepared|generated|rendered|built|finished|completed|drafted|provided|attached|delivered|produced|compiled|"
-    r"here(?: is| are|['’]s)|below (?:is|are))\b[^.!?\n]{0,100}\b"
+    r"here(?: is| are|['’]s)|below (?:is|are))\b[^.!?\n]{0,100}?\b"
     r"(?P<item>table|brief|checklist|card|comparison|lineup|report|plan|tasks?)s?|"
     r"(?P<ready>table|brief|checklist|card|comparison|lineup|plan|tasks?)s? (?:is |are |has been )?"
     r"(?:ready|created|generated|prepared|rendered|completed)|"
@@ -883,6 +894,9 @@ class FactRegistry:
         self.meta_selected_patch = meta.get("selected_patch") if meta.get("patch_matches", 1) else None
         self.workspace_patch = workspace.get("patch") if isinstance(workspace.get("patch"), str) else None
         self.scouting_teams = set()
+        self.scouting_maps = {}
+        self.scouting_bans = []
+        self.game_picks = []
         catalog = facts.get("catalog", {})
         self.punctuated_names = {}
 
@@ -933,12 +947,16 @@ class FactRegistry:
                     team_names = alias_forms(team, teams=True)
                     self.scouting_teams.update(team_names)
                     if data.get("team_name"):
-                        counts((team_names,), None, data)
+                        self.scouting_maps[team_names] = data.get("maps_analyzed")
                         for role, leaders in data.get("role_leaders", {}).items():
                             for leader in leaders:
                                 counts((team_names, aliases(leader.get("champion_id"), leader["name"])), role, leader)
-                        for ban in data.get("most_banned_by_team", []):
-                            counts((team_names, aliases(ban.get("champion_id"), ban["name"])), None, {"bans": ban["count"]})
+                        for direction in ("by", "against"):
+                            for ban in data.get(f"most_banned_{direction}_team", []):
+                                subject = aliases(ban.get("champion_id"), ban["name"])
+                                self.scouting_bans.append((team_names, subject, direction, ban["count"]))
+                        for pick in data.get("game_picks", []):
+                            self.game_picks.append((team_names, aliases(pick.get("champion_id"), pick["name"]), pick))
                 for key, item in data.items():
                     if key.endswith("_pct") and team:
                         metric = "win_rate" if key.endswith(("wr_pct", "win_rate_pct")) else key[:-4]
@@ -950,6 +968,8 @@ class FactRegistry:
 
         scout(facts.get("scouting"))
         self.names = self.scouting_teams | {s for rate in self.rates for group in rate.entities for s in group}
+        for _, names, *_ in self.scouting_bans + self.game_picks:
+            self.names.update(names)
         self.names.update(self.kit_names)
         self.names.update(name for groups, *_ in self.counts for group in groups for name in group)
         for cid in catalog:
@@ -1203,8 +1223,125 @@ class FactRegistry:
 
         return _KIT_FIELD.sub(field, clause)
 
+    def _mask_scouting(self, clause):
+        """Bind a whole local observation before the generic role and stage counters."""
+        if not self.scouting_maps or not self._scope_matches(clause, allow_workspace=False):
+            return clause
+        names = self._names(clause)
+        if len(names) == 1 and names[0] in self.scouting_teams and not requested_roles(_COUNT.sub("", clause)):
+            total = next((v for group, v in self.scouting_maps.items() if names[0] in group), None)
+            return _COUNT.sub(lambda m: "sample" if int(m[1]) == total and (
+                m.lastgroup == "maps_analyzed" or _SHARED_GAMES.fullmatch(m[m.lastgroup])
+            ) else m[0], clause)
+        teams = [name for name in names if name in self.scouting_teams]
+        champions = [name for name in names if name not in self.scouting_teams]
+        if len(champions) != 1 or len(teams) > 1 or requested_roles(_COUNT.sub("", clause)):
+            return clause
+        if not teams:
+            # A compact scouting row may inherit the sole displayed subject, never a comparison.
+            if len(self.scouting_maps) != 1 or not self.name_pattern:
+                return clause
+            row = self.name_pattern.sub("name", clause).strip()
+            if not re.fullmatch(r"name\s*[·:—-]\s*\d+ bans?", row):
+                return clause
+            team = next(iter(self.scouting_maps))
+        else:
+            team = next(group for group in self.scouting_maps if teams[0] in group)
+        if _FRACTION.search(clause) and teams and _PICKED.search(clause):
+            if "future map" in clause or "prior map" in clause:
+                return clause
+            matches = list(_FRACTION.finditer(clause))
+            if len(matches) > 2:
+                return clause
+            for owner, subject, row in self.game_picks:
+                if team != owner or champions[0] not in subject or row["game"] != self.facts.get("workspace", {}).get("map"):
+                    continue
+                if re.search(r"\b(?:bans?|banned|wins?|won|losses|\u043f\u043e\u0431\u0435\u0434\w*|\u0431\u0430\u043d\w*|victorias?)\b|승리|밴", clause):
+                    return clause
+                for i, match in enumerate(matches):
+                    start = matches[i - 1].end() if i else 0
+                    end = matches[i + 1].start() if i + 1 < len(matches) else len(clause)
+                    # Attach a qualifier to its nearest fraction, including parenthetical continuations.
+                    before, after = clause[start:match.start()], clause[match.end():end]
+                    if i:
+                        before = re.split(r"[,·(]", before)[-1]
+                    if i + 1 < len(matches):
+                        after = re.split(r"[,·(]", after)[0]
+                    access = _OPEN_ACCESS.search(before + " " + after)
+                    expected = ((row.get("picked_when_open"), row.get("open_maps")) if access
+                                else (row["picks"], row["maps"]))
+                    if not expected[1] or tuple(map(int, match.groups())) != expected:
+                        return clause
+                return _FRACTION.sub("sample", clause)
+        against, by = _BAN_AGAINST.search(clause), _BAN_BY.search(clause)
+        if against and by:
+            if by[0] != "banned" or clause[by.end():against.start()].strip() or by.start() >= against.start():
+                return clause
+            by = None
+        if by and names[0] not in team and not re.search(r"\b(?:by|por)\b", clause):
+            return clause
+        direction = "against" if against else "by"
+        if teams and (cue := against or by) and cue[0] in ("by", "against", "vs", "versus", "contra", "por", "\u043f\u0440\u043e\u0442\u0438\u0432", "\u043e\u0442"):
+            following = self._names(clause[cue.end():])
+            if not following or following[0] not in team:
+                return clause
+        for owner, subject, key, count in self.scouting_bans:
+            if team == owner and champions[0] in subject and key == direction:
+                if (by or against) and re.search(r"\b(?:banned|bans?|banear|baneó|baneos?|\u0437\u0430\u0431\u0430\u043d\u0438\u043b\w*|\u0431\u0430\u043d\w*)\b|밴", clause):
+                    clause = _BAN_TIMES.sub(lambda m: "count" if int(m[1]) == count else m[0], clause)
+                return _COUNT.sub(lambda m: "count" if m.lastgroup == "bans" and int(m[1]) == count else m[0], clause)
+        return clause
+
+    def _mask_series(self, text):
+        workspace = self.facts.get("workspace", {})
+        step = self.facts.get("next_draft_action", {})
+        current = workspace.get("map")
+        series = workspace.get("series_format")
+
+        def game(m):
+            number = int(next(g for g in m.groups() if g))
+            if current == number:
+                return "map"
+            prefix, suffix = text[:m.start()], text[m.end():]
+            if current and number > current and series in ("BO3", "BO5") and number <= int(series[-1]):
+                if _FUTURE.search(prefix) or suffix.startswith(" if reached"):
+                    return "future map"
+                if self.facts.get("reserve", {}).get("target") == number and prefix.endswith("before checking "):
+                    return "future map"
+            if current and number < current and (number in workspace.get("fearless", {}) or
+                    re.search(r"\b(?:confirmed on|\u0437\u0430\u0444\u0438\u043a\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043d\u0430) $", prefix)):
+                if re.search(r"\b(?:prior|previous|confirmed on|\u0437\u0430\u0444\u0438\u043a\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043d\u0430|\u043f\u0440\u043e\u0448\u043b\u0430\u044f|anterior|이전) $", prefix):
+                    return "prior map"
+            return m[0]
+
+        # Series overview ranges and instructions to review another format are not current-map claims.
+        text = re.sub(r"\b(?:map 1|g1)[-–](?:g)?5\b", "series range", text)
+        if current and re.search(r"\bg[1345]\b", text):
+            text = re.sub(r"\bg([1345])\b", r"game \1", text)
+        text = _MAP.sub(game, text)
+        if _MAP.search(text):
+            return None
+        if not series:
+            text = re.sub(r"\breview bo[35]\b", "review format", text)
+        if any(m[0] != (series or "").lower() for m in re.finditer(r"\bbo\d+\b", text)):
+            return None
+        text = re.sub(r"\bbo[35]\b", "format", text)
+        if (turn := step.get("turn_number")) is not None:
+            text = re.sub(rf"\b(?:turn|\u0445\u043e\u0434|turno)\s*{turn}\b(?![:.]\d)|\b{turn}턴", "turn", text)
+        if (opened := step.get("open_pool_count")) is not None:
+            text = re.sub(rf"(?<![\w.,+-]){opened}\s+(?:open|available|\u0434\u043e\u0441\u0442\u0443\u043f\u043d\w*|disponibles?)\b|"
+                          rf"\b{opened}명\s*(?:가능|오픈)", "pool", text)
+        if (n := workspace.get("excluded_count")) is not None:
+            text = re.sub(
+                r"(?:fearless|피어리스|フィアレス|无畏)\s*(?:excludes|\u0438\u0441\u043a\u043b\u044e\u0447\u0430\u0435\u0442|\u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\u043e|\u0432\u0438\u043a\u043b\u044e\u0447\u0430\u0454|\u0432\u0438\u043a\u043b\u044e\u0447\u0435\u043d\u043e|"
+                r"excluye|exclut|schließt aus|wyklucza|exclui|hariç|제외|除外|排除|loại|يستبعد)\s*:?\s*"
+                rf"{n}(?!\d|\.\d)|(?<![\w.,+-]){n}\s+(?:fearless exclusions?|\u0447\u0435\u043c\u043f\u0438\u043e\u043d\w* \u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\w*)\b|"
+                rf"\bse excluyeron {n} campeones\b", "exclusions", text)
+        return text
+
     def _mask_numbers(self, clause):
         # Consume only the matched span. A second use of the same digits needs its own evidence.
+        clause = self._mask_scouting(clause)
         names = self._subjects(clause)
         roles = requested_roles(_COUNT.sub("sample", clause))
         meta = self.facts.get("meta", {})
@@ -1243,7 +1380,10 @@ class FactRegistry:
                                     re.escape(str(value)) + r"(?!\w|\.\d)", "lane delta", clause)
         clause = self._mask_kit(clause)
         clause = self._strip_horizon(clause)
-        for patch in (self.meta_selected_patch, self.workspace_patch):
+        patches = (self.meta_selected_patch, self.workspace_patch)
+        if self.workspace_patch and self.facts.get("requested_intent") == "draft_plan":
+            patches = (self.workspace_patch,)
+        for patch in patches:
             if patch:
                 clause = _PATCH.sub(lambda m: "patch" if (m[1] or m[2]) == patch else m[0], clause)
                 clause = re.sub(r"(?:\bon +|\()" + re.escape(patch.casefold()) + r"(?!\w|\.\d)", "patch", clause)
@@ -1327,11 +1467,9 @@ class FactRegistry:
                       r"\u0432\u0435\u0440\u0441\u0456\w*|\u0432\u0438\u0434\u0430\u043d\w*|versi\u00f3n|version|vers\u00e3o|s\u00fcr\u00fcm|\ube4c\ub4dc|\u30d3\u30eb\u30c9|\u7248\u672c)")
             citation = rf"(?:{source}\s*v?{version}(?!\d|\.\d)|(?<![\d.]){version}\s*(?:\uae30\uc900|\u7248\u672c|\u7248))"
             text = re.sub(citation, lambda m: m[0] if _COUNT.match("1" + text[m.end():]) else "catalog edition", text)
-        if (n := workspace.get("excluded_count")) is not None:
-            text = re.sub(
-                r"(?:fearless|\ud53c\uc5b4\ub9ac\uc2a4|\u30d5\u30a3\u30a2\u30ec\u30b9|\u65e0\u754f)\s*(?:excludes|\u0438\u0441\u043a\u043b\u044e\u0447\u0430\u0435\u0442|\u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\u043e|\u0432\u0438\u043a\u043b\u044e\u0447\u0430\u0454|\u0432\u0438\u043a\u043b\u044e\u0447\u0435\u043d\u043e|"
-                r"excluye|exclut|schlie\u00dft aus|wyklucza|exclui|hari\u00e7|\uc81c\uc678|\u9664\u5916|\u6392\u9664|lo\u1ea1i|\u064a\u0633\u062a\u0628\u0639\u062f)\s*:?\s*"
-                + str(n) + r"(?!\d|\.\d)", "exclusions", text)
+        text = self._mask_series(text)
+        if text is None:
+            return None
         if len(scores := workspace.get("scores", {})) == 2:
             a, b = scores.values()
             text = re.sub(
@@ -1619,7 +1757,8 @@ def grounded_fact_percentages(facts):
 # Only whole, non-numeric abstentions are neutral. Every adjacent claim still passes
 # through the normal rate, forecast, redaction and mechanic checks.
 _ABSTENTION = re.compile(
-    r"(?:i (?:cannot|can't) (?:verify|confirm) (?:a |the )?(?:win rate|win probability)"
+    r"(?:no (?:verified |reliable )?(?:lane |matchup )?(?:advantage|edge) (?:is |can be )?(?:verified|established|supported)"
+    r"|i (?:cannot|can't) (?:verify|confirm) (?:a |the )?(?:win rate|win probability)"
     r"|no (?:verified )?(?:win rate|win probability)(?: is available| is recorded)?"
     r"|(?:the )?(?:win rate|win probability) (?:is )?(?:unavailable|not recorded|not verified)"
     r"|(?:\u043d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445 (?:\u043e|\u043f\u043e)|\u043d\u0435 \u043c\u043e\u0433\u0443 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044c) (?:\u0432\u0438\u043d\u0440\u0435\u0439\u0442\w*|\u0432\u0435\u0440\u043e\u044f\u0442\u043d\u043e\u0441\u0442\w* \u043f\u043e\u0431\u0435\u0434\u044b)"
@@ -1627,7 +1766,9 @@ _ABSTENTION = re.compile(
     r")(?: for this (?:pairing|matchup|sample)| in this sample| \u0434\u043b\u044f \u044d\u0442\u043e\u0439 \u043f\u0430\u0440\u044b)?")
 _DOMINANCE = re.compile(
     r"\b(?:always (?:controls?|wins?|beats?|dominates?|has (?:the )?(?:advantage|edge|priority))"
-    r"|(?:dominates?|wins?|controls?) (?:the |this )?(?:lane|matchup) (?:into|against|vs)"
+    r"|(?:dominates?|wins?|controls?) (?:the |this )?(?:lane|matchup)"
+    r"|beats? [\w’' -]{1,45} in (?:the )?lane"
+    r"|\u0432\u044b\u0438\u0433\u0440\u044b\u0432\u0430\u0435\u0442 (?:\u043b\u0438\u043d\u0438\u044e|\u043b\u0435\u0439\u043d)|gana (?:la )?l[ií]nea"
     r"|(?:is|are) (?:the )?(?:strongest|best) (?:blind |counter)?pick"
     r"|(?:has|have|holds?) (?:an? |the )?(?:clear |guaranteed )?(?:lane |side )?(?:advantage|edge)"
     r"|(?:\u0432\u0441\u0435\u0433\u0434\u0430|\u0433\u0430\u0440\u0430\u043d\u0442\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u043e) (?:\u043a\u043e\u043d\u0442\u0440\u043e\u043b\u0438\u0440\u0443\u0435\u0442|\u0432\u044b\u0438\u0433\u0440\u044b\u0432\u0430\u0435\u0442|\u043f\u043e\u0431\u0435\u0436\u0434\u0430\u0435\u0442|\u0434\u043e\u043c\u0438\u043d\u0438\u0440\u0443\u0435\u0442))\b")
@@ -1648,7 +1789,7 @@ def checked_prose(text, facts, opponent, question="", *, registry=None):
     text = "".join("abstention" if _ABSTENTION.fullmatch(clause.strip()) else clause
                    for clause in re.split(r"([.!?;\n])", text))
     # Historical rates cannot establish lane control or an unconditional side advantage.
-    if _DOMINANCE.search(text):
+    if _DOMINANCE.search(text) or re.search(r"라인전?을?\s*이긴다", text):
         return None, "scope_or_horizon"
     # Narrow disclaimer exceptions do not suppress a separate affirmative claim.
     disclaimer = r"\b(?:\u043d\u0435 \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043f\u043e\u0431\u0435\u0434\u044b|not a (?:live )?(?:match )?(?:win )?forecast)\b"
