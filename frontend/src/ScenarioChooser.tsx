@@ -728,6 +728,51 @@ function TeamPicker({ side, teams, name, selected, disabled, change }: {
   </div>;
 }
 
+const pickAliases: Record<string, string> = {
+  j4: "JarvanIV", jarvan4: "JarvanIV", wukong: "MonkeyKing", nunuwillump: "Nunu", renataglasc: "Renata",
+};
+
+function QuickPicks({ names, history, index, apply }: {
+  names: Record<string, string>; history: PriorGame[]; index: number; apply: (patch: Partial<PriorGame>) => void;
+}) {
+  const [input, setInput] = useState("");
+  const [side, setSide] = useState<"home" | "away">("home");
+  const key = (name: string) => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const catalog = new Map(Object.entries(names).flatMap(([id, name]) =>
+    [key(id), key(name)].map(k => [k, id] as const)));
+  const entries = input.split(/[,\n|/]/).map(s => s.trim()).filter(Boolean);
+  const both = entries.length === 10;
+  const spent = new Set(history.flatMap((game, i) => i !== index ? [...game.home, ...game.away]
+    : both ? [] : game[side === "home" ? "away" : "home"]));
+  const issues: string[] = [];
+  const picks: string[] = [];
+  for (const entry of entries) {
+    const id = catalog.get(key(entry)) ?? pickAliases[key(entry)];
+    if (!id || !Object.hasOwn(names, id)) issues.push("Unknown champion · " + entry);
+    else if (spent.has(id)) issues.push("Already spent · " + names[id]);
+    else if (picks.includes(id)) issues.push("Duplicate · " + names[id]);
+    else picks.push(id);
+  }
+  if (!both && entries.length !== 5) issues.push("Enter five picks for one team or ten for both.");
+  return <div className="kr-quick-picks">
+    <label className="planning-field">Paste or type picks
+      <textarea rows={2} maxLength={600} value={input} onChange={e => setInput(e.target.value)}
+        placeholder="Five names per side, separated by commas, lines, | or /" />
+    </label>
+    {!both && <label>Five picks for <select value={side} onChange={e => setSide(e.target.value === "away" ? "away" : "home")}>
+      <option value="home">Home</option><option value="away">Away</option>
+    </select></label>}
+    {input.trim() && <div role="status">{issues.length ? issues.join(" · ") : <>
+      <p>{both || side === "home" ? "Home" : "Away"} · {picks.slice(0, 5).map(id => names[id]).join(", ")}</p>
+      {both && <p>Away · {picks.slice(5).map(id => names[id]).join(", ")}</p>}
+      <Button onClick={() => {
+        apply(both ? { home: picks.slice(0, 5), away: picks.slice(5) } : { [side]: picks });
+        setInput("");
+      }}>Confirm {picks.length} picks</Button>
+    </>}</div>}
+  </div>;
+}
+
 type PriorGame = { winner: "home" | "away" | ""; home: string[]; away: string[] };
 const blankGame = (): PriorGame => ({winner:"", home:[], away:[]});
 
@@ -1020,6 +1065,7 @@ export function Welcome({
               <small>Staff attestation · Confirm winners and picks only. Prior bans and turn order stay unknown.</small>
               {history.map((game, i) => <fieldset key={i} disabled={busy || !canCreate}>
                 <legend>Map {i + 1}</legend>
+                <QuickPicks names={names} history={history} index={i} apply={patch => setGame(i, patch)} />
                 <label className="planning-field">Map {i + 1} winner
                   <select required value={game.winner} onChange={e => setGame(i, {winner:e.target.value as PriorGame["winner"]})}>
                     <option value="">Choose winner</option>

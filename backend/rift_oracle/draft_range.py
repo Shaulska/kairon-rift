@@ -826,7 +826,8 @@ class DraftRangeService:
             other_mass = None
             other_count = 0
             probability_sum = None
-            priors = self.query_priors(as_of_dt, scouting=active_scouting)
+            priors = (self.query_priors(as_of_dt, scouting=active_scouting) if regime_status == "SAME_REGIME"
+                      else {"pair": {}, "player": {}, "champion": {}})
         else:
             status = "PRIORITY_UNRESOLVED" if selection.missing_reason == "DRAFT_PRIORITY_UNRESOLVED" else "DRAFT_COMPLETE"
             turn = None
@@ -838,7 +839,8 @@ class DraftRangeService:
             other_mass = None
             other_count = len(legal_pool)
             probability_sum = None
-            priors = self.query_priors(as_of_dt, scouting=active_scouting)
+            priors = (self.query_priors(as_of_dt, scouting=active_scouting) if regime_status == "SAME_REGIME"
+                      else {"pair": {}, "player": {}, "champion": {}})
 
         flex_by_team = [
             _flex_assignment_view(

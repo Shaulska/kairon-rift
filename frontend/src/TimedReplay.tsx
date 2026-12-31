@@ -97,7 +97,10 @@ export default function TimedReplay({local}: {local:boolean}) {
             ? "Cloud9 dragon capture confirmed at this cutoff."
             : "Cloud9 dragon capture unconfirmed at this cutoff."}
         </p>}
-        <p>{frame ? `Map ${frame.map_number} · ${frame.checkpoint} · Evidence at file line ${frame.file_line}`
+        {!!view.replay_warnings?.length && <p role="status">{view.replay_warnings.join(" · ")}</p>}
+        <p>{view.replay_warnings?.includes("DOWNSTREAM_STATE_INVALIDATED")
+          ? "Replay evidence unavailable until the next full snapshot."
+          : frame ? `Map ${frame.map_number} · ${frame.checkpoint} · Evidence at file line ${frame.file_line}`
           : view.objective_review ? "Choose a cutoff or play the archive prefix." : "Waiting for the first observed draft."}</p>
       </>}
     </section>

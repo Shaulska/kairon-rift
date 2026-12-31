@@ -1,3 +1,5 @@
+import { useConfirmation } from "./ConfirmDialog";
+import { SeriesDecision } from "./CoachEvidence";
 import { gameCount, stageCount } from "./sampleSize";
 import { lanes, RoleMark, roleOrder } from "./RoleMark";
 import { byPresence, byWinRate, useLaneMeta } from "./RoleChampionPicker";
@@ -399,6 +401,7 @@ export function DraftWorkspace({
   onAssess,
   onStale,
 }: DraftWorkspaceProps) {
+  const confirm = useConfirmation();
   const [mode, setMode] = useState<"pool" | "catalog" | "roles">("pool");
   const catalogImages = useCatalogPortraits(!state.synthetic);
   // The picker suggests twelve names. Here every observed role in the pool must be searchable.
@@ -617,17 +620,19 @@ export function DraftWorkspace({
           {!state.synthetic && state.stage === "DRAFT" && !draft.locked && draft.actions.length > 0 && (
             <div className="dw-turn-actions">
               <button type="button" className="dw-control" disabled={disabled || !canLockDraft}
-                onClick={() => {
-                  if (window.confirm(`Undo ${draft.actions.at(-1)?.champion_id}? The original turn stays in the history.`)) onUndo();
+                onClick={async () => {
+                  if (await confirm(`Undo ${draft.actions.at(-1)?.champion_id}? The original turn stays in the history.`, "Undo turn")) onUndo();
                 }}>Undo last turn</button>
               {canCommitDraft && <button type="button" className="dw-control" disabled={disabled}
-                onClick={() => {
-                  if (window.confirm(`Reset all ${draft.actions.length} turns on Map ${state.series.game_no}? Earlier completed maps stay locked.`)) onResetDraft();
+                onClick={async () => {
+                  if (await confirm(`Reset all ${draft.actions.length} turns on Map ${state.series.game_no}? Earlier completed maps stay locked.`, "Reset map draft")) onResetDraft();
                 }}>Reset map draft</button>}
             </div>
           )}
           {!state.synthetic && <PoolBreakdown state={state}/>}
         </div>
+        {state.stage === "DRAFT" && !state.synthetic && !draft.actions.length && !unresolved &&
+          <SeriesDecision state={state} onCompare={onAssess} />}
         <div className="dw-rails">
           {state.series.teams.map(team => (
             <TeamRail

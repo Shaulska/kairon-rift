@@ -354,6 +354,11 @@ class GridStateReducer:
 
         return tuple(accepted)
 
+    @property
+    def warnings(self) -> frozenset[str]:
+        """Read diagnostics without copying a full snapshot on every playback tick."""
+        return frozenset(self._active["warnings"]) if self._active else frozenset()
+
     def snapshot(self, ordinal: int | None = None) -> dict:
         current = self._segments + ([self._active] if self._active is not None else [])
         if not current:

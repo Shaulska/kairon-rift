@@ -1178,7 +1178,7 @@ class GateEvaluationInput:
     target_data_valid: bool
     temporal_split_ok: bool
     leakage_free: bool
-    delta_log_loss: float
+    delta_log_loss: float | None
     max_delta_log_loss: float = -0.01
     ece: float | None = None
     max_ece: float = 0.04
@@ -1353,21 +1353,22 @@ class ModelRegistryService:
         """Run the G0-G8 admission checklist; block promotion on any failure and preserve diagnostic artifacts."""
         now_iso = _iso_utc(_utc_now(now_utc))
         g3_passed = bool(
-            math.isfinite(metrics.delta_log_loss)
-            and math.isfinite(metrics.max_delta_log_loss)
+            _measured(metrics.delta_log_loss)
+            and metrics.max_delta_log_loss == GateEvaluationInput.max_delta_log_loss
             and metrics.delta_log_loss <= metrics.max_delta_log_loss
         )
         missing = "Required measured evidence missing or non-finite."
         g4_passed = bool(
-            metrics.multiclass_calibration_verified
+            metrics.multiclass_calibration_verified is True
             and _measured(metrics.ece)
-            and math.isfinite(metrics.max_ece)
+            and metrics.max_ece == GateEvaluationInput.max_ece
             and 0.0 <= metrics.ece <= 1.0
             and metrics.ece <= metrics.max_ece
         )
         g5_passed = bool(
             _measured(metrics.coverage) and _measured(metrics.support_series)
-            and math.isfinite(metrics.min_coverage)
+            and metrics.min_coverage == GateEvaluationInput.min_coverage
+            and metrics.min_support_series == GateEvaluationInput.min_support_series
             and 0.0 <= metrics.coverage <= 1.0
             and metrics.coverage >= metrics.min_coverage
             and isinstance(metrics.support_series, int)
@@ -1377,7 +1378,7 @@ class ModelRegistryService:
         )
         g7_passed = bool(
             _measured(metrics.p95_latency_ms)
-            and math.isfinite(metrics.latency_budget_ms)
+            and metrics.latency_budget_ms == GateEvaluationInput.latency_budget_ms
             and metrics.p95_latency_ms >= 0.0
             and metrics.p95_latency_ms <= metrics.latency_budget_ms
         )
@@ -1385,56 +1386,56 @@ class ModelRegistryService:
             ModelGateCheck(
                 gate_id="G0",
                 name="Provenance & source rights",
-                passed=bool(metrics.provenance_verified),
-                detail="Verified permitted sources and artifact checksums." if metrics.provenance_verified else "Source rights or provenance audit incomplete.",
+                passed=metrics.provenance_verified is True,
+                detail="Verified permitted sources and artifact checksums." if metrics.provenance_verified is True else "Source rights or provenance audit incomplete.",
             ),
             ModelGateCheck(
                 gate_id="G1",
                 name="Target & data validity",
-                passed=bool(metrics.target_data_valid),
-                detail="Target definition, risk sets, and exclusions verified." if metrics.target_data_valid else "Target/data validity check failed.",
+                passed=metrics.target_data_valid is True,
+                detail="Target definition, risk sets, and exclusions verified." if metrics.target_data_valid is True else "Target/data validity check failed.",
             ),
             ModelGateCheck(
                 gate_id="G2",
                 name="Temporal split & leakage invariants",
-                passed=bool(metrics.temporal_split_ok and metrics.leakage_free),
-                detail="Block split by complete series and +24h embargo passed." if (metrics.temporal_split_ok and metrics.leakage_free) else "Temporal split or leakage invariant failed.",
+                passed=metrics.temporal_split_ok is True and metrics.leakage_free is True,
+                detail="Block split by complete series and +24h embargo passed." if metrics.temporal_split_ok is True and metrics.leakage_free is True else "Temporal split or leakage invariant failed.",
             ),
             ModelGateCheck(
                 gate_id="G3",
                 name="Proper scoring utility vs baseline",
                 passed=g3_passed,
-                detail=f"delta_log_loss={metrics.delta_log_loss:.4f} (threshold <= {metrics.max_delta_log_loss:.4f}).",
+                detail=missing if not _measured(metrics.delta_log_loss) else f"delta_log_loss={metrics.delta_log_loss:.4f} (registered max {GateEvaluationInput.max_delta_log_loss:.4f}).",
             ),
             ModelGateCheck(
                 gate_id="G4",
                 name="Calibration & uncertainty",
                 passed=g4_passed,
-                detail=missing if not _measured(metrics.ece) else f"ECE={metrics.ece:.4f} (valid 0..1, max {metrics.max_ece:.4f}), calibration_verified={metrics.multiclass_calibration_verified}.",
+                detail=missing if not _measured(metrics.ece) else f"ECE={metrics.ece:.4f} (valid 0..1, max {GateEvaluationInput.max_ece:.4f}), calibration_verified={metrics.multiclass_calibration_verified}.",
             ),
             ModelGateCheck(
                 gate_id="G5",
                 name="Minimum coverage & support",
                 passed=g5_passed,
-                detail=missing if not (_measured(metrics.coverage) and _measured(metrics.support_series)) else f"coverage={metrics.coverage:.2%} (valid 0..1, min {metrics.min_coverage:.2%}), series={metrics.support_series} (min {metrics.min_support_series}).",
+                detail=missing if not (_measured(metrics.coverage) and _measured(metrics.support_series)) else f"coverage={metrics.coverage:.2%} (valid 0..1, min {GateEvaluationInput.min_coverage:.2%}), series={metrics.support_series} (min {GateEvaluationInput.min_support_series}).",
             ),
             ModelGateCheck(
                 gate_id="G6",
                 name="Subgroup guardrails",
-                passed=bool(metrics.subgroup_guardrails_passed),
-                detail="Patch, league, and side subgroup guardrails passed." if metrics.subgroup_guardrails_passed else "Subgroup calibration/robustness guardrail failed or unverified.",
+                passed=metrics.subgroup_guardrails_passed is True,
+                detail="Patch, league, and side subgroup guardrails passed." if metrics.subgroup_guardrails_passed is True else "Subgroup calibration/robustness guardrail failed or unverified.",
             ),
             ModelGateCheck(
                 gate_id="G7",
                 name="Serving latency budget",
                 passed=g7_passed,
-                detail=missing if not _measured(metrics.p95_latency_ms) else f"p95_latency_ms={metrics.p95_latency_ms:.2f} (valid >=0, budget <= {metrics.latency_budget_ms:.2f}).",
+                detail=missing if not _measured(metrics.p95_latency_ms) else f"p95_latency_ms={metrics.p95_latency_ms:.2f} (valid >=0, budget <= {GateEvaluationInput.latency_budget_ms:.2f}).",
             ),
             ModelGateCheck(
                 gate_id="G8",
                 name="Independent review & permissible claim wording",
-                passed=bool(metrics.independent_review_completed),
-                detail="Independent milestone review recorded." if metrics.independent_review_completed else "Independent review not completed.",
+                passed=metrics.independent_review_completed is True,
+                detail="Independent milestone review recorded." if metrics.independent_review_completed is True else "Independent review not completed.",
             ),
         ]
         failed_gates = [check.gate_id for check in checks if not check.passed]
@@ -1483,7 +1484,7 @@ class ModelRegistryService:
                     """,
                     (
                         resulting_status,
-                        1 if metrics.independent_review_completed else 0,
+                        1 if metrics.independent_review_completed is True else 0,
                         json.dumps([c.model_dump(mode="json") for c in checks], sort_keys=True),
                         model_id,
                         candidate_version,

@@ -94,6 +94,7 @@ class ClashPoolEvaluateResponse(Contract):
     flex_collisions: list[ClashFlexCollision]
     primary_comp: list[BlueprintSlot]
     post_ban_comp: list[BlueprintSlot]
+    maps_covered: int = Field(ge=0, le=3)
     max_distinct_fill: int = Field(ge=0, le=5)
     deficient_roles: list[RoleName]
     squad_status: Literal["READY", "GAP"]

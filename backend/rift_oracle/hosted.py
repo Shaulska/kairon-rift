@@ -277,7 +277,7 @@ def create_hosted_app(
     @app.post("/v1/auth/accept", response_model=AuthStatusResponse)
     def hosted_accept(body: HostedRedeemTicketRequest, request: Request, response: Response):
         client_ip = _hosted_client_ip(request, cfg)
-        attempt_key = (client_ip, "ticket:accept")
+        attempt_key = (client_ip, None, "accept")
         reservation = authenticator.attempts.reserve(attempt_key)
         with app.state.store.connect() as db:
             with db.transaction():
@@ -296,7 +296,7 @@ def create_hosted_app(
     @app.post("/v1/auth/recover", response_model=HostedOkResponse)
     def hosted_recover(body: HostedRecoverRequest, request: Request):
         client_ip = _hosted_client_ip(request, cfg)
-        authenticator.attempts.reserve((client_ip, "ticket:recover"))
+        authenticator.attempts.reserve((client_ip, body.email.strip().lower(), "recover"))
         inbox_payload = None
         with app.state.store.connect() as db:
             with db.transaction():
@@ -308,7 +308,7 @@ def create_hosted_app(
     @app.post("/v1/auth/reset", response_model=AuthStatusResponse)
     def hosted_reset(body: HostedRedeemTicketRequest, request: Request, response: Response):
         client_ip = _hosted_client_ip(request, cfg)
-        attempt_key = (client_ip, "ticket:reset")
+        attempt_key = (client_ip, None, "reset")
         reservation = authenticator.attempts.reserve(attempt_key)
         with app.state.store.connect() as db:
             with db.transaction():

@@ -371,11 +371,13 @@ The curated timing reference distinguishes older examples from changes in Riot's
 
 ## Timed archive observer
 
-`POST /v1/retrospective/replay` accepts `source` of `SYNTHETIC` or `HISTORICAL`. It creates the local active session at cursor zero. Historical mode requires source-enabled admission. `GET /v1/retrospective/replay/{session}` returns the confirmed cursor, playback status, speed, source identity, perspective and latest admissible frame. `POST` to the same session accepts one `command` of `play`, `pause`, `speed_1` or `speed_2`. EOF and ERROR are terminal. Superseded session IDs return 409. All responses use no-store. [Playback and disclosure](SOURCE_BACKED_COACHING.md#timed-local-playback)
+`POST /v1/retrospective/replay` accepts `source` of `SYNTHETIC` or `HISTORICAL`. It creates the local active session at cursor zero. Historical mode requires source-enabled admission. `GET /v1/retrospective/replay/{session}` returns the confirmed cursor, playback status, speed, source identity, perspective and latest admissible frame. `POST` to the same session accepts one `command` of `play`, `pause`, `speed_1` or `speed_2`. The `replay_warnings` array retains unsupported reversal diagnostics. While downstream state is invalidated the frame is null and playback can advance to a full snapshot. EOF and ERROR are terminal. Superseded session IDs return 409. All responses use no-store. [Playback and disclosure](SOURCE_BACKED_COACHING.md#timed-local-playback)
 
 ## Stage 2 opponent scouting and plan-assumption attachment
 
-Receipt-bearing derived scouting stores require schema version `2.0`. Rebuild older caches from the authorized inputs. No rebuild changes decision ledgers. For dated queries, the directory, profile, draft range and role priors require release strictly before the 24-hour embargo cutoff and receipt at or before the requested instant. Leaguepedia rows without a receipt are excluded. SQLite stores and compares normalized UTC times as `YYYY-MM-DDTHH:MM:SS.ffffffZ` per map. Legacy observer data without receipt fields retains its release-only limitation.
+Receipt-bearing derived scouting stores require schema version `2.1`. Rebuild older caches from the authorized inputs. No rebuild changes decision ledgers. For dated queries, the directory, profile, draft range and role priors require release strictly before the 24-hour embargo cutoff and receipt at or before the requested instant. Leaguepedia rows without a receipt are excluded. SQLite stores and compares normalized UTC times as `YYYY-MM-DDTHH:MM:SS.ffffffZ` per map. Legacy observer data without receipt fields retains its release-only limitation.
+
+For Leaguepedia blind labels the store reconstructs each prefix from maps released at least 24 hours earlier and received by the target map's batch. The directory, profile and Draft Range still enforce the caller's receipt and release cutoffs. Opposing unknowns or a flex that can cover the role leave a pick unclassified unless a resolved opponent already occupies it. The denominator is blind plus response. Series adaptation reports paired series, champions tested, open denominators and unknowns by game, Game 1 and Game 3+ Wilson intervals, and observed picks following opponent bans. Complete drafts define team ban shares.
 
 Leaguepedia sync resolves pick and ban aliases against each historical catalog before counting or assigning roles. Unresolved rows contribute to `UNRESOLVED_CHAMPION_ALIAS`. The seconds and minutes fields retain their declared units and `MM:SS` uses a seconds component below 60.
 
@@ -452,6 +454,10 @@ This stateless request is allowed in read-only demo mode and counts against `RAT
 - All five rows return, including empty roles. Signature and comfort picks count toward depth, in that order with ties in input order. Practicing picks count separately. Zero or one ready pick is a critical gap. Below the target the role is ban vulnerable. Both Standard formats require three ready picks and `AMATEUR_BO3_FEARLESS` requires five. These are rehearsal thresholds. They cannot certify availability over a series.
 - Up to five explicit enemy targets test the original pools. With no targets, remove each role's first two ready picks in separate scenarios. In the example, Top is ban vulnerable with Gnar remaining. Up to ten planned squad bans exclude primary and backup choices. Shared picks flag the roles that would lack depth if denied. The evaluator can move a flex pick to fill another role with no alternative.
 - The response includes survivors, the distinct primary lineup, the Forge structural passport, five player briefs and a checklist. Role-specific stage games, shrunk win rate, 95% Wilson interval and presence are descriptive. Without a configured KB, use local catalog IDs or the synthetic fixture, surface unresolved IDs and missing profiles, and omit stage rates. Manual counts remain the captain's declarations. `predictive_model_status` is `MODEL_NOT_ADMITTED` and `estimate` is null.
+
+For anonymous free-tier requests, `GET /v1/auth/me` can include `flyquest_jayce`, a fixed Game 2 aggregate frozen at startup from the public Leaguepedia archive. Without a matching sample the preview gives no counts. This grants no access to team profiles or workspaces.
+
+For `AMATEUR_BO3_FEARLESS`, `maps_covered` counts fully matched five-role lineups after planned bans, up to three maps with no champion reuse. READY requires the existing role depth plus 15 distinct picks. Standard modes check one lineup. Enemy picks may still deny those options.
 
 The guest shell opens Clash by default and supports `?view=clash|forge|meta|matchups`. Other views offer team sign-in without loading private data. Use `?signin=1` to enter the staff flow directly. Squad edits persist under `kairon-rift.clash-prep.v1` on the browser profile across sign-out. Use Reset before handing over a shared device. A captain chooses whether to open a full lineup in Forge, copy the brief or print it. None of these actions activates a plan. Riot observations stay in memory and outside the saved browser draft.
 
@@ -550,7 +556,7 @@ Success returns `valid`, `evaluated_cases`, `submission_sha256`, `normalized_sub
 
 ### POST /v1/workspaces/{workspace_id}/export
 
-An authorized coach, analyst or viewer can request a staff brief from the current workspace. Cross-team reads return `403 FORBIDDEN_TEAM`. Missing workspaces return `404 NOT_FOUND`. A minimal request uses the safe TEAM default.
+Only an authorized COACH or ANALYST can request a staff brief from the current workspace. A VIEWER receives `403 FORBIDDEN_ROLE` for staff exports. Outside loopback, current and historical viewer reads omit staff history, map and carried notes, attached findings and all tasks except unrevoked PLAYER_VISIBLE tasks. Cross-team reads return `403 FORBIDDEN_TEAM`. Missing workspaces return `404 NOT_FOUND`. A minimal request uses the safe TEAM default.
 
 ```json
 {"scope": "FULL_BRIEF", "format": "MARKDOWN"}
@@ -725,6 +731,8 @@ Use **Prepare & Scout → Draft Forge** before a series or during rehearsal to c
 ```
 
 The IDs above are fictional. Choose distinct roles and champion IDs per side. Supply an open `next_role` until all five slots are occupied, then omit it or send null. Picks on either side and unavailable IDs cannot overlap. Invalid combinations, cohorts and inverted numeric patch ranges return 422. The B2 league and inclusive horizon rules apply. A live reset supplies the default floor. Deliberately widening the floor exposes archival and active counts and the boundary warning. Search precedes the limit (1–200, default 40). Forge requests up to 200 candidates so name and ID filtering can cover the current edition locally.
+
+For a selected role, the default `PRESENCE` sort orders by games in that role before overall presence. The rail groups fewer than five role games under Rare. An empty lineup already lacks engage, peel and waveclear. A single slot cannot establish team damage concentration. A missing profile has null `structural_fit` and sorts last by fit. If a bound workspace's KB summaries include missing release times or releases at or after the history cutoff minus 24 hours, `AS_KNOWN_THEN_CUTOFF_WITHHELD` suppresses those summaries and pairs.
 
 The four evidence layers support different decisions.
 

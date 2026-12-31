@@ -94,7 +94,13 @@ def revoke_active_brief(state: dict[str, Any], map_no: int, body: dict, actor_id
     return revoked
 
 
-def issue_brief(state: dict[str, Any], target: str, body: dict[str, Any], *, actor_id: str) -> None:
+def _approver(name: str) -> str:
+    label = _single_line(name).strip()
+    return label if label and not label.startswith("usr-") and "@" not in label else "Coach"
+
+
+def issue_brief(state: dict[str, Any], target: str, body: dict[str, Any], *, actor_id: str,
+                display_name: str = "Coach") -> None:
     """Freeze an immutable BriefSnapshot + server-side bundle for the current map's ACTIVE plan."""
     from . import domain
 
@@ -169,7 +175,12 @@ def issue_brief(state: dict[str, Any], target: str, body: dict[str, Any], *, act
     # Activation puts the approved condition first only for a human revision.
     objectives = list(plan.get("map_objectives") or [])
     condition = objectives.pop(0) if plan.get("author_kind") == "HUMAN" and objectives else plan["series_intent"]
+    assumptions = plan.get("assumptions") or []
+    rationale = assumptions[0] if plan.get("author_kind") == "HUMAN" and assumptions else (
+        objectives[0] if objectives else condition
+    )
     bundle = {
+        "draft_rationale": rationale,
         "brief_id": brief_id,
         "brief_version": brief_version,
         "map_no": map_no,
@@ -180,7 +191,7 @@ def issue_brief(state: dict[str, Any], target: str, body: dict[str, Any], *, act
         "score": score_str,
         "patch_id": patch_id,
         "ruleset_label": rules.label,
-        "issued_by": actor_id,
+        "issued_by": _approver(display_name),
         "issued_at": now,
         "context_hash": context_hash,
         "picks_by_team": picks_by_team,
@@ -371,8 +382,14 @@ def _format_note_clock(game_ms: int | None) -> str:
 
 
 def _staff_plan(bundle: dict[str, Any]) -> list[tuple[str, str]]:
+    findings = bundle.get("attached_scouting_findings") or []
+    tendency = (f"{findings[0]['team_name']} · {findings[0]['summary']} (as of {findings[0]['as_of']})"
+                if findings else "No verified opponent finding attached.")
+    rationale = bundle.get("draft_rationale") or bundle["win_condition"]
     # Pre-split snapshots only recorded intent under win_condition.
     return [
+        ("Why this draft", _single_line(rationale)),
+        ("Opponent tendency", _single_line(tendency)),
         ("Series Intent", _single_line(bundle.get("series_intent") or bundle["win_condition"])),
         ("Win Condition", _single_line(bundle["win_condition"])),
         *(("Objective", _single_line(obj)) for obj in bundle.get("map_objectives") or []),
@@ -450,7 +467,7 @@ def _render_staff_md(bundle: dict[str, Any]) -> str:
         for corr in corrections:
             lines.append(
                 f"- Map {corr['map_no']}: {corr['previous_winner_team_id']} -> {corr['new_winner_team_id']} "
-                f"by {corr['recorded_by']} ({corr['recorded_at']}): {_single_line(corr['reason'])}"
+                f"by {_approver(corr['recorded_by'])} ({corr['recorded_at']}): {_single_line(corr['reason'])}"
             )
 
     lines.extend([
@@ -471,7 +488,7 @@ def _render_staff_html(bundle: dict[str, Any]) -> str:
         f"<p class=\"meta\">Score: {escape(bundle['score'], quote=True)} · "
         f"Patch: {escape(bundle['patch_id'], quote=True)} · "
         f"Plan v{bundle['plan_version']} · Brief v{bundle['brief_version']} · "
-        f"Context: {escape(bundle['context_hash'], quote=True)}</p>",
+        f"Approved by {escape(bundle['issued_by'], quote=True)}</p>",
         "<h2>Win Condition &amp; Plan</h2><ul>",
         *(f"<li><strong>{label}:</strong> {escape(value, quote=True)}</li>" for label, value in _staff_plan(bundle)),
     ]
@@ -543,12 +560,12 @@ def _render_staff_html(bundle: dict[str, Any]) -> str:
         for corr in corrections:
             parts.append(
                 f"<li>Map {corr['map_no']}: {escape(corr['previous_winner_team_id'], quote=True)} &rarr; "
-                f"{escape(corr['new_winner_team_id'], quote=True)} by {escape(corr['recorded_by'], quote=True)} "
+                f"{escape(corr['new_winner_team_id'], quote=True)} by {escape(_approver(corr['recorded_by']), quote=True)} "
                 f"({escape(corr['recorded_at'], quote=True)}): {escape(_single_line(corr['reason']), quote=True)}</li>"
             )
         parts.append("</ul>")
 
-    footer = f"Staff Brief v{bundle['brief_version']} · Approved by {bundle['issued_by']} · {bundle['context_hash']}"
+    footer = f"Staff Brief v{bundle['brief_version']} · Approved by {bundle['issued_by']}"
     parts.append(f"<p class=\"footer\">{escape(footer, quote=True)}</p></body></html>")
     return "\n".join(parts)
 
@@ -657,6 +674,7 @@ def export_dual_brief(
             409,
         )
 
+    bundle = {**bundle, "issued_by": _approver(bundle["issued_by"])}
     if audience == "player":
         player_payload = _build_player_whitelist(bundle)
         if fmt == "md":

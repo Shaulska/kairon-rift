@@ -60,6 +60,7 @@ Close with changed paths, checks run, limitations and the next concrete task. Up
 | Paired H06 coaching evaluation | [H06_EVALUATION_PROTOCOL](docs/H06_EVALUATION_PROTOCOL.md), [h06_cases.py](backend/rift_oracle/h06_cases.py) | [H06 harness](scripts/check_stage07_h06_harness.py), [RESEARCH_PROTOCOL §12](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) |
 | Coach interface and user journeys | [PRODUCT_SPECIFICATION](docs/PRODUCT_SPECIFICATION.md) | API contracts, Strategic Agent |
 | JetBrains setup and agent workflow | [JETBRAINS_WORKFLOW](docs/JETBRAINS_WORKFLOW.md) | [CONTRIBUTING](CONTRIBUTING.md) |
+| Judge walkthrough, AI workflow and data sources | [README](README.md), [AI showcase](AI_SHOWCASE.md) | [Methodology](docs/METHODOLOGY.md) |
 | Contest submission & release freeze | [HACKATHON_SCOPE](docs/HACKATHON_SCOPE.md), [HACKATHON_RELEASE_CHECKLIST](docs/HACKATHON_RELEASE_CHECKLIST.md) | Competitive Integrity, JetBrains Workflow, [wheel verifier](scripts/check_wheel_cold_start.py) |
 | Record completed AI-assisted work | Latest relevant entry in [AI_WORKFLOW_LOG](AI_WORKFLOW_LOG.md) | Referenced evidence only; do not reread the whole journal by default |
 | Documentation checks | [scripts/check_docs.py](scripts/check_docs.py) | [CONTRIBUTING](CONTRIBUTING.md) |

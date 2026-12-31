@@ -458,7 +458,7 @@ class DemoGuard:
         auth_header = request.headers.get("authorization")
         if not auth_header:
             return False
-        attempt_key = (self.client_ip(request), "auth-header")
+        attempt_key = (self.client_ip(request), None, "header")
         attempt_token = self.attempts.reserve(attempt_key)
         if self._verify_authorization_header(auth_header):
             self.attempts.success(attempt_key, attempt_token)
@@ -491,8 +491,7 @@ class DemoGuard:
         token_val = body.token.strip() if body.token else ""
         user_val = body.username.strip() if body.username else ""
         pass_val = body.password or ""
-        subject = f"user:{user_val}" if user_val else "token"
-        attempt_key = (self.client_ip(request), subject)
+        attempt_key = (self.client_ip(request), None, "unlock")
         attempt_token = self.attempts.reserve(attempt_key)
 
         verified = False

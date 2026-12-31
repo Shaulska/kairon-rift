@@ -91,12 +91,13 @@ def evaluate_model_regime_status(
     model_patch_domain: str, active_reset_patch: str | None, workspace_patch: str | None,
 ) -> RegimeAdmissionStatus:
     versions = re.findall(r"\b[1-9][0-9]?\.(?:0?[1-9]|[1-9][0-9])\b", model_patch_domain)
-    latest = max(map(parse_patch_version, versions), default=None)
+    domain = list(map(parse_patch_version, versions))
+    latest = max(domain, default=None)
     query = parse_patch_version(workspace_patch) if workspace_patch else None
     if active_reset_patch:
         reset = parse_patch_version(active_reset_patch)
         if (query is None or query >= reset) and (latest is None or latest < reset):
             return "MODEL_NOT_ADMITTED_NEW_REGIME"
-    if query is not None and (latest is None or query > latest):
+    if query is not None and (latest is None or not min(domain) <= query <= latest):
         return "OUT_OF_DOMAIN"
     return "SAME_REGIME"

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager, suppress
+from datetime import UTC, datetime
 import json
 import logging
 import os
@@ -408,7 +409,10 @@ def create_app(
     def auth_me(request: Request):
         principal = authenticator.authenticate_request(request)
         request.state.free_tier_guest = public_free_tier and principal is None
-        return authenticator.status_payload(principal)
+        status = authenticator.status_payload(principal)
+        if request.state.free_tier_guest:
+            status["flyquest_jayce"] = public_sample
+        return status
 
     @app.post("/v1/auth/session", response_model=AuthStatusResponse)
     def auth_session(body: AuthSessionRequest, request: Request, response: Response):
@@ -552,6 +556,17 @@ def create_app(
     # Agent queries use the same live floor as direct scouting and draft requests.
     scouting.active_reset_patch = current_reset_patch
     draft_range.active_reset_patch = current_reset_patch
+
+    # Freeze one public aggregate per application edition. Guest reads never select a team or query a workspace.
+    public_sample = None
+    if public_free_tier and scouting.source_mode == "LEAGUEPEDIA_ARCHIVE":
+        with suppress(DomainError, sqlite3.Error, StopIteration):
+            profile = scouting.profile("team-flyquest", datetime.now(UTC).isoformat())
+            game = next(g for g in profile["series_adaptation"]["games"] if g["game_number"] == 2)
+            row = next(r for r in game["top_picks"] if r["champion_name"] == "Jayce")
+            if row.get("n_open") and profile["team_name"] == "FlyQuest":
+                public_sample = dict(as_of=profile["as_of"], maps=game["maps"], picked=row["count"],
+                                     k_picked=row["k_picked"], n_open=row["n_open"], first_turn_k=row["first_turn_k"])
 
     env_kb = os.environ.get("RIFT_KB_DB_PATH", "").strip()
     kb = kb_service or KbService(kb_db_path or (Path(env_kb) if env_kb else None))

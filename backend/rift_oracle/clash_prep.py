@@ -93,6 +93,14 @@ def evaluate_clash_pool(body: ClashPoolEvaluateRequest, kb: KbService, reset: st
     joint = planned.union(body.enemy_target_bans)
     primary = _primary(ready, planned)
     post_ban = _primary(ready, joint)
+    maps_required = 3 if body.format == "AMATEUR_BO3_FEARLESS" else 1
+    maps_covered = int(len(post_ban) == 5)
+    for size in range(2, maps_required + 1):
+        # Rematch every role on every map. A greedy Game 1 can consume a later flex.
+        slots = {(game, role): picks for game in range(size) for role, picks in ready.items()}
+        if len(_primary(slots, joint)) != len(slots):
+            break
+        maps_covered = size
     deficient = _deficient_roles(ready, joint)
     if deficient:
         checklist.append(f"After bans only {len(post_ban)}/5 distinct picks fit. "
@@ -139,7 +147,8 @@ def evaluate_clash_pool(body: ClashPoolEvaluateRequest, kb: KbService, reset: st
         reference_scope=meta, horizon=horizon, unresolved_champions=sorted(set(listed) - known),
         roles=roles, flex_collisions=collisions, structural_passport=report,
         max_distinct_fill=len(post_ban), deficient_roles=deficient,
-        squad_status="READY" if len(post_ban) == 5 and all(len(p) >= depth for p in ready.values()) else "GAP",
+        maps_covered=maps_covered,
+        squad_status="READY" if maps_covered == maps_required and all(len(p) >= depth for p in ready.values()) else "GAP",
         post_ban_comp=[dict(role=r, champion_id=post_ban[r]) for r in ready if r in post_ban],
         primary_comp=[dict(role=r, champion_id=primary[r]) for r in ready if r in primary],
         player_briefs=briefs, draft_checklist=checklist, data_basis="DDRAGON_STRUCTURAL_AND_TIER1_REFERENCE",

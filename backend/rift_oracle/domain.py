@@ -327,7 +327,7 @@ def current_context(state: dict) -> dict:
         "mode": ctx_mode,
         "ruleset_id": rules_for(state).ruleset_id, "patch_id": state["patch_id"] if manual else None,
         "state_id": f"{state['workspace_id']}-state-{state['state_version']}", "state_version": state["state_version"],
-        "generation_id": state["generation_id"], "snapshot_hash": digest(semantic),
+        "generation_id": state["generation_id"], "snapshot_hash": state.get("_viewer_snapshot_hash") or digest(semantic),
         "as_of": (state.get("as_of") or state["history_cutoff"]) if manual else game_time(state["game_no"], cursor or 0),
         "cursor_game_ms": cursor,
         "history_cutoff": state["history_cutoff"],
@@ -1223,7 +1223,9 @@ def review_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID
 
 def review_adapt(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     require_resource(state["workspace_id"], target)
-    if state["stage"] != "REVIEW" or any(score >= rules_for(state).wins_required for score in state["scores"].values()):
+    if (state["stage"] != "REVIEW"
+            or not any(item["game_no"] == state["game_no"] for item in state["completed_maps"])
+            or any(score >= rules_for(state).wins_required for score in state["scores"].values())):
         raise DomainError("ILLEGAL_ACTION", "Review adaptation requires a nonterminal confirmed map review.")
     if state["plan"] is None:
         raise DomainError("ILLEGAL_ACTION", "An existing map plan is required before proposing a review adaptation.")
@@ -1477,12 +1479,15 @@ def record_map_result(state: dict, target: str, body: dict, *, actor_id: str = A
             state["review"]["next_pool"] = next_pool_after_review(state)
 
         series_decided = max(state["scores"].values()) >= rules.wins_required
+        completed_nos = {item["game_no"] for item in state["completed_maps"]}
         if series_decided:
+            if state["stage"] in ("DRAFT", "PLAN", "REPLAY"):
+                state["pre_clinch_stage"] = state["stage"]
             state["stage"] = "COMPLETE"
         elif state["stage"] == "COMPLETE":
-            state["stage"] = "REVIEW"
+            previous = state.pop("pre_clinch_stage", None)
+            state["stage"] = "REVIEW" if state["game_no"] in completed_nos else (previous or "DRAFT")
 
-        completed_nos = {item["game_no"] for item in state["completed_maps"]}
         if state["game_no"] not in completed_nos and state.get("assessment"):
             state["assessment"]["assessment_stale"] = True
         for brief in state.get("briefs") or []:
@@ -1564,7 +1569,9 @@ def record_map_result(state: dict, target: str, body: dict, *, actor_id: str = A
 
 def next_map(state: dict, target: str, body: dict, *, actor_id: str = ACTOR_ID) -> None:
     require_resource(state["workspace_id"], target)
-    if state["stage"] != "REVIEW" or any(score >= rules_for(state).wins_required for score in state["scores"].values()):
+    if (state["stage"] != "REVIEW"
+            or not any(item["game_no"] == state["game_no"] for item in state["completed_maps"])
+            or any(score >= rules_for(state).wins_required for score in state["scores"].values())):
         raise DomainError("ILLEGAL_ACTION", "A nonterminal confirmed map review is required before the next map.")
     next_game_no = state["game_no"] + 1
     if not has_map(state, next_game_no):

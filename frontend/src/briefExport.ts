@@ -17,7 +17,7 @@ function workspaceText(value: string) {
 }
 
 // Interpret only approved server Markdown. Unknown rows stay literal.
-function parseBrief(brief: ApprovedBrief) {
+export function parseBrief(brief: ApprovedBrief) {
   if (brief.format !== "md" && brief.format !== "MARKDOWN") throw new Error("Expected an approved Markdown brief");
   const lines = brief.content.trim().split(/\r?\n/);
   const title = lines.shift()?.replace(/^# /, "") ?? "";

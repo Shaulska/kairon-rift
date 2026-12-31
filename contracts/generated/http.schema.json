@@ -1,5 +1,27 @@
 {
   "$defs": {
+    "AccessComparison": {
+      "additionalProperties": false,
+      "properties": {
+        "champion_name": {
+          "title": "Champion Name",
+          "type": "string"
+        },
+        "game_one": {
+          "$ref": "#/$defs/OpenSample"
+        },
+        "game_three_plus": {
+          "$ref": "#/$defs/OpenSample"
+        }
+      },
+      "required": [
+        "champion_name",
+        "game_one",
+        "game_three_plus"
+      ],
+      "title": "AccessComparison",
+      "type": "object"
+    },
     "AccessExclusions": {
       "additionalProperties": false,
       "properties": {
@@ -1185,6 +1207,17 @@
           "title": "Email Registration Enabled",
           "type": "boolean"
         },
+        "flyquest_jayce": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicGameTwoSample"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "google_oidc_enabled": {
           "default": false,
           "title": "Google Oidc Enabled",
@@ -1248,6 +1281,37 @@
         "allowed_operations"
       ],
       "title": "AuthStatusResponse",
+      "type": "object"
+    },
+    "BanFollowUp": {
+      "additionalProperties": false,
+      "properties": {
+        "ban": {
+          "title": "Ban",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "maps": {
+          "minimum": 1,
+          "title": "Maps",
+          "type": "integer"
+        },
+        "pick": {
+          "title": "Pick",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ban",
+        "pick",
+        "count",
+        "maps"
+      ],
+      "title": "BanFollowUp",
       "type": "object"
     },
     "BlindPickSummary": {
@@ -2864,6 +2928,12 @@
         "horizon": {
           "$ref": "#/$defs/KbHorizon"
         },
+        "maps_covered": {
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Maps Covered",
+          "type": "integer"
+        },
         "max_distinct_fill": {
           "maximum": 5,
           "minimum": 0,
@@ -2958,6 +3028,7 @@
         "flex_collisions",
         "primary_comp",
         "post_ban_comp",
+        "maps_covered",
         "max_distinct_fill",
         "deficient_roles",
         "squad_status",
@@ -8784,8 +8855,15 @@
           "type": "boolean"
         },
         "structural_fit": {
-          "title": "Structural Fit",
-          "type": "integer"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Structural Fit"
         },
         "structural_profile": {
           "anyOf": [
@@ -14152,6 +14230,50 @@
       "title": "OidcStartResponse",
       "type": "object"
     },
+    "OpenSample": {
+      "additionalProperties": false,
+      "properties": {
+        "k_picked": {
+          "minimum": 0,
+          "title": "K Picked",
+          "type": "integer"
+        },
+        "n_open": {
+          "minimum": 0,
+          "title": "N Open",
+          "type": "integer"
+        },
+        "unknown_count": {
+          "minimum": 0,
+          "title": "Unknown Count",
+          "type": "integer"
+        },
+        "wilson_95": {
+          "anyOf": [
+            {
+              "items": {
+                "ge": 0,
+                "le": 1,
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wilson 95"
+        }
+      },
+      "required": [
+        "k_picked",
+        "n_open",
+        "unknown_count",
+        "wilson_95"
+      ],
+      "title": "OpenSample",
+      "type": "object"
+    },
     "OpeningAccess": {
       "additionalProperties": false,
       "properties": {
@@ -17367,6 +17489,52 @@
         "fallback_status"
       ],
       "title": "ProjectedGame",
+      "type": "object"
+    },
+    "PublicGameTwoSample": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "As Of",
+          "type": "string"
+        },
+        "first_turn_k": {
+          "minimum": 0,
+          "title": "First Turn K",
+          "type": "integer"
+        },
+        "k_picked": {
+          "minimum": 0,
+          "title": "K Picked",
+          "type": "integer"
+        },
+        "maps": {
+          "minimum": 1,
+          "title": "Maps",
+          "type": "integer"
+        },
+        "n_open": {
+          "minimum": 1,
+          "title": "N Open",
+          "type": "integer"
+        },
+        "picked": {
+          "minimum": 0,
+          "title": "Picked",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of",
+        "maps",
+        "picked",
+        "k_picked",
+        "n_open",
+        "first_turn_k"
+      ],
+      "title": "PublicGameTwoSample",
       "type": "object"
     },
     "PublicMatchup": {
@@ -22972,6 +23140,26 @@
     "SeriesAdaptationSummary": {
       "additionalProperties": false,
       "properties": {
+        "after_ban": {
+          "items": {
+            "$ref": "#/$defs/BanFollowUp"
+          },
+          "title": "After Ban",
+          "type": "array"
+        },
+        "champions_tested": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Champions Tested",
+          "type": "integer"
+        },
+        "comparisons": {
+          "items": {
+            "$ref": "#/$defs/AccessComparison"
+          },
+          "title": "Comparisons",
+          "type": "array"
+        },
         "complete_draft_maps": {
           "minimum": 0,
           "title": "Complete Draft Maps",
@@ -22993,6 +23181,12 @@
           },
           "title": "Games",
           "type": "array"
+        },
+        "paired_series_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Paired Series Count",
+          "type": "integer"
         }
       },
       "required": [
@@ -24898,6 +25092,13 @@
           ],
           "title": "Perspective",
           "type": "string"
+        },
+        "replay_warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Replay Warnings",
+          "type": "array"
         },
         "session_id": {
           "maxLength": 160,

@@ -94,8 +94,11 @@ class Attempts:
         self.emails = Counter()
 
     def _windows(self, key):
-        ip, email = key
-        return (self.pairs, key, 10), (self.ips, ip, 30), (self.emails, email, 20)
+        ip, email, *scope = key
+        windows = [(self.pairs, key, 10), (self.ips, ip, 30)]
+        if email is not None:
+            windows.append((self.emails, (email, *scope), 20))
+        return windows
 
     def _release(self, token):
         _, key = self.pending.pop(token)

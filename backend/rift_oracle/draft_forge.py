@@ -1,6 +1,7 @@
 # Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 # SPDX-License-Identifier: AGPL-3.0-only
 """P12 preparation. Read one KB generation and keep coach priorities out of measured evidence."""
+import math
 from collections import Counter
 from itertools import combinations
 from statistics import fmean
@@ -11,7 +12,7 @@ from .champion_names import champion_key
 from .draft_forge_models import DraftForgeEvaluateRequest, OpponentFrame, StructuralPassport
 from .draft_forge_store import DraftForgeStore
 from .kb_models import KbQuery
-from .kb_service import TOTALS, KbService, bounds, profiles, record, scope, window
+from .kb_service import TOTALS, KbService, bounds, profiles, record, scope, summaries_cross_cutoff, window
 from .patch_regimes import parse_patch_version
 
 
@@ -37,13 +38,13 @@ def passport(ids, structural):
     label = "UNKNOWN"
     if ad is not None:
         label = "HEAVY_AD" if ad >= 70 else "HEAVY_AP" if ad <= 30 else "BALANCED"
-        if label != "BALANCED":
+        if len(ids) > 1 and label != "BALANCED":
             gap("SINGLE_DAMAGE_PROFILE_" + label, "Damage leans " + label[-2:] + ".",
                 "Compare an AP threat." if ad >= 70 else "Compare an AD threat.")
-    if rows:
-        if engage < .65:
+    if rows or not ids:
+        if not rows or engage < .65:
             gap("NO_RELIABLE_ENGAGE", "No strong initiation profile.", "Test a frontline initiator.")
-        if peel < .5:
+        if not rows or peel < .5:
             gap("LOW_DISENGAGE_PEEL", "Limited protection for carries.", "Try a support with peel.")
         if not any(r["waveclear_band"] == "HIGH" for r in rows):
             gap("LOW_WAVECLEAR_DEFENSE", "No high waveclear profile.", "Compare a wave-clearing mage.")
@@ -89,7 +90,7 @@ def resilience(slot, allies, legal, structural, pick):
                 substitutes=substitutes)
 
 
-def read_evidence(kb, query, reset, limits, allies, threats):
+def read_evidence(kb, query, reset, limits, allies, threats, history_cutoff=None):
     floor, ceiling, low, high = limits
     if kb.path is None:
         boundary = parse_patch_version(reset) if reset else None
@@ -107,6 +108,11 @@ def read_evidence(kb, query, reset, limits, allies, threats):
         meta, where, params = window(db, query, reset, limits, digest)
         meta.pop("role")
         structural = profiles(db, limits)
+        if history_cutoff and summaries_cross_cutoff(db, where, params, history_cutoff):
+            empty = scope(query.league, digest, synthetic=meta["synthetic"])
+            empty["horizon"] = dict(meta["horizon"], pre_reset_matches=0, active_era_matches=0,
+                                    pre_reset_excluded_matches=0, warnings=["AS_KNOWN_THEN_CUTOFF_WITHHELD"])
+            return empty, structural, {}, {}
         summary = {r["champion_id"]: r for r in db.execute(f"""
             SELECT champion_id, {TOTALS}, sum(bans) bans, sum(blind_picks) blind, sum(response_picks) responses
             FROM kb_champion_summary WHERE {where} AND (role=? OR role IS NULL) GROUP BY champion_id
@@ -270,7 +276,9 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
         )
     elif state is not None:
         excluded.update(c["champion_id"] for c in domain.pool(state) if not c["available"])
-    meta, structural, summary, pairs = read_evidence(kb, query, reset, limits, allies, threats)
+    meta, structural, summary, pairs = read_evidence(
+        kb, query, reset, limits, allies, threats, state["history_cutoff"] if state else None,
+    )
     workspace_pool = {c["champion_id"]: c["name"] for c in domain.pool(state)} if state else {}
     names = workspace_pool
     universe = set(structural) | set(summary)
@@ -313,10 +321,12 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
         stats = record(cid,row)
         bans, blind, responses = (row["bans"],row["blind"],row["responses"]) if row else (0,0,0)
         total = meta["total_matches"]
-        future = passport([*allies,cid], structural)
-        future_gaps = {g.code for g in future.gaps}
-        closed, introduced = sorted(gaps - future_gaps), sorted(future_gaps - gaps)
-        fit = len(closed) - len(introduced) if cid in structural else -1
+        closed, introduced, fit = [], [], None
+        if cid in structural:
+            future = passport([*allies, cid], structural)
+            future_gaps = {g.code for g in future.gaps}
+            closed, introduced = sorted(gaps - future_gaps), sorted(future_gaps - gaps)
+            fit = len(closed) - len(introduced)
         candidates.append(dict(**stats, bans=bans, blind_picks=blind, response_picks=responses,
             presence_rate=(stats["games"]+bans)/total if total else None,
             blind_rate=blind/(blind+responses) if blind+responses else None,
@@ -336,10 +346,10 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
                     + override.coach_weight_delta if override else 0)
         presence = candidate["presence_rate"] or 0
         blind = candidate["blind_rate"]
-        fit = candidate["structural_fit"]
+        fit = candidate["structural_fit"] if candidate["structural_fit"] is not None else -math.inf
         synergy, matchup = mean_rate("synergies"), mean_rate("matchups")
         if body.sort_by == "PRESENCE":
-            return candidate["games"] > 0, presence, candidate["games"], synergy, matchup, fit
+            return candidate["games"], presence, synergy, matchup, fit
         if body.sort_by == "WIN_RATE":
             rate = candidate["shrunk_win_rate"]
             measured = rate if candidate["games"] and rate is not None else -1.0

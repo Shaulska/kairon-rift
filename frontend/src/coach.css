@@ -595,3 +595,40 @@
   .kr-reserves { grid-template-columns: 1fr; }
   .kr-opening { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+
+.kr-guest-decision { padding: 18px 22px; gap: 16px; }
+.kr-guest-decision h2 { font: 700 clamp(22px, 2.2vw, 32px)/1.2 var(--font-ui); }
+.kr-guest-decision p { margin: 6px 0; max-width: 76ch; font-size: 14px; }
+.kr-guest-decision small { margin: 6px 0 14px; }
+.kr-guest-decision .kr-pair > div { flex-direction: column; font-family: var(--font-ui); }
+.kr-guest-decision .kr-pair .champ-portrait { width: 64px; height: 64px; }
+.kr-series-decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 8px;
+  color: var(--accent-cyan-bright);
+  font-size: 14px;
+}
+.kr-series-decision > div { flex: 1 1 360px; }
+.kr-series-decision p { margin: 4px 0 0; }
+.kr-quick-picks { min-width: 0; display: grid; gap: 8px; overflow-wrap: anywhere; }
+.kr-quick-picks textarea {
+  font: inherit;
+  color: var(--ink-primary);
+  background: var(--z0-surface-opaque);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  resize: vertical;
+}
+@container practice (max-width: 650px) {
+  .kr-guest-decision .kr-scorecard { padding: 8px 0 0; gap: 8px; }
+  .kr-guest-decision .kr-pair > div { flex-direction: row; }
+  .kr-guest-decision .kr-pair .champ-portrait { width: 36px; height: 36px; }
+  .kr-guest-decision .button-primary { width: 100%; }
+  .kr-guest-decision .button-secondary { flex: 1; }
+}

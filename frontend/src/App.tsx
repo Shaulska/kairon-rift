@@ -36,6 +36,8 @@ import { PeekDrawer } from "./PeekDrawer";
 import { CommandPalette } from "./CommandPalette";
 import { RosterSubPopover } from "./RosterSubPopover";
 import { LockConfirmModal } from "./LockConfirmModal";
+import { GuestDecision } from "./CoachEvidence";
+import { Confirmation, useConfirmationHost } from "./ConfirmDialog";
 import { DualBriefModal } from "./DualBriefModal";
 import { DemoAccessGate, StaffSignIn, Welcome, type SignIn } from "./ScenarioChooser";
 import { WorkspaceViews } from "./WorkspaceViews";
@@ -166,8 +168,11 @@ function AppShell() {
   const [priorPlan, setPriorPlan] = useState<{ map: typeof mapEdits; intent: typeof intentDraft } | null>(null);
   useEffect(() => setPriorPlan(null), [authEpoch, state?.context_ref.immutable_context_id]);
   const dirtyPlan = mapEdits !== null || (state?.stage === "DRAFT" && Object.keys(intentDraft).length > 0);
+  const { confirm, dialog } = useConfirmationHost(
+    JSON.stringify([authEpoch, view, state?.workspace_id, state?.context_ref.immutable_context_id]),
+  );
   function canLeaveSeries() {
-    return !dirtyPlan || window.confirm("Discard unsaved plan edits and leave this series?");
+    return !dirtyPlan || confirm("Discard unsaved plan edits and leave this series?", "Discard edits");
   }
   useEffect(() => {
     if (!dirtyPlan) return;
@@ -694,7 +699,7 @@ function AppShell() {
   }
 
   async function changeSession(team?: string | null) {
-    if (!canLeaveSeries()) return;
+    if (!await canLeaveSeries()) return;
     requestSequence.current += 1;
     setExportMode(null);
     setLockModalOpen(false);
@@ -724,7 +729,7 @@ function AppShell() {
   }
 
   async function create(fixtureId: string) {
-    if (!canLeaveSeries()) return;
+    if (!await canLeaveSeries()) return;
     if (commandInFlight.current) return;
     commandInFlight.current = true;
     const body: CreateSeriesBody =
@@ -758,7 +763,7 @@ function AppShell() {
   }
 
   async function openSavedSeries(id: string, revision: number) {
-    if (commandInFlight.current || !canLeaveSeries()) return;
+    if (commandInFlight.current || !await canLeaveSeries()) return;
     commandInFlight.current = true;
     const sequence = ++requestSequence.current;
     setBusy("Opening saved series");
@@ -780,7 +785,7 @@ function AppShell() {
   }
 
   async function createManual(manualSetup: ManualSeriesSetup, practice = false) {
-    if (!canLeaveSeries()) return;
+    if (!await canLeaveSeries()) return;
     if (commandInFlight.current) return;
     commandInFlight.current = true;
     const body: CreateSeriesBody = {
@@ -817,7 +822,7 @@ function AppShell() {
       await create(body.fixture_id);
       return;
     }
-    if (!canLeaveSeries()) return;
+    if (!await canLeaveSeries()) return;
     if (commandInFlight.current) return;
     commandInFlight.current = true;
     const sequence = ++requestSequence.current;
@@ -1063,7 +1068,7 @@ function AppShell() {
       }
       if (filters?.series_target) {
         if (dirtyPlan) return { applied: false, blockedByPlan: true, reason: "Resolve unsaved edits before switching series." };
-        if (choosingScenario && !window.confirm("Leave series setup and open the saved series?"))
+        if (choosingScenario && !await confirm("Leave series setup and open the saved series?", "Open saved series"))
           return deny("Series switch cancelled.");
         const scope = commandScope.current;
         try {
@@ -1134,7 +1139,7 @@ function AppShell() {
           action: { ...next, champion_id: action.champion_id },
         }, "draft"));
     },
-    loadPlanDraft(draft) {
+    async loadPlanDraft(draft) {
       if (!copilotHost.canMutatePlan || !state || !["DRAFT", "PLAN"].includes(state.stage) ||
           stateRef.current?.context_ref.immutable_context_id !== state.context_ref.immutable_context_id)
         return { applied: false, reason: "Plan changed. Ask again." };
@@ -1148,10 +1153,10 @@ function AppShell() {
       const existing = map ? mapEdits : intentDraft;
       const proposed = "objectivesOnly" in draft ? ["Replace objectives only", ...objectives] :
         ["Proposed draft", draft.seriesIntent, draft.winCondition, ...objectives, draft.fallbackPlan];
-      if (dirtyPlan && existing && !window.confirm([
+      if (dirtyPlan && existing && !await confirm([
         "Replace unsaved edits with this draft?", "Current edits", ...Object.values(existing).flat(),
         ...proposed, "Discard in Plan restores your edits.",
-      ].join("\n"))) return { applied: false, reason: "Kept your edits." };
+      ].join("\n"), "Replace edits")) return { applied: false, reason: "Kept your edits." };
       setPriorPlan({ map: mapEdits, intent: intentDraft });
       if ("objectivesOnly" in draft) {
         if (map) {
@@ -1487,7 +1492,7 @@ function AppShell() {
   const confirmSeries = async () => {
     const source = seriesDialog?.source;
     if (!source || !manageSeries || actionBusy || stale || source.workspace_id !== stateRef.current?.workspace_id) return;
-    if (!canLeaveSeries()) return;
+    if (!await canLeaveSeries()) return;
     const restore = seriesDialog.mode === "restore";
     const next = await command(
       restore ? "Restoring series" : "Saving backup and clearing series",
@@ -1526,7 +1531,8 @@ function AppShell() {
         </header>
         {notice && <p role="alert">{notice.message} {notice.hint}</p>}
         <SavedSeries state={state} manage={manageSeries} disabled={Boolean(actionBusy || stale)} />
-        {seriesModal}
+        {dialog}
+      {seriesModal}
         <LegalNotice />
       </main>
     );
@@ -1592,6 +1598,7 @@ function AppShell() {
   );
 
   return (
+    <Confirmation.Provider value={confirm}>
     <div
       className="app-shell"
       data-agent={staffCopilot && copilotOpen ? "open" : "closed"}
@@ -1603,6 +1610,7 @@ function AppShell() {
         Skip to workspace
       </a>
 
+      {dialog}
       {seriesModal}
       <WorkspaceSidebar
         more={compact && <>{topbar}{seriesTools}</>}
@@ -1682,7 +1690,6 @@ function AppShell() {
             auth={auth}
             close={() => setExportMode(null)}
             onAuthError={report}
-            onSwitchLegacy={isViewerRole ? undefined : () => setExportMode("legacy")}
           />
         )}
 
@@ -1915,6 +1922,8 @@ function AppShell() {
             </section>
           ) : view === "clash" && !choosingScenario && (guest || auth?.authenticated) ? (
             <ErrorBoundary key={`clash:${sessionKey}`} label={viewTitle(view)}>
+              {guest && <GuestDecision sample={auth?.flyquest_jayce} signIn={() => requestSignIn(true)}
+                intel={() => navigateView("meta")} forge={() => navigateView("forge")} />}
               <Suspense fallback={LAZY_FALLBACK}>
                 <ClashPrepPanel key={sessionKey} auth={auth} onAuthError={report} />
               </Suspense>
@@ -2067,6 +2076,7 @@ function AppShell() {
         </Suspense>
       )}
     </div>
+    </Confirmation.Provider>
   );
 }
 

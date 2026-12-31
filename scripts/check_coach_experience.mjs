@@ -148,15 +148,14 @@ try {
   const readCoach = async () => (await coach.request.get(origin + "/v1/workspaces/" + workspace + "/snapshot")).json();
   const ready = await readCoach();
   assert.equal(ready.draft.actions.length, 0);
-  coach.once("dialog", async d => {
-    assert.match(d.message(), /Game 2 · Lock Jayce/);
-    assert.match(d.message(), /FlyQuest bans Rumble/);
-    await d.dismiss();
-  });
   await ctl("Lock Jayce · 20 actions").click();
+  const dialog = coach.getByRole("dialog",{name:"Lock branch"});
+  assert.match(await dialog.innerText(), /Game 2 · Lock Jayce/);
+  assert.match(await dialog.innerText(), /FlyQuest bans Rumble/);
+  await coach.keyboard.press("Escape");
   assert.deepEqual(await readCoach(), ready);
-  coach.once("dialog", d => d.accept());
   await ctl("Lock Jayce · 20 actions").click();
+  await dialog.getByRole("button",{name:"Lock branch"}).click();
   await ctl("Activate plan").waitFor();
   const locked = await readCoach();
   assert.equal(locked.plan.lifecycle,"PROPOSED");
@@ -346,8 +345,8 @@ try {
   await button("Undo last turn").waitFor();
   assert.deepEqual(identity(), original);
   assert.deepEqual(await originalDraft(), before);
-  page.once("dialog", dialog => dialog.accept());
   await button("Undo last turn").click();
+  await button("Undo turn").click();
   await button("Assess a series plan").waitFor();
   await checkStartup(page, "stale");
   await checkStartup(page);
@@ -608,11 +607,11 @@ try {
     await forge.getByText("Series opponent history").waitFor();
     assert.equal(await forge.getByLabel("Scouting opponent team").inputValue(), "team-alpha");
     const mode = forge.getByRole("combobox",{name:"Opponent", exact:true});
-    archive.once("dialog", d=>d.dismiss());
     await mode.selectOption("NONE");
+    await archive.keyboard.press("Escape");
     assert.equal(await mode.inputValue(),"WORKSPACE_SCOUTING");
-    archive.once("dialog", d=>d.accept());
     await mode.selectOption("NONE");
+    await archive.getByRole("button",{name:"Use general meta",exact:true}).click();
     await forge.getByText("General meta · No opponent").waitFor();
     console.log("PASS · role reserves, sample, reveal, Q&A and shortlist handoff");
   }

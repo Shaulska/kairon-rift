@@ -143,7 +143,31 @@ class SeriesGameDraftSummary(Contract):
     top_bans: list[ChampionFrequency]
 
 
+class OpenSample(Contract):
+    k_picked: NonNegativeInt
+    n_open: NonNegativeInt
+    unknown_count: NonNegativeInt
+    wilson_95: list[Probability] | None
+
+
+class AccessComparison(Contract):
+    champion_name: str
+    game_one: OpenSample
+    game_three_plus: OpenSample
+
+
+class BanFollowUp(Contract):
+    ban: str
+    pick: str
+    count: PositiveInt
+    maps: PositiveInt
+
+
 class SeriesAdaptationSummary(Contract):
+    paired_series_count: NonNegativeInt = 0
+    champions_tested: NonNegativeInt = 0
+    comparisons: list[AccessComparison] = Field(default_factory=list)
+    after_ban: list[BanFollowUp] = Field(default_factory=list)
     evidence_basis: Literal["OBSERVED_DRAFT"]
     complete_draft_maps: NonNegativeInt
     complete_draft_series: NonNegativeInt

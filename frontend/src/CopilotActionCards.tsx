@@ -78,8 +78,8 @@ function BriefCard({ brief, ...props }: Props & { brief: TacticalBriefDraft }) {
         {brief.caveats.map((line, index) => <small key={index}>{line}</small>)}
         <small>Staff draft · Review before sharing</small>
         <div className="kc-actions">
-          {props.state && <button type="button" className="kc-primary" disabled={loaded || !!reason} onClick={() => {
-            const receipt = host.loadPlanDraft({
+          {props.state && <button type="button" className="kc-primary" disabled={loaded || !!reason} onClick={async () => {
+            const receipt = await host.loadPlanDraft({
               seriesIntent: brief.coach_directive, winCondition: brief.late_game[0],
               mapObjectives: objectives, fallbackPlan: brief.macro_and_micro[0],
             });
@@ -240,9 +240,9 @@ function CustomCard({ brief, ...props }: Props & { brief: CustomBriefDraft }) {
     discard();
   }
 
-  function load() {
+  async function load() {
     if (!selected.length || selected.length > 5 || reason) return;
-    const receipt = host.loadPlanDraft({ objectivesOnly: selected as MapObjectives });
+    const receipt = await host.loadPlanDraft({ objectivesOnly: selected as MapObjectives });
     if (receipt.applied) props.close();
     setNotice(receipt.reason ?? "");
   }
@@ -408,7 +408,7 @@ function ActionCard({ action, ...props }: Props & { action: Proposal }) {
           else setError("Step unconfirmed. Check the board and refresh.");
           return;
         case "propose_plan_draft":
-          return acknowledge(host.loadPlanDraft(includePlan
+          return acknowledge(await host.loadPlanDraft(includePlan
             ? { seriesIntent: action.series_intent, winCondition: action.win_condition,
               mapObjectives: objectives as MapObjectives, fallbackPlan: action.fallback_plan }
             : { objectivesOnly: objectives as MapObjectives }), "Loaded in Plan");

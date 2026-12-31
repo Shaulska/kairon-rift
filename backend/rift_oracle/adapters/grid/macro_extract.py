@@ -206,6 +206,7 @@ class MacroExtractor:
         self._objectives = {f: {t: _Objective() for t in team_ids} for f in sorted(set(OBJECTIVES.values()))}
         self._ward_purchases, self._casts, self._observed_actions = {}, {}, {}
         self._reversed_purchase_teams: set[str] = set()
+        self._reversed_purchases = {}
         self._quarantined = {}
         self._reasons = set()
         self._invalid = self._last_clock = None
@@ -480,7 +481,9 @@ class MacroExtractor:
         elif linked:
             _, family, team = linked
             if family == "PURCHASE":
-                self._ward_purchases.pop(ref, None)
+                purchase = self._ward_purchases.pop(ref, None)
+                if purchase:
+                    self._reversed_purchases[ref] = purchase
                 self._reversed_purchase_teams.add(team)
                 self._reasons.add("REVERSED_PURCHASE")
             elif family == "ULTIMATE":
@@ -666,6 +669,7 @@ class MacroExtractor:
                                for family, group in self._objectives.items()},
                 "frames": self.frame_slice(0, self.cutoff_seconds),
                 "ward_purchases": deepcopy(actions(self._ward_purchases)), "ultimate_casts": deepcopy(actions(self._casts)),
+                "reversed_purchases": deepcopy(actions(self._reversed_purchases)),
                 "reversed_purchase_teams": sorted(self._reversed_purchase_teams),
                 "reasons": sorted(reasons)}
 

@@ -20,6 +20,46 @@ from .domain import (
 )
 
 
+def _project_workspace(value: dict, principal: StaffPrincipal, *, ledger: bool = False) -> dict:
+    """Project freshly decoded state and ledger snapshots, including embedded plan copies."""
+    if principal.auth_mode == "LOCAL_LOOPBACK" or principal.role in ("COACH", "ANALYST"):
+        return value
+
+    # Preserve the persisted calculation identity when hiding inputs to its digest.
+    # Ledger snapshots already have their own immutable context and reference.
+    if not ledger:
+        value["_viewer_snapshot_hash"] = current_context(value)["snapshot_hash"]
+
+    # Activated plans copy scouting summaries into assumptions and evidence IDs.
+    # Remove those copies too, including older revisions with withdrawn findings.
+    def redact(node):
+        if isinstance(node, list):
+            for child in node:
+                redact(child)
+        elif isinstance(node, dict):
+            has_scouting = bool(node.get("attached_scouting_findings")) or any(
+                str(item).startswith("scout:") for item in node.get("evidence_ids") or []
+            )
+            for key, child in node.items():
+                if key in {"staff_action_history", "map_notes", "carried_notes", "attached_scouting_findings"}:
+                    node[key] = []
+                elif key == "draft_rationale":
+                    node[key] = None
+                elif key == "assumptions" and has_scouting:
+                    # Stored assumptions are untyped prose. Do not guess which strings are safe.
+                    node[key] = []
+                elif key == "evidence_ids" and isinstance(child, list):
+                    node[key] = [item for item in child if not str(item).startswith("scout:")]
+                elif key == "role_tasks":
+                    node[key] = [t for t in child or [] if t.get("audience") == "PLAYER_VISIBLE"
+                                 and t.get("revoked_at") is None]
+                else:
+                    redact(child)
+
+    redact(value)
+    return value
+
+
 class Store:
     def __init__(self, database_url: str, *, scouting: ScoutingService | None = None, catalog_path: Path = DEFAULT_CACHE):
         self.database_url = database_url
@@ -318,9 +358,7 @@ class Store:
                 raise DomainError("NOT_FOUND", "Workspace does not exist.", 404)
             require_team_access(principal, row[1])
             state = restore_open_replay(row[0])
-            if principal.role not in ("COACH", "ANALYST"):
-                state.pop("staff_action_history", None)
-            return state
+            return _project_workspace(state, principal)
 
     def read_snapshot(self, workspace_id: str, *, principal: StaffPrincipal = LOCAL_PRINCIPAL) -> dict:
         return snapshot(self.read_state(workspace_id, principal=principal))
@@ -336,9 +374,7 @@ class Store:
             ).fetchone()
         if row is None:
             raise DomainError("NOT_FOUND", "No confirmed review exists for this map in the workspace.", 404)
-        if principal.role not in ("COACH", "ANALYST"):
-            row[0].pop("staff_action_history", None)
-        return row[0]
+        return _project_workspace(row[0], principal, ledger=True)
 
     def read_context(self, workspace_id: str, context_id: str, *, principal: StaffPrincipal = LOCAL_PRINCIPAL) -> dict:
         with self.connect() as connection:
@@ -478,6 +514,8 @@ class Store:
                     else:
                         withdrawn = self.scouting.refresh_plan_findings(state)
             options = {"scouting": self.scouting} if operation == "workspace.assess" else {}
+            if operation == "brief.issue":
+                options["display_name"] = principal.display_name
             TRANSITIONS[operation](state, target, body, actor_id=principal.actor_id, **options)
             if withdrawn and state.get("plan") and state["plan"]["lifecycle"] == "PROPOSED":
                 state["plan"]["change_reason"] += (

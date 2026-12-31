@@ -6,7 +6,7 @@ import type {
   DualBriefExportResponse,
 } from "../../contracts/generated/http";
 import { api, ApiError, isWorkspaceError } from "./api";
-import { createBriefFile, type DownloadFormat } from "./briefExport";
+import { parseBrief, createBriefFile, type DownloadFormat } from "./briefExport";
 import { useCatalogLookup } from "./Champion";
 import { subscribeBriefEvents } from "./briefSync";
 import type { WorkspaceSnapshot } from "./types";
@@ -26,18 +26,34 @@ function downloadFile(file: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function BriefPage({ data }: { data: DualBriefExportResponse }) {
+  const { title, meta, sections, footer } = parseBrief(data);
+  return <article className="kr-brief-page" data-testid="dual-brief-markdown">
+    <h3>{title}</h3>
+    <p>{meta.filter(row => row.label !== "Context Hash").map(row => row.value).join(" · ")}</p>
+    {sections.map(({ heading, rows }, i) => <section key={i}>
+      <h4>{heading}</h4>
+      {rows.map(({ label, value, cues }, j) => <p key={j}>
+        {label && <strong>{label} · </strong>}{value}
+        {cues?.map(([key, cue]) => <span key={key}><strong>{key} </strong>{cue}</span>)}
+      </p>)}
+    </section>)}
+    <footer>{footer.replace(" · " + data.context_hash, "")}</footer>
+    {data.audience === "staff" && <details><summary>Technical verification</summary>
+      <code>{data.context_hash}</code></details>}
+  </article>;
+}
+
 export function DualBriefModal({
   state,
   auth,
   close,
   onAuthError,
-  onSwitchLegacy,
 }: {
   state: WorkspaceSnapshot;
   auth: AuthStatusResponse | null;
   close: () => void;
   onAuthError: (error: unknown) => void;
-  onSwitchLegacy?: () => void;
 }) {
   // Resolve the async opener before useModalDialog captures focus for Escape and Close.
   useLayoutEffect(() => {
@@ -202,11 +218,6 @@ export function DualBriefModal({
           </h2>
         </div>
         <div className="kr-brief-actions">
-          {onSwitchLegacy && !isViewer && (
-            <Button variant="ghost" onClick={onSwitchLegacy}>
-              Legacy Workspace Brief
-            </Button>
-          )}
           <Button variant="ghost" onClick={close}>
             Close
           </Button>
@@ -244,7 +255,7 @@ export function DualBriefModal({
       <div className="kr-tab-bar" role="tablist" aria-label="Brief format">
         {(
           [
-            ["md", "Markdown"],
+            ["md", "Page preview"],
             ["html", "Print HTML"],
             ["chat", "Chat snippet"],
           ] as const
@@ -339,16 +350,10 @@ export function DualBriefModal({
               srcDoc={exportData.content}
               onLoad={() => setPrintReady(true)}
             />
+          ) : exportData.format === "md" ? (
+            <BriefPage data={exportData} />
           ) : (
-            <pre
-              data-testid={
-                exportData.format === "chat"
-                  ? "dual-brief-chat"
-                  : "dual-brief-markdown"
-              }
-            >
-              {exportData.content}
-            </pre>
+            <pre data-testid="dual-brief-chat">{exportData.content}</pre>
           )}
         </section>
       )}

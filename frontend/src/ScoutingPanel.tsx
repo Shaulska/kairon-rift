@@ -11,6 +11,7 @@ import type {
   AttachedScoutingFinding,
   AuthStatusResponse,
   ChampionFrequency,
+  ChampionPriority,
   RateWithBounds,
   ScoutingFindingCandidate,
   ScoutingProfileResponse,
@@ -98,7 +99,7 @@ function junglePhaseSummary(sec: number): { label: string; detail: string } {
 }
 
 function ChampionCounts({ rows, view, maps }: {
-  rows: ChampionFrequency[];
+  rows: (ChampionFrequency & Partial<ChampionPriority>)[];
   view: "game" | "role" | "stage" | "ban";
   maps?: number;
 }) {
@@ -108,6 +109,10 @@ function ChampionCounts({ rows, view, maps }: {
       <span className="scout-numbers">
         <strong>{row.count}{maps !== undefined && "/" + maps}</strong>
         {(view === "game" || view === "role") && <span>{Math.round(row.share * 100)}%</span>}
+        {view === "game" && row.n_open != null && <>
+          <span>{row.k_picked}/{row.n_open} when open</span>
+          <span>{row.unknown_count} unknown</span>
+        </>}
         {view === "stage" && row.count < 5 && <span>Low sample</span>}
       </span>
     </span>)}
@@ -857,10 +862,28 @@ export function ScoutingPanel({
                     </article>
                   ))}
                 </div>
-                {profile.source_mode === "LEAGUEPEDIA_ARCHIVE" &&
-                  !profile.decision_findings.some((finding) => finding.axis === "SERIES_ADAPTATION") && (
+                {!!profile.series_adaptation.comparisons?.length && <details className="kr-access-comparison">
+                  <summary>When open · Game 1 vs Games 3–5 · 95% Wilson ranges</summary>
+                  {profile.series_adaptation.comparisons.map(row => <div key={row.champion_name}>
+                    <strong>{row.champion_name}</strong>
+                    {[row.game_one, row.game_three_plus].map((sample, i) => <span key={i}>
+                      {i ? "G3+" : "G1"} {sample.k_picked}/{sample.n_open} · {interval(sample.wilson_95)} · {sample.unknown_count} unknown
+                    </span>)}
+                  </div>)}
+                </details>}
+                {!!profile.series_adaptation.after_ban?.length && <details>
+                  <summary>Observed picks after an opponent ban</summary>
+                  {profile.series_adaptation.after_ban.map(row => <p key={row.ban + row.pick}>
+                    After a {row.ban} ban · {row.pick} in {row.count}/{row.maps} drafts
+                  </p>)}
+                </details>}
+                {profile.source_mode === "LEAGUEPEDIA_ARCHIVE" && (
                     <p className="body-muted">
-                      No champion is kept for later games clearly enough to change a plan. The differences above can be chance.
+                      {profile.decision_findings.find(finding => finding.axis === "SERIES_ADAPTATION")?.summary ??
+                        (profile.series_adaptation.champions_tested
+                          ? "No champion was used more often in later games at the adjusted threshold."
+                          : "Not enough paired series to test")}
+                      {" "}· {profile.series_adaptation.paired_series_count} paired series · {profile.series_adaptation.champions_tested} champions tested
                     </p>
                   )}
               </section>
@@ -974,13 +997,14 @@ export function ScoutingPanel({
                 </ul>
                 <div className="scouting-metrics">
                   <div className="scouting-metric-box">
-                    <span className="scouting-metric-label">Blind pick % (resolved at pick)</span>
+                    <span className="scouting-metric-label">Blind Pick % · classified matchups</span>
                     <span className="scouting-metric-value">
                       {pct(profile.blind_picks.blind_rate_among_resolved)}
                     </span>
                     <span className="scouting-metric-sub">
-                      {profile.blind_picks.blind_picks} blind / {profile.blind_picks.response_picks} response (
-                      {profile.blind_picks.resolved_at_pick}/{profile.blind_picks.total_draft_picks} resolved)
+                      {profile.blind_picks.blind_picks} blind · {profile.blind_picks.response_picks} response ·{" "}
+                      {profile.blind_picks.unclassifiable_picks} unclassified
+                      {profile.source_mode === "LEAGUEPEDIA_ARCHIVE" && <span> · Reconstructed from earlier maps (released ≥24h prior)</span>}
                     </span>
                     <span className="scouting-metric-sub">
                       95% range · {interval(profile.blind_picks.blind_wilson_95)}

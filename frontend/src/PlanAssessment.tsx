@@ -1,3 +1,4 @@
+import { useConfirmation } from "./ConfirmDialog";
 import { useObjectiveClocks } from "./useObjectiveClocks";
 import { RoleMark } from "./RoleMark";
 import { BranchCheck, LineupAction, NextReserves } from "./NextReserves";
@@ -195,6 +196,7 @@ export function PlanAssessment({
   submit: (fields: Record<string, unknown>) => void;
   nameFor: (id: string) => string;
 }) {
+  const confirm = useConfirmation();
   const assessment = state.assessment;
   const display = useChampionDisplay(state, !!assessment || state.series.fixture_id === "practice-cloud9-g2");
   const { images: portraits, name: championFor, text, chip, chips } = display;
@@ -303,7 +305,7 @@ export function PlanAssessment({
               disabled={selectDisabled || Boolean(Object.keys(intentDraft ?? {}).length) || outdated || Boolean(stale) || !branch.readiness || branch.readiness.stale ||
                 branch.readiness.status === "POOL_CONFLICT" || fit(branch.branch_id) === "MISMATCH"}
               title={!canSelectBranch ? "Coach authority required" : undefined}
-              onClick={() => {
+              onClick={async () => {
                 const ban = branch.actions.find(a => a.kind === "BAN" && a.champion_id === assessment.intent.required_pick);
                 const players = state.roster?.players.filter(p => state.roster?.lineups.some(l =>
                   l.game_no === assessment.game_no && l.starter_ids.includes(p.player_id)));
@@ -313,7 +315,7 @@ export function PlanAssessment({
                   players?.map(p => p.display_name || p.player_id).join(" · ") || "Practice only · Starters unverified",
                   "Draft corrections will close. Activate the plan separately."
                 ].filter(Boolean).join("\n");
-                if (state.synthetic || window.confirm(message)) {
+                if (state.synthetic || await confirm(message, "Lock branch")) {
                   submit({ operation: "SELECT", branch_id: branch.branch_id });
                 }
               }}

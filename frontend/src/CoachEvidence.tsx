@@ -1,11 +1,11 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ChampionChip, useChampionDisplay } from "./Champion";
+import { ChampionChip, ChampionPortrait, useCatalogLookup, useChampionDisplay } from "./Champion";
 import { ScoutingPortrait } from "./ScoutingPortrait";
 import { mapCount } from "./sampleSize";
 import { RoleMark, roleOrder } from "./RoleMark";
 import {useEffect, useState} from "react";
-import type {ScoutingProfileResponse as Profile, WorkspaceSnapshot as Snapshot} from "../../contracts/generated/http";
+import type {AuthStatusResponse, ChampionPriority, ScoutingProfileResponse as Profile, WorkspaceSnapshot as Snapshot} from "../../contracts/generated/http";
 import {api} from "./api";
 
 function byName(state: Snapshot, name: string) {
@@ -77,6 +77,78 @@ export function RoleReserves({state}: { state: Snapshot }) {
   </section>;
 }
 
+export function GuestDecision({ sample, signIn, intel, forge }: {
+  sample: AuthStatusResponse["flyquest_jayce"]; signIn: () => void; intel: () => void; forge: () => void;
+}) {
+  const { images } = useCatalogLookup(true);
+  return <section className="kr-opening kr-guest-decision" aria-label="Cloud9 vs FlyQuest · Game 2">
+    <div>
+      <div className="kr-overline">Fearless BO5 · Game 2 · Practice scenario</div>
+      <h2>Cloud9 trails 0–1 vs FlyQuest</h2>
+      <p><strong>If Rumble goes, spend Jayce now or save him for Game 3?</strong></p>
+      <p>{sample ? <>FlyQuest picked Jayce in {sample.k_picked}/{sample.n_open} Game 2 drafts when open
+        {" "}({sample.picked}/{sample.maps} overall, {sample.first_turn_k} first team picks).
+        {" "}Leaguepedia historical sample · {sample.as_of.slice(0, 10)}</>
+        : "Sample preview · Check FlyQuest’s Game 2 picks when Jayce was open. Historical counts unavailable."}</p>
+      <small>MODEL_NOT_ADMITTED · Coach decides</small>
+      <div className="kr-actions">
+        <button type="button" className="button button-primary" onClick={signIn}>Judge / Team sign-in</button>
+        <button type="button" className="button button-secondary" onClick={intel}>Explore Intel</button>
+        <button type="button" className="button button-secondary" onClick={forge}>Open Draft Forge</button>
+      </div>
+    </div>
+    <div className="kr-scorecard">
+      <div className="kr-overline">FlyQuest picks first</div>
+      <div className="kr-pair">{["Rumble", "Jayce"].map(name =>
+        <div key={name}><ChampionPortrait name={name} imagePath={images[name]} fallbackLabel="No art" compact />{name}</div>)}
+      </div>
+    </div>
+  </section>;
+}
+
+function tendency(team: string, game: number, row: ChampionPriority) {
+  if (!row.n_open || row.k_picked == null) {
+    return `${team} picked ${row.champion_name} in ${row.count} of ${row.n_total} Game ${game} drafts overall`;
+  }
+  const order = row.first_turn_k === 0 && row.k_picked > 0 ? "never as first team pick"
+    : `${row.first_turn_k ?? "Unknown"} first team picks`;
+  return `${team} picked ${row.champion_name} in ${row.k_picked} of ${row.n_open} Game ${game} drafts when open · ${order}`;
+}
+
+export function SeriesDecision({ state, onCompare }: { state: Snapshot; onCompare: () => void }) {
+  const { game_no: number, max_games: last, teams } = state.series;
+  const own = state.context.perspective.team_id;
+  const opponent = own ? teams.find(t => t.team_id !== own) : undefined;
+  const id = opponent?.team_id;
+  const cutoff = state.context.history_cutoff;
+  const [profile, setProfile] = useState<Profile | null>(null);
+  useEffect(() => {
+    if (!id || !last || number >= last) return;
+    const controller = new AbortController();
+    setProfile(null);
+    api.scoutingTeams(cutoff, controller.signal).then(index => {
+      if (index.source_mode !== "LEAGUEPEDIA_ARCHIVE" || !index.teams.some(team => team.team_id === id)) return null;
+      return api.scoutingProfile(id, cutoff, undefined, controller.signal);
+    }).then(data => { if (!controller.signal.aborted) setProfile(data); })
+      .catch(() => { if (!controller.signal.aborted) setProfile(null); });
+    return () => controller.abort();
+  }, [cutoff, id, number, last]);
+  if (!profile || profile.source_mode !== "LEAGUEPEDIA_ARCHIVE" || profile.team_id !== id ||
+      Date.parse(profile.as_of) !== Date.parse(cutoff) || !last || number >= last || !state.context.patch_id ||
+      !profile.matched_patches.includes(state.context.patch_id)) return null;
+  const game = profile.series_adaptation.games.find(g => g.game_number === number);
+  const row = game?.top_picks.find(p => (p.n_open ?? 0) >= 5 && (p.k_picked ?? 0) >= 3 &&
+    byName(state, p.champion_name)?.available);
+  if (!row) return null;
+  return <section className="kr-series-decision" aria-label="Series decision">
+    <div><strong>{tendency(profile.team_name, number, row)}</strong>
+      <p>Picking {row.champion_name} removes this champion from both teams’ Game {number + 1}{number + 1 < last && "–" + last} pools.
+        {" "}Leaguepedia · {row.count}/{game?.maps} overall · {row.unknown_count ?? 0} unknown · {cutoff.slice(0, 10)}</p>
+    </div>
+    <button type="button" className="button button-secondary" onClick={onCompare}>Compare branches</button>
+  </section>;
+}
+
 export function CoachEvidence({state, profile, onCompare, canAttach, renderFinding}: {
   renderFinding: (finding: Profile["decision_findings"][number]) => React.ReactNode;
   canAttach: boolean;
@@ -97,7 +169,7 @@ export function CoachEvidence({state, profile, onCompare, canAttach, renderFindi
     {!samePatch && <p className="kr-warning">No matching patch
       for {patch ?? "this series"}. {profile.matched_patches.length ? "Latest in sample · " + profile.matched_patches.at(-1) : "No patch history."}</p>}
     {top && game ? <>
-      <h3>{leaders.length > 1 ? "Compare the joint leaders" : "Prepare an answer to the most frequent pick"}</h3>
+      <h3>{tendency(profile.team_name, game.game_number, top)}</h3>
       <p>Selections across Game {game.game_number} drafts and when open at the first team pick.
         {game.maps < 10 && " Small sample. Check the individual games."}</p>
       {leaders.map(row => {

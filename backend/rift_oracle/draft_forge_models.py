@@ -136,7 +136,7 @@ class ForgePick(Contract):
 class ForgeCandidate(KbChampion):
     synergies: list[ForgePair]
     matchups: list[ForgePair]
-    structural_fit: int
+    structural_fit: int | None
     gaps_closed: list[str]
     gaps_introduced: list[str]
     objective_score_basis: str

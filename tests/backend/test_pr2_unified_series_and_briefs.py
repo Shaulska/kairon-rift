@@ -228,7 +228,7 @@ def test_full_manual_bo3_lifecycle_substitutions_carryover_and_briefs(client):
                 assert "#0088CC" in body["content"]
                 assert "@media print" in body["content"]
             if audience == "player":
-                assert "Brief v1 · Approved by local-coach" in body["content"]
+                assert "Brief v1 · Approved by Local Coach" in body["content"]
                 assert "Cross-map vertical clear" not in body["content"]
                 assert "Track Ember jungler" not in body["content"]
                 assert body["context_hash"] not in body["content"]
@@ -654,7 +654,7 @@ def test_zero_leakage_in_player_safe_brief_xss_and_stop_dedup(client):
         assert "stop stop" not in content.lower()
         assert "Stop contesting if jungle shows top" in content
         assert "Stop forcing bot skirmish" in content
-        assert "Brief v1 · Approved by local-coach" in content
+        assert "Brief v1 · Approved by Local Coach" in content
         if fmt == "html":
             assert "<script>" not in content
             assert "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;" in content

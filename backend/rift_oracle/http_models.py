@@ -861,6 +861,7 @@ class TimedReplayView(Contract):
     status: Literal["PAUSED", "PLAYING", "EOF", "ERROR"]
     error: str | None
     frame: RetrospectiveFrame | None
+    replay_warnings: list[str] = Field(default_factory=list)
     objective_review: bool = False
 
 
@@ -926,7 +927,17 @@ class AuthSessionRequest(Contract):
     token: str = Field(min_length=1, max_length=512)
 
 
+class PublicGameTwoSample(Contract):
+    as_of: Timestamp
+    maps: PositiveInt
+    picked: NonNegativeInt
+    k_picked: NonNegativeInt
+    n_open: PositiveInt
+    first_turn_k: NonNegativeInt
+
+
 class AuthStatusResponse(Contract):
+    flyquest_jayce: PublicGameTwoSample | None = None
     schema_version: Literal["1.0"]
     auth_mode: AuthMode
     authenticated: bool = Field(strict=True)

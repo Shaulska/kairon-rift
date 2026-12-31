@@ -416,6 +416,9 @@ def filter_for_perspective(
             redacted.add(f"enemy_ward_purchases:{_REDACT_TAG}")
     filtered["ward_purchases"] = kept_wards
 
+    filtered["reversed_purchases"] = [
+        item for item in filtered.get("reversed_purchases", ()) if item.get("team_id") == ally_team
+    ]
     if "reversed_purchase_teams" in filtered:
         raw_rev_teams = [t for t in (filtered.get("reversed_purchase_teams") or ()) if isinstance(t, str)]
         enemy_rev_teams = [t for t in raw_rev_teams if t != ally_team]
@@ -447,7 +450,7 @@ def _latest_drake_npc(frames: list[dict[str, Any]]) -> dict[str, Any] | None:
         for npc in frame.get("npcs", ()):
             nid = npc.get("npc_id", "")
             if isinstance(nid, str) and nid.endswith("Drake"):
-                return npc
+                return {**npc, "frame_seconds": frame.get("seconds")}
     return None
 
 
@@ -502,7 +505,6 @@ def _evaluate_window_at(
 ) -> MacroTimingWindow:
     is_team_view = perspective.kind == "TEAM"
     spatial_vis = _REDACT_TAG if is_team_view else VISIBILITY
-    reasons = set(snapshot.get("reasons") or [])
 
     # 1. Objective timer prerequisite (OBSERVED_OBJECTIVE from nonPlayerCharacters.*Drake)
     drake = _latest_drake_npc(recent_frames)
@@ -511,6 +513,7 @@ def _evaluate_window_at(
     ready_deadline_ms = READY_BY_MS
     as_of_ms = as_of_seconds * 1000
     objective_name = "Ocean Drake"
+    alive = False
 
     if drake is not None and drake.get("redaction_status") == _REDACT_TAG:
         timer_prereq = MonitorPrerequisite(
@@ -531,17 +534,21 @@ def _evaluate_window_at(
         objective_name = " ".join(
             part for part in (raw_nid[:-5].capitalize() if raw_nid.endswith("Drake") and len(raw_nid) > 5 else "First", "Drake") if part
         )
-        obs_sec = (drake.get("observed_at") or {}).get("respawnClock", {}).get("seconds")
+        alive = drake.get("alive") is True
+        obs_sec = (drake.get("observed_at") or {}).get("alive" if alive else "respawnClock", {}).get("seconds")
         if obs_sec is None:
-            obs_sec = (drake.get("observed_at") or {}).get("alive", {}).get("seconds")
+            obs_sec = drake.get("frame_seconds")
         clock = drake.get("respawnClock")
         respawn = clock if isinstance(clock, dict) else {}
         rem = respawn.get("currentSeconds")
         reason = None
-        if drake.get("alive") is True:
-            # Preparation has ended. A live objective is not a pending spawn.
-            spawn_s = as_of_seconds
-        elif respawn.get("ticking") is False or respawn.get("ticksBackwards") is False:
+        if obs_sec is None or not 0 <= as_of_seconds - obs_sec <= 2:
+            alive = False
+            reason = "OBJECTIVE_TIMER_UNOBSERVED"
+        elif alive:
+            t_status, t_sat = "UNMET", False
+            t_detail = f"{objective_name} is alive. Preparation has ended."
+        elif respawn.get("ticking") is not True or respawn.get("ticksBackwards") is not True:
             reason = "OBJECTIVE_TIMER_PAUSED_OR_INVALID"
         elif type(rem) not in (int, float) or not math.isfinite(rem) or rem < 0:
             reason = "OBJECTIVE_TIMER_UNOBSERVED"
@@ -549,8 +556,8 @@ def _evaluate_window_at(
             spawn_s = int(round((obs_sec if obs_sec is not None else as_of_seconds) + rem))
         if reason:
             t_status, t_sat = "UNKNOWN", False
-            t_detail = f"No valid running countdown observed for {objective_name}."
-        else:
+            t_detail = f"No recent running countdown observed for {objective_name}."
+        elif not alive:
             earliest_ms = max(0, (spawn_s - 60) * 1000)
             latest_start_ms = max(0, (spawn_s - 10) * 1000)
             ready_deadline_ms = (spawn_s + 50) * 1000
@@ -634,18 +641,12 @@ def _evaluate_window_at(
         )
 
     # 3. Pre-objective Control Ward purchase proxy (OBSERVER_SPATIAL_PROXY + TEAM_VISION_UNKNOWN)
-    rev_teams = snapshot.get("reversed_purchase_teams")
-    if rev_teams is not None:
-        ally_reversed_purchase = "REVERSED_PURCHASE" in reasons and ally_team in rev_teams
-    else:
-        ally_reversed_purchase = "REVERSED_PURCHASE" in reasons
+    def in_window(item):
+        return (item.get("team_id") == ally_team and item.get("category") == "CONTROL_WARD"
+                and max(0, as_of_seconds - 180) <= item.get("seconds", -1) <= as_of_seconds)
 
-    ally_wards = [
-        item for item in snapshot.get("ward_purchases", ())
-        if item.get("team_id") == ally_team
-        and item.get("category") == "CONTROL_WARD"
-        and max(0, as_of_seconds - 180) <= item.get("seconds", -1) <= as_of_seconds
-    ]
+    ally_reversed_purchase = any(in_window(item) for item in snapshot.get("reversed_purchases", ()))
+    ally_wards = [item for item in snapshot.get("ward_purchases", ()) if in_window(item)]
     if ally_wards:
         latest_ward = ally_wards[-1]
         ward_prereq = MonitorPrerequisite(
@@ -816,6 +817,12 @@ def _evaluate_window_at(
             "prior preparation option is revoked."
         )
         consequence = "Dragon setup lost its pre-objective Control Ward proxy and can no longer be treated as supported."
+    elif alive:
+        status = "CLOSED"
+        lifecycle = "EXPIRED"
+        changed = "objective_timer"
+        status_reason = timer_prereq.detail
+        consequence = "Check the live pit state before committing."
     elif unknown_required:
         status = "UNKNOWN"
         lifecycle = "REVOKED"
@@ -870,9 +877,9 @@ def _evaluate_window_at(
         objective_name=objective_name,
         status=status,
         recommendation_lifecycle=lifecycle,
-        earliest_game_ms=earliest_ms if timer_prereq.status != "UNKNOWN" else None,
-        latest_feasible_start_ms=latest_start_ms if timer_prereq.status != "UNKNOWN" else None,
-        ready_deadline_ms=ready_deadline_ms if timer_prereq.status != "UNKNOWN" else None,
+        earliest_game_ms=earliest_ms if not alive and timer_prereq.status != "UNKNOWN" else None,
+        latest_feasible_start_ms=latest_start_ms if not alive and timer_prereq.status != "UNKNOWN" else None,
+        ready_deadline_ms=ready_deadline_ms if not alive and timer_prereq.status != "UNKNOWN" else None,
         preparation_lead_time_ms=PREPARATION_MS,
         changed_prerequisite=changed,
         consequence=consequence,

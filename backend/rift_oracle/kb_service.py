@@ -88,6 +88,23 @@ def bounds(query, reset):
     return floor, ceiling, low, high
 
 
+def summaries_cross_cutoff(db, where, params, history_cutoff):
+    """Summary tables cannot subtract late or undated rows from a historical view.
+    When a public source omits released_at_utc, bound match completion by
+    game_date_utc + 2h maximum match duration plus the 24h embargo."""
+    cutoff = datetime.fromisoformat(history_cutoff)
+    release_barrier = (cutoff - timedelta(hours=24)).isoformat()
+    start_barrier = (cutoff - timedelta(hours=26)).isoformat()
+    return db.execute(f"""
+        SELECT 1 FROM kb_pro_matches WHERE {where}
+        AND (
+            (released_at_utc IS NOT NULL AND (julianday(released_at_utc) IS NULL OR julianday(released_at_utc) >= julianday(?)))
+            OR (released_at_utc IS NULL AND (julianday(game_date_utc) IS NULL OR julianday(game_date_utc) >= julianday(?)))
+        )
+        LIMIT 1
+    """, [*params, release_barrier, start_barrier]).fetchone() is not None
+
+
 def window(db, query, reset, limits, digest, *, status=False):
     _, _, low, high = limits
     condition = "(patch_major,patch_minor) <= (?,?)"

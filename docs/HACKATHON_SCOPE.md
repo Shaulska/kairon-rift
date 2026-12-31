@@ -1,5 +1,7 @@
 # Hackathon Scope & Demonstration Readiness
 
+[Judge walkthrough](../README.md#two-minute-judge-walkthrough) · [AI workflow story](../AI_SHOWCASE.md) · [Methodology and data boundaries](METHODOLOGY.md)
+
 **Kairon Rift — Competitive Strategy Intelligence** · v0.8 · 2026-12-05
 
 **Status:** competition scope and later presentation requirements. The local synthetic series workflow, timed replay and bounded historical observer have recorded evidence. The current development priority is the professional corpus, mathematical core and staff workspace. The presentation follows a measured product slice. [Roadmap](IMPLEMENTATION_ROADMAP.md) · [Project state](PROJECT_STATE.md)

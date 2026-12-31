@@ -1869,3 +1869,21 @@
 @media (max-width: 430px) {
   .kr-step-btn svg { display: none; }
 }
+
+.kr-confirm { max-width: 480px; }
+.kr-confirm p { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55; }
+.kr-confirm .kr-actions { justify-content: flex-end; }
+.kr-brief-page {
+  border-radius: var(--radius-panel);
+  background: var(--z0-surface-opaque);
+  padding: clamp(12px, 3vw, 28px);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.kr-brief-page :is(h3, h4) { margin: 0 0 8px; color: var(--accent-cyan-bright); }
+.kr-brief-page h3 { font-size: 20px; }
+.kr-brief-page :is(section, footer) { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ro-border); }
+.kr-brief-page p { margin: 6px 0; }
+.kr-brief-page span { display: block; }
+.kr-brief-page details { margin-top: 12px; color: var(--ink-secondary); }

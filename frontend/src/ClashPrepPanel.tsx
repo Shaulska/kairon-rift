@@ -298,6 +298,8 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
     {result && populated && report && <section className="clash-readout kr-surface-z0" id="clash-readout" tabIndex={-1} aria-label="Squad readiness">
       <div>
         <h2>Primary comp · {report.evaluated_slots}/5</h2>
+        {result.format === "AMATEUR_BO3_FEARLESS" && <p>Fearless coverage · {result.maps_covered}/3 maps
+          after bans. Enemy picks can further reduce availability across maps.</p>}
         <p>Squad · {words(result.squad_status)} · {result.max_distinct_fill}/5 distinct picks after both teams’ bans.
           {!!result.deficient_roles.length && <> Add a ready alternative for {result.deficient_roles.map(r => lanes[r].name).join(" / ")}.</>}
         </p>

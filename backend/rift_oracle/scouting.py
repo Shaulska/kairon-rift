@@ -32,7 +32,7 @@ SPATIAL_CAVEAT = "Observer-perspective 2-second coordinates only. Team vision an
 SPARSE_THRESHOLD = 5
 ADAPTATION_ALPHA = 0.05
 MAX_EPISODES = 20
-SCOUTING_STORE_VERSION = "2.0"
+SCOUTING_STORE_VERSION = "2.1"
 SCOUTING_SOURCE_MODES = frozenset({"LOCAL_GRID_ARCHIVE", "LEAGUEPEDIA_ARCHIVE", "SYNTHETIC_FIXTURE"})
 
 SCHEMA_SQL = """
@@ -194,7 +194,7 @@ def classify_blind_picks_point_in_time(
 ) -> dict[tuple[str, str], dict[str, Any]]:
     """Classify each team pick as BLIND/RESPONSE/UNCLASSIFIABLE using strictly prior P1 tables."""
     picks_by_team: dict[str, list[str]] = defaultdict(list)
-    resolved_roles_by_team: dict[str, set[str]] = defaultdict(set)
+    prefix_roles: dict[str, list[set[str]]] = defaultdict(list)
     result: dict[tuple[str, str], dict[str, Any]] = {}
     for step in sorted(draft_actions, key=lambda item: int(item["turn"])):
         if step["type"] != "pick":
@@ -215,9 +215,12 @@ def classify_blind_picks_point_in_time(
             role_status = "UNKNOWN"
         blind_status = "UNCLASSIFIABLE"
         if resolved_role is not None:
-            blind_status = "RESPONSE" if resolved_role in resolved_roles_by_team[opp] else "BLIND"
+            if {resolved_role} in prefix_roles[opp]:
+                blind_status = "RESPONSE"
+            elif all(roles and resolved_role not in roles for roles in prefix_roles[opp]):
+                blind_status = "BLIND"
         # The new prefix may resolve an earlier flex without changing its historical classification.
-        resolved_roles_by_team[tid] = {next(iter(m)) for m in flex.marginals if len(m) == 1}
+        prefix_roles[tid] = [set(m) for m in flex.marginals]
         result[(tid, champ)] = {
             "turn": int(step["turn"]),
             "side": str(step["side"]),
@@ -284,7 +287,9 @@ def populate_scouting_db(
                 "_as_of_iso": format_utc_sortable(as_of_dt),
             })
 
-    all_maps.sort(key=lambda m: (m["_as_of_dt"], m["series_id"], int(m["session"]), int(m["game_number"]), str(m["game_id"])))
+    reconstruct = source_mode == "LEAGUEPEDIA_ARCHIVE"
+    anchor = "_released_dt" if reconstruct else "_as_of_dt"
+    all_maps.sort(key=lambda m: (m[anchor], m["series_id"], int(m["session"]), int(m["game_number"]), str(m["game_id"])))
 
     # Chronological +24h embargoed P1 role labeling and point-in-time blind-pick classification.
     role_history: list[RoleObservation] = []
@@ -301,10 +306,15 @@ def populate_scouting_db(
         rel_iso = m["_released_iso"]
         received_iso = m["_received_iso"]
         as_of_iso = m["_as_of_iso"]
-        cutoff = as_of_dt - EMBARGO
-        while pending_heap and pending_heap[0][0] < cutoff:
+        cutoff = m[anchor] - EMBARGO
+        while pending_heap and pending_heap[0][0] <= cutoff:
             role_history.extend(heapq.heappop(pending_heap)[2])
-        priors = build_priors(role_history, as_of_dt)
+        if reconstruct:
+            # Reconstruct from mature releases available by this row's batch receipt.
+            # A later backfill cannot change a label visible at an earlier receipt.
+            priors = build_priors(role_history, m["_received_dt"], released_through=cutoff)
+        else:
+            priors = build_priors(role_history, as_of_dt)
 
         sid = m["series_id"]
         session = int(m["session"])
@@ -706,7 +716,7 @@ def _aggregate_spatial(rows: list[sqlite3.Row]) -> dict[str, Any]:
     }
 
 
-def _draft_exercise(team_id, selected_maps, rows, games):
+def _draft_exercise(team_id, selected_maps, rows, games, *, adaptation=None, later_champion=None):
     """Descriptive replay on already disclosed public rows. No claim of historical service access."""
     turns = defaultdict(list)
     for row in rows:
@@ -724,11 +734,25 @@ def _draft_exercise(team_id, selected_maps, rows, games):
         if valid:
             history[key[0], number].append(ordered)
             by_game[number].append((ordered[0]["released_at"], key[0], ordered))
+    names = dict.fromkeys(c["champion_name"] for game in games for c in game["top_picks"])
+    if later_champion:
+        names[later_champion] = None
+    samples = defaultdict(dict)
+    bans, follow_ups = Counter(), Counter()
     for game in games:
         number = game["game_number"]
         examples = sorted(by_game[number], key=lambda item: (item[0], item[1]))
-        for candidate in game["top_picks"]:
-            name = candidate["champion_name"]
+        for _, _, actions in examples:
+            for ban in actions:
+                if ban["action_type"] != "ban" or ban["team_id"] == team_id:
+                    continue
+                bans[ban["champion_name"]] += 1
+                for pick in actions:
+                    if pick["team_id"] == team_id and pick["action_type"] == "pick" and pick["turn"] > ban["turn"]:
+                        follow_ups[ban["champion_name"], pick["champion_name"]] += 1
+        top = {row["champion_name"]: row for row in game["top_picks"]}
+        for name in names:
+            candidate = top.get(name, {})
             counts = dict.fromkeys(("open_maps", "picked_when_open", "prior_pick", "banned", "taken",
                                     "first_team_pick", "b1_first", "b1_open", "b1_picked"), 0)
             unknown = game["maps"] - len(examples)
@@ -765,7 +789,9 @@ def _draft_exercise(team_id, selected_maps, rows, games):
                 access_exclusions={key: counts[key] for key in ("prior_pick", "banned", "taken")},
                 pick_when_open_rate=picked / n_open if n_open else None,
             )
-            game["opening_access"].append(dict(champion_name=name, unknown=unknown, **counts))
+            samples[name][number] = candidate
+            if name in top:
+                game["opening_access"].append(dict(champion_name=name, unknown=unknown, **counts))
         if not examples:
             continue
         stamp, sid, last = examples[-1]
@@ -798,6 +824,26 @@ def _draft_exercise(team_id, selected_maps, rows, games):
                     reason = "banned before first team pick" if early["action_type"] == "ban" else "taken before first team pick"
                 game["recall"]["missed_access"][name] = reason
 
+    if adaptation is None:
+        return None
+
+    def combine(records):
+        picked = sum(r["k_picked"] for r in records)
+        opened = sum(r["n_open"] for r in records)
+        return dict(k_picked=picked, n_open=opened, unknown_count=sum(r["unknown_count"] for r in records),
+                    wilson_95=wilson_ci(picked, opened))
+
+    adaptation["comparisons"] = [
+        dict(champion_name=name, game_one=combine([records[1]]),
+             game_three_plus=combine([records[n] for n in (3, 4, 5)]))
+        for name, records in samples.items()
+    ]
+    adaptation["after_ban"] = [
+        dict(ban=ban, pick=pick, count=count, maps=bans[ban])
+        for (ban, pick), count in sorted(follow_ups.items(), key=lambda pair: (-pair[1], pair[0]))[:5]
+    ]
+    return samples[later_champion][1] if later_champion else None
+
 
 def _top_champions(counts: Counter[str], total: int, limit: int = 5) -> list[dict[str, Any]]:
     if total <= 0:
@@ -814,8 +860,9 @@ def _series_adaptation_finding(
     team_name: str,
     cutoff: str,
     series_picks: dict[str, dict[int, list[str]]],
+    *, adaptation=None,
 ) -> dict[str, Any] | None:
-    """Find a champion this team leaves for Games 2-5 more often than map order explains.
+    """Test whether the team uses a champion more often in Games 2-5 than under random map order.
 
     Within one series every order of the maps is equally likely under chance, so the
     number of Game 1 picks has an exact distribution. The team pool holds dozens of
@@ -830,6 +877,8 @@ def _series_adaptation_finding(
             chances[champion].append(maps / len(games))
     tested = {champion: values for champion, values in chances.items() if len(values) >= SPARSE_THRESHOLD}
     results = []
+    if adaptation is not None:
+        adaptation.update(paired_series_count=len(paired), champions_tested=len(tested))
     for champion, values in tested.items():
         distribution = [1.0]
         for chance in values:
@@ -842,6 +891,8 @@ def _series_adaptation_finding(
     if not results or min(results)[0] > ADAPTATION_ALPHA:
         return None
     champion = min(results)[1]
+    if adaptation is not None:
+        adaptation["later_champion"] = champion
     later_maps = sum(len(games) - 1 for games in paired)
     return {
         "finding_id": f"scout:{team_id}:SERIES_ADAPTATION:{cutoff[:10]}",
@@ -849,7 +900,7 @@ def _series_adaptation_finding(
         "title": "Observed later-game usage",
         "adjusted_p_value": min(results)[0],
         "summary": (
-            f"{team_name} picked {champion} in {early[champion]}/{len(paired)} Game 1 maps "
+            f"{champion} was used more often in later games. {team_name} picked {champion} in {early[champion]}/{len(paired)} Game 1 maps "
             f"({_pct(early[champion] / len(paired))}) and {later[champion]}/{later_maps} maps in Games 2–5 "
             f"({_pct(later[champion] / later_maps)}) of the same {len(paired)} series."
         ),
@@ -1431,10 +1482,21 @@ class ScoutingService:
         for game in series_adaptation["games"]:
             for candidate in game["top_picks"]:
                 candidate.update(n_total=game["maps"], unknown_count=game["maps"])
+        adaptation_finding = None
+        if self.source_mode == "LEAGUEPEDIA_ARCHIVE":
+            adaptation_finding = _series_adaptation_finding(
+                team_id, team_name, cutoff_wire, series_picks, adaptation=series_adaptation,
+            )
         if exercise_rows:
             for game in series_adaptation["games"]:
                 game["opening_access"] = []
-            _draft_exercise(team_id, selected_maps, exercise_rows, series_adaptation["games"])
+            access = _draft_exercise(team_id, selected_maps, exercise_rows, series_adaptation["games"],
+                                     adaptation=series_adaptation, later_champion=series_adaptation.pop("later_champion", None))
+            if adaptation_finding and access:
+                adaptation_finding["summary"] += (
+                    f" All Game 1 drafts at first team pick: {access['access_exclusions']['banned']} banned, "
+                    f"{access['n_open']} open, {access['unknown_count']} unknown."
+                )
 
         # Axis 1: Role pools + Blind Pick %
         by_role: dict[str, Counter[str]] = {r: Counter() for r in ROLES}
@@ -1489,8 +1551,8 @@ class ScoutingService:
             "unresolved_picks": unresolved_picks,
             "quarantined_picks": quarantined_picks,
             "roles": role_entries,
-            "top_team_bans": _top_champions(own_ban_counts, len(own_bans), limit=6),
-            "top_bans_against": _top_champions(against_ban_counts, len(against_bans), limit=6),
+            "top_team_bans": _top_champions(own_ban_counts, len(complete_draft_maps), limit=6),
+            "top_bans_against": _top_champions(against_ban_counts, len(complete_draft_maps), limit=6),
         }
 
         blind_known = blind_picks + response_picks
@@ -1576,12 +1638,8 @@ class ScoutingService:
             team_id, team_name, as_of_wire, cutoff_wire, eligible_maps,
             role_summary, blind_summary, objectives, spatial, source_mode=self.source_mode,
         )
-        if self.source_mode == "LEAGUEPEDIA_ARCHIVE":
-            adaptation_finding = _series_adaptation_finding(
-                team_id, team_name, cutoff_wire, series_picks,
-            )
-            if adaptation_finding is not None:
-                findings.append(adaptation_finding)
+        if adaptation_finding is not None:
+            findings.append(adaptation_finding)
 
         access_findings = {}
         # Specific observations share the verified v2 scope and revalidation path.
@@ -1642,6 +1700,7 @@ class ScoutingService:
         if self.source_mode == "LEAGUEPEDIA_ARCHIVE":
             limitations.extend([
                 "LEAGUEPEDIA_ARCHIVE: Public draft counts are grouped by game number across separate series; this is not a within-series trajectory or current draft recommendation.",
+                "Reconstructed from earlier maps (released ≥24h prior)",
                 "Leaguepedia does not expose publication timestamps. The 24-hour maturity proxy starts at game end, and a row is also withheld until its first local receipt is at or before as_of.",
                 "Pick roles are the ones Leaguepedia editors recorded. Objectives, gold-at-15, live state, player-level performance, and spatial/vision evidence are unavailable from this source and remain UNKNOWN.",
             ])

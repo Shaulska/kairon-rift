@@ -49,7 +49,7 @@ FICTION = ReplaySource("SYNTHETIC", synthetic_fixture_path("timed_replay.jsonl")
                        "offline-rehearsal", 1)
 
 
-def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, RetrospectiveFrame | None]]:
+def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, RetrospectiveFrame | None, list[str]]]:
     reader = GridArchiveReader(source.path, source.revision, source.logical_path)
     reducer = GridStateReducer(source.series, source.revision, source.logical_path)
     history = DraftHistory()
@@ -83,6 +83,13 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
                     if target.get("type") == "game" and event["seriesState"].get("valid") is True:
                         completion = target.get("id")
 
+            warnings = sorted(reducer.warnings)
+            if "DOWNSTREAM_STATE_INVALIDATED" in warnings:
+                frame = None
+                yield line, frame, warnings
+                if mark is not None and line == mark.cursor:
+                    return
+                continue
             witness = source.admitted.get(line) if source.admitted is not None else None
             fictional_update = source.mode == "SYNTHETIC" and bool(history.games) and bool(events)
             objective = mark if mark is not None and line in mark.cutoffs else None
@@ -92,7 +99,7 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
                 else:
                     number = witness.map_number if witness else max(history.games)
                 snapshot = reducer.snapshot()
-                require(not snapshot["warnings"], "UNRESOLVED_SOURCE_WARNING")
+                require(not set(warnings) - {"UNSUPPORTED_REVERSAL_SEMANTICS"}, "UNRESOLVED_SOURCE_WARNING")
                 game = observed_game(snapshot, history, number)
                 winner_id = None
                 if completion == game["id"]:
@@ -103,7 +110,7 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
                 elif witness:
                     label = witness.checkpoint
                 elif frame and frame.winner and frame.map_number == number:
-                    yield line, frame
+                    yield line, frame, warnings
                     continue
                 else:
                     label = "In game" if game.get("started") else "Draft in progress"
@@ -129,7 +136,7 @@ def projected_prefixes(source: ReplaySource) -> Iterator[tuple[int, Retrospectiv
                 if witness:
                     require(candidate == witness, "ADMITTED_FRAME_MISMATCH")
                 frame = candidate
-            yield line, frame
+            yield line, frame, warnings
             if mark is not None and line == mark.cursor:
                 require(frame is not None and frame.file_line == line, "OBJECTIVE_CUTOFF_MISSING")
                 return
@@ -165,14 +172,15 @@ class TimedReplay:
         target = mark.cutoffs[0 if command == "earlier_cutoff" else 1]
         self.close()
         self.stream = projected_prefixes(self.source)
-        self.view = self.view.model_copy(update={"cursor": 0, "frame": None, "error": None, "status": "PAUSED"})
+        self.view = self.view.model_copy(update={"cursor": 0, "frame": None, "replay_warnings": [], "error": None, "status": "PAUSED"})
         self.fraction = 0.0
         self.anchor = self.clock()
         try:
-            for cursor, frame in self.stream:
+            for cursor, frame, warnings in self.stream:
                 if cursor == target:
-                    require(frame is not None and frame.file_line == target, "OBJECTIVE_CUTOFF_MISSING")
-                    self.view = self.view.model_copy(update={"cursor": target, "frame": frame})
+                    require("DOWNSTREAM_STATE_INVALIDATED" in warnings or
+                            (frame is not None and frame.file_line == target), "OBJECTIVE_CUTOFF_MISSING")
+                    self.view = self.view.model_copy(update={"cursor": target, "frame": frame, "replay_warnings": warnings})
                     return self.view
             raise AdmissionError("OBJECTIVE_CUTOFF_MISSING")
         except _PROJECTION_ERRORS as exc:
@@ -190,8 +198,8 @@ class TimedReplay:
             # A sleeping tab resumes with at most one bounded batch. No lines are skipped.
             try:
                 for _ in range(min(int(ticks), 64)):
-                    cursor, frame = next(self.stream)
-                    view = view.model_copy(update={"cursor": cursor, "frame": frame})
+                    cursor, frame, warnings = next(self.stream)
+                    view = view.model_copy(update={"cursor": cursor, "frame": frame, "replay_warnings": warnings})
             except StopIteration:
                 view = view.model_copy(update={"status": "EOF"})
             except _PROJECTION_ERRORS as exc:

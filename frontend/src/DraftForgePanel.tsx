@@ -1,3 +1,4 @@
+import { useConfirmation } from "./ConfirmDialog";
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
 import { IconBase } from "./components/icons";
@@ -46,7 +47,7 @@ const PINS_STORAGE_KEY = "kairon-rift.forge-pins.v1";
 const railRoles: RailRole[] = ["ALL", ...roles];
 const leagues: LeagueCohort[] = ["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"];
 const sortLabels: Record<SortBy, string> = {
-  PRESENCE: "Presence", WIN_RATE: "Win rate", BLIND_PICK: "Blind Pick", SYNERGY: "Synergy",
+  PRESENCE: "Role games", WIN_RATE: "Win rate", BLIND_PICK: "Blind Pick", SYNERGY: "Synergy",
   STRUCTURAL_FIT: "Structural Fit", COACH_COMFORT: "Roster Comfort",
 };
 const primarySorts: SortBy[] = ["PRESENCE", "WIN_RATE", "SYNERGY"];
@@ -481,6 +482,7 @@ function BlueprintActions({
 }
 
 export function DraftForgePanel(props: Props) {
+  const confirm = useConfirmation();
   const { state, auth, onAuthError, disabled, hidden = false } = props;
   const guest = !auth.authenticated;
   const { forgeHandoff, clearForgeHandoff, navigateView } = useWorkspaceShell();
@@ -730,7 +732,7 @@ export function DraftForgePanel(props: Props) {
     restore(before);
   }
 
-  function applyRehearsal(payload: NonNullable<typeof forgeHandoff>): string | undefined {
+  async function applyRehearsal(payload: NonNullable<typeof forgeHandoff>): Promise<string | undefined> {
     const action = payload.rehearsal!;
     if (disabled || hidden) return "Open the current Forge workspace first.";
     if (action.base_revision != null && action.base_revision !== revision) return "Branch edited. Ask again.";
@@ -770,14 +772,14 @@ export function DraftForgePanel(props: Props) {
     }
     if (errors.length) return errors.join(" ");
     if (copying && (prior.allies.length || prior.enemies.length || prior.priority?.length) &&
-        !window.confirm("Replace Branch " + destination + " with this copy? Undo will restore the previous branch."))
+        !await confirm("Replace Branch " + destination + " with this copy? Undo will restore the previous branch.", "Replace branch"))
       return "Copy cancelled.";
     const nextBoard: Snapshot = { ...base, allies, enemies, priority, mode: enemies.length ? "MANUAL_DRAFT" : base.mode,
       target: roles.find(r => !allies.some(s => s.role === r)) ?? base.target };
     const copyAfter = action.copy_after_stage;
     const otherBoard = destination === branch ? inactive.current : current;
     if (copyAfter && otherBoard && (otherBoard.allies.length || otherBoard.enemies.length || otherBoard.priority?.length) &&
-        !window.confirm("Replace the other branch with the staged lineup? Undo will restore its previous state."))
+        !await confirm("Replace the other branch with the staged lineup? Undo will restore its previous state.", "Replace branch"))
       return "Copy cancelled.";
     if (copying || copyAfter) {
       // Evaluate the copied source against its own opponent and exclusions.
@@ -821,9 +823,10 @@ export function DraftForgePanel(props: Props) {
     if (forgeHandoff.rehearsal && (!edition || hidden)) return;
     lastHandoff.current = forgeHandoff;
     if (forgeHandoff.rehearsal) {
-      const reason = applyRehearsal(forgeHandoff);
-      clearForgeHandoff();
-      forgeHandoff.acknowledge?.({ applied: !reason, actualView: "forge", reason });
+      void applyRehearsal(forgeHandoff).then(reason => {
+        clearForgeHandoff();
+        forgeHandoff.acknowledge?.({ applied: !reason, actualView: "forge", reason });
+      });
       return;
     }
     checkpoint();
@@ -1158,12 +1161,14 @@ export function DraftForgePanel(props: Props) {
   const railUniverse = railRole === "ALL" ? universe.filter(id => !pins.includes(id) && matchesSearch(id))
     .sort((a, b) => championMeta(a).name.localeCompare(championMeta(b).name, "en")) : [];
   const candidates = (result?.candidates ?? []).filter(c => matchesSearch(c.champion_id));
-  const groupByActivity = !searchNeedle && !!result?.total_matches;
   const ranked = candidates.filter(c => !pins.includes(c.champion_id));
-  const isRoleLeader = (c: ForgeCandidate) => c.games > 0 || Boolean(c.coach_override);
-  const groupLeaders = groupByActivity && ranked.some(isRoleLeader);
-  const leaders = groupLeaders ? ranked.filter(isRoleLeader) : ranked;
-  const offMeta = groupLeaders ? ranked.filter(c => !isRoleLeader(c)) : [];
+  // Searches and explicit fit or comfort orders include champions without recorded games.
+  const groupByActivity = !searchNeedle && !!result?.total_matches && ranked.some(c => c.games > 0) && (sort === "PRESENCE" || sort === "WIN_RATE");
+  const threshold = sort === "PRESENCE" && ranked.some(c => c.games >= 5) ? 5 : 1;
+  const leaders = groupByActivity ? ranked.filter(c => c.games >= threshold) : ranked;
+  const rare = groupByActivity ? ranked.filter(c => c.games > 0 && c.games < threshold) : [];
+  const unplayed = groupByActivity ? ranked.filter(c => !c.games) : [];
+  const offMetaCount = rare.length + unplayed.length;
   const occupied = railRole !== "ALL" && next && slots.find(s => s.role === railRole);
 
   const range = result?.workspace_range;
@@ -1498,7 +1503,9 @@ export function DraftForgePanel(props: Props) {
             (next || railRole === "ALL") && result && (
               <div className="forge-pool-section" aria-label="Champion pool" key={railRole}>
                 {railRole !== "ALL" && <p className="forge-caption">
-                  {result.synthetic && "Fictional · "}Pro stage reference · non-predictive
+                  {result.horizon.warnings.includes("AS_KNOWN_THEN_CUTOFF_WITHHELD")
+                    ? "Historical series · Rates withheld because the sample crosses the cutoff."
+                    : (result.synthetic ? "Fictional · " : "") + "Pro stage reference · non-predictive"}
                 </p>}
                 <div className="forge-list" aria-label="Ranked candidate list">
                   {!!railPinned.length && <div className="forge-pinned-section" aria-label="Pinned champions">
@@ -1511,11 +1518,16 @@ export function DraftForgePanel(props: Props) {
                     {!railUniverse.length && !railPinned.length && <p>No matching champions.</p>}
                   </> : <>
                     {leaders.map(c => renderRailItem(c.champion_id, false, c))}
-                    {!!offMeta.length && <button type="button" className="button button-secondary"
+                    {!!offMetaCount && <button type="button" className="button button-secondary"
                       aria-expanded={showOffMeta} onClick={() => setShowOffMeta(!showOffMeta)}>
-                      {showOffMeta ? "Hide off-meta" : `Show ${offMeta.length} off-meta champions`}
+                      {threshold === 5
+                        ? `Rare (< 5 role games) · ${offMetaCount} ${showOffMeta ? "−" : "+"}`
+                        : (showOffMeta ? "Hide off-meta" : `Show ${unplayed.length} off-meta champions`)}
                     </button>}
-                    {showOffMeta && offMeta.map(c => renderRailItem(c.champion_id, false, c))}
+                    {!!rare.length && <div hidden={!showOffMeta}>
+                      {rare.map(c => renderRailItem(c.champion_id, false, c))}
+                    </div>}
+                    {showOffMeta && unplayed.map(c => renderRailItem(c.champion_id, false, c))}
                     {!candidates.length && <p>No matches. Clear search or check exclusions.</p>}
                   </>}
                 </div>
@@ -1845,9 +1857,9 @@ export function DraftForgePanel(props: Props) {
                 Opponent
                 <select
                   value={mode}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const nextMode = e.target.value as typeof mode;
-                    if (state && nextMode === "NONE" && !window.confirm("Use general meta without an opponent? Series pool restrictions still apply.")) return;
+                    if (state && nextMode === "NONE" && !await confirm("Use general meta without an opponent? Series pool restrictions still apply.", "Use general meta")) return;
                     checkpoint();
                     setMode(nextMode);
                     if (nextMode === "WORKSPACE_SCOUTING" && !state && !scoutingTeamId && scoutingTeams.length > 0) {

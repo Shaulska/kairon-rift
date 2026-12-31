@@ -1,23 +1,35 @@
 # Kairon Rift
 
-> Working product name since 2026-12-01 (formerly Rift Oracle). See [brand transition](docs/BRAND_TRANSITION.md). Technical identifiers and historical evidence are unchanged.
+**Cloud9 · Category 2 — League of Legends coaching.** Down 0–1 to FlyQuest, should Cloud9 spend Jayce in Game 2 if Rumble goes, or keep him for Game 3? In a Fearless BO5, a pick removes a champion from both teams for the rest of the series. A ban lasts one map.
 
-**Competitive Strategy Intelligence** · Application 0.1.0 · Visual System v1.1 · 2026-12-25
+One **Coaching IDE** connects scouting → Fearless draft branches → active plan → review → next map. The grounded voice and text Agent can explain the evidence. Only the coach confirms a draft and activates a plan.
 
-**Repository:** [Shaulska/kairon-rift](https://github.com/Shaulska/kairon-rift) · **Development visibility:** private until owner-authorized release.
+[Live judge demo and Game 2 preview](https://kairon-rift.com) · [Product tour](https://kairon-rift.com/overview/) · [Judge / Team sign-in](https://kairon-rift.com/?signin=1)
 
-Kairon Rift helps a professional League of Legends coaching staff prepare a series, compare legal drafts, follow an active plan, and revise it between maps. The coach activates each revision. Staff can assess a submitted plan by comparing legal alternatives against roster fit, opponent responses, patch evidence and the champion reserve for later maps.
+## Two-minute judge walkthrough
 
-**Available today.** Kairon Rift runs as one unified React/TypeScript, FastAPI, and PostgreSQL platform built on **Visual System v1.1** (Zero-Black Sapphire Dark and Cold Glacial Ice Light themes, `Kairon Rift Heading` / `Plus Jakarta Sans` / `IBM Plex Mono`, 46 custom icons, and a 4-contour `100dvh` AppShell):
+1. **Open the scenario.** Sign in with your assigned account and select **Start Game 2 practice**. The score, ten spent champions and 05:20 note are scripted.
+2. **Check FlyQuest.** In Scouting, compare Jayce picks in all Game 2 drafts with picks when open. Check how often he was the team's first pick.
+3. **Compare branches.** In Draft, set the starting five, choose **Assess a series plan** and compare legal branches. Try Bram at TOP. Test a Rumble ban and a Jayce denial.
+4. **Inspect the cost.** Ask Kairon “What stays open for TOP next game?” Check the remaining pool before confirming a branch. The deterministic tools work without an AI key.
+5. **Carry the decision forward.** Review the plan and both brief audiences. Activate explicitly, log a manual result and check the next map's exclusions in **Review & Carry**.
 
-- **Unified Match Series & 90–120 s Between-Map Loop:** Manual Fearless BO3/BO5 series and synthetic rehearsals with 5–15 player roster substitutions, carried map notes, role tasks (`STAFF_ONLY` / `PLAYER_VISIBLE`), quick map results with audit corrections, and Dual Staff/Player-Safe Briefs with `BroadcastChannel` cross-tab revocation.
-- **Phase 0 Draft Forge, Tier-1 KB & Scouting:** 3-column Draft Forge on a `20px` dot-grid workbench with `1 -> 5` composition trees, `Matchups 1v1 & 2v2` explorer, 3-cohort opponent scouting (`PRO_STAGE`, `PRO_PLAYER_SOLOQ`, `PRIVATE_CLUB_SCRIM`) plus Early Game telemetry, BYOD `.rofl`/CSV/JSON scrim import with quarantine, Personal/Team Playbook spaces, and opt-in Leaguepedia Cargo and Riot Match-v5 SoloQ sync CLIs.
-- **Monitor, Grounded Agent & Ops:** `MacroExtractor` 10 s / 2 s spatial Plan Monitor with `PA37` `TEAM` redaction, read-only Strategic Agent guarded by deterministic `ClaimVerifier`, `27.01+` Patch Regime Reset engine, and `OpsRunner` with 7-day discard backoff and paired `H06` evaluation kit.
-- **Deployment & Access Modes:** Default `LOCAL_LOOPBACK` single-user mode via `scripts/dev.py` (zero credentials, bundled PostgreSQL), plus opt-in `SHARED_STAFF`, `ACCOUNTS_OIDC_EMAIL`, and self-hosted multi-tenant `HOSTED_TEAM` (`RIFT_MODE=hosted`) via [DEPLOY.md](docs/DEPLOY.md). Licensed under `AGPL-3.0-only` (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+## JetBrains tooling evidence
 
-**Explicitly gated boundaries (unchanged):** Predictive win-probability models remain `MODEL_NOT_ADMITTED` (`M01`/`M04`/`M08` `estimate: null`), live scrim telemetry remains `SCRIM_FEED_NOT_PROVISIONED`, `human_coach_validation` is `NOT_RUN`, and cross-OS browser validation remains `PENDING_CROSS_OS_MATRIX`. [Current state](docs/PROJECT_STATE.md) · [GRID coverage](docs/SOURCE_BACKED_COACHING.md)
+| Tool | Project evidence |
+|---|---|
+| PyCharm Professional | [PyCharm build and session record](docs/JETBRAINS_WORKFLOW.md) documents IDE use. Professional entitlement is unverified. |
+| JetBrains Air | The owner directed Codex in PyCharm. [Three audit-to-fix examples](AI_SHOWCASE.md) trace changes to commits and tests. |
+| Junie | Independent milestone reviews WF-028, WF-032, WF-092, WF-098, WF-103, WF-109, WF-118 and WF-202. See the [workflow log](AI_WORKFLOW_LOG.md). |
+| Shared run configurations | [Dev](.idea/runConfigurations/Kairon_Rift_Dev.xml) and [Checks](.idea/runConfigurations/Kairon_Rift_Checks.xml) use the project interpreter and working directory. |
 
-For coach-facing work, begin with the decision the information needs to support. Read [PA24–PA39](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) for behavior and [H06](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches) for evaluation. The coach remains responsible for plan activation.
+[AI workflow story](AI_SHOWCASE.md) · [Methodology, samples and data rights](docs/METHODOLOGY.md) · [Current verification and release status](docs/PROJECT_STATE.md#current-stage)
+
+The historical sample describes past drafts. Predictive estimates remain null (`MODEL_NOT_ADMITTED`). Live scrim telemetry is `SCRIM_FEED_NOT_PROVISIONED`. Human evaluation remains `human_coach_validation: NOT_RUN` and cross-OS verification remains `PENDING_CROSS_OS_MATRIX`. The walkthrough is a suggested route. Completion time and coach benefit are unmeasured. The public links identify the demo destination. This branch needs review before deployment.
+
+**Visual System v1.1** uses a dark-only Zero-Black Sapphire and Ice-Cyan palette on a grid-free canvas. Print and DOC keep white A4 paper. See the [brand transition](docs/BRAND_TRANSITION.md), [coaching decisions](docs/PRODUCT_SPECIFICATION.md#11-end-to-end-acceptance-scenarios) and [evaluation protocol](docs/RESEARCH_PROTOCOL.md#12-h06--decision-effectiveness-for-coaches).
+
+**Kairon Rift 0.1.0** · [AGPL-3.0-only](LICENSE) · [Notices](NOTICE) · [Private repository](https://github.com/Shaulska/kairon-rift) pending owner-authorized release.
 
 ## Start here
 
@@ -38,7 +50,7 @@ Select **Start Game 2 practice**. The fictional Cloud9–FlyQuest opener leaves 
 
 See the [timed rehearsal and pilot worksheet](docs/COACH_REHEARSAL.md) for the optional scouting step, failure cases and evaluation criteria. Ask Kairon supports deterministic questions without an API key.
 
-After building the frontend, run `.venv/bin/python scripts/check_coach_experience.py` with Playwright Chromium installed or point `RIFT_BROWSER_EXECUTABLE` to an installed Chrome executable. This starts a temporary loopback database, creates 36 fictional maps and checks the workflow in Chrome. Screenshots stay under `.test-artifacts/coach/`. The test does not need external source credentials.
+After building the frontend, run `.venv/bin/python scripts/check_coach_experience.py` with Playwright Chromium installed or point `RIFT_BROWSER_EXECUTABLE` to an installed Chrome executable. This starts a temporary loopback database, creates 36 fictional maps and checks the workflow in Chrome (including the accessible in-app confirmation dialogs). Screenshots stay under `.test-artifacts/coach/`. The test needs no external source credentials.
 
 ## Run locally
 
