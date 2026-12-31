@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { roleDock, slotDock } from "./dockMagnification";
 import { IconBase } from "./components/icons";
 import { WinRate, WinRateNote } from "./WinRate";
 import { gameCount, stageCount, winRecord } from "./sampleSize";
@@ -1354,7 +1355,7 @@ export function DraftForgePanel(props: Props) {
           <input ref={searchBox} disabled={!next && railRole !== "ALL"} type="search" maxLength={160}
             aria-label="Find champion" placeholder="Find champion" value={search} onChange={e => setSearch(e.target.value)} />
 
-          <div className="forge-role-chips" role="group" aria-label="Role filter">
+          <div className="forge-role-chips kr-role-dock" {...roleDock} role="group" aria-label="Role filter">
             {railRoles.map((item) => {
               const active = railRole === item;
               return (
@@ -1552,7 +1553,7 @@ export function DraftForgePanel(props: Props) {
                 [...slots, ...simulatedEnemy].some(slot => !championMeta(slot.champion_id).art)}
               onClick={event => { event.currentTarget.focus({ preventScroll: true }); props.onAsk?.(subject); }}>Analyze Branch {branch} · {slots.length
                 ? slots.length + "/5 picks" : "synergies & cooldowns"}</button>}
-            <ol className="forge-slot-tree">
+            <ol className="forge-slot-tree" {...slotDock}>
               {roles.map((role, slotIdx) => {
                 const index = slots.findIndex((s) => s.role === role);
                 const id = slots[index]?.champion_id;

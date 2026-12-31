@@ -2,7 +2,7 @@ import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   CopilotChatRequest, CopilotChatResponse, CopilotNavigateAction, CopilotProvider, CopilotStatusResponse, CopilotSpeechContext, MimeType,
 } from "../../contracts/generated/http";
-import { ApiError, copilotApi, copilotStorage, currentClashPool, requireCurrentContext } from "./api";
+import { api as workspaceApi, ApiError, copilotApi, copilotStorage, currentClashPool, requireCurrentContext } from "./api";
 import { CopilotActionCards } from "./CopilotActionCards";
 import { Brand } from "./Design";
 import { Icon } from "./Icons";
@@ -17,21 +17,21 @@ import { viewTitle, useWorkspaceShell, type Receipt, type Subject } from "./Work
 
 type Provider = CopilotProvider["provider"];
 type VoiceLanguage = NonNullable<CopilotSpeechContext["language_hint"]>;
-const voiceLanguages: Record<VoiceLanguage, [label: string, locale?: string]> = {
-  auto: ["Auto-detect"],
-  en: ["English (US / Pro LoL)", "en-US"],
-  ru: ["Russian (RU)", "ru-RU"],
-  ko: ["Korean (KO)", "ko-KR"],
-  es: ["Spanish (ES)", "es-ES"],
-  pt: ["Portuguese (PT)", "pt-BR"],
-  fr: ["French (FR)", "fr-FR"],
-  de: ["German (DE)", "de-DE"],
-  pl: ["Polish (PL)", "pl-PL"],
-  tr: ["Turkish (TR)", "tr-TR"],
-  vi: ["Vietnamese (VI)", "vi-VN"],
-  ja: ["Japanese (JA)", "ja-JP"],
-  zh: ["Chinese (ZH)", "zh-CN"],
-};
+const voiceLanguages: readonly [code: VoiceLanguage, label: string, locale?: string][] = [
+  ["auto", "Auto-detect"],
+  ["en", "English (US / Pro LoL)", "en-US"],
+  ["zh", "Chinese (ZH)", "zh-CN"],
+  ["es", "Spanish (ES)", "es-ES"],
+  ["fr", "French (FR)", "fr-FR"],
+  ["pt", "Portuguese (PT)", "pt-BR"],
+  ["de", "German (DE)", "de-DE"],
+  ["ja", "Japanese (JA)", "ja-JP"],
+  ["vi", "Vietnamese (VI)", "vi-VN"],
+  ["tr", "Turkish (TR)", "tr-TR"],
+  ["ko", "Korean (KO)", "ko-KR"],
+  ["pl", "Polish (PL)", "pl-PL"],
+  ["ru", "Russian (RU)", "ru-RU"],
+];
 type Settings = {
   owner: string;
   mode: CopilotChatResponse["mode_used"] | "auto";
@@ -100,7 +100,7 @@ function loadSettings(owner: string): Settings {
     if (["auto", "byok", "demo", "deterministic"].includes(stored.mode)
         && typeof stored.key === "string" && typeof stored.model === "string") {
       return { owner, provider: stored.provider, mode: stored.mode, key: stored.key,
-        voiceLanguage: typeof stored.voiceLanguage === "string" && Object.hasOwn(voiceLanguages, stored.voiceLanguage)
+        voiceLanguage: typeof stored.voiceLanguage === "string" && voiceLanguages.some(([code]) => code === stored.voiceLanguage)
           ? stored.voiceLanguage : "auto",
         model: stored.model, custom: stored.custom === true, spoken: stored.spoken === true };
     }
@@ -138,7 +138,7 @@ function SettingsIcon() {
 }
 
 export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, host, view, onError, status, setStatus, setActivity,
-  forgeAsk, consumeForgeAsk }: Props) {
+  forgeAsk, consumeForgeAsk, switchingSeries, returnToDraft }: Props) {
   const owner = JSON.stringify([auth.auth_mode, auth.principal?.actor_id, auth.principal?.team_id]);
   const [options, setOptions] = useState(() => loadSettings(owner));
   const [settings, showSettings] = useState(false);
@@ -198,6 +198,18 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   const canDictate = Boolean(Speech && (browserVoice || (!claude && (!voiceProvider || !format))));
   const workspace_id = state?.workspace_id;
   const context_id = state?.context_ref.immutable_context_id;
+  const [directory, setDirectory] = useState<{ context: string; names: string[] }>();
+  useEffect(() => {
+    if (!open || !state || !context_id || view === "forge" || !useProviderVoice) return;
+    const controller = new AbortController();
+    workspaceApi.scoutingTeams(state.context.as_of, controller.signal).then(result => {
+      if (controller.signal.aborted || result.source_mode !== "LEAGUEPEDIA_ARCHIVE") return;
+      const names = result.teams.filter(t => state.series.teams.some(team =>
+        team.team_id === t.team_id && team.name === t.name)).map(t => t.name);
+      setDirectory({ context: context_id, names });
+    }).catch(() => { /* Offline hints remain available. */ });
+    return () => controller.abort();
+  }, [open, context_id, state, view, useProviderVoice]);
   const providerName = selected && ({ gemini: "Gemini", anthropic: "Claude", openai: "OpenAI" })[selected];
   const label = byok ? "Your " + providerName + " key" : mode === "demo"
     ? `Server Demo AI · ${status?.demo_remaining_today}/${status?.demo_daily_limit}`
@@ -254,7 +266,8 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     try {
       const hint = options.voiceLanguage === "auto"
         ? turnLanguage(draft || thread.at(-1)?.question || "") : options.voiceLanguage;
-      const screen_context = speechContext(subject, state, view, host.catalog?.version, hint);
+      const screen_context = speechContext(subject, state, view, host.catalog?.version, hint,
+        directory && directory.context === context_id ? directory.names : []);
       const clip = { audio_base64, mime_type, workspace_id, screen_context };
       const result = directVoice
         ? await api.transcribe({ ...clip, mode: "byok", provider, model: modelId }, key, controller.signal)
@@ -274,9 +287,11 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     }
   }
 
-  const subject: Subject = display?.view === view ? display.subject : {};
+  const subject: Subject = !switchingSeries && display?.view === view ? display.subject : {};
   const branch = subject.forge_context;
-  const token = JSON.stringify([owner, auth.principal?.role, auth.grants, workspace_id, context_id, view, mode, selected, modelId, subject,
+  const identity = JSON.stringify([owner, workspace_id, context_id, state?.context.state_version,
+    state?.context.map_id, state?.series.game_no, state?.draft.next_action, branch?.branch, branch?.branch_revision]);
+  const token = JSON.stringify([identity, auth.principal?.role, auth.grants, view, mode, selected, modelId, subject,
     display?.evaluation, display?.exclusions, display?.filter, display?.sort, display?.search, host.blockedReason]);
   useLayoutEffect(() => { generation.current++; }, [token]);
   const scope = JSON.stringify([token, view === "clash" ? currentClashPool() : null]);
@@ -289,7 +304,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   }
   // A confirmed navigation remains current while Forge loads its evaluation. Evidence,
   // history and all edits still use the full scope, including the evaluation identity.
-  const destination = JSON.stringify([workspace_id, context_id, view, mode, selected, modelId,
+  const destination = JSON.stringify([identity, view, mode, selected, modelId,
     branch ? { ...branch, evaluation_id: undefined } : subject,
     display?.filter, display?.sort, display?.search, display?.exclusions]);
   const currentDestination = useRef(destination);
@@ -319,7 +334,8 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
       : /\b(?:way|why)\b/i.test(normalized) ? "Check the champion name or ID before sending."
       : "Review the transcript, then send.");
     editor.current?.focus({ preventScroll: true });
-  }, error => { setNote(error); setPhase("failed"); }, useProviderVoice ? transcribe : undefined, voiceLanguages[options.voiceLanguage][1]);
+  }, error => { setNote(error); setPhase("failed"); }, useProviderVoice ? transcribe : undefined,
+    voiceLanguages.find(([code]) => code === options.voiceLanguage)?.[2]);
 
   async function navigateByVoice(text: string, command: NonNullable<ReturnType<typeof safeVoiceNavigation>>) {
     const controller = new AbortController();
@@ -343,6 +359,16 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     }
   }
   const recording = voice.elapsed !== null;
+  const priorIdentity = useRef(identity);
+  useLayoutEffect(() => {
+    if (priorIdentity.current === identity) return;
+    priorIdentity.current = identity;
+    // A confirmed navigation can itself change the selected subject.
+    if (phase !== "acting" && (task.current || recording || voice.pending || phase === "listening")) {
+      interrupt();
+      setNote("Context changed. Review the new selection before sending.");
+    }
+  }, [identity]);
   const pending = Boolean(busy || voice.pending);
   const blocked = pending || recording;
   const prompts = [
@@ -474,7 +500,8 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
         { role: "user", content: t.question }, { role: "assistant", content: t.answer.reply },
       ]);
       messages.push({ role: "user", content: question });
-      const answer = await api.chat({ ...config, mode, requested_intent, workspace_id, context_id, active_view: view,
+      const answer = await api.chat({ ...config, mode, requested_intent, workspace_id, context_id,
+        context_ref: state?.context_ref, active_view: view,
         ...subject, clash_context, thread_context: current.at(-1)?.answer.resolved_context,
         messages: messages as CopilotChatRequest["messages"] }, credential, controller.signal);
       if (controller.signal.aborted) return;
@@ -597,7 +624,8 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
       </div>}
       {speech.silent && <small className="kc-speaking" role="status">Local voice unavailable · Text only</small>}
       <div className="kc-status" role="status" aria-live="polite">{phases[activity]}</div>
-      <AgentContext subject={subject} view={view} state={state} catalog={host.catalog} sharing={sharing} />
+      <AgentContext subject={subject} view={view} state={state} catalog={host.catalog} sharing={sharing}
+        switchingSeries={switchingSeries} returnToDraft={returnToDraft} />
       {settings && (
         <div className="kc-settings">
           <h2>Provider &amp; API key</h2>
@@ -678,7 +706,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
           <label>Voice language
             <select value={options.voiceLanguage} disabled={pending}
               onChange={event => setOptions({ ...options, voiceLanguage: event.target.value as VoiceLanguage })}>
-              {Object.entries(voiceLanguages).map(([code, [label]]) =>
+              {voiceLanguages.map(([code, label]) =>
                 <option key={code} value={code}>{label}</option>)}
             </select>
           </label>
@@ -733,6 +761,9 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                         catch { setNote("Clipboard blocked. Select the answer to copy it."); }
                       }}><Icon name={copied === index ? "check" : "copy"} size={16} /></button>
                   </div>
+                  {receipt?.applied && receipt.actualView && <strong className="kc-receipt" role="status">
+                    Opened {viewTitle(receipt.actualView, state)}
+                  </strong>}
                   {answer.fallback_code === "UNAVAILABLE_SCOPE"
                     ? <strong className="kc-scope">Outside available scope</strong>
                     : answer.fallback_reason && <small>{answer.fallback_reason} Showing offline guidance.</small>}
@@ -744,7 +775,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                       answer.resolved_context.opponent_team].filter(Boolean).join(" · ")}</small>}
                   <small>{title}</small>
                   {(target ? target !== destination : sent !== generation.current || scope !== original) &&
-                    <strong className="kc-scope">View changed since this answer</strong>}
+                    <strong className="kc-scope">Superseded · View changed since this answer</strong>}
                   <p>{answer.reply}</p>
                   {receipt && !receipt.applied && !state && receipt.reason === "Choose a series first." &&
                     <button type="button" className="kc-primary" onClick={() => {

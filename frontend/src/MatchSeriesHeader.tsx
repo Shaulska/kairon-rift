@@ -136,10 +136,9 @@ export function MatchSeriesHeader({ state, view, onSelectStep, tools }: {
               aria-description={done ? "Completed" : undefined}
               onClick={() => onSelectStep(item.view)}
             >
-              <span className="kr-step-dot" aria-hidden="true">
-                {done && !active ? <Icon name="check" size={14} /> : item.step}
-              </span>
+              <span className="kr-step-index" aria-hidden="true">{String(item.step).padStart(2, "0")}</span>
               <span>{label}</span>
+              {done && !active && <Icon name="check" size={14} />}
             </button>
           );
         })}

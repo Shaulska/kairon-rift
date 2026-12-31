@@ -203,7 +203,7 @@ export function DraftRangePanel({
 
             {currentData.status === "REGIME_WITHHELD" ? (
               <div className="dw-message" data-blocked="true" role="status" data-testid="dr-regime-withheld">
-                MODEL_NOT_ADMITTED_NEW_REGIME · Earlier draft scores and role priors are withheld under the active patch regime.
+                {currentData.regime_admission_status} · Draft scores and role priors are withheld for this patch.
                 {" "}Use the legal pool for manual choices.
               </div>
             ) : currentData.status === "ACTIVE_TURN" && currentData.candidates.length > 0 ? (

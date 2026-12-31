@@ -20,6 +20,7 @@ from rift_contracts.models import PoolBasis
 from . import domain, fixture
 from .adapters.grid.roles import EMBARGO, ROLES, resolve_flex
 from .adapters.riot_catalog import DEFAULT_CACHE, read_catalog
+from .champion_names import champion_key
 from .patch_regimes import evaluate_model_regime_status, normalize_source_patch, parse_patch_version, strip_patch_build
 from .draft_range_models import DraftRangeResponse, M01MapWinAbstention
 from .research_lab_models import ResearchComparison, ResearchPrefixRequest, ResearchWorkspaceRequest
@@ -251,6 +252,27 @@ def load_frozen_m02_weights(frozen_dir: Path) -> tuple[dict[str, tuple[float, ..
     return weights, "sha256:" + manifest_digest
 
 
+def _join_counts(counts: Mapping[str, int], ids: Mapping[str, str]) -> dict[str, int]:
+    """Merge aliases against the supplied pool. Preserve the original cohort totals."""
+    result: dict[str, int] = {}
+    for name, count in counts.items():
+        cid = ids.get(champion_key(name))
+        if cid is not None:
+            result[cid] = result.get(cid, 0) + count
+    return result
+
+
+def _join_priors(priors, ids):
+    champions = {}
+    for name, roles in priors["champion"].items():
+        cid = ids.get(champion_key(name))
+        if cid is not None:
+            merged = champions.setdefault(cid, {})
+            for role, count in roles.items():
+                merged[role] = merged.get(role, 0) + count
+    return {**priors, "champion": champions}
+
+
 def _flex_assignment_view(
     team_id: str,
     team_name: str,
@@ -260,6 +282,7 @@ def _flex_assignment_view(
 ) -> dict[str, Any]:
     """Resolve 5! exact flex role marginals, entropy_bits, and unassigned_mass for one team."""
     champ_names = [champ_key for champ_key, _ in picks]
+    priors = _join_priors(priors, {champion_key(cid): cid for cid in champ_names})
     flex = resolve_flex([(None, key) for key in champ_names], priors)
     pick_views: list[dict[str, Any]] = []
     for (champ_id, display_name), marginal, basis in zip(picks, flex.marginals, flex.basis):
@@ -324,7 +347,7 @@ def _receipt_filter(scouting: ScoutingService, as_of: datetime) -> tuple[str, tu
     # A published result may have reached this archive after the requested cutoff.
     if not scouting._source_received_available:
         return "", ()
-    return " AND (source_received_at IS NULL OR source_received_at <= ?)", (format_utc_sortable(as_of),)
+    return scouting.receipt_filter(), (format_utc_sortable(as_of),)
 
 
 class DraftRangeService:
@@ -547,7 +570,8 @@ class DraftRangeService:
             raise ValueError(f"Unsupported draft action kind: {kind}")
         phase = draft_phase(turn, kind_lc)
         # Preserve caller's legal pool strictly; never silently expand C_i.
-        ordered_pool = list(dict.fromkeys(legal_pool))
+        pool_ids = {champion_key(cid): cid for cid in legal_pool}
+        ordered_pool = list(pool_ids.values())
         active_scouting = _scouting if _scouting is not None else self._scouting
         active_weights = _weights if _weights is not None else self._weights
         effective_source_mode = _source_mode if _source_mode is not None else self.source_mode
@@ -563,6 +587,11 @@ class DraftRangeService:
             scouting=active_scouting,
         )
         # Both distributions must use the very same SQL snapshot and embargo.
+        ids = {**pool_ids, **{champion_key(cid): cid for cid in (*acting_picks_so_far, *opponent_picks_so_far)}}
+        for key in counts:
+            if key.endswith("_counts"):
+                counts[key] = _join_counts(counts[key], ids)
+        counts["priors"] = _join_priors(counts["priors"], ids)
         global_counts = counts.get("global_counts") or {}
         matching_source = active_scouting.source_mode == effective_source_mode and (
             (active_scouting.synthetic and active_weights == SYNTHETIC_M02_WEIGHTS
@@ -598,7 +627,7 @@ class DraftRangeService:
             ordered_pool,
             kind=kind_lc,
             global_counts=global_counts,
-            global_total=sum(global_counts.values()),
+            global_total=counts["global_total"],
             patch_counts=counts["patch_counts"],
             patch_total=counts["patch_total"],
             recent_counts=counts["recent_counts"],
@@ -707,7 +736,7 @@ class DraftRangeService:
         scored = None
         raw_side = selection.side_for(next_step.team_id) if next_step else None
         unresolved = next_step is not None and raw_side not in ("BLUE", "RED")
-        if unresolved or regime_status == "MODEL_NOT_ADMITTED_NEW_REGIME":
+        if unresolved or regime_status != "SAME_REGIME":
             status = "PRIORITY_UNRESOLVED" if unresolved else "REGIME_WITHHELD"
             if unresolved:
                 scoring_limitations.append("Acting side unresolved. Scores withheld until Blue and Red are confirmed.")
@@ -805,6 +834,8 @@ class DraftRangeService:
         ]
         if regime_status == "MODEL_NOT_ADMITTED_NEW_REGIME":
             limitations.insert(0, "MODEL_NOT_ADMITTED_NEW_REGIME: pre-reset scores and role priors withheld.")
+        elif regime_status == "OUT_OF_DOMAIN":
+            limitations.insert(0, f"OUT_OF_DOMAIN: patch outside {MODEL_PATCH_DOMAIN}. Scores and role priors withheld.")
         elif effective_synthetic:
             limitations.insert(
                 0,
@@ -926,6 +957,9 @@ class DraftRangeService:
             status = "DRAFT_COMPLETE"
         elif not legal:
             status = "EMPTY_LEGAL_POOL"
+        elif regime == "OUT_OF_DOMAIN":
+            status = "REGIME_WITHHELD"
+            notes.append(f"OUT_OF_DOMAIN: patch outside {MODEL_PATCH_DOMAIN}. Scores withheld.")
         elif regime == "MODEL_NOT_ADMITTED_NEW_REGIME":
             status = "REGIME_WITHHELD"
             notes.append("Model predates the active reset. Scores withheld.")
@@ -966,7 +1000,10 @@ def masked_popularity_probs(legal: list[str], counts: Mapping[str, int]) -> dict
     """KR-GRID-02 B0_pop. Smooth only across the currently eligible choices."""
     if not legal:
         return {}
-    denominator = sum(counts.get(cid, 0) for cid in legal) + BASELINE_ALPHA
+    ids = {champion_key(cid): cid for cid in legal}
+    legal = list(ids.values())
+    counts = _join_counts(counts, ids)
+    denominator = sum(counts.values()) + BASELINE_ALPHA
     prior = BASELINE_ALPHA / len(legal)
     return {cid: (counts.get(cid, 0) + prior) / denominator for cid in legal}
 

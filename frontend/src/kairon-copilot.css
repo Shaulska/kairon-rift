@@ -83,7 +83,9 @@
   visibility: hidden;
   pointer-events: none;
 }
-.kc-orb[aria-expanded=false]:is(:hover,:focus-visible) .kc-tip { visibility: visible; }
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .kc-orb[aria-expanded=false]:hover:not(:focus) .kc-tip { visibility: visible; }
+}
 @keyframes kc-breathe { 50% { opacity: .62; } }
 .kc-orb[aria-expanded=true] { display: none; }
 
@@ -330,7 +332,6 @@ body:has(.kc-panel[aria-modal]:not([hidden])),
     right: 12px !important;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  .kc-tip { right: 0; }
   .app-shell:has(> .kc-orb) .kr-product-footer { padding-bottom: 0; }
 }
 .kc-panel[aria-modal] :is(header, .kc-controls) button { min-height: 44px; min-width: 44px; }
@@ -388,4 +389,19 @@ body:has(.kc-panel[aria-modal]:not([hidden])),
 .kc-table th:first-child { position: sticky; left: 0; min-width: 88px; width: 88px; }
 @media (forced-colors: active) {
   .kc-table :is(th, td) { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
+}
+
+.kc-context .kc-return {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--ro-interactive);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: inherit;
+  cursor: pointer;
+}
+.kc-turn .kc-receipt { display: block; color: var(--ro-interactive); }
+@media (max-width: 600px), (any-pointer: coarse) {
+  .kc-context .kc-return { min-height: 44px; }
 }

@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
-from rift_contracts.models import Contract, Identifier, NonNegativeInt
+from rift_contracts.models import ContextReference, Contract, Identifier, NonNegativeInt
 
 from .kb_models import Cohort, MatchupLane, Role
 from .clash_models import ClashChampionEntry, ClashFormat, ClashPoolEvaluateRequest
@@ -470,6 +470,7 @@ class CopilotChatRequest(Contract):
     messages: list[CopilotMessage] = Field(min_length=1, max_length=12)
     workspace_id: Identifier | None = None
     context_id: Identifier | None = None
+    context_ref: ContextReference | None = None
     active_view: Identifier | None = None
     mode: Literal["auto", "byok", "demo", "deterministic"] = "auto"
     provider: CopilotProviderId | None = None

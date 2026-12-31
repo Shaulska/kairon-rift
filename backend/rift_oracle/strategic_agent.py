@@ -1297,8 +1297,8 @@ class StrategicAgentService:
 
         # Citation 2: Shadow draft range (M02_L2_cond) & 5! flex resolution.
         withheld = (dr["status"] == "REGIME_WITHHELD"
-                    or dr.get("regime_admission_status") == "MODEL_NOT_ADMITTED_NEW_REGIME")
-        notice = "MODEL_NOT_ADMITTED_NEW_REGIME: shadow M02 scores and 5! flex priors are withheld."
+                    or dr.get("regime_admission_status", "SAME_REGIME") != "SAME_REGIME")
+        notice = f"{dr.get('regime_admission_status', 'MODEL_NOT_ADMITTED_NEW_REGIME')}: shadow M02 scores and 5! flex priors are withheld."
         top_cand = dr["candidates"][0] if dr["candidates"] and not withheld and state.get("origin") != "MANUAL" else None
         flex_entries = dr["flex_by_team"]
         raw_entropy = max((float(item["entropy_bits"]) for item in flex_entries), default=0.0)

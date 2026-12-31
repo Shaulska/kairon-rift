@@ -1,6 +1,7 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, type ReactNode, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, type ReactNode, useRef, useState } from "react";
+import { sidebarDock } from "./dockMagnification";
 import { Icon } from "./Icons";
 import { Brand } from "./Design";
 import { KaironIcon } from "./components/icons";
@@ -18,23 +19,6 @@ import {
 
 export { type View, stageView, viewTitle };
 
-function updateRailMagnification(event: ReactMouseEvent<HTMLElement>) {
-  const railButtons = event.currentTarget.querySelectorAll<HTMLElement>(
-    ".kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn",
-  );
-  for (const button of railButtons) {
-    const box = button.getBoundingClientRect();
-    const distance = Math.abs(event.clientY - (box.top + box.height / 2));
-    const proximity = button.matches(":disabled") ? 0 : Math.max(0, 1 - distance / 88);
-    button.style.setProperty("--kr-rail-proximity", proximity.toFixed(3));
-  }
-}
-
-function resetRailMagnification(event: ReactMouseEvent<HTMLElement>) {
-  event.currentTarget
-    .querySelectorAll<HTMLElement>(".kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn")
-    .forEach((button) => button.style.removeProperty("--kr-rail-proximity"));
-}
 
 export function WorkspaceSidebar({
   more, rosterOpen, closeRoster,
@@ -132,8 +116,7 @@ export function WorkspaceSidebar({
   return (
     <aside
       className={`sidebar kr-rail ${collapsed ? "is-collapsed" : ""}`}
-      onMouseMove={updateRailMagnification}
-      onMouseLeave={resetRailMagnification}
+      {...sidebarDock}
       onKeyDown={event => {
         if (event.key !== "Escape" || !menuOpen) return;
         event.preventDefault();

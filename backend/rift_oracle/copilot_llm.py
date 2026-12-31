@@ -345,11 +345,11 @@ def json_content(text):
     return fenced[1].strip().lstrip("\ufeff").strip() if fenced else text
 
 
-def chat_envelope(text: str) -> tuple[str, list, object]:
+def chat_envelope(text: str) -> tuple[str, list, object, list[str] | None]:
     """Decode a single response. Never show broken structured output as prose."""
     content = json_content(text)
     if not text.strip().lstrip("\ufeff").strip().startswith(("{", "[", "```")):
-        return content, [], None
+        return content, [], None, None
 
     try:
         envelope = json.loads(content, object_pairs_hook=unique_fields)
@@ -357,6 +357,11 @@ def chat_envelope(text: str) -> tuple[str, list, object]:
             raise ValueError
         json.dumps(envelope, ensure_ascii=False, allow_nan=False).encode("utf-8")
         actions = envelope.get("proposed_actions")
-        return envelope["reply"].strip(), actions if isinstance(actions, list) else [], envelope.get("tactical_brief")
+        picks = envelope.get("candidate_ids")
+        if picks is not None and (not isinstance(picks, list) or len(picks) > 10
+                                  or not all(isinstance(cid, str) for cid in picks)):
+            raise ValueError
+        return (envelope["reply"].strip(), actions if isinstance(actions, list) else [],
+                envelope.get("tactical_brief"), picks)
     except (ValueError, RecursionError):
-        return "", [], None
+        return "", [], None, None

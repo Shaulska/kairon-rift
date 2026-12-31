@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from ..riot_static import alternate_champion_form_ids
+from ...champion_names import champion_key
 from ...patch_regimes import normalize_source_patch
 
 
@@ -47,9 +48,9 @@ class Catalog:
                     raise ValueError("Invalid or duplicate Riot ID")
                 self.profiles[patch, cid] = profile(entry)
                 for name in (cid, entry["name"], str(entry["key"])):
-                    key = patch, name.strip().casefold()
+                    key = patch, champion_key(name)
                     if not key[1] or self.aliases.setdefault(key, cid) != cid:
                         raise ValueError("Ambiguous champion alias")
 
     def resolve(self, patch: str, raw: str) -> str:
-        return self.aliases[patch, str(raw).strip().casefold()]
+        return self.aliases[patch, champion_key(str(raw))]

@@ -402,23 +402,6 @@ def _build_local_databases(
     cargo_adapter_path = data_dir / "leaguepedia" / "adapter.json"
     _atomic_json(cargo_adapter_path, {"cargoquery": [{"title": row} for row in numbered_rows]})
 
-    if cargo_rows and grid_scouting_path is None:
-        scouting_input = scouting_payload(numbered_rows)
-        if not scouting_input["series"]:
-            raise ValueError("Leaguepedia rows could not form any complete source-labelled scouting series.")
-        scouting_payload_path = data_dir / "leaguepedia" / "scouting_payload.json"
-        _atomic_json(scouting_payload_path, scouting_input)
-        _assert_external_output(data_dir / "scouting_stage02.sqlite")
-        _progress(f"Building Leaguepedia scouting store from {len(numbered_rows)} source rows")
-        stage02_result = build_scouting_store(
-            scouting_payload_path,
-            data_dir / "scouting_stage02.sqlite",
-            expected_commit=None,
-        )
-        _progress("Leaguepedia scouting store committed")
-    else:
-        stage02_result = None
-
     tier1_path = data_dir / "tier1_kb.sqlite"
     _assert_external_output(tier1_path)
     available_sources: list[Any] = []
@@ -448,6 +431,23 @@ def _build_local_databases(
             soloq=soloq_adapter,
         )
         _progress("Tier-1 KB committed")
+
+    if cargo_rows and grid_scouting_path is None:
+        scouting_input = scouting_payload(numbered_rows, catalog=catalog)
+        if not scouting_input["series"]:
+            raise ValueError("Leaguepedia rows could not form any complete source-labelled scouting series.")
+        scouting_payload_path = data_dir / "leaguepedia" / "scouting_payload.json"
+        _atomic_json(scouting_payload_path, scouting_input)
+        _assert_external_output(data_dir / "scouting_stage02.sqlite")
+        _progress(f"Building Leaguepedia scouting store from {len(numbered_rows)} source rows")
+        stage02_result = build_scouting_store(
+            scouting_payload_path,
+            data_dir / "scouting_stage02.sqlite",
+            expected_commit=None,
+        )
+        _progress("Leaguepedia scouting store committed")
+    else:
+        stage02_result = None
 
     result: dict[str, Any] = {
         "tier1_kb": {"status": "OK" if tier1_result else "UNCHANGED", "build": tier1_result},

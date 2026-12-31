@@ -29,6 +29,8 @@ export interface CopilotHostActions {
 
 export type CopilotProps = {
   host: CopilotHostActions;
+  switchingSeries: boolean;
+  returnToDraft: () => void;
   forgeAsk: CopilotForgeContext | null;
   consumeForgeAsk: () => void;
   auth: AuthStatusResponse;
@@ -210,7 +212,7 @@ export default function KaironCopilotOrb(props: CopilotProps & { open: boolean; 
         aria-label="Kairon Agent · Voice & Workspace Copilot" aria-expanded={open} aria-controls="kc-drawer"
         onClick={() => open ? close() : setOpen(true)}>
         <Mark />
-        <span className="kc-tip" role="tooltip">Kairon Agent · Voice &amp; Workspace Copilot</span>
+        <span className="kc-tip" aria-hidden="true">Kairon Agent</span>
       </button>
       {open && !sheet && <AgentSplitter frame={frame}
         storageKey={"kairon.agent.width." + JSON.stringify([auth.auth_mode, auth.principal?.actor_id, auth.principal?.team_id])} />}

@@ -32,6 +32,7 @@ SPATIAL_CAVEAT = "Observer-perspective 2-second coordinates only. Team vision an
 SPARSE_THRESHOLD = 5
 ADAPTATION_ALPHA = 0.05
 MAX_EPISODES = 20
+SCOUTING_STORE_VERSION = "2.0"
 SCOUTING_SOURCE_MODES = frozenset({"LOCAL_GRID_ARCHIVE", "LEAGUEPEDIA_ARCHIVE", "SYNTHETIC_FIXTURE"})
 
 SCHEMA_SQL = """
@@ -134,7 +135,10 @@ def parse_utc(value: str) -> datetime:
 
 
 def format_utc_sortable(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    """SQLite compares timestamps as text. Keep identical precision on both sides."""
+    if dt.utcoffset() is None:
+        raise ValueError("Timestamp must be timezone-aware.")
+    return dt.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
 def format_utc_wire(dt: datetime) -> str:
@@ -252,7 +256,9 @@ def populate_scouting_db(
             rel_iso = format_utc_sortable(rel_dt)
             source_received_at = m.get("source_received_at")
             received_dt = parse_utc(source_received_at) if source_received_at else None
-            received_iso = format_utc_sortable(received_dt) if received_dt else None
+            if source_mode == "LEAGUEPEDIA_ARCHIVE" and received_dt is None:
+                # No admissible availability instant, even for later role priors.
+                continue
             as_of_dt = parse_utc(m["as_of"])
             if as_of_dt > rel_dt:
                 raise ValueError("Scouting map cannot be released before it starts")
@@ -269,6 +275,8 @@ def populate_scouting_db(
             all_maps.append({
                 **m,
                 "series_id": sid,
+                "_received_dt": received_dt,
+                "_received_iso": format_utc_sortable(received_dt) if received_dt else None,
                 "_released_dt": rel_dt,
                 "_released_iso": rel_iso,
                 "_as_of_dt": as_of_dt,
@@ -290,6 +298,7 @@ def populate_scouting_db(
         as_of_dt = m["_as_of_dt"]
         rel_dt = m["_released_dt"]
         rel_iso = m["_released_iso"]
+        received_iso = m["_received_iso"]
         as_of_iso = m["_as_of_iso"]
         cutoff = as_of_dt - EMBARGO
         while pending_heap and pending_heap[0][0] < cutoff:
@@ -375,7 +384,7 @@ def populate_scouting_db(
                         binfo["blind_status"] if binfo else None,
                     ))
                     if lbl.role is not None:
-                        new_obs.append(RoleObservation(pid, cname, lbl.role, rel_dt))
+                        new_obs.append(RoleObservation(pid, cname, lbl.role, rel_dt, m["_received_dt"]))
 
         # Preserve draft_complete blind classifications even when outcome_valid=0 or p1_players absent.
         reported_roles = m.get("reported_roles") or {}
@@ -389,7 +398,7 @@ def populate_scouting_db(
                 binfo["turn"], binfo["draft_role_status"], binfo["draft_resolved_role"], binfo["blind_status"],
             ))
             if role:
-                new_obs.append(RoleObservation(None, cname, role, rel_dt))
+                new_obs.append(RoleObservation(None, cname, role, rel_dt, m["_received_dt"]))
 
         if new_obs:
             heap_seq += 1
@@ -426,7 +435,7 @@ def populate_scouting_db(
         "draft_actions": len(draft_action_rows),
     }
     meta_rows = [
-        ("schema_version", "1.0"),
+        ("schema_version", SCOUTING_STORE_VERSION),
         ("source_mode", source_mode),
         ("source_commit", str(payload.get("source_commit") or "")),
         ("corpus_sha256", corpus_sha256),
@@ -975,6 +984,7 @@ class ScoutingService:
             quoted_path = quote(resolved.as_posix(), safe="/:")
             with closing(sqlite3.connect(f"file:{quoted_path}?mode=ro", uri=True)) as conn:
                 row = conn.execute("SELECT value FROM meta WHERE key = 'source_mode'").fetchone()
+                version = conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
                 receipt_schemas = []
                 for table in ("team_maps", "role_picks", "draft_actions"):
                     columns = {column[1] for column in conn.execute(f"PRAGMA table_info({table})")}
@@ -985,6 +995,8 @@ class ScoutingService:
             if any(receipt_schemas) and not all(receipt_schemas):
                 raise ValueError("Scouting SQLite store has an incomplete receipt-time schema.")
             self._source_received_available = all(receipt_schemas)
+            if self._source_received_available and version != (SCOUTING_STORE_VERSION,):
+                raise ValueError("Rebuild the derived scouting store with per-map receipts before use.")
             if self.source_mode == "LEAGUEPEDIA_ARCHIVE" and not self._source_received_available:
                 raise ValueError("Leaguepedia scouting store must be rebuilt with source receipt timestamps.")
             self.synthetic = False
@@ -1087,18 +1099,20 @@ class ScoutingService:
                 state["assessment"]["attached_scouting_findings"] = kept.copy()
         return len(current) - len(kept)
 
+    def receipt_filter(self, column: str = "source_received_at", bind: str = "?") -> str:
+        """Only observer archives without historical receipt data may use release alone."""
+        if not self._source_received_available:
+            return ""
+        if self.source_mode == "LEAGUEPEDIA_ARCHIVE":
+            return f" AND {column} <= {bind}"
+        return f" AND ({column} IS NULL OR {column} <= {bind})"
+
     def list_teams(self, as_of: str | None = None) -> dict[str, Any]:
         as_of_dt: datetime | None = None
         cutoff_iso: str | None = None
         as_of_wire: str | None = None
-        receipt_join_filter = (
-            " AND (m.source_received_at IS NULL OR m.source_received_at <= ?)"
-            if self._source_received_available else ""
-        )
-        receipt_filter = (
-            " AND (source_received_at IS NULL OR source_received_at <= ?)"
-            if self._source_received_available else ""
-        )
+        receipt_join_filter = self.receipt_filter("m.source_received_at")
+        receipt_filter = self.receipt_filter()
         if as_of is not None and as_of.strip():
             try:
                 as_of_dt = parse_utc(as_of)
@@ -1135,8 +1149,9 @@ class ScoutingService:
                     (cutoff_iso, as_of_wire) if self._source_received_available else (cutoff_iso,),
                 ).fetchall()
             else:
+                required = self.source_mode == "LEAGUEPEDIA_ARCHIVE"
                 team_rows = conn.execute(
-                    """
+                    f"""
                     SELECT
                         t.team_id,
                         t.name,
@@ -1146,12 +1161,14 @@ class ScoutingService:
                         MAX(m.released_at) AS latest_release
                     FROM teams t
                     LEFT JOIN team_maps m ON m.team_id = t.team_id
+                    {"WHERE m.source_received_at IS NOT NULL" if required else ""}
                     GROUP BY t.team_id, t.name
                     ORDER BY map_count DESC, t.name ASC, t.team_id ASC
                     """
                 ).fetchall()
                 patch_rows = conn.execute(
-                    "SELECT DISTINCT team_id, patch FROM team_maps WHERE patch IS NOT NULL ORDER BY patch ASC"
+                    "SELECT DISTINCT team_id, patch FROM team_maps WHERE patch IS NOT NULL"
+                    + (" AND source_received_at IS NOT NULL" if required else "") + " ORDER BY patch ASC"
                 ).fetchall()
             receipt_row = (
                 conn.execute("SELECT MAX(source_received_at) AS latest_receipt FROM team_maps").fetchone()
@@ -1238,14 +1255,9 @@ class ScoutingService:
         cutoff_iso = format_utc_sortable(cutoff_dt)
         as_of_wire = format_utc_wire(as_of_dt)
         cutoff_wire = format_utc_wire(cutoff_dt)
-        receipt_filter = (
-            " AND (source_received_at IS NULL OR source_received_at <= ?)"
-            if self._source_received_available else ""
-        )
-        receipt_filter_named = (
-            " AND (source_received_at IS NULL OR source_received_at <= :as_of)"
-            if self._source_received_available else ""
-        )
+        received_by = format_utc_sortable(as_of_dt)
+        receipt_filter = self.receipt_filter()
+        receipt_filter_named = self.receipt_filter(bind=":as_of")
         patch_filter = canonical_patch(patch) if patch is not None else None
         if from_patch is not None:
             from_patch = canonical_patch(from_patch)
@@ -1264,7 +1276,7 @@ class ScoutingService:
 
             params: list[Any] = [team_id, cutoff_iso]
             if self._source_received_available:
-                params.append(as_of_wire)
+                params.append(received_by)
             # Count missing provenance before narrowing the cutoff-eligible cohort.
             team_maps = conn.execute(
                 f"""
@@ -1293,7 +1305,7 @@ class ScoutingService:
                     UNION SELECT patch FROM role_picks WHERE patch IS NOT NULL AND released_at < :cutoff{receipt_filter_named}
                     UNION SELECT patch FROM draft_actions WHERE patch IS NOT NULL AND released_at < :cutoff{receipt_filter_named}
                     """,
-                    {"cutoff": cutoff_iso, **({"as_of": as_of_wire} if self._source_received_available else {})},
+                    {"cutoff": cutoff_iso, **({"as_of": received_by} if self._source_received_available else {})},
                 ) if parse_patch_version(row["patch"]) in versions
             ]
             patch_clause = ""
@@ -1309,7 +1321,7 @@ class ScoutingService:
                     WHERE team_id != ? AND released_at < ?{receipt_filter}
                         AND patch IN ({placeholders})
                     """,
-                    (team_id, cutoff_iso, *((as_of_wire,) if self._source_received_available else ()), *peer_patches),
+                    (team_id, cutoff_iso, *((received_by,) if self._source_received_available else ()), *peer_patches),
                 ).fetchall()
             else:
                 peer_maps = []
@@ -1343,7 +1355,7 @@ class ScoutingService:
                 exercise_rows = conn.execute(
                     f"""SELECT series_id, session, game_id, team_id, turn, action_type, champion_name, released_at
                         FROM draft_actions WHERE (team_id = ? OR opponent_id = ?) AND released_at < ?{receipt_filter}""",
-                    (team_id, team_id, cutoff_iso, *((as_of_wire,) if self._source_received_available else ())),
+                    (team_id, team_id, cutoff_iso, *((received_by,) if self._source_received_available else ())),
                 ).fetchall()
             draft_action_rows = conn.execute(
                 f"""
@@ -1351,7 +1363,7 @@ class ScoutingService:
                 FROM draft_actions
                 WHERE team_id = ? AND released_at < ?{receipt_filter}
                 """,
-                (team_id, cutoff_iso, *((as_of_wire,) if self._source_received_available else ())),
+                (team_id, cutoff_iso, *((received_by,) if self._source_received_available else ())),
             ).fetchall()
 
         complete_draft_maps = [row for row in team_maps if bool(row["draft_complete"])]
@@ -1599,10 +1611,12 @@ class ScoutingService:
         patch_scope = patch_filter or "all"
         floor_scope = horizon.effective_from_patch or "auto"
         evidence_scope = digest({
-            "source": self.source_mode, "opponent": team_id, "as_of": as_of_wire,
+            "store": SCOUTING_STORE_VERSION, "source": self.source_mode, "opponent": team_id, "as_of": as_of_wire,
             "patch": patch_scope, "from": floor_scope, "reset": reset,
-            "maps": [(r["episode_ref"], r["released_at"], r["patch"]) for r in team_maps],
-            "peers": sorted((r["episode_ref"], r["team_id"], r["released_at"]) for r in peer_maps),
+            "maps": [(r["episode_ref"], r["released_at"],
+                      r["source_received_at"] if self._source_received_available else None, r["patch"]) for r in team_maps],
+            "peers": sorted((r["episode_ref"], r["team_id"], r["released_at"],
+                             r["source_received_at"] if self._source_received_available else None) for r in peer_maps),
         })
         for finding in scoped_findings:
             content = digest([evidence_scope, finding])

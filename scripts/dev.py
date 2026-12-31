@@ -22,7 +22,7 @@ def _scouting_store_status(path: Path) -> tuple[str | None, bool]:
         return None, False
     try:
         with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=1) as conn:
-            meta = dict(conn.execute("SELECT key, value FROM meta WHERE key IN ('source_mode', 'source_commit')"))
+            meta = dict(conn.execute("SELECT key, value FROM meta WHERE key IN ('source_mode', 'source_commit', 'schema_version')"))
             tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if not {"team_maps", "role_picks", "draft_actions"}.issubset(tables):
                 return meta.get("source_mode"), False
@@ -34,6 +34,10 @@ def _scouting_store_status(path: Path) -> tuple[str | None, bool]:
         return None, False
     source_mode = meta.get("source_mode")
     receipt_schema = all(receipt_columns)
+    if receipt_schema:
+        from rift_oracle.scouting import SCOUTING_STORE_VERSION
+        if meta.get("schema_version") != SCOUTING_STORE_VERSION:
+            return source_mode, False
     if any(receipt_columns) and not receipt_schema:
         return source_mode, False
     if source_mode == "LEAGUEPEDIA_ARCHIVE":

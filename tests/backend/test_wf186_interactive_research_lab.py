@@ -138,13 +138,15 @@ def test_invalid_prefix_and_terminal_states(client, monkeypatch):
     monkeypatch.setattr(draft_range, "read_catalog", lambda *a, **kw: SimpleNamespace(
         champions=[SimpleNamespace(id="Vi", name="Vi", image_url=None)], version="16.24.1", status="stale"))
     body = prefix(patch_id="27.01", ruleset="STANDARD", prior_map_champions=[])
-    assert post(client, COMPARE, body)["status"] == "ACTIVE_TURN"
+    outside = post(client, COMPARE, body)
+    assert outside["status"] == "REGIME_WITHHELD" and not outside["candidates"]
+    assert any("OUT_OF_DOMAIN" in note for note in outside["limitations"])
     monkeypatch.setattr(client.app.state.draft_range, "active_reset_patch", lambda: "27.01")
     for patch in ("27.01", "fixture-1"):
         view = post(client, COMPARE, dict(body, patch_id=patch))
         assert view["status"] == "REGIME_WITHHELD" and not view["candidates"]
         assert view["b0_probability_sum"] is view["m02_probability_sum"] is None
-    assert post(client, COMPARE, dict(body, patch_id="26.24"))["status"] == "ACTIVE_TURN"
+    assert post(client, COMPARE, dict(body, patch_id="26.17"))["status"] == "ACTIVE_TURN"
 
 
 def test_connected_snapshot_and_stale(client):

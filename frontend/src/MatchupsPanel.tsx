@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { roleDock } from "./dockMagnification";
 import { Icon } from "./Icons";
 import { Fragment, useEffect, useState } from "react";
 import type {
@@ -333,7 +334,7 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
             </button>
           </div>
 
-          <div className="matchups-lane-chips" role="group" aria-label="Lane selector">
+          <div className="matchups-lane-chips kr-role-dock" {...roleDock} role="group" aria-label="Lane selector">
           {laneOptions.map((opt) => {
             const active = lane === opt.id;
             return (
@@ -402,14 +403,17 @@ export function MatchupsPanel({ onAuthError }: { onAuthError: (error: unknown) =
           </div>
         </div>
         <div className="mu-toolbar">
-          {mode === "2v2" && rolesForLane(lane).map(role => (
+          {mode === "2v2" && <div className="matchups-lane-chips kr-role-dock" {...roleDock}
+            role="group" aria-label="Champion role">
+            {rolesForLane(lane).map(role => (
             <button type="button" className="matchups-lane-chip" key={role} aria-pressed={activeRole === role}
               onClick={() => {
                 const offset = keys.indexOf(target) < 2 ? 0 : 2;
                 setTarget(keys[offset + rolesForLane(lane).indexOf(role)]);
                 setSearch("");
-              }}>{lanes[role].name}</button>
-          ))}
+              }}><RoleMark lane={role} />{lanes[role].name}</button>
+            ))}
+          </div>}
           <input type="search" aria-label="Search all champions" value={search}
             placeholder={"Search " + (catalog.length || "all") + " champions"} onChange={e => setSearch(e.target.value)} />
           {["By presence", "By win rate"].map((label, index) => (

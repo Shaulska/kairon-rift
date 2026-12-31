@@ -141,8 +141,9 @@ def test_supported_routes_and_named_rankings(local, tmp_path):
         facts = service._evidence(None, prompt)[0]
         for provider in (None, "gemini"):
             result = ask(client, None, prompt, provider=provider)
-            nav, = result["proposed_actions"]
-            assert (nav["view"], nav["role_filter"], nav["sort_by"], nav["auto_apply"]) == ("meta", role, sort, False)
+            assert not result["proposed_actions"]
+            nav, = ask(client, None, "Show Meta " + prompt, provider=provider)["proposed_actions"]
+            assert (nav["view"], nav["role_filter"], nav["sort_by"], nav["auto_apply"]) == ("meta", role, sort, True)
             key = "presence_pct" if sort == "PRESENCE" else "smoothed_stage_wr_pct"
             for row in facts["meta_by_role"][role][:3]:
                 assert any(row["name"] in line and row[key] in line and f"({row['games']} " in line

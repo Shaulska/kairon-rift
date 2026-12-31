@@ -1,7 +1,7 @@
 import type { CopilotSpeechContext, WorkspaceSnapshot } from "../../contracts/generated/http";
 import type { Subject, View } from "./WorkspaceShellContext";
 
-// Keep private workspace labels off the wire. The server independently checks TEAMS.
+// Offline public names. The server also checks the dated Leaguepedia directory independently.
 const publicTeams = new Set([
   "FlyQuest", "Cloud9", "Gen.G", "T1", "Fnatic", "G2 Esports", "Team Liquid", "Hanwha Life Esports",
   "Dplus KIA", "KT Rolster", "Bilibili Gaming", "Top Esports", "JD Gaming", "Karmine Corp",
@@ -33,9 +33,11 @@ export function championContext(subject: Subject, state: WorkspaceSnapshot | nul
 }
 
 export function speechContext(subject: Subject, state: WorkspaceSnapshot | null, view: View,
-  build?: string | null, language: CopilotSpeechContext["language_hint"] = "auto"): CopilotSpeechContext {
+  build?: string | null, language: CopilotSpeechContext["language_hint"] = "auto",
+  directory: readonly string[] = []): CopilotSpeechContext {
   const context = championContext(subject, state, view);
-  const teams = state?.series?.teams.map(team => team.name).filter(name => publicTeams.has(name)) ?? [];
+  const teams = view === "forge" ? [] : state?.series?.teams.map(team => team.name)
+    .filter(name => name.length <= 64 && (publicTeams.has(name) || directory.includes(name))) ?? [];
   const entities = [...new Set([...teams, ...context.entities ?? []])].slice(0, 12);
   return { ...context, build: context.build ?? build, language_hint: language,
     entities: entities as CopilotSpeechContext["entities"] };

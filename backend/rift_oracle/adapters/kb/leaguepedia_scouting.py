@@ -8,7 +8,9 @@ import json
 import re
 from typing import Any
 
+from ...champion_names import champion_key
 from ...patch_regimes import normalize_source_patch
+from .ddragon_structural import Catalog
 from .leaguepedia_sync import normalize_cargo_row
 from .models import ROLES, exclusion, utc
 
@@ -50,17 +52,19 @@ def _team_identity(name: str) -> tuple[str, str]:
 
 def _game_end(row: dict[str, Any]) -> str:
     started = datetime.fromisoformat(utc(str(row.get("DateTime UTC") or row.get("DateTime_UTC") or ""))).astimezone(UTC)
-    raw_length = str(row.get("GameLengthSeconds") or row.get("GameLengthMinutes") or "").strip()
-    if ":" in raw_length:
-        minutes_text, seconds_text = raw_length.split(":", 1)
-        duration_minutes = int(minutes_text) + int(seconds_text) / 60
+    seconds = row.get("GameLengthSeconds")
+    in_seconds = seconds not in ("", None)
+    raw = str(seconds if in_seconds else row.get("GameLengthMinutes", "")).strip()
+    if ":" in raw:
+        match = re.fullmatch(r"([0-9]+):([0-5][0-9])", raw)
+        if not match:
+            raise ValueError("Invalid Leaguepedia MM:SS duration.")
+        duration = int(match[1]) * 60 + int(match[2])
     else:
-        duration_minutes = float(raw_length)
-        if duration_minutes > 120:
-            duration_minutes /= 60
-    if not 0 < duration_minutes <= 120:
+        duration = int(raw) if in_seconds else float(raw) * 60
+    if not 0 < duration <= 7200:
         raise ValueError("Leaguepedia game length is missing or out of range.")
-    return utc((started + timedelta(minutes=duration_minutes)).isoformat())
+    return utc((started + timedelta(seconds=duration)).isoformat())
 
 
 def _draft_actions(row: dict[str, Any], team_ids: dict[str, str]) -> list[dict[str, Any]]:
@@ -89,7 +93,7 @@ def _draft_actions(row: dict[str, Any], team_ids: dict[str, str]) -> list[dict[s
             "champion_id": champion,
             "champion_name": champion,
         })
-    if len({action["champion_name"].casefold() for action in actions}) != 20:
+    if len({champion_key(action["champion_name"]) for action in actions}) != 20:
         return []
     return actions
 
@@ -134,7 +138,8 @@ def game_numbered_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return result
 
 
-def scouting_payload(rows: list[dict[str, Any]], *, retrieved_at_utc: str | None = None) -> dict[str, Any]:
+def scouting_payload(rows: list[dict[str, Any]], *, retrieved_at_utc: str | None = None,
+                     catalog: Catalog | None = None) -> dict[str, Any]:
     """Return a source-labelled scouting payload; no telemetry or objectives are inferred."""
     default_retrieved_at = retrieved_at_utc or datetime.now(UTC).isoformat().replace("+00:00", "Z")
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -175,6 +180,18 @@ def scouting_payload(rows: list[dict[str, Any]], *, retrieved_at_utc: str | None
             retrieved_at = utc(str(row.get("_kairon_retrieved_at_utc") or default_retrieved_at))
             raw_patch = str(row.get("Patch") or "").strip()
             patch = normalize_source_patch(raw_patch) if raw_patch else None
+            if catalog is not None:
+                # Resolve against the historical edition before joining draft and role rows.
+                try:
+                    for side in (1, 2):
+                        for kind in ("Pick", "Ban"):
+                            for slot in range(1, 6):
+                                field = f"Team{side}{kind}{slot}"
+                                if row.get(field):
+                                    row[field] = catalog.resolve(patch, row[field])
+                except KeyError:
+                    excluded["UNRESOLVED_CHAMPION_ALIAS"] += 1
+                    continue
             actions = _draft_actions(row, {"BLUE": blue_id, "RED": red_id})
             winner = str(row.get("Winner") or "").strip().upper()
             winner_team_id = blue_id if winner in {"1", "BLUE"} else red_id if winner in {"2", "RED"} else None
@@ -229,7 +246,7 @@ def scouting_payload(rows: list[dict[str, Any]], *, retrieved_at_utc: str | None
 
     payload = {
         "source_mode": "LEAGUEPEDIA_ARCHIVE",
-        "source_availability_basis": "Game end plus 24-hour maturity; source receipt must also precede as_of",
+        "source_availability_basis": "Game end plus 24-hour maturity; source receipt must be at or before as_of",
         "team_names": team_names,
         "series": series_records,
         "excluded_counts": dict(sorted(excluded.items())),

@@ -1662,7 +1662,8 @@ export type Phase5 = string | null;
 export type PoolBasis2 = 'OFFICIAL_VERIFIED' | 'PATCH_POOL_MINUS_FEARLESS';
 export type PoolBasisCaveats2 = string[];
 export type ProbabilitySum = number | null;
-export type RegimeAdmissionStatus = 'SAME_REGIME' | 'MODEL_NOT_ADMITTED_NEW_REGIME';
+export type RegimeAdmissionStatus =
+  'SAME_REGIME' | 'MODEL_NOT_ADMITTED_NEW_REGIME' | 'OUT_OF_DOMAIN';
 export type SchemaVersion33 = '1.0';
 export type ServingAdmission1 = 'MODEL_NOT_ADMITTED';
 export type ShadowStatus = 'OFFLINE_PROSPECTIVE_CANDIDATE_PENDING_G0_G8';
@@ -7595,7 +7596,7 @@ export interface PatchRegimesResponse {
   serving_admission?: ServingAdmission5;
 }
 export interface ModelRegimeStatus {
-  [k: string]: 'SAME_REGIME' | 'MODEL_NOT_ADMITTED_NEW_REGIME';
+  [k: string]: 'SAME_REGIME' | 'MODEL_NOT_ADMITTED_NEW_REGIME' | 'OUT_OF_DOMAIN';
 }
 export interface ResearchRunsResponse {
   draft_order: DraftOrder;
@@ -7986,6 +7987,7 @@ export interface CopilotChatRequest {
   brief_request?: CopilotBriefRequest | null;
   clash_context?: CopilotClashContext | null;
   context_id?: ContextId;
+  context_ref?: ContextReference | null;
   forge_context?: CopilotForgeContext | null;
   kit_context?: CopilotKitContext | null;
   matchup_context?: CopilotMatchupContext | null;

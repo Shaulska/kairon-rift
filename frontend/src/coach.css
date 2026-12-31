@@ -463,7 +463,6 @@
   .app-shell .kr-map-pills { display:flex; gap:4px; min-width:0; flex-wrap:wrap }
   .app-shell .kr-map-pill.is-upcoming span { display:none }
   .app-shell .kr-map-pill.is-upcoming { padding-inline:4px }
-  .app-shell .kr-series-header .kr-step-btn { min-height:36px }
   .app-shell .kr-map-strip .kr-bar-pill { min-height:32px }
   .app-shell .kr-reserve-row { grid-template-columns:62px 36px minmax(0,1fr); overflow-wrap:anywhere }
 }

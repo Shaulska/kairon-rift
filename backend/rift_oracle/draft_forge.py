@@ -7,6 +7,7 @@ from statistics import fmean
 
 from . import domain, fixture
 from .adapters.riot_catalog import read_catalog
+from .champion_names import champion_key
 from .draft_forge_models import DraftForgeEvaluateRequest, OpponentFrame, StructuralPassport
 from .draft_forge_store import DraftForgeStore
 from .kb_models import KbQuery
@@ -142,17 +143,18 @@ def _collect_scouting_picks(
 ) -> list[str]:
     profile = scouting.profile(team_id=team_id, as_of=as_of, from_patch=from_patch)
     observed: list[str] = []
+    blocked = {champion_key(cid) for cid in (*excluded, *allies)}
+    by_key = {champion_key(cid): cid for cid in allowed} if allowed is not None else None
     for role in profile["role_pools"]["roles"]:
-        cid = next(
-            (
-                c["champion_name"]
-                for c in role["top_champions"]
-                if c["champion_name"] not in excluded
-                and c["champion_name"] not in allies
-                and (allowed is None or c["champion_name"] in allowed)
-            ),
-            None,
-        )
+        cid = None
+        for item in role["top_champions"]:
+            name = item["champion_name"]
+            key = champion_key(name)
+            if key in blocked:
+                continue
+            cid = by_key.get(key) if by_key is not None else name
+            if cid:
+                break
         if cid and cid not in observed:
             observed.append(cid)
             threats.setdefault(cid, role["role"])
@@ -189,7 +191,7 @@ def workspace_context(
             excluded=excluded,
             allies=allies,
             threats=threats,
-            allowed=None,
+            allowed=legal,
         )
     elif scouting.synthetic and result["synthetic"] and any(
         t["team_id"] == opponent for t in scouting.list_teams(as_of=state["history_cutoff"])["teams"]
@@ -261,7 +263,7 @@ def evaluate_forge(body: DraftForgeEvaluateRequest, actor, comfort: DraftForgeSt
             excluded=excluded,
             allies=allies,
             threats=threats,
-            allowed=None,
+            allowed=available if state else {c.id for c in read_catalog(catalog_path).champions} or None,
         )
     elif state is not None:
         excluded.update(c["champion_id"] for c in domain.pool(state) if not c["available"])

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 import re
-from .copilot_aliases import DIGIT_ALIAS, alias_forms, alias_pattern, normalize
+from .copilot_aliases import DIGIT_ALIAS, alias_forms, alias_pattern, champion_spans, normalize
 
 _LANGUAGE_HINTS = {
     "uk": r"[\u0456\u0457\u0454\u0491]|\b(?:\u044f\u043a\u0430|\u044f\u043a\u0438\u0439|\u044f\u043a\u043e\u0433\u043e|\u043d\u044c\u043e\u0433\u043e|\u0439\u043e\u0433\u043e|\u043f\u0435\u0440\u0435\u043c\u043e\u0433\w*|\u0437\u0434\u0430\u0442\u043d\u043e\u0441\u0442\w*)\b",
@@ -892,7 +892,7 @@ class FactRegistry:
         horizon = meta.get("horizon", {})
         self.meta_horizon = (horizon.get("effective_from_patch"), horizon.get("to_patch"))
         self.meta_selected_patch = meta.get("selected_patch") if meta.get("patch_matches", 1) else None
-        self.workspace_patch = workspace.get("patch") if isinstance(workspace.get("patch"), str) else None
+        self.workspace_patch = workspace.get("patch") or workspace.get("patch_id")
         self.scouting_teams = set()
         self.scouting_maps = {}
         self.scouting_bans = []
@@ -1247,6 +1247,13 @@ class FactRegistry:
             team = next(iter(self.scouting_maps))
         else:
             team = next(group for group in self.scouting_maps if teams[0] in group)
+        if teams and _PICKED.search(clause) and names[0] in team and not _BAN_BY.search(clause):
+            for owner, subject, row in self.game_picks:
+                if owner != team or champions[0] not in subject or row["game"] != self.facts.get("workspace", {}).get("map"):
+                    continue
+                # The denominator here belongs to this game number, not the whole profile.
+                clause = re.sub(rf"\b{row['picks']} (?:times|veces|\u0440\u0430\u0437) (?:in|en|\u0432) {row['maps']} map "
+                                r"(?:drafts|\u0434\u0440\u0430\u0444\u0442\u0430\u0445|selecciones)\b", "sample", clause)
         if _FRACTION.search(clause) and teams and _PICKED.search(clause):
             if "future map" in clause or "prior map" in clause:
                 return clause
@@ -1287,16 +1294,31 @@ class FactRegistry:
                 return clause
         for owner, subject, key, count in self.scouting_bans:
             if team == owner and champions[0] in subject and key == direction:
+                original = clause
                 if (by or against) and re.search(r"\b(?:banned|bans?|banear|baneó|baneos?|\u0437\u0430\u0431\u0430\u043d\u0438\u043b\w*|\u0431\u0430\u043d\w*)\b|밴", clause):
                     clause = _BAN_TIMES.sub(lambda m: "count" if int(m[1]) == count else m[0], clause)
-                return _COUNT.sub(lambda m: "count" if m.lastgroup == "bans" and int(m[1]) == count else m[0], clause)
+                clause = _COUNT.sub(lambda m: "count" if m.lastgroup == "bans" and int(m[1]) == count else m[0], clause)
+                if teams and clause != original:
+                    total = self.scouting_maps[team]
+                    clause = _COUNT.sub(lambda m: "sample" if int(m[1]) == total and (
+                        m.lastgroup == "maps_analyzed" or _SHARED_GAMES.fullmatch(m[m.lastgroup])
+                    ) else m[0], clause)
+                return clause
         return clause
 
     def _mask_series(self, text):
         workspace = self.facts.get("workspace", {})
         step = self.facts.get("next_draft_action", {})
-        current = workspace.get("map")
+        current = workspace.get("map", workspace.get("game_no"))
         series = workspace.get("series_format")
+        if not series and workspace.get("max_games") in (3, 5):
+            series = f"BO{workspace['max_games']}"
+        if series in ("BO3", "BO5"):
+            text = re.sub(rf"\b(?:best of|al mejor de|\u0434\u043e) {series[-1]}\b(?![.,]\d)|\b{series[-1]}전제", "format", text)
+        if branch := self.facts.get("forge_simulation"):
+            count = len(branch["ally_slots"])
+            text = re.sub(rf"\bbranch {re.escape(str(branch['branch']).lower())} (?:has |with )?{count}/5 picks?\b",
+                          "branch picks", text)
 
         def game(m):
             number = int(next(g for g in m.groups() if g))
@@ -1308,6 +1330,15 @@ class FactRegistry:
                     return "future map"
                 if self.facts.get("reserve", {}).get("target") == number and prefix.endswith("before checking "):
                     return "future map"
+            if current and number < current:
+                prior = workspace.get("fearless", {})
+                picks = prior.get(number) or prior.get(str(number)) or {}
+                # A prior-map exclusion must name the champion from that exact map.
+                context = re.split(r"[.!?;,\n]", prefix)[-1]
+                if re.search(r"\b(?:spent|unavailable|excluded|picked|used) (?:from|in|on) $", context):
+                    ids = {cid for _, _, cid in champion_spans(context, workspace.get("champions", {}))}
+                    if ids and ids <= {cid for team in picks.values() for cid in team}:
+                        return "prior map"
             if current and number < current and (number in workspace.get("fearless", {}) or
                     re.search(r"\b(?:confirmed on|\u0437\u0430\u0444\u0438\u043a\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043d\u0430) $", prefix)):
                 if re.search(r"\b(?:prior|previous|confirmed on|\u0437\u0430\u0444\u0438\u043a\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u044b \u043d\u0430|\u043f\u0440\u043e\u0448\u043b\u0430\u044f|anterior|이전) $", prefix):
@@ -1331,7 +1362,13 @@ class FactRegistry:
         if (opened := step.get("open_pool_count")) is not None:
             text = re.sub(rf"(?<![\w.,+-]){opened}\s+(?:open|available|\u0434\u043e\u0441\u0442\u0443\u043f\u043d\w*|disponibles?)\b|"
                           rf"\b{opened}명\s*(?:가능|오픈)", "pool", text)
-        if (n := workspace.get("excluded_count")) is not None:
+            text = re.sub(
+                rf"\b(?:open pool|available champions|champions available|\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e|\u043e\u0442\u043a\u0440\u044b\u0442\u043e|disponibles)\s*:?\s*"
+                rf"{opened}(?!\d|[.,]\d)(?: \u0447\u0435\u043c\u043f\u0438\u043e\u043d\w*)?|(?<![\w.,+-]){opened} (?:champions? (?:open|available)|"
+                rf"campeones disponibles|\u0447\u0435\u043c\u043f\u0438\u043e\u043d\w* \u0434\u043e\u0441\u0442\u0443\u043f\u043d\w*)\b|\b{opened}명\s*선택\s*가능", "pool", text)
+        if (n := workspace.get("excluded_count", workspace.get("prior_exclusions_count"))) is not None:
+            text = re.sub(rf"\b(?:\u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\u043e|\u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e) {n} \u0447\u0435\u043c\u043f\u0438\u043e\u043d\w*\b|\b{n} (?:spent champions|prior picks|"
+                          rf"campeones excluidos)\b|\b{n}명 제외", "exclusions", text)
             text = re.sub(
                 r"(?:fearless|피어리스|フィアレス|无畏)\s*(?:excludes|\u0438\u0441\u043a\u043b\u044e\u0447\u0430\u0435\u0442|\u0438\u0441\u043a\u043b\u044e\u0447\u0435\u043d\u043e|\u0432\u0438\u043a\u043b\u044e\u0447\u0430\u0454|\u0432\u0438\u043a\u043b\u044e\u0447\u0435\u043d\u043e|"
                 r"excluye|exclut|schließt aus|wyklucza|exclui|hariç|제외|除外|排除|loại|يستبعد)\s*:?\s*"
@@ -1783,6 +1820,14 @@ def checked_prose(text, facts, opponent, question="", *, registry=None):
     if _FORBIDDEN.search(text) or re.search(r"\d(?:games?|maps?|matches|wins?|bans?|seconds?)\b", text, re.I):
         return None, "forbidden_or_format"
     registry = registry or FactRegistry(facts)
+    workspace = facts.get("workspace", {})
+    for team, side in workspace.get("sides", {}).items():
+        wrong = (r"(?:blue|azul|\u0441\u0438\u043d\u0435\u0439|\u0441\u0438\u043d\u044f\u044f|블루)" if side == "Red" else
+                 r"(?:red|roj[oa]|\u043a\u0440\u0430\u0441\u043d\u043e\u0439|\u043a\u0440\u0430\u0441\u043d\u0430\u044f|레드)")
+        name = re.escape(normalize(workspace["teams"][team]))
+        if re.search(rf"\b{name}(?:은|는)?\s*(?:is (?:on )?|on |plays? |: |· |\(|\u043d\u0430 |en (?:el )?(?:lado )?|es )?(?:the )?{wrong}\b|"
+                     rf"\b{wrong}(?: side)?\s*(?:team|:|·|–|-)?\s*{name}\b", text):
+            return None, "vision_or_perspective"
     if registry.punctuated_names:
         text = registry.name_pattern.sub(
             lambda m: " " + registry.punctuated_names[m[0]] + " " if m[0] in registry.punctuated_names else m[0], text)

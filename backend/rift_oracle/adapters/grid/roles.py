@@ -509,13 +509,17 @@ class RoleObservation:
     champion: str | None
     role: str | None
     completed_at: datetime
+    received_at: datetime | None = None
 
 
 def build_priors(history, as_of):
     """Count strictly disclosed observations. Use a confirmed series end as release anchor."""
-    cutoff = _instant(as_of) - EMBARGO
+    target = _instant(as_of)
+    cutoff = target - EMBARGO
     priors = {"pair": {}, "player": {}, "champion": {}}
     for row in history:
+        if row.received_at is not None and _instant(row.received_at) > target:
+            continue
         if _instant(row.completed_at) >= cutoff or row.role not in ROLES:
             continue
         p, c = stable_id(row.player_id), stable_id(row.champion)

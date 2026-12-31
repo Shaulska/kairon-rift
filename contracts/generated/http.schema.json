@@ -3644,6 +3644,17 @@
           "default": null,
           "title": "Context Id"
         },
+        "context_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "forge_context": {
           "anyOf": [
             {
@@ -7772,7 +7783,8 @@
           "default": "SAME_REGIME",
           "enum": [
             "SAME_REGIME",
-            "MODEL_NOT_ADMITTED_NEW_REGIME"
+            "MODEL_NOT_ADMITTED_NEW_REGIME",
+            "OUT_OF_DOMAIN"
           ],
           "title": "Regime Admission Status",
           "type": "string"
@@ -15149,7 +15161,8 @@
           "additionalProperties": {
             "enum": [
               "SAME_REGIME",
-              "MODEL_NOT_ADMITTED_NEW_REGIME"
+              "MODEL_NOT_ADMITTED_NEW_REGIME",
+              "OUT_OF_DOMAIN"
             ],
             "type": "string"
           },

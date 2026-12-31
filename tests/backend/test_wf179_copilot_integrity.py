@@ -107,13 +107,15 @@ def test_ranking_and_navigation(local, tmp_path):
     assert not _requested_roles("\u0442\u043e\u043f \u0447\u0435\u043c\u043f\u0438\u043e\u043d\u043e\u0432 \u043f\u043e \u0432\u0438\u043d\u0440\u0435\u0439\u0442\u0443")
     question = "\u0442\u043e\u043f \u043b\u0435\u0441\u043d\u0438\u043a\u0438 \u043f\u043e \u0432\u0438\u043d\u0440\u0435\u0439\u0442\u0443"
     answer = ask(client, None, question)
-    nav, = answer["proposed_actions"]
+    assert not answer["proposed_actions"]
+    question = "Show Meta " + question
+    nav, = ask(client, None, question)["proposed_actions"]
     assert (nav["role_filter"], nav["sort_by"]) == ("JUNGLE", "WIN_RATE")
     expected = service.kb.champions(KbQuery(role="JUNGLE", limit=250), None).champions
     expected.sort(key=lambda c: (-c.shrunk_win_rate, -c.games))
     assert expected[0].champion_id in answer["reply"] and "Tier 1" in answer["reply"]
     wire.reply = json.dumps(dict(reply="Check the sample.", proposed_actions=[dict(NAV, view="meta", auto_apply=False)]))
-    nav, = ask(client, None, question, provider="gemini")["proposed_actions"]
+    nav, = ask(client, None, "Show Meta jungle win rate", provider="gemini")["proposed_actions"]
     assert nav["role_filter"] == "JUNGLE" and not nav["auto_apply"]
     nav, = ask(client, None, "Show Jungle and mid meta", provider="gemini")["proposed_actions"]
     assert nav["role_filter"] is None

@@ -1,5 +1,6 @@
 """WF-173. In-process providers, fictional editions and isolated PostgreSQL."""
 import json
+from uuid import uuid4
 
 import pytest
 
@@ -7,7 +8,7 @@ from rift_oracle import domain
 from rift_oracle.adapters.riot_catalog import refresh_catalog
 from rift_oracle.copilot_service import _sanitize_proposals, _verified
 from rift_oracle.kb_service import KbService
-from tests.backend.test_pr5_hosted_service import _complete_draft_and_activate
+from tests.backend.test_pr5_hosted_service import CHAMPIONS, _complete_draft_and_activate, _manual_setup
 from tests.backend.test_wf163_navigation_and_sorting import navigation_kb
 from tests.backend.test_wf170_hosted_security import _workspace
 from tests.backend.test_wf171_champion_kits_and_tactical_ruleset import FullFiles
@@ -60,8 +61,11 @@ def editions(client):
 @pytest.mark.parametrize("name", ["gemini", "anthropic", "openai"])
 def test_one_turn_structured_chat(local, name):
     client, wire = local
-    state = _workspace(client)
     editions(client)
+    # The two fictional Forge identities must belong to the confirmed series pool too.
+    pool = list(dict.fromkeys([*CHAMPIONS, "MonkeyKing", "Glass"]))
+    state = client.post("/v1/workspaces", json=dict(schema_version="1.0", idempotency_key=uuid4().hex,
+                        origin="MANUAL", manual_setup=dict(_manual_setup(), champion_pool=pool))).json()
     for group in ([NAV, FORGE, draft_step(state)], [PLAN, TASKS]):
         wire.reply = "```json\n" + json.dumps(dict(reply="Compare the two routes.", proposed_actions=group,
                                                tactical_brief=BRIEF)) + "\n```"
@@ -171,7 +175,8 @@ def test_offline_parity_and_workspace_integrity(local, tmp_path):
     for view in ("meta", "matchups", "scouting", "signals", "clash", "forge",
                  "playbook", "draft", "strategy", "replay", "review", "research"):
         assert ask(client, state, "Open " + view)["proposed_actions"][0]["view"] == view
-    step, lineup = ask(client, state, "Next ban · jungle Wukong vs mid Glass")["proposed_actions"]
+    assert not ask(client, state, "Next ban · jungle Wukong vs mid Glass")["proposed_actions"]
+    step, lineup = ask(client, state, "Record next ban · jungle Wukong vs mid Glass")["proposed_actions"]
     assert step["kind"] == "propose_draft_step" and step["champion_id"] == "Ahri"
     assert lineup["ally_slots"][0]["role"] == "JUNGLE" and lineup["enemy_slots"][0]["role"] == "MIDDLE"
     rehearsal, = ask(client, state, "Load jungle Wukong into Forge")["proposed_actions"]

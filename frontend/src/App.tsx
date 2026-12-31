@@ -1749,7 +1749,7 @@ function AppShell() {
               {poolLabel(state, true)}
               {contour === "series" && stageView(state.stage) !== view && ` · Map ${state.series.game_no} · ${words(state.stage)}`}
             </div>}
-            <div className={compact && seriesTools ? "sr-only" : "kr-view-heading"}>
+            <div className={seriesTools ? "sr-only" : "kr-view-heading"}>
               <h1>{pageHeadingText}</h1>
             </div>
 
@@ -2054,10 +2054,15 @@ function AppShell() {
       </div>
       {staffCopilot && auth && (
         <Suspense fallback={null}>
-          <KaironCopilotOrb key={`${sessionKey}:${authEpoch}`} host={copilotHost} auth={auth} view={view}
+          <KaironCopilotOrb key={`${sessionKey}:${authEpoch}`} host={copilotHost} auth={auth} view={choosingScenario ? "draft" : view}
             open={copilotOpen} setOpen={setCopilotOpen}
             forgeAsk={forgeAsk} consumeForgeAsk={() => setForgeAsk(null)}
-            state={choosingScenario ? null : state} onError={report} />
+            state={state} onError={report} switchingSeries={choosingScenario}
+            returnToDraft={() => {
+              navigateView("draft", { syncSeriesUrl: true });
+              setChoosingScenario(false);
+              if (compact) setCopilotOpen(false);
+            }} />
         </Suspense>
       )}
     </div>

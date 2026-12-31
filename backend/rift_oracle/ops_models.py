@@ -214,7 +214,7 @@ class OpsCycleSummary(Contract):
 
 
 PatchRegimeClass = Literal["MINOR_BALANCE", "MID_SEASON_SHIFT", "MAJOR_REGIME_RESET"]
-RegimeAdmissionStatus = Literal["SAME_REGIME", "MODEL_NOT_ADMITTED_NEW_REGIME"]
+RegimeAdmissionStatus = Literal["SAME_REGIME", "MODEL_NOT_ADMITTED_NEW_REGIME", "OUT_OF_DOMAIN"]
 
 
 class PatchRegimeRecord(Contract):
