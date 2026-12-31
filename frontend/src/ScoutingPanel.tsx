@@ -340,9 +340,12 @@ export function ScoutingPanel({
 }) {
   const { density } = useWorkspaceShell();
   const coaching = density === "coach" && !state.synthetic;
-  const localTime = (value: string) => new Date(value).toLocaleString(undefined, {
-    dateStyle: "medium", timeStyle: "long",
-  });
+  const localTime = (value: string) => {
+    const stamp = new Date(value);
+    const local = stamp.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "long" });
+    const utc = stamp.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+    return stamp.getTimezoneOffset() === 0 ? utc : local + " · " + utc;
+  };
   const [activeTab, setActiveTab] = useState<ScoutingTab>("overview");
   const [toBluePerspective, setToBluePerspective] = useState(true);
   const [jungleSliceSec, setJungleSliceSec] = useState(195);
@@ -630,7 +633,7 @@ export function ScoutingPanel({
                 ? "LEAGUEPEDIA PUBLIC DRAFTS"
                 : "SYNTHETIC FIXTURE"}
           </span>
-          <span className="badge badge-muted">{coaching ? "Observed patterns only" : teamsData.model_admission}</span>
+          <span className="badge badge-muted">Observed patterns only</span>
           {profile?.exclusions.sparse_support && <span className="badge badge-warning">SPARSE SUPPORT</span>}
         </div>
       </div>
@@ -739,13 +742,17 @@ export function ScoutingPanel({
         </div>
       )}
 
+      {!profile && <details className="planning-details" open={!coaching}>
+        <summary>Technical details &amp; provenance</summary>
+        <p>{teamsData.model_admission} · Series cutoff {defaultAsOf} · As of {effectiveAsOf}</p>
+      </details>}
       {profile && (
         <>
           {comparisonOnly && (
             <div className="scouting-caveat" role="status">
               <strong>Comparison only.</strong> Plan assumptions require the current series opponent (
               {opponentTeam?.name ?? "unknown"}), a matching evidence mode and active patch era, and evidence available by{" "}
-              {coaching ? localTime(defaultAsOf) : defaultAsOf}.
+              {localTime(defaultAsOf)}.
             </div>
           )}
           {profile.regime.warnings.length > 0 && (
@@ -774,6 +781,8 @@ export function ScoutingPanel({
           <details className="planning-details" open={!coaching}>
             <summary>{profile.eligible_team_maps} maps · {profile.eligible_series_count} series · Released by {localTime(profile.effective_release_cutoff)} · Source and filters</summary>
           <div className="scouting-strip" aria-label="Point-in-time cohort summary">
+            <span>{teamsData.model_admission}</span>
+            <span>Series cutoff: {defaultAsOf}</span>
             <span>Team: {profile.team_name}</span>
             <span>
               Source: {profile.source_mode === "LEAGUEPEDIA_ARCHIVE"

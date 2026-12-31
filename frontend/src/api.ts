@@ -306,6 +306,8 @@ export type CreateSeriesBody = CreateSyntheticSeriesBody | CreateManualSeriesBod
 type CommandBaseKeys = "schema_version" | "workspace_id" | "context_ref" | "expected_state_version" | "idempotency_key";
 
 export const api = {
+  practiceSeries: (signal: AbortSignal): Promise<import("../../contracts/generated/http").PracticeSeriesListResponse> =>
+    requestData("/v1/practice-series", undefined, signal),
   seriesBackups: (offset: number, signal: AbortSignal): Promise<import("../../contracts/generated/http").SeriesHistory> =>
     requestData("/v1/series-backups?offset=" + offset, undefined, signal),
   patchRegimes: (signal: AbortSignal): Promise<PatchRegimesResponse> =>

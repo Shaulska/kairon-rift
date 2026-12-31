@@ -192,7 +192,7 @@
   --ro-color-success: var(--semantic-emerald);
   --ro-color-warning: var(--semantic-amber);
   --ro-color-danger: var(--semantic-coral);
-  --ro-color-team-blue: #7dd3fc;
+  --ro-color-team-blue: var(--accent-cyan);
   --ro-color-team-red: #f87171;
   --ro-interactive: var(--accent-cyan);
   --ro-interactive-hover: #f2ffff;

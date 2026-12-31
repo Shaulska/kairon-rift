@@ -2834,7 +2834,7 @@ class CopilotService:
         if not matches:
             return "No accessible Game 2 practice series found. Choose the practice preset and confirm Start manually.", None
         if len(matches) != 1:
-            return "Several practice series match. Select the intended series before continuing.", None
+            return "Several practice series match. Choose the intended saved practice in Series preparation before continuing.", None
         state = self._state(actor, matches[0][0])
         if state.get("fixture_id") != "practice-cloud9-g2" or state["game_no"] != 2:
             return "Series changed. Select the intended game again.", None

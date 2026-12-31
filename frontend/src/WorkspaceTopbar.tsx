@@ -25,7 +25,6 @@ export function poolLabel(state: WorkspaceSnapshot, compact = false) {
 }
 
 export function WorkspaceTopbar({
-  compact,
   auth,
   authBusy,
   onTeamSignIn,
@@ -50,7 +49,6 @@ export function WorkspaceTopbar({
   onChangeDensity,
   syncUrl,
 }: {
-  compact: boolean;
   auth: AuthStatusResponse | null;
   authBusy: boolean;
   onTeamSignIn?: () => void;
@@ -198,7 +196,7 @@ export function WorkspaceTopbar({
               <span className="kr-hide-narrow-desktop" aria-hidden="true">
                 <Icon name="chevron" size={12} />
               </span>
-              <span className="kr-bar-matchup">{matchupLabel}</span>
+              <span className="kr-bar-matchup" title={matchupLabel}>{matchupLabel}</span>
             </>
           )}
         </div>
@@ -221,32 +219,34 @@ export function WorkspaceTopbar({
       <div className="topbar-tools kr-bar-right">
         {!needsSignIn && state && (
           <>
-            <button
-              type="button"
-              className={`kr-bar-pill ${peekTab === "pool" ? "is-active" : ""}`}
-              aria-expanded={peekTab === "pool"}
-              onClick={() => onTogglePeek("pool")}
-              title="Open Fearless pool and carried notes drawer"
-            >
-              <KaironIcon name="fearless-lock" size={14} />
-              <span>{poolLabel(state)}</span>
-            </button>
+            <div className="kr-series-controls">
+              <button
+                type="button"
+                className={`kr-bar-pill ${peekTab === "pool" ? "is-active" : ""}`}
+                aria-expanded={peekTab === "pool"}
+                onClick={() => onTogglePeek("pool")}
+                title="Open Fearless pool and carried notes drawer"
+              >
+                <KaironIcon name="fearless-lock" size={14} />
+                <span>{poolLabel(state)}</span>
+              </button>
 
-            <div className="kr-density-toggle" role="group" aria-label="Density mode">
-              <button
-                type="button"
-                aria-pressed={density === "coach"}
-                onClick={() => onChangeDensity("coach")}
-              >
-                Coach
-              </button>
-              <button
-                type="button"
-                aria-pressed={density === "analyst"}
-                onClick={() => onChangeDensity("analyst")}
-              >
-                Analyst
-              </button>
+              <div className="kr-density-toggle" role="group" aria-label="Density mode">
+                <button
+                  type="button"
+                  aria-pressed={density === "coach"}
+                  onClick={() => onChangeDensity("coach")}
+                >
+                  Coach
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={density === "analyst"}
+                  onClick={() => onChangeDensity("analyst")}
+                >
+                  Analyst
+                </button>
+              </div>
             </div>
 
             {showAgentEntry && (
@@ -297,11 +297,6 @@ export function WorkspaceTopbar({
               <Icon name="copy" size={17} />
               <span className="kr-hide-compact">Copy link</span>
             </button>
-            {copyFeedback && (
-              <span className="copy-feedback" role="status" aria-live="polite">
-                {copyFeedback}
-              </span>
-            )}
           </>
         )}
 
@@ -329,7 +324,7 @@ export function WorkspaceTopbar({
               }
             }}>
               <summary className="kr-bar-pill" data-testid="staff-identity" title={displayName}>
-                <span aria-hidden="true" className="kr-account-name">{displayName.length <= 22 ? displayName : compactName}</span>
+                <span aria-hidden="true" className="kr-account-name">{displayName}</span>
                 <span aria-hidden="true" className="kr-account-short">{compactName}</span>
                 <span aria-hidden="true">▾</span>
                 <span className="sr-only">{displayName} · {auth.principal.role ?? "ADMIN"} · {auth.principal.team_id ?? "Personal only"}</span>
@@ -442,7 +437,7 @@ export function WorkspaceTopbar({
 
         {onTeamSignIn ? <button type="button" className="button button-primary kr-team-signin" onClick={onTeamSignIn}>
           Team sign-in
-        </button> : !(compact && state) && <button
+        </button> : <button
           type="button"
           className="icon-button kr-bar-icon"
           onClick={refresh}
@@ -453,6 +448,7 @@ export function WorkspaceTopbar({
           <Icon name="refresh" className={busy === "Refreshing workspace" ? "spin" : ""} size={16} />
         </button>}
       </div>
+      {copyFeedback && state && <span className="copy-feedback" role="status">{copyFeedback}</span>}
     </header>
   );
 }

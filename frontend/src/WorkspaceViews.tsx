@@ -494,7 +494,7 @@ export function WorkspaceViews({
                     >
                       <div className="scouting-card-head">
                         <strong>
-                          {(density === "analyst" || state.synthetic) && <>{item.decision_effect} · </>}{item.target_assumption}
+                          {item.target_assumption}
                         </strong>
                         <div className="scouting-badges">
                           <Badge
@@ -506,9 +506,7 @@ export function WorkspaceViews({
                           >
                             {item.decision_effect}
                           </Badge>
-                          <Badge tone="muted">{density === "coach" && !state.synthetic
-                            ? item.evidence_basis.replaceAll("_", " ").toLowerCase()
-                            : item.evidence_basis}</Badge>
+                          <Badge tone="muted">{item.evidence_basis.replaceAll("_", " ").toLowerCase()}</Badge>
                           <Badge tone="muted">{mapCount(item.denominator)}</Badge>
                         </div>
                       </div>
@@ -516,10 +514,10 @@ export function WorkspaceViews({
                       <p className="body-muted">
                         {archiveLabels[item.source_mode]} · Released before <EvidenceTime value={item.cutoff} /> · As of <EvidenceTime value={item.as_of} />
                       </p>
-                      {density === "analyst" && <details>
-                        <summary>Exact source timestamps</summary>
-                        <p>{item.source_mode} · Cutoff {item.cutoff} · As of {item.as_of}</p>
-                      </details>}
+                      <details open={density === "analyst"}>
+                        <summary>Technical details &amp; provenance</summary>
+                        <p>{item.source_mode} · {item.evidence_basis} · Cutoff {item.cutoff} · As of {item.as_of}</p>
+                      </details>
                     </li>
                   ))}
                 </ul>

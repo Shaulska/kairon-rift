@@ -8,6 +8,7 @@ import type {
   EmailRegisterRequest,
   HostedRedeemTicketRequest,
   ManualSeriesSetup,
+  PracticeSeriesItem,
   RosterPlayer,
   ScoutingTeamsResponse,
 } from "../../contracts/generated/http";
@@ -621,6 +622,57 @@ function TeamSelect({ choices, ...props }: ComponentPropsWithoutRef<"select"> & 
   );
 }
 
+function practiceStamp(item: PracticeSeriesItem) {
+  return item.saved_at.slice(0, 16).replace("T", " ") + " UTC · " + item.workspace_id.slice(-6);
+}
+
+type OpenPractice = (id: string, revision: number) => Promise<void>;
+
+function SavedPractices({ busy, onOpen }: { busy: boolean; onOpen: OpenPractice }) {
+  const [entries, setEntries] = useState<PracticeSeriesItem[] | null>(null);
+  const [selected, setSelected] = useState("");
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.practiceSeries(controller.signal).then(result => {
+      if (!controller.signal.aborted) setEntries(result.entries);
+    }).catch(() => {
+      if (!controller.signal.aborted) setError("Saved practices unavailable.");
+    });
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (error) return <div className="kr-actions" role="alert">
+    {error}
+    <Button variant="secondary" disabled={busy} onClick={() => {
+      setEntries(null);
+      setSelected("");
+      setError("");
+      setAttempt(n => n + 1);
+    }}>Reload practices</Button>
+  </div>;
+  if (!entries) return <small role="status">Checking saved practices…</small>;
+  if (!entries.length) return null;
+  const practice = entries.find(row => row.workspace_id === selected);
+  return <div className="kr-saved-practices">
+    <label className="planning-field">Saved practices
+      <select aria-label="Saved practice series" disabled={busy} value={selected}
+        onChange={event => setSelected(event.target.value)}>
+        <option value="">Choose a practice</option>
+        {entries.map(item => <option key={item.workspace_id} value={item.workspace_id}>
+          Game {item.game_no} · {item.stage} · {item.score} · Patch {item.patch_id ?? "unknown"} · rev {item.state_version} · {practiceStamp(item)}
+        </option>)}
+      </select>
+    </label>
+    <Button variant="secondary" disabled={busy || !practice} onClick={() => {
+      if (practice) void onOpen(practice.workspace_id, practice.state_version)
+        .catch(() => setError("Practice changed or unavailable. Check the latest list."));
+    }}>Open saved practice</Button>
+    {practice && <small role="status">{practice.label} · {practiceStamp(practice)}</small>}
+  </div>;
+}
+
 export function Welcome({
   busy,
   canCreate = true,
@@ -628,6 +680,7 @@ export function Welcome({
   onCreateManual,
   hosted,
   canPractice,
+  onOpenWorkspace,
   onReturn,
 }: {
   busy: boolean;
@@ -636,6 +689,7 @@ export function Welcome({
   onCreateManual?: (setup: ManualSeriesSetup, practice?: boolean) => void;
   hosted?: boolean;
   canPractice?: boolean;
+  onOpenWorkspace: OpenPractice;
   onReturn?: () => void;
 }) {
   const portraits = useCatalogPortraits(Boolean(canPractice && onCreateManual));
@@ -779,6 +833,7 @@ export function Welcome({
                 }, true)}>Start Game 2 practice</Button>
             </div>
             <small>Simulated opener and note · No plan activated · Register starters before the first Game 2 turn</small>
+            <SavedPractices busy={busy} onOpen={onOpenWorkspace} />
           </div>
           <div className="kr-scorecard">
             <div className="kr-overline">Game 2 · FlyQuest first pick</div>

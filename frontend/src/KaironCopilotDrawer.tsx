@@ -1,6 +1,6 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
-  CopilotChatRequest, CopilotChatResponse, CopilotNavigateAction, CopilotProvider, CopilotStatusResponse, MimeType,
+  CopilotChatRequest, CopilotChatResponse, CopilotNavigateAction, CopilotProvider, CopilotStatusResponse, CopilotSpeechContext, MimeType,
 } from "../../contracts/generated/http";
 import { ApiError, copilotApi, copilotStorage, currentClashPool, requireCurrentContext } from "./api";
 import { CopilotActionCards } from "./CopilotActionCards";
@@ -16,6 +16,22 @@ import { speechContext, subjectIds } from "./speechContext";
 import { viewTitle, useWorkspaceShell, type Receipt, type Subject } from "./WorkspaceShellContext";
 
 type Provider = CopilotProvider["provider"];
+type VoiceLanguage = NonNullable<CopilotSpeechContext["language_hint"]>;
+const voiceLanguages: Record<VoiceLanguage, [label: string, locale?: string]> = {
+  auto: ["Auto-detect"],
+  en: ["English (US / Pro LoL)", "en-US"],
+  ru: ["Russian (RU)", "ru-RU"],
+  ko: ["Korean (KO)", "ko-KR"],
+  es: ["Spanish (ES)", "es-ES"],
+  pt: ["Portuguese (PT)", "pt-BR"],
+  fr: ["French (FR)", "fr-FR"],
+  de: ["German (DE)", "de-DE"],
+  pl: ["Polish (PL)", "pl-PL"],
+  tr: ["Turkish (TR)", "tr-TR"],
+  vi: ["Vietnamese (VI)", "vi-VN"],
+  ja: ["Japanese (JA)", "ja-JP"],
+  zh: ["Chinese (ZH)", "zh-CN"],
+};
 type Settings = {
   owner: string;
   mode: CopilotChatResponse["mode_used"] | "auto";
@@ -23,6 +39,7 @@ type Settings = {
   model: string;
   custom: boolean;
   spoken: boolean;
+  voiceLanguage: VoiceLanguage;
   key: string;
 };
 const phases = {
@@ -73,7 +90,7 @@ const consoleLinks: Record<Provider, string> = {
 const demoNotice = "Server Demo AI is for public or fictional examples. Keep private rosters and scrims out of chat and voice.";
 
 function loadSettings(owner: string): Settings {
-  const defaults: Settings = { owner, mode: "auto", provider: "gemini", model: "", custom: false, key: "", spoken: false };
+  const defaults: Settings = { owner, mode: "auto", provider: "gemini", model: "", custom: false, key: "", spoken: false, voiceLanguage: "auto" };
   try {
     const stored = JSON.parse(readStorage("sessionStorage", copilotStorage) ?? "null");
     if (stored?.owner !== owner) return defaults;
@@ -83,6 +100,8 @@ function loadSettings(owner: string): Settings {
     if (["auto", "byok", "demo", "deterministic"].includes(stored.mode)
         && typeof stored.key === "string" && typeof stored.model === "string") {
       return { owner, provider: stored.provider, mode: stored.mode, key: stored.key,
+        voiceLanguage: typeof stored.voiceLanguage === "string" && Object.hasOwn(voiceLanguages, stored.voiceLanguage)
+          ? stored.voiceLanguage : "auto",
         model: stored.model, custom: stored.custom === true, spoken: stored.spoken === true };
     }
   } catch { /* An unreadable tab preference is safe to discard. */ }
@@ -233,8 +252,9 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
     task.current = controller;
     setPhase("transcribing");
     try {
-      const screen_context = speechContext(subject, state, view, host.catalog?.version,
-        turnLanguage(draft || thread.at(-1)?.question || ""));
+      const hint = options.voiceLanguage === "auto"
+        ? turnLanguage(draft || thread.at(-1)?.question || "") : options.voiceLanguage;
+      const screen_context = speechContext(subject, state, view, host.catalog?.version, hint);
       const clip = { audio_base64, mime_type, workspace_id, screen_context };
       const result = directVoice
         ? await api.transcribe({ ...clip, mode: "byok", provider, model: modelId }, key, controller.signal)
@@ -299,7 +319,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
       : /\b(?:way|why)\b/i.test(normalized) ? "Check the champion name or ID before sending."
       : "Review the transcript, then send.");
     editor.current?.focus({ preventScroll: true });
-  }, error => { setNote(error); setPhase("failed"); }, useProviderVoice ? transcribe : undefined);
+  }, error => { setNote(error); setPhase("failed"); }, useProviderVoice ? transcribe : undefined, voiceLanguages[options.voiceLanguage][1]);
 
   async function navigateByVoice(text: string, command: NonNullable<ReturnType<typeof safeVoiceNavigation>>) {
     const controller = new AbortController();
@@ -362,6 +382,7 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   useEffect(() => {
     if (!open) return;
     const escape = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest(".kr-profile[open]")) return;
       if (event.key === "Escape" && !event.isComposing && !document.querySelector("dialog[open]")) { event.stopPropagation(); close(); }
     };
     document.addEventListener("keydown", escape, true);
@@ -654,6 +675,13 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
                 Resets at midnight UTC.</p>
             </>
           ) : <p>Uses the saved series, cached references and tactical rules. Chat stays on this server.</p>}
+          <label>Voice language
+            <select value={options.voiceLanguage} disabled={pending}
+              onChange={event => setOptions({ ...options, voiceLanguage: event.target.value as VoiceLanguage })}>
+              {Object.entries(voiceLanguages).map(([code, [label]]) =>
+                <option key={code} value={code}>{label}</option>)}
+            </select>
+          </label>
           {!claude && Speech && voiceProvider && <label className="kc-opt-in">
             <input type="checkbox" checked={browserVoice} onChange={e => setBrowserVoice(e.target.checked)} />
             Use browser dictation

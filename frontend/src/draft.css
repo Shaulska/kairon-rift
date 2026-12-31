@@ -299,16 +299,23 @@
   .dw-filters.dw-roles button { flex: 1 0 auto; }
   .dw-filters.dw-ranking button { flex: 1 0 auto; }
 }
-@media (any-pointer: coarse) {
-  .app-shell .dw .dw-roles button { min-height: 44px; min-width: 44px; }
+@media (max-width: 600px), (any-pointer: coarse) {
+  .app-shell .dw .dw-filters button {
+    min-width: 44px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
 }
 .dw-grid {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
+  /* Leave room for Mordekaiser and cap wide pools at eight columns. */
+  --card-width: max(96px, (100% - 7 * 4px) / 8);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-width)), 1fr));
+  gap: 4px;
 }
-.app-shell .dw-grid:has(.champ-card-meta) {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 88px), 1fr));
+.dw-grid .champ-card-name {
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 .dw-catalog-grid button.champ-card { width: 100%; height: 100%; }
 .dw-empty {
@@ -429,11 +436,6 @@
   outline: 2px solid var(--ro-focus);
   outline-offset: 2px;
 }
-@media (max-width: 1279px) {
-  .dw-grid {
-    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-  }
-}
 @media (max-width: 780px) {
   .dw-work {
     display: flex;
@@ -473,10 +475,6 @@
   .dw-picks .champ-slot-copy strong {
     font-size: 11px;
   }
-  .dw-grid {
-    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
-    gap: 4px;
-  }
   .dw-tools {
     flex-direction: column;
   }
@@ -485,7 +483,6 @@
   }
   .dw-filters button {
     flex: 1 0 auto;
-    white-space: nowrap;
   }
   .dw-pager {
     gap: 4px;
@@ -495,10 +492,6 @@
   }
 }
 @media (max-width: 440px) {
-  .dw-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
   .dw-picks:has(.champ-slot:not(.champ-slot-open)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

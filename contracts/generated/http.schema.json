@@ -16626,6 +16626,86 @@
       "title": "PracticePreview",
       "type": "object"
     },
+    "PracticeSeriesItem": {
+      "additionalProperties": false,
+      "properties": {
+        "game_no": {
+          "minimum": 1,
+          "title": "Game No",
+          "type": "integer"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "patch_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Patch Id"
+        },
+        "saved_at": {
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "title": "Saved At",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "state_version": {
+          "minimum": 0,
+          "title": "State Version",
+          "type": "integer"
+        },
+        "workspace_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Workspace Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "label",
+        "score",
+        "game_no",
+        "patch_id",
+        "stage",
+        "saved_at",
+        "state_version"
+      ],
+      "title": "PracticeSeriesItem",
+      "type": "object"
+    },
+    "PracticeSeriesListResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/PracticeSeriesItem"
+          },
+          "title": "Entries",
+          "type": "array"
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "title": "PracticeSeriesListResponse",
+      "type": "object"
+    },
     "PracticeSlot": {
       "additionalProperties": false,
       "properties": {
@@ -24949,6 +25029,9 @@
     },
     {
       "$ref": "#/$defs/SeriesHistory"
+    },
+    {
+      "$ref": "#/$defs/PracticeSeriesListResponse"
     },
     {
       "$ref": "#/$defs/FixtureMetadata"

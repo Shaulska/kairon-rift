@@ -757,6 +757,29 @@ function AppShell() {
     }
   }
 
+  async function openPractice(id: string, revision: number) {
+    if (commandInFlight.current || !canLeaveSeries()) return;
+    commandInFlight.current = true;
+    const sequence = ++requestSequence.current;
+    setBusy("Opening saved practice");
+    try {
+      const snapshot = await api.load(id);
+      if (sequence !== requestSequence.current) return;
+      if (snapshot.workspace_id !== id || snapshot.series.fixture_id !== "practice-cloud9-g2" ||
+          snapshot.series.backup || snapshot.context.state_version !== revision) {
+        throw new Error("Practice changed");
+      }
+      accept(snapshot);
+      setNotice(null);
+      setChoosingScenario(false);
+      closePeek();
+      navigateView(stageView(snapshot.stage), { syncSeriesUrl: true });
+    } finally {
+      commandInFlight.current = false;
+      if (sequence === requestSequence.current) setBusy(null);
+    }
+  }
+
   async function createManual(manualSetup: ManualSeriesSetup, practice = false) {
     if (!canLeaveSeries()) return;
     if (commandInFlight.current) return;
@@ -1514,7 +1537,6 @@ function AppShell() {
 
   const topbar = (
     <WorkspaceTopbar
-      compact={compact}
       onTeamSignIn={guest ? () => requestSignIn(true) : undefined}
       auth={auth}
       authBusy={authBusy}
@@ -1597,9 +1619,11 @@ function AppShell() {
         view={view}
         collapsed={collapsed}
         busy={Boolean(busy)}
-        offline={Boolean(notice?.offline)}
+        offline={Boolean(notice?.offline || (!auth && !authLoading))}
         needsSignIn={gateBlocked}
-        isSharedMode={isSharedMode}
+        deploymentStatus={guest ? "Free Competitive Mode"
+          : !auth ? authLoading ? "Connecting…" : "Connection unavailable"
+          : isSharedMode ? "Shared staff workspace" : "Local development"}
         canCreate={canCreate}
         manageSeries={manageSeries}
         clearDisabled={Boolean(stale || choosingScenario)}
@@ -1720,7 +1744,7 @@ function AppShell() {
         <main id="main-content" tabIndex={-1} className="main-content">
           <div className="kr-workspace-head">
             {compact && state && !gateBlocked && <div className="kr-mobile-status">
-              {auth?.principal?.role && <span>{auth.principal.role} · </span>}
+              {density === "analyst" && <span>Analyst view · </span>}
               {state.synthetic && contour !== "series" && <strong>Synthetic fixture · </strong>}
               {poolLabel(state, true)}
               {contour === "series" && stageView(state.stage) !== view && ` · Map ${state.series.game_no} · ${words(state.stage)}`}
@@ -1952,7 +1976,9 @@ function AppShell() {
               canCreate={canCreate}
               onCreate={create}
               hosted={auth?.auth_mode === "HOSTED_TEAM"}
-              canPractice={!auth || allowed.has("draft.lock")}
+              key={sessionKey}
+              canPractice={canManageSeries}
+              onOpenWorkspace={openPractice}
               onCreateManual={createManual}
               onReturn={state || view === "scouting" ? () => setChoosingScenario(false) : undefined}
             />

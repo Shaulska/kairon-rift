@@ -25,7 +25,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.types import Message, Receive, Scope, Send
 
-from .series_backup import change_series, series_history
+from .series_backup import change_series, practice_series, series_history
 from .adapters.grid.coaching import CoachingScenario
 from .adapters.grid.series_state import SeriesStateObserver
 from .adapters.riot_catalog import DEFAULT_CACHE
@@ -110,6 +110,7 @@ from .http_models import (
     ScoutingTeamsResponse,
     WorkspaceCommand,
     WorkspaceSnapshot,
+    PracticeSeriesListResponse,
     SeriesHistory,
     SendToWorkspaceResponse,
 )
@@ -1213,6 +1214,10 @@ def create_app(
             if principal.auth_mode != "LOCAL_LOOPBACK":
                 store.read_state(workspace_id, principal=principal)
             raise DomainError("NOT_FOUND", "Workspace path and command scope differ.", 404)
+
+    @app.get("/v1/practice-series", response_model=PracticeSeriesListResponse)
+    def list_practice_series(request: Request):
+        return practice_series(store, authenticator.require_principal(request))
 
     @app.get("/v1/series-backups", response_model=SeriesHistory)
     def backups(request: Request, offset: int = Query(default=0, ge=0, le=2_147_483_647)):

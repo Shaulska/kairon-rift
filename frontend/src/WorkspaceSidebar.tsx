@@ -44,7 +44,7 @@ export function WorkspaceSidebar({
   collapsed,
   busy,
   offline,
-  isSharedMode,
+  deploymentStatus,
   needsSignIn,
   guest,
   canCreate,
@@ -66,7 +66,7 @@ export function WorkspaceSidebar({
   collapsed: boolean;
   busy: boolean;
   offline: boolean;
-  isSharedMode: boolean;
+  deploymentStatus: string;
   needsSignIn: boolean;
   guest: boolean;
   canCreate: boolean;
@@ -300,10 +300,10 @@ export function WorkspaceSidebar({
       )}
 
       <div className="sidebar-bottom">
-        <div className="local-status" title={guest ? "Free Competitive Mode" : isSharedMode ? "Shared staff workspace" : "Local development"}>
+        <div className="local-status" title={deploymentStatus}>
           <span className={`status-dot ${offline ? "dot-warning" : ""}`} />
           <span className={collapsed ? "sr-only" : undefined}>
-            {guest ? "Free Competitive Mode" : isSharedMode ? "Shared staff workspace" : "Local development"}
+            {deploymentStatus}
           </span>
         </div>
       </div>

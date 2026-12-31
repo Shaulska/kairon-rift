@@ -361,7 +361,7 @@ class SeriesBackup(Contract):
     restored_at: Timestamp | None = None
 
 
-class SeriesHistoryItem(Contract):
+class SeriesSummary(Contract):
     workspace_id: Identifier
     label: str
     score: str
@@ -369,6 +369,17 @@ class SeriesHistoryItem(Contract):
     patch_id: str | None
     stage: str
     saved_at: Timestamp
+
+
+class PracticeSeriesItem(SeriesSummary):
+    state_version: NonNegativeInt
+
+
+class PracticeSeriesListResponse(Contract):
+    entries: list[PracticeSeriesItem]
+
+
+class SeriesHistoryItem(SeriesSummary):
     status: Literal["BACKUP", "ACTIVE", "RESTORED"]
 
 
@@ -900,7 +911,7 @@ HTTP_CONTRACTS = {model.__name__: model for model in (
     MapNote, MapNoteRequest, RoleTask, RoleTaskInput, RoleTaskRequest, RoleTaskBatchRequest, ResultCorrection, RecordMapResultRequest,
     BriefSnapshot, IssueBriefRequest, RevokeBriefRequest, DualBriefExportResponse,
     ActivatePlanRequest, ReplayCommandRequest, CoachResponseRequest, ExecutionObservationRequest,
-    WorkspaceSnapshot, SeriesHistory, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
+    WorkspaceSnapshot, SeriesHistory, PracticeSeriesListResponse, FixtureMetadata, CatalogView, PatchLookup, RetrospectiveView, RetrospectiveSeek, DelayedSeriesView,
     StartTimedReplay, ControlTimedReplay, TimedReplayView,
     AttachedScoutingFinding, ScoutingTeamsResponse, ScoutingProfileResponse, DraftRangeResponse,
     PlanMonitorResponse, MonitorWindowDetailResponse, ReviewAdaptationView,

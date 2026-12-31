@@ -76,6 +76,7 @@
 
 .kr-profile-menu .staff-pill {
   display: flex;
+  overflow-wrap: anywhere;
   flex-wrap: wrap
 }
 
@@ -93,6 +94,7 @@
 }
 
 .kr-opening {
+  container: practice / inline-size;
   min-height: max-content;
   flex: none;
   min-width: 0;
@@ -102,11 +104,26 @@
   gap: var(--ro-space-24);
   padding: var(--ro-space-24);
   border-radius: 18px;
-  background: radial-gradient(ellipse at 95% 135%, #075985, transparent 65%), linear-gradient(125deg, #010a1d, #041b42);
+  background: radial-gradient(ellipse at 95% 135%, rgba(189, 246, 255, 0.10), transparent 65%), linear-gradient(125deg, #010a1d, #041b42);
   color: #f8fafc;
-  border: 1px solid #225383;
+  border: 1px solid var(--z2-liquid-rim);
   position: relative;
   overflow: hidden;
+}
+
+.kr-opening > div { min-width: 0; }
+.kr-saved-practices {
+  container: practices / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  margin-top: 16px;
+}
+.kr-saved-practices .planning-field { flex: 1 1 360px; }
+.kr-opening .kr-saved-practices small { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+@container practices (min-width: 720px) {
+  .kr-opening .kr-saved-practices small { display: none; }
 }
 
 .kr-opening h2 {
@@ -116,13 +133,13 @@
 }
 
 .kr-opening h2 span, .kr-score-dash {
-  color: #c2d8f5;
+  color: var(--ink-secondary);
   font-weight: 400
 }
 
 .kr-opening p {
   max-width: 58ch;
-  color: #d8e7ff;
+  color: var(--ink-primary);
   line-height: 1.55
 }
 
@@ -134,13 +151,13 @@
 }
 
 .kr-opening .kr-overline {
-  color: #78deff
+  color: var(--accent-cyan)
 }
 
 .kr-opening small {
   display: block;
   margin-top: 12px;
-  color: #c2d8f5
+  color: var(--ink-secondary)
 }
 
 :where([data-theme="dark"]) .kr-opening .button {
@@ -153,7 +170,7 @@
 :where([data-theme="dark"]) .kr-opening .button-secondary {
   background: #041b42;
   color: #f8fafc;
-  border-color: #8aa6c9
+  border-color: var(--border-strong)
 }
 
 :where([data-theme="dark"]) .kr-opening .button:hover {
@@ -165,9 +182,9 @@
   display: grid;
   gap: 12px;
   text-align: center;
-  border-left: 1px solid #497198;
+  border-left: 1px solid var(--border-strong);
   padding: 20px 4px;
-  color: #c2d8f5
+  color: var(--ink-secondary)
 }
 
 .kr-pair, .kr-pair > div {
@@ -185,9 +202,9 @@
 
 .kr-pair .champ-portrait {
   width: 38px;
-  background: #0b2c55;
-  color: #d8e7ff;
-  border-color: #497198
+  background: var(--z0-surface-opaque);
+  color: var(--ink-primary);
+  border-color: var(--border-strong)
 }
 
 .kr-scoreline {
@@ -257,29 +274,6 @@
 @container plan-desk (min-width: 780px) {
   .app-shell .kr-task-shortcut { justify-self:start; width:auto; min-height:32px; font-size:13px }
   .kr-plan-grid:has(.kr-task-editor > summary[hidden]) .kr-task-shortcut { display:none }
-}
-@media(min-width:1120px) {
-  .app-shell .topbar.kr-global-bar, .app-shell .kr-bar-right, .app-shell .kr-bar-left { flex-wrap:nowrap }
-  .app-shell .kr-bar-right { flex:none; white-space:nowrap }
-  .app-shell .kr-bar-left .breadcrumb, .app-shell .kr-bar-matchup { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-  .app-shell .kr-bar-left .badge { flex:none; white-space:nowrap }
-  .app-shell .kr-global-bar .copy-feedback { position:absolute; right:18px; top:100%; z-index:5; padding:8px; background:var(--ro-surface) }
-}
-@media(min-width:900px) and (max-width:1570px) {
-  .app-shell .kr-global-bar .kr-hide-compact { display:none }
-  .app-shell .kr-global-bar .kr-bar-pill:where(:not(.kr-search-trigger)) { padding-inline:4px }
-  .app-shell .kr-global-bar .kr-density-toggle button { padding-inline:4px }
-}
-@media(min-width:1120px) and (max-width:1400px) {
-  .app-shell .kr-global-bar .kr-hide-narrow-desktop,
-  .main-shell:has(.kr-series-header) .breadcrumb:has(.kr-hide-narrow-desktop) { display:none }
-}
-@media(min-width:1120px) and (max-width:1260px) {
-  .app-shell .kr-bar-left .breadcrumb { display:none }
-}
-@media(max-width:520px) {
-  .app-shell .kr-global-bar .kr-bar-right { gap:4px }
-  .app-shell .kr-global-bar .kr-bar-pill { padding-inline:4px }
 }
 .app-shell .dw-inspector .kr-current-actor { font-size:13px; font-weight:750; margin-bottom:4px }
 .matchups-table caption { padding-block:8px; text-align:left }
@@ -403,17 +397,6 @@
 
   .app-shell .dw-tools {
     margin-bottom: 8px
-  }
-
-  .app-shell .dw-grid {
-    grid-template-columns:repeat(8, minmax(0, 1fr));
-    gap: 4px
-  }
-
-  .dw-pool { container-type: inline-size }
-
-  @container (max-width: 480px) {
-    .app-shell .dw-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)) }
   }
 
   .app-shell .dw-grid .champ-card {
@@ -572,20 +555,17 @@
   font-weight: 600
 }
 
-@media (max-width: 760px) {
-  .kr-reserves {
-    grid-template-columns:1fr
-  }
-
-  .kr-opening {
-    grid-template-columns:1fr;
-    gap: 12px
-  }
-
+@container practice (max-width: 600px) {
+  .kr-opening > div { grid-column: 1 / -1; }
   .kr-scorecard {
     border-left: 0;
     border-top: 1px solid var(--border-strong);
     padding: 12px 0 0;
-    gap: 8px
+    gap: 8px;
   }
+}
+
+@media (max-width: 760px) {
+  .kr-reserves { grid-template-columns: 1fr; }
+  .kr-opening { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }

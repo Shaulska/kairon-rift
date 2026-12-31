@@ -116,3 +116,35 @@ def series_history(store, actor, offset):
             "status": "ACTIVE" if not backup else "RESTORED" if backup.get("restored_at") else "BACKUP",
         })
     return {"entries": entries, "has_more": len(rows) > 20}
+
+
+def practice_series(store, actor):
+    """Return only team-owned preset summaries, newest confirmed revision first."""
+    require_operation(actor, "workspace.read")
+    owner = None if actor.auth_mode == "LOCAL_LOOPBACK" else actor.team_id
+    require_team_access(actor, owner)
+    with store.connect() as db:
+        rows = db.execute("""
+            SELECT w.workspace_id, state->>'game_no', state->>'stage', state->'scores',
+                   state #> '{manual_series,teams}', state->>'patch_id', state->>'state_version',
+                   latest.recorded_at
+            FROM rift_workspaces w
+            CROSS JOIN LATERAL (
+                SELECT recorded_at FROM rift_decision_ledger
+                WHERE workspace_id = w.workspace_id ORDER BY sequence DESC LIMIT 1
+            ) latest
+            WHERE owner_team_id IS NOT DISTINCT FROM %s
+              AND state->>'fixture_id' = 'practice-cloud9-g2' AND NOT (state ? 'series_backup')
+            ORDER BY latest.recorded_at DESC, w.workspace_id DESC
+            LIMIT 20
+        """, (owner,)).fetchall()
+    return {"entries": [
+        {
+            "workspace_id": wid, "game_no": int(game), "stage": stage,
+            "label": " vs ".join(team["name"] for team in teams),
+            "score": "–".join(str(scores[team["team_id"]]) for team in teams),
+            "patch_id": patch, "state_version": int(version),
+            "saved_at": saved.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+        }
+        for wid, game, stage, scores, teams, patch, version, saved in rows
+    ]}

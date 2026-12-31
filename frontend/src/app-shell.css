@@ -57,10 +57,6 @@
 
   @container board (max-width: 1060px) {
     .app-shell .main-content { padding-inline: 16px; }
-    .app-shell .kr-global-bar, .app-shell .kr-global-bar :is(.kr-bar-left, .kr-bar-right) {
-      flex-wrap: wrap;
-      gap: 4px;
-    }
     .app-shell .kr-workspace-head:has(> .kr-keepalive-host:not([hidden])),
     .app-shell .kr-keepalive-host:not([hidden]), .app-shell .forge {
       flex: none;
@@ -377,13 +373,13 @@
   padding: 8px;
 }
 
-/* Single 48px Global Context Bar (Z2 liquid glass) */
+/* Global context bar (Z2 liquid glass) */
 .topbar.kr-global-bar {
   container: toolbar / inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 8px 4px;
   min-height: 48px;
   margin: 12px var(--kr-bar-inset, 16px) 0;
   padding: 4px 8px;
@@ -392,20 +388,41 @@
 }
 
 .kr-bar-left,
-.kr-bar-right {
+.kr-bar-right,
+.kr-series-controls {
   display: flex;
   align-items: center;
+  flex: 0 1 auto;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
 }
 
-.kr-bar-matchup {
-  white-space: normal;
+/* Wrap the tools before they can consume the matchup and patch. */
+.kr-bar-left { flex: 1 1 276px; }
+.kr-bar-left .breadcrumb {
+  display: flex;
+  min-width: min(48px, 100%);
+  flex: 1 1 0;
+  white-space: nowrap;
+}
+.kr-bar-left .badge {
+  flex: none;
+  width: max-content;
+  max-width: 100%;
   overflow-wrap: anywhere;
+}
+.kr-bar-matchup {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   color: var(--ink-primary);
 }
+.kr-bar-right > *, .kr-series-controls > * { flex: none; }
+.kr-global-bar .copy-feedback { flex-basis: 100%; text-align: end; }
 
 .kr-bar-pill {
   display: inline-flex;
@@ -446,18 +463,16 @@
   font-size: 12px;
 }
 
-.kr-bar-right { gap: 12px; }
 .kr-profile .kr-bar-pill { white-space: nowrap; gap: 4px; }
-.kr-account-short { display: none; }
-@media (max-width: 1360px) {
-  .kr-account-name { display: none; }
-  .kr-account-short { display: inline; }
+.kr-account-name {
+  max-width: 24ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.kr-bar-right:has(.kr-density-toggle) { gap: 8px; }
+.kr-account-short { display: none; }
 .kr-global-bar .kr-search-trigger {
-  --search-size: 34px;
   min-width: 196px;
-  min-height: var(--search-size);
+  min-height: 34px;
   padding: 4px 12px;
   gap: 8px;
   justify-content: flex-start;
@@ -475,39 +490,41 @@
   font: 500 11px/1 var(--font-mono);
 }
 .kr-bar-right:has(.kr-density-toggle) .kr-search-trigger { min-width: 144px; }
-@media (max-width: 1439px) {
-  .kr-bar-right:has(.kr-density-toggle) .kr-search-trigger { min-width: 108px; }
-  .kr-bar-right:has(.kr-density-toggle) .kr-search-kbd { display: none; }
+@container toolbar (width < 1300px) {
+  .kr-hide-compact { display: none; }
+  .kr-global-bar .kr-bar-pill:where(:not(.kr-search-trigger)),
+  .kr-global-bar .kr-density-toggle button { padding-inline: 4px; }
 }
-@media (max-width: 1260px) {
-  .kr-bar-right:has(.kr-density-toggle) { gap: 4px; }
-  .kr-bar-right:has(.kr-density-toggle) .kr-search-trigger { min-width: var(--search-size); justify-content: center; padding-inline: 4px; }
-  .kr-bar-right:has(.kr-density-toggle) .kr-search-label { display: none; }
+@container toolbar (width < 1060px) {
+  .kr-bar-left { flex-basis: 216px; }
+  .kr-hide-narrow-desktop, .kr-account-name, .kr-search-kbd { display: none; }
+  .kr-account-short { display: inline; }
+  .kr-global-bar .kr-bar-right .kr-search-trigger { min-width: 108px; }
 }
-@media (max-width: 899px) {
-  .kr-global-bar .kr-search-trigger { min-width: 148px; }
-}
-/* At 200% zoom the toolbar can be narrow even inside a desktop viewport. */
-@container toolbar (max-width: 850px) {
-  .kr-bar-left:has(+ .kr-bar-right .kr-density-toggle) .breadcrumb { display: none; }
-}
-@container toolbar (max-width: 735px) {
-  .app-shell .kr-global-bar .kr-bar-left .badge { flex-shrink: 1; white-space: normal; overflow-wrap: anywhere; }
-  .app-shell .kr-global-bar .kr-bar-right { flex-wrap: wrap; flex: 1 1 auto; gap: 4px; }
-  .kr-bar-left .breadcrumb { display: none; }
-}
-@container toolbar (max-width: 594px) {
-  .app-shell .kr-global-bar .kr-bar-right { gap: 4px; }
-  .app-shell .kr-global-bar .kr-bar-right .kr-search-trigger {
-    min-width: var(--search-size);
-    min-height: var(--search-size);
+@container toolbar (width < 900px) {
+  .kr-bar-left:has(.kr-bar-matchup), .kr-bar-right:has(.kr-density-toggle) { flex-basis: 100%; }
+  .kr-global-bar .kr-bar-right .kr-search-trigger {
+    min-width: 34px;
     padding-inline: 4px;
     justify-content: center;
   }
-  .kr-search-trigger :is(.kr-search-label, .kr-search-kbd) { display: none; }
+  .kr-search-label { display: none; }
+}
+@container toolbar (max-width: 735px) {
+  .kr-bar-right { justify-content: flex-start; }
+  .kr-profile[open] { flex-basis: 100%; }
+  .kr-profile[open] .kr-profile-menu {
+    position: static;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: 8px;
+  }
+}
+@container toolbar (max-width: 594px) {
+  .app-shell .kr-global-bar .kr-bar-right :is(button, summary) { min-width: 44px; min-height: 44px; }
 }
 @media (pointer: coarse) {
-  .kr-global-bar .kr-search-trigger { --search-size: 44px; }
+  .app-shell .kr-global-bar .kr-bar-right :is(button, summary) { min-width: 44px; min-height: 44px; }
 }
 
 .kr-density-toggle {
@@ -760,15 +777,6 @@
     display: flex;
     flex-direction: column;
   }
-}
-
-/* Density modes (Coach vs Analyst) */
-.app-shell[data-density="coach"] .kr-analyst-only {
-  display: none;
-}
-
-.app-shell[data-density="analyst"] .panel {
-  padding: 16px;
 }
 
 /* Contextual Peek Drawer (right slide-over, Z3) */
@@ -1619,18 +1627,6 @@
 }
 
 /* Responsive adjustments */
-@media (max-width: 1480px) {
-  .kr-hide-compact {
-    display: none;
-  }
-}
-
-@media (max-width: 1340px) {
-  .kr-hide-narrow-desktop {
-    display: none;
-  }
-}
-
 @media (max-width: 1023.98px) {
   .topbar.kr-global-bar {
     margin: 8px 8px 0;
@@ -1799,7 +1795,6 @@
   .kr-mobile-tools .topbar.kr-global-bar { margin: 0; padding: 0; border: 0; background: none; }
   .kr-mobile-tools .kr-bar-right { justify-content: flex-start; }
   .kr-mobile-tools :is(.kr-bar-pill, button, summary) { min-height: 44px; min-width: 44px; }
-  .kr-mobile-tools .kr-hide-compact { display: inline; }
   .kr-mobile-tools :is(.kr-roster-anchor, .kr-map-strip-actions) { display: block; min-width: 0; }
   .kr-mobile-tools :is(.kr-roster-popover, .kr-profile-menu, .sessions-popover) {
     position: static; width: 100%; max-width: 100%; margin-block-start: 8px;

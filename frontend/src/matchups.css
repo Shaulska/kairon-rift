@@ -225,9 +225,9 @@
 }
 
 [data-theme="dark"] .matchups-badge-stage {
-  background: #082f49;
-  color: #7dd3fc;
-  border-color: #0284c7;
+  background: var(--ro-selected);
+  color: var(--accent-cyan);
+  border-color: var(--z2-liquid-rim);
 }
 
 .matchups-badge-soloq {

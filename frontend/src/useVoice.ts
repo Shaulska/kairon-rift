@@ -153,7 +153,8 @@ function monitorSilence(stream: MediaStream) {
 
 // Each capture owns its recorder, permission request and frozen callbacks.
 export function useVoice(open: boolean, accept: (text: string, confident: boolean) => void,
-                         fail: (error: string) => void, upload?: (data: string, mime: MimeType) => Promise<string>) {
+                         fail: (error: string) => void, upload?: (data: string, mime: MimeType) => Promise<string>,
+                         locale?: string) {
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const capture = useRef<{ stop(): void; cancel(): void } | null>(null);
@@ -210,7 +211,7 @@ export function useVoice(open: boolean, accept: (text: string, confident: boolea
       if (!Speech) return finish("Dictation unavailable. Type your question instead.");
       try {
         const recognition = new Speech();
-        recognition.lang = navigator.language || "en-US";
+        recognition.lang = locale || navigator.language || "en-US";
         recognition.interimResults = false;
         recognition.continuous = false;
         stop = () => {

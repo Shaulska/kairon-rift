@@ -705,7 +705,7 @@
   height: var(--ro-space-8);
   border-radius: var(--radius-pill);
   overflow: hidden;
-  background: var(--ro-color-team-blue);
+  background: var(--border-strong);
 }
 
 .forge-split > div {

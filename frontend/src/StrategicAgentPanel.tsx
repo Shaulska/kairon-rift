@@ -300,6 +300,14 @@ export default function StrategicAgentPanel({
   }
 
   const { density, navigateView } = useWorkspaceShell();
+  const showTechnical = density === "analyst" || state.synthetic;
+  const summary = answer?.summary
+    .replace(/\s*\(MODEL_NOT_ADMITTED\)/g, "")
+    .replace(/M01 map-win remains ABSTAIN\.?/g, "Win probability is unavailable.")
+    .replace(/shadow M02_L2_cond/gi, "the experimental draft estimate")
+    .replace(/M08 dynamic win is ABSTAIN \(M08_MODEL_NOT_ADMITTED\)/g, "Live win probability is unavailable")
+    .replace(/M01 map-win probability is ABSTAIN/g, "Win probability is unavailable")
+    .replace(/MODEL_NOT_ADMITTED_NEW_REGIME: shadow M02 scores and 5! flex priors are withheld\./g, "No verified draft estimate for this patch.");
   const missingFinding = !isStaleAnswer && answer?.abstain_reason_codes?.includes("SCOUTING_DATA_UNAVAILABLE");
   const [coverage, setCoverage] = useState<string | null>(null);
   useEffect(() => {
@@ -487,13 +495,7 @@ export default function StrategicAgentPanel({
 
               <p className="sa-question-echo">Question: “{answer.question}”</p>
               <p ref={summaryRef} tabIndex={-1} className="sa-summary" data-testid="agent-answer-summary">
-                {density === "analyst" || state.synthetic ? answer.summary : answer.summary
-                  .replace(/\s*\(MODEL_NOT_ADMITTED\)/g, "")
-                  .replace(/M01 map-win remains ABSTAIN\.?/g, "Win probability is unavailable.")
-                  .replace(/shadow M02_L2_cond/gi, "the experimental draft estimate")
-                  .replace(/M08 dynamic win is ABSTAIN \(M08_MODEL_NOT_ADMITTED\)/g, "Live win probability is unavailable")
-                  .replace(/M01 map-win probability is ABSTAIN/g, "Win probability is unavailable")
-                  .replace(/MODEL_NOT_ADMITTED_NEW_REGIME: shadow M02 scores and 5! flex priors are withheld\./g, "No verified draft estimate for this patch.")}
+                {summary}
               </p>
 
               {linked?.map(item => <p key={item.finding_id} className="kr-next-step">
@@ -508,45 +510,44 @@ export default function StrategicAgentPanel({
                   else (findings ?? document.querySelector<HTMLSelectElement>('select[aria-label="Opponent"]'))?.focus();
                 }}>{activeView === "scouting" ? "Review opponent evidence" : "Open Scouting"}</button>
               </div>}
-              {density === "coach" && !isStaleAnswer && <p className="kr-next-step">{answer.sections.available_option}</p>}
-              {density === "coach" && !state.synthetic && answer.intent === "DRAFT_BRANCH" ? (
-                <p className="microcopy">Recheck after a substitution, pick or ban. Official disablements and win probabilities are unverified. Switch to Analyst for calculation details.</p>
-              ) : <details open={density === "analyst" || state.synthetic}>
-              <summary>Decision, alternatives and limits</summary>
-              <div className="sa-sections-grid">
-                <div className="sa-section-box">
-                  <h3>What changed</h3>
-                  <p>{answer.intent === "SCOUTING" ? scoutingSamples(answer.sections.what_changed) : answer.sections.what_changed}</p>
+              <p className="kr-next-step">{answer.sections.available_option}</p>
+              {!state.synthetic && answer.intent === "DRAFT_BRANCH" && (
+                <p className="microcopy">Recheck after a substitution, pick or ban. Official disablements and win probabilities are unverified.</p>
+              )}
+              <details open={showTechnical}>
+                <summary>Decision, alternatives and limits</summary>
+                {summary !== answer.summary && <p>{answer.summary}</p>}
+                <div className="sa-sections-grid">
+                  <div className="sa-section-box">
+                    <h3>What changed</h3>
+                    <p>{answer.intent === "SCOUTING" ? scoutingSamples(answer.sections.what_changed) : answer.sections.what_changed}</p>
+                  </div>
+                  <div className="sa-section-box">
+                    <h3>Plan impact</h3>
+                    <p>{answer.sections.plan_impact}</p>
+                  </div>
+                  <div className="sa-section-box">
+                    <h3>Deadline / condition</h3>
+                    <p>{answer.sections.condition_or_deadline}</p>
+                  </div>
+                  <div className="sa-section-box">
+                    <h3>Fallback</h3>
+                    <p>{answer.sections.alternative}</p>
+                  </div>
+                  <div className="sa-section-box">
+                    <h3>Unknowns &amp; limits</h3>
+                    <p>{answer.sections.unknowns_and_limitations}</p>
+                  </div>
                 </div>
-                <div className="sa-section-box">
-                  <h3>Plan impact</h3>
-                  <p>{answer.sections.plan_impact}</p>
-                </div>
-                <div className="sa-section-box">
-                  <h3>Available option</h3>
-                  <p>{answer.sections.available_option}</p>
-                </div>
-                <div className="sa-section-box">
-                  <h3>Deadline / condition</h3>
-                  <p>{answer.sections.condition_or_deadline}</p>
-                </div>
-                <div className="sa-section-box">
-                  <h3>Fallback</h3>
-                  <p>{answer.sections.alternative}</p>
-                </div>
-                <div className="sa-section-box">
-                  <h3>Unknowns &amp; limits</h3>
-                  <p>{answer.sections.unknowns_and_limitations}</p>
-                </div>
-              </div>
 
-              </details>}
+                {answer.limitations?.map((limit, index) => <p key={index}>{limit}</p>)}
+              </details>
               <div className="sa-authority-bar" data-testid="agent-authority-notice">
                 <span>Read-only guidance — only a Coach can activate plan changes</span>
                 <span>{answer.citations.length} cited record(s)</span>
               </div>
 
-              <details className="sa-citations-details" data-testid="agent-citations-details">
+              <details open={showTechnical} className="sa-citations-details" data-testid="agent-citations-details">
                 <summary>Cited evidence ({answer.citations.length})</summary>
                 <ul className="sa-citations-list">
                   {answer.citations.map((cit) => (
@@ -572,7 +573,7 @@ export default function StrategicAgentPanel({
                 </ul>
               </details>
 
-              <details className="sa-trace-details" data-testid="agent-trace-details">
+              <details open={showTechnical} className="sa-trace-details" data-testid="agent-trace-details">
                 <summary>Evidence &amp; verification trace</summary>
                 <dl className="sa-trace-grid">
                   <div>

@@ -564,8 +564,8 @@
 
 [data-theme="dark"] .pm-pill-info {
   background: var(--accent-cyan-soft);
-  color: #7dd3fc;
-  border-color: rgba(125, 211, 252, 0.4);
+  color: var(--accent-cyan);
+  border-color: rgba(189, 246, 255, 0.4);
 }
 
 [data-theme="dark"] .pm-window-card.status-open {

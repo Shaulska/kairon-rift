@@ -127,7 +127,6 @@
 .kr-next-pool .kr-pool-shared th { color:var(--ink-secondary); font-weight:550; }
 .app-shell .kr-next-pool table .kr-pool-shared th { font-size:12px; padding-block:4px; }
 .app-shell .sa-form { position:relative; }
-.main-shell:has(.kr-series-header) .kr-global-bar .breadcrumb > span:not(:first-child) { display:none; }
 .kr-roster-popover > .button { position:sticky; bottom:0; z-index:1; }
 .kr-roster-popover .kr-roster-sub-row { padding-block: 4px; }
 @media (min-width: 1024px) and (max-height: 800px) {
