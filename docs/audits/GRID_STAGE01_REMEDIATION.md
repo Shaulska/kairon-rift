@@ -43,7 +43,7 @@ The registered v2 comparison retained 358/2,000 series-bootstrap draws (17.9%). 
 
 ## Draft, identity and dated rules
 
-The [complete aggregate](GRID_STAGE01_DRAFT_AGGREGATES.json) gives each champion numerator and the denominator and series count for each phase and side. Each side had 3,765 turns in the first pick phase and 2,510 in the second. The two ban phases have the same denominators. For example, blue side banned Yone 265/3,765 times in the first ban phase. This describes the observed choices in the eligible drafts. Of 1,301 catalog maps, 33 had an invalid session. Of the 1,268 structurally eligible maps, 12 had incomplete order and one had an incompatible phase/order. The historical v1 final had 2,990 ordered picks and 2,990 ordered bans. Its model-eligible turn count remains zero.
+The local-only complete aggregate (`GRID_STAGE01_DRAFT_AGGREGATES.json`, excluded from public distribution) gives each champion numerator and the denominator and series count for each phase and side. Each side had 3,765 turns in the first pick phase and 2,510 in the second. The two ban phases have the same denominators. For example, blue side banned Yone 265/3,765 times in the first ban phase. This describes the observed choices in the eligible drafts. Of 1,301 catalog maps, 33 had an invalid session. Of the 1,268 structurally eligible maps, 12 had incomplete order and one had an incompatible phase/order. The historical v1 final had 2,990 ordered picks and 2,990 ordered bans. Its model-eligible turn count remains zero.
 
 | Period / league | Resolved / structural | Recovered from v1 |
 |---|---:|---:|
