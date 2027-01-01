@@ -215,7 +215,8 @@ body:has(.kc-panel[aria-modal]:not([hidden])),
   gap: 8px;
   padding: 12px;
   background: var(--z0-surface-opaque);
-  border-color: var(--border-glass);
+  border-color: var(--ro-control);
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
   color: var(--ink-primary);
   font-size: 13px;
   font-weight: 600;
@@ -263,7 +264,7 @@ body:has(.kc-panel[aria-modal]:not([hidden])),
   padding: 4px 12px;
   color: var(--ro-selection-text);
   background: var(--accent-cyan-soft);
-  border-color: var(--z2-liquid-rim);
+  border-color: var(--ro-control);
   font: 700 13px/1.4 var(--font-ui);
   text-align: left;
 }

@@ -254,7 +254,7 @@
   justify-content: center;
   width: var(--kr-compact-height);
   height: var(--kr-compact-height);
-  border: 1px solid var(--border-glass);
+  border: 1px solid var(--ro-control);
   border-radius: var(--radius-control);
   background: var(--z0-inset);
   color: var(--ink-primary);
@@ -262,11 +262,11 @@
 
 .kr-rail-collapse:hover {
   background: var(--ro-selected);
-  border-color: var(--border-strong);
+  border-color: var(--ro-interactive);
 }
 
 .kr-chevron-left {
-  transform: rotate(180deg);
+  rotate: 180deg;
 }
 
 .kr-contour-group {
@@ -296,7 +296,7 @@
 .kr-rail .kr-contour-btn.is-active {
   box-shadow: none;
   background: var(--accent-cyan-soft);
-  border-color: var(--z2-liquid-rim);
+  border-color: var(--ro-control);
   color: var(--accent-cyan-bright);
 }
 .kr-rail .kr-contour-btn:focus-visible { outline: 2px solid var(--ro-focus); outline-offset: 2px; }
@@ -310,7 +310,7 @@
   .kr-rail .kr-contour-btn:focus-visible { outline-color: CanvasText; }
 }
 
-/* Only the active control and its own icon grow. All targets keep their normal layout boxes. */
+/* Keep the hit targets and labels stationary. Only the hovered icon grows. */
 .kr-role-dock {
   min-width: 0;
   max-width: 100%;
@@ -330,6 +330,7 @@
 .kr-role-dock > button,
 .forge-slot-header .forge-slot-empty-row button {
   scale: none;
+  transform: none;
   transition: background-color 160ms ease-out, border-color 160ms ease-out;
 }
 
@@ -339,13 +340,16 @@
   .forge-slot-header .forge-slot-role svg {
     pointer-events: none;
     transform-origin: center;
-    transition: scale 240ms var(--ease-spatial);
+    transform: translateZ(0) scale(1);
+    will-change: transform;
+    backface-visibility: hidden;
+    transition: transform 240ms var(--ease-spatial);
   }
 
   :is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
-      .kr-role-dock > button):hover:enabled:not([aria-disabled="true"]) svg,
-  .forge-slot-header:has(.forge-slot-empty-row button:hover:enabled:not([aria-disabled="true"])) .forge-slot-role svg {
-    scale: 1.08;
+      .kr-role-dock > button):hover:enabled:not(:focus-visible, [aria-disabled="true"]) svg,
+  .forge-slot-header:has(.forge-slot-empty-row button:hover:enabled:not(:focus-visible, [aria-disabled="true"])) .forge-slot-role svg {
+    transform: translateZ(0) scale(1.05);
   }
 }
 
@@ -374,7 +378,7 @@
 
 .kr-switch-series-btn {
   margin-top: 12px;
-  border: 1px dashed var(--border-strong);
+  border: 1px dashed var(--ro-control);
 }
 
 .kr-rail:not(.is-collapsed) :is(.kr-contour-btn, .kr-switch-series-btn) {

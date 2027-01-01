@@ -317,7 +317,24 @@
   word-break: normal;
   overflow-wrap: break-word;
 }
-.dw-catalog-grid button.champ-card { width: 100%; height: 100%; }
+.dw-catalog-grid {
+  --card-width: 94px;
+  gap: 8px;
+}
+.dw-catalog-grid .champ-card {
+  width: 100%;
+  height: 100%;
+  padding: 8px 6px;
+  gap: 6px;
+  align-items: center;
+  text-align: center;
+}
+.dw-catalog-grid .champ-portrait { width: min(100%, 64px); }
+.dw-catalog-grid .champ-card-name { max-width: 100%; }
+.dw-catalog-grid .champ-card-detail { margin-top: auto; }
+@media (max-width: 359px) {
+  .dw-catalog-grid .champ-portrait { width: min(100%, 80px); }
+}
 .dw-empty {
   padding: 24px 8px;
   text-align: center;

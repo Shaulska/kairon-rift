@@ -842,7 +842,83 @@ def _draft_exercise(team_id, selected_maps, rows, games, *, adaptation=None, lat
         dict(ban=ban, pick=pick, count=count, maps=bans[ban])
         for (ban, pick), count in sorted(follow_ups.items(), key=lambda pair: (-pair[1], pair[0]))[:5]
     ]
-    return samples[later_champion][1] if later_champion else None
+    return (samples[later_champion][1] if later_champion else None), by_game[1]
+
+
+def _opening_ban_findings(team_id, game, drafts, team_maps, role_rows, cutoff):
+    """Compare observed Game 1 branches using only the profile's eligible Leaguepedia rows."""
+    def key(row):
+        return row["series_id"], row["session"], row["game_id"]
+
+    tops = defaultdict(list)
+    for row in role_rows:
+        if row["p1_role"] == "TOP" and row["p1_basis"] == "SOURCE_REPORTED" and not row["quarantined"]:
+            tops[key(row)].append(row)
+    series = defaultdict(list)
+    for row in team_maps:
+        series[row["series_id"], row["session"], row["game_number"]].append(row)
+
+    observations = []
+    for stamp, sid, actions in drafts:
+        identity = key(actions[0])
+        first = series[sid, identity[1], 1]
+        if len(first) != 1 or key(first[0]) != identity:
+            continue
+        second = series[sid, identity[1], 2]
+        won = None
+        if (len(second) == 1 and stamp < second[0]["released_at"] and second[0]["outcome_valid"]
+                and second[0]["opponent_id"] == first[0]["opponent_id"]):
+            won = second[0]["won"]
+        top = tops[identity][0] if len(tops[identity]) == 1 else None
+        bans = {a["champion_name"]: a for a in actions if a["action_type"] == "ban"}
+        observations.append((bans, top, won))
+
+    findings = {}
+    for pick in game["top_picks"]:
+        name = pick["champion_name"]
+        # Compare the same champions in both cohorts. A self-ban belongs in neither.
+        picks = [Counter(), Counter()]
+        results = [Counter(), Counter()]
+        for bans, top, won in observations:
+            ban = bans.get(name)
+            if ban and ban["team_id"] == team_id:
+                continue
+            group = 0 if ban else 1
+            if top and top["turn"] is not None and (not ban or top["turn"] > ban["turn"]):
+                picks[group][top["champion_name"]] += 1
+            if won in (0, 1):
+                results[group][won] += 1
+
+        after, without = picks
+        leaders = sorted(after, key=lambda c: (-after[c], c))[:3]
+        comparison = ", ".join(
+            f"{c} {after[c]}/{after.total()} vs "
+            + (f"{without[c]}/{without.total()}" if without else "unknown") for c in leaders
+        ) or "No reported top picks after this ban"
+        records = [f"{r[1]}–{r[0]}" if r else "unknown" for r in results]
+        sparse = min(c.total() for c in (*picks, *results)) < SPARSE_THRESHOLD
+        findings[f"1:ban:{name}"] = {
+            "finding_id": f"game-1-ban-{name}", "axis": "SERIES_ADAPTATION",
+            "title": f"Game 1 · {name} ban vs no ban",
+            "summary": (
+                f"Top picks after an opposing {name} ban vs no {name} ban by either team · {comparison}. "
+                f"Excluded {game['maps'] - after.total() - without.total()} drafts from the top comparison."
+            ),
+            "evidence_basis": "OBSERVED_DRAFT", "visibility": "PUBLIC_DRAFT",
+            "denominator": after.total() + without.total(), "cutoff": cutoff,
+            "suggested_assumption": (
+                "Small sample. No ban recommendation." if sparse or pick["n_open"] < SPARSE_THRESHOLD
+                or pick["k_picked"] < 3 else
+                f"Option for Game 1 · Ban {name} early and prepare a Game 2 answer."
+            ),
+            "caveat": (
+                f"Game 2 W–L after an opposing Game 1 {name} ban · {records[0]} vs {records[1]} without a ban. "
+                + ("Small sample. " if sparse else "")
+                + "Only known results in the same series count. Opponents, patches and sides vary. "
+                "These records cannot establish the effect of the ban."
+            ),
+        }
+    return findings
 
 
 def _top_champions(counts: Counter[str], total: int, limit: int = 5) -> list[dict[str, Any]]:
@@ -1483,6 +1559,7 @@ class ScoutingService:
             for candidate in game["top_picks"]:
                 candidate.update(n_total=game["maps"], unknown_count=game["maps"])
         adaptation_finding = None
+        access_findings = {}
         if self.source_mode == "LEAGUEPEDIA_ARCHIVE":
             adaptation_finding = _series_adaptation_finding(
                 team_id, team_name, cutoff_wire, series_picks, adaptation=series_adaptation,
@@ -1490,8 +1567,14 @@ class ScoutingService:
         if exercise_rows:
             for game in series_adaptation["games"]:
                 game["opening_access"] = []
-            access = _draft_exercise(team_id, selected_maps, exercise_rows, series_adaptation["games"],
-                                     adaptation=series_adaptation, later_champion=series_adaptation.pop("later_champion", None))
+            access, openers = _draft_exercise(
+                team_id, selected_maps, exercise_rows, series_adaptation["games"],
+                adaptation=series_adaptation, later_champion=series_adaptation.pop("later_champion", None),
+            )
+            if openers:
+                access_findings = _opening_ban_findings(
+                    team_id, series_adaptation["games"][0], openers, team_maps, role_rows, cutoff_wire,
+                )
             if adaptation_finding and access:
                 adaptation_finding["summary"] += (
                     f" All Game 1 drafts at first team pick: {access['access_exclusions']['banned']} banned, "
@@ -1641,7 +1724,6 @@ class ScoutingService:
         if adaptation_finding is not None:
             findings.append(adaptation_finding)
 
-        access_findings = {}
         # Specific observations share the verified v2 scope and revalidation path.
         for game in series_adaptation["games"]:
             for access in game.get("opening_access", []):

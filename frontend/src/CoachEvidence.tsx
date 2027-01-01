@@ -115,35 +115,66 @@ function tendency(team: string, game: number, row: ChampionPriority) {
   return `${team} picked ${row.champion_name} in ${row.k_picked} of ${row.n_open} Game ${game} drafts when open · ${order}`;
 }
 
-export function SeriesDecision({ state, onCompare }: { state: Snapshot; onCompare: () => void }) {
-  const { game_no: number, max_games: last, teams } = state.series;
-  const own = state.context.perspective.team_id;
-  const opponent = own ? teams.find(t => t.team_id !== own) : undefined;
+export function useSeriesScout(state: Snapshot | null) {
+  const own = state?.context.perspective.team_id;
+  const opponent = own ? state?.series.teams.find(t => t.team_id !== own) : undefined;
   const id = opponent?.team_id;
-  const cutoff = state.context.history_cutoff;
+  const cutoff = state?.context.history_cutoff;
   const [profile, setProfile] = useState<Profile | null>(null);
   useEffect(() => {
-    if (!id || !last || number >= last) return;
+    if (!id || !cutoff) return;
     const controller = new AbortController();
-    setProfile(null);
     api.scoutingTeams(cutoff, controller.signal).then(index => {
       if (index.source_mode !== "LEAGUEPEDIA_ARCHIVE" || !index.teams.some(team => team.team_id === id)) return null;
       return api.scoutingProfile(id, cutoff, undefined, controller.signal);
     }).then(data => { if (!controller.signal.aborted) setProfile(data); })
       .catch(() => { if (!controller.signal.aborted) setProfile(null); });
     return () => controller.abort();
-  }, [cutoff, id, number, last]);
-  if (!profile || profile.source_mode !== "LEAGUEPEDIA_ARCHIVE" || profile.team_id !== id ||
-      Date.parse(profile.as_of) !== Date.parse(cutoff) || !last || number >= last || !state.context.patch_id ||
-      !profile.matched_patches.includes(state.context.patch_id)) return null;
+  }, [cutoff, id]);
+  if (!profile || !cutoff || profile.source_mode !== "LEAGUEPEDIA_ARCHIVE" || profile.team_id !== id ||
+      profile.team_name !== opponent?.name || Date.parse(profile.as_of) !== Date.parse(cutoff)) return null;
+  const first = profile.series_adaptation.games.find(g => g.game_number === 1);
+  const leader = first?.top_picks.slice().sort((a, b) => (b.k_picked ?? 0) - (a.k_picked ?? 0))[0];
+  const opener = leader?.k_picked && leader.n_open ? leader : null;
+  const comparison = opener && profile.access_findings?.["1:ban:" + opener.champion_name];
+  return { profile, opener, comparison };
+}
+
+export function SeriesDecision({ state, onCompare }: { state: Snapshot; onCompare: () => void }) {
+  const { game_no: number, max_games: last } = state.series;
+  const scout = useSeriesScout(last && number < last ? state : null);
+  if (!scout || !last || !state.context.patch_id || !scout.profile.matched_patches.includes(state.context.patch_id)) return null;
+  const { profile, opener, comparison } = scout;
   const game = profile.series_adaptation.games.find(g => g.game_number === number);
   const row = game?.top_picks.find(p => (p.n_open ?? 0) >= 5 && (p.k_picked ?? 0) >= 3 &&
     byName(state, p.champion_name)?.available);
-  if (!row) return null;
+  const next = state.draft.next_action;
+  const showOpening = opener && comparison && (number === 2 || (number === 1 && byName(state, opener.champion_name)?.available));
+  if (!row && !showOpening) return null;
   return <section className="kr-series-decision" aria-label="Series decision">
-    <div><strong>{tendency(profile.team_name, number, row)}</strong>
-      <p>Picking {row.champion_name} removes this champion from both teams’ Game {number + 1}{number + 1 < last && "–" + last} pools.
-        {" "}Leaguepedia · {row.count}/{game?.maps} overall · {row.unknown_count ?? 0} unknown · {cutoff.slice(0, 10)}</p>
+    <div>
+      {row && (number !== 1 || !showOpening) && <>
+        <strong>{tendency(profile.team_name, number, row)}</strong>
+        <p>Picking {row.champion_name} removes this champion from both teams’ Game {number + 1}{number + 1 < last && "–" + last} pools.
+          {" "}{row.count}/{game?.maps} overall · {row.unknown_count ?? 0} unknown</p>
+      </>}
+      {showOpening && opener && comparison && <details key={comparison.finding_id} open={number === 1}>
+        <summary>How to win · Game 1 · {number === 1
+          ? `Ban ${opener.champion_name} or leave it open?` : `${opener.champion_name} ban comparison`}</summary>
+        <strong>{tendency(profile.team_name, 1, opener)}</strong>
+        <p><b>Ban</b> · {opener.champion_name} can return in Game 2. {comparison.summary}</p>
+        <p><b>Leave open</b> · If either team picks {opener.champion_name}, both lose it for the rest of the series.</p>
+        {number === 1 && next?.kind === "BAN" && next.acting_team_id === state.context.perspective.team_id &&
+          <p>{comparison.suggested_assumption}</p>}
+        <details>
+          <summary>Evidence · {profile.team_name} Game 2 results</summary>
+          <p>{comparison.caveat}</p>
+          <p>Game 1 · {opener.count}/{opener.n_total} overall · {opener.unknown_count} unknown at first team pick.
+            {" "}Reported top roles only. Self-bans and picks before the ban are excluded from the top comparison.</p>
+          <p>Eligible patches · {profile.matched_patches.join(", ")} · As of {profile.as_of}</p>
+        </details>
+      </details>}
+      <small>Leaguepedia · Historical drafts · {state.context.history_cutoff.slice(0, 10)} UTC</small>
     </div>
     <button type="button" className="button button-secondary" onClick={onCompare}>Compare branches</button>
   </section>;

@@ -125,6 +125,7 @@
 }
 button.champ-card:hover {
   border-color: var(--ro-interactive);
+  background-color: var(--ro-selected);
 }
 button.champ-card[aria-pressed="true"] {
   border-color: var(--ro-interactive);
@@ -133,6 +134,8 @@ button.champ-card[aria-pressed="true"] {
 }
 button.champ-card {
   position: relative;
+  border-color: var(--ro-control);
+  transition: border-color 160ms ease-out, background-color 160ms ease-out;
   align-items: center;
   text-align: center;
 }

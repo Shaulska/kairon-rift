@@ -80,6 +80,46 @@ def build_archive(path: Path, rows: list[dict[str, str]]) -> Path:
     return path
 
 
+def opening_rows():
+    leads = ["Rumble"] * 6 + ["Jayce"] * 3 + ["Gwen"] * 2 + ["Ornn"]
+    rows = cargo_rows([(lead, "Sylas", "Ahri") for lead in leads])
+    for i in range(6, 11):
+        rows[i * 3]["Team2Ban1"] = "Rumble"
+    rows[11 * 3]["Team1Ban1"] = "Rumble"  # Neither opposing ban nor unbanned.
+    for i in (0, 1, 6, 7, 8):
+        rows[i * 3 + 1]["DraftWinner"] = "2"
+    return rows
+
+
+def test_opening_ban_pairs_only_eligible_results_and_later_reported_top_picks(tmp_path):
+    path = build_archive(tmp_path / "branches.sqlite", opening_rows())
+    service = ScoutingService(path)
+    assert not service.profile("team-alpha", "2026-09-19T23:59:59Z")["access_findings"]
+    key = "1:ban:Rumble"
+    finding = service.profile("team-alpha", RECEIVED)["access_findings"][key]
+    assert "Jayce 3/5 vs 0/6, Gwen 2/5 vs 0/6" in finding["summary"]
+    assert finding["denominator"] == 11
+    assert "2–3 vs 4–2" in finding["caveat"]
+    assert "Option for Game 1" in finding["suggested_assumption"]
+
+    # Late bans cannot explain an earlier top pick. Game 2 has an independent denominator.
+    rows = opening_rows()
+    late = rows[6 * 3]
+    late["Team2Ban1"], late["Team2Ban4"] = late["Team2Ban4"], late["Team2Ban1"]
+    rows[7 * 3]["Team1Role1"] = "Mid"
+    rows[9 * 3 + 1]["_kairon_retrieved_at_utc"] = "2026-10-01T00:00:00Z"
+    path = build_archive(tmp_path / "partial.sqlite", rows)
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE team_maps SET outcome_valid = 0 WHERE game_id LIKE '% 9_2'")
+    service = ScoutingService(path)
+    partial = service.profile("team-alpha", RECEIVED)["access_findings"][key]
+    assert "Gwen 2/3 vs 0/6, Jayce 1/3 vs 0/6" in partial["summary"]
+    assert "1–2 vs 4–2" in partial["caveat"]
+    assert "Small sample" in partial["suggested_assumption"]
+    assert "Option" not in partial["suggested_assumption"]
+    assert partial["finding_id"] != finding["finding_id"]
+
+
 def test_leaguepedia_rows_build_game_numbered_archive_and_plan_finding(tmp_path):
     rows = later_game_rows()
     numbered_rows = game_numbered_rows(rows)

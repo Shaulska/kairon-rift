@@ -426,15 +426,12 @@
     margin-bottom: 8px
   }
 
-  .app-shell .dw-grid .champ-card {
-    padding: 4px;
-    gap: 4px
+  .app-shell .dw-pool .champ-portrait {
+    width: 52px;
+    height: 52px
   }
-
-  .app-shell .dw-grid .champ-portrait {
-    width: 40px;
-    height: 40px
-  }
+  .dw-pool .champ-monogram { font-size: 16px; }
+  .dw-pool .champ-portrait small { font-size: 9px; }
 
   .app-shell .dw-grid .champ-card-name {
     font-size: 12px;
@@ -611,7 +608,10 @@
   color: var(--accent-cyan-bright);
   font-size: 14px;
 }
-.kr-series-decision > div { flex: 1 1 360px; }
+.kr-series-decision > div { flex: 1 1 360px; min-width: 0; overflow-wrap: anywhere; }
+.kr-series-decision summary { color: var(--ro-interactive); padding-block: 6px; font-weight: 600; }
+.kr-series-decision details, .kr-series-decision small { color: var(--ink-secondary); }
+.kr-series-decision :is(strong, b) { color: var(--ink-primary); }
 .kr-series-decision p { margin: 4px 0 0; }
 .kr-quick-picks { min-width: 0; display: grid; gap: 8px; overflow-wrap: anywhere; }
 .kr-quick-picks textarea {

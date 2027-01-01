@@ -12,6 +12,7 @@ import { readStorage, writeStorage } from "./storage";
 import { format, Speech, turnLanguage, useAcknowledgments, useVoice } from "./useVoice";
 import { normalizeLolTranscript, safeVoiceNavigation } from "./lolPhoneticNormalizer";
 import { AgentContext } from "./AgentContext";
+import { useSeriesScout } from "./CoachEvidence";
 import { speechContext, subjectIds } from "./speechContext";
 import { viewTitle, useWorkspaceShell, type Receipt, type Subject } from "./WorkspaceShellContext";
 
@@ -371,7 +372,16 @@ export function KaironCopilotDrawer({ auth, open, sheet, scale, close, state, ho
   }, [identity]);
   const pending = Boolean(busy || voice.pending);
   const blocked = pending || recording;
+  const scout = useSeriesScout(open && !thread.length && view === "draft" && !state?.synthetic ? state : null);
+  const opponent = scout?.profile.team_name;
+  const champion = scout?.opener?.champion_name;
   const prompts = [
+    ...(opponent && champion && scout?.comparison ? [
+      `What does ${opponent} pick most in Game 1 when it is open, and should we ban it?`,
+      `If we ban ${champion} in Game 1, what does ${opponent} play top instead?`,
+      `If we ban ${champion} in Game 1, can they still pick it in Game 2?`,
+      `How much does ${opponent}'s Game 2 win rate drop if we ban ${champion} in Game 1?`,
+    ] : []),
     state ? view === "forge" ? "Compare our remaining Fearless options" : "Summarize our Game " + state.series.game_no + " draft options"
       : "Which champions have a meta sample?",
     state && view !== "research" ? "Explain cooldowns and patch changes for our draft" : "When should we prepare for Baron?",

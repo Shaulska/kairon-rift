@@ -362,6 +362,7 @@ function PreparationCatalog({ pool, synthetic, onInspect }: {
                     name={champion.name}
                     imagePath={champion.image_url}
                     fallbackLabel="Portrait unavailable"
+                    showDetail
                     detail={match ? (match.available ? "Available" : "Unavailable") : synthetic ? "Reference only" : "Outside this draft pool"}
                     restricted={match ? !match.available : undefined}
                     onPreview={match ? () => onInspect(match) : undefined}
@@ -642,7 +643,7 @@ export function DraftWorkspace({
           )}
           {!state.synthetic && <PoolBreakdown state={state}/>}
         </div>
-        {state.stage === "DRAFT" && !state.synthetic && !draft.actions.length && !unresolved &&
+        {state.stage === "DRAFT" && !stale && !state.synthetic && !draft.actions.length && !unresolved &&
           <SeriesDecision state={state} onCompare={onAssess} />}
         <div className="dw-rails">
           {state.series.teams.map(team => (

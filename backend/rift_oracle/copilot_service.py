@@ -2644,6 +2644,76 @@ class CopilotService:
         return CopilotTranscribeResponse(transcript=transcript, provider=provider.name, stt_mode=body.mode,
                                          duration_ms=int((monotonic() - start) * 1000))
 
+    def _opening_ban_reply(self, state, opponent, question, local_result):
+        """Answer cross-map scouting reads before a Game 1 mention can select the practice replay."""
+        text = normalize(question)
+        second = re.search(r"\b(?:game|map)\s*2\b", text)
+        record = second and (WIN_RATE.search(text) or re.search(r"\b(?:record|wins|losses)\b", text))
+        if second and not record and re.search(r"\b(?:can (?:they|we|either team) (?:still )?pick|available|eligible)\b", text):
+            return local_result(
+                "Yes, under global Fearless a Game 1 ban expires after that map. The champion can be picked "
+                "in Game 2 if otherwise available. A pick by either team removes it for the rest of the series.",
+                sources=["Series rules · Global Fearless"],
+            )
+        leader = re.search(r"\b(?:most|often|frequent\w*)\b", text) and "open" in text
+        replacement = re.search(r"\btop(?: lane)?\b", text) and re.search(r"\b(?:instead|if|after)\b", text)
+        if not (record or leader or replacement):
+            return None
+
+        def unavailable():
+            return local_result(
+                "No matching Game 1 comparison for this opponent and champion at the series cutoff. "
+                "A win-rate change cannot be attributed to a ban.", error="UNAVAILABLE_SCOPE",
+            )
+
+        if not self.scouting or self.scouting.source_mode != "LEAGUEPEDIA_ARCHIVE" or requested_versions(text):
+            return unavailable()
+        team = opponent["name"]
+        if set(team_mentions(question, [t["name"] for t in fixture.teams_for(state)])) != {team}:
+            return unavailable()
+        try:
+            profile = self.scouting.profile(opponent["team_id"], as_of=state["history_cutoff"],
+                                            active_reset_patch=self.reset_patch())
+        except DomainError:
+            return unavailable()
+        if (profile["team_id"] != opponent["team_id"] or profile["team_name"] != team
+                or profile["source_mode"] != "LEAGUEPEDIA_ARCHIVE"):
+            return unavailable()
+        game = next((g for g in profile["series_adaptation"]["games"] if g["game_number"] == 1), None)
+        rows = game["top_picks"] if game else []
+        if not rows:
+            return unavailable()
+        names = {c["champion_id"]: c["name"] for c in fixture.champions_for(state)}
+        mentioned = {cid for _, _, cid in champion_spans(question, names)}
+        if leader and not (record or replacement or mentioned):
+            row = max(rows, key=lambda r: r["k_picked"])
+        else:
+            row = next((r for r in rows if mentioned == {r["champion_name"]}), None)
+        if not row or not (finding := profile["access_findings"].get("1:ban:" + row["champion_name"])):
+            return unavailable()
+        name = row["champion_name"]
+        sources = [f"Leaguepedia · {team} · as of {profile['as_of']} · {finding['title']}"]
+        if record:
+            return local_result(f"No causal win-rate drop can be estimated. {team} · " + finding["caveat"],
+                                sources=sources)
+        if replacement:
+            return local_result(f"{team} · Game 1 · " + finding["summary"] + " Historical counts only.", sources=sources)
+        if not row["n_open"] or not row["k_picked"]:
+            return unavailable()
+        reply = (
+            f"{team} picked {name} in {row['k_picked']}/{row['n_open']} Game 1 drafts when open at first team pick. "
+            f"A Game 1 ban leaves {name} eligible for Game 2. If either team picks it instead, "
+            "both teams lose it for the rest of the series. "
+        )
+        step = _next_step(state)
+        if (state["game_no"] == 1 and not state["draft"]["actions"] and step and step.kind == "BAN"
+                and step.team_id == fixture.staff_team(state) and state["patch_id"] in profile["matched_patches"]
+                and any(c["champion_id"] == name and c["available"] for c in domain.pool(state))):
+            reply += finding["suggested_assumption"]
+        else:
+            reply += "Historical comparison only. Check the current turn in Draft."
+        return local_result(reply, sources=sources)
+
     def _scouting_evidence(self, series, question, sources):
         if self.scouting is None:
             return None
@@ -3602,7 +3672,17 @@ class CopilotService:
                 and not (_explicit_navigation(original) and _target(original))):
             return local_result("Select a Forge branch and attach its current lineup before asking again.",
                                 error="UNAVAILABLE_SCOPE")
-        refusal = unavailable_scope(original, lambda versions, stats: self._patch_status(original, versions, stats))
+        series_read = state and not body.forge_context and body.requested_intent == "auto"
+        opening_opponent = None
+        scope_question = original
+        if (series_read and fixture.is_manual(state) and not (body.kit_context or body.matchup_context or body.meta_context)
+                and re.search(r"\b(?:game|map)\s*1\b", original, re.I)
+                and re.search(r"\bban(?:ned|ning|s)?\b", original, re.I)):
+            # A team possessive before a game number is not a player's performance record.
+            opening_opponent = next(t for t in fixture.teams_for(state) if t["team_id"] != fixture.staff_team(state))
+            scope_question = re.sub(r"\b(" + re.escape(opening_opponent["name"]) + r")['’]s(?=\s+(?:game|map)\s*2\b)",
+                                    r"\1", original, flags=re.I)
+        refusal = unavailable_scope(scope_question, lambda versions, stats: self._patch_status(original, versions, stats))
         if refusal:
             alternatives = []
             if refusal.offer_meta:
@@ -3615,7 +3695,9 @@ class CopilotService:
                 fallback_code="UNAVAILABLE_SCOPE", fallback_reason=None, verifier_rule_family="scope_or_horizon",
                 context_id=context, citations=[], demo_remaining_today=self.remaining(actor),
             ), secrets)
-        if state and not body.forge_context and body.requested_intent == "auto":
+        if opening_opponent and (answer := self._opening_ban_reply(state, opening_opponent, original, local_result)):
+            return answer
+        if series_read:
             prior = _previous_game(original, state["game_no"])
             if prior is not None:
                 series = _workspace(state)

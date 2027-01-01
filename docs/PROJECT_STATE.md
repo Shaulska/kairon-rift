@@ -2,7 +2,7 @@
 
 **Owner naming decision (2026-12-01):** Kairon Rift (formerly Rift Oracle). See [BRAND_TRANSITION](BRAND_TRANSITION.md). No implementation status or branch authority changes.
 
-**Updated:** 2026-12-31 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
+**Updated:** 2027-01-01 · **Application:** 0.1.0 · **Documentation baseline:** v0.13 · **Purpose:** compact handoff; read with [AGENTS](../AGENTS.md).
 
 ## Merged & deployed baseline
 
@@ -11,6 +11,8 @@
 **WF-190** is in the local baseline. It updates the [Riot review steps](RIOT_PRODUCTION_APPLICATION_PACKET.md), staff privacy disclosures, cached build evidence, zoom and mobile layouts, focus and connection recovery. The owner controls the separate public history export before 12 January 2027. The dated records below describe the state at each checkpoint.
 
 ## Current stage
+
+**WF-206 (2027-01-01)** — Local review candidate on `feat/wf206-forge-hover-stability-and-catalog-cards` from main `eb211af`. Forge keeps the full slot clickable during hover. The catalog uses narrower tracks and larger desktop portraits. Draft and the staff Agent share a [Game 1 ban comparison](FIRST_SLICE_API.md#game-1-ban-comparison) with top picks and separate Game 2 records. Sparse evidence withholds the ban option. The [workflow record](../AI_WORKFLOW_LOG.md#wf-206--forge-hover-stability-catalog-cards-and-opening-bans--2027-01-01) covers local checks. Changes remain uncommitted for orchestrator and owner review. No deployment or live provider test.
 
 **WF-205 (2026-12-31)** — Local, uncommitted review candidate on `feat/wf205-ui-craft-hover-orb-focus-and-a11y` from main `19bd86d`. The coach can select the full empty Forge slot, compare the observed record with the smoothed rate and inspect evidence without losing keyboard focus or the pending turn. The Agent has its own space. Staff and player previews identify the selected audience. The [workflow record](../AI_WORKFLOW_LOG.md#wf-205--draft-interaction-evidence-focus-and-accessibility--2026-12-31) covers local verification. Independent orchestrator and owner review are next. No deployment, live provider test or human coaching evaluation.
 

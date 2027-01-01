@@ -9,7 +9,49 @@ import pytest
 from rift_oracle.app import create_app
 from test_connected_workflow import command
 from test_stage06_strategic_agent import _ask_body
-from tests.adapters.test_leaguepedia_scouting import build_archive, later_game_rows
+from tests.adapters.test_leaguepedia_scouting import build_archive, later_game_rows, opening_rows
+from tests.backend.test_draft_practice import SETUP, practice
+from tests.backend.test_wf172_copilot_llm_and_voice import ProviderDouble
+from tests.backend.test_wf195a_ide_grounding_and_commands import send
+
+
+def test_opening_questions_use_the_same_evidence_in_game_two(postgres, tmp_path):
+    rows = opening_rows()
+    for row in rows:
+        row.update(DraftTeam1="FlyQuest", DraftTeam2="Cloud9", Patch="16.17")
+    archive = build_archive(tmp_path / "openers.sqlite", rows)
+    app = create_app(postgres.get_uri(), scouting_db_path=archive, catalog_path=tmp_path / "no-art")
+    with TestClient(app, base_url="https://testserver") as client:
+        wire = app.state.copilot.transport = ProviderDouble()
+        state = practice(client)
+        query = dict(team_id="team-flyquest", as_of=state["context"]["history_cutoff"])
+        profile = client.get("/v1/scouting/profile", params=query).json()
+        finding = profile["access_findings"]["1:ban:Rumble"]
+        leader = "What does FlyQuest pick most in Game 1 when it is open, and should we ban it?"
+        top = "If we ban Rumble in Game 1, what does FlyQuest play top instead?"
+        record = "How much does FlyQuest's Game 2 win rate drop if we ban Rumble in Game 1?"
+        for question, expected in (
+            (leader, "Rumble in 6/6"),
+            (top, finding["summary"]),
+            ("If we ban Rumble in Game 1, can they still pick him in Game 2?", "ban expires"),
+            (record, finding["caveat"]),
+        ):
+            answer = send(client, question, state, mode="byok", provider="gemini").json()
+            assert answer["grounding_status"] == "VERIFIED" and answer["citations"]
+            assert expected in answer["reply"] and "Option for Game 1" not in answer["reply"]
+            assert not answer["proposed_actions"] and "%" not in answer["reply"]
+        for unsupported in (record.replace("FlyQuest", "Faker"), top.replace("Rumble", "Bard"),
+                            top.replace("FlyQuest", "Cloud9")):
+            answer = send(client, unsupported, state).json()
+            assert answer["fallback_code"] == "UNAVAILABLE_SCOPE"
+            assert "Jayce" not in answer["reply"]
+        assert not wire.calls
+        assert client.get(f"/v1/workspaces/{state['workspace_id']}/snapshot").json() == state
+
+        first = client.post("/v1/workspaces", json=dict(
+            origin="MANUAL", schema_version="1.0", idempotency_key=uuid4().hex, manual_setup=SETUP,
+        )).json()
+        assert "Option for Game 1" in send(client, leader, first).json()["reply"]
 
 
 def _finding(profile: dict, axis: str) -> dict:

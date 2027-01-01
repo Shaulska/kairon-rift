@@ -60,7 +60,7 @@
   gap: 4px;
   min-height: 36px;
   padding: 4px 12px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--ro-control);
   border-radius: var(--radius-control);
   background: var(--z0-surface-opaque);
   color: var(--ro-text);
@@ -122,6 +122,7 @@
 }
 .mu-target button, .mu-pool button {
   background: transparent;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out;
   color: var(--ro-text-secondary);
   border: 0;
   font: 550 var(--ro-type-caption-size)/1.35 var(--font-ui);

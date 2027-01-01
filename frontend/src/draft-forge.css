@@ -278,7 +278,7 @@
   gap: 4px;
   min-height: 34px;
   padding: 4px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--ro-control);
   border-radius: var(--radius-control);
   background: var(--z0-inset);
   color: var(--ro-text);
@@ -376,7 +376,7 @@
   min-height: var(--kr-compact-height);
   min-width: var(--kr-compact-height);
   padding: 4px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--ro-control);
   border-radius: var(--radius-control);
   background: var(--z0-surface-opaque);
   color: var(--ro-text);
@@ -570,7 +570,7 @@
   font: 500 12px/1.3 var(--font-ui);
   background: transparent;
   color: var(--ro-text-secondary);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--ro-control);
   border-radius: var(--radius-pill);
 }
 .forge-sorts [aria-pressed="true"] {
@@ -614,6 +614,14 @@
 .forge-card-details summary { padding: 4px 0; }
 .forge-card-details .forge-warning { margin: 0 0 0 4px; padding: 0 4px; }
 .forge-slot-btn:enabled { color: var(--ro-interactive); }
+.forge-slot-card, .forge-rail-item, .forge-rail-actions button, .forge-sorts button {
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, outline-color 160ms ease-out;
+}
+.forge-slot-card { outline: 1px solid transparent; }
+.forge-slot-card:has(:focus-visible), .forge-rail-item:has(:focus-visible),
+.forge-rail-actions button:focus-visible, .forge-sorts button:focus-visible {
+  transition: none;
+}
 .forge-slot-btn:enabled:hover { background: var(--ro-selected); border-color: currentColor; }
 .forge-slot-empty-row .button::after {
   content: "";
@@ -622,9 +630,9 @@
   border-radius: var(--radius-slot);
 }
 .forge-slot-card:has(.forge-slot-empty-row .button:is(:hover, :focus-visible)) {
-  outline: 1px solid var(--ro-interactive);
+  outline-color: var(--ro-interactive);
 }
-.forge-rail-item:has(button:is(:hover, :focus-visible)) { background: var(--ro-selected); }
+.forge-rail-item:has(button:is(:hover, :focus-visible)) { background-color: var(--ro-selected); }
 .forge-sorts button:hover { border-color: var(--ro-interactive); }
 @media (max-width: 1199.98px) {
   .forge-pool-section {
@@ -730,11 +738,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-right: 4px;
-    /* The local layer covers the lower-edge cue at the end or when the column fits. */
-    background:
-      linear-gradient(var(--z0-dotgrid-bg) 0 0) bottom / 100% 12px no-repeat local,
-      linear-gradient(transparent, var(--border-strong)) bottom / 100% 12px no-repeat scroll,
-      var(--z0-dotgrid-bg);
+    background: var(--z0-dotgrid-bg);
   }
 
   .forge .forge-grid > .forge-rail {

@@ -204,6 +204,7 @@ export function DraftSlot({
 
 interface ChampionCardProps extends PortraitProps {
   detail: string;
+  showDetail?: boolean;
   meta?: string;
   description?: string;
   selected?: boolean;
@@ -217,6 +218,7 @@ export function ChampionCard({
   description,
   selected,
   restricted,
+  showDetail = restricted === undefined,
   onPreview,
   ...portrait
 }: ChampionCardProps) {
@@ -228,7 +230,7 @@ export function ChampionCard({
       {meta && <span className="champ-card-meta">{meta}</span>}
       {description && <span id={descriptionId} className="sr-only">{description}</span>}
       {restricted && <span className="champ-card-lock"><Icon name="lock" size={15} /></span>}
-      {restricted === undefined && <span className="champ-card-detail">{detail}</span>}
+      {showDetail && <span className="champ-card-detail">{detail}</span>}
     </>
   );
   if (!onPreview) return <div className="champ-card">{contents}</div>;
