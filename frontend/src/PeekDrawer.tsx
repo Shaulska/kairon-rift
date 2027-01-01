@@ -1,15 +1,18 @@
 // Copyright (c) 2026-2027 Mykola Shaulskyi. All rights reserved.
 // SPDX-License-Identifier: AGPL-3.0-only
+import { useLayoutEffect } from "react";
+import { Icon } from "./Icons";
 import { mapCount } from "./sampleSize";
 import { RoleMark } from "./RoleMark";
 import type { WorkspaceSnapshot } from "./types";
-import { Badge, Button, time, words } from "./WorkspaceUi";
+import { Badge, Button, time, useModalDialog, words } from "./WorkspaceUi";
 import type { PeekTab, View } from "./WorkspaceShellContext";
 
-const TAB_LABELS: Record<PeekTab, { title: string; targetView: View }> = {
-  pool: { title: "Pool & Notes", targetView: "draft" },
-  evidence: { title: "Evidence & Provenance", targetView: "research" },
-  scouting: { title: "Scouting & Roster", targetView: "scouting" },
+const TABS: PeekTab[] = ["pool", "evidence", "scouting"];
+const TAB_LABELS: Record<PeekTab, { label: string; title: string; targetView: View }> = {
+  pool: { label: "Pool", title: "Pool & Notes", targetView: "draft" },
+  evidence: { label: "Evidence", title: "Evidence & Provenance", targetView: "research" },
+  scouting: { label: "Roster", title: "Scouting & Roster", targetView: "scouting" },
 };
 
 export function PeekDrawer({
@@ -25,6 +28,16 @@ export function PeekDrawer({
   onClose: () => void;
   onOpenFullView: (view: View) => void;
 }) {
+  const open = !!activeTab;
+  const dialog = useModalDialog(onClose, open);
+  useLayoutEffect(() => {
+    if (!open) return;
+    // Continue the Evidence toggle inside the modal so Space closes it again.
+    const drawer = dialog.ref.current;
+    const toggle = drawer?.querySelector<HTMLButtonElement>('[aria-controls="workspace-evidence"]');
+    (toggle ?? drawer?.querySelector<HTMLButtonElement>('[aria-selected="true"]'))?.focus();
+  }, [open, dialog.ref]);
+
   const openCount = state.draft.pool.filter((c) => c.available).length;
   const totalCount = state.draft.pool.length;
   const excludedCount = totalCount - openCount;
@@ -41,12 +54,8 @@ export function PeekDrawer({
     roster?.lineups.at(-1);
   const currentTabMeta = activeTab ? TAB_LABELS[activeTab] : TAB_LABELS.evidence;
 
-  return (
-    <aside
-      className={`kr-peek-drawer kr-surface-z3 ${activeTab ? "is-open" : ""}`}
-      hidden={!activeTab}
-      aria-label="Contextual peek drawer"
-    >
+  const drawer = (
+    <aside className="kr-peek-drawer kr-surface-z3" aria-label="Contextual peek drawer">
       <header className="kr-peek-head">
         <div>
           <p className="section-kicker">Series details</p>
@@ -63,28 +72,42 @@ export function PeekDrawer({
           >
             Open full view ↗
           </button>
-          <Button variant="ghost" onClick={onClose}>
-            Close
-          </Button>
+          {activeTab === "evidence" ? (
+            <button type="button" className="kr-bar-pill kr-peek-close" onClick={onClose}
+              aria-label="Evidence" aria-expanded="true" aria-controls="workspace-evidence"
+              title="Close Evidence" aria-description="Close the evidence drawer">
+              <Icon name="close" size={18} />
+            </button>
+          ) : <Button variant="ghost" onClick={onClose}>Close</Button>}
         </div>
       </header>
 
       <div className="kr-peek-tabs" role="tablist" aria-label="Peek drawer sections">
-        {(["pool", "evidence", "scouting"] as PeekTab[]).map((tab) => (
+        {TABS.map((tab, index) => (
           <button
             key={tab}
             type="button"
             role="tab"
+            aria-label={TAB_LABELS[tab].title}
             aria-selected={activeTab === tab}
+            tabIndex={activeTab === tab ? 0 : -1}
+            onKeyDown={event => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+              event.preventDefault();
+              const step = event.key === "ArrowLeft" ? -1 : 1;
+              const next = (index + step + TABS.length) % TABS.length;
+              onSelectTab(TABS[next]);
+              event.currentTarget.parentElement?.querySelectorAll("button")[next].focus();
+            }}
             className={`kr-peek-tab ${activeTab === tab ? "is-active" : ""}`}
             onClick={() => onSelectTab(tab)}
           >
-            {TAB_LABELS[tab].title}
+            {TAB_LABELS[tab].label}
           </button>
         ))}
       </div>
 
-      <div className="kr-peek-body">
+      <div className="kr-peek-body" tabIndex={0} role="region" aria-label={currentTabMeta.title}>
         <section
           className="kr-peek-section"
           hidden={activeTab !== "pool"}
@@ -312,5 +335,21 @@ export function PeekDrawer({
         </section>
       </div>
     </aside>
+  );
+
+  return (
+    <dialog {...dialog} className="kr-peek-dialog" aria-label="Series details"
+      onKeyDown={event => {
+        // Keep Tab in the window as well as out of the inert board.
+        if (event.key !== "Tab") return;
+        const first = event.currentTarget.querySelector("button");
+        const last = event.currentTarget.querySelector<HTMLElement>(".kr-peek-body");
+        if (event.target === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
+      }}>
+      {drawer}
+    </dialog>
   );
 }

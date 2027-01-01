@@ -53,76 +53,6 @@ function Mark() {
   );
 }
 
-// Tablets share the scrollport with controls. Narrow screens reserve a separate dock.
-function useControlClearance(open: boolean) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (open) return;
-    const orb = ref.current!;
-    let frame = 0;
-    function place() {
-      frame = 0;
-      let bottom = 20;
-      let right = 20;
-      if (innerWidth > 768 && innerWidth < 1024) {
-        const size = orb.offsetWidth;
-        // Forge's empty slot button covers the entire card, and its pool scrolls independently.
-        const controls = document.querySelectorAll<HTMLElement>(
-          ".main-content :is(button, a, summary, input, select, textarea, [role=button], [tabindex='0'], .forge-slot-card:has(.forge-slot-empty-row))",
-        );
-        const pool = document.querySelector(".main-content .forge-pool-section")?.getBoundingClientRect();
-        const rects = [];
-        for (const el of controls) {
-          const r = el.getBoundingClientRect();
-          if (r.right < innerWidth - 240 || r.top >= innerHeight || r.bottom <= 0) continue;
-          if (el.tagName !== "SUMMARY" && el.closest("details:not([open])")) continue;
-          if (pool && (r.bottom <= pool.top || r.top >= pool.bottom) && el.closest(".forge-pool-section")) continue;
-          rects.push(r);
-        }
-        rects.sort((a, b) => b.bottom - a.bottom);
-        // On dense rows a small horizontal shift keeps the button near the lower edge.
-        let best = Infinity;
-        for (const offset of [20, 60, 100, 140, 170]) {
-          const x = innerWidth - offset;
-          let y = innerHeight - 20;
-          for (const r of rects) {
-            if (r.left < x + 6 && r.right > x - size - 6 && r.top < y + 6 && r.bottom > y - size - 6) {
-              y = r.top - 6;
-            }
-          }
-          const cost = innerHeight - y + offset;
-          if (y > size && cost < best) {
-            best = cost;
-            bottom = innerHeight - y;
-            right = offset;
-          }
-        }
-      }
-      orb.style.bottom = bottom === 20 ? "" : bottom + "px";
-      orb.style.right = right === 20 ? "" : right + "px";
-      orb.style.setProperty("--kc-shift", (20 - right) + "px");
-    }
-    function schedule() {
-      if (!frame) frame = requestAnimationFrame(place);
-    }
-    function onScroll() {
-      if (innerWidth > 768 && innerWidth < 1024) schedule();
-    }
-    const observer = new ResizeObserver(schedule);
-    observer.observe(document.querySelector(".main-content")!);
-    window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", schedule);
-    place();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", schedule);
-      cancelAnimationFrame(frame);
-    };
-  }, [open]);
-  return ref;
-}
-
 // CSS zoom can reduce the available board width without changing a media query.
 function useAgentFrame(orb: React.RefObject<HTMLButtonElement | null>, open: boolean) {
   const [frame, measure] = useState({ width: innerWidth, rail: 64, scale: 1 });
@@ -178,7 +108,7 @@ export default function KaironCopilotOrb(props: CopilotProps & { open: boolean; 
   const { auth, onError, open, setOpen } = props;
   const [activity, setActivity] = useState("idle");
   const [status, setStatus] = useState<CopilotStatusResponse | null>(null);
-  const orb = useControlClearance(open);
+  const orb = useRef<HTMLButtonElement>(null);
   const frame = useAgentFrame(orb, open);
   const sheet = frame.width < 1024;
   const opener = useRef<HTMLElement | null>(null);
@@ -212,7 +142,7 @@ export default function KaironCopilotOrb(props: CopilotProps & { open: boolean; 
         aria-label="Kairon Agent · Voice & Workspace Copilot" aria-expanded={open} aria-controls="kc-drawer"
         onClick={() => open ? close() : setOpen(true)}>
         <Mark />
-        <span className="kc-tip" aria-hidden="true">Kairon Agent</span>
+        <span className="kc-tip" aria-hidden="true">Agent</span>
       </button>
       {open && !sheet && <AgentSplitter frame={frame}
         storageKey={"kairon.agent.width." + JSON.stringify([auth.auth_mode, auth.principal?.actor_id, auth.principal?.team_id])} />}

@@ -225,8 +225,17 @@ def test_full_manual_bo3_lifecycle_substitutions_carryover_and_briefs(client):
                 assert "Content-Security-Policy" in body["content"]
                 assert "Plus Jakarta Sans" in body["content"]
                 assert "#0A2458" in body["content"]
-                assert "#0088CC" in body["content"]
-                assert "@media print" in body["content"]
+                assert "color:#0C5E78;font-weight:700" in body["content"]
+                assert "background:#FFFFFF" in body["content"]
+                assert "@media print{@page{size:A4" in body["content"]
+                assert "h1,h2,h3{color:#0A2458}" in body["content"]
+                # Relative luminance of the preview heading on white paper.
+                r, g, b = (channel / 255 for channel in bytes.fromhex("0C5E78"))
+                luminance = sum(
+                    weight * (((value + 0.055) / 1.055) ** 2.4 if value > 0.04045 else value / 12.92)
+                    for weight, value in zip((0.2126, 0.7152, 0.0722), (r, g, b), strict=True)
+                )
+                assert 1.05 / (luminance + 0.05) >= 7
             if audience == "player":
                 assert "Brief v1 · Approved by Local Coach" in body["content"]
                 assert "Cross-map vertical clear" not in body["content"]

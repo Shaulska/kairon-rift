@@ -210,7 +210,7 @@ export function DualBriefModal({
       <div className="panel-heading">
         <div>
           <p className="section-kicker">
-            MAP {mapNo} · SERVER-RENDERED DUAL BRIEF
+            MAP {mapNo} · {audience === "player" ? "PLAYER PREVIEW" : "STAFF ONLY"}
           </p>
           <h2 id="dual-brief-title">
             Dual Brief Export{" "}
@@ -311,7 +311,7 @@ export function DualBriefModal({
               {exportData.audience === "player"
                 ? "Player-safe allowlist"
                 : "Internal staff brief"}{" "}
-              · v{exportData.brief_version}
+              · v{exportData.brief_version} · Server-rendered
             </Badge>
             <div className="kr-brief-actions">
               {exportData.format === "md" && (

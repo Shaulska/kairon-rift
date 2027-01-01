@@ -140,7 +140,7 @@ function Soloq(props: Props) {
             League
             <select value={league} onChange={(e) => setLeague(e.target.value)}>
               {["ALL_TIER1", "LCK", "LPL", "LEC", "LCP", "LCS"].map((l) => (
-                <option key={l}>{l}</option>
+                <option key={l} value={l}>{l === "ALL_TIER1" ? "All Tier-1" : l}</option>
               ))}
             </select>
           </label>
@@ -148,7 +148,7 @@ function Soloq(props: Props) {
             Role
             <select value={role} onChange={(e) => setRole(e.target.value)}>
               {["ALL", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"].map((r) => (
-                <option key={r}>{r}</option>
+                <option key={r} value={r}>{r === "ALL" ? "All roles" : r}</option>
               ))}
             </select>
           </label>

@@ -424,6 +424,15 @@ export function DraftWorkspace({
   const grid = useRef<HTMLDivElement>(null);
   const inspector = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const turnJump = useRef<HTMLButtonElement>(null);
+
+  function jumpToPool() {
+    setMode("pool");
+    requestAnimationFrame(() => {
+      search.current?.focus({ preventScroll: true });
+      search.current?.scrollIntoView({ block: "center" });
+    });
+  }
   const { density } = useWorkspaceShell();
   const { draft } = state;
   useEffect(() => {
@@ -611,6 +620,8 @@ export function DraftWorkspace({
             </p>
             <h2 aria-live="polite">{turn}</h2>
           </div>
+          {next && <button type="button" className="dw-control dw-turn-jump" ref={turnJump}
+            onClick={jumpToPool}>Jump to pool</button>}
           <DraftPhases completed={draft.actions.length} hasTurn={!!next} />
           {(state.series.fixture_id === "practice-cloud9-g2" ||
             state.series.completed_maps.some(m => m.history_basis === "STAFF_ATTESTED")) && !state.roster && <LineupAction state={state} />}
@@ -698,6 +709,10 @@ export function DraftWorkspace({
                   available
                 </p>
               </div>
+              {next && <button type="button" className="dw-control dw-turn-jump" onClick={() => {
+                turnJump.current?.focus({ preventScroll: true });
+                turnJump.current?.scrollIntoView({ block: "center" });
+              }}>Back to turn</button>}
               <input
                 className="dw-search"
                 ref={search}

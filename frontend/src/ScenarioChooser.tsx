@@ -254,13 +254,13 @@ export function StaffSignIn({
     return (
       <section className="panel auth-panel" aria-label="Hosted team sign-in">
         <div className="section-kicker">HOSTED TEAM WORKSPACE</div>
-        <h2>
+        <h1 id="team-access-title">
           {hostedTab === "signin"
             ? "Sign in to Kairon Rift"
             : hostedTab === "accept"
               ? "Accept team invite"
               : "Recover and reset password"}
-        </h2>
+        </h1>
         <p className="body-muted">
           Prepare your next draft, review opponent picks and carry decisions between maps.
         </p>
@@ -313,6 +313,7 @@ export function StaffSignIn({
         {hostedTab === "signin" && (
           <form
             key="hosted-signin"
+            aria-labelledby="team-access-title"
             className="auth-form"
             onSubmit={(event) => {
               event.preventDefault();
@@ -346,6 +347,7 @@ export function StaffSignIn({
         {hostedTab === "accept" && (
           <form
             key="hosted-accept"
+            aria-labelledby="team-access-title"
             className="auth-form"
             onSubmit={(event) => {
               event.preventDefault();
@@ -398,6 +400,7 @@ export function StaffSignIn({
           <div className="auth-form">
             <form
               key="hosted-recover-request"
+              aria-label="Request recovery ticket"
               className="auth-form"
               onSubmit={async (event) => {
                 event.preventDefault();
@@ -428,6 +431,7 @@ export function StaffSignIn({
 
             <form
               key="hosted-recover-reset"
+              aria-label="Reset password"
               className="auth-form"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -479,11 +483,12 @@ export function StaffSignIn({
     const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
     return (
       <section className="panel auth-panel" aria-label="Account sign-in">
-        <h2>{register ? "Create your account" : "Sign in to Kairon Rift"}</h2>
+        <h1 id="team-access-title">{register ? "Create your account" : "Sign in to Kairon Rift"}</h1>
         <p>Prepare private blueprints and collaborate with your team.</p>
         {error && <p role="alert">{error}</p>}
         <form
           key={action}
+          aria-labelledby="team-access-title"
           className="auth-form"
           onSubmit={(event) => {
             event.preventDefault();
@@ -554,7 +559,7 @@ export function StaffSignIn({
   return (
     <section className="panel auth-panel" aria-label="Staff sign-in">
       <div className="section-kicker">SHARED STAFF WORKSPACE</div>
-      <h2>Sign in to Kairon Rift</h2>
+      <h1 id="team-access-title">Sign in to Kairon Rift</h1>
       <p className="body-muted">
         Authorized private or club deployment. Sessions use an HttpOnly server
         cookie; staff tokens are never stored in browser storage.
@@ -574,7 +579,7 @@ export function StaffSignIn({
           </div>
         </div>
       )}
-      <form className="auth-form" onSubmit={(event) => void submit(event)}>
+      <form className="auth-form" aria-labelledby="team-access-title" onSubmit={(event) => void submit(event)}>
         <label className="planning-field">
           Staff access token
           <input

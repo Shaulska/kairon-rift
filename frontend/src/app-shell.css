@@ -4,7 +4,7 @@
    ========================================================================== */
 
 .app-shell {
-  --kr-rail-width: 216px;
+  --kr-rail-width: var(--ro-sidebar);
 }
 
 .app-shell[data-rail="collapsed"] {
@@ -44,6 +44,11 @@
     height: 100dvh;
     min-height: 100dvh;
     overflow: clip;
+  }
+
+  /* Keep the launcher and its focus ring outside every board scrollport. */
+  .app-shell[data-agent="closed"]:has(> .kc-orb) {
+    grid-template-columns: var(--kr-rail-width) minmax(0, 1fr) calc(88px + env(safe-area-inset-right, 0px));
   }
 
   .app-shell[data-agent="open"]:has(> .kc-splitter) {
@@ -112,7 +117,6 @@
     position: relative;
     width: 100%;
     overflow-y: auto;
-    overflow-x: hidden;
     min-height: 0;
     overscroll-behavior: contain;
     padding: 20px 32px 36px;
@@ -208,6 +212,11 @@
     flex: 1;
     padding: 16px;
   }
+}
+
+.dw-control.dw-turn-jump { display: none; }
+@media (max-width: 600px) {
+  .dw-control.dw-turn-jump { display: inline-flex; align-items: center; }
 }
 
 /* Rail header, contours & collapsed state */
@@ -316,35 +325,28 @@
   padding: 0;
 }
 
-:is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
-    .kr-role-dock > button, .forge-slot-header .forge-slot-empty-row button),
-.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn) svg,
-.kr-role-dock > button svg,
-.forge-slot-header .forge-slot-role svg {
-  scale: 1;
-  transition: scale 140ms ease, background-color 140ms ease, border-color 140ms ease;
+/* Even an identity scale traps the empty slot's stretched hit area on its button. */
+.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
+.kr-role-dock > button,
+.forge-slot-header .forge-slot-empty-row button {
+  scale: none;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  :is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
-      .kr-role-dock > button, .forge-slot-header .forge-slot-empty-row button):hover:not(:disabled):not([aria-disabled="true"]) {
-    scale: 1.03;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn) svg,
+  .kr-role-dock > button svg,
+  .forge-slot-header .forge-slot-role svg {
+    pointer-events: none;
+    transform-origin: center;
+    transition: scale 240ms var(--ease-spatial);
   }
-  :is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
-      .kr-role-dock > button):hover:not(:disabled):not([aria-disabled="true"]) svg,
-  .forge-slot-header:has(.forge-slot-empty-row button:hover:not(:disabled):not([aria-disabled="true"])) .forge-slot-role svg {
-    scale: 1.4;
-  }
-}
 
-:is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
-    .kr-role-dock > button, .forge-slot-header .forge-slot-empty-row button):focus-visible:not(:disabled):not([aria-disabled="true"]) {
-  scale: 1.03;
-}
-:is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
-    .kr-role-dock > button):focus-visible:not(:disabled):not([aria-disabled="true"]) svg,
-.forge-slot-header:has(.forge-slot-empty-row button:focus-visible:not(:disabled):not([aria-disabled="true"])) .forge-slot-role svg {
-  scale: 1.4;
+  :is(.kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
+      .kr-role-dock > button):hover:enabled:not([aria-disabled="true"]) svg,
+  .forge-slot-header:has(.forge-slot-empty-row button:hover:enabled:not([aria-disabled="true"])) .forge-slot-role svg {
+    scale: 1.08;
+  }
 }
 
 @media (max-width: 600px), (any-pointer: coarse) {
@@ -354,15 +356,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .kr-role-dock { scroll-behavior: auto; }
-  .kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn),
-  .kr-role-dock > button,
-  .forge-slot-header .forge-slot-empty-row button,
-  .kr-rail :is(.kr-rail-collapse, .kr-contour-btn, .kr-switch-series-btn) svg,
-  .kr-role-dock > button svg,
-  .forge-slot-header .forge-slot-role svg {
-    scale: none !important;
-    transition: none !important;
-  }
 }
 
 .kr-rail.is-collapsed .kr-contour-btn,
@@ -536,13 +529,13 @@
   .kr-global-bar .kr-bar-pill:where(:not(.kr-search-trigger)),
   .kr-global-bar .kr-density-toggle button { padding-inline: 4px; }
 }
-@container toolbar (width < 1060px) {
+@container toolbar (width < 1040px) {
   .kr-bar-left { flex-basis: 216px; }
   .kr-hide-narrow-desktop, .kr-account-name, .kr-search-kbd { display: none; }
   .kr-account-short { display: inline; }
   .kr-global-bar .kr-bar-right .kr-search-trigger { min-width: 108px; }
 }
-@container toolbar (width < 900px) {
+@container toolbar (width < 800px) {
   .kr-bar-left:has(.kr-bar-matchup), .kr-bar-right:has(.kr-density-toggle) { flex-basis: 100%; }
   .kr-global-bar .kr-bar-right .kr-search-trigger {
     min-width: 34px;
@@ -823,14 +816,24 @@
   }
 }
 
-/* Contextual Peek Drawer (right slide-over, Z3) */
-.kr-peek-drawer {
+/* A native modal makes the board and the Agent inert while Peek is open. */
+.kr-peek-dialog {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(380px, 100vw);
-  z-index: 40;
+  inset: 0 0 0 auto;
+  width: min(380px, 100%);
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.kr-peek-dialog::backdrop { background: var(--z3-backdrop); }
+
+.kr-peek-drawer {
+  height: 100%;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
   background: var(--z3-overlay-bg);
@@ -840,9 +843,7 @@
   color: var(--ink-primary);
 }
 
-.kr-peek-drawer[hidden] {
-  display: none;
-}
+.kr-peek-body:focus-visible { outline-offset: -3px; }
 
 .kr-peek-head {
   display: flex;
@@ -856,6 +857,11 @@
 .kr-peek-title {
   font: 700 15px/1.25 var(--font-ui);
   color: var(--ink-primary);
+}
+
+.kr-peek-close {
+  min-width: var(--ro-target);
+  min-height: var(--ro-target);
 }
 
 .kr-peek-head-actions {
@@ -873,13 +879,13 @@
 }
 
 .kr-peek-tab {
-  min-height: 32px;
+  min-height: var(--ro-target);
   padding: 4px;
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-control);
   background: var(--z0-inset);
   color: var(--ink-secondary);
-  font: 600 11px/1.2 var(--font-ui);
+  font: 600 12px/1.4 var(--font-ui);
 }
 
 .kr-peek-tab.is-active {
@@ -1028,7 +1034,8 @@
 }
 
 .kr-palette-search button {
-  min-height: var(--kr-control-height);
+  min-width: var(--ro-target);
+  min-height: var(--ro-target);
   background: var(--z0-inset);
   padding: 4px 8px;
   border: 1px solid var(--border-glass);
@@ -1686,18 +1693,19 @@
   .kr-review-3grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
-@media (max-width: 768px) {
-  /* Reserve a separate dock. Padding alone cannot keep intermediate rows out of it. */
+  /* The scrollport ends above the dock even while data loads or a sheet is open. */
   .app-shell:has(> .kc-orb) {
-    --kr-dock: calc(76px + env(safe-area-inset-bottom, 0px));
+    --kr-dock: calc(82px + env(safe-area-inset-bottom, 0px));
     min-height: 0;
     height: calc(100dvh - var(--kr-dock));
     overflow-y: auto;
   }
   .app-shell:has(> .kc-orb) > .sidebar.kr-rail { flex: none; }
-  .app-shell:has(> .kc-orb) .main-content { padding-bottom: var(--kr-dock); }
+}
+
+@media (max-width: 768px) {
+  .app-shell:has(> .kc-orb) { --kr-dock: calc(76px + env(safe-area-inset-bottom, 0px)); }
 
   .kr-form-row,
   .kr-form-row-3 {

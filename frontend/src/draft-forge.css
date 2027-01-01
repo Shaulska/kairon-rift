@@ -34,9 +34,9 @@
 }
 
 .forge .forge-grid {
-  grid-template-columns: clamp(304px, 25vw, 344px) minmax(0, 1fr) clamp(300px, 24vw, 336px);
+  grid-template-columns: clamp(280px, 32cqw, 344px) minmax(0, 1fr) clamp(260px, 30cqw, 336px);
   align-items: start;
-  gap: 20px;
+  gap: clamp(12px, 1.5cqw, 20px);
 }
 
 .forge .panel {
@@ -227,14 +227,8 @@
     grid-template-rows: repeat(2, minmax(0, 1fr));
   }
   .forge-inspector-toggle { position: sticky; top: 0; z-index: 1; }
-  .app-shell:has(> .kc-orb) .forge-inspector-toggle { margin-right: 32px; }
 }
 
-@media (max-width: 768px) {
-  .app-shell:has(> .kc-orb) .forge-pool-section { padding-bottom: var(--kr-dock); }
-}
-
-/* Column 1: Champion Rail (Z0/Z1 flat surface) */
 .forge .forge-rail, .forge-pinned-section, .forge-pool-section {
   gap: var(--ro-space-8);
 }
@@ -307,6 +301,7 @@
 
 .forge-item-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
@@ -333,7 +328,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 1 1 88px;
 }
 
 .forge-rail-text {
@@ -367,6 +362,7 @@
 
 .forge-rail-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   flex: none;
@@ -587,7 +583,7 @@
   font: 500 12px/1.45 var(--font-ui);
   color: var(--ink-secondary);
 }
-.forge-caption { margin: 0; }
+.forge-caption { margin: 0; text-wrap: balance; }
 
 @media (min-width: 1024px) {
   .forge-drawer-panel > .panel { padding: 20px; }
@@ -614,12 +610,7 @@
   font: 550 12px/1.45 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
-.forge-rate-label {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-}
+.forge-candidate-card > .forge-evidence > span { white-space: nowrap; }
 .forge-card-details summary { padding: 4px 0; }
 .forge-card-details .forge-warning { margin: 0 0 0 4px; padding: 0 4px; }
 .forge-slot-btn:enabled { color: var(--ro-interactive); }
@@ -737,8 +728,13 @@
     min-height: 0;
     height: 100%;
     overflow-y: auto;
-    overflow-x: hidden;
+    overscroll-behavior: contain;
     padding-right: 4px;
+    /* The local layer covers the lower-edge cue at the end or when the column fits. */
+    background:
+      linear-gradient(var(--z0-dotgrid-bg) 0 0) bottom / 100% 12px no-repeat local,
+      linear-gradient(transparent, var(--border-strong)) bottom / 100% 12px no-repeat scroll,
+      var(--z0-dotgrid-bg);
   }
 
   .forge .forge-grid > .forge-rail {
@@ -748,12 +744,13 @@
 
 /* Keep the first candidate fully visible on short landscape screens. */
 @media (min-width: 1200px) and (max-height: 740px) and (min-height: 600px) {
+  .main-content:has(.kr-keepalive-host:not([hidden]) .forge) { padding-bottom: 12px; }
   .forge .forge-pool-section { gap: var(--ro-space-4); }
   .forge .forge-grid > .forge-rail { gap: var(--ro-space-4); }
   .forge-rail > details > summary { padding-block: 0; font-size: 12px; }
   .forge-filters summary span:last-child { margin-block-start: 0; }
   .forge-strip { padding-block: 4px; row-gap: 4px; }
-  .forge .forge-grid > .forge-rail { padding-top: 8px; }
+  .forge .forge-grid > .forge-rail { padding: 8px; }
   .forge-card-details summary { padding-block: 2px; }
   .forge-rail > details > summary, .forge-filters summary span { line-height: 1.25; }
   .forge .forge-rail .champ-portrait { width: 32px; }
@@ -762,7 +759,6 @@
 
 /* Short touch laptops still have room for six 44px role targets in one row. */
 @media (min-width: 1200px) and (min-height: 600px) and (max-height: 740px) and (pointer: coarse) {
-  .main-content:has(.kr-keepalive-host:not([hidden]) .forge) { padding-bottom: 12px; }
   .forge .forge-grid[data-pool-expanded="false"] > .forge-rail { padding-inline: 8px; }
   .app-shell[data-role-names="off"] .forge-role-chips { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .app-shell[data-role-names="off"] .forge-role-chip { min-width: 44px; }
@@ -800,6 +796,7 @@
   .app-shell .forge .forge-grid > .forge-right { grid-column: 1 / -1; }
   .app-shell .forge .forge-grid > :is(.forge-rail, .forge-canvas, .forge-drawer) {
     height: auto;
+    background-image: none;
     overflow: visible;
   }
   .app-shell .forge .forge-pool-section { max-height: 58dvh; overflow-y: auto; }
@@ -826,7 +823,8 @@
   color: var(--ro-interactive);
   background: transparent;
   padding: 4px;
-  min-height: var(--kr-compact-height);
+  min-height: var(--ro-target);
+  min-width: var(--ro-target);
   border: 1px solid transparent;
   border-radius: var(--radius-control);
 }

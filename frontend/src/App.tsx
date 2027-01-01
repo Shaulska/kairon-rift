@@ -1356,11 +1356,6 @@ function AppShell() {
           setExportMode(null);
           return;
         }
-        if (peekTab) {
-          event.preventDefault();
-          closePeek();
-          return;
-        }
         return;
       }
 
@@ -1427,7 +1422,6 @@ function AppShell() {
     actionBusy,
     canControlReplay,
     choosingScenario,
-    closePeek,
     command,
     contour,
     exportMode,
@@ -1436,7 +1430,6 @@ function AppShell() {
     gateBlocked,
     archived,
     paletteOpen,
-    peekTab,
     rosterPopoverOpen,
     setPaletteOpen,
     setRosterPopoverOpen,
@@ -1460,11 +1453,9 @@ function AppShell() {
         view !== "research"));
   const pageHeadingText = demoGateRequired
     ? "Demo access gate"
-    : needsSignIn
-      ? "Staff sign-in"
-      : showWelcomeHeading
-        ? "Series preparation"
-        : viewTitle(view, state);
+    : showWelcomeHeading
+      ? "Series preparation"
+      : viewTitle(view, state);
 
   const showKeepAliveForge = Boolean(
     forgeMountedFor === sessionKey && (auth?.authenticated || guest) && !gateBlocked,
@@ -1756,9 +1747,9 @@ function AppShell() {
               {poolLabel(state, true)}
               {contour === "series" && stageView(state.stage) !== view && ` · Map ${state.series.game_no} · ${words(state.stage)}`}
             </div>}
-            <div className={seriesTools ? "sr-only" : "kr-view-heading"}>
+            {!needsSignIn && <div className={seriesTools ? "sr-only" : "kr-view-heading"}>
               <h1>{pageHeadingText}</h1>
-            </div>
+            </div>}
 
             {seriesResult && seriesResult.id === state?.workspace_id && manageSeries && (
               <div className="kr-backup-result" role="status">

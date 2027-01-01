@@ -494,9 +494,6 @@ export function WorkspaceViews({
                     >
                       <div className="scouting-card-head">
                         <strong>
-                          {item.target_assumption}
-                        </strong>
-                        <div className="scouting-badges">
                           <Badge
                             tone={
                               item.decision_effect === "CONFIRMS"
@@ -505,7 +502,9 @@ export function WorkspaceViews({
                             }
                           >
                             {item.decision_effect}
-                          </Badge>
+                          </Badge>{" · "}{item.target_assumption}
+                        </strong>
+                        <div className="scouting-badges">
                           <Badge tone="muted">{item.evidence_basis.replaceAll("_", " ").toLowerCase()}</Badge>
                           <Badge tone="muted">{mapCount(item.denominator)}</Badge>
                         </div>

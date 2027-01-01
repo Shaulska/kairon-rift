@@ -10,7 +10,7 @@
   padding-block: 16px;
   border-bottom: 1px solid var(--ro-border);
 }
-.kr-public #identity { text-decoration: none; color: var(--ro-text); margin-inline-end: auto; }
+.kr-public #identity { display: inline-flex; align-items: center; min-height: var(--ro-target); text-decoration: none; color: var(--ro-text); margin-inline-end: auto; }
 .kr-public .oracle-brand { display: inline-flex; align-items: center; gap: 12px; }
 .kr-public header .button { min-height: 44px; font-size: 14px; }
 .kr-public main { padding-block: var(--ro-space-32); }

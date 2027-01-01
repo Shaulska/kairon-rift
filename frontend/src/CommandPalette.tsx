@@ -354,7 +354,7 @@ export function CommandPalette({
           ref={inputRef}
           type="search"
           aria-label="Filter views and actions"
-          placeholder="Jump to contour, view, or coach action…"
+          placeholder="Find a command…"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);

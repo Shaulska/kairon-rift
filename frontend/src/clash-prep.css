@@ -31,7 +31,7 @@
 .clash-prep input, .clash-prep select {
   width: 100%;
   background: var(--z0-surface-opaque);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--ro-control);
   border-radius: var(--radius-control);
   min-height: 38px;
   padding: 8px;

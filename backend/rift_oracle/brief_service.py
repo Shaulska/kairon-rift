@@ -34,8 +34,8 @@ _BRIEF_HTML_HEAD = """<!doctype html><html lang="en"><head><meta charset="utf-8"
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>{title}</title><style>
 body{{font:15px/1.55 'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#0A2458;background:#FFFFFF;margin:24px;overflow-wrap:anywhere}}
-h1,h2,h3{{font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#0088CC;font-weight:700;break-after:avoid}}
-h1{{font-size:22px;margin:0 0 8px;color:#0A2458;border-bottom:2px solid #0088CC;padding-bottom:6px}}
+h1,h2,h3{{font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#0C5E78;font-weight:700;break-after:avoid}}
+h1{{font-size:22px;margin:0 0 8px;color:#0A2458;border-bottom:2px solid #0C5E78;padding-bottom:6px}}
 h2{{font-size:16px;margin:18px 0 6px}}
 p,li{{margin:4px 0;break-inside:avoid}}
 ul{{margin:4px 0 8px;padding-left:20px}}

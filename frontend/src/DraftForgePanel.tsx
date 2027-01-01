@@ -1249,13 +1249,16 @@ export function DraftForgePanel(props: Props) {
         {controls}
         <div className="forge-evidence">
           {c.wilson_95 ? <>
-            <span><span className="forge-rate-label">Smoothed win rate </span><WinRate value={c.shrunk_win_rate} /></span>
+            <span className="kr-rate-pair">Smoothed<span className="sr-only"> win rate</span> <WinRate value={c.shrunk_win_rate} /></span>
             <span>{winRecord(c.wins, c.games)}</span>
           </> : <>
             <span>No measured rate</span>
             {c.bans > 0 && <span>{c.bans} {c.bans === 1 ? "ban" : "bans"}</span>}
           </>}
-          <span title="Role picks plus bans across the cohort">Pres {pct(c.presence_rate)}</span>
+          <span title="Role picks plus bans across the cohort">
+            <span className="sr-only"><abbr title="Presence">Pres</abbr> {pct(c.presence_rate)}</span>
+            <span aria-hidden="true">Presence {pct(c.presence_rate)}</span>
+          </span>
         </div>
         <Attribution note={c.coach_override} />
         <CandidateDetails candidate={c} />
@@ -1505,7 +1508,7 @@ export function DraftForgePanel(props: Props) {
                 {railRole !== "ALL" && <p className="forge-caption">
                   {result.horizon.warnings.includes("AS_KNOWN_THEN_CUTOFF_WITHHELD")
                     ? "Historical series · Rates withheld because the sample crosses the cutoff."
-                    : (result.synthetic ? "Fictional · " : "") + "Pro stage reference · non-predictive"}
+                    : (result.synthetic ? "Fictional · " : "") + "Pro stage · non-predictive"}
                 </p>}
                 <div className="forge-list" aria-label="Ranked candidate list">
                   {!!railPinned.length && <div className="forge-pinned-section" aria-label="Pinned champions">
@@ -1867,14 +1870,15 @@ export function DraftForgePanel(props: Props) {
                     }
                   }}
                 >
-                  <option value="NONE">General Meta (No Opponent)</option>
-                  <option value="MANUAL_DRAFT">Manual Enemy Picks</option>
+                  <option value="NONE">General meta</option>
+                  <option value="MANUAL_DRAFT">Manual enemy picks</option>
                   {!guest && <option value="WORKSPACE_SCOUTING" disabled={!state && scoutingTeams.length === 0}>
-                    Bound Series / Scouting Opponent
+                    {state ? "Series opponent" : "Scouting opponent"}
                   </option>}
                 </select>
               </label>
 
+              {state && opponent && mode === "WORKSPACE_SCOUTING" && <p>Series opponent · {opponent.name}</p>}
               {mode === "WORKSPACE_SCOUTING" && (
                 <label>
                   Scouting opponent team

@@ -34,7 +34,7 @@
 .review-masthead a {
   display: inline-flex;
   align-items: center;
-  min-height: 38px;
+  min-height: var(--ro-target);
   padding: 8px 12px;
   font-size: 13px;
   font-weight: 650;

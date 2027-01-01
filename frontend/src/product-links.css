@@ -19,7 +19,8 @@
   position: relative;
   white-space: nowrap;
   align-items: center;
-  min-block-size: 40px;
+  min-block-size: var(--ro-target);
+  min-inline-size: var(--ro-target);
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-color: currentColor;

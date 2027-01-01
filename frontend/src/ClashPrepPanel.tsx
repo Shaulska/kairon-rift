@@ -211,7 +211,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
       setAnswer(undefined); setRetry(n => n + 1);
     }}>Retry evaluation</Button></div>}
     <div className="clash-row">
-      <strong className="clash-tag">Pro Stage Reference · No validated composition forecast (M04 not admitted)</strong>
+      <strong className="clash-tag">Pro reference · Composition forecast unavailable</strong>
       {scope && <span>{scope.synthetic ? "Fictional stage fixture · " : ""}
         {result?.pool_basis === "KB_EDITION" ? gameCount(scope.total_matches) + " in scope" : "No stage source configured"}</span>}
     </div>
@@ -354,6 +354,7 @@ export default function ClashPrepPanel({ auth, onAuthError }: {
     </section>}
     <details>
       <summary>Evidence &amp; coverage</summary>
+      <p>M04 not admitted · No validated composition forecast. Pro stage results describe the sample and cannot predict this squad’s win probability.</p>
       <p>Tier-1 only · LCK, LPL, LEC, LCP and LCS. No SoloQ or amateur records. Presence counts lane picks plus bans across the selected games. Suggestions compare up to 12 active champions per role. Ban suggestions use the highest lane presence for each champion.</p>
       <p><WinRateNote weight={10} /></p>
       {result && <p>{result.pool_basis} · {result.horizon.effective_from_patch ?? "All patches"} – {result.horizon.to_patch ?? "latest"}

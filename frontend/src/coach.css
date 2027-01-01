@@ -151,7 +151,7 @@
   flex: none;
   border-radius: var(--radius-control);
 }
-.kr-prior-picks button:hover { border-color: var(--ro-text-primary); }
+.kr-prior-picks button:hover { border-color: var(--ro-text); }
 
 .kr-opening h2 {
   font: 700 clamp(28px, 3vw, 44px)/1.18 var(--font-display);

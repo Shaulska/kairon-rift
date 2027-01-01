@@ -185,11 +185,11 @@ export function WorkspaceTopbar({
       : null;
 
   return (
-    <header className="topbar kr-global-bar kr-liquid-z2">
+    <header className="topbar kr-global-bar kr-liquid-z2" aria-hidden={peekTab ? true : undefined}>
       <div className="kr-bar-left">
         <div className="breadcrumb">
           <span className={matchupLabel && !needsSignIn ? "kr-hide-narrow-desktop" : undefined}>
-            {needsSignIn ? "Staff sign-in" : CONTOUR_META[contour].label}
+            {needsSignIn ? "Team access" : CONTOUR_META[contour].label}
           </span>
           {matchupLabel && !needsSignIn && (
             <>
