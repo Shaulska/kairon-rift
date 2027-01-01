@@ -1302,9 +1302,14 @@ def test_wf122_hosted_demo_env_catalog_fallback_and_deploy_hardening(postgres, t
     assert "useradd -r -u 10001 -g 10001" in dockerfile
 
     nginx_conf = (ROOT / "deploy/nginx.conf").read_text(encoding="utf-8")
+    assert "set_real_ip_from 127.0.0.1;" in nginx_conf
+    assert "set_real_ip_from ::1;" in nginx_conf
     assert "set_real_ip_from 172.30.0.0/24;" in nginx_conf
     assert "real_ip_header X-Forwarded-For;" in nginx_conf
     assert "real_ip_recursive on;" in nginx_conf
+    assert "proxy_set_header X-Real-IP $remote_addr;" in nginx_conf
+    assert "proxy_set_header X-Forwarded-For $remote_addr;" in nginx_conf
+    assert 'proxy_set_header CF-Connecting-IP "";' in nginx_conf
 
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "subnet: 172.30.0.0/24" in compose
@@ -1317,5 +1322,38 @@ def test_wf122_hosted_demo_env_catalog_fallback_and_deploy_hardening(postgres, t
     assert ":/data:ro" in demo_compose
 
     caddyfile = (ROOT / "deploy/Caddyfile.demo").read_text(encoding="utf-8")
-    assert "header_up X-Forwarded-For {remote_host}" in caddyfile
+    assert "trusted_proxies static " in caddyfile
+    assert "trusted_proxies_strict" in caddyfile
+    assert "client_ip_headers CF-Connecting-IP\n" in caddyfile
+    assert "header_up X-Forwarded-For {client_ip}" in caddyfile
+    assert "header_up -CF-Connecting-IP" in caddyfile
+    assert "header_up -X-Real-IP" in caddyfile
     assert "reverse_proxy nginx:8080" in caddyfile
+    for cidr in (
+        "173.245.48.0/20",
+        "103.21.244.0/22",
+        "103.22.200.0/22",
+        "103.31.4.0/22",
+        "141.101.64.0/18",
+        "108.162.192.0/18",
+        "190.93.240.0/20",
+        "188.114.96.0/20",
+        "197.234.240.0/22",
+        "198.41.128.0/17",
+        "162.158.0.0/15",
+        "104.16.0.0/13",
+        "104.24.0.0/14",
+        "172.64.0.0/13",
+        "131.0.72.0/22",
+        "2400:cb00::/32",
+        "2606:4700::/32",
+        "2803:f800::/32",
+        "2405:b500::/32",
+        "2405:8100::/32",
+        "2a06:98c0::/29",
+        "2c0f:f248::/32",
+    ):
+        assert cidr in caddyfile
+    trusted_line = next(line for line in caddyfile.splitlines() if "trusted_proxies static " in line)
+    for forbidden in ("0.0.0.0/0", "::/0", "127.0.0.1", "172.30.0.0/24", "private_ranges"):
+        assert forbidden not in trusted_line

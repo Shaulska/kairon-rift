@@ -313,6 +313,13 @@ def test_rate_limiter_ignores_spoofed_xff_unless_proxy_trusted(postgres):
         )
         assert spoofed_real.status_code == 429
         assert spoofed_real.json()["error"]["code"] == "RATE_LIMITED"
+        # Forged CF-Connecting-IP reaching FastAPI directly is ignored; only verified X-Real-IP / rightmost XFF applies.
+        spoofed_cf = client.get(
+            "/v1/auth/me",
+            headers={"X-Real-IP": "203.0.113.50", "CF-Connecting-IP": "203.0.113.99"},
+        )
+        assert spoofed_cf.status_code == 429
+        assert spoofed_cf.json()["error"]["code"] == "RATE_LIMITED"
         assert client.get("/v1/auth/me", headers={"X-Real-IP": "203.0.113.51"}).status_code == 200
 
 
